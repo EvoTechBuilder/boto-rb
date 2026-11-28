@@ -18,7 +18,8 @@ module Boto
         ModelChecker.new(@folder).check!(fields)
         ModelBlueprint.new(name: name, namespace: @project.namespace_name, fields: fields, ids: @project.ids,
                            database: database_gem?, skip_repository: options[:skip_repository],
-                           skip_migration: options[:skip_migration], clock: @clock)
+                           skip_migration: options[:skip_migration], no_id: options[:no_id],
+                           no_timestamps: options[:no_timestamps], clock: @clock)
       end
 
       private

@@ -275,6 +275,112 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     assert_equal "references only applies to model", error.message
   end
 
+  def test_no_id_declares_the_model_and_its_table_without_id
+    generate(%w[model catalogo product price:integer --no-id --skip-repository], clock: clock_at(CLOCK_TIME))
+
+    assert_includes @out.string, "model Catalogo::Product  table products  id: none\n"
+    assert_equal <<~RUBY, read(MODEL_PATH)
+      # frozen_string_literal: true
+
+      class Catalogo::Product < Boto::Model
+        id false
+        field :price, Integer
+      end
+    RUBY
+    assert_equal <<~RUBY, read(PRODUCT_MIGRATION_PATH)
+      # frozen_string_literal: true
+
+      Boto::Migration.define do
+        create_table :products, id: false do |t|
+          t.integer :price, null: false
+        end
+      end
+    RUBY
+  end
+
+  def test_no_timestamps_declares_the_model_and_its_table_without_timestamps
+    generate(%w[model catalogo product price:integer --no-timestamps --skip-repository], clock: clock_at(CLOCK_TIME))
+
+    assert_includes read(MODEL_PATH), "  timestamps false\n  field :price, Integer\n"
+    assert_includes read(PRODUCT_MIGRATION_PATH), "  create_table :products, timestamps: false do |t|\n"
+  end
+
+  def test_no_id_and_no_timestamps_go_to_the_model_and_the_table_together
+    generate(%w[model catalogo product_tag price:integer --no-id --no-timestamps --skip-repository],
+             clock: clock_at(CLOCK_TIME))
+
+    assert_includes read("apps/catalogo/models/product_tag.rb"),
+                    "  id false\n  timestamps false\n  field :price, Integer\n"
+    assert_includes read("apps/catalogo/db/migrations/20261127130509_create_product_tags.rb"),
+                    "  create_table :product_tags, id: false, timestamps: false do |t|\n"
+  end
+
+  def test_no_id_with_two_references_makes_them_the_primary_key
+    generate_product_and_tag
+    generate(%w[model catalogo product_tag product:references tag:references --no-id --skip-repository],
+             clock: clock_at(CLOCK_TIME))
+
+    assert_equal <<~RUBY, read("apps/catalogo/models/product_tag.rb")
+      # frozen_string_literal: true
+
+      class Catalogo::ProductTag < Boto::Model
+        id false
+        belongs_to :product
+        belongs_to :tag
+      end
+    RUBY
+    assert_equal <<~RUBY, read("apps/catalogo/db/migrations/20261127130509_create_product_tags.rb")
+      # frozen_string_literal: true
+
+      Boto::Migration.define do
+        create_table :product_tags, id: false do |t|
+          t.references :product
+          t.references :tag
+          t.primary_key [:product_id, :tag_id]
+        end
+      end
+    RUBY
+  end
+
+  def test_no_id_with_one_reference_has_no_primary_key
+    generate_product_and_tag
+    generate(%w[model catalogo product_tag product:references --no-id --skip-repository], clock: clock_at(CLOCK_TIME))
+
+    refute_includes read("apps/catalogo/db/migrations/20261127130509_create_product_tags.rb"), "primary_key"
+  end
+
+  def test_two_references_with_id_have_no_composite_primary_key
+    generate_product_and_tag
+    generate(%w[model catalogo product_tag product:references tag:references --skip-repository],
+             clock: clock_at(CLOCK_TIME))
+
+    refute_includes read("apps/catalogo/db/migrations/20261127130509_create_product_tags.rb"), "primary_key"
+  end
+
+  def test_no_id_and_no_timestamps_only_apply_to_model
+    error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product --no-id]) }
+    assert_equal "--no-id only applies to model", error.message
+
+    error = assert_raises(Boto::CLI::Error) { generate(%w[repository catalogo product --no-timestamps]) }
+    assert_equal "--no-timestamps only applies to model", error.message
+  end
+
+  def test_no_id_join_table_with_two_references_applies_to_a_sqlite_database
+    generate(%w[model catalogo product price:integer], clock: clock_at(CLOCK_TIME))
+    generate(%w[model catalogo tag price:integer], clock: clock_at(CLOCK_TIME + 1))
+    generate(%w[model catalogo product_tag product:references tag:references --no-id --skip-repository],
+             clock: clock_at(CLOCK_TIME + 2))
+    db = Sequel.sqlite
+
+    applied = Boto::Database::Migrator.new(db, File.join(@dir, "apps/catalogo/db/migrations")).migrate
+
+    assert_equal %w[20261127130509_create_products.rb 20261127130510_create_tags.rb 20261127130511_create_product_tags.rb],
+                 applied
+    assert_equal %i[product_id tag_id], db.schema(:product_tags).select { _2[:primary_key] }.map(&:first)
+  ensure
+    db&.disconnect
+  end
+
   def test_skip_options_only_apply_to_model
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product --skip-migration]) }
 
@@ -943,6 +1049,11 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
 
   FixedClock = Struct.new(:time) do
     def now = time
+  end
+
+  def generate_product_and_tag
+    generate(%w[model catalogo product --skip-repository --skip-migration])
+    generate(%w[model catalogo tag --skip-repository --skip-migration])
   end
 
   def generate_product_schemas

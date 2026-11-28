@@ -11,6 +11,7 @@ module Boto
       KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND].freeze
       NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, MIGRATION_KIND].freeze
       MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
+      MODEL_SHAPE_FLAGS = { no_id: "--no-id", no_timestamps: "--no-timestamps" }.freeze
       SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
       TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
 
@@ -53,9 +54,13 @@ module Boto
       end
 
       def ensure_no_model_options!(kind, options)
-        return if kind == MODEL_KIND || MODEL_OPTIONS.none? { options[_1] }
+        return if kind == MODEL_KIND
 
-        raise Error, "--skip-repository and --skip-migration only apply to model"
+        raise Error, "--skip-repository and --skip-migration only apply to model" if MODEL_OPTIONS.any? { options[_1] }
+
+        MODEL_SHAPE_FLAGS.each do |key, flag|
+          raise Error, "#{flag} only applies to model" if options[key]
+        end
       end
 
       def repository(name, options)

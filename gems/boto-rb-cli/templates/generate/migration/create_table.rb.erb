@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 Boto::Migration.define do
-  create_table :<%= table %> do |t|
+  create_table :<%= table %><%= options %> do |t|
 <% columns.each do |column| -%>
     <%= column %>
+<% end -%>
+<% if primary_key -%>
+    t.primary_key [<%= primary_key %>]
 <% end -%>
   end
 end

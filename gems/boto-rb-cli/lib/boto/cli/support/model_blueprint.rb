@@ -10,18 +10,21 @@ module Boto
                          '(add gem "boto-rb-data" and run bundle install)'
 
       def initialize(name:, namespace:, fields:, ids:, database:, skip_repository: false, skip_migration: false,
-                     clock: Time)
+                     no_id: false, no_timestamps: false, clock: Time)
         super(KIND, name: name, fields: fields, namespace: namespace)
         @namespace = namespace
         @ids = ids
         @database = database
         @skip_repository = skip_repository
         @skip_migration = skip_migration
+        @no_id = no_id
+        @no_timestamps = no_timestamps
         @model_fields = fields.map { ModelField.new(_1) }
         @test_data = ModelTestData.new(@model_fields, ids: ids)
         @repository = RepositoryBlueprint.new(name: name, namespace: namespace)
         @migration = MigrationBlueprint.new(name: "create_#{table}", clock: clock, table: table,
-                                            columns: @model_fields.map(&:column))
+                                            columns: @model_fields.map(&:column), id: !no_id,
+                                            timestamps: !no_timestamps, primary_key: composite_key)
       end
 
       def files(with_test:)
@@ -39,8 +42,15 @@ module Boto
 
       def references = @model_fields.select(&:references?)
 
+      # Without id, the foreign keys of a join table identify each row together.
+      def composite_key = @no_id ? references.map(&:key) : []
+
+      def id_label = @no_id ? "none" : @ids
+
+      def model_options = [("id false" if @no_id), ("timestamps false" if @no_timestamps)].compact
+
       def summary
-        line = "model #{constant}  table #{table}  id: #{@ids}"
+        line = "model #{constant}  table #{table}  id: #{id_label}"
         return line if references.empty?
 
         "#{line}  belongs_to: #{references.map(&:name).join(", ")}"
@@ -63,7 +73,7 @@ module Boto
 
       def locals
         super.merge(
-          lines: @model_fields.map(&:line), examples: @test_data.examples,
+          lines: [*model_options, *@model_fields.map(&:line)], examples: @test_data.examples,
           required_keys: @test_data.required_keys, sized: @test_data.sized, numeric_keys: @test_data.numeric_keys
         )
       end

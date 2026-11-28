@@ -26,7 +26,11 @@ module Boto
           Option.new(key: :skip_repository, flags: %w[--skip-repository],
                      description: "Do not generate the repository (model)"),
           Option.new(key: :skip_migration, flags: %w[--skip-migration],
-                     description: "Do not generate the migration (model)")
+                     description: "Do not generate the migration (model)"),
+          Option.new(key: :no_id, flags: %w[--no-id],
+                     description: "Table without id: the references become its primary key (model)"),
+          Option.new(key: :no_timestamps, flags: %w[--no-timestamps],
+                     description: "Table without created_at and updated_at (model)")
         ].freeze
         EXAMPLES = [
           "boto g endpoint catalogo products/show",
