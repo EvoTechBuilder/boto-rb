@@ -449,6 +449,58 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     end
   end
 
+  def test_named_service_takes_the_process_port_ahead_of_its_env
+    with_solution([["webapi", CATALOG]]) do |dir|
+      write_port(dir, CATALOG, 4200)
+
+      assert_equal 0, run_command([CATALOG, "--no-reload"], cwd: dir, env: { "PORT" => "8080" })
+      assert_equal [8080], @server.apps_by_port.keys
+    end
+  end
+
+  def test_named_service_takes_the_env_port_without_a_process_port
+    with_solution([["webapi", CATALOG]]) do |dir|
+      write_port(dir, CATALOG, 4200)
+
+      assert_equal 0, run_command([CATALOG, "--no-reload"], cwd: dir)
+      assert_equal [4200], @server.apps_by_port.keys
+    end
+  end
+
+  def test_named_service_without_any_port_takes_the_base_port
+    assert_equal 0, run_command([BILLING], env: {})
+    assert_equal [3000], @server.apps_by_port.keys
+  end
+
+  def test_explicit_port_beats_the_process_port_of_a_named_service
+    with_solution([["webapi", CATALOG]]) do |dir|
+      assert_equal 0, run_command([CATALOG, "--no-reload", "--port", "9000"], cwd: dir, env: { "PORT" => "8080" })
+      assert_equal [9000], @server.apps_by_port.keys
+    end
+  end
+
+  def test_process_port_zero_asks_a_free_port_for_a_named_service
+    with_solution([["webapi", CATALOG]]) do |dir|
+      assert_equal 0, run_command([CATALOG, "--no-reload"], cwd: dir, env: { "PORT" => "0" }, free_port: free_ports(6001))
+      assert_equal [6001], @server.apps_by_port.keys
+    end
+  end
+
+  def test_invalid_process_port_raises_for_a_named_service
+    with_solution([["webapi", CATALOG]]) do |dir|
+      error = assert_raises(Boto::CLI::Error) { run_command([CATALOG], cwd: dir, env: { "PORT" => "abc" }) }
+      assert_equal %(#{CATALOG}: invalid PORT "abc"), error.message
+    end
+  end
+
+  def test_gateway_ignores_the_process_port
+    with_gateway_solution do |dir|
+      assert_equal 0, run_command([GATEWAY], cwd: dir, env: { "PORT" => "8080" }, free_port: free_ports(6001))
+
+      assert_equal [3000, 4101, 6001], @server.apps_by_port.keys.sort
+    end
+  end
+
   def test_non_numeric_drain_delay_raises
     error = assert_raises(Boto::CLI::Error) { run_command(%w[--drain-delay soon]) }
     assert_includes error.message, "soon"

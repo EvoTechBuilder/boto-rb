@@ -84,7 +84,7 @@ module Boto
         end
 
         def default_options
-          { port: DEFAULT_PORT, host: Boto::CLI::Server::DEFAULT_HOST,
+          { port: nil, host: Boto::CLI::Server::DEFAULT_HOST,
             shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT, drain_delay: DEFAULT_DRAIN_DELAY, reload: true }
         end
 
@@ -94,7 +94,7 @@ module Boto
         end
 
         def validate_options(options)
-          raise Error, %(invalid port "#{options[:port]}") unless VALID_PORTS.cover?(options[:port])
+          raise Error, %(invalid port "#{options[:port]}") if options[:port] && !VALID_PORTS.cover?(options[:port])
           unless options[:shutdown_timeout].positive?
             raise Error, %(invalid shutdown timeout "#{options[:shutdown_timeout]}")
           end
@@ -132,15 +132,27 @@ module Boto
         end
 
         def assign_ports(projects, options, env_name)
-          entries = projects.map { |project| port_entry(project, env_name) }
-          PortPlan.new(entries: entries, base_port: options[:port], host: options[:host], free_port: free_port).call
+          solo = options[:project] && projects.one?
+          entries = projects.map { |project| port_entry(project, options, env_name, solo: solo) }
+          base_port = options[:port] || DEFAULT_PORT
+          PortPlan.new(entries: entries, base_port: base_port, host: options[:host], free_port: free_port).call
         end
 
-        # Only the project's own .env files count: a PORT from the process or the root .env would hit every project.
-        def port_entry(project, env_name)
-          declared = Boto::Env::Files.read(File.join(cwd, project.path), env_name: env_name)[PORT_VARIABLE]
-          PortPlan::Entry.new(name: project.name, refs: project.refs, declared_port: declared,
-                              gateway: Boto::Templates.mounts_refs?(project.template))
+        # Only the project's own .env files count, except for a lone named service: a PORT from the process or the
+        # root .env would otherwise hit every project.
+        def port_entry(project, options, env_name, solo:)
+          gateway = Boto::Templates.mounts_refs?(project.template)
+          declared = (solo && !gateway && service_port(options)) || env_port(project, env_name)
+          PortPlan::Entry.new(name: project.name, refs: project.refs, declared_port: declared, gateway: gateway)
+        end
+
+        # --port and the process PORT beat the service's own .env.
+        def service_port(options)
+          options[:port]&.to_s || env[PORT_VARIABLE]
+        end
+
+        def env_port(project, env_name)
+          Boto::Env::Files.read(File.join(cwd, project.path), env_name: env_name)[PORT_VARIABLE]
         end
 
         # Exit status 1 when a second signal cut the drain short, 0 otherwise. boot.shutdown still runs (ensure).
