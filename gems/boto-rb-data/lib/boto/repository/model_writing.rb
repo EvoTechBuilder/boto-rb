@@ -14,6 +14,8 @@ module Boto
         row = mapper.row_for(record)
         row.delete(:id) if row[:id].nil?
         inserted = translate_violations { dataset.insert(row) }
+        return record unless id?
+
         record.id ? record : record.with(id: inserted)
       end
 
@@ -32,7 +34,7 @@ module Boto
       def symbolized(attrs) = attrs.transform_keys(&:to_sym)
 
       def generated_id
-        generator = id_generator
+        generator = id? && id_generator
         generator ? { id: generator.call } : {}
       end
 

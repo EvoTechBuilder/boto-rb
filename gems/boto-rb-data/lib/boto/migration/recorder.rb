@@ -5,6 +5,8 @@ module Boto
     # Runs a migration block the way Script records it, without SQL. Bad calls are reported and recording goes on,
     # so one check lists every problem in the file.
     class Recorder
+      COMPOSITE_KEY_WITH_ID = "primary_key needs id: false, a table with id uses id as its primary key"
+
       attr_reader :tables, :problems
 
       def initialize(file:, ids:, tables:)
@@ -68,6 +70,7 @@ module Boto
         guard do
           reference = Reference.new(name, **options)
           require_table(reference.table)
+          require_id(reference.table)
           check_primary_key(reference) if reference.type
           tables.add_column(owner, reference.column)
           reference
@@ -76,6 +79,18 @@ module Boto
 
       def check_columns(table, columns)
         Array(columns).map { Identifier.check!(_1) }.each { require_column(table, _1) }
+      end
+
+      def check_composite_key(table, columns)
+        return problem(COMPOSITE_KEY_WITH_ID) if tables.id?(table)
+
+        check_columns(table, columns)
+      end
+
+      def require_id(table)
+        return if tables.id?(table)
+
+        problem("table #{table.inspect} has no id to reference")
       end
 
       def require_table(table)

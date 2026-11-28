@@ -157,6 +157,55 @@ class PlanTest < Minitest::Test
     assert_equal ["#{FIRST}:3: up { } replaces the operations of the file; use one or the other"], error.problems
   end
 
+  def test_composite_key_must_name_columns_declared_in_the_table
+    @db.create_table(:products) { primary_key :id }
+    write(FIRST, <<~RUBY)
+      Boto::Migration.define do
+        create_table :product_tags, id: false, timestamps: false do |t|
+          t.references :product
+          t.primary_key [:product_id, :tag_id]
+        end
+      end
+    RUBY
+
+    error = assert_raises(Boto::Migration::PlanError) { plan.check_migrate!([FIRST]) }
+
+    assert_equal ["#{FIRST}:4: column :tag_id is not in table :product_tags"], error.problems
+  end
+
+  def test_references_to_a_table_without_id_are_refused
+    write(SECOND, <<~RUBY)
+      Boto::Migration.define do
+        create_table :labels, id: false, timestamps: false do |t|
+          t.string :name
+        end
+        create_table :items do |t|
+          t.references :label
+        end
+      end
+    RUBY
+
+    error = assert_raises(Boto::Migration::PlanError) { plan.check_migrate!([SECOND]) }
+
+    assert_equal ["#{SECOND}:6: table :labels has no id to reference"], error.problems
+  end
+
+  def test_primary_key_is_refused_for_a_table_with_id_and_runs_no_sql
+    write(FIRST, <<~RUBY)
+      Boto::Migration.define do
+        create_table :codes do |t|
+          t.string :code
+          t.primary_key [:code]
+        end
+      end
+    RUBY
+
+    error = assert_raises(Boto::Migration::PlanError) { plan.check_migrate!([FIRST]) }
+
+    assert_equal ["#{FIRST}:4: primary_key needs id: false, a table with id uses id as its primary key"], error.problems
+    refute @db.table_exists?(:codes)
+  end
+
   private
 
   def plan = Boto::Migration::Plan.new(@db, @dir, ids: :integer)

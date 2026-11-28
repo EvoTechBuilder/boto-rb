@@ -164,6 +164,56 @@ class CreateTableMigrationTest < Minitest::Test
     assert_includes sql, "char(36)"
   end
 
+  def test_id_false_creates_no_id_column
+    apply_migration(@db) { create_table(:product_tags, id: false, timestamps: false) { |t| t.string :label } }
+
+    refute column?(:product_tags, :id)
+    assert column?(:product_tags, :label)
+  end
+
+  def test_composite_primary_key_on_a_table_without_id
+    @db.create_table(:products) { primary_key :id }
+    @db.create_table(:tags) { primary_key :id }
+    apply_migration(@db) do
+      create_table(:product_tags, id: false, timestamps: false) do |t|
+        t.references :product
+        t.references :tag
+        t.primary_key %i[product_id tag_id]
+      end
+    end
+
+    primary = @db.schema(:product_tags).filter_map { |name, info| name if info[:primary_key] }
+    assert_equal %i[product_id tag_id], primary
+  end
+
+  def test_primary_key_is_refused_for_a_table_with_id
+    error = assert_raises(ArgumentError) do
+      apply_migration(@db) { create_table(:codes) { |t| t.string :code; t.primary_key %i[code] } }
+    end
+
+    assert_equal "migration.rb:1: primary_key needs id: false, a table with id uses id as its primary key", error.message
+    refute @db.table_exists?(:codes)
+  end
+
+  def test_primary_key_needs_its_columns_declared_before_it
+    error = assert_raises(ArgumentError) do
+      apply_migration(@db) { create_table(:product_tags, id: false) { |t| t.primary_key %i[a_id] } }
+    end
+
+    assert_equal "migration.rb:1: primary_key uses columns not declared before it: a_id", error.message
+  end
+
+  def test_references_to_a_table_without_id_are_refused
+    @db.create_table(:labels) { String :name }
+
+    error = assert_raises(ArgumentError) do
+      apply_migration(@db) { create_table(:items) { |t| t.references :label } }
+    end
+
+    assert_equal "migration.rb:1: table :labels has no id to reference", error.message
+    refute @db.table_exists?(:items)
+  end
+
   private
 
   def create_categories(ids:, name: :categories)

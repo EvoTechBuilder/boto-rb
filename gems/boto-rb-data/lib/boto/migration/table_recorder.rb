@@ -28,6 +28,10 @@ module Boto
         @recorder.reference(@table, name, **options)
       end
 
+      def primary_key(columns)
+        @recorder.guard { @recorder.check_composite_key(@table, columns) }
+      end
+
       def index(columns, unique: false)
         @recorder.guard { @recorder.check_columns(@table, columns) }
       end

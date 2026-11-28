@@ -19,10 +19,12 @@ module Boto
         @unknown = true
       end
 
+      # id_type is nil for a table without id.
       def create(table, id_type:, timestamps:)
-        columns = timestamps ? [PRIMARY_KEY, *TIMESTAMPS] : [PRIMARY_KEY]
+        columns = [*(PRIMARY_KEY if id_type), *(TIMESTAMPS if timestamps)]
+        primary = id_type && { db_type: Database::TypeCatalog.sql_type(id_type, @db.database_type) }
         @dropped.delete(table)
-        @tables[table] = { columns: columns, primary: { db_type: Database::TypeCatalog.sql_type(id_type, @db.database_type) } }
+        @tables[table] = { columns: columns, primary: primary }
       end
 
       def drop(table)
@@ -41,6 +43,12 @@ module Boto
       def column?(table, column)
         state = known(table)
         state.nil? || state[:columns].include?(column)
+      end
+
+      # Only a known table without id answers false; an unknown table is not reported here.
+      def id?(table)
+        state = known(table)
+        state.nil? || state[:columns].include?(PRIMARY_KEY)
       end
 
       def primary_key_matches?(table, type)

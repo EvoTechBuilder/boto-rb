@@ -8,6 +8,7 @@ module Boto
       DEFAULT_ORDER = :id
 
       def find(id, includes: nil)
+        require_id!
         first_row(where_dataset(id: id), includes)
       end
 
@@ -60,8 +61,9 @@ module Boto
 
       def order_fields(order)
         fields = Array(order)
-        fields = [DEFAULT_ORDER] if fields.empty?
-        fields.map { mapper.member(_1) }
+        return fields.map { mapper.member(_1) } unless fields.empty?
+
+        id? ? [DEFAULT_ORDER] : primary_key_columns
       end
 
       def non_negative(value, option)
@@ -91,7 +93,8 @@ module Boto
       def build_row(row)
         mapper.build(row)
       rescue Boto::Model::Invalid => error
-        raise Boto::Model::Invalid.new([{ field: "#{name} (id #{row[:id]})", message: error.message }])
+        label = row.key?(:id) ? "#{name} (id #{row[:id]})" : name.to_s
+        raise Boto::Model::Invalid.new([{ field: label, message: error.message }])
       end
     end
   end

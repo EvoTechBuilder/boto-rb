@@ -11,9 +11,15 @@ module Boto
         @schema = schema
       end
 
-      def errors = type_errors + repository_errors
+      def errors = type_errors + repository_errors + id_errors
 
       private
+
+      def id_errors
+        return [] if @model.id? || !@schema.key?(:id)
+
+        ["table #{@table} has an id column, but #{@model} declares id false"]
+      end
 
       def type_errors
         @model.field_definitions.filter_map do |definition|

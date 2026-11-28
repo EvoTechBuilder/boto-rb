@@ -31,11 +31,12 @@ module Boto
         primary_key_type(db)
       end
 
+      # A foreign key points at the id, so a table without one (id: false) cannot be referenced.
       def primary_key_type(db)
-        primary = db.schema(table, reload: true).find { |_name, info| info[:primary_key] }
-        raise ArgumentError, "#{table} has no primary key to reference" unless primary
+        id = db.schema(table, reload: true).to_h[:id]
+        raise ArgumentError, "table #{table.inspect} has no id to reference" unless id
 
-        primary.last[:db_type]
+        id.fetch(:db_type)
       end
 
       def plural(name)

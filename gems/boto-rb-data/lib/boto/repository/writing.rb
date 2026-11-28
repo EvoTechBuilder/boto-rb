@@ -17,6 +17,7 @@ module Boto
 
       # Returns the entity after the write, so a missing id shows up as nil with no extra query.
       def update(id, **attrs)
+        require_id!
         return update_model(id, attrs) if mapper.model?
 
         values = writable_values(attrs)
@@ -27,7 +28,15 @@ module Boto
       end
 
       def delete(id)
+        require_id!
         translate_violations { where_dataset(id: id).delete }.positive?
+      end
+
+      # Needs a filter: an empty one would delete the whole table. Returns the number of rows deleted.
+      def delete_where(**filters)
+        raise ArgumentError, "delete_where needs at least one filter" if filters.empty?
+
+        translate_violations { where_dataset(filters).delete }
       end
 
       # Repository calls inside the block share its connection, which Sequel keeps per fiber or thread.

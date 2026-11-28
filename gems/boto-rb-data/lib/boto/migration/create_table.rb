@@ -6,11 +6,12 @@ module Boto
     class CreateTable
       ID_TYPES = { integer: :integer, uuid: :uuid, uuid_v7: :uuid, uuid_v4: :uuid }.freeze
 
+      # id_type is nil for a table without id (id: false).
       attr_reader :table, :id_type
 
       def initialize(name, ids:, id: nil, timestamps: true, &block)
         @table = Identifier.check!(name)
-        @id_type = ID_TYPES.fetch(id || ids) { raise ArgumentError, "id must be one of: #{ID_TYPES.keys.join(", ")}" }
+        @id_type = id_type_for(id, ids)
         @timestamps = timestamps
         @block = block
       end
@@ -20,6 +21,13 @@ module Boto
       end
 
       private
+
+      # false is the table without id; nil falls back to the project's ids.
+      def id_type_for(id, ids)
+        return if id == false
+
+        ID_TYPES.fetch(id || ids) { raise ArgumentError, "id must be one of: #{ID_TYPES.keys.join(", ")}, or false" }
+      end
 
       def create(db)
         table, id_type, timestamps, block = @table, @id_type, @timestamps, @block

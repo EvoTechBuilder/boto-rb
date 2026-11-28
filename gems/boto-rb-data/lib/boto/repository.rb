@@ -30,6 +30,11 @@ module Boto
         !@mapper.nil? && !@table.nil?
       end
 
+      # Data entities always have an id; a model has one unless it declares id false.
+      def id?
+        !mapper.model? || mapper.entity.id?
+      end
+
       # Raises on the first problem between the entity and the table: a missing column, or a model type the column
       # cannot hold.
       def check!(db)
@@ -61,6 +66,18 @@ module Boto
 
       def dataset
         database[table_name]
+      end
+
+      # By-id calls on a model without id: the row has no id to look it up by.
+      def require_id!
+        return if id?
+
+        raise MissingIdError, "#{name} has no id: use where(...) or delete_where(...)"
+      end
+
+      # Read from the database, not the entity: these names never come from a request.
+      def primary_key_columns
+        database.schema(table_name).filter_map { |column, info| column if info[:primary_key] }
       end
 
       # Asked on every call, never memorized: a reload replaces the connection.
