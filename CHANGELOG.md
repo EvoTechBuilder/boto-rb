@@ -4,6 +4,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `Boto::Model`: typed, strict and immutable entities (`class Catalogo::Product < Boto::Model`), with the schema `field` types and constraints, `Boto::Model::Invalid` listing every error, implicit `id`, `created_at` and `updated_at`, `belongs_to` and `has_many` declared by name and resolved at boot, and `Boto::Model::NotLoadedError` for a relationship that was not loaded.
+- Repositories take a `Boto::Model` as `entity`: rows become validated models, `create` and `update` validate before SQL and fill the id (UUID v7, v4 or autoincrement) and timestamps, `includes:` loads relationships with one query each, and the boot checks column types.
+- `Boto::Migration.define` with `create_table`, `alter_table`, `references`, `up`/`down` and `execute`, over a type catalog for Postgres, SQLite and MySQL. Pending migrations are checked (types, options, names, tables, columns, foreign key types, reversibility) before any SQL runs. `Sequel.migration` files keep running.
+- `config/database.yml` per project (ERB with the project env); the `:database` plugin turns on by itself when the file exists. Gems can register automatic plugins in `boto/auto_plugins/*.rb`.
+- Botofile: `database :sqlite | :postgres | :mysql` and `ids :integer | :uuid_v7 | :uuid_v4`, for the solution and in a project block (`project "x", ... do ... end`, which also takes `generators`).
+- `boto new --database` (SQLite by default) writes `boto-rb-data` and the driver to the Gemfile; `boto add` writes the project `config/database.yml` and adds missing database gems.
+- `boto g model` writes the model (with a test of its validation), the repository and the migration from one list of fields (`string{n}`, `text`, `decimal{p,s}`, `json`, `uuid`, `bigint`, `references`), with `--skip-repository` and `--skip-migration`.
+- `Boto::Uuid`, `BigDecimal` and `Boto::Json` types for params, schemas and models.
+
+### Changed
+
+- `boto run <project>` takes the process `PORT` when it serves one project that is not a gateway (`--port` first, then `PORT`, then the project `.env`).
+- `boto g migration` writes `Boto::Migration.define`; `boto g repository` names the table with the plural of the last segment (`categories`); an endpoint `:id` follows a uuid model.
+
+### Deprecated
+
+- `app.use :database, url:` in `config/app.rb`: move the connection to `config/database.yml`.
+
 ## [0.19.0] - 2026-11-27
 
 ### Added

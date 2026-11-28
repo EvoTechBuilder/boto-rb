@@ -1,6 +1,6 @@
 # Camada de dados (proposta 0025)
 
-Status: **em andamento**
+Status: **concluído**
 
 ## Objetivo
 

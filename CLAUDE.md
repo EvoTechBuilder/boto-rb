@@ -65,6 +65,8 @@ no `dotnet new install`.
 - `boto add <template> <nome> [--refs a,b] [--framework react|vue]`
 - `boto ref <projeto> <referencia>`
 - `boto generate <schema|model|endpoint|operation|repository|migration> <projeto> <nome> [campos]`
+  (model: gera model, repository e migration; campos com `string{n}`,
+  `decimal{p,s}`, `references`, entre aspas por causa do shell)
   (endpoint: `[<verbo> <rota>]` opcional para `index`, `show`, `create`,
   `update`, `destroy` e `search`, que deduzem rota e schemas)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
@@ -77,7 +79,9 @@ no `dotnet new install`.
 - `boto test [--all | --affected]`
 - `boto openapi <projeto> [-o arquivo]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados)
-- `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`)
+- `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
+  `config/database.yml`, o `:database` liga sozinho; `database` e `ids` no
+  Botofile, SQLite por padrão)
 - `boto templates list | install <gem>`
 - `boto plugin new <gem> [--plugin nome] [--template nome]` (gera uma gem que
   estende o Boto; o template vai em `lib/boto/templates/<nome>/template.rb`,
@@ -109,14 +113,15 @@ apps/pedidos/
 ├── config/
 │   ├── app.rb           # plugins (todos os ambientes)
 │   ├── environments/    # development.rb, test.rb, production.rb: mesclam com o app.rb
+│   ├── database.yml     # banco por ambiente (ERB com o env do projeto); liga o :database
 │   └── credentials.yml.enc
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
 ├── endpoints/           # um endpoint por classe
 ├── schemas/             # contratos de entrada/saída
 ├── operations/          # regras de negócio: subclasses de Boto::Operation, .call devolve Result
-├── models/              # entidades (Data)
+├── models/              # Boto::Model (tipados, estritos, belongs_to/has_many)
 ├── repositories/        # Boto::Repository (gem boto-rb-data)
-├── db/migrations/       # migrations do Sequel
+├── db/migrations/       # Boto::Migration.define (validadas antes de rodar)
 ├── test/                # espelha as pastas acima
 └── Dockerfile
 ```

@@ -1,6 +1,6 @@
 # 0025 — Camada de dados: tipos, migrations, `Boto::Model`, relacionamentos e uuid
 
-Status: **aprovada**
+Status: **implementada**
 
 Depende da 0018 (`boto-rb-data`) e da 0024 (convenções do gerador). Substitui
 a decisão da 0018 de não ter um `config/database.yml`.

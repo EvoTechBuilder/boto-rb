@@ -129,8 +129,16 @@ as referências:
 ```ruby
 solution "loja"
 
+database :sqlite             # driver padrão dos projetos (sqlite, postgres, mysql)
+ids :uuid_v7                 # chave primária padrão (integer, uuid_v7, uuid_v4)
+
 project "dominio", template: :library
 project "pedidos", template: :webapi, refs: %w[dominio]
+project "legado",  template: :webapi do
+  database :postgres         # o bloco sobrescreve a solution
+  ids :integer
+  generators tests: false
+end
 ```
 
 O Boto valida o arquivo: uma referência a um projeto que não existe, ou um
@@ -298,20 +306,73 @@ result.value!            # o valor, ou levanta Boto::Operation::FailedError
 
 ## Banco de dados
 
-A gem opcional [`boto-rb-data`](gems/boto-rb-data) traz repositórios no
-estilo do Spring Data, o plugin `:database` e migrations, sobre o
-[Sequel](https://sequel.jeremyevans.net/).
+A gem [`boto-rb-data`](gems/boto-rb-data), que o `boto new` já coloca no
+Gemfile, traz models tipados, repositórios, relacionamentos e migrations, sobre
+o [Sequel](https://sequel.jeremyevans.net/), que fica escondido.
+
+### Configuração
+
+```bash
+boto new loja                      # SQLite por padrão; --database postgres | mysql
+boto add webapi catalogo           # gera apps/catalogo/config/database.yml
+```
+
+```yaml
+# apps/catalogo/config/database.yml
+development:
+  url: "<%= env.fetch("DATABASE_URL", "sqlite://db/development.sqlite3") %>"
+  pool: 5
+test:
+  url: "<%= env.fetch("DATABASE_URL", "sqlite://db/test.sqlite3") %>"
+production:
+  url: "<%= env.fetch("DATABASE_URL") %>"
+  pool: <%= env.fetch("DB_POOL", "10") %>
+```
+
+- **O plugin `:database` liga sozinho** quando o projeto tem
+  `config/database.yml`: conecta no boot, confere as tabelas e entra no
+  `/health/ready`. Não há `app.use :database` no `config/app.rb`.
+- **O ERB lê o `env` do projeto** (`.env` e processo). Senhas ficam fora do
+  arquivo, e só o ambiente lido precisa das variáveis dele.
+- **SQLite relativo à pasta do projeto:** `sqlite://db/development.sqlite3` fica
+  em `apps/catalogo/db/`. Coloque a URL entre aspas no YAML.
+
+### Models
 
 ```ruby
-# Gemfile: gem "boto-rb-data" e o driver (sqlite3, pg ou mysql2)
-
-# apps/catalogo/config/app.rb
-app.use :database, url: -> { app.env.fetch("DATABASE_URL") }, pool: 10
+# apps/catalogo/models/category.rb
+class Catalogo::Category < Boto::Model
+  field :name, String, min: 1, max: 80
+  has_many :products
+end
 
 # apps/catalogo/models/product.rb
-Catalogo::Product = Data.define(:id, :name, :price, :created_at, :updated_at)
+class Catalogo::Product < Boto::Model
+  field :name,  String, max: 120
+  field :price, BigDecimal, min: 0, precision: 10, scale: 2
+  field :description, String, required: false, text: true
+  belongs_to :category
+end
+```
 
-# apps/catalogo/repositories/product_repository.rb
+- **Tipados e estritos:** o mesmo `field` dos schemas (`String`, `Integer`,
+  `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::Uuid`,
+  `Boto::Json`, com `required:`, `min:`, `max:`, `pattern:` e `enum:`). O `new`
+  e o `with` validam tudo, sem converter, e levantam `Boto::Model::Invalid` com
+  todos os erros.
+- **Imutáveis e por valor**, como um `Data`: `with`, `==`, `to_h` e pattern
+  matching.
+- **`id`, `created_at` e `updated_at` implícitos.** O tipo do `id` vem do
+  `ids` do Botofile (`:integer`, `:uuid_v7` ou `:uuid_v4`). `timestamps false`
+  desliga os timestamps.
+- **Relacionamentos pelo nome:** `belongs_to :category` cria `category_id`, e
+  `has_many :products` acha `Catalogo::Product` pela convenção (`model:` e
+  `key:` sobrescrevem). Ler um relacionamento não carregado levanta
+  `Boto::Model::NotLoadedError`.
+
+### Repositórios
+
+```ruby
 class Catalogo::ProductRepository < Boto::Repository
   entity Catalogo::Product
   table :products
@@ -320,43 +381,71 @@ end
 
 ```ruby
 repo = Catalogo::ProductRepository
-repo.find(1)                               # entidade ou nil (find! levanta NotFound)
-repo.all(order: :name, limit: 50, offset: 0)
+repo.find(1, includes: :category)          # model ou nil (find! levanta NotFound)
+repo.all(order: :name, limit: 50, includes: [:category])
 repo.where(price: 10..50, order: :price)   # igualdade, Range, Array (IN) e nil (IS NULL)
-repo.find_by_name("Caneca")                # um find_by_<campo> por campo da entidade
+repo.find_by_name("Caneca")
 repo.exists?(name: "Caneca")
 repo.count
-repo.create(name: "Caneca", price: 39.9)   # id, created_at e updated_at preenchidos
-repo.update(1, price: 29.9)
+repo.create(name: "Caneca", price: BigDecimal("39.9"), category: categoria)
+repo.update(1, price: BigDecimal("29.9"))
 repo.delete(1)
-repo.transaction { ... }                   # transaction(rollback: :always) nos testes
+repo.transaction { ... }
 ```
 
-- **Entidades imutáveis:** são `Data`, serializadas direto pelos schemas no
-  `returns`.
-- **O boot confere cada repositório contra a sua tabela:** um campo da
-  entidade sem coluna faz o boot falhar, não o primeiro request.
-- **Só os campos da entidade:** `where`, `create` e `update` recusam outras
-  chaves, e `id` e os timestamps são controlados pelo repositório. Os valores
-  passam sempre por parâmetros do Sequel.
-- **Erros do banco:** unicidade e chave estrangeira viram
-  `Boto::Repository::UniqueViolation` e `ForeignKeyViolation`, sem os valores
+- **`includes:` sem N+1:** uma consulta por relacionamento, nunca uma por
+  registro.
+- **Validação antes do SQL:** `create` e `update` montam o model primeiro. O
+  `id` (UUID v7, v4 ou autoincremento) e os timestamps são preenchidos pelo
+  repositório.
+- **O boot confere cada repositório contra a tabela:** colunas, tipos e o
+  repositório de cada relacionamento.
+- **Erros do banco:** `UniqueViolation` e `ForeignKeyViolation`, sem os valores
   na mensagem.
-- **Consulta própria:** um método privado `query { |dataset| ... }` dentro do
-  repositório devolve entidades.
-- **Conexão:** uma por projeto, compatível com fibers (Falcon), e o
-  `/health/ready` ganha o check `database`. Os horários são gravados e lidos
-  em UTC.
+- **Consulta própria:** o método privado `query { |dataset| ... }`.
+
+### Migrations
+
+```ruby
+# apps/catalogo/db/migrations/20261128140000_create_products.rb
+Boto::Migration.define do
+  create_table :products do |t|              # id e timestamps pelo ids do projeto
+    t.string :name, null: false, size: 120
+    t.decimal :price, null: false, precision: 10, scale: 2
+    t.text :description
+    t.references :category                   # category_id com o tipo da PK, e a FK
+  end
+end
+```
+
+- **Tipos do Boto** (`string`, `text`, `integer`, `bigint`, `float`, `decimal`,
+  `boolean`, `date`, `time`, `json`, `uuid`, `references`), traduzidos para
+  Postgres, SQLite e MySQL.
+- **Validadas antes de rodar:** o `boto db migrate` confere todas as
+  pendentes (tipos, opções, nomes, tabelas, colunas, tipos das FKs) e não
+  executa nada se houver erro, com o arquivo e a linha.
+- **Rollback automático** para `create_table`, `add`, `index` e `references`;
+  `up`/`down` e `execute` para o resto. Migrations antigas em
+  `Sequel.migration` continuam rodando.
+
+### Gerando
 
 ```bash
-boto g migration catalogo create_products   # db/migrations/<timestamp>_create_products.rb
-boto g repository catalogo product          # repositories/product_repository.rb e o teste
-boto db migrate [projeto]
-boto db rollback catalogo --steps 2
-boto db status [projeto]
+boto g model catalogo category 'name:string{80}'
+boto g model catalogo product 'name:string{120}' 'price:decimal{10,2}' description:text? category:references
+boto db migrate catalogo
 ```
 
-O `boto test` migra o banco de teste de cada projeto antes de rodar.
+- **Um comando, três arquivos:** o model (com um teste que confere a
+  validação), o repositório e a migration, todos a partir da mesma lista de
+  campos. `--skip-repository`, `--skip-migration`, `--skip-tests` e `--force`.
+- **Aspas em `{n}` e `{p,s}`:** sem elas, o shell expande as chaves.
+- **Sem a `boto-rb-data` no Gemfile,** só o model é gerado, com um aviso.
+- `boto g migration` e `boto g repository` continuam para casos avulsos;
+  `boto db migrate | rollback [--steps N] | status [projeto]`; o `boto test`
+  migra o banco de teste de cada projeto antes de rodar.
+
+<p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
 ## Erros
 
