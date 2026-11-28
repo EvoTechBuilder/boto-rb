@@ -23,18 +23,25 @@ module Boto
       end
 
       def self.environment_block(text, path, env_name, env)
-        data = YAML.safe_load(ERB.new(text).result_with_hash(env: env), permitted_classes: [], aliases: false)
+        data = YAML.safe_load(ERB.new(text).result_with_hash(env: DeferredEnv.new(env)), permitted_classes: [], aliases: false)
         block = data.is_a?(Hash) ? data[env_name] : nil
         raise Error, format(ENVIRONMENT_MESSAGE, path: path, env: env_name) unless block.is_a?(Hash)
 
+        check_missing!(block, path)
         block
-      rescue KeyError => error
-        # A missing variable in the ERB: its message names the variable, not a value.
-        raise Error, "#{path}: #{error.message}", cause: nil
       rescue Psych::Exception, NameError => error
         raise Error, format(PARSE_MESSAGE, path: path, error: error.class), cause: nil
       end
-      private_class_method :environment_block
+
+      # Only the chosen environment needs its variables: production's DATABASE_URL must not break a dev boot.
+      def self.check_missing!(block, path)
+        block.each_value do |value|
+          key = DeferredEnv.missing_key(value)
+          raise Error, %(#{path}: key not found: "#{key}") if key
+        end
+      end
+
+      private_class_method :environment_block, :check_missing!
     end
   end
 end

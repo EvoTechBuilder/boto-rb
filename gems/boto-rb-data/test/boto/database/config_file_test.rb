@@ -97,6 +97,13 @@ class ConfigFileTest < Minitest::Test
     assert_nil error.cause
   end
 
+  def test_a_missing_variable_of_another_environment_does_not_break_this_one
+    text = "development:\n  url: 'sqlite::memory:'\nproduction:\n  url: '<%= env.fetch(\"SHOP_URL\") %>'\n"
+    settings = Boto::Database::ConfigFile.parse(text, path: PATH, env_name: "development", env: Boto::Env.new({}))
+
+    refute_nil settings
+  end
+
   def test_invalid_yaml_is_reported_without_the_text
     error = assert_raises(Boto::Database::ConfigFile::Error) { parse("production: [\n  url: #{SECRET}") }
 
