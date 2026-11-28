@@ -173,6 +173,45 @@ class Boto::CLI::DbCommandTest < Minitest::Test
 
   private
 
+  def test_migrate_reads_the_url_of_config_database_yml
+    use_database_yml(<<~YAML)
+      development:
+        url: "sqlite://#{File.join(@root, DB_FILE)}"
+    YAML
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS)
+
+    assert_equal 0, db(%w[migrate catalogo]).call
+    assert_equal "#{DATABASE_PROJECT}: migrated #{FIRST_MIGRATION}\n", @out.string
+    assert_equal [:products], tables
+  end
+
+  def test_status_reads_the_separate_fields_of_config_database_yml
+    use_database_yml(<<~YAML)
+      development:
+        adapter: sqlite
+        database: #{File.join(@root, DB_FILE)}
+    YAML
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS)
+
+    db(%w[status catalogo]).call
+    assert_equal "#{DATABASE_PROJECT}  down  #{FIRST_MIGRATION}\n", @out.string
+  end
+
+  def test_config_database_yml_without_the_environment_is_a_one_line_error
+    use_database_yml("production:\n  url: \"sqlite::memory:\"\n")
+    error = assert_raises(Boto::CLI::Error) { db(%w[migrate catalogo]).call }
+
+    assert_includes error.message, %(no "development" environment)
+    assert_includes error.message, "config/database.yml"
+  end
+
+  def test_database_yml_is_the_only_source_when_the_app_has_no_url
+    use_database_yml("development:\n  url: \"sqlite::memory:\"\n")
+
+    db(%w[status]).call
+    assert_equal "#{DATABASE_PROJECT}: no migrations\n", @out.string
+  end
+
   def db(argv, env: {}, require_library: -> {})
     Boto::CLI::Commands::Db.new(argv, out: @out, err: @err, cwd: @dir, env: env, require_library: require_library)
   end
@@ -197,6 +236,12 @@ class Boto::CLI::DbCommandTest < Minitest::Test
         app.use :database, url: #{url.inspect}
       end
     RUBY
+  end
+
+  def use_database_yml(text)
+    path = File.join(@dir, "apps", DATABASE_PROJECT, "config", "database.yml")
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
   end
 
   def write_migration(name, body)

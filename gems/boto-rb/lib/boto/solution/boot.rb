@@ -61,10 +61,13 @@ module Boto
 
     # Builds the project's Configuration without loading its code or starting its plugins, so the CLI can
     # read plugin options (e.g. a database URL) before the tables exist.
+    # Auto plugins are applied after both config files, so an environment file can still remove one.
     def configuration(name, env_name:)
       env_name = validate_environment_name(env_name)
       env = project_env(name, env_name)
-      Configuration.load(config_paths(name, env_name), env_name: env_name, env: env)
+      dir = project_dir(name)
+      config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir)
+      AutoPlugins.apply(config, dir)
     end
 
     # Stops the apps before unloading, so plugins still see the project code. Safe to call twice.

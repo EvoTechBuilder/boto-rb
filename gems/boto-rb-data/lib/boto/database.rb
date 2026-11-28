@@ -8,6 +8,8 @@ require "zeitwerk"
 Sequel.default_timezone = :utc
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
+# Files that Boto::AutoPlugins loads by path; they define no constant.
+loader.ignore("#{__dir__}/auto_plugins")
 loader.setup
 
 module Boto

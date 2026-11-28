@@ -16,14 +16,14 @@ module Boto
     PHASES = [APP_PHASE, ENVIRONMENT_PHASE].freeze
     BUILT_MESSAGE = "configuration is already built"
 
-    attr_reader :env_name, :env
+    attr_reader :env_name, :env, :project_dir
 
     # paths is one file or [config/app.rb, config/environments/<env>.rb]; missing files are skipped.
-    def self.load(paths, env_name:, env: nil)
+    def self.load(paths, env_name:, env: nil, project_dir: nil)
       paths = Array(paths)
       raise ArgumentError, "expected at most #{PHASES.size} config files" if paths.size > PHASES.size
 
-      config = new(env_name: env_name, env: env)
+      config = new(env_name: env_name, env: env, project_dir: project_dir)
       paths.zip(PHASES).each do |path, phase|
         next unless File.file?(path)
 
@@ -46,10 +46,11 @@ module Boto
     end
     private_class_method :evaluate
 
-    # env is the Boto::Env of the project; nil until the loader passes one.
-    def initialize(env_name:, env: nil)
+    # env is the Boto::Env of the project and project_dir its folder; nil until the loader passes them.
+    def initialize(env_name:, env: nil, project_dir: nil)
       @env_name = env_name
       @env = env
+      @project_dir = project_dir
       @declarations = {}
       @phase = APP_PHASE
     end
@@ -59,6 +60,8 @@ module Boto
       declare(PluginLookup.resolve(plugin_ref), options)
       self
     end
+
+    def declared?(name) = @declarations.key?(name.to_sym)
 
     def remove(name)
       ensure_not_built!
@@ -118,7 +121,7 @@ module Boto
     end
 
     def build(declaration)
-      declaration.klass.new(env_name: env_name, **declaration.options)
+      declaration.klass.new(env_name: env_name, env: env, project_dir: project_dir, **declaration.options)
     end
 
     def ensure_not_built!

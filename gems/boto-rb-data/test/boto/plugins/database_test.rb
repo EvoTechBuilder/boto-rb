@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "fileutils"
+require "stringio"
+require "tmpdir"
 
 # Only this namespace has a repository, so the other plugin tests never run the schema check.
 module SchemaCheckShop
@@ -19,11 +22,61 @@ class DatabasePluginTest < Minitest::Test
 
   def setup
     @plugins = []
+    @dirs = []
   end
 
   def teardown
     @plugins.each(&:stop)
     Boto::Database::Connections.unregister(DatabaseTestShop)
+    @dirs.each { FileUtils.remove_entry(_1) }
+  end
+
+  def test_without_url_it_reads_config_database_yml_of_the_project
+    plugin = build_plugin(url: nil, project_dir: project_with_yaml(<<~YAML))
+      test:
+        url: "sqlite::memory:"
+        pool: 2
+    YAML
+
+    assert_includes plugin.inspect, "pool=2"
+    assert_includes plugin.inspect, "sqlite::memory:"
+  end
+
+  def test_file_connection_registers_and_answers_the_health_check
+    dir = project_with_yaml(<<~YAML)
+      test:
+        adapter: sqlite
+        database: ":memory:"
+    YAML
+    plugin = build_plugin(url: nil, project_dir: dir)
+    plugin.attach(app_named(DatabaseTestShop))
+    @plugins << plugin
+    plugin.start
+
+    assert Boto::Database::Connections.registered?(DatabaseTestShop)
+    assert plugin.health_checks.fetch(:database).call
+  end
+
+  def test_without_url_or_project_file_it_fails_at_boot
+    error = assert_raises(ArgumentError) { build_plugin(url: nil) }
+
+    assert_equal "database: needs url: or config/database.yml in the project", error.message
+  end
+
+  def test_url_option_wins_over_the_file_and_warns_once
+    dir = project_with_yaml("test:\n  adapter: sqlite\n  database: other.db\n")
+    warnings = StringIO.new
+    plugin = build_plugin(project_dir: dir, warn_output: warnings)
+
+    assert_includes plugin.inspect, MEMORY_URL
+    refute_includes plugin.inspect, "other.db"
+    assert_equal "database: url: in config/app.rb is deprecated; move it to config/database.yml\n", warnings.string
+  end
+
+  def test_pool_option_overrides_the_file_pool
+    dir = project_with_yaml("test:\n  url: \"sqlite::memory:\"\n  pool: 2\n")
+
+    assert_includes build_plugin(url: nil, project_dir: dir, pool: 4).inspect, "pool=4"
   end
 
   def test_pool_must_be_a_positive_integer
@@ -148,8 +201,16 @@ class DatabasePluginTest < Minitest::Test
   private
 
   def build_plugin(**options)
-    options = { url: MEMORY_URL }.merge(options)
-    Boto::Plugins::Database.new(env_name: "test", **options)
+    options = { url: MEMORY_URL, warn_output: StringIO.new }.merge(options)
+    Boto::Plugins::Database.new(env_name: "test", env: {}, **options)
+  end
+
+  def project_with_yaml(text)
+    dir = Dir.mktmpdir("database-plugin")
+    @dirs << dir
+    FileUtils.mkdir_p(File.join(dir, "config"))
+    File.write(File.join(dir, "config", "database.yml"), text)
+    dir
   end
 
   def start_plugin(**options)

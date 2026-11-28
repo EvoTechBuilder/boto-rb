@@ -33,10 +33,13 @@ module Boto
       end
     end
 
-    attr_reader :env_name
+    attr_reader :env_name, :project_dir, :env
 
-    def initialize(env_name:, **options)
+    # project_dir and env come from the project's boot; a plugin that reads the project's files or variables uses them.
+    def initialize(env_name:, project_dir: nil, env: nil, **options)
       @env_name = env_name
+      @project_dir = project_dir
+      @env = env
       configure(**options)
     end
 

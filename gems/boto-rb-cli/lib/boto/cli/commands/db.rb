@@ -36,6 +36,13 @@ module Boto
 
         def call
           require_library!
+          run
+        end
+
+        private
+
+        # The rescue lives here, not in #call: its constant only exists once the library is loaded.
+        def run
           options = {}
           subcommand, project_name, *extra = parse_arguments(options)
           ensure_usage!(subcommand, project_name, extra)
@@ -48,9 +55,9 @@ module Boto
 
           projects.each { |name| perform(subcommand, tasks, name, steps) }
           SUCCESS
+        rescue Boto::Database::ConfigFile::Error => error
+          raise Error, error.message
         end
-
-        private
 
         # Any LoadError here means the library cannot be used from this project, whatever the missing file is.
         def require_library!

@@ -7,14 +7,17 @@ module Boto
   module Plugins
     # Connects the project to its database with Sequel. The connection is registered under the project
     # namespace at start, and it answers the /health/ready probe with a test query.
+    # Without options it reads config/database.yml; a url: option is deprecated and wins over the file.
     class Database < Boto::Plugin
-      DEFAULT_POOL = 5
       MASK = "***"
       UNPARSEABLE_URL = "[unparseable url]"
       FIBER_EXTENSION = :fiber_concurrency
       HEALTH_CHECK = :database
       URL_MESSAGE = "database: url must be a non-empty String or a callable that returns one"
       POOL_MESSAGE = "database: pool must be a positive Integer"
+      NO_SOURCE_MESSAGE = "database: needs url: or config/database.yml in the project"
+      DEPRECATED_URL_MESSAGE = "database: url: in config/app.rb is deprecated; move it to config/database.yml"
+      SUMMARY_KEYS = %i[adapter host port database].freeze
 
       # No #call: the plugin only has a lifecycle (connect, disconnect, health), so the core leaves it out of
       # every request stack.
@@ -45,12 +48,12 @@ module Boto
       end
 
       def inspect
-        "#<#{self.class.name} url=#{masked_url} pool=#{@pool}>"
+        "#<#{self.class.name} target=#{masked_target} pool=#{@pool}>"
       end
 
       # A new Sequel::Database on every call, not registered: the caller owns it and must disconnect it.
       def open_connection
-        Sequel.connect(@url, max_connections: @pool, test: true, logger: @logger)
+        Sequel.connect(@target, max_connections: @pool, test: true, logger: @logger)
       rescue StandardError => error
         # cause: nil keeps the driver error, which may print the URL, out of the boot report.
         raise Boto::Database::ConnectionError, "database: could not connect (#{error.class})", cause: nil
@@ -58,11 +61,28 @@ module Boto
 
       private
 
-      def configure(url:, pool: DEFAULT_POOL, logger: nil)
-        @url = resolve_url(url)
-        @pool = validate_pool(pool)
+      def configure(url: nil, pool: nil, logger: nil, warn_output: $stderr)
         @logger = logger
+        url ? configure_url(url, pool, warn_output) : configure_file(pool)
       end
+
+      def configure_url(url, pool, warn_output)
+        warn_output.puts(DEPRECATED_URL_MESSAGE)
+        @target = resolve_url(url)
+        @pool = validate_pool(pool || Boto::Database::ConnectionSettings::DEFAULT_POOL)
+      end
+
+      def configure_file(pool)
+        raise ArgumentError, NO_SOURCE_MESSAGE unless config_file?
+
+        settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env)
+        @target = settings.target
+        @pool = validate_pool(pool || settings.pool)
+      end
+
+      def config_file? = project_dir && File.file?(config_path)
+
+      def config_path = File.join(project_dir.to_s, Boto::Database::ConfigFile::RELATIVE_PATH)
 
       # A callable is resolved here, at boot, so a missing secret (KeyError) stops the boot.
       def resolve_url(url)
@@ -94,8 +114,14 @@ module Boto
         end
       end
 
-      def masked_url
-        uri = URI.parse(@url)
+      def masked_target
+        return masked_url(@target) unless @target.is_a?(Hash)
+
+        @target.slice(*SUMMARY_KEYS).inspect
+      end
+
+      def masked_url(url)
+        uri = URI.parse(url)
         uri.password = MASK if uri.password
         uri.to_s
       rescue URI::InvalidURIError

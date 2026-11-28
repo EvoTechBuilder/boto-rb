@@ -30,8 +30,10 @@ module Boto
 
       private
 
+      # Built once per project: building it again would repeat the deprecation warning of an url: option.
       def plugin_for(name)
-        @boot.configuration(name, env_name: @env_name).build_only(PLUGIN)
+        @plugins ||= {}
+        @plugins.fetch(name) { @plugins[name] = @boot.configuration(name, env_name: @env_name).build_only(PLUGIN) }
       end
 
       def with_migrator(name)
