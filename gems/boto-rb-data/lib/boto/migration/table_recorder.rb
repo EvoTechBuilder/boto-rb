@@ -32,6 +32,15 @@ module Boto
         @recorder.guard { @recorder.check_columns(@table, columns) }
       end
 
+      # t.strin :name is the commonest typo: it becomes an unknown type problem with a suggestion, not a NoMethodError.
+      def method_missing(type, name = nil, **options)
+        return super unless name.is_a?(Symbol) || name.is_a?(String)
+
+        column(type, name, **options)
+      end
+
+      def respond_to_missing?(*) = false
+
       private
 
       def add_column(name)

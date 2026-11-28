@@ -172,6 +172,23 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     assert_equal 0, db(%w[migrate], env: {}).call
   end
 
+  def test_invalid_pending_migrations_are_listed_without_a_backtrace
+    dir = File.join(@dir, "apps", DATABASE_PROJECT, "db", "migrations")
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "20260101000000_bad.rb"), <<~RUBY)
+      Boto::Migration.define do
+        create_table :tags do |t|
+          t.strin :name
+        end
+      end
+    RUBY
+
+    error = assert_raises(Boto::CLI::Error) { db(%w[migrate]).call }
+
+    assert_includes error.message, "nothing was run, fix the migrations first"
+    assert_includes error.message, "20260101000000_bad.rb:3: unknown type :strin (did you mean :string?)"
+  end
+
   def test_migrate_reads_the_url_of_config_database_yml
     use_database_yml(<<~YAML)
       development:

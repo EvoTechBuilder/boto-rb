@@ -117,6 +117,9 @@ module Boto
         rescue Boto::Database::ConnectionError, Sequel::Error => error
           # A database that is down or a broken migration is a usage error here: one line, no backtrace.
           raise Error, "#{name}: #{error.message}"
+        rescue Boto::Migration::PlanError, Boto::Migration::IrreversibleError => error
+          # Each problem already names its file and line; nothing ran, so the list is the whole answer.
+          raise Error, "#{name}: nothing was run, fix the migrations first:\n#{error.message}"
         end
 
         def report_migrated(name, applied)
