@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-28
+
 ### Added
 
 - `Boto::Model`: typed, strict and immutable entities (`class Catalogo::Product < Boto::Model`), with the schema `field` types and constraints, `Boto::Model::Invalid` listing every error, implicit `id`, `created_at` and `updated_at`, `belongs_to` and `has_many` declared by name and resolved at boot, and `Boto::Model::NotLoadedError` for a relationship that was not loaded.
