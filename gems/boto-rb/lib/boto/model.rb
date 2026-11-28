@@ -64,6 +64,9 @@ module Boto
 
     def self.compiled? = @compiled == true
 
+    # The id type the project compiled with (:integer, :uuid_v7 or :uuid_v4), nil before compile!.
+    def self.ids = @ids
+
     def self.new(**attrs)
       compile!
       super
@@ -78,6 +81,7 @@ module Boto
       definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?)
       Associations.check_names!(resolved, definitions.map(&:name))
       install(definitions, resolved)
+      @ids = ids
       Compiler.new(self).compile
       @compiled = true
       self

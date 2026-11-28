@@ -7,27 +7,27 @@ module Boto
     module Reading
       DEFAULT_ORDER = :id
 
-      def find(id)
-        first_row(where_dataset(id: id))
+      def find(id, includes: nil)
+        first_row(where_dataset(id: id), includes)
       end
 
-      def find!(id)
-        find(id) || raise(NotFound.new(mapper.entity, id))
+      def find!(id, includes: nil)
+        find(id, includes:) || raise(NotFound.new(mapper.entity, id))
       end
 
-      def all(order: nil, limit: nil, offset: nil)
-        select_rows(dataset, order: order, limit: limit, offset: offset)
+      def all(order: nil, limit: nil, offset: nil, includes: nil)
+        select_rows(dataset, order: order, limit: limit, offset: offset, includes: includes)
       end
 
-      # order, limit and offset are reserved: a field with one of these names is filtered with find_by_<field>
-      # or query, because the keyword configures the query instead.
-      def where(order: nil, limit: nil, offset: nil, **filters)
-        select_rows(where_dataset(filters), order: order, limit: limit, offset: offset)
+      # order, limit, offset and includes are reserved: a field with one of these names is filtered with
+      # find_by_<field> or query, because the keyword configures the query instead.
+      def where(order: nil, limit: nil, offset: nil, includes: nil, **filters)
+        select_rows(where_dataset(filters), order: order, limit: limit, offset: offset, includes: includes)
       end
 
       # Goes through select_rows, not #where, so a field named order still filters.
-      def find_by(member, value)
-        select_rows(where_dataset({ member => value }), limit: 1).first
+      def find_by(member, value, includes: nil)
+        select_rows(where_dataset({ member => value }), limit: 1, includes: includes).first
       end
 
       def exists?(**filters)
@@ -42,7 +42,7 @@ module Boto
 
       # Escape hatch for queries the basics do not cover: the block gets the table dataset and returns one.
       def query
-        map_rows(yield(dataset))
+        build_rows(yield(dataset).all, nil)
       end
 
       def where_dataset(filters)
@@ -51,11 +51,11 @@ module Boto
         dataset.where(filters.to_h { |key, value| [mapper.member(key), value] })
       end
 
-      def select_rows(source, order: nil, limit: nil, offset: nil)
+      def select_rows(source, order: nil, limit: nil, offset: nil, includes: nil)
         rows = source.order(*order_fields(order))
         rows = rows.limit(non_negative(limit, :limit)) if limit
         rows = rows.offset(non_negative(offset, :offset)) if offset
-        map_rows(rows)
+        build_rows(rows.all, includes)
       end
 
       def order_fields(order)
@@ -70,13 +70,21 @@ module Boto
         raise ArgumentError, "#{option} must be a non-negative Integer"
       end
 
-      def first_row(source)
+      def first_row(source, includes)
         row = source.first
-        row && mapper.build(row)
+        row && build_rows([row], includes).first
       end
 
-      def map_rows(source)
-        source.map { mapper.build(_1) }
+      # The relationships load before the rows are built, because a model takes them in its constructor.
+      def build_rows(rows, includes)
+        preloaded = Including.preload(mapper, rows, includes)
+        rows.map { build_row(_1, preloaded) }
+      end
+
+      def build_row(row, preloaded)
+        mapper.build(Including.attach(row, preloaded))
+      rescue Boto::Model::Invalid => error
+        raise Boto::Model::Invalid.new([{ field: "#{name} (id #{row[:id]})", message: error.message }])
       end
     end
   end

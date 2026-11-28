@@ -8,6 +8,8 @@ module Boto
       MANAGED_FIELDS = %i[id created_at updated_at].freeze
 
       def create(**attrs)
+        return create_model(attrs) if mapper.model?
+
         row = writable_values(attrs).merge(timestamps_for(:created_at, :updated_at))
         id = translate_violations { dataset.insert(row) }
         find!(id)
@@ -15,6 +17,8 @@ module Boto
 
       # Returns the entity after the write, so a missing id shows up as nil with no extra query.
       def update(id, **attrs)
+        return update_model(id, attrs) if mapper.model?
+
         values = writable_values(attrs)
         return find(id) if values.empty?
 
@@ -40,14 +44,20 @@ module Boto
 
       def writable_member(key)
         member = mapper.member(key)
-        return member unless MANAGED_FIELDS.include?(member)
+        refuse_managed(member)
+        member
+      end
+
+      def refuse_managed(member)
+        return unless MANAGED_FIELDS.include?(member)
 
         raise ArgumentError, %(field "#{member}" is managed by the repository)
       end
 
       # Only the timestamps the entity declares, so the repository never writes a column the entity lacks.
+      # UTC, so the stored times do not depend on the machine's zone.
       def timestamps_for(*fields)
-        now = clock.call
+        now = clock.call.getutc
         fields.select { mapper.members.include?(_1) }.to_h { [_1, now] }
       end
 

@@ -26,6 +26,19 @@ module Boto
       def missing_columns(columns)
         members - columns
       end
+
+      def schema_errors(table, schema)
+        missing_columns(schema.keys).map { %(column "#{_1}" of #{entity} is missing in table #{table}) }
+      end
+
+      # Data has no relationships; Boto::Model mappers answer these.
+      def model? = false
+
+      def associations_for(names) = names.map { association(_1) }
+
+      def association(name)
+        raise ArgumentError, %(unknown association "#{name}" for #{entity})
+      end
     end
   end
 end
