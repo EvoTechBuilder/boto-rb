@@ -28,7 +28,7 @@ a decisão da 0018 de não ter um `config/database.yml`.
 ```ruby
 solution "loja"
 
-database :postgres               # driver padrão da solution (postgres, sqlite, mysql)
+database :postgres               # driver da solution (sqlite é o padrão; postgres, mysql)
 ids :uuid_v7                     # chave primária padrão (integer, uuid_v7, uuid_v4)
 generators tests: true
 
@@ -44,7 +44,7 @@ end
 - **`ids`:** `:integer` (padrão, autoincremento), `:uuid_v7` ou `:uuid_v4`.
   Hierarquia: o padrão do Boto, depois a solution, depois o projeto, depois a
   tabela.
-- **`database`:** `:postgres` (padrão), `:sqlite` ou `:mysql`. Diz qual driver o
+- **`database`:** `:sqlite` (padrão), `:postgres` ou `:mysql`. Diz qual driver o
   `boto new` e o `boto add` usam e qual `config/database.yml` o `boto add` gera.
 - **Bloco do projeto:** `project "x", ... do ... end` aceita `ids`, `database` e
   `generators`. A forma `generators: { tests: }` na linha continua valendo.
@@ -52,14 +52,15 @@ end
 ### `boto new` e `boto add`
 
 ```bash
-boto new loja                        # --database postgres (padrão) | sqlite | mysql
+boto new loja                        # --database sqlite (padrão) | postgres | mysql
 boto add webapi catalogo
 ```
 
 - **`boto new`:** o Gemfile nasce com `boto-rb-data` e o driver (`pg`,
   `sqlite3` ou `mysql2`), e o Botofile com `database :<driver>`. Sem
-  `--database`, o driver é o Postgres: `boto new loja` grava `gem "pg"` e
-  `database :postgres`.
+  `--database`, o driver é o SQLite: `boto new loja` grava `gem "sqlite3"` e
+  `database :sqlite`, para o projeto novo subir sem servidor de banco.
+  Postgres e MySQL vêm por `--database` ou pelo bloco do projeto.
 - **`boto add`:** um template HTTP nasce com `config/database.yml`. Se a gem
   ou o driver faltarem no Gemfile, o comando acrescenta a linha e manda rodar o
   `bundle install`, como o `boto templates install`.

@@ -131,12 +131,12 @@ Repository com `includes:`, e os geradores (`boto new --database`,
 
 ## Task 9: `boto new --database` e `boto add`
 
-- **Arquivos:** CLI `commands/new.rb` (`--database`, padrão postgres; gem e
+- **Arquivos:** CLI `commands/new.rb` (`--database`, padrão sqlite; gem e
   driver no Gemfile; `database :x` no Botofile), `commands/add.rb`
   (`config/database.yml` nos templates HTTP pelo driver do projeto; linhas
   da gem/driver no Gemfile quando faltam), templates de `database.yml` por
   driver.
-- **Testes:** os três drivers, padrão postgres, Gemfile já completo, aviso
+- **Testes:** os três drivers, padrão sqlite, Gemfile já completo, aviso
   de `bundle install`.
 - **Dependências:** Task 7.
 - **Comando:** `cd gems/boto-rb-cli && bundle exec rake test`.
