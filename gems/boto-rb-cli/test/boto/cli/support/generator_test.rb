@@ -5,7 +5,8 @@ require "fileutils"
 require "tmpdir"
 
 class Boto::CLI::GeneratorTest < Minitest::Test
-  LOCALS = { name: "shop", ruby_version: "4.0.0", boto_version: "0.1.0" }.freeze
+  LOCALS = { name: "shop", ruby_version: "4.0.0", boto_version: "0.1.0", database: :postgres,
+             database_gem: %(gem "pg", "~> 1.5") }.freeze
 
   def test_missing_folder_raises
     error = assert_raises(Boto::CLI::Error) { Boto::CLI::Generator.new("does_not_exist") }

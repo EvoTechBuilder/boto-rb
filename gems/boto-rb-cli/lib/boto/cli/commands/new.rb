@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "optparse"
+
 module Boto
   module CLI
     module Commands
@@ -8,14 +10,16 @@ module Boto
         TEMPLATE = "solution"
         USAGE = "Usage: boto new <name>"
         POSITION = 1
+        DATABASE_KEY = :database
+        OPTIONS = [
+          Option.new(key: DATABASE_KEY, flags: %w[--database], argument: "DRIVER",
+                     description: "Database driver, default sqlite: postgres, sqlite or mysql")
+        ].freeze
 
         def call
-          name = name_argument
+          name, driver = arguments
           ensure_available!(name)
-          files = Generator.new(Generator.official_dir(TEMPLATE)).generate(
-            File.join(cwd, name),
-            name: name, ruby_version: RUBY_VERSION, boto_version: Boto::CLI::VERSION
-          )
+          files = Generator.new(Generator.official_dir(TEMPLATE)).generate(File.join(cwd, name), locals(name, driver))
           files.each { |file| out.puts "create #{name}/#{file}" }
           out.puts "Next: cd #{name} && boto add webapi api"
           SUCCESS
@@ -23,12 +27,33 @@ module Boto
 
         private
 
-        def name_argument
-          name = argv.first
+        def arguments
+          values = {}
+          name = option_parser(values).parse(argv).first
           raise Error, USAGE if name.nil?
+
+          [validated_name(name), driver_from(values)]
+        rescue OptionParser::ParseError => error
+          raise Error, error.message
+        end
+
+        def validated_name(name)
           raise Error, %(invalid solution name "#{name}") unless Boto::Botofile::NAME_FORMAT.match?(name)
 
           name
+        end
+
+        def driver_from(values)
+          value = values.fetch(DATABASE_KEY, Boto::Botofile::DEFAULT_DATABASE.to_s)
+          driver = value.to_sym
+          return driver if Boto::Botofile::DATABASES.include?(driver)
+
+          raise Error, %(invalid database "#{value}", use one of: #{Boto::Botofile::DATABASES.join(", ")})
+        end
+
+        def locals(name, driver)
+          { name: name, ruby_version: RUBY_VERSION, boto_version: Boto::CLI::VERSION,
+            database: driver, database_gem: DatabaseGems.driver_declaration(driver) }
         end
 
         def ensure_available!(name)

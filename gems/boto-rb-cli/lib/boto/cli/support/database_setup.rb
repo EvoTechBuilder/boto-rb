@@ -1,0 +1,23 @@
+# frozen_string_literal: true
+
+module Boto
+  module CLI
+    # What `boto add` writes for the database of an HTTP project: config/database.yml for the driver its solution declares.
+    class DatabaseSetup
+      TEMPLATES_FOLDER = "database"
+
+      def initialize(solution:, project:, driver:)
+        @solution = solution
+        @project = project
+        @driver = driver
+      end
+
+      def gems = DatabaseGems.declarations(@driver)
+
+      def generate(target_dir)
+        source = Generator.official_dir(File.join(TEMPLATES_FOLDER, @driver.to_s))
+        Generator.new(source).generate(target_dir, solution: @solution, name: @project)
+      end
+    end
+  end
+end

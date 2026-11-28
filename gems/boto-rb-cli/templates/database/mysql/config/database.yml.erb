@@ -1,0 +1,10 @@
+# Database of <%= name %>. Values come from the project env (.env files and the process); keep passwords out of this file.
+development:
+  url: "<%%= env.fetch("DATABASE_URL", "mysql2://root@localhost/<%= solution %>_<%= name %>_development") %>"
+  pool: 5
+test:
+  url: "<%%= env.fetch("DATABASE_URL", "mysql2://root@localhost/<%= solution %>_<%= name %>_test") %>"
+  pool: 5
+production:
+  url: "<%%= env.fetch("DATABASE_URL") %>"
+  pool: <%%= env.fetch("DB_POOL", "10") %>

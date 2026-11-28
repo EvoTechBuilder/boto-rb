@@ -97,6 +97,7 @@ class Boto::CLI::DbCommandTest < Minitest::Test
   end
 
   def test_without_projects_database_reports_it
+    without_database_yml(@dir, DATABASE_PROJECT)
     db(%w[migrate]).call
     assert_equal "no projects with :database\n", @out.string
   end
@@ -171,8 +172,6 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     assert_equal 0, db(%w[migrate], env: {}).call
   end
 
-  private
-
   def test_migrate_reads_the_url_of_config_database_yml
     use_database_yml(<<~YAML)
       development:
@@ -212,6 +211,8 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     assert_equal "#{DATABASE_PROJECT}: no migrations\n", @out.string
   end
 
+  private
+
   def db(argv, env: {}, require_library: -> {})
     Boto::CLI::Commands::Db.new(argv, out: @out, err: @err, cwd: @dir, env: env, require_library: require_library)
   end
@@ -223,7 +224,13 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     [DATABASE_PROJECT, PLAIN_PROJECT].each do |name|
       Boto::CLI::Commands::Add.new(%w[webapi] + [name], cwd: dir, **quiet).call
     end
+    without_database_yml(dir, PLAIN_PROJECT)
     dir
+  end
+
+  # Every HTTP project gets a database.yml from boto add, so a project without a database drops it.
+  def without_database_yml(dir, name)
+    FileUtils.rm(File.join(dir, "apps", name, "config", "database.yml"))
   end
 
   # The database lives in a temporary file, so the migrations can be checked with a real SQLite.

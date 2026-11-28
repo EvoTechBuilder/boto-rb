@@ -10,6 +10,7 @@ module Boto
         USAGE = "Usage: boto add <template> <name> [--refs a,b]"
         POSITION = 2
         REFS_SEPARATOR = ","
+        GEMS_NOTE = "Run bundle install to install the database gems."
         OPTIONS = [
           Option.new(key: :refs, flags: %w[--refs], argument: "a,b",
                      description: "Projects it references, separated by commas")
@@ -25,10 +26,14 @@ module Boto
           template, project = project_from_arguments
           ensure_available!(project)
           source = botofile_with(project)
+          database = database_setup(template, project, source)
+          missing_gems = database ? GemfileEditor.new(cwd).missing(database.gems) : {}
           files = generate(template, project)
+          files += database.generate(project_dir(project)) if database
           File.write(botofile_path, source)
           files.each { |file| out.puts "create #{project.path}/#{file}" }
           out.puts "update #{BOTOFILE_NAME}"
+          add_gems(missing_gems)
           SUCCESS
         end
 
@@ -86,8 +91,10 @@ module Boto
         end
 
         def generate(template, project)
-          Generator.for_template(template).generate(File.join(cwd, project.path), template_locals(project))
+          Generator.for_template(template).generate(project_dir(project), template_locals(project))
         end
+
+        def project_dir(project) = File.join(cwd, project.path)
 
         def template_locals(project)
           { name: project.name, namespace: project.namespace_name, refs: project.refs,
@@ -106,6 +113,23 @@ module Boto
         def declaration(project)
           refs = project.refs.empty? ? "" : ", refs: %w[#{project.refs.join(" ")}]"
           %(project "#{project.name}", template: :#{project.template}#{refs}\n)
+        end
+
+        # Only HTTP templates talk to a database; the driver is the one the solution declares, default included.
+        def database_setup(template, project, source)
+          return unless Boto::Templates.http?(template.name)
+
+          parsed = Boto::Botofile.parse(source, path: botofile_path)
+          DatabaseSetup.new(solution: parsed.name, project: project.name,
+                            driver: parsed.project(project.name).database)
+        end
+
+        def add_gems(missing)
+          return if missing.empty?
+
+          GemfileEditor.new(cwd).append(missing)
+          out.puts "update Gemfile"
+          out.puts GEMS_NOTE
         end
 
         def botofile_path = File.join(cwd, BOTOFILE_NAME)

@@ -299,7 +299,8 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   def test_production_serves_the_booted_apps_without_reload
     out = StringIO.new
 
-    assert_equal 0, run_command([], out: out, env: { "BOTO_ENV" => "production", "API_TOKENS" => "t" })
+    assert_equal 0, run_command([], out: out, env: { "BOTO_ENV" => "production", "API_TOKENS" => "t",
+                                                      "DATABASE_URL" => "sqlite://db/production.sqlite3" })
 
     assert @server.apps_by_port.values.all? { |app| app.is_a?(Boto::App) }
     refute_includes out.string, "reload on"

@@ -91,6 +91,57 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     end
   end
 
+  def test_default_database_is_sqlite
+    Dir.mktmpdir do |cwd|
+      new_command(["shop"], cwd: cwd).call
+
+      gemfile = File.read(File.join(cwd, "shop", "Gemfile"))
+      assert_includes gemfile, %(gem "boto-rb-data", "~> #{Boto::CLI::VERSION}", require: "boto/database")
+      assert_includes gemfile, %(gem "sqlite3", "~> 2.0")
+      refute_includes gemfile, %(gem "pg")
+      assert_equal :sqlite, Boto::Botofile.load(File.join(cwd, "shop", "Botofile")).database
+    end
+  end
+
+  def test_database_option_sets_the_driver_gem_and_the_botofile
+    Dir.mktmpdir do |cwd|
+      { "sqlite" => %(gem "sqlite3", "~> 2.0"), "mysql" => %(gem "mysql2", "~> 0.5") }.each do |driver, line|
+        new_command(["shop_#{driver}", "--database", driver], cwd: cwd).call
+
+        assert_includes File.read(File.join(cwd, "shop_#{driver}", "Gemfile")), line
+        assert_equal driver.to_sym, Boto::Botofile.load(File.join(cwd, "shop_#{driver}", "Botofile")).database
+      end
+    end
+  end
+
+  def test_database_option_does_not_add_other_drivers
+    Dir.mktmpdir do |cwd|
+      new_command(["shop", "--database", "sqlite"], cwd: cwd).call
+
+      gemfile = File.read(File.join(cwd, "shop", "Gemfile"))
+      refute_includes gemfile, %(gem "pg")
+      refute_includes gemfile, %(gem "mysql2")
+    end
+  end
+
+  def test_invalid_database_lists_the_drivers
+    Dir.mktmpdir do |cwd|
+      error = assert_raises(Boto::CLI::Error) { new_command(["shop", "--database", "oracle"], cwd: cwd).call }
+
+      assert_equal %(invalid database "oracle", use one of: postgres, sqlite, mysql), error.message
+      refute File.exist?(File.join(cwd, "shop"))
+    end
+  end
+
+  def test_gitignore_ignores_sqlite_files_of_every_folder
+    Dir.mktmpdir do |cwd|
+      new_command(["shop"], cwd: cwd).call
+
+      lines = File.read(File.join(cwd, "shop", ".gitignore")).lines.map(&:chomp)
+      %w[apps libs workers].each { |folder| assert_includes lines, "#{folder}/*/db/*.sqlite3" }
+    end
+  end
+
   private
 
   def touch_all(repo, relatives)
