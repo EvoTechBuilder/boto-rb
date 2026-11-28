@@ -71,4 +71,17 @@ class Boto::ProjectTest < Minitest::Test
     assert_predicate project.generators, :frozen?
     refute_predicate options, :frozen?
   end
+
+  def test_ids_and_database_default_to_builtin_values
+    assert_equal :integer, build("domain").ids
+    assert_equal :postgres, build("domain").database
+  end
+
+  def test_inherit_keeps_declared_values_and_fills_the_rest_from_solution
+    project = Boto::Project.new(name: "domain", template: :library, refs: [], line: 1, ids: :uuid_v4)
+    inherited = project.inherit(ids: :uuid_v7, database: :sqlite)
+
+    assert_equal [:uuid_v4, :sqlite], [inherited.ids, inherited.database]
+    assert_equal :postgres, project.database
+  end
 end

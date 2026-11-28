@@ -17,12 +17,14 @@ module Boto
     VISITED = :visited
     GENERATE_TESTS_DEFAULT = true
 
-    attr_reader :name, :projects
+    attr_reader :name, :projects, :ids, :database
 
-    def initialize(name:, projects:, generators: {})
+    def initialize(name:, projects:, generators: {}, ids: nil, database: nil)
       @name = name.dup.freeze
       @projects = projects.dup.freeze
       @generators = generators.dup.freeze
+      @ids = ids || ::Boto::Botofile::DEFAULT_IDS
+      @database = database || ::Boto::Botofile::DEFAULT_DATABASE
       @index = projects.to_h { |item| [item.name, item] }.freeze
       freeze
     end

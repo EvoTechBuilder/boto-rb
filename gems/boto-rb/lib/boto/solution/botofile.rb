@@ -9,7 +9,10 @@ module Boto
     FIRST_LINE = 1
     GENERATOR_OPTIONS = %i[tests].freeze
     BOOLEAN_VALUES = [true, false].freeze
-    DEFAULT_GENERATORS = {}.freeze
+    IDS = %i[integer uuid_v7 uuid_v4].freeze
+    DATABASES = %i[postgres sqlite mysql].freeze
+    DEFAULT_IDS = :integer
+    DEFAULT_DATABASE = :postgres
 
     def self.load(path)
       parse(File.read(path), path: path)
@@ -21,20 +24,33 @@ module Boto
       dsl.to_solution
     end
 
+    def self.invalid!(path, line, message)
+      location = line ? "#{path}:#{line}" : path
+      ::Kernel.raise InvalidError, "#{location}: #{message}"
+    end
+
     # BasicObject keeps the Botofile's visible surface down to `solution` and `project`.
     class DSL < BasicObject
       def initialize(path)
         @path = path
         @solution_name = nil
-        @generators = ::Boto::Botofile::DEFAULT_GENERATORS
+        @settings = ::Boto::Botofile::Settings.new(path)
         @projects = []
       end
 
       def generators(tests:)
         line = ::Kernel.caller_locations(1, 1).first.lineno
-        invalid!("generators declared twice", line) unless @generators.empty?
-        check_generator_value(:tests, tests, line)
-        @generators = { tests: tests }.freeze
+        @settings.declare_generators({ tests: tests }, line)
+        nil
+      end
+
+      def ids(value)
+        @settings.declare(:ids, value, ::Kernel.caller_locations(1, 1).first.lineno)
+        nil
+      end
+
+      def database(value)
+        @settings.declare(:database, value, ::Kernel.caller_locations(1, 1).first.lineno)
         nil
       end
 
@@ -47,20 +63,22 @@ module Boto
         nil
       end
 
-      def project(name, template:, refs: [], generators: ::Boto::Botofile::DEFAULT_GENERATORS)
+      def project(name, template:, refs: [], generators: nil, &block)
         line = ::Kernel.caller_locations(1, 1).first.lineno
         name = frozen_string(name)
         refs = normalize_refs(refs)
         check_project(name, template, refs, line)
-        generators = normalize_project_generators(generators, line)
-        @projects << ::Boto::Project.new(name: name, template: template, refs: refs, line: line, generators: generators)
+        settings = project_settings(generators, block, line)
+        @projects << ::Boto::Project.new(name: name, template: template, refs: refs, line: line, **settings)
         nil
       end
 
       def to_solution
         invalid!("solution name is missing") unless @solution_name
         check_references
-        solution = ::Boto::Solution.new(name: @solution_name, projects: @projects, generators: @generators)
+        settings = @settings.to_h
+        projects = @projects.map { |project| project.inherit(settings) }
+        solution = ::Boto::Solution.new(name: @solution_name, projects: projects, **settings)
         solution.topological_order
         solution
       rescue ::Boto::Solution::CycleError => error
@@ -70,8 +88,7 @@ module Boto
       private
 
       def invalid!(message, line = nil)
-        location = line ? "#{@path}:#{line}" : @path
-        ::Kernel.raise ::Boto::Botofile::InvalidError, "#{location}: #{message}"
+        ::Boto::Botofile.invalid!(@path, line, message)
       end
 
       def frozen_string(value)
@@ -80,6 +97,14 @@ module Boto
 
       def normalize_refs(refs)
         ::Kernel.Array(refs).map { |ref| frozen_string(ref) }.freeze
+      end
+
+      # The `generators:` keyword and a `do ... end` block both feed the same settings, so declaring both is a duplicate.
+      def project_settings(generators, block, line)
+        settings = ::Boto::Botofile::Settings.new(@path)
+        settings.declare_generators(generators, line) unless generators.nil?
+        ::Boto::Botofile::ProjectOptions.new(settings).instance_eval(&block) if block
+        settings.to_h
       end
 
       def check_project(name, template, refs, line)
@@ -111,21 +136,6 @@ module Boto
           unknown = project.refs.find { |ref| !names.include?(ref) }
           invalid!(%(unknown reference "#{unknown}"), project.line) if unknown
         end
-      end
-
-      def check_generator_value(option, value, line)
-        return if ::Boto::Botofile::BOOLEAN_VALUES.include?(value)
-
-        invalid!("generators #{option}: must be true or false", line)
-      end
-
-      def normalize_project_generators(options, line)
-        invalid!("generators must be a Hash", line) unless ::Hash === options
-        options.each do |option, value|
-          invalid!(%(unknown generators option "#{option}"), line) unless ::Boto::Botofile::GENERATOR_OPTIONS.include?(option)
-          check_generator_value(option, value, line)
-        end
-        options.dup.freeze
       end
     end
     private_constant :DSL
