@@ -396,6 +396,14 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     assert_equal %(unknown generator "widget" (available: schema, model, endpoint, operation, repository, migration)), error.message
   end
 
+  def test_a_field_expanded_by_the_shell_says_to_quote_it
+    error = assert_raises(Boto::CLI::Error) do
+      generate(%w[schema catalogo product price:decimal10 price:decimal2])
+    end
+
+    assert_includes error.message, "quote the field, as in 'price:decimal{10,2}'"
+  end
+
   def test_unknown_field_type_is_refused_before_anything_is_written
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product price:money]) }
 

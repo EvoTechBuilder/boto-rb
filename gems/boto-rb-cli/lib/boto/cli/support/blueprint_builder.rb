@@ -11,6 +11,7 @@ module Boto
       KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND].freeze
       NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, MIGRATION_KIND].freeze
       MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
+      SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
       TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
 
       # gemfile: the solution's Gemfile, which tells whether a model can have its repository and migration.
@@ -99,7 +100,14 @@ module Boto
         return if reference.nil? || @folder.schema?(reference)
 
         type = reference.delete_suffix("_#{FieldSpec::SCHEMA_SUFFIX}")
-        raise Error, %(unknown type "#{type}" for field "#{field.name}" (#{TYPE_HINT}))
+        raise Error, %(unknown type "#{type}" for field "#{field.name}" (#{TYPE_HINT})#{expansion_hint(type)})
+      end
+
+      # Unquoted, the shell turns price:decimal{10,2} into price:decimal10 price:decimal2.
+      def expansion_hint(type)
+        return "" unless SHELL_EXPANDED.match?(type)
+
+        %(; the shell expands {n,m}: quote the field, as in 'price:decimal{10,2}')
       end
 
       def ensure_http!
