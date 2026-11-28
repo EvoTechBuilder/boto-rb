@@ -74,7 +74,7 @@ class Boto::ProjectTest < Minitest::Test
 
   def test_ids_and_database_default_to_builtin_values
     assert_equal :integer, build("domain").ids
-    assert_equal :postgres, build("domain").database
+    assert_equal :sqlite, build("domain").database
   end
 
   def test_inherit_keeps_declared_values_and_fills_the_rest_from_solution
@@ -82,6 +82,6 @@ class Boto::ProjectTest < Minitest::Test
     inherited = project.inherit(ids: :uuid_v7, database: :sqlite)
 
     assert_equal [:uuid_v4, :sqlite], [inherited.ids, inherited.database]
-    assert_equal :postgres, project.database
+    assert_equal :sqlite, project.database
   end
 end

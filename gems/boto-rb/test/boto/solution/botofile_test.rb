@@ -265,8 +265,8 @@ class Boto::BotofileTest < Minitest::Test
   def test_ids_and_database_default_without_declaration
     solution = Boto::Botofile.parse(VALID)
 
-    assert_equal [:integer, :postgres], [solution.ids, solution.database]
-    assert_equal [:integer, :postgres], [solution.project("orders").ids, solution.project("orders").database]
+    assert_equal [:integer, :sqlite], [solution.ids, solution.database]
+    assert_equal [:integer, :sqlite], [solution.project("orders").ids, solution.project("orders").database]
   end
 
   def test_solution_ids_and_database_apply_to_projects_without_block

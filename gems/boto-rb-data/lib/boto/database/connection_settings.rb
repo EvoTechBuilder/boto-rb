@@ -18,11 +18,12 @@ module Boto
       URL_MESSAGE = "%<path>s: url must be a non-empty String"
       POOL_MESSAGE = "%<path>s: pool must be a positive Integer"
 
-      def self.build(block, path:) = new(block, path).settings
+      def self.build(block, path:, project_dir: nil) = new(block, path, project_dir).settings
 
-      def initialize(block, path)
+      def initialize(block, path, project_dir)
         @block = block
         @path = path
+        @project_dir = project_dir
       end
 
       def settings
@@ -49,7 +50,7 @@ module Boto
 
       def url
         value = @block[URL_KEY]
-        return value if value.is_a?(String) && !value.strip.empty?
+        return SqliteUrl.anchor(value, @project_dir) if value.is_a?(String) && !value.strip.empty?
 
         raise ConfigFile::Error, format(URL_MESSAGE, path: @path)
       end

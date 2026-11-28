@@ -198,6 +198,15 @@ class DatabasePluginTest < Minitest::Test
     assert_equal "database: could not connect (Sequel::DatabaseConnectionError)", error.message
   end
 
+  def test_relative_sqlite_file_is_created_in_the_project_folder
+    dir = project_with_yaml("test:\n  url: \"sqlite://db/test.sqlite3\"\n")
+    database = build_plugin(url: nil, project_dir: dir).open_connection
+
+    assert File.file?(File.join(dir, "db", "test.sqlite3"))
+  ensure
+    database&.disconnect
+  end
+
   private
 
   def build_plugin(**options)

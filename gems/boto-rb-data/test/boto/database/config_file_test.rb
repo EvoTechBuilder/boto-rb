@@ -24,6 +24,13 @@ class ConfigFileTest < Minitest::Test
     assert_equal 5, settings.pool
   end
 
+  def test_relative_sqlite_url_is_anchored_to_the_project_dir
+    settings = Boto::Database::ConfigFile.parse("production:\n  url: \"sqlite://db/x.sqlite3\"\n",
+                                                path: PATH, env_name: "production", env: {}, project_dir: "/app")
+
+    assert_equal "sqlite:///app/db/x.sqlite3", settings.target
+  end
+
   def test_url_with_an_explicit_pool
     settings = parse("production:\n  url: \"sqlite::memory:\"\n  pool: 12\n")
 

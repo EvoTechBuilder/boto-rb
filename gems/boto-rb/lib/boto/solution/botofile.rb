@@ -12,7 +12,7 @@ module Boto
     IDS = %i[integer uuid_v7 uuid_v4].freeze
     DATABASES = %i[postgres sqlite mysql].freeze
     DEFAULT_IDS = :integer
-    DEFAULT_DATABASE = :postgres
+    DEFAULT_DATABASE = :sqlite
 
     def self.load(path)
       parse(File.read(path), path: path)

@@ -53,6 +53,7 @@ module Boto
 
       # A new Sequel::Database on every call, not registered: the caller owns it and must disconnect it.
       def open_connection
+        Boto::Database::SqliteUrl.prepare(@target)
         Sequel.connect(@target, max_connections: @pool, test: true, logger: @logger)
       rescue StandardError => error
         # cause: nil keeps the driver error, which may print the URL, out of the boot report.
@@ -75,7 +76,7 @@ module Boto
       def configure_file(pool)
         raise ArgumentError, NO_SOURCE_MESSAGE unless config_file?
 
-        settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env)
+        settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env, project_dir: project_dir)
         @target = settings.target
         @pool = validate_pool(pool || settings.pool)
       end

@@ -14,12 +14,12 @@ module Boto
       PARSE_MESSAGE = "%<path>s: could not be parsed (%<error>s)"
 
       # Pure: takes the text, so the parsing is tested without a file.
-      def self.parse(text, path:, env_name:, env:)
-        ConnectionSettings.build(environment_block(text, path, env_name, env), path: path)
+      def self.parse(text, path:, env_name:, env:, project_dir: nil)
+        ConnectionSettings.build(environment_block(text, path, env_name, env), path: path, project_dir: project_dir)
       end
 
-      def self.load(path, env_name:, env:)
-        parse(File.read(path), path: path, env_name: env_name, env: env)
+      def self.load(path, env_name:, env:, project_dir: nil)
+        parse(File.read(path), path: path, env_name: env_name, env: env, project_dir: project_dir)
       end
 
       def self.environment_block(text, path, env_name, env)
