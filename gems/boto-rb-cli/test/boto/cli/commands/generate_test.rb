@@ -275,15 +275,14 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     assert_equal "references only applies to model", error.message
   end
 
-  def test_no_id_declares_the_model_and_its_table_without_id
-    generate(%w[model catalogo product price:integer --no-id --skip-repository], clock: clock_at(CLOCK_TIME))
+  def test_no_id_leaves_the_model_to_discover_the_table_without_id
+    generate(%w[model catalogo product price:integer --no-id], clock: clock_at(CLOCK_TIME))
 
     assert_includes @out.string, "model Catalogo::Product  table products  id: none\n"
     assert_equal <<~RUBY, read(MODEL_PATH)
       # frozen_string_literal: true
 
       class Catalogo::Product < Boto::Model
-        id false
         field :price, Integer
       end
     RUBY
@@ -298,33 +297,52 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     RUBY
   end
 
-  def test_no_timestamps_declares_the_model_and_its_table_without_timestamps
-    generate(%w[model catalogo product price:integer --no-timestamps --skip-repository], clock: clock_at(CLOCK_TIME))
+  def test_no_timestamps_leaves_the_model_to_discover_the_table_without_timestamps
+    generate(%w[model catalogo product price:integer --no-timestamps], clock: clock_at(CLOCK_TIME))
 
-    assert_includes read(MODEL_PATH), "  timestamps false\n  field :price, Integer\n"
+    assert_equal <<~RUBY, read(MODEL_PATH)
+      # frozen_string_literal: true
+
+      class Catalogo::Product < Boto::Model
+        field :price, Integer
+      end
+    RUBY
     assert_includes read(PRODUCT_MIGRATION_PATH), "  create_table :products, timestamps: false do |t|\n"
   end
 
-  def test_no_id_and_no_timestamps_go_to_the_model_and_the_table_together
-    generate(%w[model catalogo product_tag price:integer --no-id --no-timestamps --skip-repository],
-             clock: clock_at(CLOCK_TIME))
-
-    assert_includes read("apps/catalogo/models/product_tag.rb"),
-                    "  id false\n  timestamps false\n  field :price, Integer\n"
-    assert_includes read("apps/catalogo/db/migrations/20261127130509_create_product_tags.rb"),
-                    "  create_table :product_tags, id: false, timestamps: false do |t|\n"
-  end
-
-  def test_no_id_with_two_references_makes_them_the_primary_key
-    generate_product_and_tag
-    generate(%w[model catalogo product_tag product:references tag:references --no-id --skip-repository],
+  def test_no_id_and_no_timestamps_keep_the_table_shape_in_the_migration_only
+    generate(%w[model catalogo product_tag price:integer --no-id --no-timestamps],
              clock: clock_at(CLOCK_TIME))
 
     assert_equal <<~RUBY, read("apps/catalogo/models/product_tag.rb")
       # frozen_string_literal: true
 
       class Catalogo::ProductTag < Boto::Model
-        id false
+        field :price, Integer
+      end
+    RUBY
+    assert_includes read("apps/catalogo/db/migrations/20261127130509_create_product_tags.rb"),
+                    "  create_table :product_tags, id: false, timestamps: false do |t|\n"
+  end
+
+  def test_no_id_and_no_timestamps_write_no_declaration_to_the_model
+    generate(%w[model catalogo product_tag price:integer --no-id --no-timestamps],
+             clock: clock_at(CLOCK_TIME))
+
+    model = read("apps/catalogo/models/product_tag.rb")
+    refute_includes model, "id false"
+    refute_includes model, "timestamps false"
+  end
+
+  def test_no_id_with_two_references_makes_them_the_primary_key
+    generate_product_and_tag
+    generate(%w[model catalogo product_tag product:references tag:references --no-id],
+             clock: clock_at(CLOCK_TIME))
+
+    assert_equal <<~RUBY, read("apps/catalogo/models/product_tag.rb")
+      # frozen_string_literal: true
+
+      class Catalogo::ProductTag < Boto::Model
         belongs_to :product
         belongs_to :tag
       end
@@ -500,6 +518,13 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[widget catalogo show]) }
 
     assert_equal %(unknown generator "widget" (available: schema, model, endpoint, operation, repository, migration)), error.message
+  end
+
+  def test_no_id_without_a_repository_keeps_the_declarations_in_the_model
+    generate(%w[model catalogo label name:string --no-id --no-timestamps --skip-repository])
+
+    model = File.read(File.join(@dir, "apps", "catalogo", "models", "label.rb"))
+    assert_includes model, "  id false\n  timestamps false\n"
   end
 
   def test_a_field_expanded_by_the_shell_says_to_quote_it
@@ -854,7 +879,8 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     boot.load(PROJECT)
 
     assert_equal Boto::Schema, Catalogo::ProductSchema.superclass
-    assert_equal %i[id name created_at updated_at], Catalogo::Product.field_names
+    # load prepares the models only; the app compiles them after its plugins start.
+    assert_equal %i[id name created_at updated_at], Catalogo::Product.compile!.field_names
   ensure
     boot&.shutdown
   end

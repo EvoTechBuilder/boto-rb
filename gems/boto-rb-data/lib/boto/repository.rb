@@ -16,10 +16,10 @@ module Boto
 
       def clock = @clock || DEFAULT_CLOCK
 
-      # Defines find_by_<member> for every member here, at boot, so no request reflects on the entity.
+      # Binds at once, so the finders exist at boot. A model that compiles later is bound again by prepare!.
       def entity(entity_class)
-        @mapper = mapper_for(entity_class)
-        @mapper.members.each { |member| define_finder(member) }
+        @entity_class = entity_class
+        bind!
       end
 
       def table(name)
@@ -27,7 +27,21 @@ module Boto
       end
 
       def declared?
-        !@mapper.nil? && !@table.nil?
+        !@entity_class.nil? && !@table.nil?
+      end
+
+      # Called by the :database plugin on every model of the project before any check: the id and timestamps
+      # come from the table, so the table columns are read first for all models, then they compile.
+      def infer_shape!(database)
+        ModelShape.infer!(@entity_class, table_name, database) if model_entity?
+      end
+
+      # Compiles the model, then binds again: the columns and the finders depend on its shape.
+      def prepare!
+        return unless model_entity?
+
+        @entity_class.compile!
+        bind!
       end
 
       # Data entities always have an id; a model has one unless it declares id false.
@@ -53,12 +67,26 @@ module Boto
       end
 
       def define_finder(member)
-        define_singleton_method(:"find_by_#{member}") { |value, includes: nil| find_by(member, value, includes:) }
+        name = :"find_by_#{member}"
+        define_singleton_method(name) { |value, includes: nil| find_by(member, value, includes:) }
+        name
       end
 
       def mapper
-        @mapper || raise(MissingDeclarationError, "#{name} has no entity; declare it with `entity YourData`")
+        @mapper || bind!
       end
+
+      # Builds the mapper and the finders from the entity as it is now. A finder of a member that went away is removed.
+      def bind!
+        raise MissingDeclarationError, "#{name} has no entity; declare it with `entity YourData`" if @entity_class.nil?
+
+        @mapper = mapper_for(@entity_class)
+        @finder_names&.each { singleton_class.remove_method(_1) }
+        @finder_names = @mapper.members.map { define_finder(_1) }
+        @mapper
+      end
+
+      def model_entity? = @entity_class < Boto::Model
 
       def table_name
         @table || raise(MissingDeclarationError, "#{name} has no table; declare it with `table :name`")

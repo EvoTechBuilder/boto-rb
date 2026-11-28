@@ -99,9 +99,13 @@ module Boto
         raise ArgumentError, POOL_MESSAGE
       end
 
-      # Runs before the connection is registered, so a failed check leaves no connection behind.
+      # Runs before the connection is registered, so a failed check leaves no connection behind. The shapes are
+      # inferred for all the models before any of them compiles, so a relationship sees the right ids.
       def check_repositories(database)
-        repositories.each { _1.check!(database) }
+        found = repositories
+        found.each { _1.infer_shape!(database) }
+        found.each(&:prepare!)
+        found.each { _1.check!(database) }
       rescue StandardError
         database.disconnect
         raise

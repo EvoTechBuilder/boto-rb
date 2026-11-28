@@ -408,12 +408,16 @@ repo.transaction { ... }
 
 ```ruby
 class Catalogo::ProductTag < Boto::Model
-  id false
-  timestamps false
   belongs_to :product
   belongs_to :tag
 end
 ```
+
+O model descobre o formato pela tabela: sem `id` na tabela, ele não tem `id`;
+sem `created_at` e `updated_at`, não tem timestamps. `id false` e
+`timestamps false` só são necessários num model sem banco (por exemplo, num
+projeto `library`), ou para deixar a decisão explícita. Se a declaração
+contrariar a tabela, o boot falha.
 
 ```ruby
 Boto::Migration.define do
@@ -426,7 +430,7 @@ end
 ```
 
 - `boto g model catalogo product_tag product:references tag:references --no-id --no-timestamps`
-  gera os dois.
+  gera a migration com os dois; o model fica sem as declarações.
 - O repositório aceita `where`, `all`, `create`, `exists?`, `count`,
   `includes:` e `delete_where(**filtros)`; `find`, `update` e `delete` levantam
   `Boto::Repository::MissingIdError`.

@@ -47,7 +47,12 @@ module Boto
 
       def id_label = @no_id ? "none" : @ids
 
-      def model_options = [("id false" if @no_id), ("timestamps false" if @no_timestamps)].compact
+      # With a repository the model learns id and timestamps from its table; without one it has to say so.
+      def model_options
+        return [] if @database && !@skip_repository
+
+        [("id false" if @no_id), ("timestamps false" if @no_timestamps)].compact
+      end
 
       def summary
         line = "model #{constant}  table #{table}  id: #{id_label}"

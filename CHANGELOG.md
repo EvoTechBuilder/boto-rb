@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto new --database` (SQLite by default) writes `boto-rb-data` and the driver to the Gemfile; `boto add` writes the project `config/database.yml` and adds missing database gems.
 - `boto g model` writes the model (with a test of its validation), the repository and the migration from one list of fields (`string{n}`, `text`, `decimal{p,s}`, `json`, `uuid`, `bigint`, `references`), with `--skip-repository` and `--skip-migration`.
 - `Boto::Uuid`, `BigDecimal` and `Boto::Json` types for params, schemas and models.
-- Tables without id: `id false` in a model, `create_table ..., id: false` with `t.primary_key [...]` for a composite key, repositories that refuse `find`, `update` and `delete` with `Boto::Repository::MissingIdError`, and `boto g model --no-id --no-timestamps`.
+- Tables without id: a model without `id` or timestamps declarations takes them from its table (no `id` column, no id; no `created_at` and `updated_at`, no timestamps), so `id false` and `timestamps false` are only needed for a model without a database or to be explicit; `create_table ..., id: false` with `t.primary_key [...]` for a composite key, repositories that refuse `find`, `update` and `delete` with `Boto::Repository::MissingIdError`, and `boto g model --no-id --no-timestamps` (which writes the migration and leaves the model without declarations).
 - `delete_where(**filters)` in every repository; it needs at least one filter.
 
 ### Changed

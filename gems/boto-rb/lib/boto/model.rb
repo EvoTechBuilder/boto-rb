@@ -22,6 +22,7 @@ module Boto
     include Value
 
     NO_ASSOCIATIONS = [].freeze
+    DEFAULT_IDS = :integer
 
     def self.inherited(subclass)
       super
@@ -50,6 +51,7 @@ module Boto
       raise ArgumentError, "timestamps must be true or false" unless [true, false].include?(enabled)
 
       @timestamps = enabled
+      @timestamps_declared = true
     end
 
     def self.timestamps? = @timestamps != false
@@ -59,10 +61,26 @@ module Boto
       raise FrozenError, "#{self} is already compiled" if compiled?
       raise ArgumentError, "id must be false" unless value == false
 
-      @id_disabled = true
+      @id_enabled = false
+      @id_declared = true
     end
 
-    def self.id? = !@id_disabled
+    def self.id? = @id_enabled != false
+
+    # Fills in only what the model left undeclared. The Repository calls it with the table's columns, before compile!.
+    def self.infer_shape!(id:, timestamps:)
+      raise FrozenError, "#{self} is already compiled" if compiled?
+
+      @id_enabled = id unless @id_declared
+      @timestamps = timestamps unless @timestamps_declared
+    end
+
+    # Stores the ids type now, so the boot can prepare every model before the tables are read.
+    def self.prepare!(ids:)
+      raise FrozenError, "#{self} is already compiled" if compiled?
+
+      @prepared_ids = ids
+    end
 
     def self.field_definitions = @field_definitions ||= []
 
@@ -84,7 +102,7 @@ module Boto
 
     # Implicit fields join the declared ones here, so field_definitions lists them only once compiled.
     # Relationships resolve here too: the classes must be loaded, which the Boot guarantees after eager load.
-    def self.compile!(ids: :integer)
+    def self.compile!(ids: prepared_ids)
       return self if compiled?
 
       resolved = Associations.resolve(self, associations)
@@ -116,6 +134,8 @@ module Boto
       @input_names = (@field_names + resolved.map(&:name)).freeze
     end
 
-    private_class_method :declare_association, :declared_definitions, :install
+    def self.prepared_ids = @prepared_ids || DEFAULT_IDS
+
+    private_class_method :declare_association, :declared_definitions, :install, :prepared_ids
   end
 end

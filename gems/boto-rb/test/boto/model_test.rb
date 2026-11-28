@@ -314,6 +314,57 @@ module Boto
       assert_equal [[:product_id, "is required"], [:tag_id, "is required"]], invalid_errors(ModelTestShop::ProductTag)
     end
 
+    def test_infer_shape_fills_what_the_model_leaves_undeclared
+      klass = Class.new(Boto::Model) { field :x, Integer }
+      klass.infer_shape!(id: false, timestamps: false)
+
+      refute_predicate klass, :id?
+      refute_predicate klass, :timestamps?
+      assert_equal %i[x], klass.compile!.field_definitions.map(&:name)
+    end
+
+    def test_infer_shape_keeps_what_the_model_declares
+      klass = Class.new(Boto::Model) do
+        id false
+        timestamps true
+        field :x, Integer
+      end
+      klass.infer_shape!(id: true, timestamps: false)
+
+      refute_predicate klass, :id?
+      assert_predicate klass, :timestamps?
+    end
+
+    def test_infer_shape_after_compile_is_frozen_error
+      klass = Class.new(Boto::Model)
+      klass.compile!
+
+      assert_raises(FrozenError) { klass.infer_shape!(id: false, timestamps: false) }
+    end
+
+    def test_prepare_keeps_the_ids_for_compile_without_arguments
+      klass = Class.new(Boto::Model) { field :x, Integer }
+      klass.prepare!(ids: :uuid_v4)
+
+      assert_equal Boto::Uuid, klass.compile!.field_definitions.find { _1.name == :id }.type
+      assert_equal :uuid_v4, klass.ids
+    end
+
+    def test_new_compiles_with_the_prepared_ids
+      klass = Class.new(Boto::Model) { field :x, Integer }
+      klass.prepare!(ids: :uuid_v7)
+      klass.new(x: 1)
+
+      assert_equal :uuid_v7, klass.ids
+    end
+
+    def test_prepare_after_compile_is_frozen_error
+      klass = Class.new(Boto::Model)
+      klass.compile!
+
+      assert_raises(FrozenError) { klass.prepare!(ids: :uuid_v7) }
+    end
+
     private
 
     def assert_eql(left, right)

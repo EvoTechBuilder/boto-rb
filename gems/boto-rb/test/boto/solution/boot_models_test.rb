@@ -37,6 +37,16 @@ class Boto::BootModelsTest < Minitest::Test
     assert_equal Storefront::Product, Storefront::Category.associations.find { _1.name == :products }.target
   end
 
+  def test_load_prepares_the_models_and_the_app_compiles_them_after_it_starts
+    @boot.load("storefront")
+
+    refute_predicate Storefront::Category, :compiled?
+
+    @boot.app("storefront")
+
+    assert_predicate Storefront::Category, :compiled?
+  end
+
   def test_shutdown_unloads_the_models_and_the_next_boot_compiles_them_again
     @boot.app("storefront")
     first = Storefront::Category

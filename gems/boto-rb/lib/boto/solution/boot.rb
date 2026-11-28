@@ -92,6 +92,7 @@ module Boto
       app = App.new(**app_options, **mounts, env_name: env_name, namespace: namespace, plugins: config.plugins,
                     port: @ports[name], env: config.env)
       app.start
+      load_order(name).each { compile_models(_1) }
       app
     end
 
@@ -119,16 +120,21 @@ module Boto
       loaders.each(&:setup)
       yield if block_given?
       loaders.each(&:eager_load)
-      names.each { compile_models(_1) }
+      names.each { prepare_models(_1) }
     rescue StandardError
       discard(created)
       raise
     end
 
-    # Key types come from the project's ids, so its models compile only once its code is loaded.
-    def compile_models(name)
+    # Key types come from the project's ids, so its models are prepared once its code is loaded. They compile
+    # later, after the plugins had the chance to give them their id and timestamps from the database.
+    def prepare_models(name)
       ids = @solution.project(name).ids
-      Model::Discovery.models_in(loader_for(name).namespace).each { _1.compile!(ids:) }
+      Model::Discovery.models_in(loader_for(name).namespace).reject(&:compiled?).each { _1.prepare!(ids:) }
+    end
+
+    def compile_models(name)
+      Model::Discovery.models_in(loader_for(name).namespace).each(&:compile!)
     end
 
     def discard(names)
