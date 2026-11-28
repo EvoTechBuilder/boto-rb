@@ -404,6 +404,33 @@ repo.transaction { ... }
   na mensagem.
 - **Consulta própria:** o método privado `query { |dataset| ... }`.
 
+### Tabelas sem `id`
+
+```ruby
+class Catalogo::ProductTag < Boto::Model
+  id false
+  timestamps false
+  belongs_to :product
+  belongs_to :tag
+end
+```
+
+```ruby
+Boto::Migration.define do
+  create_table :product_tags, id: false, timestamps: false do |t|
+    t.references :product
+    t.references :tag
+    t.primary_key [:product_id, :tag_id]
+  end
+end
+```
+
+- `boto g model catalogo product_tag product:references tag:references --no-id --no-timestamps`
+  gera os dois.
+- O repositório aceita `where`, `all`, `create`, `exists?`, `count`,
+  `includes:` e `delete_where(**filtros)`; `find`, `update` e `delete` levantam
+  `Boto::Repository::MissingIdError`.
+
 ### Migrations
 
 ```ruby

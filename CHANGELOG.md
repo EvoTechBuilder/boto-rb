@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto new --database` (SQLite by default) writes `boto-rb-data` and the driver to the Gemfile; `boto add` writes the project `config/database.yml` and adds missing database gems.
 - `boto g model` writes the model (with a test of its validation), the repository and the migration from one list of fields (`string{n}`, `text`, `decimal{p,s}`, `json`, `uuid`, `bigint`, `references`), with `--skip-repository` and `--skip-migration`.
 - `Boto::Uuid`, `BigDecimal` and `Boto::Json` types for params, schemas and models.
+- Tables without id: `id false` in a model, `create_table ..., id: false` with `t.primary_key [...]` for a composite key, repositories that refuse `find`, `update` and `delete` with `Boto::Repository::MissingIdError`, and `boto g model --no-id --no-timestamps`.
+- `delete_where(**filters)` in every repository; it needs at least one filter.
 
 ### Changed
 
