@@ -10,10 +10,15 @@ module Boto
       TEST_SUFFIX = "_test"
       TEST_CLASS_SUFFIX = "Test"
       # Table names are the plural of the last name segment, so "products/item" maps to "items".
+      # Same rule as the foreign keys of Boto::Migration, so "category" and its references meet in "categories".
       PLURAL_SUFFIX = "s"
+      PLURAL_Y = "y"
+      PLURAL_IES = "ies"
       TABLE_PATTERN = /\A[a-z][a-z0-9_]*\z/
       NAME_MESSAGE = "repository names are entity names, so write product instead of product_repository"
       TABLE_MESSAGE = %(invalid table "%s" (use lowercase snake_case))
+
+      attr_reader :table
 
       def initialize(name:, namespace:, table: nil)
         raise Error, NAME_MESSAGE if name.end_with?("_#{SUFFIX}")
@@ -34,7 +39,10 @@ module Boto
 
       private
 
-      def default_table(name) = "#{name.split("/").last}#{PLURAL_SUFFIX}"
+      def default_table(name)
+        last = name.split("/").last
+        last.end_with?(PLURAL_Y) ? "#{last.delete_suffix(PLURAL_Y)}#{PLURAL_IES}" : "#{last}#{PLURAL_SUFFIX}"
+      end
 
       def source_file
         GeneratedFile.new(path: File.join(FOLDER, "#{@repository.relative_path}.rb"), content: render("file.rb.erb"))

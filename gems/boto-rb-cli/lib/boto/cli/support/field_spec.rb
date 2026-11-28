@@ -3,18 +3,25 @@
 module Boto
   module CLI
     # Parses "name:type" (a trailing "?" makes it optional) and renders the matching schema field line.
-    # schema_reference is the schema file a non-scalar type points to, e.g. "category_schema", or nil.
-    class FieldSpec < Data.define(:name, :type_source, :required, :schema_reference)
+    # type is the FieldType; schema_reference is the schema file a non-scalar type points to, e.g. "category_schema", or nil.
+    class FieldSpec < Data.define(:name, :type, :type_source, :required, :schema_reference)
       IDENTIFIER = /\A[a-z][a-z0-9_]*\z/
-      LIST = /\A\[(.+)\]\z/
+      LIST = FieldType::LIST
       SCHEMA_SUFFIX = "schema"
+      DEFAULT_HINT = "use name:type, e.g. price:float"
+      DECIMAL_HINT = "decimal needs precision and scale, e.g. %s:decimal{10,2}"
       TYPES = {
         "string" => "String",
+        "text" => "String",
         "integer" => "Integer",
+        "bigint" => "Integer",
         "float" => "Float",
+        "decimal" => "BigDecimal",
         "boolean" => "Boto::Boolean",
         "date" => "Date",
-        "time" => "Time"
+        "time" => "Time",
+        "json" => "Boto::Json",
+        "uuid" => "Boto::Uuid"
       }.freeze
 
       def self.parse(spec, namespace:)
@@ -22,43 +29,37 @@ module Boto
         parts = spec.delete_suffix("?").split(":", -1)
         raise invalid(spec) unless parts.size == 2
 
-        name, type = parts
+        name, text = parts
         raise invalid(spec) unless IDENTIFIER.match?(name)
 
-        new(name:, type_source: type_source(type, namespace, spec), required: !spec.end_with?("?"),
+        type = FieldType.parse(text)
+        raise invalid(spec) unless type
+        raise invalid(spec, format(DECIMAL_HINT, name)) if type.word == "decimal" && type.options.empty?
+
+        new(name:, type:, type_source: type_source(type, namespace), required: !spec.end_with?("?"),
             schema_reference: schema_reference(type, namespace))
       end
 
-      def self.type_source(type, namespace, spec)
-        element = element_source(element_type(type), namespace, spec)
-        LIST.match?(type) ? "[#{element}]" : element
-      end
+      def self.type_source(type, namespace)
+        return if type.references?
 
-      def self.element_source(type, namespace, spec)
-        return TYPES[type] if TYPES.key?(type)
-        raise invalid(spec) unless IDENTIFIER.match?(type)
-
-        # A name already ending in "schema" is not suffixed twice (product_schema stays ProductSchema).
-        ConstantName.new(type, namespace:).with_suffix(SCHEMA_SUFFIX).constant
+        element = TYPES.fetch(type.word) { ConstantName.new(type.word, namespace:).with_suffix(SCHEMA_SUFFIX).constant }
+        type.list ? "[#{element}]" : element
       end
 
       def self.schema_reference(type, namespace)
-        element = element_type(type)
-        return if TYPES.key?(element)
+        return if type.references? || TYPES.key?(type.word)
 
-        ConstantName.new(element, namespace:).with_suffix(SCHEMA_SUFFIX).relative_path
+        ConstantName.new(type.word, namespace:).with_suffix(SCHEMA_SUFFIX).relative_path
       end
 
-      def self.element_type(type)
-        match = LIST.match(type)
-        match ? match[1] : type
+      def self.invalid(spec, hint = DEFAULT_HINT)
+        Error.new(%(invalid field "#{spec}" (#{hint})))
       end
 
-      def self.invalid(spec)
-        Error.new(%(invalid field "#{spec}" (use name:type, e.g. price:float)))
-      end
+      private_class_method :type_source, :schema_reference, :invalid
 
-      private_class_method :type_source, :element_source, :schema_reference, :element_type, :invalid
+      def references? = type.references?
 
       def declaration
         line = "field :#{name}, #{type_source}"

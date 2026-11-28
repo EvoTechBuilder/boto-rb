@@ -1,0 +1,72 @@
+# frozen_string_literal: true
+
+module Boto
+  module CLI
+    # Turns `boto generate model` into the model and its test, plus the repository and migration of its table.
+    # Without boto-rb-data in the Gemfile only the model and its test are written.
+    class ModelBlueprint < Blueprint
+      KIND = "model"
+      SKIPPED_DATABASE = "skip repository and migration: boto-rb-data is not in the Gemfile " \
+                         '(add gem "boto-rb-data" and run bundle install)'
+
+      def initialize(name:, namespace:, fields:, ids:, database:, skip_repository: false, skip_migration: false,
+                     clock: Time)
+        super(KIND, name: name, fields: fields, namespace: namespace)
+        @namespace = namespace
+        @ids = ids
+        @database = database
+        @skip_repository = skip_repository
+        @skip_migration = skip_migration
+        @model_fields = fields.map { ModelField.new(_1) }
+        @test_data = ModelTestData.new(@model_fields, ids: ids)
+        @repository = RepositoryBlueprint.new(name: name, namespace: namespace)
+        @migration = MigrationBlueprint.new(name: "create_#{table}", clock: clock, table: table,
+                                            columns: @model_fields.map(&:column))
+      end
+
+      def files(with_test:)
+        own = super
+        return own unless @database
+
+        [*own, *repository_files(with_test), *migration_files]
+      end
+
+      def report = @database ? [summary, *notes] : [SKIPPED_DATABASE]
+
+      private
+
+      def table = @repository.table
+
+      def references = @model_fields.select(&:references?)
+
+      def summary
+        line = "model #{constant}  table #{table}  id: #{@ids}"
+        return line if references.empty?
+
+        "#{line}  belongs_to: #{references.map(&:name).join(", ")}"
+      end
+
+      def notes
+        references.map do |field|
+          target = ConstantName.new(field.name, namespace: @namespace).constant
+          "note: add has_many :#{table} to #{target} if you need it"
+        end
+      end
+
+      def repository_files(with_test)
+        return [] if @skip_repository
+
+        @repository.files(with_test: with_test)
+      end
+
+      def migration_files = @skip_migration ? [] : @migration.files
+
+      def locals
+        super.merge(
+          lines: @model_fields.map(&:line), examples: @test_data.examples,
+          required_keys: @test_data.required_keys, sized: @test_data.sized, numeric_keys: @test_data.numeric_keys
+        )
+      end
+    end
+  end
+end

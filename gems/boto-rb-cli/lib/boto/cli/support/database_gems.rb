@@ -20,6 +20,8 @@ module Boto
 
       def self.driver_declaration(driver) = gem_line(*DRIVERS.fetch(driver))
 
+      def self.data_declarations = { DATA_GEM => data_line }
+
       def self.data_line = %(gem "#{DATA_GEM}", "~> #{Boto::CLI::VERSION}", require: "#{DATA_REQUIRE}")
 
       def self.gem_line(name, requirement) = %(gem "#{name}", "#{requirement}")

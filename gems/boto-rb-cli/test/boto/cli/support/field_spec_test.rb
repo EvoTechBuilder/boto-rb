@@ -121,7 +121,51 @@ class Boto::CLI::FieldSpecTest < Minitest::Test
   end
 
   def test_unknown_type_name_is_a_schema_reference
-    assert_equal "decimal_schema", parse("price:decimal").schema_reference
+    assert_equal "money_schema", parse("price:money").schema_reference
+  end
+
+  def test_maps_the_database_types
+    {
+      "text" => "String",
+      "bigint" => "Integer",
+      "decimal{10,2}" => "BigDecimal",
+      "json" => "Boto::Json",
+      "uuid" => "Boto::Uuid"
+    }.each do |type, expected|
+      assert_equal expected, parse("field:#{type}").type_source, type
+    end
+  end
+
+  def test_decimal_needs_precision_and_scale_with_a_hint
+    error = assert_raises(Boto::CLI::Error) { parse("price:decimal") }
+
+    assert_equal %(invalid field "price:decimal" (decimal needs precision and scale, e.g. price:decimal{10,2})),
+                 error.message
+  end
+
+  def test_references_has_no_type_source_or_schema_reference
+    field = parse("category:references")
+
+    assert_predicate field, :references?
+    assert_nil field.type_source
+    assert_nil field.schema_reference
+  end
+
+  def test_references_accepts_the_optional_marker
+    refute parse("category:references?").required
+  end
+
+  def test_references_is_not_a_list
+    assert_invalid "categories:[references]"
+  end
+
+  def test_arguments_are_only_for_string_and_decimal
+    assert_invalid "stock:integer{5}"
+    assert_invalid "category:references{1}"
+  end
+
+  def test_string_arguments_are_refused_without_one_number
+    assert_invalid "name:string{1,2}"
   end
 
   def test_scalar_fields

@@ -22,7 +22,11 @@ module Boto
           Option.new(key: :no_returns, flags: %w[--no-returns],
                      description: "Do not deduce the response schema from the action (endpoint)"),
           Option.new(key: :table, flags: %w[--table], argument: "NAME",
-                     description: "Table of the repository (default: the plural of the name)")
+                     description: "Table of the repository (default: the plural of the name)"),
+          Option.new(key: :skip_repository, flags: %w[--skip-repository],
+                     description: "Do not generate the repository (model)"),
+          Option.new(key: :skip_migration, flags: %w[--skip-migration],
+                     description: "Do not generate the migration (model)")
         ].freeze
         EXAMPLES = [
           "boto g endpoint catalogo products/show",
@@ -88,7 +92,8 @@ module Boto
 
         def build_blueprint(project, kind, name, args, options)
           folder = ProjectFolder.new(project_dir(project))
-          BlueprintBuilder.new(project: project, folder: folder, clock: @clock).build(kind, name, args, options)
+          BlueprintBuilder.new(project: project, folder: folder, gemfile: GemfileEditor.new(cwd), clock: @clock)
+                          .build(kind, name, args, options)
         end
 
         def with_test?(plan, project, options)

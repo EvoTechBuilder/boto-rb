@@ -3,21 +3,25 @@
 module Boto
   module CLI
     # Turns `boto generate migration <project> <name>` into a timestamped file in db/migrations. Migrations have no test.
+    # With a table, the file creates it with the given columns, as `boto generate model` does.
     class MigrationBlueprint
       KIND = "migration"
       FOLDER = File.join("db", "migrations")
       SOURCE_TEMPLATE = "file.rb.erb"
+      TABLE_TEMPLATE = "create_table.rb.erb"
       # Plain snake_case only: a "/" would put the timestamp in a folder name.
       NAME_PATTERN = /\A[a-z][a-z0-9_]*\z/
       NAME_MESSAGE = %(invalid migration name "%s" (use lowercase snake_case, e.g. create_products))
       # Sorting by file name is sorting by time, which is what Sequel's TimestampMigrator relies on.
       TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 
-      def initialize(name:, clock:)
+      def initialize(name:, clock:, table: nil, columns: [])
         raise Error, format(NAME_MESSAGE, name) unless NAME_PATTERN.match?(name)
 
         @name = name
         @clock = clock
+        @table = table
+        @columns = columns
       end
 
       # Migrations define no constant, so there is nothing to clash with.
@@ -31,7 +35,11 @@ module Boto
 
       def timestamp = @clock.now.utc.strftime(TIMESTAMP_FORMAT)
 
-      def render = Blueprint.render(KIND, SOURCE_TEMPLATE, {})
+      def render
+        return Blueprint.render(KIND, SOURCE_TEMPLATE, {}) unless @table
+
+        Blueprint.render(KIND, TABLE_TEMPLATE, { table: @table, columns: @columns })
+      end
     end
   end
 end

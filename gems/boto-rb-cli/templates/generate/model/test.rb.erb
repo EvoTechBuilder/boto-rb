@@ -3,7 +3,35 @@
 require "test_helper"
 
 class <%= test_class %> < Minitest::Test
-  def test_builds_with_its_attributes
-    flunk "build <%= constant %> and assert its attributes"
+  def valid_attributes
+    {
+<% examples.each do |example| -%>
+      <%= example %>,
+<% end -%>
+    }
   end
+
+  def test_builds_with_valid_attributes
+    model = <%= constant %>.new(**valid_attributes)
+
+    assert_equal valid_attributes, model.to_h.slice(*valid_attributes.keys)
+  end
+<% required_keys.each do |key| -%>
+
+  def test_requires_<%= key %>
+    assert_raises(Boto::Model::Invalid) { <%= constant %>.new(**valid_attributes.except(:<%= key %>)) }
+  end
+<% end -%>
+<% sized.each do |key, size| -%>
+
+  def test_<%= key %>_rejects_more_than_<%= size %>_characters
+    assert_raises(Boto::Model::Invalid) { <%= constant %>.new(**valid_attributes.merge(<%= key %>: "x" * <%= size + 1 %>)) }
+  end
+<% end -%>
+<% numeric_keys.each do |key| -%>
+
+  def test_<%= key %>_rejects_a_string
+    assert_raises(Boto::Model::Invalid) { <%= constant %>.new(**valid_attributes.merge(<%= key %>: "1")) }
+  end
+<% end -%>
 end

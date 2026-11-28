@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "boto/database"
 require "fileutils"
 require "stringio"
 require "support/fake_template_gem"
@@ -11,6 +12,21 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
   SOLUTION_NAME = "shop"
   PROJECT = "catalogo"
   OTHER_PROJECT = "pedidos"
+  CLOCK_TIME = Time.utc(2026, 11, 27, 13, 5, 9)
+  PRODUCT_MIGRATION_PATH = "apps/catalogo/db/migrations/20261127130509_create_products.rb"
+  PRODUCT_MIGRATION_NEXT_PATH = "apps/catalogo/db/migrations/20261127130510_create_products.rb"
+  # Every field type, optional and required, plus a reference to category (generated first by the tests using it).
+  ALL_TYPE_FIELDS = %w[name:string{120} description:text? price:decimal{10,2} stock:integer? popularity:bigint?
+                       weight:float? active:boolean? released_on:date? published_at:time? metadata:json?
+                       external_id:uuid? category:references].freeze
+  UUID_BOTOFILE = <<~BOTOFILE
+    solution "shop"
+
+    ids :uuid_v7
+
+    project "catalogo", template: :webapi
+    project "pedidos", template: :webapi
+  BOTOFILE
   SCHEMA_PATH = "apps/catalogo/schemas/product_schema.rb"
   SCHEMA_TEST_PATH = "apps/catalogo/test/schemas/product_schema_test.rb"
   MODEL_PATH = "apps/catalogo/models/product.rb"
@@ -90,14 +106,24 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     assert_includes read("apps/catalogo/test/schemas/orders/item_schema_test.rb"), "class Catalogo::Orders::ItemSchemaTest"
   end
 
-  def test_model_writes_a_data_with_its_members
-    generate(%w[model catalogo product id:integer name:string])
+  def test_model_writes_the_model_its_test_repository_and_migration
+    generate(%w[model catalogo product name:string{120} price:decimal{10,2}], clock: clock_at(CLOCK_TIME))
 
-    assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\n", @out.string
+    assert_equal <<~OUT, @out.string
+      create #{MODEL_PATH}
+      create #{MODEL_TEST_PATH}
+      create apps/catalogo/repositories/product_repository.rb
+      create apps/catalogo/test/repositories/product_repository_test.rb
+      create #{PRODUCT_MIGRATION_PATH}
+      model Catalogo::Product  table products  id: integer
+    OUT
     assert_equal <<~RUBY, read(MODEL_PATH)
       # frozen_string_literal: true
 
-      Catalogo::Product = Data.define(:id, :name)
+      class Catalogo::Product < Boto::Model
+        field :name, String, max: 120
+        field :price, BigDecimal, precision: 10, scale: 2
+      end
     RUBY
     assert_equal <<~RUBY, read(MODEL_TEST_PATH)
       # frozen_string_literal: true
@@ -105,17 +131,203 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
       require "test_helper"
 
       class Catalogo::ProductTest < Minitest::Test
-        def test_builds_with_its_attributes
-          flunk "build Catalogo::Product and assert its attributes"
+        def valid_attributes
+          {
+            name: "x",
+            price: BigDecimal("1.5"),
+          }
+        end
+
+        def test_builds_with_valid_attributes
+          model = Catalogo::Product.new(**valid_attributes)
+
+          assert_equal valid_attributes, model.to_h.slice(*valid_attributes.keys)
+        end
+
+        def test_requires_name
+          assert_raises(Boto::Model::Invalid) { Catalogo::Product.new(**valid_attributes.except(:name)) }
+        end
+
+        def test_requires_price
+          assert_raises(Boto::Model::Invalid) { Catalogo::Product.new(**valid_attributes.except(:price)) }
+        end
+
+        def test_name_rejects_more_than_120_characters
+          assert_raises(Boto::Model::Invalid) { Catalogo::Product.new(**valid_attributes.merge(name: "x" * 121)) }
+        end
+
+        def test_price_rejects_a_string
+          assert_raises(Boto::Model::Invalid) { Catalogo::Product.new(**valid_attributes.merge(price: "1")) }
         end
       end
     RUBY
   end
 
-  def test_model_without_fields_is_a_bare_data
-    generate(%w[model catalogo orders/item])
+  def test_model_maps_every_type_and_optional_marker
+    generate(%w[model catalogo product name:string description:text? stock:integer? popularity:bigint?
+                weight:float? active:boolean? released_on:date? published_at:time? metadata:json? external_id:uuid?
+                price:decimal{10,2}], clock: clock_at(CLOCK_TIME))
 
-    assert_includes read("apps/catalogo/models/orders/item.rb"), "Catalogo::Orders::Item = Data.define\n"
+    model = read(MODEL_PATH)
+    assert_includes model, "  field :description, String, required: false, text: true\n"
+    assert_includes model, "  field :stock, Integer, required: false\n"
+    assert_includes model, "  field :popularity, Integer, required: false\n"
+    assert_includes model, "  field :weight, Float, required: false\n"
+    assert_includes model, "  field :active, Boto::Boolean, required: false\n"
+    assert_includes model, "  field :released_on, Date, required: false\n"
+    assert_includes model, "  field :published_at, Time, required: false\n"
+    assert_includes model, "  field :metadata, Boto::Json, required: false\n"
+    assert_includes model, "  field :external_id, Boto::Uuid, required: false\n"
+    migration = read(PRODUCT_MIGRATION_PATH)
+    assert_includes migration, "    t.text :description\n"
+    assert_includes migration, "    t.bigint :popularity\n"
+    assert_includes migration, "    t.json :metadata\n"
+    assert_includes migration, "    t.uuid :external_id\n"
+    assert_includes migration, "    t.decimal :price, null: false, precision: 10, scale: 2\n"
+  end
+
+  def test_model_without_fields_is_an_empty_model
+    generate(%w[model catalogo orders/item --skip-repository --skip-migration])
+
+    assert_includes read("apps/catalogo/models/orders/item.rb"), "class Catalogo::Orders::Item < Boto::Model\nend\n"
+  end
+
+  def test_model_references_an_existing_model_and_points_back_with_a_note
+    generate(%w[model catalogo category name:string{80}], clock: clock_at(CLOCK_TIME))
+    @out = StringIO.new
+    generate(%w[model catalogo product name:string{120} category:references], clock: clock_at(CLOCK_TIME + 1))
+
+    assert_equal <<~OUT, @out.string
+      create #{MODEL_PATH}
+      create #{MODEL_TEST_PATH}
+      create apps/catalogo/repositories/product_repository.rb
+      create apps/catalogo/test/repositories/product_repository_test.rb
+      create #{PRODUCT_MIGRATION_NEXT_PATH}
+      model Catalogo::Product  table products  id: integer  belongs_to: category
+      note: add has_many :products to Catalogo::Category if you need it
+    OUT
+    assert_includes read(MODEL_PATH), "  belongs_to :category\n"
+    assert_includes read(PRODUCT_MIGRATION_NEXT_PATH), "    t.references :category\n"
+  end
+
+  def test_optional_references_is_a_belongs_to_that_is_not_required
+    generate(%w[model catalogo category name:string{80} --skip-repository --skip-migration])
+    generate(%w[model catalogo product category:references? --skip-repository --skip-migration])
+
+    assert_includes read(MODEL_PATH), "  belongs_to :category, required: false\n"
+  end
+
+  def test_references_without_its_model_is_refused_before_anything_is_written
+    error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product category:references]) }
+
+    assert_equal %(unknown model "category" for category:references (generate category first)), error.message
+    refute File.exist?(File.join(@dir, MODEL_PATH))
+    assert_empty @out.string
+  end
+
+  def test_model_without_boto_rb_data_writes_only_the_model_and_its_test
+    File.write(File.join(@dir, "Gemfile"), read("Gemfile").lines.reject { _1.include?("boto-rb-data") }.join)
+
+    generate(%w[model catalogo product name:string], clock: clock_at(CLOCK_TIME))
+
+    assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\n" \
+                 'skip repository and migration: boto-rb-data is not in the Gemfile ' \
+                 '(add gem "boto-rb-data" and run bundle install)' + "\n", @out.string
+    refute File.exist?(File.join(@dir, "apps/catalogo/repositories/product_repository.rb"))
+    refute File.exist?(File.join(@dir, PRODUCT_MIGRATION_PATH))
+  end
+
+  def test_skip_repository_and_skip_migration_write_only_the_model
+    generate(%w[model catalogo product name:string --skip-repository --skip-migration], clock: clock_at(CLOCK_TIME))
+
+    assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\nmodel Catalogo::Product  table products  id: integer\n",
+                 @out.string
+    refute File.exist?(File.join(@dir, "apps/catalogo/repositories/product_repository.rb"))
+    refute File.exist?(File.join(@dir, "apps/catalogo/db/migrations"))
+  end
+
+  def test_force_rewrites_the_model_and_repository_and_always_adds_a_migration
+    generate(%w[model catalogo product name:string{120}], clock: clock_at(CLOCK_TIME))
+    generate(%w[model catalogo product name:string{50} --force], clock: clock_at(CLOCK_TIME + 1))
+
+    assert_includes read(MODEL_PATH), "  field :name, String, max: 50\n"
+    assert File.exist?(File.join(@dir, PRODUCT_MIGRATION_PATH))
+    assert File.exist?(File.join(@dir, PRODUCT_MIGRATION_NEXT_PATH))
+  end
+
+  def test_existing_model_is_refused_without_force
+    generate(%w[model catalogo product name:string{120}], clock: clock_at(CLOCK_TIME))
+    error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product name:string], clock: clock_at(CLOCK_TIME + 1)) }
+
+    assert_equal "#{MODEL_PATH} already exists (use --force to overwrite)", error.message
+  end
+
+  def test_model_refuses_lists_and_schemas
+    error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product tags:[string]]) }
+
+    assert_equal %(model field "tags" must be a scalar type or references), error.message
+    refute File.exist?(File.join(@dir, MODEL_PATH))
+  end
+
+  def test_schema_refuses_references
+    error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product category:references]) }
+
+    assert_equal "references only applies to model", error.message
+  end
+
+  def test_skip_options_only_apply_to_model
+    error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product --skip-migration]) }
+
+    assert_equal "--skip-repository and --skip-migration only apply to model", error.message
+  end
+
+  def test_generated_model_test_passes_against_the_generated_model
+    generate(%w[model catalogo category name:string{80} --skip-repository --skip-migration])
+    generate(["model", PROJECT, "product", *ALL_TYPE_FIELDS, "--skip-repository", "--skip-migration"])
+    boot = boot_project
+
+    results = run_generated_test(MODEL_TEST_PATH)
+
+    assert_operator results.size, :>=, 5
+    assert_empty results.reject(&:passed?).map { [_1.name, _1.failures.map(&:message)] }
+  ensure
+    boot&.shutdown
+  end
+
+  def test_generated_migrations_apply_to_a_sqlite_database
+    generate(%w[model catalogo category name:string{80}], clock: clock_at(CLOCK_TIME))
+    generate(["model", PROJECT, "product", *ALL_TYPE_FIELDS], clock: clock_at(CLOCK_TIME + 1))
+    db = Sequel.sqlite
+
+    applied = Boto::Database::Migrator.new(db, File.join(@dir, "apps/catalogo/db/migrations")).migrate
+
+    assert_equal %w[20261127130509_create_categories.rb 20261127130510_create_products.rb], applied
+    assert_equal %i[category_id created_at description external_id id metadata name popularity price released_on
+                    published_at stock updated_at weight active].sort,
+                 db.schema(:products).map(&:first).sort
+  ensure
+    db&.disconnect
+  end
+
+  def test_repository_table_is_the_plural_that_references_use
+    generate(%w[repository catalogo category --skip-tests])
+
+    assert_includes read("apps/catalogo/repositories/category_repository.rb"), "  table :categories\n"
+  end
+
+  def test_endpoint_id_is_a_uuid_when_the_resource_has_a_model_and_the_project_uses_uuid_ids
+    use_botofile(UUID_BOTOFILE)
+    generate(%w[model catalogo product --skip-tests --skip-repository --skip-migration])
+    generate(%w[endpoint catalogo products/show get /products/:id --skip-tests])
+
+    assert_includes read(ENDPOINT_PATH), "  param :id, Boto::Uuid\n"
+  end
+
+  def test_endpoint_id_stays_an_integer_without_a_model
+    use_botofile(UUID_BOTOFILE)
+    generate(%w[endpoint catalogo products/show get /products/:id --skip-tests])
+
+    assert_includes read(ENDPOINT_PATH), "  param :id, Integer\n"
   end
 
   def test_skip_tests_writes_only_the_source
@@ -185,9 +397,9 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
   end
 
   def test_unknown_field_type_is_refused_before_anything_is_written
-    error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product price:decimal]) }
+    error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product price:money]) }
 
-    assert_equal %(unknown type "decimal" for field "price" (use string, integer, float, boolean, date, time, [type] or the name of a schema in schemas/)), error.message
+    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid, [type] or the name of a schema in schemas/)), error.message
     refute File.exist?(File.join(@dir, SCHEMA_PATH))
   end
 
@@ -366,7 +578,8 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     generate(%w[schema catalogo product --skip-tests])
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/show get /products/:id id:product]) }
 
-    assert_equal %(path param "id" must be a scalar type (string, integer, float, boolean, date, time)), error.message
+    assert_equal %(path param "id" must be a scalar type (string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid)),
+                 error.message
   end
 
   def test_endpoint_is_refused_for_a_library
@@ -521,13 +734,13 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
 
   def test_generated_files_load_with_the_project
     generate(%w[schema catalogo product id:integer available_on:date?])
-    generate(%w[model catalogo product id:integer name:string])
+    generate(%w[model catalogo product name:string{120} --skip-repository --skip-migration])
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@dir, "Botofile")), root: @dir, warn_output: StringIO.new)
 
     boot.load(PROJECT)
 
     assert_equal Boto::Schema, Catalogo::ProductSchema.superclass
-    assert_equal %i[id name], Catalogo::Product.members
+    assert_equal %i[id name created_at updated_at], Catalogo::Product.field_names
   ensure
     boot&.shutdown
   end
@@ -548,17 +761,14 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
   def test_migration_is_timestamped_with_the_clock_and_has_no_test
     generate(%w[migration catalogo create_products], clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))
 
-    assert_equal "create apps/catalogo/db/migrations/20261127130509_create_products.rb\n", @out.string
-    assert_equal <<~RUBY, read("apps/catalogo/db/migrations/20261127130509_create_products.rb")
+    assert_equal "create #{PRODUCT_MIGRATION_PATH}\n", @out.string
+    assert_equal <<~RUBY, read(PRODUCT_MIGRATION_PATH)
       # frozen_string_literal: true
 
-      Sequel.migration do
-        change do
-          # create_table(:products) do
-          #   primary_key :id
-          #   String :name, null: false
-          # end
-        end
+      Boto::Migration.define do
+        # create_table :products do |t|
+        #   t.string :name, null: false, size: 120
+        # end
       end
     RUBY
     refute File.exist?(File.join(@dir, "apps/catalogo/test/db"))
@@ -755,6 +965,32 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
 
   def generate(argv, clock: Time)
     Boto::CLI::Commands::Generate.new(argv, out: @out, err: @err, cwd: @dir, clock: clock).call
+  end
+
+  def clock_at(time) = FixedClock.new(time)
+
+  def boot_project
+    Boto::Boot.new(Boto::Botofile.load(File.join(@dir, "Botofile")), root: @dir, warn_output: StringIO.new).tap do
+      _1.load(PROJECT)
+    end
+  end
+
+  # Loads the generated test as the project would and runs its test methods here, returning their results.
+  def run_generated_test(relative)
+    class_name = read(relative)[/^class (\S+) < Minitest::Test/, 1]
+    unload_test_class(class_name)
+    load File.join(@dir, relative)
+    klass = Object.const_get(class_name)
+    results = klass.runnable_methods.map { klass.new(_1).run }
+    Minitest::Runnable.runnables.delete(klass)
+    results
+  end
+
+  # A test class loaded again keeps the methods of its previous load, so it is removed first.
+  def unload_test_class(class_name)
+    owner_name, _, name = class_name.rpartition("::")
+    owner = Object.const_get(owner_name)
+    owner.send(:remove_const, name) if owner.const_defined?(name, false)
   end
 
   def add_library(name)

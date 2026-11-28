@@ -5,15 +5,19 @@ module Boto
     # Turns the arguments of `boto generate` into the blueprint of its kind, after checking them against the project.
     class BlueprintBuilder
       ENDPOINT_KIND = "endpoint"
+      MODEL_KIND = "model"
       REPOSITORY_KIND = "repository"
       MIGRATION_KIND = "migration"
       KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND].freeze
       NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, MIGRATION_KIND].freeze
-      TYPE_HINT = "use string, integer, float, boolean, date, time, [type] or the name of a schema in schemas/"
+      MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
+      TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
 
-      def initialize(project:, folder:, clock: Time)
+      # gemfile: the solution's Gemfile, which tells whether a model can have its repository and migration.
+      def initialize(project:, folder:, gemfile:, clock: Time)
         @project = project
         @folder = folder
+        @gemfile = gemfile
         @clock = clock
       end
 
@@ -22,11 +26,13 @@ module Boto
 
         ensure_no_endpoint_options!(options)
         ensure_no_table_option!(kind, options)
+        ensure_no_model_options!(kind, options)
         ensure_no_fields!(kind, args)
         return repository(name, options) if kind == REPOSITORY_KIND
         return MigrationBlueprint.new(name: name, clock: @clock) if kind == MIGRATION_KIND
+        return model(name, args, options) if kind == MODEL_KIND
 
-        Blueprint.new(kind, name: name, fields: fields(args), namespace: namespace)
+        Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace)
       end
 
       private
@@ -45,14 +51,32 @@ module Boto
         raise Error, "--table only applies to repository"
       end
 
+      def ensure_no_model_options!(kind, options)
+        return if kind == MODEL_KIND || MODEL_OPTIONS.none? { options[_1] }
+
+        raise Error, "--skip-repository and --skip-migration only apply to model"
+      end
+
       def repository(name, options)
         RepositoryBlueprint.new(name: name, namespace: namespace, table: options[:table])
+      end
+
+      def model(name, args, options)
+        ModelBuilder.new(project: @project, folder: @folder, gemfile: @gemfile, fields: method(:fields), clock: @clock)
+                    .build(name, args, options)
       end
 
       def ensure_no_fields!(kind, args)
         return unless NO_FIELD_KINDS.include?(kind) && args.any?
 
         raise Error, "#{kind} takes no fields"
+      end
+
+      # Only a model can point at another model, so a schema refuses references.
+      def schema_fields(args)
+        fields(args).each do |field|
+          raise Error, "references only applies to model" if field.references?
+        end
       end
 
       def endpoint(name, args, options)

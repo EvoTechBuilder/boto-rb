@@ -1,3 +1,7 @@
 # frozen_string_literal: true
 
-<%= constant %> = Data.define<%= members.empty? ? "" : "(#{members})" %>
+class <%= constant %> < Boto::Model
+<% lines.each do |line| -%>
+  <%= line %>
+<% end -%>
+end

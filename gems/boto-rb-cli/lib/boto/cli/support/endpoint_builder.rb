@@ -46,7 +46,21 @@ module Boto
 
       def build_endpoint(name, route, specs, body:, returns:)
         EndpointBlueprint.new(name: name, namespace: namespace, route: route, fields: @fields.call(specs),
-                              body: body, returns: returns, auth: @folder.auth_enabled?, notices: @notices)
+                              body: body, returns: returns, auth: @folder.auth_enabled?, notices: @notices,
+                              id_type: id_type(name))
+      end
+
+      # A resource whose model has uuid ids gets uuid ids too: products/show -> models/product.rb.
+      def id_type(name)
+        model = resource_model(name)
+        return EndpointBlueprint::INTEGER_PARAM_TYPE unless model && IdType.uuid?(@project.ids) && @folder.model?(model)
+
+        EndpointBlueprint::UUID_PARAM_TYPE
+      end
+
+      def resource_model(name)
+        segments = name.split("/")
+        segments.size > 1 ? segments[-2].delete_suffix("s") : nil
       end
 
       # An explicit --body or --returns wins and must exist, as before: a typo is refused, not skipped.

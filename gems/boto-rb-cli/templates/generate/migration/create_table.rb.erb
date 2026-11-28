@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+Boto::Migration.define do
+  create_table :<%= table %> do |t|
+<% columns.each do |column| -%>
+    <%= column %>
+<% end -%>
+  end
+end

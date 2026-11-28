@@ -7,6 +7,8 @@ module Boto
       KIND = "endpoint"
       DEFAULT_PARAM_TYPE = "string"
       INTEGER_PARAM_TYPE = "integer"
+      UUID_PARAM_TYPE = "uuid"
+      ID_PARAM = "id"
       INTEGER_PARAM = /\A(\w+_)?id\z/
       PARAM_PLACEHOLDER = "1"
       QUERY_VERB = "query"
@@ -18,13 +20,16 @@ module Boto
       attr_reader :route
 
       # notices: messages about what was left out, printed with the summary.
-      def initialize(name:, namespace:, route:, fields:, body:, returns:, auth:, notices: [])
+      # id_type: the type of a bare :id param, uuid when the resource's model has uuid ids.
+      def initialize(name:, namespace:, route:, fields:, body:, returns:, auth:, notices: [],
+                     id_type: INTEGER_PARAM_TYPE)
         @namespace = namespace
         @route = route
         @auth = auth
         @body = body
         @returns = returns
         @notices = notices
+        @id_type = id_type
         super(KIND, name: name, fields: path_params(fields), namespace: namespace)
         @body_source = body && schema_constant(body)
         @returns_source = returns && returns_constant(returns)
@@ -54,7 +59,12 @@ module Boto
         raise Error, %(path param "#{param}" must be a scalar type (#{FieldSpec::TYPES.keys.join(", ")}))
       end
 
-      def default_param_type(param) = INTEGER_PARAM.match?(param) ? INTEGER_PARAM_TYPE : DEFAULT_PARAM_TYPE
+      def default_param_type(param)
+        return @id_type if param == ID_PARAM
+        return INTEGER_PARAM_TYPE if INTEGER_PARAM.match?(param)
+
+        DEFAULT_PARAM_TYPE
+      end
 
       def ensure_path_fields!(fields)
         unknown = fields.find { !route.param_names.include?(_1.name) }

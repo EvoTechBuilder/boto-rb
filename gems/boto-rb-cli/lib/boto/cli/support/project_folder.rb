@@ -5,6 +5,7 @@ module Boto
     # Answers what is already in a project folder, so the generator can refuse before it writes anything.
     class ProjectFolder
       SCHEMAS_FOLDER = "schemas"
+      MODELS_FOLDER = "models"
       # Zeitwerk loads the same relative path in any of these folders as one constant.
       CODE_FOLDERS = Boto::Project::CODE_DIRS
       CONFIG_FILE = File.join("config", "app.rb")
@@ -15,6 +16,8 @@ module Boto
       end
 
       def schema?(reference) = File.file?(File.join(@dir, SCHEMAS_FOLDER, "#{reference}.rb"))
+
+      def model?(name) = File.file?(File.join(@dir, MODELS_FOLDER, "#{name}.rb"))
 
       def auth_enabled?
         path = File.join(@dir, CONFIG_FILE)
