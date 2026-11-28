@@ -27,6 +27,10 @@ module SchemaTestShop
     field :at, Time
   end
 
+  class PriceSchema < Boto::Schema
+    field :price, BigDecimal
+  end
+
   class PointSchema < Boto::Schema
     field :x, Integer
     field :y, Integer
@@ -391,6 +395,17 @@ module Boto
 
       assert_equal({ end: "a", if: "b" }, klass.serialize({ end: "a", if: "b" }))
       assert_equal({ end: "a", if: "b" }, klass.serialize(object))
+    end
+
+    def test_big_decimal_field_coerces_and_serializes_as_string
+      item = SchemaTestShop::PriceSchema.coerce("price" => "12.50")
+      assert_equal BigDecimal("12.5"), item.price
+      assert_equal({ price: "12.5" }, SchemaTestShop::PriceSchema.serialize(item))
+    end
+
+    def test_big_decimal_field_rejects_scientific_notation
+      error = assert_raises(Boto::Types::Invalid) { SchemaTestShop::PriceSchema.coerce("price" => "1e3") }
+      assert_equal [["price", "must be a decimal"]], error.errors.map { |item| [item[:path], item[:message]] }
     end
   end
 end

@@ -406,10 +406,24 @@ class OpenAPITest < Minitest::Test
     end
   end
 
+  def test_uuid_decimal_and_json_params_document_their_schemas
+    app = Boto::App.new(namespace: OpenAPITestTypes, error_output: StringIO.new)
+    parameters = generate_types(app)["paths"]["/products/{id}"]["get"]["parameters"]
+    schemas = parameters.to_h { |param| [param["name"], param["schema"]] }
+
+    assert_equal({ "type" => "string", "format" => "uuid" }, schemas["id"])
+    assert_equal({ "type" => "string", "format" => "decimal" }, schemas["price"])
+    assert_equal({ "type" => %w[object array] }, schemas["meta"])
+  end
+
   private
 
   def generate(app)
     Boto::OpenAPI.generate(app, title: "Shop API", version: "1.0.0")
+  end
+
+  def generate_types(app)
+    Boto::OpenAPI.generate(app, title: "Types API", version: "1.0.0")
   end
 
   def query_doc
@@ -517,6 +531,15 @@ class OpenAPIErrorsTest < Minitest::Test
 
   def operation(document, path, verb)
     document["paths"].fetch(path).fetch(verb)
+  end
+end
+
+module OpenAPITestTypes
+  class Product < Boto::Endpoint
+    get "/products/:id"
+    param :id, Boto::Uuid
+    param :price, BigDecimal, required: false
+    param :meta, Boto::Json, required: false
   end
 end
 

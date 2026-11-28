@@ -35,6 +35,26 @@ module AppTestQuery
   end
 end
 
+module AppTestCatalog
+  class ProductShow < Boto::Endpoint
+    get "/products/:id"
+    param :id, Boto::Uuid
+    def call(id:) = { id: }
+  end
+
+  class PriceIndex < Boto::Endpoint
+    get "/prices"
+    param :amount, BigDecimal
+    def call(amount:) = { amount: amount.to_s("F") }
+  end
+
+  class DocumentCreate < Boto::Endpoint
+    post "/documents"
+    param :meta, Boto::Json
+    def call(meta:) = { kind: meta.class.name }
+  end
+end
+
 module AppTestShop
   module Users
     class Show < Boto::Endpoint
@@ -171,6 +191,41 @@ module Boto
 
     def json(body)
       JSON.parse(body)
+    end
+
+    def test_uuid_path_param_is_normalized_before_call
+      res = request_for(namespace: AppTestCatalog).get("/products/123E4567-E89B-12D3-A456-426614174000")
+      assert_equal 200, res.status
+      assert_equal({ "id" => "123e4567-e89b-12d3-a456-426614174000" }, json(res.body))
+    end
+
+    def test_invalid_uuid_path_param_returns_422
+      res = request_for(namespace: AppTestCatalog).get("/products/abc")
+      assert_equal 422, res.status
+      assert_equal [{ "param" => "id", "message" => "must be a UUID" }], json(res.body)["errors"]
+    end
+
+    def test_big_decimal_query_param_reaches_call_as_decimal
+      res = request_for(namespace: AppTestCatalog).get("/prices?amount=12.50")
+      assert_equal 200, res.status
+      assert_equal({ "amount" => "12.5" }, json(res.body))
+    end
+
+    def test_invalid_big_decimal_query_param_returns_422
+      res = request_for(namespace: AppTestCatalog).get("/prices?amount=1e3")
+      assert_equal 422, res.status
+      assert_equal [{ "param" => "amount", "message" => "must be a decimal" }], json(res.body)["errors"]
+    end
+
+    def test_json_body_param_accepts_object_and_array
+      assert_equal "Hash", json(post_json("/documents", { meta: { a: 1 } }, namespace: AppTestCatalog).body)["kind"]
+      assert_equal "Array", json(post_json("/documents", { meta: [1] }, namespace: AppTestCatalog).body)["kind"]
+    end
+
+    def test_json_body_param_rejects_scalars_with_422
+      res = post_json("/documents", { meta: "text" }, namespace: AppTestCatalog)
+      assert_equal 422, res.status
+      assert_equal [{ "param" => "meta", "message" => "must be a JSON object or array" }], json(res.body)["errors"]
     end
 
     def test_discovers_endpoints_in_namespace

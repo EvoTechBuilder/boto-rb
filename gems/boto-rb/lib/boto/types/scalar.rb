@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "bigdecimal"
+
 module Boto
   module Types
     # A scalar type: coercion, restrictions, dump and JSON Schema, driven by a DEFINITIONS entry.
@@ -9,9 +11,15 @@ module Boto
       IDENTITY = ->(value) { value }
       DATE_DUMPER = ->(value) { value.iso8601 }
       TIME_DUMPER = ->(value) { value.iso8601(3) }
+      # Decimal goes out as a string so clients never lose precision to a binary float.
+      DECIMAL_DUMPER = ->(value) { value.to_s("F") }
       STRING_JSON = { "type" => "string" }.freeze
       DATE_JSON = { "type" => "string", "format" => "date" }.freeze
       TIME_JSON = { "type" => "string", "format" => "date-time" }.freeze
+      DECIMAL_JSON = { "type" => "string", "format" => "decimal" }.freeze
+      UUID_JSON = { "type" => "string", "format" => "uuid" }.freeze
+      # A type array is valid in OpenAPI 3.1 and 3.2 (JSON Schema 2020-12), so no version switch is needed.
+      JSON_JSON = { "type" => %w[object array].freeze }.freeze
 
       DEFINITIONS = {
         String => Definition.new(
@@ -25,6 +33,18 @@ module Boto
         Float => Definition.new(
           coercer: Coercion.method(:float), message: "must be a Float",
           json: { "type" => "number" }.freeze, dumper: IDENTITY, unit: :number
+        ),
+        BigDecimal => Definition.new(
+          coercer: Coercion.method(:decimal), message: "must be a decimal",
+          json: DECIMAL_JSON, dumper: DECIMAL_DUMPER, unit: :number
+        ),
+        Boto::Uuid => Definition.new(
+          coercer: Coercion.method(:uuid), message: "must be a UUID",
+          json: UUID_JSON, dumper: IDENTITY, unit: nil
+        ),
+        Boto::Json => Definition.new(
+          coercer: Coercion.method(:json), message: "must be a JSON object or array",
+          json: JSON_JSON, dumper: IDENTITY, unit: nil
         ),
         Boto::Boolean => Definition.new(
           coercer: Coercion.method(:boolean), message: "must be a boolean",

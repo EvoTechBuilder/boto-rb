@@ -77,6 +77,68 @@ module Boto
       assert_equal expected, errors_for(Time, Time.now.to_s)
     end
 
+    def test_big_decimal_accepts_decimal_strings_integers_floats_and_big_decimals
+      type = Types.build(BigDecimal)
+      assert_equal BigDecimal("12.50"), type.coerce("12.50")
+      assert_equal BigDecimal("-3"), type.coerce("-3")
+      assert_equal BigDecimal("7"), type.coerce(7)
+      assert_equal BigDecimal("0.1"), type.coerce(0.1)
+      assert_equal BigDecimal("2.5"), type.coerce(BigDecimal("2.5"))
+    end
+
+    def test_big_decimal_rejects_other_inputs
+      expected = [["", "must be a decimal"]]
+      assert_equal expected, errors_for(BigDecimal, "1e3")
+      assert_equal expected, errors_for(BigDecimal, " 1.5")
+      assert_equal expected, errors_for(BigDecimal, "abc")
+      assert_equal expected, errors_for(BigDecimal, Float::NAN)
+      assert_equal expected, errors_for(BigDecimal, Float::INFINITY)
+      assert_equal expected, errors_for(BigDecimal, BigDecimal("NaN"))
+      assert_equal expected, errors_for(BigDecimal, nil)
+    end
+
+    def test_min_and_max_on_big_decimal
+      assert_equal [["", "must be greater than or equal to 0"]], errors_for(BigDecimal, "-1", min: 0)
+      assert_equal [["", "must be less than or equal to 2"]], errors_for(BigDecimal, "2.01", max: 2)
+      assert_equal BigDecimal("2"), Types.build(BigDecimal, min: 0, max: 2).coerce("2")
+    end
+
+    def test_big_decimal_dumps_as_string_without_losing_precision
+      type = Types.build(BigDecimal)
+      assert_equal "12.5", type.dump(BigDecimal("12.5"))
+      assert_equal "0.1", type.dump(BigDecimal("0.1"))
+    end
+
+    def test_big_decimal_json_schema
+      schema = Types.build(BigDecimal, min: 0).json_schema
+      assert_equal({ "type" => "string", "format" => "decimal", "minimum" => 0 }, schema)
+    end
+
+    def test_uuid_coerces_to_lowercase_and_rejects_other_values
+      uuid = "123e4567-e89b-12d3-a456-426614174000"
+      assert_equal uuid, Types.build(Boto::Uuid).coerce(uuid.upcase)
+      assert_equal [["", "must be a UUID"]], errors_for(Boto::Uuid, "123e4567-e89b-12d3-a456-42661417400")
+      assert_equal [["", "must be a UUID"]], errors_for(Boto::Uuid, 1)
+    end
+
+    def test_uuid_json_schema_and_restrictions
+      assert_equal({ "type" => "string", "format" => "uuid" }, Types.build(Boto::Uuid).json_schema)
+      assert_raises(ArgumentError) { Types.build(Boto::Uuid, min: 1) }
+      assert_raises(ArgumentError) { Types.build(Boto::Uuid, pattern: /\A.*\z/) }
+    end
+
+    def test_json_accepts_hash_and_array_and_rejects_scalars
+      assert_equal({ "a" => 1 }, Types.build(Boto::Json).coerce({ "a" => 1 }))
+      assert_equal [1], Types.build(Boto::Json).coerce([1])
+      assert_equal [["", "must be a JSON object or array"]], errors_for(Boto::Json, "{}")
+      assert_equal [["", "must be a JSON object or array"]], errors_for(Boto::Json, 1)
+    end
+
+    def test_json_json_schema_and_restrictions
+      assert_equal({ "type" => %w[object array] }, Types.build(Boto::Json).json_schema)
+      assert_raises(ArgumentError) { Types.build(Boto::Json, max: 2) }
+    end
+
     def test_min_and_max_on_integer
       assert_equal [["", "must be greater than or equal to 1"]], errors_for(Integer, 0, min: 1)
       assert_equal [["", "must be less than or equal to 100"]], errors_for(Integer, 101, max: 100)

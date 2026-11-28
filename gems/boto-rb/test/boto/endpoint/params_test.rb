@@ -53,6 +53,19 @@ module Boto
       assert_equal "must be a Float", unprocessable_errors(params, body: { "price" => true }).first[:message]
     end
 
+    def test_uuid_param_is_normalized_to_lowercase
+      params = Params.new.declare(:id, Boto::Uuid)
+      uuid = "123e4567-e89b-12d3-a456-426614174000"
+      assert_equal({ id: uuid }, call(params, path: { id: uuid.upcase }))
+      assert_equal "must be a UUID", unprocessable_errors(params, path: { id: "abc" }).first[:message]
+    end
+
+    def test_json_param_accepts_only_objects_and_arrays
+      params = Params.new.declare(:meta, Boto::Json)
+      assert_equal({ meta: [1] }, call(params, body: { "meta" => [1] }))
+      assert_equal "must be a JSON object or array", unprocessable_errors(params, body: { "meta" => "x" }).first[:message]
+    end
+
     def test_boolean_accepts_known_values
       params = Params.new.declare(:active, Boolean)
       assert_equal({ active: true }, call(params, query: { "active" => "true" }))
