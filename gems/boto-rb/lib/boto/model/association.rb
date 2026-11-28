@@ -42,6 +42,7 @@ module Boto
       def resolve(owner)
         path = model_name || default_path(owner)
         target = find_target(owner, path)
+        check_id!(owner, belongs_to? ? target : owner)
         resolved_key = key || inverse_key(owner)
         check_inverse!(owner, target, resolved_key) if collection?
         with(model_name: path, key: resolved_key, target:)
@@ -69,6 +70,13 @@ module Boto
         return target if target.is_a?(Class) && target < Model
 
         raise ArgumentError, "#{owner}.#{name}: #{path} is not a Boto::Model"
+      end
+
+      # A foreign key points at an id: the target's for belongs_to, the owner's for has_many.
+      def check_id!(owner, referenced)
+        return if referenced.id?
+
+        raise ArgumentError, "#{owner}.#{name}: model #{referenced} has no id"
       end
 
       def check_inverse!(owner, target, foreign_key)

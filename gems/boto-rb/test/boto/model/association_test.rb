@@ -31,6 +31,27 @@ module AssociationErrorsShop
   class Item < Boto::Model
     field :code, String
   end
+
+  class Glossary < Boto::Model
+    id false
+    field :term, String
+  end
+
+  class Definition < Boto::Model
+    field :text, String
+    belongs_to :glossary
+  end
+
+  class Shelf < Boto::Model
+    id false
+    field :label, String
+    has_many :volumes
+  end
+
+  class Volume < Boto::Model
+    field :title, String
+    belongs_to :shelf
+  end
 end
 
 module Boto
@@ -80,6 +101,16 @@ module Boto
     def test_has_many_without_the_matching_belongs_to_is_an_error
       assert_equal "AssociationErrorsShop::Lonely.items: AssociationErrorsShop::Item has no belongs_to with key lonely_id",
                    compile_error(AssociationErrorsShop::Lonely)
+    end
+
+    def test_belongs_to_a_target_without_id_is_an_error
+      assert_equal "AssociationErrorsShop::Definition.glossary: model AssociationErrorsShop::Glossary has no id",
+                   compile_error(AssociationErrorsShop::Definition)
+    end
+
+    def test_has_many_from_an_owner_without_id_is_an_error
+      assert_equal "AssociationErrorsShop::Shelf.volumes: model AssociationErrorsShop::Shelf has no id",
+                   compile_error(AssociationErrorsShop::Shelf)
     end
 
     def test_options_must_have_their_types

@@ -37,6 +37,24 @@ module ModelTestShop
     timestamps false
     field :body, String
   end
+
+  class Label < Boto::Model
+    id false
+    field :text, String
+  end
+
+  class ProductTag < Boto::Model
+    id false
+    timestamps false
+    belongs_to :product
+    belongs_to :tag
+  end
+
+  class ManualKey < Boto::Model
+    id false
+    field :id, Integer
+    field :label, String
+  end
 end
 
 module Boto
@@ -237,6 +255,63 @@ module Boto
       end
 
       assert_match(/cannot inherit/, error.message)
+    end
+
+    def test_id_false_removes_the_implicit_id
+      assert_equal %i[text created_at updated_at], ModelTestShop::Label.compile!.field_definitions.map(&:name)
+      refute_predicate ModelTestShop::Label, :id?
+      assert_predicate ModelTestShop::Product, :id?
+      refute_respond_to ModelTestShop::Label.new(text: "x"), :id
+    end
+
+    def test_id_false_model_supports_new_with_equality_and_inspect
+      label = ModelTestShop::Label.new(text: "a")
+
+      assert_equal({ text: "a", created_at: nil, updated_at: nil }, label.to_h)
+      assert_equal label, label.with
+      assert_equal label.hash, label.with.hash
+      assert_equal "#<ModelTestShop::Label text=\"a\" created_at=nil updated_at=nil>", label.inspect
+      matched = case label
+                in { text: } then text
+                end
+
+      assert_equal "a", matched
+    end
+
+    def test_id_accepts_only_false
+      [true, nil, 0].each do |value|
+        error = assert_raises(ArgumentError) { Class.new(Boto::Model).id(value) }
+
+        assert_equal "id must be false", error.message
+      end
+    end
+
+    def test_id_after_compile_is_frozen_error
+      klass = Class.new(Boto::Model)
+      klass.compile!
+
+      assert_raises(FrozenError) { klass.id false }
+    end
+
+    def test_implicit_id_still_rejects_a_declared_id_field
+      error = assert_raises(ArgumentError) { Class.new(Boto::Model) { field :id, Integer }.compile! }
+
+      assert_equal "duplicate field id", error.message
+    end
+
+    def test_id_false_allows_a_declared_id_field
+      assert_equal %i[id label created_at updated_at], ModelTestShop::ManualKey.compile!.field_definitions.map(&:name)
+      assert_equal 9, ModelTestShop::ManualKey.new(id: 9, label: "x").id
+      assert_equal [[:id, "is required"]], invalid_errors(ModelTestShop::ManualKey, label: "x")
+    end
+
+    def test_model_without_id_takes_both_foreign_keys_from_relationships
+      tag = ModelTestShop::Tag.new(id: 3, code: "a", rank: 1, active: true)
+      join = ModelTestShop::ProductTag.new(product: product(id: 7), tag:)
+
+      assert_equal %i[product_id tag_id], ModelTestShop::ProductTag.compile!.field_definitions.map(&:name)
+      assert_equal({ product_id: 7, tag_id: 3 }, join.to_h)
+      assert_equal [[:product_id, "is required"], [:tag_id, "is required"]], invalid_errors(ModelTestShop::ProductTag)
     end
 
     private

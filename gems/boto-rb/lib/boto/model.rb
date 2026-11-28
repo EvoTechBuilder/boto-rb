@@ -54,6 +54,16 @@ module Boto
 
     def self.timestamps? = @timestamps != false
 
+    # Only false is accepted: the id is always there unless the model drops it on purpose.
+    def self.id(value)
+      raise FrozenError, "#{self} is already compiled" if compiled?
+      raise ArgumentError, "id must be false" unless value == false
+
+      @id_disabled = true
+    end
+
+    def self.id? = !@id_disabled
+
     def self.field_definitions = @field_definitions ||= []
 
     def self.field_names = @field_names
@@ -78,7 +88,7 @@ module Boto
       return self if compiled?
 
       resolved = Associations.resolve(self, associations)
-      definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?)
+      definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?, id: id?)
       Associations.check_names!(resolved, definitions.map(&:name))
       install(definitions, resolved)
       @ids = ids

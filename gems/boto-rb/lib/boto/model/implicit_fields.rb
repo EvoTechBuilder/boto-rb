@@ -8,10 +8,12 @@ module Boto
       TIMESTAMP_NAMES = %i[created_at updated_at].freeze
 
       # Order matches the proposal: id first, timestamps last.
-      def self.build(declared:, ids:, timestamps:)
-        id = FieldDeclaration.build(:id, id_type(ids), required: false, existing: declared)
+      # The ids type is checked even without an id, so a bad ids: still fails at compile.
+      def self.build(declared:, ids:, timestamps:, id:)
+        type = id_type(ids)
+        implicit_id = id ? [FieldDeclaration.build(:id, type, required: false, existing: declared)] : []
         stamps = timestamps ? timestamp_definitions(declared) : []
-        [id, *declared, *stamps]
+        [*implicit_id, *declared, *stamps]
       end
 
       def self.id_type(ids)
