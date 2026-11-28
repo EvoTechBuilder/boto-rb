@@ -10,9 +10,13 @@ module Boto
       module_function
 
       def field(definition, attrs, errors)
-        value = attrs[definition.name]
-        message = violation(definition, value)
-        return value unless message
+        value(definition, attrs[definition.name], errors)
+      end
+
+      # Checks a value as given, so a foreign key taken from a loaded relationship is checked the same way.
+      def value(definition, input, errors)
+        message = violation(definition, input)
+        return input unless message
 
         errors << { field: definition.name, message: }
         nil

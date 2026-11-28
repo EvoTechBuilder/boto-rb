@@ -24,7 +24,7 @@ module Boto
         end
       end
 
-      private_class_method :id_type, :timestamp_definitions
+      private_class_method :timestamp_definitions
     end
   end
 end

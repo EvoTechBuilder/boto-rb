@@ -16,10 +16,12 @@ module Boto
       end
     end
 
-    # Raised when a relationship is read without being loaded. Used by the relationships task.
+    # Raised when a relationship is read without being loaded: pass it to new, or load it with includes:.
     class NotLoadedError < StandardError; end
 
     include Value
+
+    NO_ASSOCIATIONS = [].freeze
 
     def self.inherited(subclass)
       super
@@ -35,6 +37,14 @@ module Boto
       name
     end
 
+    def self.belongs_to(name, model: nil, key: nil, required: true)
+      declare_association(:belongs_to, name, model:, key:, required:)
+    end
+
+    def self.has_many(name, model: nil, key: nil)
+      declare_association(:has_many, name, model:, key:, required: false)
+    end
+
     def self.timestamps(enabled)
       raise FrozenError, "#{self} is already compiled" if compiled?
       raise ArgumentError, "timestamps must be true or false" unless [true, false].include?(enabled)
@@ -48,6 +58,10 @@ module Boto
 
     def self.field_names = @field_names
 
+    def self.input_names = @input_names
+
+    def self.associations = @associations || NO_ASSOCIATIONS
+
     def self.compiled? = @compiled == true
 
     def self.new(**attrs)
@@ -56,14 +70,38 @@ module Boto
     end
 
     # Implicit fields join the declared ones here, so field_definitions lists them only once compiled.
+    # Relationships resolve here too: the classes must be loaded, which the Boot guarantees after eager load.
     def self.compile!(ids: :integer)
       return self if compiled?
 
-      @field_definitions = ImplicitFields.build(declared: field_definitions, ids:, timestamps: timestamps?).freeze
-      @field_names = field_definitions.map(&:name).freeze
+      resolved = Associations.resolve(self, associations)
+      definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?)
+      Associations.check_names!(resolved, definitions.map(&:name))
+      install(definitions, resolved)
       Compiler.new(self).compile
       @compiled = true
       self
     end
+
+    def self.declare_association(kind, name, model:, key:, required:)
+      raise FrozenError, "#{self} is already compiled" if compiled?
+
+      declared = field_definitions + associations
+      @associations = associations + [Association.build(kind, name, model:, key:, required:, declared:)]
+      name
+    end
+
+    def self.declared_definitions(resolved, ids)
+      field_definitions + Associations.foreign_key_definitions(resolved, ids:, existing: field_definitions)
+    end
+
+    def self.install(definitions, resolved)
+      @associations = resolved
+      @field_definitions = definitions.freeze
+      @field_names = definitions.map(&:name).freeze
+      @input_names = (@field_names + resolved.map(&:name)).freeze
+    end
+
+    private_class_method :declare_association, :declared_definitions, :install
   end
 end

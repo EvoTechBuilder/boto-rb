@@ -42,7 +42,7 @@ module Boto
         raise ArgumentError, "unsupported model type #{type.inspect}"
       end
 
-      private_class_method :validate_name!, :reserved?, :validate_type!
+      private_class_method :reserved?, :validate_type!
     end
   end
 end

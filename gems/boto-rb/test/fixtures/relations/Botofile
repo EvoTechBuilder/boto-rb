@@ -1,0 +1,5 @@
+solution "relations"
+
+project "storefront", template: :webapi do
+  ids :uuid_v7
+end

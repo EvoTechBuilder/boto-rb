@@ -49,7 +49,7 @@ module Boto
       Layout.check!(@solution, root: @root)
       verify_isolation(name)
       created = load_order(name).reject { @loaders.key?(_1) }
-      load_loaders(load_order(name).map { loader_for(_1) }, created, &before_eager_load)
+      load_loaders(load_order(name), created, &before_eager_load)
       loader_for(name).namespace
     end
 
@@ -114,13 +114,21 @@ module Boto
       raise App::BootError, message
     end
 
-    def load_loaders(loaders, created)
+    def load_loaders(names, created)
+      loaders = names.map { loader_for(_1) }
       loaders.each(&:setup)
       yield if block_given?
       loaders.each(&:eager_load)
+      names.each { compile_models(_1) }
     rescue StandardError
       discard(created)
       raise
+    end
+
+    # Key types come from the project's ids, so its models compile only once its code is loaded.
+    def compile_models(name)
+      ids = @solution.project(name).ids
+      Model::Discovery.models_in(loader_for(name).namespace).each { _1.compile!(ids:) }
     end
 
     def discard(names)

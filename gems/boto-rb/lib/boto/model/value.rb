@@ -5,7 +5,7 @@ module Boto
     # Value semantics shared by every model: equality by fields, hashing, copies with changes and inspect.
     module Value
       def with(**changes)
-        self.class.new(**to_h.merge(changes))
+        self.class.new(**Associations.copy_values(self, changes).merge(changes))
       end
 
       def ==(other)
