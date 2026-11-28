@@ -1,6 +1,6 @@
 # Camada de dados (proposta 0025)
 
-Status: **concluído**
+Status: **em andamento** (tabelas sem id)
 
 ## Objetivo
 
@@ -164,6 +164,26 @@ Repository com `includes:`, e os geradores (`boto new --database`,
   e gateway ignorando a `PORT` do processo, `app.env` com a porta real.
 - **Dependências:** nenhuma. Roda em paralelo com as Tasks 1 e 2.
 - **Comando:** `cd gems/boto-rb-cli && bundle exec rake test`.
+
+## Task 12: `id false` no `Boto::Model` (core)
+
+- `id false` na DSL, `Boto::Model.id?`, sem o campo implícito; `with`,
+  igualdade e `inspect` sem id. Testes no core.
+- **Dependências:** nenhuma.
+
+## Task 13: migrations e Repository sem id (boto-rb-data)
+
+- `create_table ..., id: false`, `t.primary_key [...]` (também no plano
+  validado); Repository de model sem id: `find`/`find!`/`update`/`delete`
+  com erro claro, `delete_where(**filtros)` em todo repository (exige
+  filtro), `create` sem gerar id, conferência no boot sem coluna `id`.
+- **Dependências:** Task 12.
+
+## Task 14: `boto g model --no-id --no-timestamps` (CLI)
+
+- O model gerado com `id false`/`timestamps false`, a migration com
+  `id: false`/`timestamps: false`, o teste do model sem id.
+- **Dependências:** nenhuma (roda junto da Task 12).
 
 ## Fechamento (eu)
 

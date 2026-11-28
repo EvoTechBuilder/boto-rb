@@ -261,6 +261,38 @@ end
 - **Compatibilidade:** migrations em `Sequel.migration` continuam rodando, na
   mesma ordem e com o mesmo controle de versão.
 
+### Tabelas sem `id`
+
+```ruby
+class Catalogo::ProductTag < Boto::Model
+  id false
+  timestamps false
+  belongs_to :product
+  belongs_to :tag
+end
+```
+
+```ruby
+Boto::Migration.define do
+  create_table :product_tags, id: false, timestamps: false do |t|
+    t.references :product
+    t.references :tag
+    t.primary_key [:product_id, :tag_id]      # chave composta, opcional
+  end
+end
+```
+
+- **Model:** `id false` tira o `id` implícito (`Boto::Model.id?` é falso).
+- **Migration:** `create_table ..., id: false` não cria a coluna `id`;
+  `t.primary_key [:a, :b]` declara uma chave composta (as colunas precisam
+  existir na tabela).
+- **Repository:** `where`, `all`, `find_by_<campo>`, `create`, `exists?`,
+  `count` e `includes:` funcionam. `find`, `find!`, `update` e `delete`
+  levantam um erro claro, com a dica de `where` e do novo
+  `delete_where(**filtros)`, que existe em todo repository e exige ao menos
+  um filtro. A conferência no boot exige que a tabela não tenha `id`.
+- **Gerador:** `boto g model ... --no-id --no-timestamps`.
+
 ### `PORT` do processo num serviço sozinho
 
 ```bash
