@@ -93,6 +93,39 @@ class TypeCatalogTest < Minitest::Test
     refute CATALOG.compatible?(:unknown, type: :string)
   end
 
+  def test_compatible_reads_the_postgres_db_type
+    assert CATALOG.compatible?(:string, db_type: "character varying(120)")
+    assert CATALOG.compatible?(:text, db_type: "text")
+    refute CATALOG.compatible?(:text, db_type: "character varying(255)")
+    refute CATALOG.compatible?(:string, db_type: "text")
+    assert CATALOG.compatible?(:json, db_type: "jsonb")
+    refute CATALOG.compatible?(:string, db_type: "jsonb")
+    assert CATALOG.compatible?(:uuid, db_type: "uuid")
+    refute CATALOG.compatible?(:uuid, db_type: "integer")
+    assert CATALOG.compatible?(:decimal, db_type: "numeric(10,2)")
+    refute CATALOG.compatible?(:decimal, db_type: "double precision")
+  end
+
+  def test_compatible_tells_text_string_json_uuid_and_decimal_apart_on_sqlite
+    refute CATALOG.compatible?(:text, db_type: "varchar(255)")
+    refute CATALOG.compatible?(:string, db_type: "text")
+    refute CATALOG.compatible?(:json, db_type: "varchar(255)")
+    refute CATALOG.compatible?(:uuid, db_type: "varchar(255)")
+    refute CATALOG.compatible?(:decimal, db_type: "varchar(255)")
+    assert CATALOG.compatible?(:uuid, db_type: "varchar(36)")
+    assert CATALOG.compatible?(:decimal, db_type: "numeric(10,2)")
+    assert CATALOG.compatible?(:integer, db_type: "INTEGER")
+  end
+
+  def test_compatible_falls_back_to_the_sequel_type_without_db_type
+    assert CATALOG.compatible?(:json, type: :string)
+    assert CATALOG.compatible?(:text, type: :string)
+  end
+
+  def test_unknown_type_suggests_the_closest_one
+    assert_equal ["unknown type :strin (did you mean :string?)"], CATALOG.validate(:strin, {})
+  end
+
   private
 
   def adapters_for(type)

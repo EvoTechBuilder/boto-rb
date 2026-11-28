@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "did_you_mean"
+
 module Boto
   module Database
     # Boto column types, their SQL per adapter, and the checks that run before any DDL.
@@ -36,6 +38,15 @@ module Boto
         json: %i[json string], uuid: %i[string]
       }.freeze
 
+      # Sequel's :db_type, as Postgres, SQLite and MySQL report it. A column with no :db_type falls back to SCHEMA_TYPES.
+      DB_TYPES = {
+        string: [/\A(varchar|character varying)/], text: [/\Atext\z/], integer: [/\A(integer|int)\z/],
+        bigint: [/\A(bigint|integer)\z/], float: [/\A(double precision|double)\z/],
+        decimal: [/\A(numeric|decimal)(\(|\z)/], boolean: [/\A(boolean|tinyint\(1\))\z/], date: [/\Adate\z/],
+        time: [/\A(timestamp|datetime)/], json: [/\A(jsonb|json|text)\z/],
+        uuid: [/\A(uuid|char\(36\)|varchar\(36\))\z/]
+      }.freeze
+
       class << self
         # Raises ArgumentError with every problem found in the type and its options.
         def check!(type, options)
@@ -44,7 +55,7 @@ module Boto
         end
 
         def validate(type, options)
-          return ["unknown type #{type.inspect}, use one of: #{SQL.keys.join(", ")}"] unless SQL.key?(type)
+          return [unknown_type(type)] unless SQL.key?(type)
 
           unknown_options(type, options) + missing_options(type, options) + invalid_numbers(options)
         end
@@ -62,10 +73,20 @@ module Boto
 
         # column is a Sequel schema entry, e.g. db.schema(table).find { ... }.last.
         def compatible?(type, column)
-          SCHEMA_TYPES.fetch(type, []).include?(column[:type])
+          return SCHEMA_TYPES.fetch(type, []).include?(column[:type]) unless column[:db_type]
+
+          # SQLite reports the declared type in uppercase, e.g. INTEGER.
+          DB_TYPES.fetch(type, []).any? { _1.match?(column[:db_type].downcase) }
         end
 
         private
+
+        def unknown_type(type)
+          suggestion = DidYouMean::SpellChecker.new(dictionary: SQL.keys.map(&:to_s)).correct(type.to_s).first
+          return "unknown type #{type.inspect} (did you mean #{suggestion.to_sym.inspect}?)" if suggestion
+
+          "unknown type #{type.inspect}, use one of: #{SQL.keys.join(", ")}"
+        end
 
         def unknown_options(type, options)
           allowed = TYPE_OPTIONS.fetch(type, []) + COMMON_OPTIONS

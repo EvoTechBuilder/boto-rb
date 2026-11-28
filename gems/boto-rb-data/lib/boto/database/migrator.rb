@@ -26,6 +26,7 @@ module Boto
         return [] if file_names.empty?
 
         before = applied_names
+        plan.check_migrate!(file_names - before)
         run
         applied_names - before
       end
@@ -37,6 +38,7 @@ module Boto
         undone = applied.last(steps)
         return [] if undone.empty?
 
+        plan.check_rollback!(undone)
         # The Sequel target is the version of the last migration that stays applied (0 undoes everything).
         run(target: (applied - undone).last.to_i)
         undone.reverse
@@ -51,6 +53,10 @@ module Boto
 
       def run(opts = {})
         Migration::TimestampMigrator.new(@db, @dir, opts, ids: @ids).run
+      end
+
+      def plan
+        Migration::Plan.new(@db, @dir, ids: @ids)
       end
 
       def file_names
