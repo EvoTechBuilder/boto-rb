@@ -14,9 +14,11 @@ module Boto
       DOWN = :down
       STEPS_MESSAGE = "steps must be a positive Integer"
 
-      def initialize(db, dir)
+      # ids is the project's id type (:integer, :uuid_v7 or :uuid_v4), used by create_table for the primary key.
+      def initialize(db, dir, ids: Migration::DEFAULT_IDS)
         @db = db
         @dir = dir
+        @ids = ids
       end
 
       # Returns the file names applied by this call, in apply order.
@@ -24,7 +26,7 @@ module Boto
         return [] if file_names.empty?
 
         before = applied_names
-        Sequel::TimestampMigrator.run(@db, @dir)
+        run
         applied_names - before
       end
 
@@ -36,7 +38,7 @@ module Boto
         return [] if undone.empty?
 
         # The Sequel target is the version of the last migration that stays applied (0 undoes everything).
-        Sequel::TimestampMigrator.run(@db, @dir, target: (applied - undone).last.to_i)
+        run(target: (applied - undone).last.to_i)
         undone.reverse
       end
 
@@ -46,6 +48,10 @@ module Boto
       end
 
       private
+
+      def run(opts = {})
+        Migration::TimestampMigrator.new(@db, @dir, opts, ids: @ids).run
+      end
 
       def file_names
         Dir.glob(MIGRATION_GLOB, base: @dir).sort

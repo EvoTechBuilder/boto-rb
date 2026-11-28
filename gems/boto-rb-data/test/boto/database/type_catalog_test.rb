@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TypeCatalogTest < Minitest::Test
+  CATALOG = Boto::Database::TypeCatalog
+
+  def test_string_uses_the_size_and_defaults_to_255
+    assert_equal "varchar(120)", CATALOG.sql_type(:string, :postgres, size: 120)
+    assert_equal "varchar(255)", CATALOG.sql_type(:string, :sqlite)
+  end
+
+  def test_decimal_is_numeric_on_postgres_and_sqlite_and_decimal_on_mysql
+    assert_equal "numeric(10,2)", CATALOG.sql_type(:decimal, :postgres, precision: 10, scale: 2)
+    assert_equal "numeric(10,2)", CATALOG.sql_type(:decimal, :sqlite, precision: 10, scale: 2)
+    assert_equal "decimal(10,2)", CATALOG.sql_type(:decimal, :mysql, precision: 10, scale: 2)
+  end
+
+  def test_json_is_jsonb_text_and_json
+    assert_equal ["jsonb", "text", "json"], adapters_for(:json)
+  end
+
+  def test_uuid_is_native_or_a_36_character_string
+    assert_equal ["uuid", "varchar(36)", "char(36)"], adapters_for(:uuid)
+  end
+
+  def test_boolean_is_tinyint_on_mysql
+    assert_equal ["boolean", "boolean", "tinyint(1)"], adapters_for(:boolean)
+  end
+
+  def test_integer_and_bigint
+    assert_equal ["integer", "integer", "int"], adapters_for(:integer)
+    assert_equal ["bigint", "integer", "bigint"], adapters_for(:bigint)
+  end
+
+  def test_every_type_maps_every_adapter
+    CATALOG::SQL.each do |type, mapping|
+      assert_equal CATALOG::ADAPTERS.sort, mapping.keys.sort, "#{type} misses an adapter"
+    end
+  end
+
+  def test_common_options_are_valid_for_any_type
+    assert_empty CATALOG.validate(:integer, null: false, default: 0, unique: true, index: true)
+  end
+
+  def test_size_is_not_an_option_of_integer
+    assert_equal ["size is not an option of integer"], CATALOG.validate(:integer, size: 10)
+  end
+
+  def test_decimal_requires_precision_and_scale
+    assert_equal ["decimal requires precision:", "decimal requires scale:"], CATALOG.validate(:decimal, {})
+  end
+
+  def test_numeric_options_must_be_valid
+    assert_equal ["size must be a positive Integer"], CATALOG.validate(:string, size: 0)
+    assert_equal ["scale must be an Integer >= 0"], CATALOG.validate(:decimal, precision: 10, scale: -1)
+    assert_equal ["precision must be a positive Integer"], CATALOG.validate(:decimal, precision: "10", scale: 2)
+  end
+
+  def test_unknown_type_lists_the_known_ones
+    messages = CATALOG.validate(:strng, {})
+
+    assert_equal 1, messages.size
+    assert_includes messages.first, "unknown type :strng"
+    assert_includes messages.first, "string"
+  end
+
+  def test_check_raises_every_message_joined
+    error = assert_raises(ArgumentError) { CATALOG.check!(:decimal, {}) }
+
+    assert_equal "decimal requires precision:; decimal requires scale:", error.message
+  end
+
+  def test_sql_type_refuses_invalid_options
+    assert_raises(ArgumentError) { CATALOG.sql_type(:decimal, :postgres, {}) }
+  end
+
+  def test_unsupported_adapter_is_an_error
+    error = assert_raises(ArgumentError) { CATALOG.sql_type(:string, :oracle) }
+
+    assert_equal "oracle is not a supported adapter", error.message
+  end
+
+  def test_column_options_keep_only_what_sequel_takes
+    assert_equal({ null: false }, CATALOG.column_options(size: 10, null: false))
+  end
+
+  def test_compatible_compares_with_the_sequel_schema_type
+    assert CATALOG.compatible?(:integer, type: :integer)
+    assert CATALOG.compatible?(:bigint, type: :integer)
+    assert CATALOG.compatible?(:time, type: :datetime)
+    refute CATALOG.compatible?(:string, type: :integer)
+    refute CATALOG.compatible?(:unknown, type: :string)
+  end
+
+  private
+
+  def adapters_for(type)
+    CATALOG::ADAPTERS.map { CATALOG.sql_type(type, _1) }
+  end
+end
