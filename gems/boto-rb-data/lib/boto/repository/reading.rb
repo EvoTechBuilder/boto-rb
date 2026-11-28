@@ -42,7 +42,7 @@ module Boto
 
       # Escape hatch for queries the basics do not cover: the block gets the table dataset and returns one.
       def query
-        build_rows(yield(dataset).all, nil)
+        map_rows(yield(dataset), nil)
       end
 
       def where_dataset(filters)
@@ -55,7 +55,7 @@ module Boto
         rows = source.order(*order_fields(order))
         rows = rows.limit(non_negative(limit, :limit)) if limit
         rows = rows.offset(non_negative(offset, :offset)) if offset
-        build_rows(rows.all, includes)
+        map_rows(rows, includes)
       end
 
       def order_fields(order)
@@ -72,17 +72,24 @@ module Boto
 
       def first_row(source, includes)
         row = source.first
-        row && build_rows([row], includes).first
+        return unless row
+        return build_row(row) unless includes
+
+        map_rows([row], includes).first
       end
 
-      # The relationships load before the rows are built, because a model takes them in its constructor.
-      def build_rows(rows, includes)
+      # Without includes the rows go straight to the mapper (the hot path); with them, the relationships load
+      # first, because a model takes them in its constructor.
+      def map_rows(source, includes)
+        return source.map { build_row(_1) } unless includes
+
+        rows = source.to_a
         preloaded = Including.preload(mapper, rows, includes)
-        rows.map { build_row(_1, preloaded) }
+        rows.map { build_row(Including.attach(_1, preloaded)) }
       end
 
-      def build_row(row, preloaded)
-        mapper.build(Including.attach(row, preloaded))
+      def build_row(row)
+        mapper.build(row)
       rescue Boto::Model::Invalid => error
         raise Boto::Model::Invalid.new([{ field: "#{name} (id #{row[:id]})", message: error.message }])
       end
