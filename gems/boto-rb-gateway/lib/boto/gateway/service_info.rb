@@ -28,7 +28,7 @@ module Boto
 
       def self.routes_of(app)
         app.endpoints.map do |endpoint|
-          verb, path = endpoint.route
+          verb, path = app.route_for(endpoint)
           Route.new(verb: verb, path: path, endpoint: endpoint.name)
         end
       end

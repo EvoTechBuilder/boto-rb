@@ -1,11 +1,29 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "stringio"
 require_relative "../../support/panel_fakes"
+
+module PanelVersions
+  module V2
+    class Lookup < Boto::Endpoint
+      get "/products/:id"
+      param :id, Integer
+      def call(id:) = { id: }
+    end
+  end
+end
 
 module Boto
   module Gateway
     class ServiceInfoTest < Minitest::Test
+      def test_routes_show_the_version_prefix
+        app = Boto::App.new(namespace: PanelVersions, env_name: "test", error_output: StringIO.new)
+        routes = ServiceInfo.build("catalogo", "/catalogo", app, []).routes.map { |route| [route.verb, route.path] }
+
+        assert_equal [["GET", "/v2/products/:id"]], routes
+      end
+
       def test_build_reads_name_prefix_port_and_routes
         info = ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app, [])
 

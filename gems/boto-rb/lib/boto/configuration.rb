@@ -52,6 +52,7 @@ module Boto
       @env = env
       @project_dir = project_dir
       @declarations = {}
+      @api_versions = {}
       @phase = APP_PHASE
     end
 
@@ -59,6 +60,22 @@ module Boto
       ensure_not_built!
       declare(PluginLookup.resolve(plugin_ref), options)
       self
+    end
+
+    # Declared once per version: a second declaration is a mistake, not an override.
+    def api_version(name, deprecated: false, sunset: nil)
+      ensure_not_built!
+      ApiVersion.check_declaration!(name, deprecated: deprecated, sunset: sunset)
+      key = name.to_sym
+      raise ArgumentError, "api_version :#{key} already declared" if @api_versions.key?(key)
+
+      @api_versions[key] = { deprecated: deprecated, sunset: sunset }.freeze
+      self
+    end
+
+    # Name (Symbol) => options of each declared version, read by the App at boot.
+    def api_versions
+      @api_versions.dup.freeze
     end
 
     def declared?(name) = @declarations.key?(name.to_sym)

@@ -10,7 +10,8 @@ module Boto
     class BootError < StandardError; end
 
     Entry = Data.define(
-      :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler
+      :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler,
+      :deprecation
     )
 
     JSON_HEADERS_TYPE = "application/json"
@@ -38,13 +39,18 @@ module Boto
     GLOBAL_SCOPE = :global
     AUTH_PLUGIN = :auth
     OPENAPI_PLUGIN = :openapi
+    NO_VERSION_NAMES = "none"
+    VERSION_LIST_SEPARATOR = ", "
+    VERSION_MISSING_MESSAGE = "api_version :%<name>s has no endpoints (found: %<found>s)"
+    VERSION_PREFIX_MESSAGE = "route %<path>s already starts with %<prefix>s; the folder adds it, declare %<rest>s"
 
     attr_reader :endpoints, :title, :services, :port, :env
 
     # services: the apps of the referenced HTTP projects, by project name, when this app is a gateway.
     # port: the port the project runs on under `boto run`, nil otherwise. env: the project's Boto::Env.
+    # api_versions: the options of each `app.api_version` declaration, by version name.
     def initialize(namespace:, plugins: [], env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
-                   services: EMPTY, port: nil, env: nil)
+                   services: EMPTY, port: nil, env: nil, api_versions: EMPTY)
       @env_name = env_name
       @port = port
       @env = env
@@ -54,8 +60,11 @@ module Boto
       @global_plugins, @endpoint_plugins = ordered(plugins).partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @auth_by_endpoint = {}
       @plugins_by_endpoint = {}
+      @routes = {}
       @router = Router.new
-      @endpoints = discover(namespace).each { |endpoint| register(endpoint) }.freeze
+      found = discover(namespace)
+      @versions = build_versions(found, namespace, api_versions)
+      @endpoints = found.each { |endpoint| register(endpoint, namespace) }.freeze
       @router.compile
       @handler = Boto::Plugin::Stack.build(@global_plugins, method(:dispatch))
       @openapi_json = build_openapi_json
@@ -64,6 +73,16 @@ module Boto
     def call(env)
       response = handle(env)
       env["REQUEST_METHOD"] == HEAD ? [response[0], response[1], []] : response
+    end
+
+    # The route the endpoint answers to: its declared route, with /vN in front when it lives in a version folder.
+    def route_for(endpoint)
+      @routes.fetch(endpoint)
+    end
+
+    # Every version found in the endpoint folders, from the lowest number to the highest.
+    def api_versions
+      @versions.values
     end
 
     # The instance of :auth that guards the endpoint, or nil when the endpoint is not authenticated.
@@ -164,16 +183,54 @@ module Boto
       value < Boto::Endpoint && !value.route.nil?
     end
 
-    def register(endpoint)
+    def register(endpoint, namespace)
       check_path_params!(endpoint)
       endpoint.compile!
       check_skips!(endpoint)
+      version = @versions[ApiVersion.of(endpoint, namespace)]
+      route = route_for_version(endpoint, version)
       plugins = endpoint_plugins_for(endpoint)
+      @routes[endpoint] = route
       @plugins_by_endpoint[endpoint] = plugins
       @auth_by_endpoint[endpoint] = plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
-      @router.add(*endpoint.route, entry_for(endpoint, plugins))
+      @router.add(*route, entry_for(endpoint, plugins, version&.deprecation_headers))
     rescue Router::DuplicateRouteError, ArgumentError => e
       raise BootError, "#{endpoint.name}: #{e.message}"
+    end
+
+    # The folder already names the version, so a declared route that repeats it would be served twice.
+    def route_for_version(endpoint, version)
+      return endpoint.route unless version
+
+      verb, path = endpoint.route
+      prefix = "/#{version.name}"
+      check_no_prefix!(path, prefix)
+      [verb, path == ROOT_PATH ? prefix : "#{prefix}#{path}"].freeze
+    end
+
+    def check_no_prefix!(path, prefix)
+      return unless path == prefix || path.start_with?("#{prefix}/")
+
+      rest = path.delete_prefix(prefix)
+      raise ArgumentError, format(VERSION_PREFIX_MESSAGE, path: path, prefix: prefix, rest: rest.empty? ? ROOT_PATH : rest)
+    end
+
+    # Versions come from the endpoint folders; a declared version without any endpoint is a typo or a leftover.
+    def build_versions(endpoints, namespace, declared)
+      versions = endpoints.filter_map { |endpoint| ApiVersion.of(endpoint, namespace) }.uniq.map do |name|
+        ApiVersion.build(name, **declared.fetch(name, EMPTY))
+      end
+      versions.sort_by!(&:number)
+      check_declared!(declared, versions)
+      versions.to_h { |version| [version.name, version] }.freeze
+    end
+
+    def check_declared!(declared, versions)
+      missing = declared.keys - versions.map(&:name)
+      return if missing.empty?
+
+      found = versions.empty? ? NO_VERSION_NAMES : versions.map(&:name).join(VERSION_LIST_SEPARATOR)
+      raise BootError, format(VERSION_MISSING_MESSAGE, name: missing.first, found: found)
     end
 
     def check_path_params!(endpoint)
@@ -215,13 +272,13 @@ module Boto
       plugins.sort_by.with_index { |plugin, index| [plugin.class.order_index, index] }
     end
 
-    def entry_for(endpoint, plugins)
+    def entry_for(endpoint, plugins, deprecation)
       needs_query = needs_query?(endpoint)
       base = Entry.new(
         endpoint: endpoint, status: endpoint.default_status,
         needs_input: needs_query || !endpoint.body_schema.nil?, needs_query: needs_query,
         body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
-        returns_list: endpoint.returns_list?, handler: nil
+        returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation
       )
       return base if plugins.empty?
 
@@ -251,10 +308,27 @@ module Boto
 
     def respond(match, env)
       entry = match.target
+      return run_matched(entry, match, env) unless entry.deprecation
+
+      deprecated_response(entry, match, env)
+    end
+
+    def run_matched(entry, match, env)
       return run(entry, match.params, env) unless entry.handler
 
       env[PATH_PARAMS_KEY] = match.params
       entry.handler.call(env)
+    end
+
+    # Errors raised by the endpoint or its plugins are answered here too, so they carry the headers as well.
+    def deprecated_response(entry, match, env)
+      with_headers(run_matched(entry, match, env), entry.deprecation)
+    rescue Boto::Error => e
+      with_headers(e.to_response, entry.deprecation)
+    end
+
+    def with_headers(response, headers)
+      [response[0], response[1].merge(headers), response[2]]
     end
 
     def build_openapi_json

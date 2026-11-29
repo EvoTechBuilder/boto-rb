@@ -61,10 +61,10 @@ module Boto
     end
 
     def self.paths(app, endpoints, guards)
-      sorted = endpoints.sort_by { |endpoint| [endpoint.route.last, endpoint.route.first] }
+      sorted = endpoints.sort_by { |endpoint| app.route_for(endpoint).reverse }
       secured = guards.each_value.any?
       sorted.each_with_object({}) do |endpoint, result|
-        verb, path = endpoint.route
+        verb, path = app.route_for(endpoint)
         operation = Operation.new(
           endpoint, auth: guards[endpoint], secured: secured, plugins: app.plugins_for(endpoint)
         ).to_h
