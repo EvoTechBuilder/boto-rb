@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- `boto new` writes an `AGENTS.md` (in English) that tells coding agents what the solution is: the Botofile and references, the project layout, the conventions for endpoints, versions, schemas, models, operations and configuration, the generator commands and the rules for changes.
+- `boto new` writes an `AGENTS.md` (in English) for coding agents: imperative guidelines per topic (solution and references, Ruby and Zeitwerk, CLI and generators, endpoints and API versions, configuration, models, repositories and migrations, operations, tests), with invalid and valid examples of the common mistakes.
 
 ## [0.22.0] - 2026-11-29
 

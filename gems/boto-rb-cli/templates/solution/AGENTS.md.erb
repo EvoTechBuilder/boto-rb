@@ -1,98 +1,142 @@
 # <%= name %>
 
-Guide for AI coding agents working in this repository. Read it before changing
-anything.
+This is a solution written using the Boto framework (Boto <%= boto_version %>, Ruby <%= ruby_version %>).
+A solution holds several Ruby projects (APIs, workers, shared libraries) in one
+repository, with explicit references between them. In development the whole
+solution runs in one process; in production each service runs on its own,
+without code changes.
 
-## What this is
+## Solution guidelines
 
-`<%= name %>` is a **Boto solution**: several Ruby projects (APIs, workers,
-shared libraries) in one repository, with explicit references between them.
-Boto <%= boto_version %> (Ruby <%= ruby_version %>) runs the whole solution in one process in
-development and each service on its own in production, without code changes.
+- The `Botofile` at the root declares every project, its template and its `refs`. It is the source of truth for the dependency graph
+- Projects live in `apps/` (HTTP: `webapi`, `gateway`...), `libs/` (`library`) and `workers/`
+- Every project has its **own namespace**, derived from its name: `apps/catalogo` is `Catalogo::`
+- A project may **only** use the namespaces of the projects in its `refs`. Using any other one is an error caught by `boto check`
+- **Never** edit a project's `Gemfile` or gemspec to share code between projects, and **never** `require` another project's files by path. **Always** add a reference instead:
 
-- `Botofile` (root) declares every project, its template and its `refs`. It is
-  the source of truth for the dependency graph.
-- Each project lives in `apps/` (HTTP: `webapi`, `gateway`...), `libs/`
-  (`library`) or `workers/`, and has its own namespace derived from its name
-  (`apps/catalogo` -> `Catalogo::`).
-- **Isolation:** a project may only use the namespaces of the projects in its
-  `refs`. Using another one is an error (`boto check`). Add a reference with
-  `boto ref <project> <reference>`; never require across projects by path.
+      boto ref pedidos catalogo
 
-## Project layout (HTTP project)
+- The default database is <%= database %> (`database` in the `Botofile`)
 
-```
-apps/<project>/
-├── config/app.rb            # plugins for every environment (Boto.configure { |app| app.use ... })
-├── config/environments/     # development.rb, test.rb, production.rb: merged over app.rb
-├── config/database.yml      # database per environment (ERB with the project env); turns :database on
-├── .env*                    # project variables, read into app.env (never committed)
-├── endpoints/               # one endpoint per class; endpoints/vN/ is API version N
-├── schemas/                 # request and response contracts (Boto::Schema)
-├── operations/              # business rules (Boto::Operation, .call returns a Result)
-├── models/                  # Boto::Model: typed, strict, immutable entities
-├── repositories/            # Boto::Repository: database access for a model
-├── db/migrations/           # Boto::Migration.define, checked before they run
-└── test/                    # Minitest, mirrors the folders above
-```
+## Ruby guidelines
 
-The folder mirrors the constant (Zeitwerk): `apps/catalogo/endpoints/products/show.rb`
-defines `Catalogo::Products::Show`. File and folder names are snake_case English.
+- **Always** start every `.rb` file with `# frozen_string_literal: true`
+- Code is loaded by Zeitwerk: **one constant per file**, and the path **must** match the constant. `apps/catalogo/endpoints/products/show.rb` defines `Catalogo::Products::Show`
+- **Never** `require` or `require_relative` files of the project itself; Zeitwerk loads them. `require` is only for gems
+- File, folder, class, method and variable names are **always** snake_case/CamelCase English
+- **Never** call `send`, `public_send`, `constantize`-like lookups or `instance_variable_get` with user input
+- Prefer guard clauses over nested `if`, and small methods that do one thing
 
-## Conventions
+## Boto CLI guidelines
 
-- **Endpoints:** `class Catalogo::Products::Show < Boto::Endpoint`, with the verb
-  and route (`get "/products/:id"`), typed params (`param :id, Integer`), `body`
-  and `returns` schemas, and the logic in `call(id:)`. Only declared params reach
-  `call`, already coerced. Errors go out as JSON problems through the framework;
-  never build an error response by hand.
-- **API versions:** an endpoint in `endpoints/v2/` answers at `/v2/...`; its
-  declared route has no `/v2`. `app.api_version :v1, deprecated: true` marks an
-  old version.
-- **Schemas** validate and coerce input at the edge and serialize output.
-  **Models** validate again, strictly and without coercion: `price: "12.5"` is an
-  error in a model. Keep both.
-- **Models:** `class Catalogo::Product < Boto::Model` with `field`, `belongs_to`
-  and `has_many` (by name). `id`, `created_at` and `updated_at` are implicit;
-  a table without them makes the model drop them. Load relationships with
-  `includes:` in the repository; reading one that was not loaded raises
-  `Boto::Model::NotLoadedError`.
-- **Operations** hold business rules, return `success(value)` or
-  `failure(:code, message)`, and are tested without HTTP.
-- **Configuration:** plugins go in `config/app.rb`, never in endpoints; an
-  endpoint may only `skip :plugin` or `authenticate`. Read settings with
-  `app.env.fetch("NAME")`; secrets come from `.env` files or the process, never
-  from committed files.
-- **Database:** <%= database %> by default (`database` in the `Botofile`). Change the
-  schema only through migrations in `db/migrations/`.
+- **Always** prefer the generators over writing files by hand: they pick the right folder, namespace and test file
 
-## Commands
+      boto add webapi <name> [--refs a,b]
+      boto g endpoint <project> products/show
+      boto g model <project> product 'name:string{120}' 'price:decimal{10,2}' category:references
+      boto g schema|operation|repository|migration <project> <name>
 
-Prefer the generators: they put files in the right folder, with the right
-namespace and a test.
+- **Always** quote fields that use `{...}` (`'price:decimal{10,2}'`); the shell expands the braces otherwise
+- `boto g endpoint` deduces verb, route and schemas from `index`, `show`, `create`, `update`, `destroy` and `search` (`products/show` is `GET /products/:id`)
+- Run `boto help <command>` to read the options of a command before guessing them
+- `boto test [project | --affected]` runs Minitest per project; `boto check` checks isolation; `boto run [project]` starts the solution; `boto db migrate|rollback|status [project]` manages migrations; `boto openapi <project> [--api vN]` prints the OpenAPI document
 
-```bash
-boto add webapi <name> [--refs a,b]                 # new project, registered in the Botofile
-boto g endpoint <project> products/show             # convention: GET /products/:id
-boto g model <project> product 'name:string{120}' 'price:decimal{10,2}' category:references
-boto g schema|operation|repository|migration <project> <name>
-boto db migrate [project]                           # also rollback, status
-boto test [project | --affected]                    # Minitest, per project
-boto check                                          # project isolation
-boto run [project]                                  # whole solution, with reload in development
-boto openapi <project> [--api vN]
-```
+## Boto endpoint guidelines
 
-Quote fields with `{...}` (`'price:decimal{10,2}'`): the shell expands the
-braces otherwise.
+- There is **one endpoint per class**, inheriting from `Boto::Endpoint`, in `endpoints/`. Routes are discovered automatically: **there is no routes file**, never create one
+- Each endpoint declares its verb and route, typed params, `body` and `returns` schemas, and keeps the logic in `call`, with params as keyword args:
 
-## Rules for changes
+      class Catalogo::Products::Show < Boto::Endpoint
+        get "/products/:id"
+        param :id, Integer
+        returns Catalogo::ProductSchema
 
-- Run `boto test` (and `boto check` after touching `refs`) before finishing.
-- Generated tests start with `flunk` until written: replace it with real
-  assertions, never delete the test.
-- Do not edit the `Gemfile` to share code between projects; use `refs`.
-- Never commit `.env*` files (except `.env.example`), `*.key` or decrypted
-  credentials.
-- Keep endpoints thin: parsing in schemas, rules in operations, persistence in
-  repositories.
+        def call(id:)
+          Catalogo::ProductRepository.find(id) or not_found
+        end
+      end
+
+- Only declared params reach `call`, already coerced. **Never** read `request.params` to get around a missing `param` declaration
+- Errors leave as JSON problems through the framework. **Never** build an error response by hand
+
+  **Never do this (invalid)**:
+
+      def call(id:)
+        product = Catalogo::ProductRepository.find(id)
+        return [404, {}, ['{"error":"not found"}']] unless product
+        product
+      end
+
+  Instead **always** raise through the helpers (`not_found`, `bad_request`, `unprocessable(errors)`):
+
+      def call(id:)
+        Catalogo::ProductRepository.find(id) or not_found
+      end
+
+- Verbs are `get`, `post`, `put`, `patch`, `delete` and `query` (HTTP QUERY: safe like GET, with the search in the `body`). `HEAD` answers from `get` automatically
+- **Keep endpoints thin**: parsing in schemas, business rules in operations, persistence in repositories
+
+### API versions
+
+- An endpoint in `endpoints/v2/` answers at `/v2/...`. The declared route **never** repeats the version: inside `endpoints/v2/`, `get "/v2/products"` is a boot error. **Always** declare `get "/products"`
+- Every `endpoints/vN/` folder is an active version without any declaration. Use `app.api_version :v1, deprecated: true, sunset: "2027-06-30"` in `config/app.rb` only to mark an old version
+- Schemas of a version may live in `schemas/v2/` (`Catalogo::V2::ProductSchema`)
+
+## Boto configuration guidelines
+
+- Plugins (auth, cors, rate_limit, openapi, swagger_ui...) are **always** turned on in the project's `config/app.rb` with `app.use`, and `config/environments/<env>.rb` overrides it per environment. **Never** configure a plugin inside an endpoint
+- An endpoint may only opt out of a plugin with `skip :auth` or ask for a strategy with `authenticate`
+- Read settings with `app.env.fetch("NAME")`. Variables come from the project's `.env*` files or the process; `PORT` always exists
+- **Never** commit `.env*` files (except `.env.example`), `*.key` files or decrypted credentials, and **never** hardcode secrets
+
+## Boto model guidelines
+
+- Models are `Boto::Model` classes in `models/`: typed, strict and immutable. `id`, `created_at` and `updated_at` are implicit; **never** declare them
+
+      class Catalogo::Product < Boto::Model
+        field :name, String, max: 120
+        field :price, BigDecimal, min: 0, precision: 10, scale: 2
+        belongs_to :category
+      end
+
+- Models validate **without coercion**: `price: "12.5"` raises `Boto::Model::Invalid`. Schemas coerce input at the edge; models validate again. **Always** keep both layers, never remove a validation to make a call pass
+- Relationships are **only** `belongs_to` and `has_many`, declared **by name** (`belongs_to :category`), in the model
+- Reading a relationship that was not loaded raises `Boto::Model::NotLoadedError`. **Always** load it with `includes:` in the repository call
+
+  **Never do this (invalid)**:
+
+      product = Catalogo::ProductRepository.find(id)
+      product.category.name # raises Boto::Model::NotLoadedError
+
+  Instead **always** do this:
+
+      product = Catalogo::ProductRepository.find(id, includes: :category)
+      product.category.name
+
+## Boto repository and migration guidelines
+
+- Database access goes **only** through `Boto::Repository` classes in `repositories/` (`entity` and `table`). **Never** query the database from endpoints or operations directly
+- Repositories offer `find`, `find!`, `find_by`, `all`, `where`, `create`, `update`, `delete`, `delete_where` and `transaction`; reads take `order:`, `limit:`, `offset:` and `includes:`
+- The schema changes **only** through migrations in `db/migrations/`, written with `Boto::Migration.define` and generated by `boto g migration` or `boto g model`
+- **Never** edit or delete a migration that has already run; write a new one
+- The database of each environment lives in the project's `config/database.yml` (ERB with the project env). Having that file turns the `:database` plugin on; **never** add `app.use :database` by hand
+
+## Operation guidelines
+
+- Business rules live in `Boto::Operation` subclasses in `operations/`. Call them with `.call(input)`; they **always** return a `Result`
+- Return `success(value)` or `failure(:code, "message")`, and check with `result.success?` / `result.failure?`. **Never** raise for an expected business failure
+- Operations do no HTTP work: they never read the request and never build responses
+
+## Test guidelines
+
+- Tests use Minitest and live in each project's `test/`, mirroring its folders (`endpoints/products/show.rb` -> `test/endpoints/products/show_test.rb`)
+- Generated tests start with `flunk`. **Always** replace it with real assertions; **never** delete the test or leave the `flunk`
+- Test operations, models and repositories without HTTP; test endpoints through the request helper the generated test already uses, without starting a server
+- **Never** use the network or `sleep` in tests, and never depend on test order
+- Run `boto test <project>` while working, and `boto test` before finishing
+
+## Project guidelines
+
+- When you are done with all changes, run `boto test` and `boto check`, and fix every failure
+- After adding or changing endpoints or schemas, check the contract with `boto openapi <project>`
+- Before adding a gem to a project, check whether Boto or a `boto-rb-*` gem already covers it (`boto-rb-security` for auth, cors, rate_limit and hosts; `boto-rb-data` for the database)

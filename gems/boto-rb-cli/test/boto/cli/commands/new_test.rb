@@ -34,7 +34,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
 
       assert agents.start_with?("# shop\n")
       assert_includes agents, "Boto #{Boto::CLI::VERSION}"
-      assert_includes agents, "postgres by default"
+      assert_includes agents, "The default database is postgres"
       assert_includes agents, "boto g model"
       refute_includes agents, "<%"
     end
