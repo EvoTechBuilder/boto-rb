@@ -1,6 +1,6 @@
 # Upload de arquivos com `Boto::FormFile` (proposta 0028)
 
-Status: **em andamento** (Tasks 1 a 3 concluídas: 2213aa0, 74b1bf7, 55523b6; `extensions:` do `file_type` ainda não é conferido pelo Sniffer, fica para a Task 4)
+Status: **em andamento** (Tasks 1 a 4 concluídas: 2213aa0, 74b1bf7, 55523b6, 6a1f2ed; `extensions:` do `file_type` fica para a Task 5)
 
 ## Objetivo
 
@@ -71,16 +71,18 @@ Um `body` cujo schema tem campos `Boto::FormFile` aceita
 
 - **Arquivos:**
   - `gems/boto-rb/lib/boto/types/file.rb`: tipo de campo com `min:`/`max:` em
-    bytes e `types:` (lista ou símbolo, obrigatório). Coerce recebe o Hash do
-    Rack e devolve `Boto::FormFile`; confere tamanho; o tipo é conferido por
-    um `matcher` ligado no boot (`bind(registry)`), e sem `bind` é erro.
-  - `gems/boto-rb/lib/boto/types.rb` e `lib/boto/schema.rb`: `types:` passa
-    pelo `field`; `types:` em campo que não é `FormFile` é erro;
+    bytes e `types:` (lista ou símbolo, obrigatório, guardado como declarado).
+    Coerce recebe um `Boto::FormFile` (já montado pelo leitor multipart) e
+    confere só o tamanho.
+  - `gems/boto-rb/lib/boto/types.rb`, `types/list.rb`: `types:` passa pelo
+    `field`; `types:` em campo que não é `FormFile` é erro;
     `[Boto::FormFile]` funciona na lista.
-  - `Boto::Schema.form_file?` (algum campo, inclusive aninhado em lista).
+  - `Boto::Schema.form_file_fields` / `form_file?`: só campos de primeiro
+    nível (multipart é plano); `FormFile` em schema aninhado é erro.
   - JSON Schema do campo: `{ "type": "string", "format": "binary" }`.
-- **Testes:** coerção, tamanho, tipo casando e não casando (erro com o nome
-  do campo), `types:` faltando é erro, campo sem `bind` lança, lista.
+- **Mudança de desenho:** o tipo não é conferido no `coerce`. O App resolve
+  os `types:` de cada campo com o registro no boot e confere o tipo detectado
+  depois do coerce (Task 5), sem estado mutável nos tipos.
 - **Dependências:** Tasks 2 e 3.
 
 ## Task 5: corpo multipart no `Boto::App`
@@ -89,9 +91,14 @@ Um `body` cujo schema tem campos `Boto::FormFile` aceita
   - `gems/boto-rb/lib/boto/http/multipart_body.rb`: confere
     `CONTENT_LENGTH` e lê por um IO limitado a `max_size` (413); exige
     `multipart/form-data` (415); `Rack::Multipart.parse_multipart`; devolve
-    o Hash e a lista dos tempfiles.
-  - `gems/boto-rb/lib/boto/http/app.rb`: no boot, cada `body_schema` com
-    `FormFile` recebe `bind(registry)` e a rota guarda o leitor multipart;
+    o Hash e a lista dos tempfiles. Cada parte de arquivo vira
+    `Boto::FormFile` com o tipo de `Sniffer.detect(extra_types:)` antes do
+    coerce, e o `extensions:` do `app.file_type` é conferido aqui.
+  - `gems/boto-rb/lib/boto/http/app.rb`: no boot, para cada `body_schema`
+    com `form_file?`, resolve os `types:` de `form_file_fields` com o
+    `file_type_registry` (erro no boot) e a rota guarda o leitor multipart;
+    depois do coerce, confere o tipo de cada arquivo com `Sniffer.match?`
+    (422 com o nome do campo);
     no request, coerce e apaga os tempfiles no `ensure`.
 - **Testes** (`Rack::MockRequest` com `Rack::Multipart::UploadedFile`):
   upload válido; 413 com e sem `Content-Length`; 415 com JSON; 422 por
