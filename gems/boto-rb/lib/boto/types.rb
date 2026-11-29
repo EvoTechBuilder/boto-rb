@@ -6,10 +6,20 @@ module Boto
     PATH_SEPARATOR = "."
     INDEX_OPEN = "["
 
-    def self.build(type, min: nil, max: nil, enum: nil, pattern: nil)
+    TYPES_ONLY_FOR_FILES_MESSAGE = "types: is only supported for Boto::FormFile"
+
+    def self.build(type, min: nil, max: nil, enum: nil, pattern: nil, types: nil)
+      return File.build(min:, max:, enum:, pattern:, types:) if type == Boto::FormFile
+      return List.build(type, min:, max:, enum:, pattern:, types:) if type.is_a?(Array)
+
+      raise ArgumentError, TYPES_ONLY_FOR_FILES_MESSAGE unless types.nil?
+
+      build_scalar_or_ref(type, min:, max:, enum:, pattern:)
+    end
+
+    def self.build_scalar_or_ref(type, min:, max:, enum:, pattern:)
       definition = Scalar::DEFINITIONS[type]
       return Scalar.build(definition, min:, max:, enum:, pattern:) if definition
-      return List.build(type, min:, max:, enum:, pattern:) if type.is_a?(Array)
       return SchemaRef.build(type, min:, max:, enum:, pattern:) if SchemaRef.schema?(type)
 
       raise ArgumentError, "unsupported type #{type.inspect}"

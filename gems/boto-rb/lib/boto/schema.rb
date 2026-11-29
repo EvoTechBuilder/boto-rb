@@ -15,6 +15,7 @@ module Boto
     REQUIRED_MESSAGE = "is required"
     REF_PREFIX = "#/components/schemas/"
     NAMESPACE_SEPARATOR = "::"
+    FORM_FILE_NESTED_MESSAGE = "%s: Boto::FormFile is only supported in top-level fields of a body schema"
 
     Field = Data.define(:name, :key, :type, :required, :declared_type)
 
@@ -91,6 +92,7 @@ module Boto
       fields.to_h { |field| [field.key, field.type.json_schema] }.freeze
     end
 
+    # Schemas referenced by fields; public so a schema can walk the ones it reaches.
     def self.nested_schemas
       fields.flat_map { |field| schemas_in(field.declared_type) }.uniq
     end
@@ -100,6 +102,55 @@ module Boto
       when Array then type.flat_map { |item| schemas_in(item) }
       when Class then Types::SchemaRef.schema?(type) ? [type] : []
       else []
+      end
+    end
+
+    # Each entry is [key, declared types, list?]; a multipart body is a flat form, so files live only at the top level.
+    def self.form_file_fields
+      return build_form_file_fields.freeze unless compiled?
+
+      @form_file_fields ||= build_form_file_fields.freeze
+    end
+
+    def self.form_file?
+      form_file_fields.any?
+    end
+
+    def self.build_form_file_fields
+      reject_nested_form_files!
+      fields.filter_map { |field| form_file_entry(field) }
+    end
+
+    def self.form_file_entry(field)
+      return unless file_in?(field.type)
+
+      list = field.type.is_a?(Types::List)
+      file = list ? field.type.item : field.type
+      raise ArgumentError, format(FORM_FILE_NESTED_MESSAGE, schema_name) unless file.is_a?(Types::File)
+
+      [field.key, file.types, list].freeze
+    end
+
+    def self.file_in?(type)
+      case type
+      when Types::File then true
+      when Types::List then file_in?(type.item)
+      else false
+      end
+    end
+
+    # Walks every schema reachable from this one; visited guards cycles (A -> B -> A).
+    def self.reject_nested_form_files!
+      pending = nested_schemas
+      visited = []
+      until pending.empty?
+        schema = pending.pop
+        next if visited.include?(schema) || !(schema <= Boto::Schema)
+
+        visited << schema
+        raise ArgumentError, format(FORM_FILE_NESTED_MESSAGE, schema_name) if schema.fields.any? { |field| file_in?(field.type) }
+
+        pending.concat(schema.nested_schemas)
       end
     end
 
@@ -155,7 +206,8 @@ module Boto
 
     private_class_method :validate_field_name!, :reserved_name?, :guarded_compile,
                          :build_json_schema, :json_properties,
-                         :nested_schemas, :schemas_in,
+                         :schemas_in,
+                         :build_form_file_fields, :form_file_entry, :file_in?, :reject_nested_form_files!,
                          :__boto_require_object, :__boto_coerce_field, :__boto_add_errors,
                          :__boto_dump, :__boto_read_input, :__boto_read_output
 

@@ -6,13 +6,13 @@ module Boto
     class List
       MUST_BE_ARRAY = "must be an array"
 
-      attr_reader :json_schema
+      attr_reader :item, :json_schema
 
-      def self.build(type, min:, max:, enum:, pattern:)
+      def self.build(type, min:, max:, enum:, pattern:, types:)
         Types.reject_options!("lists", enum:, pattern:)
         raise ArgumentError, "list type must have exactly one item type" unless type.size == 1
 
-        new(Types.build(type.first), Constraints.new(unit: :items, min:, max:))
+        new(Types.build(type.first, types:), Constraints.new(unit: :items, min:, max:))
       end
 
       def initialize(item, constraints)
