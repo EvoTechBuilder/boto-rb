@@ -15,6 +15,8 @@ module Boto
     ENVIRONMENT_PHASE = :environment
     PHASES = [APP_PHASE, ENVIRONMENT_PHASE].freeze
     BUILT_MESSAGE = "configuration is already built"
+    DEFAULT_UPLOAD_MAX_SIZE = 10 * 1024 * 1024
+    UPLOAD_SIZE_MESSAGE = "uploads: max_size must be a positive Integer"
 
     attr_reader :env_name, :env, :project_dir
 
@@ -53,6 +55,9 @@ module Boto
       @project_dir = project_dir
       @declarations = {}
       @api_versions = {}
+      @upload_max_size = DEFAULT_UPLOAD_MAX_SIZE
+      @extra_types = {}
+      @file_type_sets = {}
       @phase = APP_PHASE
     end
 
@@ -76,6 +81,44 @@ module Boto
     # Name (Symbol) => options of each declared version, read by the App at boot.
     def api_versions
       @api_versions.dup.freeze
+    end
+
+    # Largest accepted upload in bytes. Later declarations (environments/*.rb) replace the earlier one.
+    def uploads(max_size:)
+      ensure_not_built!
+      raise ArgumentError, UPLOAD_SIZE_MESSAGE unless max_size.is_a?(Integer) && max_size.positive?
+
+      @upload_max_size = max_size
+      self
+    end
+
+    def upload_max_size = @upload_max_size
+
+    # A MIME type Marcel does not know; repeating the same type is a mistake, as with api_version.
+    def file_type(mime, signature: nil, offset: 0, check: nil, extensions: [])
+      ensure_not_built!
+      raise ArgumentError, "file_type #{mime} already declared" if @extra_types.key?(mime)
+
+      @extra_types[mime] = FormFile::ExtraType.new(mime: mime, signature: signature, offset: offset,
+                                                   check: check, extensions: extensions)
+      self
+    end
+
+    # A named set of types (strings or wildcards like image/*), validated by file_type_registry.
+    def file_types(name, types)
+      ensure_not_built!
+      key = name.to_sym
+      raise ArgumentError, "file_types :#{key} already declared" if @file_type_sets.key?(key)
+
+      @file_type_sets[key] = Array(types).map(&:to_s).freeze
+      self
+    end
+
+    # Built on each call, so types declared after a set still count. Raises if a set names an unknown type.
+    def file_type_registry
+      registry = FormFile::TypeRegistry.new(extra_types: @extra_types.values, sets: @file_type_sets)
+      @file_type_sets.each_key { |name| registry.resolve(name) }
+      registry
     end
 
     def declared?(name) = @declarations.key?(name.to_sym)
