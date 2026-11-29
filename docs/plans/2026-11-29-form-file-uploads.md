@@ -1,6 +1,6 @@
 # Upload de arquivos com `Boto::FormFile` (proposta 0028)
 
-Status: **em revisão**
+Status: **em andamento** (Tasks 1 e 2 concluídas: 2213aa0, 74b1bf7)
 
 ## Objetivo
 
