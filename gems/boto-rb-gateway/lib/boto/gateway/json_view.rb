@@ -22,6 +22,7 @@ module Boto
           health: { status: service.health.status.to_s, detail: service.health.detail },
           routes: service.routes.map { |route| route_hash(route) },
           openapi: page.link(service.openapi), swagger: service.swagger && page.link(service.swagger),
+          scalar: service.scalar && page.link(service.scalar),
           env: service.env.map { |row| row_hash(row) } }
       end
 

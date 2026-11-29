@@ -50,6 +50,15 @@ module Boto
         assert_equal "/catalogo/docs", ServiceInfo.build("catalogo", "/catalogo", app, []).swagger
       end
 
+      def test_scalar_link_only_when_the_plugin_is_on
+        plugins = [PanelFakes::SwaggerUi.new(env_name: "development"), PanelFakes::Scalar.new(env_name: "development")]
+        app = Boto::App.new(namespace: PanelFakes::Catalogo, plugins: plugins, env_name: "development")
+        info = ServiceInfo.build("catalogo", "/catalogo", app, [])
+
+        assert_nil ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app, []).scalar
+        assert_equal ["/catalogo/docs", "/catalogo/scalar"], [info.swagger, info.scalar]
+      end
+
       def test_env_lists_the_project_variables_without_solution_keys
         info = ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app, ["REDIS_URL"])
 

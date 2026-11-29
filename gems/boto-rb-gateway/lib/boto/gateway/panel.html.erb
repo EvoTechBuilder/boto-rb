@@ -79,6 +79,9 @@
           <% if service.swagger %>
           <a class="link-strong" href="<%= h(page.link(service.swagger)) %>">Swagger</a>
           <% end %>
+          <% if service.scalar %>
+          <a class="link-strong" href="<%= h(page.link(service.scalar)) %>">Scalar</a>
+          <% end %>
         </div>
       </div>
 

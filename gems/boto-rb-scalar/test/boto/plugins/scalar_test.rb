@@ -7,6 +7,13 @@ require "stringio"
 
 # Endpoints for each namespace the tests boot. Pass-through checks need a real route to reach.
 module ScalarFakes
+  # Stands in for :swagger_ui, which lives in another gem: only its name and path matter here.
+  class SwaggerUi < Boto::Plugin
+    scope :global
+
+    def path = "/docs"
+  end
+
   module Shop
     class Show < Boto::Endpoint
       get "/users/:id"
@@ -236,6 +243,16 @@ module Boto
       def test_endpoint_on_the_same_path_fails_at_boot
         error = assert_raises(ArgumentError) { app(namespace: ScalarFakes::Conflicting) }
         assert_match(/Conflicting::Reference/, error.message)
+      end
+
+      def test_another_plugin_on_the_same_path_fails_at_boot
+        error = assert_raises(ArgumentError) { app(plugins: [openapi, ScalarFakes::SwaggerUi.new(env_name: "production"), scalar(path: "/docs")]) }
+        assert_match(/already serves \/docs/, error.message)
+      end
+
+      def test_swagger_ui_on_its_own_path_lives_alongside
+        application = app(plugins: [openapi, ScalarFakes::SwaggerUi.new(env_name: "production"), scalar])
+        assert_equal 200, get(application, "/scalar").status
       end
 
       def test_name_resolves_to_the_plugin

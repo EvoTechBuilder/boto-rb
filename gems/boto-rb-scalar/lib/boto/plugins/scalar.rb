@@ -33,6 +33,7 @@ module Boto
         @guard = @openapi.guard
         check_guard!
         check_no_endpoint_on_path!(app)
+        check_no_plugin_on_path!(app)
         @assets = Boto::Scalar::Assets.load
         @table = build_table
         # Few prefixes exist (one per gateway), so one cached table per prefix stays small.
@@ -96,6 +97,14 @@ module Boto
         raise ArgumentError, "scalar: a browser cannot send #{@guard.strategy.challenge.inspect} credentials, " \
                              "so the page could not load the document; " \
                              "use app.use :openapi, auth: false or app.use :auth, strategy: :basic"
+      end
+
+      # :swagger_ui lives in another gem and serves /docs by default; both on one path would shadow each other.
+      def check_no_plugin_on_path!(app)
+        other = app.plugins.find { |plugin| plugin != self && plugin.respond_to?(:path) && plugin.path == @path }
+        return if other.nil?
+
+        raise ArgumentError, "scalar: :#{other.class.plugin_name} already serves #{@path}; give one of them another path:"
       end
 
       def check_no_endpoint_on_path!(app)

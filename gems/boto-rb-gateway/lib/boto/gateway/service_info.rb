@@ -3,7 +3,7 @@
 module Boto
   module Gateway
     # What the panel shows of one service. Route paths have no prefix; the prefix is added to the links.
-    ServiceInfo = Data.define(:name, :prefix, :port, :random_port, :health, :routes, :openapi, :swagger, :env)
+    ServiceInfo = Data.define(:name, :prefix, :port, :random_port, :health, :routes, :openapi, :swagger, :scalar, :env)
 
     class ServiceInfo
       Route = Data.define(:verb, :path, :endpoint)
@@ -11,12 +11,14 @@ module Boto
       OPENAPI_PATH = Boto::App::OPENAPI_PATH
       OPENAPI_PLUGIN = :openapi
       SWAGGER_PLUGIN = :swagger_ui
+      SCALAR_PLUGIN = :scalar
 
       # host: the panel request's host, so a service with :hosts accepts the probe as it accepts the panel.
       def self.build(name, prefix, app, solution_keys, host: nil)
         new(name: name, prefix: prefix, port: app.port, random_port: random_port?(app),
             health: Health.check(app, host: host), routes: routes_of(app),
-            openapi: "#{prefix}#{openapi_path(app)}", swagger: swagger_link(app, prefix),
+            openapi: "#{prefix}#{openapi_path(app)}", swagger: doc_link(app, prefix, SWAGGER_PLUGIN),
+            scalar: doc_link(app, prefix, SCALAR_PLUGIN),
             env: EnvRows.project(app.env, solution_keys))
       end
 
@@ -37,8 +39,8 @@ module Boto
         plugin ? plugin.path : OPENAPI_PATH
       end
 
-      def self.swagger_link(app, prefix)
-        plugin = plugin_named(app, SWAGGER_PLUGIN)
+      def self.doc_link(app, prefix, name)
+        plugin = plugin_named(app, name)
         "#{prefix}#{plugin.path}" if plugin
       end
 

@@ -33,6 +33,13 @@ module PanelFakes
     def path = "/docs"
   end
 
+  # Stands in for the Scalar plugin, in its own gem as well.
+  class Scalar < Boto::Plugin
+    scope :global
+
+    def path = "/scalar"
+  end
+
   module_function
 
   def gateway_env
