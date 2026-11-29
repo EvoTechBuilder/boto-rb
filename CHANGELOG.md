@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-11-29
+
 ### Added
 
 - File uploads: a `Boto::FormFile` field in a body schema makes the endpoint accept `multipart/form-data`. `types:` (required) takes any MIME type or wildcard (`image/*`), checked against the type sniffed from the bytes with `marcel` (never the client's name or `Content-Type`); `min:`/`max:` count bytes, and `[Boto::FormFile]` takes several files. Errors: 413 above `app.uploads max_size:` (default 10 MiB; a value above Rack's multipart limit, 10 GiB unless `RACK_MULTIPART_PARSER_BYTESIZE_LIMIT` changes it, fails at boot), 415 for a non-multipart body, 422 per field. Tempfiles are removed after the request, and file names come sanitized.
