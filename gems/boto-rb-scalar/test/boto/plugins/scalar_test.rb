@@ -42,6 +42,25 @@ module ScalarFakes
   end
 end
 
+# Two API versions, found by their V1/V2 folders; V1 is declared deprecated in the tests that need it.
+module ScalarVersionFakes
+  module V1
+    class Lookup < Boto::Endpoint
+      get "/products/:id"
+      param :id, Integer
+      def call(id:) = { id: }
+    end
+  end
+
+  module V2
+    class Lookup < Boto::Endpoint
+      get "/products/:id"
+      param :id, Integer
+      def call(id:) = { id: }
+    end
+  end
+end
+
 module Boto
   module Plugins
     class ScalarTest < Minitest::Test
@@ -72,13 +91,21 @@ module Boto
         Boto::Plugins::Auth.new(env_name: "production", strategy: :basic, credentials: { "admin" => "secret" })
       end
 
-      def app(plugins: [openapi, scalar], namespace: ScalarFakes::Shop, env_name: "production")
-        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name,
+      def app(plugins: [openapi, scalar], namespace: ScalarFakes::Shop, env_name: "production", api_versions: {})
+        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name, api_versions: api_versions,
                       error_output: StringIO.new).tap(&:start)
+      end
+
+      def versioned_app(**options)
+        app(namespace: ScalarVersionFakes, api_versions: { v1: { deprecated: true } }, **options)
       end
 
       def get(application, path, headers = {})
         Rack::MockRequest.new(application).get(path, headers)
+      end
+
+      def initializer_config(application, script_name: "")
+        JSON.parse(get(application, asset_url("initializer.js"), "SCRIPT_NAME" => script_name).body[/\{.*\}/])
       end
 
       def asset_url(name, base: "/scalar")
@@ -253,6 +280,36 @@ module Boto
       def test_swagger_ui_on_its_own_path_lives_alongside
         application = app(plugins: [openapi, ScalarFakes::SwaggerUi.new(env_name: "production"), scalar])
         assert_equal 200, get(application, "/scalar").status
+      end
+
+      def test_versioned_page_lists_one_source_per_version_and_the_complete_document
+        sources = initializer_config(versioned_app)["sources"]
+
+        assert_equal %w[v2 v1 all], sources.map { |source| source["slug"] }
+        assert_equal ["v2", "v1 (deprecated)", "All versions"], sources.map { |source| source["title"] }
+        assert_equal [true, false, false], sources.map { |source| source["default"] }
+        assert_equal ["/openapi/v2.json", "/openapi/v1.json", "/openapi.json"], sources.map { |source| source["url"] }
+      end
+
+      def test_versioned_source_urls_carry_the_script_name
+        sources = initializer_config(versioned_app, script_name: MOUNT_PREFIX)["sources"]
+
+        assert_equal ["#{MOUNT_PREFIX}/openapi/v2.json", "#{MOUNT_PREFIX}/openapi/v1.json",
+                      "#{MOUNT_PREFIX}/openapi.json"], sources.map { |source| source["url"] }
+      end
+
+      def test_versioned_page_keeps_the_options_off
+        config = initializer_config(versioned_app)
+
+        assert_equal [false, "never"], [config["telemetry"], config["showToolbar"]]
+        refute config.key?("url")
+      end
+
+      def test_unversioned_page_keeps_the_single_url
+        config = initializer_config(app)
+
+        assert_equal "/openapi.json", config["url"]
+        refute config.key?("sources")
       end
 
       def test_name_resolves_to_the_plugin

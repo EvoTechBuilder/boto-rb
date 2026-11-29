@@ -35,6 +35,7 @@ module Boto
         check_no_endpoint_on_path!(app)
         check_no_plugin_on_path!(app)
         @assets = Boto::Scalar::Assets.load
+        @documents = @openapi.documents
         @table = build_table
         # Few prefixes exist (one per gateway), so one cached table per prefix stays small.
         @tables_by_prefix = {}
@@ -117,13 +118,23 @@ module Boto
       # The prefix only changes the URLs embedded in the page; the table keys and asset bodies stay the same.
       def build_table(prefix = "")
         base = asset_base
-        page = Boto::Scalar::Page.new(title: @openapi.title, document_url: "#{prefix}#{@openapi.path}",
-                                      assets_path: "#{prefix}#{base}")
+        page = Boto::Scalar::Page.new(title: @openapi.title, assets_path: "#{prefix}#{base}",
+                                      **document_config(prefix))
         table = { @path => [HTML_TYPE, page.html, NO_CACHE] }
         table["#{base}/#{Boto::Scalar::Page::INITIALIZER_NAME}"] = [JS_TYPE, page.initializer_js, NO_CACHE]
         Boto::Scalar::Assets::FILES.each_key { |name| table["#{base}/#{name}"] = [*@assets.fetch(name), IMMUTABLE] }
         table.transform_values(&:freeze).freeze
       end
+
+      # One source per version when the app has versions; a single app keeps the plain document url.
+      def document_config(prefix)
+        return { document_url: "#{prefix}#{@openapi.path}" } unless versioned?
+
+        { sources: Boto::Scalar::Sources.new(documents: @documents, prefix: prefix).to_a }
+      end
+
+      # The complete document is always listed, so a versioned app has more than one entry.
+      def versioned? = @documents.size > 1
 
       # The gem version is in the URL too: boto.css and ruby.svg change with the gem, not with Scalar.
       def asset_base

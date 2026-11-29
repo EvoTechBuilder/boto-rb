@@ -19,9 +19,10 @@ module Boto
         showToolbar: "never"
       }.freeze
 
-      def initialize(title:, document_url:, assets_path:)
+      def initialize(title:, assets_path:, document_url: nil, sources: nil)
         @title = title
         @document_url = document_url
+        @sources = sources
         @assets_path = assets_path
       end
 
@@ -61,7 +62,12 @@ module Boto
       end
 
       def config_literal
-        JSON.generate(CONFIG.merge(url: @document_url)).gsub("</") { '<\/' }
+        JSON.generate(CONFIG.merge(document_config)).gsub("</") { '<\/' }
+      end
+
+      # With sources, Scalar's dropdown lists them; with one document, the plain url stays as it was.
+      def document_config
+        @sources ? { sources: @sources } : { url: @document_url }
       end
     end
   end

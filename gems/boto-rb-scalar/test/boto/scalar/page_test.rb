@@ -59,7 +59,25 @@ class ScalarPageTest < Minitest::Test
     assert_includes js, '"/x<\/script><b>"'
   end
 
+  def test_initializer_embeds_sources_instead_of_url
+    sources = [{ title: "v2", slug: "v2", url: "/openapi/v2.json", default: true }]
+    config = JSON.parse(sources_page(sources).initializer_js[/\{.*\}/])
+
+    assert_equal sources.map { |source| source.transform_keys(&:to_s) }, config["sources"]
+    refute config.key?("url")
+  end
+
+  def test_sources_keep_the_options_off
+    js = sources_page([]).initializer_js
+
+    assert_includes js, JSON.generate(Boto::Scalar::Page::CONFIG)[1..-2]
+  end
+
   private
+
+  def sources_page(sources)
+    Boto::Scalar::Page.new(title: "Pedidos API", sources: sources, assets_path: ASSETS_PATH)
+  end
 
   def page(title: "Pedidos API", document_url: "/scalar/openapi.json")
     Boto::Scalar::Page.new(title: title, document_url: document_url, assets_path: ASSETS_PATH)
