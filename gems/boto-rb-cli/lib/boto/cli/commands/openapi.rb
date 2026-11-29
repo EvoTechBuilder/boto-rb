@@ -8,14 +8,19 @@ module Boto
     module Commands
       class Openapi < Command
         SUMMARY = "Print or write the OpenAPI document of a project"
-        USAGE = "Usage: boto openapi <project> [-o FILE] [--api-version V]"
+        USAGE = "Usage: boto openapi <project> [-o FILE] [--api V] [--api-version V]"
         POSITION = 9
         DEFAULT_API_VERSION = "0.1.0"
+        API_VERSION_ONLY_MESSAGE = "--api-version only applies to the full document"
+        # The API version names are listed in errors, so a project without any says so instead of an empty list.
+        NO_API_VERSIONS = "none"
         # Documentation needs the routes, not production secrets, so the app boots as in development.
         ENV_NAME = "development"
         OPTIONS = [
           Option.new(key: :output, flags: %w[-o --output], argument: "FILE",
                      description: "Write the document to FILE instead of stdout"),
+          Option.new(key: :api, flags: %w[--api], argument: "V",
+                     description: "Document of the API version V only (e.g. v2), with its unversioned endpoints"),
           Option.new(key: :api_version, flags: %w[--api-version], argument: "V",
                      description: "Version written to info.version (default #{DEFAULT_API_VERSION})")
         ].freeze
@@ -25,7 +30,7 @@ module Boto
           plan = solution
           project = named_project(plan, options[:project])
           boot = Boto::Boot.new(plan, root: cwd)
-          emit(JSON.pretty_generate(document(boot, project, options[:api_version])), options[:output])
+          emit(JSON.pretty_generate(document(boot, project, options)), options[:output])
           SUCCESS
         ensure
           # Releases the Zeitwerk loaders so the same solution can be booted again in this process.
@@ -35,9 +40,10 @@ module Boto
         private
 
         def parse_options
-          options = { api_version: DEFAULT_API_VERSION }
+          options = {}
           positional = option_parser(options).parse(argv)
           raise Error, USAGE unless positional.size == 1
+          raise Error, API_VERSION_ONLY_MESSAGE if options[:api] && options[:api_version]
 
           options.merge(project: positional.first)
         rescue OptionParser::ParseError => error
@@ -56,9 +62,29 @@ module Boto
           Boto::Templates.http?(project.template)
         end
 
-        def document(boot, project, api_version)
+        def document(boot, project, options)
           app = boot.app(project.name, env_name: ENV_NAME, error_output: err)
-          Boto::OpenAPI.generate(app, title: project.name, version: api_version)
+          return full_document(app, project, options[:api_version]) unless options[:api]
+
+          version = known_api_version(app, project, options[:api])
+          Boto::OpenAPI.generate(app, title: project.name, version: options[:api], api_version: version)
+        end
+
+        def full_document(app, project, version)
+          Boto::OpenAPI.generate(app, title: project.name, version: version || DEFAULT_API_VERSION)
+        end
+
+        # The version symbol (:v2) the app knows, checked before the document is built.
+        def known_api_version(app, project, name)
+          version = app.api_versions.find { _1.name == name.to_sym }
+          return version.name if version
+
+          raise Error, %(unknown API version "#{name}" for #{project.name} (available: #{available_versions(app)}))
+        end
+
+        def available_versions(app)
+          names = app.api_versions.map { _1.name.to_s }
+          names.empty? ? NO_API_VERSIONS : names.join(", ")
         end
 
         def emit(json, output)

@@ -11,6 +11,7 @@ module Boto
       ID_PARAM = "id"
       INTEGER_PARAM = /\A(\w+_)?id\z/
       PARAM_PLACEHOLDER = "1"
+      ROOT_PATH = "/"
       QUERY_VERB = "query"
       INPUT_VERBS = %w[post put patch query].freeze
       JSON_CONTENT_TYPE = "application/json"
@@ -30,6 +31,7 @@ module Boto
         @returns = returns
         @notices = notices
         @id_type = id_type
+        @api_version = EndpointConvention.api_version(name)
         super(KIND, name: name, fields: path_params(fields), namespace: namespace)
         @body_source = body && schema_constant(body)
         @returns_source = returns && returns_constant(returns)
@@ -38,7 +40,7 @@ module Boto
       def report = [*@notices, summary]
 
       def summary
-        parts = ["endpoint #{route.verb.upcase} #{route.path}"]
+        parts = ["endpoint #{route.verb.upcase} #{effective_path}"]
         parts << "body: #{@body}" if @body
         parts << "returns: #{@returns}" if @returns
         parts.join("  ")
@@ -109,7 +111,16 @@ module Boto
         "Rack::MockRequest.new(APP).#{route.verb}(#{args})"
       end
 
-      def request_path = route.path.gsub(/:\w+/, PARAM_PLACEHOLDER)
+      def request_path = effective_path.gsub(/:\w+/, PARAM_PLACEHOLDER)
+
+      # The path the app answers to: the declared route with the version folder mounted in front of it.
+      def effective_path
+        return route.path unless @api_version
+
+        route.path == ROOT_PATH ? version_prefix : "#{version_prefix}#{route.path}"
+      end
+
+      def version_prefix = "/#{@api_version}"
 
       def request_options
         options = []

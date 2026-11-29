@@ -12,6 +12,8 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
   SOLUTION_NAME = "docs"
   WEBAPI = "docapi"
   LIBRARY = "doclib"
+  VERSIONED = "verapi"
+  API_VERSIONS = %w[v1 v2].freeze
   OUTPUT_FILE = "openapi.json"
 
   # Booting loads the projects with Zeitwerk, so the shared solution is built once for this class.
@@ -26,7 +28,17 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
     dir = File.join(root, SOLUTION_NAME)
     Boto::CLI::Commands::Add.new(["webapi", WEBAPI], cwd: dir, **quiet).call
     Boto::CLI::Commands::Add.new(["library", LIBRARY], cwd: dir, **quiet).call
+    add_versioned_project(dir, quiet)
     dir
+  end
+
+  # One endpoint in each version folder, so the version documents differ from the complete one.
+  def self.add_versioned_project(dir, quiet)
+    Boto::CLI::Commands::Add.new(["webapi", VERSIONED], cwd: dir, **quiet).call
+    API_VERSIONS.each do |version|
+      argv = ["endpoint", VERSIONED, "#{version}/products/show", "--skip-tests"]
+      Boto::CLI::Commands::Generate.new(argv, cwd: dir, **quiet).call
+    end
   end
 
   def teardown
@@ -99,6 +111,46 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
       error = assert_raises(Boto::CLI::Error) { run_command(["gemdoc"], cwd: dir) }
       assert_equal %(project "gemdoc" (gemjobs) has no endpoints), error.message
     end
+  end
+
+  def test_full_document_keeps_the_prefixed_paths_of_every_version
+    out = StringIO.new
+    assert_equal 0, run_command([VERSIONED], out: out)
+
+    assert_equal %w[/v1/products/{id} /v2/products/{id}], JSON.parse(out.string)["paths"].keys.sort
+  end
+
+  def test_api_option_prints_only_that_version
+    out = StringIO.new
+    assert_equal 0, run_command([VERSIONED, "--api", "v2"], out: out)
+
+    document = JSON.parse(out.string)
+    assert_equal "v2", document.dig("info", "version")
+    assert_equal [{ "url" => "/v2" }], document["servers"]
+    assert_equal ["/products/{id}"], document["paths"].keys
+  end
+
+  def test_api_option_writes_the_version_document_to_a_file
+    out = StringIO.new
+    assert_equal 0, run_command([VERSIONED, "--api", "v1", "-o", OUTPUT_FILE], out: out)
+
+    document = JSON.parse(File.read(File.join(self.class.solution_dir, OUTPUT_FILE)))
+    assert_equal "v1", document.dig("info", "version")
+  end
+
+  def test_unknown_api_version_lists_the_available_ones
+    error = assert_raises(Boto::CLI::Error) { run_command([VERSIONED, "--api", "v9"]) }
+    assert_equal %(unknown API version "v9" for #{VERSIONED} (available: v1, v2)), error.message
+  end
+
+  def test_project_without_api_versions_says_none
+    error = assert_raises(Boto::CLI::Error) { run_command([WEBAPI, "--api", "v1"]) }
+    assert_equal %(unknown API version "v1" for #{WEBAPI} (available: none)), error.message
+  end
+
+  def test_api_option_refuses_api_version_option
+    error = assert_raises(Boto::CLI::Error) { run_command([VERSIONED, "--api", "v2", "--api-version", "2.0.0"]) }
+    assert_equal "--api-version only applies to the full document", error.message
   end
 
   def test_runner_help_lists_the_command

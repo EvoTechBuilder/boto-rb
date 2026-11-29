@@ -7,12 +7,14 @@ class Boto::CLI::EndpointConventionTest < Minitest::Test
   Rule = Convention::Rule
 
   EXPECTED_RULES = {
-    "index" => Rule.new(verb: "get", path: "/products", body: nil, returns: "[product]"),
-    "show" => Rule.new(verb: "get", path: "/products/:id", body: nil, returns: "product"),
-    "create" => Rule.new(verb: "post", path: "/products", body: "product_input", returns: "product"),
-    "update" => Rule.new(verb: "patch", path: "/products/:id", body: "product_input", returns: "product"),
-    "destroy" => Rule.new(verb: "delete", path: "/products/:id", body: nil, returns: nil),
-    "search" => Rule.new(verb: "query", path: "/products/search", body: "product_filter", returns: "[product]")
+    "index" => Rule.new(verb: "get", path: "/products", body: nil, returns: "[product]", api_version: nil),
+    "show" => Rule.new(verb: "get", path: "/products/:id", body: nil, returns: "product", api_version: nil),
+    "create" => Rule.new(verb: "post", path: "/products", body: "product_input", returns: "product", api_version: nil),
+    "update" => Rule.new(verb: "patch", path: "/products/:id", body: "product_input", returns: "product",
+                         api_version: nil),
+    "destroy" => Rule.new(verb: "delete", path: "/products/:id", body: nil, returns: nil, api_version: nil),
+    "search" => Rule.new(verb: "query", path: "/products/search", body: "product_filter", returns: "[product]",
+                         api_version: nil)
   }.freeze
 
   def test_derives_rule_for_each_known_action
@@ -22,9 +24,42 @@ class Boto::CLI::EndpointConventionTest < Minitest::Test
   end
 
   def test_nested_folders_form_the_route_base
-    expected = Rule.new(verb: "get", path: "/admin/products/:id", body: nil, returns: "product")
+    expected = Rule.new(verb: "get", path: "/admin/products/:id", body: nil, returns: "product", api_version: nil)
 
     assert_equal expected, Convention.for("admin/products/show")
+  end
+
+  def test_version_folder_is_left_out_of_the_route
+    expected = Rule.new(verb: "get", path: "/products/:id", body: nil, returns: "product", api_version: "v2")
+
+    assert_equal expected, Convention.for("v2/products/show")
+  end
+
+  def test_version_folder_keeps_the_resource_and_its_schemas
+    expected = Rule.new(verb: "post", path: "/products", body: "product_input", returns: "product", api_version: "v10")
+
+    assert_equal expected, Convention.for("v10/products/create")
+  end
+
+  def test_version_folder_keeps_nested_folders_in_the_route
+    expected = Rule.new(verb: "get", path: "/admin/products/:id", body: nil, returns: "product", api_version: "v2")
+
+    assert_equal expected, Convention.for("v2/admin/products/show")
+  end
+
+  def test_version_folder_without_a_resource_returns_nil
+    assert_nil Convention.for("v2/show")
+  end
+
+  def test_api_version_is_the_first_folder_when_it_is_a_version
+    assert_equal "v2", Convention.api_version("v2/products/show")
+    assert_equal "v10", Convention.api_version("v10/show")
+  end
+
+  def test_api_version_is_nil_without_a_version_folder
+    assert_nil Convention.api_version("products/show")
+    assert_nil Convention.api_version("admin/v2/products/show")
+    assert_nil Convention.api_version("v2")
   end
 
   def test_unknown_action_returns_nil
