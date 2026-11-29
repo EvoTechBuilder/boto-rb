@@ -6,13 +6,14 @@ module Boto
     class Operation
       # auth: the :auth plugin guarding the endpoint, or nil. secured: whether the document declares any security.
       # plugins: every plugin that runs on the endpoint, each one declaring the errors it can answer.
-      # deprecated: the endpoint's API version is deprecated.
-      def initialize(endpoint, auth: nil, secured: false, plugins: [], deprecated: false)
+      # deprecated: the endpoint's API version is deprecated. form_files: [key, patterns, list?] per file field, or nil.
+      def initialize(endpoint, auth: nil, secured: false, plugins: [], deprecated: false, form_files: nil)
         @endpoint = endpoint
         @auth = auth
         @secured = secured
         @plugins = plugins
         @deprecated = deprecated
+        @form_files = form_files
       end
 
       def to_h
@@ -65,7 +66,20 @@ module Boto
       end
 
       def request_body
-        { "required" => true, "content" => { JSON_CONTENT => { "schema" => @endpoint.body_schema.json_schema_ref } } }
+        { "required" => true, "content" => { content_type => media_object } }
+      end
+
+      def content_type = @form_files ? MULTIPART_CONTENT : JSON_CONTENT
+
+      def media_object
+        media = { "schema" => @endpoint.body_schema.json_schema_ref }
+        media["encoding"] = encoding if @form_files
+        media
+      end
+
+      # The content type each file field accepts, so the Swagger UI and Scalar offer a file picker.
+      def encoding
+        @form_files.to_h { |key, patterns, _list| [key, { "contentType" => patterns.join(", ") }] }
       end
 
       def responses
@@ -104,7 +118,7 @@ module Boto
       def implicit_error_codes
         [
           (UNPROCESSABLE if validated?), (NOT_FOUND unless path_param_names.empty?),
-          (UNAUTHORIZED if @auth), *body_error_codes
+          (UNAUTHORIZED if @auth), (UNSUPPORTED_MEDIA_TYPE if @form_files), *body_error_codes
         ].compact
       end
 

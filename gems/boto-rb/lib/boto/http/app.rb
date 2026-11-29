@@ -143,6 +143,15 @@ module Boto
       @started_plugins = nil
     end
 
+    # [key, resolved patterns, list?] per file field, or nil when the endpoint takes no files.
+    # A bad type name raises at boot (register names the endpoint); the OpenAPI document reads it too.
+    def form_files_for(endpoint)
+      schema = endpoint.body_schema
+      return nil unless schema&.form_file?
+
+      schema.form_file_fields.map { |key, types, list| [key, @file_types.resolve(types), list] }.freeze
+    end
+
     private
 
     def start_plugin(plugin)
@@ -301,14 +310,6 @@ module Boto
       return base if plugins.empty?
 
       base.with(handler: Boto::Plugin::Stack.build(plugins, endpoint_handler(base)))
-    end
-
-    # [key, resolved patterns, list?] per file field; a bad type name raises at boot (register names the endpoint).
-    def form_files_for(endpoint)
-      schema = endpoint.body_schema
-      return nil unless schema&.form_file?
-
-      schema.form_file_fields.map { |key, types, list| [key, @file_types.resolve(types), list] }.freeze
     end
 
     def endpoint_handler(entry)

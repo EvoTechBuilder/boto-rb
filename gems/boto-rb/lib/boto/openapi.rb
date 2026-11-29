@@ -11,6 +11,7 @@ module Boto
     QUERY_SPEC_VERSION = "3.2.0"
     QUERY_VERB = "QUERY"
     JSON_CONTENT = "application/json"
+    MULTIPART_CONTENT = "multipart/form-data"
     PROBLEM_CONTENT = "application/problem+json"
     PROBLEM_SCHEMA_NAME = "Problem"
     PROBLEM_REF = { "$ref" => "#/components/schemas/#{PROBLEM_SCHEMA_NAME}" }.freeze
@@ -43,6 +44,7 @@ module Boto
     NOT_FOUND = 404
     UNAUTHORIZED = 401
     PAYLOAD_TOO_LARGE = 413
+    UNSUPPORTED_MEDIA_TYPE = 415
     UNPROCESSABLE = 422
     UNKNOWN_STATUS_TITLE = "Unknown Status"
     CAMEL_WORD_BOUNDARY = /([a-z\d])([A-Z])/
@@ -76,7 +78,7 @@ module Boto
         key = openapi_path(path)
         operation = Operation.new(
           endpoint, auth: guards[endpoint], secured: secured, plugins: app.plugins_for(endpoint),
-                    deprecated: app.api_version_for(endpoint)&.deprecated
+                    deprecated: app.api_version_for(endpoint)&.deprecated, form_files: app.form_files_for(endpoint)
         ).to_h
         (result[key] ||= {})[verb.downcase] = operation
       end
