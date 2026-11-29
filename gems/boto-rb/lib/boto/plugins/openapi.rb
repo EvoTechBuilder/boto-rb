@@ -2,8 +2,9 @@
 
 module Boto
   module Plugins
-    # Serves the project's OpenAPI document in every environment. It runs before routing, so the
-    # document needs no endpoint and can sit behind :auth.
+    # Serves the project's OpenAPI documents in every environment: the complete one at `path:`, and one per API
+    # version next to it (/openapi/v2.json). It runs before routing, so the documents need no endpoint and can
+    # sit behind :auth.
     class OpenAPI < Boto::Plugin
       scope :global
 
@@ -16,6 +17,7 @@ module Boto
       PATH_PREFIX = "/"
       DEFAULT_PATH = "/openapi.json"
       DEFAULT_VERSION = "0.0.0"
+      NO_DOCUMENTS = [].freeze
 
       attr_reader :path
 
@@ -24,22 +26,23 @@ module Boto
 
       def auth? = @auth_required
 
-      # The :auth instance protecting the document, or nil. Other plugins answer through it too.
+      # The :auth instance protecting the documents, or nil. Other plugins answer through it too.
       def guard = @auth
 
-      # The title in the document: the configured one, or the project's namespace name.
+      # The title in the documents: the configured one, or the project's namespace name.
       def title = @title || @app&.title
 
+      # name, path and deprecated of each document, newest version first and the complete one last.
+      def documents = @documents ? @documents.listing : NO_DOCUMENTS
+
+      # Generated once, here: every response hands out the same frozen string.
       def attach(app)
         @app = app
         @auth = app.plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN } if auth?
+        @documents = Boto::OpenAPI::Documents.new(
+          app, path: @path, title: title, version: @version, description: @description
+        )
         check_no_endpoint_on_path!(app)
-      end
-
-      # Generated once: every response hands out the same frozen string.
-      def start
-        document = Boto::OpenAPI.generate(@app, title: title, version: @version, description: @description)
-        @document = Boto::OpenAPI::PrefixedDocument.new(document)
       end
 
       def call(env, app)
@@ -56,7 +59,9 @@ module Boto
         @auth_required = validate_auth(auth)
         @title = validate_title(title)
         @description = validate_description(description)
-        @responder = ->(env) { [OK, { "content-type" => JSON_TYPE }, [@document.json_for(env["SCRIPT_NAME"])]] }
+        @responder = lambda do |env|
+          [OK, { "content-type" => JSON_TYPE }, [document_for(env).prefixed.json_for(env["SCRIPT_NAME"])]]
+        end
       end
 
       def validate_path(path)
@@ -90,14 +95,24 @@ module Boto
       end
 
       def check_no_endpoint_on_path!(app)
-        conflict = app.endpoints.find { |endpoint| endpoint.route == [GET, @path] }
+        conflict = app.endpoints.find { |endpoint| served_route?(app.route_for(endpoint)) }
         return if conflict.nil?
 
-        raise ArgumentError, "openapi: #{conflict.name} uses GET #{@path}, which the plugin already serves"
+        _verb, path = app.route_for(conflict)
+        raise ArgumentError, "openapi: #{conflict.name} uses GET #{path}, which the plugin already serves"
+      end
+
+      def served_route?(route)
+        verb, path = route
+        verb == GET && !@documents.find(path).nil?
       end
 
       def serves?(env)
-        env["PATH_INFO"] == @path && SERVED_METHODS.include?(env["REQUEST_METHOD"])
+        SERVED_METHODS.include?(env["REQUEST_METHOD"]) && !document_for(env).nil?
+      end
+
+      def document_for(env)
+        @documents.find(env["PATH_INFO"])
       end
     end
   end

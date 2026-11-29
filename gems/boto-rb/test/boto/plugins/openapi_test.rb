@@ -44,6 +44,43 @@ module OpenAPIPluginFakes
       def call = {}
     end
   end
+
+  module Versioned
+    class Health < Boto::Endpoint
+      get "/health"
+      def call = { ok: true }
+    end
+
+    module V1
+      class Lookup < Boto::Endpoint
+        get "/products/:id"
+        param :id, Integer
+        def call(id:) = { id: }
+      end
+    end
+
+    module V2
+      class Lookup < Boto::Endpoint
+        get "/products/:id"
+        param :id, Integer
+        def call(id:) = { id: }
+      end
+    end
+  end
+
+  module ConflictingVersion
+    class Docs < Boto::Endpoint
+      get "/openapi/v2.json"
+      def call = {}
+    end
+
+    module V2
+      class Health < Boto::Endpoint
+        get "/health"
+        def call = { ok: true }
+      end
+    end
+  end
 end
 
 module Boto
@@ -243,6 +280,70 @@ module Boto
         assert order.index(:csrf) < order.index(:openapi)
         assert order.index(:openapi) < order.index(:swagger_ui)
         assert order.index(:swagger_ui) < order.index(:auth)
+      end
+
+      def versioned_app(**options)
+        app(namespace: OpenAPIPluginFakes::Versioned, **options)
+      end
+
+      def test_version_documents_sit_next_to_a_custom_path
+        application = versioned_app(plugins: [plugin(path: "/spec/api.json")])
+
+        assert_equal 200, get(application, "/spec/api.json").status
+        assert_equal 200, get(application, "/spec/api/v2.json").status
+        assert_equal 404, get(application, "/openapi/v2.json").status
+      end
+
+      def test_version_document_paths_drop_the_prefix_and_name_the_version
+        document = JSON.parse(get(versioned_app, "/openapi/v2.json").body)
+
+        assert_equal %w[/health /products/{id}], document["paths"].keys.sort
+        assert_equal "v2", document["info"]["version"]
+      end
+
+      def test_version_document_takes_the_script_name_as_prefix
+        document = JSON.parse(get(versioned_app, "/openapi/v2.json", "SCRIPT_NAME" => "/catalogo").body)
+
+        assert_equal [{ "url" => "/catalogo/v2" }], document["servers"]
+      end
+
+      def test_auth_guards_every_document
+        application = versioned_app(plugins: [plugin, OpenAPIPluginFakes::Auth.new(env_name: "production")])
+
+        assert_equal 401, get(application, "/openapi/v2.json").status
+        assert_equal 401, get(application, "/openapi.json").status
+        assert_equal 200, get(application, "/openapi/v2.json", "HTTP_AUTHORIZATION" => "Bearer good").status
+      end
+
+      def test_documents_are_listed_newest_version_first_and_the_complete_one_last
+        openapi = plugin
+        versioned_app(plugins: [openapi])
+
+        expected = [["v2", "/openapi/v2.json", false], ["v1", "/openapi/v1.json", false], [nil, "/openapi.json", false]]
+        assert_equal expected, openapi.documents.map { [_1[:name], _1[:path], _1[:deprecated]] }
+      end
+
+      def test_documents_mark_a_deprecated_version
+        openapi = plugin
+        Boto::App.new(namespace: OpenAPIPluginFakes::Versioned, plugins: [openapi], env_name: "production",
+                      error_output: StringIO.new, api_versions: { v1: { deprecated: true } }).tap(&:start)
+
+        assert_equal true, openapi.documents.find { _1[:name] == "v1" }[:deprecated]
+      end
+
+      def test_documents_are_empty_before_the_plugin_is_attached
+        assert_empty plugin.documents
+      end
+
+      def test_version_document_path_that_an_endpoint_uses_is_a_boot_error
+        error = assert_raises(ArgumentError) { app(namespace: OpenAPIPluginFakes::ConflictingVersion) }
+        assert_match(/ConflictingVersion::Docs/, error.message)
+      end
+
+      def test_version_documents_are_served_in_development
+        application = versioned_app(env_name: "development")
+
+        assert_equal 200, get(application, "/openapi/v2.json").status
       end
     end
   end

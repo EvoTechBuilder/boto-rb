@@ -6,16 +6,19 @@ module Boto
     class Operation
       # auth: the :auth plugin guarding the endpoint, or nil. secured: whether the document declares any security.
       # plugins: every plugin that runs on the endpoint, each one declaring the errors it can answer.
-      def initialize(endpoint, auth: nil, secured: false, plugins: [])
+      # deprecated: the endpoint's API version is deprecated.
+      def initialize(endpoint, auth: nil, secured: false, plugins: [], deprecated: false)
         @endpoint = endpoint
         @auth = auth
         @secured = secured
         @plugins = plugins
+        @deprecated = deprecated
       end
 
       def to_h
         operation = { "operationId" => operation_id }
         operation["summary"] = @endpoint.summary_text if @endpoint.summary_text
+        operation["deprecated"] = true if @deprecated
         operation["parameters"] = parameters unless definitions.empty?
         operation["requestBody"] = request_body if @endpoint.body_schema
         operation["security"] = security if @secured

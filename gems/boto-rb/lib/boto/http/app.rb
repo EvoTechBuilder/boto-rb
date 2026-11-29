@@ -35,6 +35,7 @@ module Boto
     GET = "GET"
     OPENAPI_PATH = "/openapi.json"
     OPENAPI_VERSION = "development"
+    NO_DOCUMENTS = [].freeze
     PATH_PARAMS_KEY = "boto.path_params"
     GLOBAL_SCOPE = :global
     AUTH_PLUGIN = :auth
@@ -60,6 +61,7 @@ module Boto
       @global_plugins, @endpoint_plugins = ordered(plugins).partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @auth_by_endpoint = {}
       @plugins_by_endpoint = {}
+      @versions_by_endpoint = {}
       @routes = {}
       @router = Router.new
       found = discover(namespace)
@@ -67,7 +69,7 @@ module Boto
       @endpoints = found.each { |endpoint| register(endpoint, namespace) }.freeze
       @router.compile
       @handler = Boto::Plugin::Stack.build(@global_plugins, method(:dispatch))
-      @openapi_json = build_openapi_json
+      @openapi = build_openapi
     end
 
     def call(env)
@@ -83,6 +85,16 @@ module Boto
     # Every version found in the endpoint folders, from the lowest number to the highest.
     def api_versions
       @versions.values
+    end
+
+    # The API version the endpoint lives in, or nil when it is unversioned.
+    def api_version_for(endpoint)
+      @versions_by_endpoint[endpoint]
+    end
+
+    # The OpenAPI documents served in development (name, path, deprecated), newest version first.
+    def documents
+      @openapi ? @openapi.listing : NO_DOCUMENTS
     end
 
     # The instance of :auth that guards the endpoint, or nil when the endpoint is not authenticated.
@@ -190,6 +202,7 @@ module Boto
       version = @versions[ApiVersion.of(endpoint, namespace)]
       route = route_for_version(endpoint, version)
       plugins = endpoint_plugins_for(endpoint)
+      @versions_by_endpoint[endpoint] = version
       @routes[endpoint] = route
       @plugins_by_endpoint[endpoint] = plugins
       @auth_by_endpoint[endpoint] = plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
@@ -331,19 +344,23 @@ module Boto
       [response[0], response[1].merge(headers), response[2]]
     end
 
-    def build_openapi_json
+    def build_openapi
       return nil unless @env_name == DEVELOPMENT
       return nil if plugin_named?(@global_plugins, OPENAPI_PLUGIN)
 
-      Boto::OpenAPI::PrefixedDocument.new(Boto::OpenAPI.generate(self, title: title, version: OPENAPI_VERSION))
+      Boto::OpenAPI::Documents.new(self, path: OPENAPI_PATH, title: title, version: OPENAPI_VERSION)
+    rescue ArgumentError => e
+      raise BootError, e.message
     end
 
-    def openapi_request?(verb, path)
-      !@openapi_json.nil? && (verb == GET || verb == HEAD) && path == OPENAPI_PATH
+    def openapi_entry(verb, path)
+      return nil unless @openapi && (verb == GET || verb == HEAD)
+
+      @openapi.find(path)
     end
 
-    def openapi_response(env)
-      [200, { "content-type" => JSON_HEADERS_TYPE }, [@openapi_json.json_for(env["SCRIPT_NAME"])]]
+    def openapi_response(entry, env)
+      [200, { "content-type" => JSON_HEADERS_TYPE }, [entry.prefixed.json_for(env["SCRIPT_NAME"])]]
     end
 
     def request_path(env)
@@ -351,9 +368,10 @@ module Boto
       path.empty? ? ROOT_PATH : path
     end
 
-    # Runs only when no route matched, so a user endpoint on OPENAPI_PATH wins and matched requests pay nothing.
+    # Runs only when no route matched, so a user endpoint on a document path wins and matched requests pay nothing.
     def unmatched_response(verb, path, env)
-      return openapi_response(env) if openapi_request?(verb, path)
+      entry = openapi_entry(verb, path)
+      return openapi_response(entry, env) if entry
 
       allowed = @router.allowed_verbs(path)
       return Boto::Error::NotFound.new.to_response if allowed.empty?

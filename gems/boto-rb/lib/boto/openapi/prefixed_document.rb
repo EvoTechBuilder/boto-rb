@@ -5,12 +5,14 @@ require "json"
 module Boto
   module OpenAPI
     # Serves one document JSON per mount prefix (SCRIPT_NAME), with `servers` pointing at the prefix.
+    # base: the path the document lives under inside the app (/v2 for a version), added after the prefix.
     class PrefixedDocument
       SERVERS = "servers"
       EMPTY_PREFIX = ""
 
-      def initialize(document)
+      def initialize(document, base: EMPTY_PREFIX)
         @document = document
+        @base = base
         @plain_json = JSON.generate(document).freeze
         # Few prefixes in practice: one per gateway that mounts the app.
         @json_by_prefix = {}
@@ -25,7 +27,7 @@ module Boto
       private
 
       def with_servers(script_name)
-        @document.merge(SERVERS => [{ "url" => script_name }])
+        @document.merge(SERVERS => [{ "url" => "#{script_name}#{@base}" }])
       end
     end
   end

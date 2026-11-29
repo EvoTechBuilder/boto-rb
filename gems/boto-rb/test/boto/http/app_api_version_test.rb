@@ -69,6 +69,13 @@ module AppVersionOrphan
   end
 end
 
+module AppVersionPlain
+  class Health < Boto::Endpoint
+    get "/health"
+    def call = { ok: true }
+  end
+end
+
 class AppApiVersionTest < Minitest::Test
   SUNSET_HTTP = "Wed, 30 Jun 2027 00:00:00 GMT"
   V1_DECLARATION = { v1: { deprecated: true, sunset: "2027-06-30" } }.freeze
@@ -190,5 +197,46 @@ class AppApiVersionTest < Minitest::Test
     assert_equal ["GET", "/v2/products/:id"], first.route_for(AppVersionShop::V2::Products::Show)
     assert_equal ["GET", "/v2/products/:id"], second.route_for(AppVersionShop::V2::Products::Show)
     assert_equal 200, request(second).get("/v2/products/7").status
+  end
+
+  def development_app(namespace = AppVersionShop, api_versions: V1_DECLARATION)
+    Boto::App.new(namespace: namespace, env_name: "development", error_output: StringIO.new,
+                  api_versions: api_versions)
+  end
+
+  def test_development_serves_a_document_per_version_next_to_the_complete_one
+    http = request(development_app)
+    v1 = http.get("/openapi/v1.json")
+    v2 = JSON.parse(http.get("/openapi/v2.json").body)
+
+    assert_equal 200, v1.status
+    assert_equal [[{ "url" => "/v1" }], "v1"], [JSON.parse(v1.body)["servers"], JSON.parse(v1.body)["info"]["version"]]
+    assert_equal [{ "url" => "/v2" }], v2["servers"]
+    assert_equal 200, http.get("/openapi.json").status
+  end
+
+  def test_development_version_document_takes_the_script_name_as_prefix
+    response = request(development_app).get("/openapi/v2.json", "SCRIPT_NAME" => "/catalogo")
+
+    assert_equal [{ "url" => "/catalogo/v2" }], JSON.parse(response.body)["servers"]
+  end
+
+  def test_development_version_documents_are_listed_newest_first
+    assert_equal [["v2", "/openapi/v2.json", false], ["v1", "/openapi/v1.json", true], [nil, "/openapi.json", false]],
+                 development_app.documents.map { [_1[:name], _1[:path], _1[:deprecated]] }
+  end
+
+  def test_development_without_versions_serves_only_the_complete_document
+    http = request(development_app(AppVersionPlain, api_versions: {}))
+
+    assert_equal 404, http.get("/openapi/v1.json").status
+    assert_equal 200, http.get("/openapi.json").status
+    assert_equal [nil], development_app(AppVersionPlain, api_versions: {}).documents.map { _1[:name] }
+  end
+
+  def test_production_lists_no_documents
+    app = build_app(AppVersionPlain, api_versions: {})
+
+    assert_empty app.documents
   end
 end

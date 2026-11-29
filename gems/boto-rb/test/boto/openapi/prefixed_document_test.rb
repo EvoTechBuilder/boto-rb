@@ -37,6 +37,16 @@ module Boto
         assert_predicate document.json_for(nil), :frozen?
         assert_predicate document.json_for("/catalogo"), :frozen?
       end
+
+      def test_base_goes_after_the_prefix_in_servers
+        json = PrefixedDocument.new(DOCUMENT, base: "/v2").json_for("/catalogo")
+        assert_equal [{ "url" => "/catalogo/v2" }], JSON.parse(json)["servers"]
+      end
+
+      def test_base_without_prefix_keeps_the_servers_of_the_document
+        document = DOCUMENT.merge("servers" => [{ "url" => "/v2" }])
+        assert_equal JSON.generate(document), PrefixedDocument.new(document, base: "/v2").json_for(nil)
+      end
     end
   end
 end

@@ -48,28 +48,50 @@ module Boto
     CAMEL_WORD_BOUNDARY = /([a-z\d])([A-Z])/
     CAMEL_ACRONYM_BOUNDARY = /([A-Z]+)([A-Z][a-z])/
     SNAKE_JOIN = '\1_\2'
+    JSON_EXTENSION = ".json"
+    COLLISION_MESSAGE = "openapi: %<path>s is both unversioned and in %<version>s"
 
-    def self.generate(app, title:, version:, description: nil)
-      endpoints = app.endpoints
+    # api_version: the name of a version (:v2) to describe alone; nil for the complete document.
+    def self.generate(app, title:, version:, description: nil, api_version: nil)
+      scope = VersionScope.new(app, api_version)
+      endpoints = scope.endpoints
       guards = endpoints.to_h { |endpoint| [endpoint, app.auth_for(endpoint)] }
-      {
+      document = {
         "openapi" => spec_version(endpoints),
-        "info" => info_object(title, version, description),
-        "paths" => paths(app, endpoints, guards),
+        "info" => info_object(title, scope.label || version, description),
+        "paths" => paths(app, scope, guards),
         "components" => components(endpoints, guards)
       }
+      return document unless scope.prefix
+
+      document.merge("servers" => [{ "url" => scope.prefix }])
     end
 
-    def self.paths(app, endpoints, guards)
-      sorted = endpoints.sort_by { |endpoint| app.route_for(endpoint).reverse }
+    # The path of a version's document: /openapi.json -> /openapi/v2.json.
+    def self.version_path(path, name)
+      "#{path.delete_suffix(JSON_EXTENSION)}/#{name}#{JSON_EXTENSION}"
+    end
+
+    def self.paths(app, scope, guards)
       secured = guards.each_value.any?
+      sorted = guards.keys.sort_by { |endpoint| scope.route_for(endpoint).reverse }
       sorted.each_with_object({}) do |endpoint, result|
-        verb, path = app.route_for(endpoint)
+        verb, path = scope.route_for(endpoint)
+        key = openapi_path(path)
+        check_no_collision!(result, key, verb, scope)
         operation = Operation.new(
-          endpoint, auth: guards[endpoint], secured: secured, plugins: app.plugins_for(endpoint)
+          endpoint, auth: guards[endpoint], secured: secured, plugins: app.plugins_for(endpoint),
+                    deprecated: app.api_version_for(endpoint)&.deprecated
         ).to_h
-        (result[openapi_path(path)] ||= {})[verb.downcase] = operation
+        (result[key] ||= {})[verb.downcase] = operation
       end
+    end
+
+    # Only a version document can repeat a path: the router already refuses duplicates in the complete one.
+    def self.check_no_collision!(result, key, verb, scope)
+      return unless scope.label && result.dig(key, verb.downcase)
+
+      raise ArgumentError, format(COLLISION_MESSAGE, path: key, version: scope.label)
     end
 
     # The name of a strategy's security scheme: its class name in snake_case (Auth::ApiKey -> "api_key").
