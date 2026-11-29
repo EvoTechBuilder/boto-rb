@@ -50,6 +50,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Namespaces e isolamento](#namespaces-e-isolamento)
 - **Construindo uma API**
   - [Endpoints](#endpoints)
+  - [Versões da API](#versões-da-api)
   - [Schemas](#schemas)
   - [Operations](#operations)
   - [Banco de dados](#banco-de-dados)
@@ -232,6 +233,35 @@ end
 ```
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
+
+### Versões da API
+
+```
+apps/catalogo/endpoints/
+├── v1/products/show.rb      # Catalogo::V1::Products::Show  ->  GET /v1/products/:id
+├── v2/products/show.rb      # Catalogo::V2::Products::Show  ->  GET /v2/products/:id
+└── sessions/create.rb       # sem versão                    ->  POST /sessions
+```
+
+```ruby
+class Catalogo::V2::Products::Show < Boto::Endpoint
+  get "/products/:id"        # a pasta v2/ acrescenta o /v2
+  returns Catalogo::V2::ProductSchema
+end
+```
+
+- **A pasta define a versão:** não há nada para declarar. Escrever `/v2` na
+  rota de um endpoint em `v2/` é erro no boot.
+- **Versão obsoleta:** `app.api_version :v1, deprecated: true, sunset: "2027-06-30"`
+  no `config/app.rb`. As respostas da v1 levam `Deprecation: true` e `Sunset`,
+  e as operações dela saem com `deprecated` no OpenAPI.
+- **OpenAPI por versão:** `/openapi/v1.json` e `/openapi/v2.json` (ao lado do
+  `path:` do `:openapi`, com o mesmo `auth:`) trazem a versão e os endpoints
+  sem versão; `/openapi.json` continua com tudo. O Swagger UI e o Scalar mostram
+  um seletor, com a versão mais nova primeiro.
+- **CLI:** `boto g endpoint catalogo v2/products/show` gera `GET /v2/products/:id`
+  e procura os schemas em `schemas/v2/` primeiro; `boto openapi catalogo --api v2`
+  grava só a v2.
 
 ## Schemas
 

@@ -1,6 +1,6 @@
 # 0027 — Versionamento da API por caminho (`/v1`, `/v2`)
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 

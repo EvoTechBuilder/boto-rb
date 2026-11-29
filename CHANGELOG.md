@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- API versions by folder: endpoints under `endpoints/vN/` (module `VN`) answer at `/vN/...` without the prefix in their declared route; a route that repeats it fails at boot. Unversioned endpoints stay as they are.
+- `app.api_version :v1, deprecated: true, sunset: "YYYY-MM-DD"` marks a version deprecated: its responses carry `Deprecation: true` and `Sunset`, and its operations are `deprecated` in OpenAPI. Declaring a version with no endpoints fails at boot.
+- One OpenAPI document per version (`/openapi/vN.json`, next to the `:openapi` path and behind the same `auth:`), with that version and the unversioned endpoints; `/openapi.json` keeps them all. Swagger UI and Scalar show a version picker, newest first.
+- `boto openapi <project> --api vN`; `boto g endpoint <project> vN/...` leaves the version out of the declared route, looks for schemas in `schemas/vN/` first and prints the effective route.
+
 ## [0.21.0] - 2026-11-29
 
 ### Added

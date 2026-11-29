@@ -1,6 +1,6 @@
 # Versionamento da API por caminho (proposta 0027)
 
-Status: **em andamento**
+Status: **concluído**
 
 ## Objetivo
 

@@ -77,7 +77,7 @@ no `dotnet new install`.
   `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço
   segue na própria porta. `PORT` sempre existe no `app.env` do projeto servido
 - `boto test [--all | --affected]`
-- `boto openapi <projeto> [-o arquivo]`
+- `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
   `config/database.yml`, o `:database` liga sozinho; `database` e `ids` no
@@ -198,6 +198,9 @@ boto/
     def call(body:) = Users.search(body)
   end
   ```
+- **Versões da API**: `endpoints/vN/` responde em `/vN/...` (a rota declarada
+  não leva o prefixo); `app.api_version :v1, deprecated: true, sunset:` marca a
+  obsoleta (headers `Deprecation`/`Sunset`); `/openapi/vN.json` por versão.
 - **Descoberta automática**: tudo em `endpoints/` é carregado via Zeitwerk e as
   rotas são registradas sozinhas, sem arquivo de rotas central. A pasta espelha
   o namespace, sempre sob o namespace do projeto
