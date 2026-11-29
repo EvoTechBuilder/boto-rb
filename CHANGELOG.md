@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-11-29
+
 ### Added
 
 - API versions by folder: endpoints under `endpoints/vN/` (module `VN`) answer at `/vN/...` without the prefix in their declared route; a route that repeats it fails at boot. Unversioned endpoints stay as they are.
