@@ -8,12 +8,15 @@ module Boto
     # No inline scripts or styles on purpose: the page works under a strict CSP.
     class Page
       INITIALIZER_NAME = "initializer.js"
-      # Scalar's telemetry, request proxy, AI agent and MCP stay off: the UI only calls the API it documents.
+      # Scalar's telemetry, request proxy, AI agent, MCP and developer toolbar (Share, Deploy, Generate SDK on
+      # localhost) stay off: the UI only calls the API it documents.
       CONFIG = {
         telemetry: false,
         proxyUrl: "",
         agent: { disabled: true },
-        mcp: { disabled: true }
+        mcp: { disabled: true },
+        showDeveloperTools: "never",
+        showToolbar: "never"
       }.freeze
 
       def initialize(title:, document_url:, assets_path:)

@@ -48,6 +48,8 @@ class ScalarPageTest < Minitest::Test
     assert_includes js, '"proxyUrl":""'
     assert_includes js, '"agent":{"disabled":true}'
     assert_includes js, '"mcp":{"disabled":true}'
+    assert_includes js, '"showDeveloperTools":"never"'
+    assert_includes js, '"showToolbar":"never"'
   end
 
   def test_initializer_escapes_closing_tags_in_url

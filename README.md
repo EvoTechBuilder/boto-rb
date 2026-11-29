@@ -598,6 +598,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | `:health` | [`boto-rb`](gems/boto-rb) | `GET /health/live` e `GET /health/ready`. O ready roda os `checks:` do projeto e os dos plugins (como o Redis do rate limit) e responde `503` durante o shutdown. Não exige credencial. |
 | `:openapi` | [`boto-rb`](gems/boto-rb) | Serve o documento OpenAPI em qualquer ambiente: `path:` (`/openapi.json`), `title:` (o namespace do projeto), `description:`, `version:` (`"0.0.0"`) e `auth:` (`true`, protegido pelo `:auth` do projeto). |
 | `:swagger_ui` | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | [Swagger UI](https://swagger.io/tools/swagger-ui/) em `/docs` (`path:`), com os arquivos embutidos na gem, sem CDN. Precisa do `:openapi`. |
+| `:scalar` | [`boto-rb-scalar`](gems/boto-rb-scalar) | [Scalar](https://github.com/scalar/scalar) em `/scalar` (`path:`), alternativa ao Swagger UI, com os arquivos embutidos na gem e sem telemetria, proxy ou IA da Scalar. Precisa do `:openapi` e convive com o `:swagger_ui`. |
 | `:hosts` | [`boto-rb-security`](gems/boto-rb-security) | Só aceita os hosts de `allow:`, contra DNS rebinding. |
 | `:cors` | [`boto-rb-security`](gems/boto-rb-security) | [CORS](https://developer.mozilla.org/docs/Web/HTTP/CORS) com `origins:`, `methods:`, `headers:`, `expose:`, `credentials:` e `max_age:`. Responde o preflight. |
 | `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks). |
@@ -609,7 +610,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 A ordem é fixa, não importa a ordem das linhas no `config/app.rb`:
 
 ```
-health → hosts → cors → secure_headers → sessions → csrf → openapi → swagger_ui → auth → rate_limit
+health → hosts → cors → secure_headers → sessions → csrf → openapi → swagger_ui → scalar → auth → rate_limit
 ```
 
 - **Plugins globais** rodam antes do roteamento e valem também para `404`,
@@ -631,6 +632,7 @@ health → hosts → cors → secure_headers → sessions → csrf → openapi �
 # Gemfile: gem "boto-rb-swaggerui"
 app.use :openapi, auth: false   # ou proteja com app.use :auth, strategy: :basic
 app.use :swagger_ui             # GET /docs
+app.use :scalar                 # GET /scalar (gem boto-rb-scalar); os dois podem conviver
 ```
 
 > [!IMPORTANT]
@@ -841,6 +843,7 @@ Só entram templates das gems do bundle, e os nomes oficiais (`webapi`,
 | [`boto-rb-security`](https://rubygems.org/gems/boto-rb-security) | `:hosts`, `:cors`, `:auth` e `:rate_limit`. |
 | [`boto-rb-redis`](https://rubygems.org/gems/boto-rb-redis) | Store Redis do `:rate_limit`. |
 | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | Plugin `:swagger_ui`. |
+| [`boto-rb-scalar`](gems/boto-rb-scalar) | Plugin `:scalar`. |
 | [`boto-rb-data`](gems/boto-rb-data) | `Boto::Repository`, plugin `:database` e migrations, sobre o Sequel. |
 | [`boto-rb-gateway`](gems/boto-rb-gateway) | Template `gateway`, plugin `:gateway` e o painel `/_boto`. |
 

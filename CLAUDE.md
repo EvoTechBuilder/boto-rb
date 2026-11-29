@@ -151,6 +151,7 @@ boto/
 │   ├── boto-rb-security/ # plugins de segurança (hosts, cors, auth, rate_limit...)
 │   ├── boto-rb-redis/    # store Redis do rate_limit
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
+│   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
 │   ├── boto-rb-gateway/  # template gateway, plugin :gateway e painel /_boto (dev)
 │   └── boto-rb-telemetry/

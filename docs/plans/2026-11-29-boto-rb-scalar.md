@@ -1,6 +1,6 @@
 # Gem `boto-rb-scalar` (proposta 0026)
 
-Status: **em andamento**
+Status: **concluído**
 
 ## Objetivo
 

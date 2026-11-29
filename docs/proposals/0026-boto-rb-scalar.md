@@ -1,6 +1,6 @@
 # 0026 — `boto-rb-scalar`: a UI do Scalar como alternativa ao Swagger UI
 
-Status: **aprovada**
+Status: **implementada**
 
 Depende da 0012 (`:openapi`) e segue o molde da 0013 (`boto-rb-swaggerui`).
 
