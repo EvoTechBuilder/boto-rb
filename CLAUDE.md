@@ -170,6 +170,11 @@ boto/
   benchmarks mostrarem o Falcon como gargalo medido.
 - Roteador radix compilado no boot, mínimo de alocação por request.
 - Schemas declarados uma vez: validam entrada, serializam saída, geram OpenAPI.
+- **Upload**: campo `Boto::FormFile` (só no primeiro nível do schema do
+  `body`) faz o endpoint aceitar `multipart/form-data`. `types:` obrigatório,
+  conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
+  `app.uploads max_size:` (10 MiB), `app.file_type` e `app.file_types` no
+  `config/app.rb`. Armazenamento fica para uma futura `boto-rb-storage`.
 - **Um endpoint por classe** (estilo FastEndpoints), herdando de
   `Boto::Endpoint`. Cada classe declara rota, params tipados e schema de
   retorno; a lógica fica em `call`, com os params injetados como keyword args.

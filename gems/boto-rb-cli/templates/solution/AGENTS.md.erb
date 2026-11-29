@@ -82,6 +82,13 @@ without code changes.
 - Every `endpoints/vN/` folder is an active version without any declaration. Use `app.api_version :v1, deprecated: true, sunset: "2027-06-30"` in `config/app.rb` only to mark an old version
 - Schemas of a version may live in `schemas/v2/` (`Catalogo::V2::ProductSchema`)
 
+### File uploads
+
+- A `Boto::FormFile` field in the `body` schema makes the endpoint accept `multipart/form-data`. **Always** declare `types:` (MIME types or `image/*`) and a `max:` in bytes
+- The type is checked from the file's bytes. **Never** trust `filename` or the client's content type to decide what a file is
+- The tempfile is deleted after the request: copy it (`body.image.open { |io| ... }`) before returning if you need to keep it
+- Files are only allowed in top-level fields of the body schema
+
 ## Boto configuration guidelines
 
 - Plugins (auth, cors, rate_limit, openapi, swagger_ui...) are **always** turned on in the project's `config/app.rb` with `app.use`, and `config/environments/<env>.rb` overrides it per environment. **Never** configure a plugin inside an endpoint

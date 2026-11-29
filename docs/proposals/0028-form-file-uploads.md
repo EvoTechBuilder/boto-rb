@@ -1,6 +1,6 @@
 # 0028 — Upload de arquivos com `Boto::FormFile`
 
-Status: **aprovada** (marcel 2.1.0 conferido)
+Status: **implementada**
 
 ## Problema
 
@@ -31,7 +31,7 @@ end
   no boot (sem default permissivo).
 - **Vários arquivos:** `field :photos, [Boto::FormFile], max: 10, types: [...]`
   usa a lista que já existe (`max:` da lista conta itens; o tamanho de cada
-  arquivo vem do limite global ou de `file_max:`).
+  arquivo vem do limite global `app.uploads max_size:`).
 
 ### Detecção automática do tipo
 
@@ -58,8 +58,8 @@ field :sheet,  Boto::FormFile, types: %w[text/csv application/vnd.ms-excel]
   2. Se os bytes não dizem nada (formatos de texto: CSV, JSON, XML, TXT), o
      tipo vem da extensão do nome, e o conteúdo tem de ser texto (UTF-8 válido
      e sem byte nulo). Um binário com nome `.csv` é recusado.
-  3. O `Content-Type` enviado pelo cliente nunca decide; só sai no
-     `content_type` quando bate com o detectado.
+  3. O `Content-Type` enviado pelo cliente nunca decide: o `content_type`
+     do `Boto::FormFile` é sempre o detectado.
 - **No boot:** um tipo em `types:` que a base não conhece é erro, com a dica
   de usar `app.file_type` (abaixo). Um erro de digitação (`image/pgn`) não
   vira "aceita nada" em silêncio.
