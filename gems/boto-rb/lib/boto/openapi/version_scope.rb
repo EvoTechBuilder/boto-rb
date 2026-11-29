@@ -3,9 +3,8 @@
 module Boto
   module OpenAPI
     # The endpoints one document describes: every endpoint for the complete document, or the endpoints of one
-    # API version plus the unversioned ones. Inside a version document the /vN prefix is dropped from the paths.
+    # API version plus the unversioned ones. Paths keep their /vN prefix in every document, as the app serves them.
     class VersionScope
-      ROOT_PATH = "/"
       UNKNOWN_MESSAGE = "openapi: unknown api_version %<name>s"
 
       attr_reader :version
@@ -19,20 +18,12 @@ module Boto
       # nil for the complete document.
       def label = @version&.name&.to_s
 
-      # The server path of a version document, nil for the complete one.
-      def prefix = @version && "/#{@version.name}"
-
       def endpoints
         @app.endpoints.select { |endpoint| included?(endpoint) }
       end
 
       # The [verb, path] the endpoint is documented at.
-      def route_for(endpoint)
-        verb, path = @app.route_for(endpoint)
-        return [verb, path] unless @version && @app.api_version_for(endpoint)
-
-        [verb, unprefixed(path)]
-      end
+      def route_for(endpoint) = @app.route_for(endpoint)
 
       private
 
@@ -41,11 +32,6 @@ module Boto
 
         owner = @app.api_version_for(endpoint)
         owner.nil? || owner == @version
-      end
-
-      def unprefixed(path)
-        rest = path.delete_prefix(prefix)
-        rest.empty? ? ROOT_PATH : rest
       end
 
       def find_version!(name)

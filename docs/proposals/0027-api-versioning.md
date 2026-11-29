@@ -70,13 +70,19 @@ end
 | Caminho | Conteúdo |
 |---|---|
 | `/openapi.json` | o documento completo, com todas as versões e os caminhos com prefixo (`/v1/products/{id}`), como hoje |
-| `/openapi/v1.json` | só a v1 e os endpoints sem versão; `info.version` = `v1`; `servers: [{ url: "/v1" }]`, então os caminhos saem sem o prefixo |
+| `/openapi/v1.json` | só a v1 e os endpoints sem versão; `info.version` = `v1`; os caminhos com o prefixo (`/v1/products/{id}`), como no completo |
 | `/openapi/v2.json` | o mesmo para a v2 |
 
 - **Com o `:openapi` (produção):** o `path:` continua sendo o do documento
   completo; os por versão ficam ao lado (`/openapi.json` → `/openapi/v2.json`)
   e seguem o mesmo `auth:`.
-- **Atrás do gateway:** o `servers` soma o prefixo (`/catalogo/v2`).
+- **Caminhos com o prefixo, e não `servers: /v1`:** a primeira versão desta
+  proposta tirava o `/v1` dos caminhos e o punha no `servers`. No teste de
+  ponta a ponta, um endpoint sem versão (`GET /products`) saiu no documento da
+  v1 sob `servers: /v1`, e um cliente chamaria `/v1/products`, que não existe.
+  Com o prefixo no caminho, todo endpoint do documento sai com a URL certa.
+- **Atrás do gateway:** o `servers` é o prefixo do gateway (`/catalogo`), como
+  no documento completo.
 - **Projeto sem versões:** nada muda, e não existe `/openapi/vN.json`.
 
 ### Swagger UI e Scalar
@@ -106,7 +112,7 @@ boto g endpoint catalogo v2/products/show   # GET /v2/products/:id, pela conven�
 gems/boto-rb/lib/boto/api_version.rb             # Data: nome, número, deprecated, sunset; versão de um endpoint pelo namespace
 gems/boto-rb/lib/boto/configuration.rb           # app.api_version
 gems/boto-rb/lib/boto/http/app.rb                # prefixo nas rotas, headers Deprecation/Sunset, /openapi/vN.json em development
-gems/boto-rb/lib/boto/openapi.rb                 # documento filtrado por versão, deprecated, servers por versão
+gems/boto-rb/lib/boto/openapi.rb                 # documento filtrado por versão, com deprecated
 gems/boto-rb/lib/boto/plugins/openapi.rb         # documentos por versão no plugin
 gems/boto-rb-swaggerui/lib/boto/plugins/swagger_ui.rb, page.rb   # seletor (urls)
 gems/boto-rb-scalar/lib/boto/plugins/scalar.rb, page.rb          # fontes (sources)

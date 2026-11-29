@@ -294,17 +294,17 @@ module Boto
         assert_equal 404, get(application, "/openapi/v2.json").status
       end
 
-      def test_version_document_paths_drop_the_prefix_and_name_the_version
+      def test_version_document_paths_keep_the_prefix_and_name_the_version
         document = JSON.parse(get(versioned_app, "/openapi/v2.json").body)
 
-        assert_equal %w[/health /products/{id}], document["paths"].keys.sort
+        assert_equal %w[/health /v2/products/{id}], document["paths"].keys.sort
         assert_equal "v2", document["info"]["version"]
       end
 
-      def test_version_document_takes_the_script_name_as_prefix
+      def test_version_document_takes_the_script_name_as_servers
         document = JSON.parse(get(versioned_app, "/openapi/v2.json", "SCRIPT_NAME" => "/catalogo").body)
 
-        assert_equal [{ "url" => "/catalogo/v2" }], document["servers"]
+        assert_equal [{ "url" => "/catalogo" }], document["servers"]
       end
 
       def test_auth_guards_every_document

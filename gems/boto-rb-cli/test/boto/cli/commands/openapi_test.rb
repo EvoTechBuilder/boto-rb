@@ -126,8 +126,8 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
 
     document = JSON.parse(out.string)
     assert_equal "v2", document.dig("info", "version")
-    assert_equal [{ "url" => "/v2" }], document["servers"]
-    assert_equal ["/products/{id}"], document["paths"].keys
+    refute document.key?("servers")
+    assert_equal ["/v2/products/{id}"], document["paths"].keys
   end
 
   def test_api_option_writes_the_version_document_to_a_file

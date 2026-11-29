@@ -46,7 +46,7 @@ module Boto
         )
         Served.new(
           name: name.to_s, path: OpenAPI.version_path(@path, name), deprecated: api_version.deprecated,
-          prefixed: PrefixedDocument.new(document, base: "/#{name}")
+          prefixed: PrefixedDocument.new(document)
         )
       end
     end

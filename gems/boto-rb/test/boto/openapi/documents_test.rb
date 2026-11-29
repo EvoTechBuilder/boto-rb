@@ -71,9 +71,9 @@ module Boto
       def test_each_entry_carries_the_document_of_its_version
         json = JSON.parse(documents.find("/openapi/v2.json").prefixed.json_for("/catalogo"))
 
-        assert_equal [{ "url" => "/catalogo/v2" }], json["servers"]
+        assert_equal [{ "url" => "/catalogo" }], json["servers"]
         assert_equal "v2", json["info"]["version"]
-        assert_equal %w[/health /products/{id}], json["paths"].keys.sort
+        assert_equal %w[/health /v2/products/{id}], json["paths"].keys.sort
       end
 
       def test_complete_entry_keeps_the_version_of_the_project_and_all_paths

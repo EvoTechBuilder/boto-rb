@@ -69,6 +69,21 @@ module AppVersionCollision
   end
 end
 
+module AppVersionUnversionedList
+  class Index < Boto::Endpoint
+    get "/products"
+    def call = []
+  end
+
+  module V1
+    class Lookup < Boto::Endpoint
+      get "/products/:id"
+      param :id, Integer
+      def call(id:) = { id: }
+    end
+  end
+end
+
 class OpenAPIApiVersionTest < Minitest::Test
   DECLARED_V1 = { v1: { deprecated: true, sunset: "2027-06-30" } }.freeze
 
@@ -103,15 +118,23 @@ class OpenAPIApiVersionTest < Minitest::Test
   end
 
   def test_version_document_has_only_its_endpoints_and_the_unversioned_ones
-    assert_equal %w[/health /products/{id}], version_document(:v2)["paths"].keys.sort
-    assert_equal %w[/health /products/{id}], version_document(:v1)["paths"].keys.sort
+    assert_equal %w[/health /v2/products/{id}], version_document(:v2)["paths"].keys.sort
+    assert_equal %w[/health /v1/products/{id}], version_document(:v1)["paths"].keys.sort
   end
 
-  def test_version_document_info_and_servers_name_the_version
-    doc = version_document(:v2)
+  def test_version_document_info_names_the_version
+    assert_equal({ "title" => "docs", "version" => "v2" }, version_document(:v2)["info"])
+  end
 
-    assert_equal({ "title" => "docs", "version" => "v2" }, doc["info"])
-    assert_equal [{ "url" => "/v2" }], doc["servers"]
+  def test_version_document_has_no_servers
+    refute version_document(:v2).key?("servers")
+  end
+
+  def test_version_document_keeps_unversioned_paths_and_their_prefixed_siblings
+    doc = version_document(:v1, AppVersionUnversionedList)
+
+    assert_equal %w[/products /v1/products/{id}], doc["paths"].keys.sort
+    refute doc.key?("servers")
   end
 
   def test_complete_document_has_no_servers
@@ -121,22 +144,14 @@ class OpenAPIApiVersionTest < Minitest::Test
   def test_version_document_marks_its_operations_when_the_version_is_deprecated
     v1 = version_document(:v1)
 
-    assert_equal true, v1["paths"]["/products/{id}"]["get"]["deprecated"]
+    assert_equal true, v1["paths"]["/v1/products/{id}"]["get"]["deprecated"]
     refute v1["paths"]["/health"]["get"].key?("deprecated")
-    refute version_document(:v2)["paths"]["/products/{id}"]["get"].key?("deprecated")
+    refute version_document(:v2)["paths"]["/v2/products/{id}"]["get"].key?("deprecated")
   end
 
   def test_version_document_keeps_only_the_schemas_its_endpoints_reach
     assert_equal %w[NewItem Problem], version_document(:v2, AppVersionSchemas)["components"]["schemas"].keys.sort
     assert_equal %w[OldItem Problem], version_document(:v1, AppVersionSchemas)["components"]["schemas"].keys.sort
-  end
-
-  def test_version_document_path_that_an_unversioned_endpoint_also_uses_is_an_error
-    error = assert_raises(ArgumentError) do
-      generate(namespace: AppVersionCollision, api_versions: {}, api_version: :v2)
-    end
-
-    assert_equal "openapi: /products is both unversioned and in v2", error.message
   end
 
   def test_complete_document_keeps_both_paths_of_the_collision
@@ -149,13 +164,5 @@ class OpenAPIApiVersionTest < Minitest::Test
     error = assert_raises(ArgumentError) { version_document(:v9) }
 
     assert_equal "openapi: unknown api_version :v9", error.message
-  end
-
-  def test_a_path_collision_in_development_is_a_boot_error
-    error = assert_raises(Boto::App::BootError) do
-      Boto::App.new(namespace: AppVersionCollision, env_name: "development", error_output: StringIO.new)
-    end
-
-    assert_equal "openapi: /products is both unversioned and in v2", error.message
   end
 end

@@ -210,15 +210,15 @@ class AppApiVersionTest < Minitest::Test
     v2 = JSON.parse(http.get("/openapi/v2.json").body)
 
     assert_equal 200, v1.status
-    assert_equal [[{ "url" => "/v1" }], "v1"], [JSON.parse(v1.body)["servers"], JSON.parse(v1.body)["info"]["version"]]
-    assert_equal [{ "url" => "/v2" }], v2["servers"]
+    assert_equal ["v1", nil], [JSON.parse(v1.body)["info"]["version"], JSON.parse(v1.body)["servers"]]
+    refute v2.key?("servers")
     assert_equal 200, http.get("/openapi.json").status
   end
 
-  def test_development_version_document_takes_the_script_name_as_prefix
+  def test_development_version_document_takes_the_script_name_as_servers
     response = request(development_app).get("/openapi/v2.json", "SCRIPT_NAME" => "/catalogo")
 
-    assert_equal [{ "url" => "/catalogo/v2" }], JSON.parse(response.body)["servers"]
+    assert_equal [{ "url" => "/catalogo" }], JSON.parse(response.body)["servers"]
   end
 
   def test_development_version_documents_are_listed_newest_first

@@ -46,7 +46,6 @@ module Boto
         assert_equal 4, scope.endpoints.size
         assert_equal ["GET", "/v2/products/:id"], scope.route_for(NAMESPACE::V2::Lookup)
         assert_nil scope.label
-        assert_nil scope.prefix
       end
 
       def test_version_scope_has_its_endpoints_and_the_unversioned_ones
@@ -55,14 +54,13 @@ module Boto
         assert_equal [NAMESPACE::Health, NAMESPACE::V2::Lookup, NAMESPACE::V2::Root].sort_by(&:name),
                      scope.endpoints.sort_by(&:name)
         assert_equal "v2", scope.label
-        assert_equal "/v2", scope.prefix
       end
 
-      def test_version_scope_drops_the_prefix_from_its_paths
+      def test_version_scope_keeps_the_prefix_in_its_paths
         scope = VersionScope.new(app, :v2)
 
-        assert_equal ["GET", "/products/:id"], scope.route_for(NAMESPACE::V2::Lookup)
-        assert_equal ["GET", "/"], scope.route_for(NAMESPACE::V2::Root)
+        assert_equal ["GET", "/v2/products/:id"], scope.route_for(NAMESPACE::V2::Lookup)
+        assert_equal ["GET", "/v2"], scope.route_for(NAMESPACE::V2::Root)
         assert_equal ["GET", "/health"], scope.route_for(NAMESPACE::Health)
       end
 
