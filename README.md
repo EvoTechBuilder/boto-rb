@@ -102,7 +102,7 @@ repositório com cópias do código compartilhado.
 ```bash
 gem install boto-rb-cli
 
-boto new loja            # cria a solution: Botofile, Gemfile, .ruby-version e .gitignore
+boto new loja            # cria a solution: Botofile, Gemfile, AGENTS.md, .ruby-version e .gitignore
 cd loja
 bundle install
 

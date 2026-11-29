@@ -23,7 +23,20 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       new_command(["shop"], cwd: cwd).call
 
-      assert_equal %w[.gitignore .ruby-version Botofile Gemfile], Dir.children(File.join(cwd, "shop")).sort
+      assert_equal %w[.gitignore .ruby-version AGENTS.md Botofile Gemfile], Dir.children(File.join(cwd, "shop")).sort
+    end
+  end
+
+  def test_writes_an_agents_md_for_coding_agents
+    Dir.mktmpdir do |cwd|
+      new_command(["shop", "--database", "postgres"], cwd: cwd).call
+      agents = File.read(File.join(cwd, "shop", "AGENTS.md"))
+
+      assert agents.start_with?("# shop\n")
+      assert_includes agents, "Boto #{Boto::CLI::VERSION}"
+      assert_includes agents, "postgres by default"
+      assert_includes agents, "boto g model"
+      refute_includes agents, "<%"
     end
   end
 

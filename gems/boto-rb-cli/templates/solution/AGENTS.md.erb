@@ -1,0 +1,98 @@
+# <%= name %>
+
+Guide for AI coding agents working in this repository. Read it before changing
+anything.
+
+## What this is
+
+`<%= name %>` is a **Boto solution**: several Ruby projects (APIs, workers,
+shared libraries) in one repository, with explicit references between them.
+Boto <%= boto_version %> (Ruby <%= ruby_version %>) runs the whole solution in one process in
+development and each service on its own in production, without code changes.
+
+- `Botofile` (root) declares every project, its template and its `refs`. It is
+  the source of truth for the dependency graph.
+- Each project lives in `apps/` (HTTP: `webapi`, `gateway`...), `libs/`
+  (`library`) or `workers/`, and has its own namespace derived from its name
+  (`apps/catalogo` -> `Catalogo::`).
+- **Isolation:** a project may only use the namespaces of the projects in its
+  `refs`. Using another one is an error (`boto check`). Add a reference with
+  `boto ref <project> <reference>`; never require across projects by path.
+
+## Project layout (HTTP project)
+
+```
+apps/<project>/
+├── config/app.rb            # plugins for every environment (Boto.configure { |app| app.use ... })
+├── config/environments/     # development.rb, test.rb, production.rb: merged over app.rb
+├── config/database.yml      # database per environment (ERB with the project env); turns :database on
+├── .env*                    # project variables, read into app.env (never committed)
+├── endpoints/               # one endpoint per class; endpoints/vN/ is API version N
+├── schemas/                 # request and response contracts (Boto::Schema)
+├── operations/              # business rules (Boto::Operation, .call returns a Result)
+├── models/                  # Boto::Model: typed, strict, immutable entities
+├── repositories/            # Boto::Repository: database access for a model
+├── db/migrations/           # Boto::Migration.define, checked before they run
+└── test/                    # Minitest, mirrors the folders above
+```
+
+The folder mirrors the constant (Zeitwerk): `apps/catalogo/endpoints/products/show.rb`
+defines `Catalogo::Products::Show`. File and folder names are snake_case English.
+
+## Conventions
+
+- **Endpoints:** `class Catalogo::Products::Show < Boto::Endpoint`, with the verb
+  and route (`get "/products/:id"`), typed params (`param :id, Integer`), `body`
+  and `returns` schemas, and the logic in `call(id:)`. Only declared params reach
+  `call`, already coerced. Errors go out as JSON problems through the framework;
+  never build an error response by hand.
+- **API versions:** an endpoint in `endpoints/v2/` answers at `/v2/...`; its
+  declared route has no `/v2`. `app.api_version :v1, deprecated: true` marks an
+  old version.
+- **Schemas** validate and coerce input at the edge and serialize output.
+  **Models** validate again, strictly and without coercion: `price: "12.5"` is an
+  error in a model. Keep both.
+- **Models:** `class Catalogo::Product < Boto::Model` with `field`, `belongs_to`
+  and `has_many` (by name). `id`, `created_at` and `updated_at` are implicit;
+  a table without them makes the model drop them. Load relationships with
+  `includes:` in the repository; reading one that was not loaded raises
+  `Boto::Model::NotLoadedError`.
+- **Operations** hold business rules, return `success(value)` or
+  `failure(:code, message)`, and are tested without HTTP.
+- **Configuration:** plugins go in `config/app.rb`, never in endpoints; an
+  endpoint may only `skip :plugin` or `authenticate`. Read settings with
+  `app.env.fetch("NAME")`; secrets come from `.env` files or the process, never
+  from committed files.
+- **Database:** <%= database %> by default (`database` in the `Botofile`). Change the
+  schema only through migrations in `db/migrations/`.
+
+## Commands
+
+Prefer the generators: they put files in the right folder, with the right
+namespace and a test.
+
+```bash
+boto add webapi <name> [--refs a,b]                 # new project, registered in the Botofile
+boto g endpoint <project> products/show             # convention: GET /products/:id
+boto g model <project> product 'name:string{120}' 'price:decimal{10,2}' category:references
+boto g schema|operation|repository|migration <project> <name>
+boto db migrate [project]                           # also rollback, status
+boto test [project | --affected]                    # Minitest, per project
+boto check                                          # project isolation
+boto run [project]                                  # whole solution, with reload in development
+boto openapi <project> [--api vN]
+```
+
+Quote fields with `{...}` (`'price:decimal{10,2}'`): the shell expands the
+braces otherwise.
+
+## Rules for changes
+
+- Run `boto test` (and `boto check` after touching `refs`) before finishing.
+- Generated tests start with `flunk` until written: replace it with real
+  assertions, never delete the test.
+- Do not edit the `Gemfile` to share code between projects; use `refs`.
+- Never commit `.env*` files (except `.env.example`), `*.key` or decrypted
+  credentials.
+- Keep endpoints thin: parsing in schemas, rules in operations, persistence in
+  repositories.

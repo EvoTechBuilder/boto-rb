@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto new` writes an `AGENTS.md` (in English) that tells coding agents what the solution is: the Botofile and references, the project layout, the conventions for endpoints, versions, schemas, models, operations and configuration, the generator commands and the rules for changes.
+
 ## [0.22.0] - 2026-11-29
 
 ### Added
