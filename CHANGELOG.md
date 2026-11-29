@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Running `boto` outside `bundle exec` with several `boto-rb` versions installed no longer fails with "template :library is official and cannot be redefined": template discovery only reads the latest version of each gem and skips the official templates of other `boto-rb` copies.
+
 ## [0.23.0] - 2026-11-29
 
 ### Added

@@ -11,6 +11,8 @@ module Boto
     class InvalidTemplateError < ArgumentError; end
 
     GEM_PATTERN = "boto/templates/*/template.rb"
+    # The official templates of another installed boto-rb version (an older gem left by gem install).
+    OTHER_CORE_COPY = %r{/boto-rb-\d[^/]*/lib/boto/templates/[^/]+/template\.rb\z}
     # Loading runs declarations that call back into the registry, so the lock must not be taken there.
     LOCK = Mutex.new
 
@@ -64,11 +66,12 @@ module Boto
       def official_files = Dir[File.join(Template::OFFICIAL_DIR, "*", "template.rb")].sort
 
       # realpath + uniq: the same file can be on $LOAD_PATH twice; official files are already loaded above.
+      # Latest files only: outside Bundler every installed version of a gem would declare its templates again.
       def gem_files
-        Gem.find_files(GEM_PATTERN)
+        Gem.find_latest_files(GEM_PATTERN)
            .map { |path| File.realpath(path) }
            .uniq
-           .reject { |path| Template.official_path?(path) }
+           .reject { |path| Template.official_path?(path) || OTHER_CORE_COPY.match?(path) }
            .sort
       end
 

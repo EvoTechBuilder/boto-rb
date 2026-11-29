@@ -37,6 +37,20 @@ class Boto::TemplatesTest < Minitest::Test
   # Gems in the bundle (boto-rb-gateway in this repo) add templates too, so these tests look at the official ones.
   OFFICIAL = %i[library microservice spa web webapi worker].freeze
 
+  def test_official_templates_of_another_installed_boto_rb_are_ignored
+    root = File.realpath(Dir.mktmpdir("old-core"))
+    lib = File.join(root, "boto-rb-0.18.0", "lib")
+    FileUtils.mkdir_p(File.join(lib, "boto", "templates", "library"))
+    File.write(File.join(lib, "boto", "templates", "library", "template.rb"), 'Boto::Template.define(:library) { |t| t.folder "libs" }')
+    $LOAD_PATH.unshift(lib)
+    Boto::Templates.reset!
+
+    assert_equal "boto-rb", Boto::Templates.fetch(:library).source
+  ensure
+    $LOAD_PATH.delete(lib)
+    FileUtils.remove_entry(root)
+  end
+
   def test_official_templates_are_declared
     assert_equal OFFICIAL, Boto::Templates.all.select { |t| t.source == "boto-rb" }.map(&:name)
   end
