@@ -4,12 +4,10 @@ require "boto"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
-# Template declarations run through Boto::Template.define when the registry loads; they are not constants.
-loader.ignore("#{__dir__}/templates")
 loader.setup
 
 module Boto
-  # Namespace of the gem; its plugins and templates are loaded from lib/boto/.
+  # Scalar static assets and the HTML page that loads them.
   module Scalar
   end
 end

@@ -1,0 +1,3 @@
+/* Boto accent on the Scalar theme: Ruby red in both modes. The rules are unlayered, so they beat Scalar's cascade layers. */
+.light-mode, .light-mode .scalar-app { --scalar-color-accent: #cc342d; }
+.dark-mode, .dark-mode .scalar-app { --scalar-color-accent: #e0473f; }
