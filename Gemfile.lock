@@ -27,6 +27,12 @@ PATH
       redis-client (~> 0.31)
 
 PATH
+  remote: gems/boto-rb-scalar
+  specs:
+    boto-rb-scalar (0.20.0)
+      boto-rb (= 0.20.0)
+
+PATH
   remote: gems/boto-rb-security
   specs:
     boto-rb-security (0.20.0)
@@ -178,6 +184,7 @@ DEPENDENCIES
   boto-rb-data!
   boto-rb-gateway!
   boto-rb-redis!
+  boto-rb-scalar!
   boto-rb-security!
   boto-rb-swaggerui!
   minitest (~> 6.0)
@@ -200,6 +207,7 @@ CHECKSUMS
   boto-rb-data (0.20.0)
   boto-rb-gateway (0.20.0)
   boto-rb-redis (0.20.0)
+  boto-rb-scalar (0.20.0)
   boto-rb-security (0.20.0)
   boto-rb-swaggerui (0.20.0)
   connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
