@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "rack/multipart"
+
 module Boto
   # Plugins declared by config/app.rb and config/environments/<env>.rb. Declarations are kept until
   # the first read of #plugins, which builds every plugin once with its final options.
@@ -17,6 +19,10 @@ module Boto
     BUILT_MESSAGE = "configuration is already built"
     DEFAULT_UPLOAD_MAX_SIZE = 10 * 1024 * 1024
     UPLOAD_SIZE_MESSAGE = "uploads: max_size must be a positive Integer"
+    # Rack stops multipart bodies above this size (nil: no limit); above it a request would fail with 400, not 413.
+    RACK_MULTIPART_LIMIT = Rack::Multipart::Parser.const_get(:PARSER_BYTESIZE_LIMIT)
+    RACK_LIMIT_MESSAGE = "uploads: max_size %<max_size>d is above Rack's multipart limit (%<limit>d bytes); " \
+                         "raise RACK_MULTIPART_PARSER_BYTESIZE_LIMIT or send large files straight to storage"
 
     attr_reader :env_name, :env, :project_dir
 
@@ -87,6 +93,9 @@ module Boto
     def uploads(max_size:)
       ensure_not_built!
       raise ArgumentError, UPLOAD_SIZE_MESSAGE unless max_size.is_a?(Integer) && max_size.positive?
+      if RACK_MULTIPART_LIMIT && max_size > RACK_MULTIPART_LIMIT
+        raise ArgumentError, format(RACK_LIMIT_MESSAGE, max_size:, limit: RACK_MULTIPART_LIMIT)
+      end
 
       @upload_max_size = max_size
       self

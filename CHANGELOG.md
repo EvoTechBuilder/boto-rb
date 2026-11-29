@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- File uploads: a `Boto::FormFile` field in a body schema makes the endpoint accept `multipart/form-data`. `types:` (required) takes any MIME type or wildcard (`image/*`), checked against the type sniffed from the bytes with `marcel` (never the client's name or `Content-Type`); `min:`/`max:` count bytes, and `[Boto::FormFile]` takes several files. Errors: 413 above `app.uploads max_size:` (default 10 MiB), 415 for a non-multipart body, 422 per field. Tempfiles are removed after the request, and file names come sanitized.
+- File uploads: a `Boto::FormFile` field in a body schema makes the endpoint accept `multipart/form-data`. `types:` (required) takes any MIME type or wildcard (`image/*`), checked against the type sniffed from the bytes with `marcel` (never the client's name or `Content-Type`); `min:`/`max:` count bytes, and `[Boto::FormFile]` takes several files. Errors: 413 above `app.uploads max_size:` (default 10 MiB; a value above Rack's multipart limit, 10 GiB unless `RACK_MULTIPART_PARSER_BYTESIZE_LIMIT` changes it, fails at boot), 415 for a non-multipart body, 422 per field. Tempfiles are removed after the request, and file names come sanitized.
 - `app.file_type` (by `signature:` or `check:`, with optional `extensions:`) for types `marcel` does not know, and `app.file_types` for named sets of types, also from env values. Unknown types fail at boot.
 - OpenAPI describes bodies with files as `multipart/form-data`, with an `encoding` per file field and the 415 response, so Swagger UI and Scalar show a file picker.
 

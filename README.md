@@ -312,7 +312,7 @@ end
 | | |
 |---|---|
 | **Tipo do arquivo** | Detectado pelos bytes (gem `marcel`), nunca pelo nome ou pelo `Content-Type` do cliente. `types:` é obrigatório e aceita qualquer tipo MIME e curinga (`image/*`). Formatos de texto (CSV, JSON, TXT) usam a extensão e precisam ser texto de verdade. |
-| **Limites** | `max:`/`min:` em bytes por arquivo; numa lista, `max:` conta os arquivos. O corpo inteiro tem o limite de `app.uploads max_size:` (padrão 10 MiB). |
+| **Limites** | `max:`/`min:` em bytes por arquivo; numa lista, `max:` conta os arquivos. O corpo inteiro tem o limite de `app.uploads max_size:` (padrão 10 MiB), que não pode passar do limite de multipart do Rack (10 GiB, `RACK_MULTIPART_PARSER_BYTESIZE_LIMIT`): o boot falha. Arquivos muito grandes devem ir direto para o armazenamento (URL pré-assinada). |
 | **Respostas** | 413 acima do limite, 415 se o corpo não for multipart, 422 por tipo, tamanho ou campo faltando (`image`, `manuals[1]`). |
 | **Arquivo temporário** | Apagado ao fim do request; para guardar, copie antes de responder. O nome (`filename`) já vem sem diretórios nem bytes de controle. |
 | **OpenAPI** | O corpo sai como `multipart/form-data`, e o Swagger UI e o Scalar mostram o seletor de arquivo. |

@@ -11,6 +11,18 @@ class ConfigurationUploadsTest < Minitest::Test
     assert_equal 10 * 1024 * 1024, config.upload_max_size
   end
 
+  def test_uploads_accepts_rack_multipart_limit
+    limit = Boto::Configuration::RACK_MULTIPART_LIMIT
+
+    assert_equal limit, config.uploads(max_size: limit).upload_max_size
+  end
+
+  def test_uploads_above_rack_multipart_limit_is_an_error
+    error = assert_raises(ArgumentError) { config.uploads(max_size: 20 * 1024**3) }
+
+    assert_match(/above Rack's multipart limit \(10737418240 bytes\); raise RACK_MULTIPART_PARSER_BYTESIZE_LIMIT/, error.message)
+  end
+
   def test_uploads_sets_the_max_size
     assert_equal 20 * 1024 * 1024, config.uploads(max_size: 20 * 1024 * 1024).upload_max_size
   end
