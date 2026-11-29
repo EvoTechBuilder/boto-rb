@@ -15,6 +15,22 @@ module SwaggerUiFakes
     end
   end
 
+  module Versioned
+    module V1
+      class Ping < Boto::Endpoint
+        get "/ping"
+        def call = { version: 1 }
+      end
+    end
+
+    module V2
+      class Ping < Boto::Endpoint
+        get "/ping"
+        def call = { version: 2 }
+      end
+    end
+  end
+
   module Conflicting
     class Docs < Boto::Endpoint
       get "/docs"
@@ -64,8 +80,13 @@ module Boto
         Boto::Plugins::Auth.new(env_name: "production", strategy: :basic, credentials: { "admin" => "secret" })
       end
 
-      def app(plugins: [openapi, swagger], namespace: SwaggerUiFakes::Shop, env_name: "production")
-        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name, error_output: StringIO.new).tap(&:start)
+      def app(plugins: [openapi, swagger], namespace: SwaggerUiFakes::Shop, env_name: "production", api_versions: {})
+        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name, error_output: StringIO.new,
+                      api_versions: api_versions).tap(&:start)
+      end
+
+      def versioned_app
+        app(namespace: SwaggerUiFakes::Versioned, api_versions: { v1: { deprecated: true } })
       end
 
       def get(application, path, headers = {})
@@ -235,6 +256,26 @@ module Boto
       def test_endpoint_on_the_same_path_fails_at_boot
         error = assert_raises(ArgumentError) { app(namespace: SwaggerUiFakes::Conflicting) }
         assert_match(/Conflicting::Docs/, error.message)
+      end
+
+      def test_versions_are_listed_newest_first_then_the_complete_document
+        js = get(versioned_app, asset_url("initializer.js")).body
+        assert_includes js, 'urls: [{"url":"/openapi/v2.json","name":"v2"},' \
+                            '{"url":"/openapi/v1.json","name":"v1 (deprecated)"},' \
+                            '{"url":"/openapi.json","name":"all versions"}], ' \
+                            '"urls.primaryName": "v2", dom_id'
+      end
+
+      def test_script_name_prefixes_the_version_urls
+        js = get(versioned_app, asset_url("initializer.js"), "SCRIPT_NAME" => MOUNT_PREFIX).body
+        assert_includes js, %({"url":"#{MOUNT_PREFIX}/openapi/v2.json","name":"v2"})
+        assert_includes js, %({"url":"#{MOUNT_PREFIX}/openapi.json","name":"all versions"})
+      end
+
+      def test_without_versions_the_page_points_at_one_url
+        js = get(app, asset_url("initializer.js")).body
+        assert_includes js, 'SwaggerUIBundle({ url: "/openapi.json"'
+        refute_includes js, "urls"
       end
 
       def test_name_resolves_to_the_plugin

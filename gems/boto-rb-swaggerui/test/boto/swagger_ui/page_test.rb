@@ -55,9 +55,23 @@ class PageTest < Minitest::Test
     assert_includes js, '"/x<\/script><b>"'
   end
 
+  def test_initializer_lists_versions_before_the_complete_document
+    versions = [
+      Boto::SwaggerUi::Page::Version.new(name: "v2", url: "/openapi/v2.json"),
+      Boto::SwaggerUi::Page::Version.new(name: "v1 (deprecated)", url: "/openapi/v1.json")
+    ]
+    js = page(versions: versions).initializer_js
+
+    assert_includes js, 'urls: [{"url":"/openapi/v2.json","name":"v2"},{"url":"/openapi/v1.json",' \
+                        '"name":"v1 (deprecated)"},{"url":"/docs/openapi.json","name":"all versions"}]'
+    assert_includes js, '"urls.primaryName": "v2"'
+    refute_includes js, "url: "
+  end
+
   private
 
-  def page(title: "Pedidos API", document_url: "/docs/openapi.json")
-    Boto::SwaggerUi::Page.new(title: title, document_url: document_url, assets_path: ASSETS_PATH)
+  def page(title: "Pedidos API", document_url: "/docs/openapi.json", versions: [])
+    Boto::SwaggerUi::Page.new(title: title, document_url: document_url, assets_path: ASSETS_PATH, versions: versions)
   end
+
 end

@@ -24,12 +24,14 @@ module Boto
       NO_CACHE = "no-cache"
       # Asset URLs carry the vendored version, so a new Swagger UI gets new URLs.
       IMMUTABLE = "public, max-age=31536000, immutable"
+      DEPRECATED_LABEL = "(deprecated)"
 
       # Where the page is served (default /docs), for links such as the gateway panel's.
       attr_reader :path
 
       def attach(app)
         @openapi = find_openapi!(app)
+        @documents = @openapi.documents
         @guard = @openapi.guard
         check_guard!
         check_no_endpoint_on_path!(app)
@@ -109,7 +111,7 @@ module Boto
       def build_table(prefix = "")
         base = asset_base
         page = Boto::SwaggerUi::Page.new(title: @openapi.title, document_url: "#{prefix}#{@openapi.path}",
-                                         assets_path: "#{prefix}#{base}")
+                                         assets_path: "#{prefix}#{base}", versions: picker_versions(prefix))
         table = { @path => [HTML_TYPE, page.html, NO_CACHE] }
         table["#{base}/#{Boto::SwaggerUi::Page::INITIALIZER_NAME}"] = [JS_TYPE, page.initializer_js, NO_CACHE]
         Boto::SwaggerUi::Assets::FILES.each_key { |name| table["#{base}/#{name}"] = [*@assets.fetch(name), IMMUTABLE] }
@@ -119,6 +121,19 @@ module Boto
       # The gem version is in the URL too: boto.css and ruby.svg change with the gem, not with Swagger UI.
       def asset_base
         "#{@path}#{ASSETS_SEGMENT}#{@assets.version}-#{Boto::SwaggerUi::VERSION}"
+      end
+
+      # Empty without versions: the page then points at the complete document alone.
+      def picker_versions(prefix)
+        @documents.filter_map do |document|
+          next if document[:name].nil?
+
+          Boto::SwaggerUi::Page::Version.new(name: version_label(document), url: "#{prefix}#{document[:path]}")
+        end
+      end
+
+      def version_label(document)
+        document[:deprecated] ? "#{document[:name]} #{DEPRECATED_LABEL}" : document[:name]
       end
     end
   end

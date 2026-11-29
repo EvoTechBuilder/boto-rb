@@ -8,11 +8,16 @@ module Boto
     # No inline scripts on purpose: the page works under a strict CSP.
     class Page
       INITIALIZER_NAME = "initializer.js"
+      COMPLETE_NAME = "all versions"
 
-      def initialize(title:, document_url:, assets_path:)
+      # One entry of the Swagger UI picker, one per API version, newest first.
+      Version = Data.define(:name, :url)
+
+      def initialize(title:, document_url:, assets_path:, versions: [])
         @title = title
         @document_url = document_url
         @assets_path = assets_path
+        @versions = versions.freeze
       end
 
       def html
@@ -37,7 +42,7 @@ module Boto
 
       def initializer_js
         <<~JS.freeze
-          window.onload = function () { window.ui = SwaggerUIBundle({ url: #{document_literal}, dom_id: "#swagger-ui", deepLinking: true, presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset], layout: "StandaloneLayout" }); };
+          window.onload = function () { window.ui = SwaggerUIBundle({ #{document_options}, dom_id: "#swagger-ui", deepLinking: true, presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset], layout: "StandaloneLayout" }); };
         JS
       end
 
@@ -51,9 +56,21 @@ module Boto
         CGI.escapeHTML(value)
       end
 
-      # Escaping "</" stops the URL from closing the <script> element it sits in.
-      def document_literal
-        JSON.generate(@document_url).gsub("</") { '<\/' }
+      # With versions, the picker lists them and opens the newest; "urls.primaryName" sets that default.
+      def document_options
+        return "url: #{script_literal(@document_url)}" if @versions.empty?
+
+        "urls: #{script_literal(picker_urls)}, \"urls.primaryName\": #{script_literal(@versions.first.name)}"
+      end
+
+      def picker_urls
+        @versions.map { |version| { url: version.url, name: version.name } } +
+          [{ url: @document_url, name: COMPLETE_NAME }]
+      end
+
+      # Escaping "</" stops a value from closing the <script> element it sits in.
+      def script_literal(value)
+        JSON.generate(value).gsub("</") { '<\/' }
       end
     end
   end
