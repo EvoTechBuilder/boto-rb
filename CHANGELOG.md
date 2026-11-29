@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-11-29
+
 ### Added
 
 - `boto new` writes an `AGENTS.md` (in English) for coding agents: imperative guidelines per topic (solution and references, Ruby and Zeitwerk, CLI and generators, endpoints and API versions, configuration, models, repositories and migrations, operations, tests), with invalid and valid examples of the common mistakes.
