@@ -17,6 +17,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb"] + ["LICENSE"]
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "marcel", "~> 2.1"
   spec.add_dependency "rack", "~> 3.1"
   spec.add_dependency "zeitwerk", "~> 2.7"
 end
