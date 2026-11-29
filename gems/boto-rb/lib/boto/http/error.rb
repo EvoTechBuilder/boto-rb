@@ -58,6 +58,10 @@ module Boto
       STATUS = 413
     end
 
+    class UnsupportedMediaType < Error
+      STATUS = 415
+    end
+
     class Unprocessable < Error
       STATUS = 422
 

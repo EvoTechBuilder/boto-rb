@@ -90,7 +90,8 @@ module Boto
       context = ProjectContext.new(name: name, env_name: env_name, env: config.env)
       namespace.extend(ProjectApp::Namespace).bind_app(context)
       app = App.new(**app_options, **mounts, env_name: env_name, namespace: namespace, plugins: config.plugins,
-                    port: @ports[name], env: config.env, api_versions: config.api_versions)
+                    port: @ports[name], env: config.env, api_versions: config.api_versions,
+                    upload_max_size: config.upload_max_size, file_types: config.file_type_registry)
       app.start
       load_order(name).each { compile_models(_1) }
       app

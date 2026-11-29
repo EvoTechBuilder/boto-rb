@@ -11,7 +11,7 @@ module Boto
 
     Entry = Data.define(
       :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler,
-      :deprecation
+      :deprecation, :form_files
     )
 
     JSON_HEADERS_TYPE = "application/json"
@@ -50,12 +50,16 @@ module Boto
     # services: the apps of the referenced HTTP projects, by project name, when this app is a gateway.
     # port: the port the project runs on under `boto run`, nil otherwise. env: the project's Boto::Env.
     # api_versions: the options of each `app.api_version` declaration, by version name.
+    # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
     def initialize(namespace:, plugins: [], env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
-                   services: EMPTY, port: nil, env: nil, api_versions: EMPTY)
+                   services: EMPTY, port: nil, env: nil, api_versions: EMPTY,
+                   upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT)
       @env_name = env_name
       @port = port
       @env = env
       @error_output = error_output
+      @upload_max_size = upload_max_size
+      @file_types = file_types
       @services = services.dup.freeze
       @title = namespace.name.freeze
       @global_plugins, @endpoint_plugins = ordered(plugins).partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
@@ -291,11 +295,20 @@ module Boto
         endpoint: endpoint, status: endpoint.default_status,
         needs_input: needs_query || !endpoint.body_schema.nil?, needs_query: needs_query,
         body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
-        returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation
+        returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
+        form_files: form_files_for(endpoint)
       )
       return base if plugins.empty?
 
       base.with(handler: Boto::Plugin::Stack.build(plugins, endpoint_handler(base)))
+    end
+
+    # [key, resolved patterns, list?] per file field; a bad type name raises at boot (register names the endpoint).
+    def form_files_for(endpoint)
+      schema = endpoint.body_schema
+      return nil unless schema&.form_file?
+
+      schema.form_file_fields.map { |key, types, list| [key, @file_types.resolve(types), list] }.freeze
     end
 
     def endpoint_handler(entry)
@@ -380,8 +393,19 @@ module Boto
     end
 
     def run(entry, path_params, env)
+      return run_multipart(entry, path_params, env) if entry.form_files
+
       args = entry.body_schema ? body_args(entry, path_params, env) : plain_args(entry, path_params, env)
       success_response(entry, entry.endpoint.new(env).call(**args))
+    end
+
+    # The tempfiles outlive the endpoint call, so they are removed even when it raises.
+    def run_multipart(entry, path_params, env)
+      files, tempfiles = MultipartBody.parse(env, max_size: @upload_max_size, extra_types: @file_types.extra_types)
+      args = body_args(entry, path_params, env, files)
+      success_response(entry, entry.endpoint.new(env).call(**args))
+    ensure
+      MultipartBody.cleanup(tempfiles) if tempfiles
     end
 
     def plain_args(entry, path_params, env)
@@ -390,10 +414,14 @@ module Boto
     end
 
     # The body is read once, through the schema; params only see the query, so they never touch the body.
-    def body_args(entry, path_params, env)
+    def body_args(entry, path_params, env, files = nil)
       query = entry.needs_query ? query_hash(env) : EMPTY
       args = entry.endpoint.params.call(path: path_params, query: query, body: EMPTY)
-      args.merge(body: coerce_body(entry.body_schema, env))
+      args.merge(body: files ? form_body(entry, files) : json_body(entry, env))
+    end
+
+    def json_body(entry, env)
+      coerce_body(entry.body_schema, Boto::RequestBody.parse(env))
     end
 
     def read_input(env)
@@ -404,10 +432,35 @@ module Boto
       Rack::Utils.parse_query(env["QUERY_STRING"].to_s)
     end
 
-    def coerce_body(schema, env)
-      schema.coerce(Boto::RequestBody.parse(env))
+    def coerce_body(schema, input)
+      schema.coerce(input)
     rescue Types::Invalid => e
       raise Boto::Error::Unprocessable.new(body_errors(e.errors))
+    end
+
+    def form_body(entry, files)
+      body = coerce_body(entry.body_schema, files)
+      errors = file_type_errors(entry.form_files, files)
+      raise Boto::Error::Unprocessable.new(errors) if errors.any?
+
+      body
+    end
+
+    def file_type_errors(form_files, files)
+      form_files.flat_map do |key, patterns, list|
+        named = list ? indexed_files(key, files[key]) : [[key, files[key]]]
+        named.filter_map { |name, file| file_type_error(name, patterns, file) }
+      end
+    end
+
+    def indexed_files(key, files)
+      Array(files).each_with_index.map { |file, index| ["#{key}[#{index}]", file] }
+    end
+
+    def file_type_error(name, patterns, file)
+      return if file.nil? || FormFile::Sniffer.match?(file.content_type, patterns)
+
+      { param: name, message: "must be one of: #{patterns.join(", ")}" }
     end
 
     def body_errors(errors)
