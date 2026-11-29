@@ -1,6 +1,6 @@
 # Upload de arquivos com `Boto::FormFile` (proposta 0028)
 
-Status: **em andamento** (Tasks 1 e 2 concluídas: 2213aa0, 74b1bf7)
+Status: **em andamento** (Tasks 1 a 3 concluídas: 2213aa0, 74b1bf7, 55523b6; `extensions:` do `file_type` ainda não é conferido pelo Sniffer, fica para a Task 4)
 
 ## Objetivo
 
