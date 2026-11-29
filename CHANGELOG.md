@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-29
+
 ### Added
 
 - New gem `boto-rb-scalar` with the `:scalar` plugin: the Scalar API reference at `/scalar` (`path:`), vendored in the gem (no CDN), with Scalar's telemetry, proxy, AI agent, MCP and developer toolbar turned off. It needs `:openapi`, follows `SCRIPT_NAME` behind the gateway and lives alongside `:swagger_ui`; two plugins on one path fail at boot. The `/_boto` panel links it.
