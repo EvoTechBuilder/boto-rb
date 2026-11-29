@@ -76,6 +76,25 @@ module AppVersionPlain
   end
 end
 
+# A version segment later in the route (or a V2 module inside the v1 folder) is part of the v1 route.
+module AppVersionNested
+  module V1
+    class ListV2 < Boto::Endpoint
+      get "/products/v2/list"
+      def call = { route: "v1 folder" }
+    end
+
+    module Products
+      module V2
+        class List < Boto::Endpoint
+          get "/products/v2/inner"
+          def call = { route: "v1/products/v2 folder" }
+        end
+      end
+    end
+  end
+end
+
 class AppApiVersionTest < Minitest::Test
   SUNSET_HTTP = "Wed, 30 Jun 2027 00:00:00 GMT"
   V1_DECLARATION = { v1: { deprecated: true, sunset: "2027-06-30" } }.freeze
@@ -93,6 +112,15 @@ class AppApiVersionTest < Minitest::Test
     assert_equal 200, http.get("/v1/products/7").status
     assert_equal({ "id" => 7, "version" => 2 }, JSON.parse(http.get("/v2/products/7").body))
     assert_equal({ "version" => 2 }, JSON.parse(http.get("/v2").body))
+  end
+
+  def test_a_later_version_segment_belongs_to_the_route
+    app = build_app(AppVersionNested)
+    http = request(app)
+
+    assert_equal 200, http.get("/v1/products/v2/list").status
+    assert_equal 200, http.get("/v1/products/v2/inner").status
+    assert_equal [:v1], app.api_versions.map(&:name)
   end
 
   def test_unversioned_endpoints_keep_their_route
