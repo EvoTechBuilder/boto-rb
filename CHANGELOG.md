@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `boto new --dev-container`: generates `.devcontainer/` with the official `ruby` image of the solution, a non-root `boto` user and `bin/setup` on create; with `--database postgres` or `mysql`, a `compose.yaml` runs the database next to it (development only: no password, no published port).
 
+### Fixed
+
+- `bin/boto bundle` after a `boto add` that brings a new gem: `bin/boto` loaded the bundle before anything else and failed with `Bundler::GemNotFound`, so the gems could never be installed through it. It now runs `bundle install` first (once) when the command is `bundle`, and the other commands say to run `bin/boto bundle`. Solutions created before keep their `bin/boto`; copy the new one from a fresh `boto new` to get the fix.
+
 ## [0.25.0] - 2026-11-30
 
 ### Added

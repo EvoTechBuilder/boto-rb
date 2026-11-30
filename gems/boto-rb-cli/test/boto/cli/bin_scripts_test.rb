@@ -9,6 +9,7 @@ require "tmpdir"
 
 class Boto::CLI::BinScriptsTest < Minitest::Test
   PROJECT_LOCALS = { name: "pedidos", gems: [] }.freeze
+  MISSING_GEM_GEMFILE = %(source "https://rubygems.org"\ngem "boto-missing-gem-for-tests"\n)
 
   def test_solution_scripts_have_valid_syntax
     with_solution do |solution|
@@ -59,7 +60,59 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
     end
   end
 
+  def test_boto_bundle_installs_missing_gems_before_loading_the_cli
+    with_missing_gem_solution do |solution|
+      out, status, calls = run_boto(solution, %w[bundle], bundle_exit: 1)
+
+      refute status.success?, out
+      assert_equal ["install"], calls
+    end
+  end
+
+  def test_boto_bundle_retries_once_when_gems_are_still_missing
+    with_missing_gem_solution do |solution|
+      out, status, calls = run_boto(solution, %w[bundle], bundle_exit: 0)
+
+      refute status.success?
+      assert_equal ["install"], calls
+      assert_includes out, "Run bin/boto bundle to install the gems."
+    end
+  end
+
+  def test_other_commands_with_missing_gems_point_to_boto_bundle
+    with_missing_gem_solution do |solution|
+      out, status, calls = run_boto(solution, %w[check], bundle_exit: 0)
+
+      refute status.success?
+      assert_empty calls
+      assert_includes out, "Run bin/boto bundle to install the gems."
+    end
+  end
+
   private
+
+  def with_missing_gem_solution
+    with_solution do |solution|
+      File.write(File.join(solution, "Gemfile"), MISSING_GEM_GEMFILE)
+      yield solution
+    end
+  end
+
+  # A fake bundle records each call, so bin/boto never touches the network. The test's own bundle env is cleared.
+  def run_boto(solution, args, bundle_exit:)
+    Dir.mktmpdir do |stubs|
+      log = File.join(stubs, "calls")
+      bundle = File.join(stubs, "bundle")
+      File.write(bundle, %(#!/bin/sh\necho "$@" >> "#{log}"\nexit #{bundle_exit}\n))
+      File.chmod(0o755, bundle)
+      env = { "PATH" => "#{stubs}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}", "BOTO_BUNDLE_RETRY" => nil }
+      out, status = Bundler.with_unbundled_env do
+        Open3.capture2e(env, File.join(solution, "bin", "boto"), *args, chdir: solution)
+      end
+      calls = File.exist?(log) ? File.readlines(log, chomp: true) : []
+      [out, status, calls]
+    end
+  end
 
   def with_solution
     Dir.mktmpdir do |cwd|
