@@ -36,6 +36,7 @@ module Boto
     OPENAPI_PATH = "/openapi.json"
     OPENAPI_VERSION = "development"
     NO_DOCUMENTS = [].freeze
+    NO_MIDDLEWARES = [].freeze
     PATH_PARAMS_KEY = "boto.path_params"
     GLOBAL_SCOPE = :global
     AUTH_PLUGIN = :auth
@@ -47,11 +48,13 @@ module Boto
 
     attr_reader :endpoints, :title, :services, :port, :env
 
+    # middlewares: the [klass, options] of the project middlewares, run after the global plugins.
     # services: the apps of the referenced HTTP projects, by project name, when this app is a gateway.
     # port: the port the project runs on under `boto run`, nil otherwise. env: the project's Boto::Env.
     # api_versions: the options of each `app.api_version` declaration, by version name.
     # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
-    def initialize(namespace:, plugins: [], env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
+    def initialize(namespace:, plugins: [], middlewares: NO_MIDDLEWARES,
+                   env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
                    services: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT)
       @env_name = env_name
@@ -72,7 +75,7 @@ module Boto
       @versions = build_versions(found, namespace, api_versions)
       @endpoints = found.each { |endpoint| register(endpoint, namespace) }.freeze
       @router.compile
-      @handler = Boto::Plugin::Stack.build(@global_plugins, method(:dispatch))
+      @handler = Boto::Plugin::Stack.build(@global_plugins, Boto::Middleware.chain(middlewares, method(:dispatch)))
       @openapi = build_openapi
     end
 
@@ -307,9 +310,15 @@ module Boto
         returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
         form_files: form_files_for(endpoint)
       )
-      return base if plugins.empty?
+      return base if plugins.empty? && endpoint.middlewares.empty?
 
-      base.with(handler: Boto::Plugin::Stack.build(plugins, endpoint_handler(base)))
+      base.with(handler: endpoint_stack(endpoint, plugins, base))
+    end
+
+    # The endpoint plugins wrap its middlewares, which wrap the endpoint run.
+    def endpoint_stack(endpoint, plugins, entry)
+      inner = Boto::Middleware.chain(endpoint.middlewares, endpoint_handler(entry))
+      Boto::Plugin::Stack.build(plugins, inner)
     end
 
     def endpoint_handler(entry)

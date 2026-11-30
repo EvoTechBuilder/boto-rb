@@ -4,6 +4,7 @@ require "test_helper"
 require "fileutils"
 require "stringio"
 require "tmpdir"
+require "rack/mock"
 
 class Boto::BootConfigurationTest < Minitest::Test
   FIXTURE = File.expand_path("../../fixtures/environment", __dir__)
@@ -61,6 +62,22 @@ class Boto::BootConfigurationTest < Minitest::Test
 
     assert_empty plugin.events
     assert_empty boot.checked_projects
+  end
+
+  def test_app_runs_the_middlewares_of_config_app_and_the_middlewares_folder
+    write("apps/orders/middlewares/stamp.rb", <<~RUBY)
+      class Orders::Stamp < Boto::Middleware
+        def call(env)
+          status, headers, body = call_next(env)
+          [status, headers.merge("x-stamp" => "1"), body]
+        end
+      end
+    RUBY
+    write("apps/orders/config/app.rb", "Boto.configure { |app| app.middleware [Orders::Stamp] }")
+
+    response = Rack::MockRequest.new(build_boot.app("orders", env_name: "test")).get("/missing")
+
+    assert_equal [404, "1"], [response.status, response.headers["x-stamp"]]
   end
 
   def test_configuration_refuses_an_invalid_environment_name
