@@ -26,6 +26,21 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   YAML
   SUCCEEDING_RUNNER = ->(_command, chdir:, env:) { true }
   FAILING_RUNNER = ->(_command, chdir:, env:) { false }
+  DEPLOY_HOST = Boto::CLI::Commands::Deploy::DEPLOY_HOST
+  BOOT_ENV = { "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }.freeze
+  STAGING_DATABASE = "staging:\n  url: \"sqlite://db/staging.sqlite3\"\n"
+
+  # Like the server in run_test.rb: records what the run hands to it, never serves.
+  class FakeServer
+    attr_reader :apps_by_port, :host
+
+    def initialize(apps_by_port, host:)
+      @apps_by_port = apps_by_port
+      @host = host
+    end
+
+    def run; end
+  end
 
   def test_prepare_copies_installs_and_reports
     Dir.mktmpdir do |base|
@@ -121,17 +136,117 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
-  def test_deploy_without_subcommand_raises_usage
+  def test_deploy_with_positional_raises_usage
     Dir.mktmpdir do |base|
       root, = paths(base)
       write_solution(root)
 
-      assert_usage_error([], root)
       assert_usage_error(["pedidos"], root)
     end
   end
 
+  def test_deploy_serves_the_only_http_project_in_production
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["library", "dominio"], ["webapi", "pedidos"]])
+      write(root, "apps/pedidos/.env.production", "PORT=4600\n")
+
+      assert_equal 0, serve(root)
+      assert_equal [4600], @server.apps_by_port.keys
+      assert_equal DEPLOY_HOST, @server.host
+    end
+  end
+
+  def test_deploy_respects_boto_env
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"]])
+      write(root, "apps/pedidos/.env.production", "PORT=4600\n")
+      write(root, "apps/pedidos/.env.staging", "PORT=4700\n")
+      write(root, "apps/pedidos/config/database.yml", STAGING_DATABASE)
+
+      serve(root, env: { "BOTO_ENV" => "staging" })
+      assert_equal [4700], @server.apps_by_port.keys
+    end
+  end
+
+  def test_deploy_uses_the_process_port
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"]])
+      write(root, "apps/pedidos/.env.production", "PORT=4600\n")
+
+      serve(root, env: { "PORT" => "4567" })
+      assert_equal [4567], @server.apps_by_port.keys
+    end
+  end
+
+  def test_deploy_with_several_http_projects_raises
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"], ["library", "dominio"], ["webapi", "clientes"]])
+
+      error = assert_raises(Boto::CLI::Error) { serve(root) }
+      assert_equal "this solution has 2 HTTP projects (pedidos, clientes); " \
+                   "build the image with `boto deploy prepare <project>`", error.message
+    end
+  end
+
+  def test_deploy_without_http_project_raises
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["library", "dominio"]])
+
+      error = assert_raises(Boto::CLI::Error) { serve(root) }
+      assert_equal "no service to deploy in this solution: build it with `boto deploy prepare <project>`",
+                   error.message
+    end
+  end
+
+  def test_deploy_passes_shutdown_options_to_run
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"]])
+
+      assert_equal 0, serve(root, ["--shutdown-timeout", "5", "--drain-delay", "1"])
+      error = assert_raises(Boto::CLI::Error) { serve(root, ["--shutdown-timeout", "0"]) }
+      assert_equal %(invalid shutdown timeout "0.0"), error.message
+      error = assert_raises(Boto::CLI::Error) { serve(root, ["--drain-delay=-1"]) }
+      assert_equal %(invalid drain delay "-1.0"), error.message
+    end
+  end
+
+  def test_deploy_rejects_out_and_extra_positionals
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"]])
+
+      assert_serve_usage_error(["pedidos"], root)
+      assert_serve_usage_error(["--out", "elsewhere"], root)
+    end
+  end
+
+  def test_help_documents_the_deploy_options
+    assert_includes Boto::CLI::Commands::Deploy.help, "--shutdown-timeout N"
+    assert_includes Boto::CLI::Commands::Deploy.help, "--drain-delay N"
+    assert_includes Boto::CLI::Commands::Deploy.help, "--out DIR"
+  end
+
   private
+
+  # Builds a real solution with the generators, so the Run that deploy delegates to can boot it.
+  def create_solution(base, projects)
+    quiet = { out: StringIO.new, err: StringIO.new }
+    Boto::CLI::Commands::New.new(["loja"], cwd: base, **quiet).call
+    dir = File.join(base, "loja")
+    projects.each { |template, name| Boto::CLI::Commands::Add.new([template, name], cwd: dir, **quiet).call }
+    dir
+  end
+
+  # The generated webapi reads its tokens and its production database from the env when it boots.
+  def serve(root, argv = [], env: {})
+    factory = ->(apps_by_port, host:) { @server = FakeServer.new(apps_by_port, host: host) }
+    Boto::CLI::Commands::Deploy.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
+                                          server_factory: factory, env: BOOT_ENV.merge(env)).call
+  end
+
+  def assert_serve_usage_error(argv, root)
+    error = assert_raises(Boto::CLI::Error) { serve(root, argv) }
+    assert_equal Boto::CLI::Commands::Deploy::USAGE, error.message
+  end
 
   def paths(base)
     [File.join(base, "loja"), File.join(base, "deploy")]

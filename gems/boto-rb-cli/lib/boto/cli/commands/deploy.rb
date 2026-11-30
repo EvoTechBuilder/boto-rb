@@ -1,118 +1,87 @@
 # frozen_string_literal: true
 
-require "bundler"
-
 module Boto
   module CLI
     module Commands
       class Deploy < Command
         SUMMARY = "Prepare and run a service for production"
-        USAGE = "Usage: boto deploy prepare <project> --out DIR"
+        USAGE = "Usage: boto deploy [--shutdown-timeout N] [--drain-delay N]\n" \
+                "       boto deploy prepare <project> --out DIR"
         POSITION = 14
         PREPARE = "prepare"
+        DEPLOY_HOST = "0.0.0.0"
+        PRODUCTION_ENV = "production"
+        SERVICE_OPTION_KEYS = %i[shutdown_timeout drain_delay].freeze
         OPTIONS = [
           Option.new(key: :out, flags: %w[--out], argument: "DIR",
-                     description: "Directory of the reduced solution, outside the solution")
+                     description: "Directory of the reduced solution, outside the solution (prepare)"),
+          *Run::OPTIONS.select { |option| SERVICE_OPTION_KEYS.include?(option.key) }
         ].freeze
-        BUNDLE_INSTALL = %w[bundle install].freeze
-        GEMFILE = "Gemfile"
-        BUNDLE_GEMFILE_ENV = "BUNDLE_GEMFILE"
-        ALWAYS_WITHOUT = %w[development test].freeze
-        OUTSIDE_MESSAGE = "--out must be outside the solution"
-        NOT_EMPTY_MESSAGE = "--out DIR is not empty"
-        INSTALL_FAILED_MESSAGE = "bundle install failed in"
-        LABEL_WIDTH = 8
-        # The command runs under `bundle exec`, whose BUNDLE_GEMFILE points at the solution: clear it for the copy.
-        DEFAULT_PROCESS_RUNNER = lambda do |command, chdir:, env:|
-          Bundler.with_unbundled_env { system(env, *command, chdir: chdir) }
-        end
+        NO_SERVICE_MESSAGE = "no service to deploy in this solution: build it with `boto deploy prepare <project>`"
+        SERVICES_MESSAGE = "this solution has %<count>d HTTP projects (%<names>s); " \
+                           "build the image with `boto deploy prepare <project>`"
 
-        def initialize(argv, out:, err:, cwd:, process_runner: DEFAULT_PROCESS_RUNNER)
+        def initialize(argv, out:, err:, cwd:, process_runner: DeployPreparation::DEFAULT_PROCESS_RUNNER,
+                       server_factory: Run::DEFAULT_SERVER_FACTORY, env: ENV)
           super(argv, out: out, err: err, cwd: cwd)
           @process_runner = process_runner
+          @server_factory = server_factory
+          @env = env
         end
 
         def call
           subcommand, *rest = argv
-          raise Error, USAGE unless subcommand == PREPARE
+          return prepare(rest) if subcommand == PREPARE
 
-          prepare(rest)
+          serve(argv)
         end
 
         private
 
-        def prepare(args)
-          project_name, out_option = parse_prepare(args)
-          plan = solution
-          project = deployable_project(plan, project_name)
-          out_dir = File.expand_path(out_option, root)
-          check_out(out_dir)
-          result = DeployBundle.new(root: root, solution: plan, project_name: project.name, out: out_dir).copy
-          BundleConfig.new(without: without_groups(plan, result[:skipped])).write(out_dir)
-          return fail_install(out_dir) unless install(out_dir)
+        attr_reader :process_runner, :server_factory, :env
 
-          report(project.name, out_dir, result)
-          SUCCESS
+        def prepare(args)
+          DeployPreparation.new(args, out: out, err: err, cwd: cwd, process_runner: process_runner,
+                                      load_solution: -> { solution }).call
         end
 
-        def parse_prepare(args)
+        def serve(args)
+          options = parse_serve(args)
+          project = service_project(solution)
+          Run.new(run_argv(project.name, options), out: out, err: err, cwd: cwd,
+                                                    server_factory: server_factory, env: deploy_env).call
+        end
+
+        def parse_serve(args)
           values = {}
           positional = option_parser(values).parse(args)
-          raise Error, USAGE unless positional.size == 1 && values[:out]
+          raise Error, USAGE unless positional.empty? && !values.key?(:out)
 
-          [positional.first, values[:out]]
+          values
         rescue OptionParser::ParseError => error
           raise Error, error.message
         end
 
-        def deployable_project(plan, name)
-          project = named_project(plan, name)
-          return project if Boto::Templates.http?(project.template)
+        def service_project(plan)
+          services = plan.projects.select { |project| Boto::Templates.http?(project.template) }
+          return services.first if services.one?
+          raise Error, NO_SERVICE_MESSAGE if services.empty?
 
-          raise Error, %(project "#{name}" (#{project.template}) cannot be deployed: ) +
-                       "only HTTP projects run as a service"
+          raise Error, format(SERVICES_MESSAGE, count: services.size, names: services.map(&:name).join(", "))
         end
 
-        def named_project(plan, name)
-          plan.project(name)
-        rescue KeyError
-          raise Error, %(unknown project "#{name}")
+        # The same arguments `boto run` gets, with the production choices fixed: no reload, listen on all interfaces.
+        def run_argv(name, options)
+          [name, "--host", DEPLOY_HOST, "--no-reload",
+           "--shutdown-timeout", options.fetch(:shutdown_timeout, Run::DEFAULT_SHUTDOWN_TIMEOUT).to_s,
+           "--drain-delay", options.fetch(:drain_delay, Run::DEFAULT_DRAIN_DELAY).to_s]
         end
 
-        def check_out(dir)
-          raise Error, OUTSIDE_MESSAGE if inside_solution?(dir)
-          raise Error, NOT_EMPTY_MESSAGE if File.exist?(dir) && !empty_directory?(dir)
+        def deploy_env
+          return env if env.key?(Run::ENV_VARIABLE)
+
+          env.to_h.merge(Run::ENV_VARIABLE => PRODUCTION_ENV)
         end
-
-        def inside_solution?(dir) = dir == root || dir.start_with?(root + File::SEPARATOR)
-
-        def empty_directory?(dir) = File.directory?(dir) && Dir.empty?(dir)
-
-        def without_groups(plan, skipped)
-          [*ALWAYS_WITHOUT, *skipped.map { plan.project(_1).bundle_group.to_s }]
-        end
-
-        def install(out_dir)
-          env = { BUNDLE_GEMFILE_ENV => File.join(out_dir, GEMFILE) }
-          @process_runner.call(BUNDLE_INSTALL, chdir: out_dir, env: env)
-        end
-
-        def fail_install(out_dir)
-          err.puts "#{INSTALL_FAILED_MESSAGE} #{out_dir}"
-          FAILURE
-        end
-
-        def report(project_name, out_dir, result)
-          projects = [project_name, *(result[:projects] - [project_name])]
-          out.puts "Preparing #{project_name} in #{out_dir}"
-          out.puts row("projects", projects)
-          out.puts row("skipped", result[:skipped]) if result[:skipped].any?
-          out.puts "Ready: run `boto deploy` in #{out_dir}"
-        end
-
-        def row(label, names) = "  #{label.ljust(LABEL_WIDTH)}  #{names.join(", ")}"
-
-        def root = File.expand_path(cwd)
       end
     end
   end
