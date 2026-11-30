@@ -1,6 +1,6 @@
 # 0029 — Gemfile por projeto, `boto bundle` e `boto deploy`
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 

@@ -1,6 +1,6 @@
 # 0030 — Pasta `bin/` na solution e em cada projeto
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 

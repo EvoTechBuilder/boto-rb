@@ -1,6 +1,6 @@
 # Plano: Gemfile por projeto, deploy e pasta bin/
 
-Status: em andamento
+Status: concluído (2026-11-30)
 
 Propostas aprovadas: [0029](../proposals/0029-project-gemfiles-and-deploy.md)
 (Gemfile por projeto, `boto bundle`, `boto deploy`) e
