@@ -32,7 +32,9 @@ description: Use ao criar ou alterar um plugin do Boto (auth, cors, rate_limit, 
 6. Com `scope :endpoint`, o `skip :<nome>` no `Boto::Endpoint` já funciona e
    vale só para aquele endpoint. Um plugin global não aceita `skip`.
 7. Se o plugin fizer parte do default de algum template, ligue-o no
-   `config/app.rb` desse template.
+   `config/app.rb` desse template e declare a gem dele no Gemfile do projeto
+   (`gems/boto-rb-cli/lib/boto/cli/support/project_gems.rb`); sem isso o
+   `boto check` acusa o plugin, e ele falharia na imagem do serviço.
 8. Testes com `Rack::MockRequest`:
    - plugin ligado;
    - endpoint com `skip`;

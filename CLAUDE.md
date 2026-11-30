@@ -25,14 +25,20 @@ argumento.
   project "notificacoes", template: :worker,       refs: %w[dominio]
   project "painel",       template: :spa,          refs: %w[pedidos]
   ```
-- **Cada projeto Ruby é uma gem.** Referências viram dependências gerenciadas
-  pelo Boto; ninguém edita Gemfile na mão.
+- **Cada projeto tem um `Gemfile`** com as gems externas dele (gems do Boto
+  sem versão: vale a da solution). Referências entre projetos ficam no
+  Botofile, nunca no Gemfile. O `boto bundle` junta os Gemfiles no
+  `Gemfile.projects` (gerado, um grupo `boto_project_<nome>` por projeto), que
+  o `Gemfile` da raiz carrega: um `Gemfile.lock` e uma versão de cada gem para
+  a solution inteira (proposta 0029).
 - **Isolamento**: um projeto só enxerga o código dos projetos que referencia
   (carregamento isolado por projeto via Zeitwerk). Acesso sem referência é erro.
 - **Modo dev**: a solution inteira roda num único processo (monólito modular).
   **Produção**: cada serviço roda separado, sem mudar código.
-- **Build**: cada serviço gera uma imagem Docker só com seu código e as libs que
-  referencia. Grafo de dependências permite build/teste/deploy incrementais.
+- **Build**: cada serviço gera uma imagem Docker só com seu código, as libs que
+  referencia e as gems deles. O Dockerfile do projeto (gerado pelo `boto add`,
+  build a partir da raiz) roda `boto deploy prepare` e `boto deploy`. Grafo de
+  dependências permite build/teste/deploy incrementais.
 - **Testes dentro de cada projeto** (convenção Ruby), não em projetos de teste
   separados. `boto test` roda todos.
 
@@ -47,9 +53,10 @@ Escolhidos no `boto add <template>`:
   servidos pelo Boto ou por CDN. Quando referencia uma API, o Boto gera um
   **cliente TypeScript tipado a partir do OpenAPI** dessa API: mudança de
   contrato quebra o build do frontend.
-- **webapi**: API REST com rotas, schemas, OpenAPI gerado e erros JSON.
-- **microservice**: webapi pronto para produção distribuída: OpenTelemetry,
-  health checks, graceful shutdown, config via env e Dockerfile.
+- **webapi**: API REST com rotas, schemas, OpenAPI gerado e erros JSON, com
+  Dockerfile para deploy.
+- **microservice** (planejado): serviço chamado por outros serviços, com gRPC
+  no lugar de REST/JSON. Ainda sem arquivos (`boto add microservice` recusa).
 - **worker**: consumidor de filas sem HTTP (só health check), com retry e
   dead letter.
 - **library**: código compartilhado entre projetos.
@@ -59,8 +66,13 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 
 ## CLI
 
-- `boto new <solution> [-t <template>]` (sem template: solution vazia)
-- `boto add <template> <nome> [--refs a,b] [--framework react|vue]`
+- `boto new <solution>` (solution vazia, com `bin/`, Gemfiles e
+  `.dockerignore`)
+- `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`,
+  `bin/` e, no webapi, `Dockerfile` do projeto)
+- `boto bundle [args do bundler]`: regenera o `Gemfile.projects` (junta os
+  Gemfiles dos projetos, recusa conflitos com arquivo e linha) e roda
+  `bundle` (padrão `install`)
 - `boto ref <projeto> <referencia>`
 - `boto generate <schema|model|endpoint|operation|repository|migration> <projeto> <nome> [campos]`
   (model: gera model, repository e migration; campos com `string{n}`,
@@ -74,9 +86,17 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `.env` do próprio projeto fixa a porta (`0` = livre); com um projeto
   `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço
   segue na própria porta. `PORT` sempre existe no `app.env` do projeto servido
-- `boto test [--all | --affected]`
+- `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
-- `boto check [projeto]` (isolamento: só usa projetos referenciados)
+- `boto check [projeto]` (isolamento: só usa projetos referenciados;
+  `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
+  declaram)
+- `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
+- `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
+  refs, Botofile só com ele, gems só desses grupos) e `boto deploy` (sobe o
+  único projeto HTTP em produção: `0.0.0.0`, `PORT` do ambiente, sem reload)
+- `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
+  `generate`, `console` e `deploy prepare`; o explícito vence (proposta 0030)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
   `config/database.yml`, o `:database` liga sozinho; `database` e `ids` no
   Botofile, SQLite por padrão)
@@ -91,9 +111,12 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 ```
 loja/
 ├── Botofile
-├── Botofile.lock        # grafo resolvido + versões
+├── Gemfile              # do usuário: framework, ferramentas, grupo test; carrega o Gemfile.projects
+├── Gemfile.projects     # gerado pelo `boto bundle`; nunca editado
+├── Gemfile.lock         # um só para a solution
 ├── .ruby-version
-├── config/credentials/  # credentials compartilhadas
+├── .dockerignore
+├── bin/                 # boto, setup, console, dev
 ├── apps/                # projetos webapi, microservice, web e spa
 ├── libs/                # projetos library
 └── workers/             # projetos worker
@@ -104,15 +127,16 @@ nasce no primeiro `boto add` de um projeto daquele tipo. Não existe
 `services/`; um projeto HTTP ainda em `services/` é recusado com o `git mv`
 que o move para `apps/`.
 
-### Projeto (template microservice)
+### Projeto (template webapi)
 ```
 apps/pedidos/
-├── pedidos.gemspec      # gerenciado pelo Boto
+├── Gemfile              # gems externas do projeto; depois de mudar, `boto bundle`
+├── Dockerfile           # build a partir da raiz; do usuário depois de gerado
+├── bin/                 # boto e console, já com BOTO_PROJECT=pedidos
 ├── config/
 │   ├── app.rb           # plugins (todos os ambientes)
 │   ├── environments/    # development.rb, test.rb, production.rb: mesclam com o app.rb
-│   ├── database.yml     # banco por ambiente (ERB com o env do projeto); liga o :database
-│   └── credentials.yml.enc
+│   └── database.yml     # banco por ambiente (ERB com o env do projeto); liga o :database
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
 ├── endpoints/           # um endpoint por classe
 ├── middlewares/         # Boto::Middleware do projeto
@@ -121,12 +145,10 @@ apps/pedidos/
 ├── models/              # Boto::Model (tipados, estritos, belongs_to/has_many)
 ├── repositories/        # Boto::Repository (gem boto-rb-data)
 ├── db/migrations/       # Boto::Migration.define (validadas antes de rodar)
-├── test/                # espelha as pastas acima
-└── Dockerfile
+└── test/                # espelha as pastas acima
 ```
 
 ### Variações por template
-- **webapi**: igual ao microservice, sem Dockerfile.
 - **worker**: `jobs/` no lugar de `endpoints/`.
 - **library**: só `schemas/`, `operations/` e `models/`.
 - **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
@@ -264,8 +286,9 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     endpoint, com tipo.
   - Cookies assinados e criptografados: AES-256-GCM via OpenSSL, chave nas
     credentials.
-  - Credentials criptografadas: `boto credentials edit`, por projeto ou
-    compartilhadas na solution.
+  - Credentials criptografadas (planejado): `boto credentials edit`, por
+    projeto ou compartilhadas na solution. Hoje os segredos vêm do ambiente e
+    dos `.env*`.
   - Headers de segurança (CSP, HSTS, X-Frame-Options) -> `:secure_headers`.
   - Host authorization (DNS rebinding) -> `:hosts`.
   - `rate_limit` -> `:rate_limit` (memória ou Redis).
@@ -328,12 +351,14 @@ planos em `docs/plans/`.
   upload com `Boto::FormFile`, isolamento (`boto check`), dev reload, config
   por ambiente e `.env`, `boto generate`, `Boto::Operation`, camada de dados
   (`boto-rb-data`), store Redis, `:openapi`, `:swagger_ui`, `:scalar` e
-  `boto-rb-gateway`.
+  `boto-rb-gateway`, `Boto::Middleware` e fronteiras de erro por camada.
 - **Fase 2 (em andamento)**: feitos health checks, graceful shutdown, sistema
-  de templates como gems e `boto plugin new`. Faltam async por padrão,
+  de templates como gems, `boto plugin new`, Gemfile por projeto
+  (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
+  `bin/`, `BOTO_PROJECT` e `boto console`. Faltam async por padrão,
   OpenTelemetry (`boto-rb-telemetry`), e o conteúdo dos templates
-  `microservice` (Dockerfile) e `worker` (filas, retry e
-  dead letter), que hoje só declaram a pasta.
+  `microservice` (gRPC) e `worker` (filas, retry e dead letter), que hoje só
+  declaram a pasta.
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
