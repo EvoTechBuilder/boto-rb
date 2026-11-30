@@ -230,7 +230,9 @@ Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
   `configure` privado, validadas no boot. `app.middleware [A, B]` (só Array,
   roda na ordem do array, depois dos plugins globais e antes do roteamento) ou
   `middleware A, **opções` no endpoint (depois de auth/rate_limit). As cadeias
-  são montadas no boot; sem middleware, o caminho do request não muda.
+  são montadas no boot; sem middleware, o caminho do request não muda. Erros
+  do endpoint viram resposta na base da cadeia dele, então `call_next` sempre
+  devolve a tripla (inclusive 404, 422 e 500).
 - Endpoints são testados chamando `call` direto, sem subir servidor.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `app.use :openapi` (core) serve o documento em qualquer

@@ -748,6 +748,9 @@ end
   `:rate_limit`, e enxergam `env["boto.path_params"]` e `env["boto.principal"]`.
 - Opções vão para o `configure` privado, validado no boot. `request(env)`
   devolve um `Rack::Request` sobre o `env`.
+- `call_next(env)` sempre devolve a tripla, também quando o endpoint falha:
+  um `not_found`, um `422` do schema ou um erro inesperado (`500`) chegam ao
+  middleware já como resposta, no projeto e no endpoint.
 - Sem `call_next`, o request para ali: devolva uma tripla própria ou levante
   um `Boto::Error`, que vira resposta JSON como em qualquer endpoint.
 - A mesma instância atende todos os requests: não guarde estado do request

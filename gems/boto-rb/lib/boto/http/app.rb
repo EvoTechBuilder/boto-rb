@@ -321,8 +321,15 @@ module Boto
       Boto::Plugin::Stack.build(plugins, inner)
     end
 
+    # Errors become a response here, so the endpoint plugins and middlewares always get a Rack triple back.
     def endpoint_handler(entry)
-      ->(env) { run(entry, env[PATH_PARAMS_KEY], env) }
+      lambda do |env|
+        run(entry, env[PATH_PARAMS_KEY], env)
+      rescue Boto::Error => e
+        e.to_response
+      rescue StandardError, NotImplementedError => e
+        internal_error_response(e)
+      end
     end
 
     def needs_query?(endpoint)

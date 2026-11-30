@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `app.middleware [A, B]` in `config/app.rb` runs project middlewares in array order, after the global plugins and before routing; `middleware A, **options` in an endpoint runs it for that endpoint only, after `:auth` and `:rate_limit`.
 - Projects load a `middlewares/` folder under their namespace (`apps/pedidos/middlewares/request_id.rb` -> `Pedidos::RequestId`).
 
+### Changed
+
+- Errors raised by an endpoint (a `Boto::Error` such as `not_found` or a `422` from the schema, or an unexpected error answered with `500`) now become a response right around the endpoint, so its middlewares and endpoint plugins always get `[status, headers, body]` back from the next step instead of an exception. The response body and status are unchanged.
+
 ## [0.23.1] - 2026-11-29
 
 ### Fixed

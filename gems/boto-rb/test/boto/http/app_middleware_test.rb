@@ -111,6 +111,20 @@ module AppMiddlewareFakes
       middleware Peek
       def call(id:) = { id: }
     end
+
+    # 0 raises not_found, 1 raises an unexpected error, anything else answers 200.
+    class Stamped < Boto::Endpoint
+      get "/stamped/:id"
+      param :id, Integer
+      middleware Stamp
+
+      def call(id:)
+        not_found if id.zero?
+        raise "boom" if id == 1
+
+        { id: }
+      end
+    end
   end
 end
 
@@ -183,6 +197,29 @@ module Boto
     def test_endpoint_middleware_sees_path_params
       res = get(app, "/peeked/7")
       assert_equal "7", res.headers["x-id"]
+    end
+
+    def test_endpoint_middleware_receives_the_response_of_a_boto_error
+      res = get(app, "/stamped/0")
+      assert_equal [404, "404", "1"], [res.status, res.headers["x-inner-status"], res.headers["x-stamp"]]
+      assert_equal "application/problem+json", res.headers["content-type"]
+    end
+
+    def test_endpoint_middleware_receives_the_response_of_an_invalid_param
+      res = get(app, "/stamped/abc")
+      assert_operator res.status, :>=, 400
+      assert_equal res.status.to_s, res.headers["x-inner-status"]
+    end
+
+    def test_endpoint_middleware_receives_the_500_of_an_unexpected_error
+      res = get(app, "/stamped/1")
+      assert_equal [500, "500"], [res.status, res.headers["x-inner-status"]]
+      assert_includes @error_output.string, "RuntimeError: boom"
+    end
+
+    def test_endpoint_plugin_receives_the_response_of_an_endpoint_error
+      res = get(app(plugins: [AppMiddlewareFakes::Logged]), "/stamped/0")
+      assert_equal [404, "1"], [res.status, res.headers["x-stamp"]]
     end
 
     def test_boto_error_in_project_middleware_renders_its_own_response
