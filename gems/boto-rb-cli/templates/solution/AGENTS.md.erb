@@ -80,6 +80,11 @@ without code changes.
 
 - Verbs are `get`, `post`, `put`, `patch`, `delete` and `query` (HTTP QUERY: safe like GET, with the search in the `body`). `HEAD` answers from `get` automatically
 - **Keep endpoints thin**: parsing in schemas, business rules in operations, persistence in repositories
+- Code is async by default: plain sequential Ruby does not block other requests while it waits on IO. **Never** add threads, `Async` blocks or a thread pool to an endpoint. To run IO side by side, use `concurrently` (results in block order, first error raised):
+
+      user, orders = concurrently(-> { Catalogo::UserRepository.find!(id) }, -> { Catalogo::OrderRepository.where(user_id: id) })
+
+- **Never** block the reactor: no long CPU loops inside a request and no blocking drivers (`mysql2`; use `trilogy`). `concurrently` cannot run inside a repository `transaction`
 
 ### API versions
 

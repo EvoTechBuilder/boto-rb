@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `concurrently(*callables, timeout: nil)` in endpoints, operations and middlewares, and `Boto.concurrently`: the `Promise.all` of Boto. Under a fiber scheduler (Falcon) the blocks run side by side on fibers; results come back in block order, and the first error by that order is raised after every block finished. Without a scheduler (tests, console) they run in sequence. `timeout:` raises `Boto::Concurrency::Timeout`; inside `Repository.transaction` it raises `Boto::Concurrency::TransactionError`.
+- `--processes N|auto` in `boto run` (outside development) and `boto deploy`, and `BOTO_PROCESSES`: the main process boots once, binds the ports and forks the workers, which open their own connections and share the ports. A worker that exits is replaced; `TERM` or `INT` drains every worker.
+- `boto run` warns in development when the reactor is blocked for more than 100 ms.
+- `boto check` warns about known blocking drivers in `Gemfile.lock` (`mysql2`: use `trilogy`).
+
+### Changed
+
+- `boto deploy` serves with one process per CPU by default (`BOTO_PROCESSES=auto`). State kept in memory is now per worker: the `:memory` store of `:rate_limit` counts separately in each one. Use the Redis store, or `BOTO_PROCESSES=1` to keep a single process.
+- The `:health` readiness checks run on fibers under a fiber scheduler, instead of one thread per check.
+
 ## [0.24.0] - 2026-11-30
 
 ### Added

@@ -55,6 +55,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Schemas](#schemas)
   - [Upload de arquivos](#upload-de-arquivos)
   - [Operations](#operations)
+  - [Async e concorrência](#async-e-concorrência)
   - [Banco de dados](#banco-de-dados)
   - [Erros](#erros)
 - **Plugins**
@@ -457,6 +458,51 @@ result.value!            # o valor, ou levanta Boto::Operation::FailedError
   | `:unauthorized` | 401 |
   | `:forbidden` | 403 |
   | `:invalid` e qualquer outro | 422 |
+
+## Async e concorrência
+
+O Boto é async sem configuração: o Falcon atende cada request numa fiber, e
+todo IO de código Ruby comum (banco com `pg`, Redis, `Net::HTTP`, `sleep`)
+cede a vez para os outros requests enquanto espera. Não existe `async` nem
+`await`: você escreve código sequencial e ele já é não bloqueante.
+
+Para fazer vários IOs ao mesmo tempo dentro de um request, use o
+`concurrently`, o equivalente ao `Promise.all`:
+
+```ruby
+class Pedidos::Users::Show < Boto::Endpoint
+  get "/users/:id"
+  param :id, Integer
+  returns UserProfileSchema
+
+  def call(id:)
+    user, orders = concurrently(
+      -> { Pedidos::UserRepository.find!(id) },
+      -> { Pedidos::OrderRepository.where(user_id: id, limit: 10) }
+    )
+    { user:, orders: }
+  end
+end
+```
+
+- **Onde:** em endpoints, operations e middlewares, e como
+  `Boto.concurrently` em qualquer lugar.
+- **Resultado:** os valores voltam na ordem dos blocos. Se algum levantar, o
+  `concurrently` espera os outros terminarem e levanta o primeiro erro pela
+  ordem dos blocos.
+- **`timeout:`** em segundos: estourado, levanta
+  `Boto::Concurrency::Timeout`.
+- **Nos testes:** sem o servidor (chamando `call` direto), os blocos rodam em
+  sequência, com o mesmo resultado.
+- **Dentro de `transaction`:** levanta `Boto::Concurrency::TransactionError`.
+  Os blocos usariam outras conexões do pool e gravariam fora da transação.
+
+Código que segura a CPU ou um driver bloqueante trava todos os requests do
+processo. Em development, o `boto run` avisa quando o reactor fica bloqueado
+por mais de 100 ms, e o `boto check` avisa sobre drivers bloqueantes
+conhecidos (`mysql2`: use o `trilogy`).
+
+<p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
 ## Banco de dados
 
@@ -938,7 +984,10 @@ dois comandos fazem o trabalho:
   só com eles e instala as gems desses projetos, em modo deployment.
 - **`boto deploy`**, o comando da imagem: sobe o único serviço da solution
   reduzida com `BOTO_ENV=production`, em `0.0.0.0`, na `PORT` do ambiente,
-  sem reload e com graceful shutdown.
+  sem reload e com graceful shutdown. Usa um processo por núcleo: o
+  principal carrega o código, abre a porta e faz fork dos workers, que abrem
+  as próprias conexões e atendem na mesma porta. Um worker que morre é
+  substituído.
 
 O mesmo vale fora do Docker, por exemplo para conferir o que vai para a
 imagem:
@@ -953,6 +1002,11 @@ cd ../build/pedidos && bundle exec boto deploy
 - Em produção as variáveis vêm do ambiente: nenhum `.env` vai para a imagem.
 - Migrations não rodam no `boto deploy`: rode `boto db migrate` como etapa do
   seu pipeline.
+- **Processos:** `--processes N` ou `BOTO_PROCESSES=N` fixa o número
+  (`auto`, o padrão, usa a contagem de CPUs). Num container com limite de CPU
+  o `auto` pode contar mais núcleos do que a cota: fixe `BOTO_PROCESSES` no
+  Kubernetes. Estado em memória fica por worker; o store `:memory` do
+  `:rate_limit`, por exemplo, conta separado em cada um (use o store Redis).
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
@@ -1034,13 +1088,13 @@ assert_equal 200, response.status
 | `boto generate <tipo> <projeto> <nome>` | Gera schema, model, endpoint ou operation com o teste (`boto g`, `--skip-tests`, `--force`). |
 | `boto graph` | Mostra o grafo de dependências. |
 | `boto bundle [args]` | Junta os Gemfiles dos projetos no `Gemfile.projects` e roda `bundle` (padrão `install`). |
-| `boto check [projeto]` | Confere o isolamento entre projetos, o `Gemfile.projects` e as gems dos plugins. |
-| `boto run [projeto]` | Sobe os serviços num processo, com reload em development (`--port`, `--host`, `--no-reload`, `--shutdown-timeout`, `--drain-delay`). Com um gateway, tudo responde na porta dele. |
+| `boto check [projeto]` | Confere o isolamento entre projetos, o `Gemfile.projects` e as gems dos plugins, e avisa sobre drivers bloqueantes. |
+| `boto run [projeto]` | Sobe os serviços num processo, com reload em development (`--port`, `--host`, `--no-reload`, `--shutdown-timeout`, `--drain-delay`, `--processes` fora de development). Com um gateway, tudo responde na porta dele. |
 | `boto test [projeto]` | Roda os testes (`--affected`, `--base REF`). |
 | `boto db <migrate\|rollback\|status> [projeto]` | Migrations por projeto (`--steps N` no rollback). Precisa da `boto-rb-data`. |
 | `boto openapi <projeto>` | Imprime ou grava (`-o`) o documento OpenAPI (`--api-version`). |
 | `boto deploy prepare <projeto> --out DIR` | Monta a solution reduzida de um serviço, com só suas refs e gems. |
-| `boto deploy` | Sobe o serviço da solution reduzida em produção (`--shutdown-timeout`, `--drain-delay`). |
+| `boto deploy` | Sobe o serviço da solution reduzida em produção, um processo por núcleo (`--processes`, `--shutdown-timeout`, `--drain-delay`). |
 | `boto console [projeto]` | Abre um IRB com a solution, ou com um projeto e suas refs, carregados. |
 
 `boto help <comando>` mostra as opções, e `boto -v`, a versão.
