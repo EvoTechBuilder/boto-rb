@@ -22,6 +22,9 @@ module Boto
     PLUGIN_NAME = /\A[a-z][a-z0-9_]*\z/
     PRINCIPAL_KEY = "boto.principal"
     NO_SKIPS = [].freeze
+    NO_MIDDLEWARES = [].freeze
+    MIDDLEWARE_MESSAGE = "middleware %<klass>s is not a Boto::Middleware subclass"
+    MIDDLEWARE_DUPLICATE_MESSAGE = "middleware %<klass>s already declared"
 
     class << self
       def get(path)
@@ -129,6 +132,17 @@ module Boto
         @skipped_plugins || NO_SKIPS
       end
 
+      def middleware(klass, **options)
+        ensure_middleware_class!(klass)
+        ensure_middleware_not_declared!(klass)
+
+        @middlewares = (middlewares + [[klass, options.freeze]]).freeze
+      end
+
+      def middlewares
+        @middlewares || NO_MIDDLEWARES
+      end
+
       def authenticate(strategy, **options)
         raise ArgumentError, "authenticate already declared" if @authentication
 
@@ -174,6 +188,18 @@ module Boto
         raise ArgumentError, "invalid plugin name #{name.inspect}" unless valid
 
         name.to_sym
+      end
+
+      def ensure_middleware_class!(klass)
+        return if klass.is_a?(Class) && klass < Boto::Middleware
+
+        raise ArgumentError, format(MIDDLEWARE_MESSAGE, klass: klass.inspect)
+      end
+
+      def ensure_middleware_not_declared!(klass)
+        return unless middlewares.any? { |declared, _options| declared == klass }
+
+        raise ArgumentError, format(MIDDLEWARE_DUPLICATE_MESSAGE, klass: klass.inspect)
       end
 
       def ensure_no_auth_skip_conflict!
