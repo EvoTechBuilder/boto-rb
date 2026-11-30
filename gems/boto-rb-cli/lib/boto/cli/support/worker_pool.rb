@@ -115,6 +115,9 @@ module Boto
       rescue StandardError => error
         @err.puts "[boto] worker #{@process.pid} failed: #{error.message}"
         FAILURE
+      ensure
+        # exit! skips the flush at exit, so buffered output (the drain message) would be lost.
+        [$stdout, $stderr, @err].each { |io| io.flush if io.respond_to?(:flush) }
       end
 
       # Signal handlers run in the trap context: they only write a byte. A forked worker inherits them, and
