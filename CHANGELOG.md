@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-11-30
+
 ### Added
 
 - `Boto::Middleware`: project middlewares outside the plugin format. A subclass implements `call(env)` and continues with `call_next(env)`; `request(env)` wraps the env in a `Rack::Request`, and options are validated at boot in a private `configure`.
