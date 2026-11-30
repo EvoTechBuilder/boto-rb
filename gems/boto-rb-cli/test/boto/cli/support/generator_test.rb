@@ -19,10 +19,25 @@ class Boto::CLI::GeneratorTest < Minitest::Test
 
       assert_includes files, ".gitignore"
       assert_includes files, ".ruby-version"
-      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile], files.sort
+      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile bin/boto bin/console bin/dev bin/setup],
+                   files.sort
       assert_equal "4.0.0", File.read(File.join(target, ".ruby-version")).strip
       assert_includes File.read(File.join(target, "Botofile")), %(solution "shop")
       assert_equal files.sort, files
+    end
+  end
+
+  def test_files_in_bin_are_executable_and_the_others_are_not
+    Dir.mktmpdir do |source|
+      FileUtils.mkdir_p(File.join(source, "bin"))
+      File.write(File.join(source, "bin", "boto"), "#!/usr/bin/env ruby\n")
+      File.write(File.join(source, "Gemfile"), "source 'x'\n")
+      Dir.mktmpdir do |target|
+        Boto::CLI::Generator.new(source).generate(target, {})
+
+        assert_equal 0o755, File.stat(File.join(target, "bin", "boto")).mode & 0o777
+        refute File.executable?(File.join(target, "Gemfile"))
+      end
     end
   end
 

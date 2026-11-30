@@ -29,7 +29,7 @@ module Boto
         return [] if @legacy
 
         gems = ProjectGems.new(http: @http, driver: @driver).lines
-        Generator.new(Generator.official_dir(PROJECT_TEMPLATE)).generate(project_dir, gems: gems)
+        Generator.new(Generator.official_dir(PROJECT_TEMPLATE)).generate(project_dir, gems: gems, name: @project.name)
       end
 
       # Regenerates Gemfile.projects from the projects of the new Botofile; returns the lines to print.

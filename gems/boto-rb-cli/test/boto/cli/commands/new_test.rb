@@ -23,8 +23,21 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       new_command(["shop"], cwd: cwd).call
 
-      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile Gemfile.projects],
+      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile Gemfile.projects bin],
                    Dir.children(File.join(cwd, "shop")).sort
+    end
+  end
+
+  def test_generates_executable_bin_scripts
+    Dir.mktmpdir do |cwd|
+      out = StringIO.new
+      new_command(["shop"], out: out, cwd: cwd).call
+
+      %w[boto dev console setup].each do |script|
+        path = File.join(cwd, "shop", "bin", script)
+        assert File.executable?(path), "#{script} should be executable"
+        assert_includes out.string, "create shop/bin/#{script}\n"
+      end
     end
   end
 

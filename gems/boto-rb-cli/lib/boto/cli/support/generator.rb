@@ -10,6 +10,8 @@ module Boto
       TEMPLATES_ROOT = File.expand_path("../../../../templates", __dir__)
       ERB_EXTENSION = ".erb"
       ERB_TRIM_MODE = "-"
+      EXECUTABLE_MODE = 0o755
+      EXECUTABLE_DIR = "bin/"
 
       def self.official_dir(name) = File.join(TEMPLATES_ROOT, name.to_s)
 
@@ -53,6 +55,7 @@ module Boto
         else
           FileUtils.cp(source, target)
         end
+        File.chmod(EXECUTABLE_MODE, target) if output.start_with?(EXECUTABLE_DIR)
         output
       end
 

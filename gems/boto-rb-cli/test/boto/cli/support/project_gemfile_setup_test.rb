@@ -20,8 +20,25 @@ class Boto::CLI::ProjectGemfileSetupTest < Minitest::Test
   def test_new_solution_writes_the_project_gemfile_with_its_gems
     new_solution
 
-    assert_equal ["Gemfile"], setup_for(http: true).write_project_gemfile
+    assert_equal ["Gemfile", "bin/boto", "bin/console"], setup_for(http: true).write_project_gemfile
     assert_equal ['gem "boto-rb-security"', 'gem "boto-rb-data"', 'gem "sqlite3", "~> 2.0"'], gem_lines("apps/api/Gemfile")
+  end
+
+  def test_new_solution_writes_project_bin_scripts_named_after_the_project
+    new_solution
+    setup_for(http: true).write_project_gemfile
+    boto = File.join(@solution, "apps/api/bin/boto")
+
+    assert_includes File.read(boto), %(ENV["BOTO_PROJECT"] = "api")
+    assert File.executable?(boto)
+    assert File.executable?(File.join(@solution, "apps/api/bin/console"))
+  end
+
+  def test_legacy_solution_writes_no_project_bin_scripts
+    legacy_solution
+    setup_for(http: true).write_project_gemfile
+
+    refute File.exist?(File.join(@solution, "apps/api/bin"))
   end
 
   def test_new_solution_regenerates_gemfile_projects_and_says_to_bundle
