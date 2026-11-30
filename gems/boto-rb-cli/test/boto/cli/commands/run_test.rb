@@ -123,6 +123,17 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     end
   end
 
+  def test_code_glob_watches_middlewares
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "middlewares"))
+      File.write(File.join(dir, "middlewares/request_id.rb"), "")
+
+      matches = Dir.glob(Boto::CLI::Commands::Run::CODE_GLOB, base: dir).sort
+
+      assert_equal %w[middlewares/request_id.rb], matches
+    end
+  end
+
   def test_serves_servable_projects_in_order_on_consecutive_ports
     out = StringIO.new
     assert_equal 0, run_command([], out: out)

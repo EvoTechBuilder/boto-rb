@@ -3,7 +3,7 @@
 module Boto
   class Project < Data.define(:name, :template, :refs, :line, :generators, :ids, :database)
     # Code folders loaded under the project namespace; every tool reads this list.
-    CODE_DIRS = %w[endpoints operations models repositories schemas].freeze
+    CODE_DIRS = %w[endpoints middlewares operations models repositories schemas].freeze
     LEGACY_HTTP_DIR = "services"
     PATH_SEPARATOR = "/"
     WORD_SEPARATOR = "_"

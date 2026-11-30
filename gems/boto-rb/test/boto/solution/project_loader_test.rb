@@ -41,6 +41,18 @@ class Boto::ProjectLoaderTest < Minitest::Test
     end
   end
 
+  def test_setup_loads_middlewares_directory_under_the_namespace
+    Dir.mktmpdir do |root|
+      path = File.join(root, "apps/catalogo/middlewares/request_id.rb")
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "class Catalogo::RequestId\n  def self.ok = true\nend\n")
+      project = Boto::Botofile.parse("solution \"shop\"\nproject \"catalogo\", template: :webapi\n").project("catalogo")
+      @loader = Boto::ProjectLoader.new(project, root: root).setup
+
+      assert Catalogo::RequestId.ok
+    end
+  end
+
   def test_setup_twice_does_not_fail
     assert_same @loader, @loader.setup
     assert_same @loader, @loader.setup
