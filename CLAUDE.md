@@ -68,7 +68,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 ## CLI
 
 - `boto new <solution>` (solution vazia, com `bin/`, Gemfiles e
-  `.dockerignore`)
+  `.dockerignore`; `--dev-container` gera `.devcontainer/` com a imagem
+  `ruby` e, com postgres ou mysql, um `compose.yaml` com o banco)
 - `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`,
   `bin/` e, no webapi, `Dockerfile` do projeto)
 - `boto bundle [args do bundler]`: regenera o `Gemfile.projects` (junta os

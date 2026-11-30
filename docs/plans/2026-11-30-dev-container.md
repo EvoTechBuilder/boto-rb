@@ -1,6 +1,6 @@
 # Plano: `boto new --dev-container`
 
-Status: aprovado
+Status: concluído (2026-11-30)
 
 Proposta aprovada: [0032](../proposals/0032-dev-container.md).
 
@@ -8,6 +8,14 @@ Proposta aprovada: [0032](../proposals/0032-dev-container.md).
 
 `boto new <nome> --dev-container` gera `.devcontainer/` com o Ruby da
 solution e, com postgres ou mysql, um `compose.yaml` que sobe o banco.
+
+## Desvios
+
+- O usuário `boto` é criado no `Dockerfile` (com `chown` de `/usr/local/bundle`),
+  sem a feature `common-utils`.
+- E2E feito com `docker compose`/`docker run` (a CLI `devcontainer` não está
+  instalada): postgres, mysql e sqlite rodaram `bin/setup`, `boto db migrate` e
+  `boto run`, com `/health/ready` 200 e o banco `ok`.
 
 ## Fora de escopo
 

@@ -1,6 +1,6 @@
 # 0032: `boto new --dev-container`
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 
@@ -35,6 +35,8 @@ Ruby que gerou a solution, mais o cliente do banco quando houver um:
 ARG RUBY_VERSION=4.0.0
 FROM ruby:${RUBY_VERSION}
 # postgres: postgresql-client | mysql: default-mysql-client
+RUN useradd --create-home --uid 1000 boto && chown -R boto:boto /usr/local/bundle
+USER boto
 ```
 
 **`devcontainer.json`** (sqlite, sem compose):
@@ -43,9 +45,6 @@ FROM ruby:${RUBY_VERSION}
 {
   "name": "loja",
   "build": { "dockerfile": "Dockerfile" },
-  "features": {
-    "ghcr.io/devcontainers/features/common-utils:2": { "username": "boto" }
-  },
   "remoteUser": "boto",
   "postCreateCommand": "bin/setup",
   "customizations": { "vscode": { "extensions": ["Shopify.ruby-lsp"] } }
@@ -128,6 +127,11 @@ Nenhum efeito no boot nem por request: só arquivos gerados uma vez.
   sem dev container, e merece proposta própria.
 
 ## Alternativas descartadas
+
+- **Feature `common-utils` para criar o usuário** (revisto na implementação):
+  a imagem `ruby` instala as gems em `/usr/local/bundle`, do `root`, e o
+  `bin/setup` como `boto` não conseguiria instalar. O próprio `Dockerfile`
+  cria o usuário e passa a pasta para ele, como o Dockerfile do webapi.
 
 - **Imagem `mcr.microsoft.com/devcontainers/ruby`:** as tags andam atrás das
   versões do Ruby, e o Boto já usa a imagem oficial `ruby` no Dockerfile do
