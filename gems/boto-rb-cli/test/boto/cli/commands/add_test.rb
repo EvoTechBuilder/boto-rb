@@ -384,6 +384,8 @@ class Boto::CLI::AddCommandTest < Minitest::Test
       assert_includes dockerfile, "docker build -f apps/api/Dockerfile -t api ."
       assert_includes dockerfile.partition("FROM ").last, "ARG PROJECT\n"
       assert_includes dockerfile, "USER boto"
+      assert_includes dockerfile, "BUNDLE_APP_CONFIG=/app/.bundle"
+      assert_includes dockerfile, "target=/root/.bundle/config"
       assert_no_template_leftovers(File.join(dir, "apps", "api"))
     end
   end

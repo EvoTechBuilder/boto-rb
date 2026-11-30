@@ -56,7 +56,8 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       assert_equal 0, deploy(["prepare", "pedidos", "--out", out], root, out: out_io, runner: runner).call
       assert_equal format(PREPARE_OUTPUT, out: out), out_io.string
       assert_equal BUNDLE_CONFIG, File.read(File.join(out, ".bundle/config"))
-      assert_equal [[%w[bundle install], out, { "BUNDLE_GEMFILE" => File.join(out, "Gemfile") }]], calls
+      env = { "BUNDLE_GEMFILE" => File.join(out, "Gemfile"), "BUNDLE_APP_CONFIG" => File.join(out, ".bundle") }
+      assert_equal [[%w[bundle install], out, env]], calls
       assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
       refute_path_exists File.join(out, "apps/clientes")
     end

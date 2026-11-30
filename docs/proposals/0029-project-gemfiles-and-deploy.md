@@ -156,7 +156,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
-RUN --mount=type=secret,id=bundle_config,target=/usr/local/bundle/config \
+RUN --mount=type=secret,id=bundle_config,target=/root/.bundle/config \
     bundle install && bundle exec boto deploy prepare ${PROJECT} --out /app
 
 FROM ruby:${RUBY_VERSION}-slim
@@ -164,7 +164,7 @@ RUN useradd --create-home --uid 1000 boto
 WORKDIR /app
 COPY --from=build --chown=boto:boto /app /app
 USER boto
-ENV BOTO_ENV=production
+ENV BOTO_ENV=production BUNDLE_APP_CONFIG=/app/.bundle
 EXPOSE 3000
 CMD ["bundle", "exec", "boto", "deploy"]
 ```

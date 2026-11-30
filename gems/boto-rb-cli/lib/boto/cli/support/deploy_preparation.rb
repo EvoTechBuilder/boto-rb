@@ -11,6 +11,8 @@ module Boto
       BUNDLE_INSTALL = %w[bundle install].freeze
       GEMFILE = "Gemfile"
       BUNDLE_GEMFILE_ENV = "BUNDLE_GEMFILE"
+      BUNDLE_APP_CONFIG_ENV = "BUNDLE_APP_CONFIG"
+      BUNDLE_CONFIG_DIR = ".bundle"
       ALWAYS_WITHOUT = %w[development test].freeze
       OUTSIDE_MESSAGE = "--out must be outside the solution"
       NOT_EMPTY_MESSAGE = "--out DIR is not empty"
@@ -92,8 +94,10 @@ module Boto
         [*ALWAYS_WITHOUT, *skipped.map { plan.project(_1).bundle_group.to_s }]
       end
 
+      # The ruby Docker images set BUNDLE_APP_CONFIG=/usr/local/bundle, which would hide the copy's .bundle/config.
       def install(out_dir)
-        env = { BUNDLE_GEMFILE_ENV => File.join(out_dir, GEMFILE) }
+        env = { BUNDLE_GEMFILE_ENV => File.join(out_dir, GEMFILE),
+                BUNDLE_APP_CONFIG_ENV => File.join(out_dir, BUNDLE_CONFIG_DIR) }
         process_runner.call(BUNDLE_INSTALL, chdir: out_dir, env: env)
       end
 
