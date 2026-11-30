@@ -11,8 +11,9 @@ module BenchAllocations
   WARMUP_COUNT = 200
   HEADERS = ["framework", "scenario", "allocations/request"].freeze
 
+  # IO scenarios are left out: their time is sleep, and without a fiber scheduler it would block the count.
   def self.measure_all
-    BenchScenarios.matrix { |framework, scenario| measure(framework, scenario) }
+    BenchScenarios.matrix(only: BenchScenarios.method(:measures_allocations?)) { |framework, scenario| measure(framework, scenario) }
   end
 
   def self.measure(framework, scenario)

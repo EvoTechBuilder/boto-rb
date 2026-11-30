@@ -12,12 +12,12 @@ module BenchResults
     (sorted[middle - 1] + sorted[middle]) / 2.0
   end
 
-  # samples: one { rps:, p99_ms: } per round
+  # samples: one { rps:, p99_ms: } per round. allocations is nil for scenarios that are not counted.
   def self.summarize(samples, allocations:)
     {
       "rps" => median(samples.map { |sample| sample[:rps] }).round(1),
       "p99_ms" => median(samples.map { |sample| sample[:p99_ms] }).round(2),
-      "allocations" => allocations.round(2)
+      "allocations" => allocations&.round(2)
     }
   end
 

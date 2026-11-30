@@ -12,9 +12,10 @@ class BenchRunnerTest < Minitest::Test
     "roda" => { "hello" => 4.0, "db" => 5.0 },
     "sinatra" => { "hello" => 6.0, "db" => 7.0 }
   }.freeze
-  # boto: hello, db, db_schema, db_auth, db_repository; roda: hello, db; sinatra: hello, db
-  # (db_auth_redis only with Redis, db_repository only with the boto-rb-data folder)
-  COMBINATIONS = 9
+  # boto: hello, db, db_schema, db_auth, db_repository, io; roda: hello, db; sinatra: hello, db
+  # (db_auth_redis only with Redis, db_repository only with the boto-rb-data folder,
+  # io_concurrently only with the concurrency file: all left out here, see run_without_redis)
+  COMBINATIONS = 10
   ROUNDS = BenchRunner::ROUNDS
   TOTAL = COMBINATIONS * ROUNDS
   HEADER = "Benchmark: boto, roda, sinatra (fake-tool), #{TOTAL} medições " \
@@ -50,9 +51,9 @@ class BenchRunnerTest < Minitest::Test
                     out: out, server_factory: FAKE_SERVER_FACTORY)
   end
 
-  # Runs with db_auth_redis left out and db_repository in, so the combination count is COMBINATIONS.
+  # Runs with db_auth_redis and io_concurrently left out and db_repository in, so the combination count is COMBINATIONS.
   def run_without_redis(**options)
-    without_redis { with_data { build_runner(**options).run } }
+    without_redis { with_data { without_concurrently { build_runner(**options).run } } }
   end
 
   def test_prints_header_and_one_progress_line_per_round
@@ -91,14 +92,28 @@ class BenchRunnerTest < Minitest::Test
     result = run_without_redis(out: StringIO.new)
 
     assert_equal({ "rps" => 1000.0, "p99_ms" => 12.5, "allocations" => 1.0 }, result["boto"]["hello"])
-    assert_equal %w[hello db db_schema db_auth db_repository], result["boto"].keys
+    assert_equal %w[hello db db_schema db_auth db_repository io], result["boto"].keys
     assert_equal %w[hello db], result["sinatra"].keys
   end
 
-  def test_db_repository_is_left_out_without_data_gem
-    result = without_redis { without_data { build_runner(out: StringIO.new).run } }
+  def test_io_scenarios_have_no_allocations
+    result = run_without_redis(out: StringIO.new)
 
-    assert_equal %w[hello db db_schema db_auth], result["boto"].keys
+    assert_nil result["boto"]["io"]["allocations"]
+    assert_equal 1000.0, result["boto"]["io"]["rps"]
+  end
+
+  def test_io_concurrently_runs_only_with_concurrency_file
+    result = without_redis { with_data { with_concurrently { build_runner(out: StringIO.new).run } } }
+
+    assert_equal %w[hello db db_schema db_auth db_repository io io_concurrently], result["boto"].keys
+    assert_nil result["boto"]["io_concurrently"]["allocations"]
+  end
+
+  def test_db_repository_is_left_out_without_data_gem
+    result = without_redis { without_data { without_concurrently { build_runner(out: StringIO.new).run } } }
+
+    assert_equal %w[hello db db_schema db_auth io], result["boto"].keys
   end
 
   def test_only_db_auth_rounds_send_authorization_header
@@ -112,9 +127,9 @@ class BenchRunnerTest < Minitest::Test
 
   def test_db_auth_redis_runs_with_auth_when_redis_is_available
     load_test = FakeLoadTest.new
-    result = with_redis { with_data { build_runner(out: StringIO.new, load_test: load_test).run } }
+    result = with_redis { with_data { without_concurrently { build_runner(out: StringIO.new, load_test: load_test).run } } }
 
-    assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository], result["boto"].keys
+    assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io], result["boto"].keys
     assert_equal 2 * ROUNDS, load_test.headers_seen.count(AUTH)
   end
 end

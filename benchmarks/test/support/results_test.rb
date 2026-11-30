@@ -18,6 +18,12 @@ class BenchResultsTest < Minitest::Test
                  BenchResults.summarize(samples, allocations: 12.0))
   end
 
+  def test_summarize_leaves_allocations_nil_when_not_counted
+    samples = [{ rps: 100.0, p99_ms: 5.0 }]
+    assert_equal({ "rps" => 100.0, "p99_ms" => 5.0, "allocations" => nil },
+                 BenchResults.summarize(samples, allocations: nil))
+  end
+
   def test_document_adds_environment_keys
     document = BenchResults.document({ "boto" => {} }, tool: "ab", ruby: "4.0.10", yjit: true)
     assert_equal({ "boto" => {}, "tool" => "ab", "ruby" => "4.0.10", "yjit" => true }, document)

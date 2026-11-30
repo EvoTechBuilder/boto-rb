@@ -21,11 +21,13 @@ module BenchComparison
   def self.compare_scenario(scenario, current, baseline)
     return [] unless current && baseline
 
-    [
+    rows = [
       row(scenario, "rps", baseline["rps"], current["rps"]) { |change| change < -RPS_TOLERANCE },
-      row(scenario, "p99_ms", baseline["p99_ms"], current["p99_ms"]) { |change, diff| change > P99_TOLERANCE && diff > P99_MIN_DIFF_MS },
-      row(scenario, "allocations", baseline["allocations"], current["allocations"]) { |_change, diff| diff >= ALLOCATIONS_TOLERANCE }
+      row(scenario, "p99_ms", baseline["p99_ms"], current["p99_ms"]) { |change, diff| change > P99_TOLERANCE && diff > P99_MIN_DIFF_MS }
     ]
+    return rows unless current["allocations"] && baseline["allocations"]
+
+    rows << row(scenario, "allocations", baseline["allocations"], current["allocations"]) { |_change, diff| diff >= ALLOCATIONS_TOLERANCE }
   end
 
   def self.row(scenario, metric, baseline, current)

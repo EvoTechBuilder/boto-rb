@@ -32,11 +32,55 @@ class BenchScenariosTest < Minitest::Test
   def test_db_schema_runs_only_on_boto
     without_redis do
       with_data do
-        assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
-        assert_equal %w[db_schema db_auth db_repository], BenchScenarios.scenarios_for("boto") - %w[hello db]
-        assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
+        without_concurrently do
+          assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
+          assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello db]
+          assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
+        end
       end
     end
+  end
+
+  def test_io_scenarios_run_only_on_boto
+    assert_equal ["boto"], BenchScenarios.frameworks_for("io")
+    with_concurrently do
+      assert_equal ["boto"], BenchScenarios.frameworks_for("io_concurrently")
+    end
+    assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
+  end
+
+  def test_io_concurrently_is_left_out_without_concurrency_file
+    without_concurrently do
+      assert_empty BenchScenarios.frameworks_for("io_concurrently")
+      assert_includes BenchScenarios.scenarios_for("boto"), "io"
+      refute_includes BenchScenarios.scenarios_for("boto"), "io_concurrently"
+    end
+  end
+
+  def test_io_scenarios_are_not_counted_for_allocations
+    refute BenchScenarios.measures_allocations?("io")
+    refute BenchScenarios.measures_allocations?("io_concurrently")
+    assert BenchScenarios.measures_allocations?("hello")
+    assert BenchScenarios.measures_allocations?("db_auth")
+  end
+
+  def test_io_scenarios_use_hello_path
+    assert_equal "/", BenchScenarios.load_path("io")
+    assert_equal "/", BenchScenarios.load_path("io_concurrently")
+    assert_equal "/", BenchScenarios.path_for("io_concurrently", 7)
+    assert File.exist?(BenchScenarios.app_path("boto", "io"))
+    assert File.exist?(BenchScenarios.app_path("boto", "io_concurrently"))
+  end
+
+  def test_concurrently_skip_notice_names_the_missing_file
+    without_concurrently do
+      assert_equal "io_concurrently skipped: gems/boto-rb/lib/boto/concurrency.rb not found",
+                   BenchScenarios.concurrently_skip_notice
+    end
+  end
+
+  def test_concurrently_skip_notice_is_nil_with_the_file
+    with_concurrently { assert_nil BenchScenarios.concurrently_skip_notice }
   end
 
   def test_db_auth_runs_only_on_boto
@@ -47,14 +91,18 @@ class BenchScenariosTest < Minitest::Test
   def test_combinations_skip_unsupported_pairs
     without_redis do
       with_data do
-        combinations = BenchScenarios.combinations
-        assert_includes combinations, ["boto", "db_schema"]
-        assert_includes combinations, ["boto", "db_auth"]
-        assert_includes combinations, ["boto", "db_repository"]
-        refute_includes combinations, ["roda", "db_schema"]
-        refute_includes combinations, ["sinatra", "db_auth"]
-        refute_includes combinations, ["roda", "db_repository"]
-        assert_equal 9, combinations.size
+        without_concurrently do
+          combinations = BenchScenarios.combinations
+          assert_includes combinations, ["boto", "db_schema"]
+          assert_includes combinations, ["boto", "db_auth"]
+          assert_includes combinations, ["boto", "db_repository"]
+          assert_includes combinations, ["boto", "io"]
+          refute_includes combinations, ["roda", "db_schema"]
+          refute_includes combinations, ["sinatra", "db_auth"]
+          refute_includes combinations, ["roda", "db_repository"]
+          refute_includes combinations, ["roda", "io"]
+          assert_equal 10, combinations.size
+        end
       end
     end
   end
@@ -63,8 +111,10 @@ class BenchScenariosTest < Minitest::Test
     without_redis { refute_includes BenchScenarios.combinations, ["boto", "db_auth_redis"] }
     with_redis do
       with_data do
-        assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
-        assert_equal 10, BenchScenarios.combinations.size
+        without_concurrently do
+          assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
+          assert_equal 11, BenchScenarios.combinations.size
+        end
       end
     end
   end
@@ -100,8 +150,10 @@ class BenchScenariosTest < Minitest::Test
   def test_db_auth_redis_runs_only_on_boto_when_redis_is_available
     with_redis do
       with_data do
-        assert_equal ["boto"], BenchScenarios.frameworks_for("db_auth_redis")
-        assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository], BenchScenarios.scenarios_for("boto")
+        without_concurrently do
+          assert_equal ["boto"], BenchScenarios.frameworks_for("db_auth_redis")
+          assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io], BenchScenarios.scenarios_for("boto")
+        end
       end
     end
   end
@@ -141,11 +193,26 @@ class BenchScenariosTest < Minitest::Test
   def test_matrix_holds_only_supported_combinations
     without_redis do
       with_data do
-        matrix = BenchScenarios.matrix { |framework, scenario| "#{framework}/#{scenario}" }
-        assert_equal({ "hello" => "boto/hello", "db" => "boto/db", "db_schema" => "boto/db_schema",
-                       "db_auth" => "boto/db_auth", "db_repository" => "boto/db_repository" }, matrix["boto"])
-        assert_equal({ "hello" => "roda/hello", "db" => "roda/db" }, matrix["roda"])
-        assert_equal BenchScenarios::FRAMEWORKS, matrix.keys
+        without_concurrently do
+          matrix = BenchScenarios.matrix { |framework, scenario| "#{framework}/#{scenario}" }
+          assert_equal({ "hello" => "boto/hello", "db" => "boto/db", "db_schema" => "boto/db_schema",
+                         "db_auth" => "boto/db_auth", "db_repository" => "boto/db_repository", "io" => "boto/io" },
+                       matrix["boto"])
+          assert_equal({ "hello" => "roda/hello", "db" => "roda/db" }, matrix["roda"])
+          assert_equal BenchScenarios::FRAMEWORKS, matrix.keys
+        end
+      end
+    end
+  end
+
+  def test_matrix_only_drops_rejected_scenarios
+    without_redis do
+      with_data do
+        without_concurrently do
+          matrix = BenchScenarios.matrix(only: BenchScenarios.method(:measures_allocations?)) { |_f, scenario| scenario }
+          refute_includes matrix["boto"].keys, "io"
+          assert_equal %w[hello db], matrix["roda"].keys
+        end
       end
     end
   end
@@ -184,19 +251,25 @@ class BenchScenariosTest < Minitest::Test
 
   def test_warn_skipped_prints_one_line_without_redis
     out = StringIO.new
-    without_redis { with_data { BenchScenarios.warn_skipped(io: out) } }
+    without_redis { with_data { with_concurrently { BenchScenarios.warn_skipped(io: out) } } }
     assert_match(/\Adb_auth_redis skipped: Redis not available at \S+:\d+\n\z/, out.string)
   end
 
   def test_warn_skipped_names_db_repository_without_data_gem
     out = StringIO.new
-    with_redis { without_data { BenchScenarios.warn_skipped(io: out) } }
+    with_redis { without_data { with_concurrently { BenchScenarios.warn_skipped(io: out) } } }
     assert_equal "db_repository skipped: gems/boto-rb-data not found\n", out.string
   end
 
   def test_warn_skipped_is_silent_with_redis_and_data
     out = StringIO.new
-    with_redis { with_data { BenchScenarios.warn_skipped(io: out) } }
+    with_redis { with_data { with_concurrently { BenchScenarios.warn_skipped(io: out) } } }
     assert_empty out.string
+  end
+
+  def test_warn_skipped_names_io_concurrently_without_concurrency_file
+    out = StringIO.new
+    with_redis { with_data { without_concurrently { BenchScenarios.warn_skipped(io: out) } } }
+    assert_equal "io_concurrently skipped: gems/boto-rb/lib/boto/concurrency.rb not found\n", out.string
   end
 end

@@ -17,6 +17,10 @@ module ScenarioStubs
 
   def without_data(&block) = with_availability(:data_available?, false, &block)
 
+  def with_concurrently(&block) = with_availability(:concurrently_available?, true, &block)
+
+  def without_concurrently(&block) = with_availability(:concurrently_available?, false, &block)
+
   private
 
   def with_availability(name, available)

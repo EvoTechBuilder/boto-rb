@@ -73,6 +73,14 @@ class BenchComparisonTest < Minitest::Test
     assert_equal ["db_schema"], rows_for(current, baseline).select(&:regressed).map(&:scenario)
   end
 
+  def test_io_scenario_without_allocations_is_compared_on_rps_and_p99_only
+    io = { "rps" => 1000.0, "p99_ms" => 25.0, "allocations" => nil }
+    current = { "boto" => { "io" => io.merge("rps" => 500.0) } }
+    baseline = { "boto" => { "io" => io } }
+    assert_equal %w[rps p99_ms], rows_for(current, baseline).map(&:metric)
+    assert_equal ["rps"], regressed_metrics(current, baseline)
+  end
+
   def test_change_is_relative_to_baseline
     row = rows_for(document(hello: numbers(rps: 1100.0)), document(hello: numbers)).find { _1.metric == "rps" && _1.scenario == "hello" }
     assert_in_delta 0.1, row.change

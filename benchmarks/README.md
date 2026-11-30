@@ -10,6 +10,10 @@ Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON f
 
 `db_auth_redis` é o `db_auth` com o rate limit contando no Redis (`Boto::Redis::RateLimitStore`, banco 15 ou `REDIS_URL`), e mede o custo do round trip ao Redis comparado ao contador em memória do `db_auth`. Só para o Boto e precisa de um Redis acessível; sem ele o cenário é pulado com um aviso.
 
+`io` é o `hello` com duas esperas de 20 ms em sequência (`sleep`, que sob o Falcon cede ao reactor como um IO). Só para o Boto. Mede a espera em si: não entra na contagem de alocações.
+
+`io_concurrently` é o `io` com as duas esperas dentro de `concurrently`, que roda os blocos em fibers paralelas com o fiber scheduler. Espera-se ~2x o req/s do `io`. Só para o Boto; sem `gems/boto-rb/lib/boto/concurrency.rb` (bases antigas) o cenário é pulado com um aviso. Também fica fora das alocações.
+
 ## Instalação
 
 ```sh

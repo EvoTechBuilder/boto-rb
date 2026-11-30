@@ -28,7 +28,7 @@ class BenchRunner
 
   def measure(framework, scenario)
     samples = Array.new(@rounds) { |index| sample(framework, scenario, index + 1) }
-    BenchResults.summarize(samples, allocations: @allocations.fetch(framework).fetch(scenario))
+    BenchResults.summarize(samples, allocations: @allocations.dig(framework, scenario))
   end
 
   def sample(framework, scenario, round)

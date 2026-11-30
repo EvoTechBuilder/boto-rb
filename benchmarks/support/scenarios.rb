@@ -5,8 +5,9 @@ require_relative "database"
 
 # Which frameworks run each scenario. db_schema, db_auth, db_auth_redis and db_repository only exist for boto: the
 # returns DSL, the boto security plugins and the Repository have no equivalent in roda or sinatra, so they measure
-# boto alone. db_auth_redis also needs a Redis, and db_repository needs the boto-rb-data gem folder: when either is
-# missing, the scenario is left out of every combination.
+# boto alone. db_auth_redis also needs a Redis, db_repository needs the boto-rb-data gem folder and io_concurrently
+# needs the concurrency file of the boto gem: when one of them is missing, the scenario is left out of every combination.
+# io and io_concurrently wait on sleep, so they measure waiting, not allocations (see measures_allocations?).
 module BenchScenarios
   ROOT = File.expand_path("..", __dir__)
   FRAMEWORKS = %w[boto roda sinatra].freeze
@@ -14,13 +15,18 @@ module BenchScenarios
   REDIS_SCENARIO = "db_auth_redis"
   DATA_SCENARIO = "db_repository"
   DATA_GEM_DIR = "gems/boto-rb-data"
+  CONCURRENTLY_SCENARIO = "io_concurrently"
+  CONCURRENTLY_FILE = "gems/boto-rb/lib/boto/concurrency.rb"
+  IO_SCENARIOS = %w[io io_concurrently].freeze
   FRAMEWORKS_BY_SCENARIO = {
     "hello" => FRAMEWORKS,
     "db" => FRAMEWORKS,
     "db_schema" => BOTO_ONLY,
     "db_auth" => BOTO_ONLY,
     REDIS_SCENARIO => BOTO_ONLY,
-    DATA_SCENARIO => BOTO_ONLY
+    DATA_SCENARIO => BOTO_ONLY,
+    "io" => BOTO_ONLY,
+    CONCURRENTLY_SCENARIO => BOTO_ONLY
   }.freeze
   NAMES = FRAMEWORKS_BY_SCENARIO.keys.freeze
   DB_SCENARIOS = %w[db db_schema db_auth db_auth_redis db_repository].freeze
@@ -61,6 +67,7 @@ module BenchScenarios
     case scenario
     when REDIS_SCENARIO then redis_available?
     when DATA_SCENARIO then data_available?
+    when CONCURRENTLY_SCENARIO then concurrently_available?
     else true
     end
   end
@@ -72,11 +79,15 @@ module BenchScenarios
   end
 
   # { framework => { scenario => yield(framework, scenario) } }, only over supported combinations.
-  def self.matrix
+  # `only` drops the scenarios it rejects, e.g. the IO ones when counting allocations.
+  def self.matrix(only: ->(_scenario) { true })
     FRAMEWORKS.to_h do |framework|
-      [framework, scenarios_for(framework).to_h { |scenario| [scenario, yield(framework, scenario)] }]
+      scenarios = scenarios_for(framework).select(&only)
+      [framework, scenarios.to_h { |scenario| [scenario, yield(framework, scenario)] }]
     end
   end
+
+  def self.measures_allocations?(scenario) = !IO_SCENARIOS.include?(scenario)
 
   # Probed once per process: the answer does not change during a run.
   def self.redis_available?
@@ -111,6 +122,8 @@ module BenchScenarios
 
   def self.data_available? = File.directory?(File.join(boto_root, DATA_GEM_DIR))
 
+  def self.concurrently_available? = File.file?(File.join(boto_root, CONCURRENTLY_FILE))
+
   def self.redis_skip_notice
     return if redis_available?
 
@@ -123,7 +136,13 @@ module BenchScenarios
     "#{DATA_SCENARIO} skipped: #{DATA_GEM_DIR} not found"
   end
 
-  def self.skip_notices = [redis_skip_notice, data_skip_notice].compact
+  def self.concurrently_skip_notice
+    return if concurrently_available?
+
+    "#{CONCURRENTLY_SCENARIO} skipped: #{CONCURRENTLY_FILE} not found"
+  end
+
+  def self.skip_notices = [redis_skip_notice, data_skip_notice, concurrently_skip_notice].compact
 
   def self.warn_skipped(io: $stderr)
     skip_notices.each { io.puts(_1) }
