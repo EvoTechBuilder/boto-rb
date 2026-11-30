@@ -21,6 +21,10 @@ Adaptador Puma, cliente HTTP async próprio, cancelamento dos blocos do
   completo (valida tudo, inclusive conexões), roda `app.stop` em cada app e
   só então faz o fork; cada worker roda `app.start` de novo. O `App#start`
   e o `#stop` já são idempotentes, e os plugins já sabem reabrir conexões.
+- **Supervisor próprio no lugar do `async-container`.** O `stop` do
+  container manda `INT` e depois `TERM`; no Ctrl-C o worker também recebe o
+  `INT` do terminal e trataria como sinal repetido, cortando o drain. O
+  `WorkerPool` repassa um único `TERM`, e o worker ignora o `INT`.
 - **O aviso de reactor bloqueado não cita a rota.** O atraso é medido pela
   fiber do monitor, que não sabe qual request segurou o reactor; com vários
   requests em andamento, a rota seria um palpite. A mensagem cita o projeto e
@@ -109,10 +113,10 @@ Comando de teste (com e sem `RUBY_YJIT_ENABLE=1`):
 - **Arquivos:** `gems/boto-rb-cli/lib/boto/cli/support/worker_pool.rb`,
   `gems/boto-rb-cli/lib/boto/cli/commands/run.rb`, testes.
 - **O quê:** com N > 1, o `run` faz o boot, `server.bind`, `app.stop` em cada
-  app e entrega ao `WorkerPool` (`Async::Container::Forked`, injetável por
-  `container_factory:`). Cada worker: `app.start`, `server.run` com o
-  `ShutdownSignal` de hoje (drain no `TERM`/`INT`). O principal: reinicia
-  worker morto, repassa `TERM`/`INT` e espera o drain até
+  app e entrega ao `WorkerPool` (supervisor próprio com `fork`, injetável
+  por `worker_pool_factory:`). Cada worker: `app.start`, `server.run` com o
+  `ShutdownSignal` só de `TERM` (ignora o `INT`). O principal: reinicia
+  worker morto, repassa um `TERM` no `TERM`/`INT` e espera o drain até
   `shutdown_timeout + drain_delay`. Com N = 1, nada muda.
 - **Testes:** com dublê de container: N workers, `stop` antes do fork e
   `start` dentro do worker, repasse do sinal; com fork real (marcado para

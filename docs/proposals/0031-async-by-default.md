@@ -119,11 +119,12 @@ compartilhado; sem scheduler, continuam em threads.
 `Fiber[Boto::Concurrency::TRANSACTION_KEY]` durante o bloco (fiber storage é
 herdado pelas fibers filhas, então o `concurrently` enxerga).
 
-**`boto-rb-cli` (usa o `async-container`, que já vem com o `falcon`):**
+**`boto-rb-cli`:**
 
 - `support/process_count.rb`: lê `--processes`, `BOTO_PROCESSES` e `auto`.
-- `support/worker_pool.rb`: fork, supervisão e repasse de sinais
-  (`Async::Container::Forked`).
+- `support/worker_pool.rb`: fork, supervisão e repasse de sinais, num
+  supervisor próprio (veja a alternativa descartada sobre o
+  `async-container`).
 - `support/reactor_monitor.rb`: o aviso de reactor bloqueado (uma fiber que
   mede o atraso entre ticks).
 - `Boot`: separar o carregamento do código do `app.start`, para o `start`
@@ -196,5 +197,7 @@ Fase 2 ("async por padrão").
   boot aparece N vezes.
 - **Deixar a escala só para réplicas no orquestrador:** desperdiça núcleos em
   máquinas e VMs, e o Falcon já resolve isso.
-- **Supervisor próprio no lugar do `async-container`:** reescreveria o que
-  já está instalado.
+- **`async-container` como supervisor** (revisto na implementação): o `stop`
+  dele manda `INT` e depois `TERM`; no Ctrl-C o worker também recebe o `INT`
+  do terminal, trataria como sinal repetido e cortaria o drain. O supervisor
+  próprio repassa um único `TERM` e cabe em uma classe pequena.
