@@ -11,7 +11,8 @@ module Boto
         PREPARE = "prepare"
         DEPLOY_HOST = "0.0.0.0"
         PRODUCTION_ENV = "production"
-        SERVICE_OPTION_KEYS = %i[shutdown_timeout drain_delay].freeze
+        SERVICE_OPTION_KEYS = %i[shutdown_timeout drain_delay processes].freeze
+        DEFAULT_PROCESSES = "auto"
         OPTIONS = [
           Option.new(key: :out, flags: %w[--out], argument: "DIR",
                      description: "Directory of the reduced solution, outside the solution (prepare)"),
@@ -73,7 +74,13 @@ module Boto
         def run_argv(name, options)
           [name, "--host", DEPLOY_HOST, "--no-reload",
            "--shutdown-timeout", options.fetch(:shutdown_timeout, Run::DEFAULT_SHUTDOWN_TIMEOUT).to_s,
-           "--drain-delay", options.fetch(:drain_delay, Run::DEFAULT_DRAIN_DELAY).to_s]
+           "--drain-delay", options.fetch(:drain_delay, Run::DEFAULT_DRAIN_DELAY).to_s,
+           "--processes", processes(options)]
+        end
+
+        # Production uses every core unless --processes or BOTO_PROCESSES says otherwise.
+        def processes(options)
+          options.fetch(:processes) { env.fetch(ProcessCount::ENV_VARIABLE, DEFAULT_PROCESSES) }
         end
 
         def deploy_env

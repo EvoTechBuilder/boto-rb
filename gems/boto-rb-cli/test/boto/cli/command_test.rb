@@ -42,6 +42,7 @@ class Boto::CLI::CommandTest < Minitest::Test
         --host H               Host to bind (default 127.0.0.1)
         --shutdown-timeout N   Seconds to wait for requests in flight on shutdown (default 25)
         --drain-delay N        Seconds to keep serving after readiness turns 503 (default 0)
+        --processes N          Production processes: N, or auto for the CPU count (default 1)
         --no-reload            Do not reload code changes (reload is on in development)
     HELP
 

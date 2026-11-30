@@ -244,6 +244,28 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_deploy_validates_processes_through_run
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"]])
+
+      assert_equal 0, serve(root, ["--processes", "2"])
+      error = assert_raises(Boto::CLI::Error) { serve(root, ["--processes", "0"]) }
+      assert_equal %(invalid processes "0" (a positive integer or auto)), error.message
+    end
+  end
+
+  def test_deploy_passes_processes_to_run_defaulting_to_auto
+    Dir.mktmpdir do |base|
+      command = deploy([], base)
+
+      assert_equal %w[--processes auto], command.send(:run_argv, "pedidos", {}).last(2)
+      assert_equal %w[--processes 3], command.send(:run_argv, "pedidos", processes: "3").last(2)
+      from_env = deploy([], base, env: { "BOTO_PROCESSES" => "4" })
+      assert_equal %w[--processes 4], from_env.send(:run_argv, "pedidos", {}).last(2)
+      assert_equal %w[--processes 2], from_env.send(:run_argv, "pedidos", processes: "2").last(2)
+    end
+  end
+
   def test_deploy_rejects_out_and_extra_positionals
     Dir.mktmpdir do |base|
       root = create_solution(base, [["webapi", "pedidos"]])
@@ -256,6 +278,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   def test_help_documents_the_deploy_options
     assert_includes Boto::CLI::Commands::Deploy.help, "--shutdown-timeout N"
     assert_includes Boto::CLI::Commands::Deploy.help, "--drain-delay N"
+    assert_includes Boto::CLI::Commands::Deploy.help, "--processes N"
     assert_includes Boto::CLI::Commands::Deploy.help, "--out DIR"
   end
 

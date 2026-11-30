@@ -16,6 +16,7 @@ module Boto
         VALID_PORTS = (1..65_535)
         DEFAULT_SHUTDOWN_TIMEOUT = 25
         DEFAULT_DRAIN_DELAY = 0
+        DEFAULT_PROCESSES = "1"
         STOP_MESSAGE = "Stopping"
         DRAIN_MESSAGE = "Stopping (draining up to %g s)"
         RUNNING_MESSAGE = "Boto running (Ctrl-C to stop)"
@@ -34,6 +35,8 @@ module Boto
                      description: "Seconds to wait for requests in flight on shutdown (default #{DEFAULT_SHUTDOWN_TIMEOUT})"),
           Option.new(key: :drain_delay, flags: %w[--drain-delay], argument: "N", type: Float,
                      description: "Seconds to keep serving after readiness turns 503 (default #{DEFAULT_DRAIN_DELAY})"),
+          Option.new(key: :processes, flags: %w[--processes], argument: "N",
+                     description: "Production processes: N, or auto for the CPU count (default #{DEFAULT_PROCESSES})"),
           Option.new(key: :reload, flags: %w[--no-reload], given: false,
                      description: "Do not reload code changes (reload is on in development)")
         ].freeze
@@ -56,6 +59,7 @@ module Boto
           env_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
           assignment = assign_ports(select_projects(plan, options), options, env_name)
           reloading = reload?(options, env_name)
+          options = options.merge(processes: resolve_processes(options, reloading))
           runtime = if reloading
                       build_reloader(plan, assignment.ports, env_name, process_env)
                     else
@@ -84,12 +88,16 @@ module Boto
 
         def default_options
           { port: nil, host: Boto::CLI::Server::DEFAULT_HOST,
-            shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT, drain_delay: DEFAULT_DRAIN_DELAY, reload: true }
+            shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT, drain_delay: DEFAULT_DRAIN_DELAY, processes: nil, reload: true }
         end
 
         # Reload is a development convenience; other environments always boot the solution once.
         def reload?(options, env_name)
           options[:reload] && env_name == DEFAULT_ENV
+        end
+
+        def resolve_processes(options, reloading)
+          ProcessCount.resolve(option: options[:processes], env: env, reloading: reloading, default: DEFAULT_PROCESSES)
         end
 
         def validate_options(options)

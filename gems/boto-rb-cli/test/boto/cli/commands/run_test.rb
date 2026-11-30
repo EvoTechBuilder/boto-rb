@@ -388,6 +388,16 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     assert_equal %(invalid drain delay "-1.0"), error.message
   end
 
+  def test_invalid_processes_raises_even_with_reload
+    error = assert_raises(Boto::CLI::Error) { run_command(%w[--processes 0]) }
+    assert_equal %(invalid processes "0" (a positive integer or auto)), error.message
+  end
+
+  def test_processes_option_is_accepted_without_reload
+    assert_equal 0, run_command(%w[--no-reload --processes 2])
+    assert_equal 0, run_command(%w[--no-reload --processes auto])
+  end
+
   def test_gateway_serves_its_services_on_their_ports_and_a_free_one
     with_gateway_solution do |dir|
       assert_equal 0, run_command(%w[--no-reload], cwd: dir, free_port: free_ports(6001))
