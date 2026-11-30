@@ -96,8 +96,13 @@ module Boto
 
         def build_blueprint(project, kind, name, args, options)
           folder = ProjectFolder.new(project_dir(project))
-          BlueprintBuilder.new(project: project, folder: folder, gemfile: GemfileEditor.new(cwd), clock: @clock)
+          BlueprintBuilder.new(project: project, folder: folder, gemfile: GemfileEditor.new(cwd),
+                               project_gemfile: project_gemfile(project), clock: @clock)
                           .build(kind, name, args, options)
+        end
+
+        def project_gemfile(project)
+          ProjectGemfile.new(File.join(project.path, ProjectsGemfile::PROJECT_GEMFILE), root: cwd)
         end
 
         def with_test?(plan, project, options)

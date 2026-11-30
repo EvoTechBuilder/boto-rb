@@ -48,6 +48,8 @@ module Boto
         reader.dependencies.map { declaration(_1, reader) }
       end
 
+      def declares?(name) = declarations.any? { _1.name == name }
+
       private
 
       def evaluate

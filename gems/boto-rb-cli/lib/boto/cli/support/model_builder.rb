@@ -2,13 +2,15 @@
 
 module Boto
   module CLI
-    # Builds the blueprint of `boto generate model`: checks its fields and asks the Gemfile whether boto-rb-data is there.
+    # Builds the blueprint of `boto generate model`: checks its fields and asks the Gemfiles whether boto-rb-data is there.
     class ModelBuilder
       # fields: a callable that parses the field specs into fields, checking them against the project.
-      def initialize(project:, folder:, gemfile:, fields:, clock:)
+      # gemfile: the solution's root Gemfile (older solutions keep the gems there); project_gemfile: the project's own.
+      def initialize(project:, folder:, gemfile:, project_gemfile:, fields:, clock:)
         @project = project
         @folder = folder
         @gemfile = gemfile
+        @project_gemfile = project_gemfile
         @fields = fields
         @clock = clock
       end
@@ -24,7 +26,9 @@ module Boto
 
       private
 
-      def database_gem? = @gemfile.missing(DatabaseGems.data_declarations).empty?
+      def database_gem?
+        @project_gemfile.declares?(DatabaseGems::DATA_GEM) || @gemfile.missing(DatabaseGems.data_declarations).empty?
+      end
     end
   end
 end

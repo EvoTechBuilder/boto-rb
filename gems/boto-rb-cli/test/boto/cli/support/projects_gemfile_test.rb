@@ -52,6 +52,20 @@ class Boto::CLI::ProjectsGemfileTest < Minitest::Test
 
   def pedidos = project("pedidos", :webapi)
 
+  def test_enabled_when_the_root_gemfile_loads_it
+    write("Gemfile", %(source "https://rubygems.org"\n\neval_gemfile "Gemfile.projects"\n))
+
+    assert Boto::CLI::ProjectsGemfile.enabled?(@root)
+  end
+
+  def test_not_enabled_in_a_legacy_solution_or_without_a_gemfile
+    write("Gemfile", %(source "https://rubygems.org"\n))
+    refute Boto::CLI::ProjectsGemfile.enabled?(@root)
+
+    FileUtils.rm(File.join(@root, "Gemfile"))
+    refute Boto::CLI::ProjectsGemfile.enabled?(@root)
+  end
+
   def dominio = project("dominio", :library)
 
   def project(name, template)

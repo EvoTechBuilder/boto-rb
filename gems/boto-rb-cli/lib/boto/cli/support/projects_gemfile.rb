@@ -6,6 +6,13 @@ module Boto
     class ProjectsGemfile
       FILE_NAME = "Gemfile.projects"
       PROJECT_GEMFILE = "Gemfile"
+      EVAL_PATTERN = /^\s*eval_gemfile\s+["']#{Regexp.escape(FILE_NAME)}["']/
+
+      # A solution made by `boto new` loads this file from its root Gemfile; older ones keep the gems there.
+      def self.enabled?(root)
+        path = File.join(root, RootGemfile::FILE_NAME)
+        File.file?(path) && EVAL_PATTERN.match?(File.read(path))
+      end
 
       def initialize(root:, projects:)
         @root = root

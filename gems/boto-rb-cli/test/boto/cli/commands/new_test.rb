@@ -23,7 +23,29 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       new_command(["shop"], cwd: cwd).call
 
-      assert_equal %w[.gitignore .ruby-version AGENTS.md Botofile Gemfile], Dir.children(File.join(cwd, "shop")).sort
+      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile Gemfile.projects],
+                   Dir.children(File.join(cwd, "shop")).sort
+    end
+  end
+
+  def test_writes_gemfile_projects_with_only_the_header
+    Dir.mktmpdir do |cwd|
+      out = StringIO.new
+      new_command(["shop"], out: out, cwd: cwd).call
+
+      assert_equal Boto::CLI::GemfileMerger::HEADER, File.read(File.join(cwd, "shop", "Gemfile.projects"))
+      assert_includes out.string, "create shop/Gemfile.projects"
+    end
+  end
+
+  def test_writes_dockerignore_from_the_solution_template
+    Dir.mktmpdir do |cwd|
+      new_command(["shop"], cwd: cwd).call
+
+      ignore = File.read(File.join(cwd, "shop", ".dockerignore")).lines.map(&:chomp)
+      assert_includes ignore, ".env*"
+      assert_includes ignore, "!.env.example"
+      assert_includes ignore, "**/db/*.sqlite3"
     end
   end
 
@@ -40,11 +62,15 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     end
   end
 
-  def test_generates_gemfile_with_boto_security
+  def test_root_gemfile_loads_gemfile_projects_and_declares_no_project_gems
     Dir.mktmpdir do |cwd|
       new_command(["shop"], cwd: cwd).call
 
-      assert_includes File.read(File.join(cwd, "shop", "Gemfile")), %(gem "boto-rb-security")
+      gemfile = File.read(File.join(cwd, "shop", "Gemfile"))
+      assert_includes gemfile, %(eval_gemfile "Gemfile.projects")
+      refute_includes gemfile, "boto-rb-security"
+      refute_includes gemfile, "boto-rb-data"
+      refute_includes gemfile, "sqlite3"
     end
   end
 
@@ -108,32 +134,17 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       new_command(["shop"], cwd: cwd).call
 
-      gemfile = File.read(File.join(cwd, "shop", "Gemfile"))
-      assert_includes gemfile, %(gem "boto-rb-data", "~> #{Boto::CLI::VERSION}", require: "boto/database")
-      assert_includes gemfile, %(gem "sqlite3", "~> 2.0")
-      refute_includes gemfile, %(gem "pg")
       assert_equal :sqlite, Boto::Botofile.load(File.join(cwd, "shop", "Botofile")).database
     end
   end
 
-  def test_database_option_sets_the_driver_gem_and_the_botofile
+  def test_database_option_sets_the_botofile_driver
     Dir.mktmpdir do |cwd|
-      { "sqlite" => %(gem "sqlite3", "~> 2.0"), "mysql" => %(gem "mysql2", "~> 0.5") }.each do |driver, line|
+      %w[sqlite mysql].each do |driver|
         new_command(["shop_#{driver}", "--database", driver], cwd: cwd).call
 
-        assert_includes File.read(File.join(cwd, "shop_#{driver}", "Gemfile")), line
         assert_equal driver.to_sym, Boto::Botofile.load(File.join(cwd, "shop_#{driver}", "Botofile")).database
       end
-    end
-  end
-
-  def test_database_option_does_not_add_other_drivers
-    Dir.mktmpdir do |cwd|
-      new_command(["shop", "--database", "sqlite"], cwd: cwd).call
-
-      gemfile = File.read(File.join(cwd, "shop", "Gemfile"))
-      refute_includes gemfile, %(gem "pg")
-      refute_includes gemfile, %(gem "mysql2")
     end
   end
 

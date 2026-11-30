@@ -226,7 +226,8 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
   end
 
   def test_model_without_boto_rb_data_writes_only_the_model_and_its_test
-    File.write(File.join(@dir, "Gemfile"), read("Gemfile").lines.reject { _1.include?("boto-rb-data") }.join)
+    gemfile = read("apps/catalogo/Gemfile")
+    File.write(File.join(@dir, "apps/catalogo/Gemfile"), gemfile.lines.reject { _1.include?("boto-rb-data") }.join)
 
     generate(%w[model catalogo product name:string], clock: clock_at(CLOCK_TIME))
 

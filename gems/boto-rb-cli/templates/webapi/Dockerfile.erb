@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Built from the solution root: docker build -f <%= path %>/Dockerfile -t <%= name %> .
+ARG RUBY_VERSION=<%= ruby_version %>
+ARG PROJECT=<%= name %>
+
+FROM ruby:${RUBY_VERSION}-slim AS build
+ARG PROJECT
+RUN apt-get update && apt-get install -y --no-install-recommends <%= build_packages.join(" ") %> \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+RUN --mount=type=secret,id=bundle_config,target=/usr/local/bundle/config \
+    bundle install && bundle exec boto deploy prepare ${PROJECT} --out /app
+
+FROM ruby:${RUBY_VERSION}-slim
+<% unless runtime_packages.empty? -%>
+RUN apt-get update && apt-get install -y --no-install-recommends <%= runtime_packages.join(" ") %> \
+    && rm -rf /var/lib/apt/lists/*
+<% end -%>
+RUN useradd --create-home --uid 1000 boto
+WORKDIR /app
+COPY --from=build --chown=boto:boto /app /app
+USER boto
+ENV BOTO_ENV=production
+EXPOSE 3000
+CMD ["bundle", "exec", "boto", "deploy"]

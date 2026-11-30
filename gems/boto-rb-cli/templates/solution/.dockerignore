@@ -1,0 +1,8 @@
+.git
+.env*
+!.env.example
+*.key
+tmp/
+vendor/
+node_modules/
+**/db/*.sqlite3

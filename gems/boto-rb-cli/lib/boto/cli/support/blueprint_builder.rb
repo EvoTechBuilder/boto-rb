@@ -15,11 +15,12 @@ module Boto
       SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
       TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
 
-      # gemfile: the solution's Gemfile, which tells whether a model can have its repository and migration.
-      def initialize(project:, folder:, gemfile:, clock: Time)
+      # gemfile and project_gemfile tell whether a model can have its repository and migration.
+      def initialize(project:, folder:, gemfile:, project_gemfile:, clock: Time)
         @project = project
         @folder = folder
         @gemfile = gemfile
+        @project_gemfile = project_gemfile
         @clock = clock
       end
 
@@ -68,7 +69,8 @@ module Boto
       end
 
       def model(name, args, options)
-        ModelBuilder.new(project: @project, folder: @folder, gemfile: @gemfile, fields: method(:fields), clock: @clock)
+        ModelBuilder.new(project: @project, folder: @folder, gemfile: @gemfile, project_gemfile: @project_gemfile,
+                         fields: method(:fields), clock: @clock)
                     .build(name, args, options)
       end
 

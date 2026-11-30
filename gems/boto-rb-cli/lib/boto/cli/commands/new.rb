@@ -19,8 +19,10 @@ module Boto
         def call
           name, driver = arguments
           ensure_available!(name)
-          files = Generator.new(Generator.official_dir(TEMPLATE)).generate(File.join(cwd, name), locals(name, driver))
-          files.each { |file| out.puts "create #{name}/#{file}" }
+          dir = File.join(cwd, name)
+          files = Generator.new(Generator.official_dir(TEMPLATE)).generate(dir, locals(name, driver))
+          ProjectsGemfile.new(root: dir, projects: []).write(GemfileMerger::HEADER)
+          (files + [ProjectsGemfile::FILE_NAME]).sort.each { |file| out.puts "create #{name}/#{file}" }
           out.puts "Next: cd #{name} && boto add webapi api"
           SUCCESS
         end
@@ -52,8 +54,7 @@ module Boto
         end
 
         def locals(name, driver)
-          { name: name, ruby_version: RUBY_VERSION, boto_version: Boto::CLI::VERSION,
-            database: driver, database_gem: DatabaseGems.driver_declaration(driver) }
+          { name: name, ruby_version: RUBY_VERSION, boto_version: Boto::CLI::VERSION, database: driver }
         end
 
         def ensure_available!(name)

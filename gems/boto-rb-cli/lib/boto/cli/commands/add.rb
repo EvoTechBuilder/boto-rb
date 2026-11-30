@@ -10,7 +10,6 @@ module Boto
         USAGE = "Usage: boto add <template> <name> [--refs a,b]"
         POSITION = 2
         REFS_SEPARATOR = ","
-        GEMS_NOTE = "Run bundle install to install the database gems."
         OPTIONS = [
           Option.new(key: :refs, flags: %w[--refs], argument: "a,b",
                      description: "Projects it references, separated by commas")
@@ -26,14 +25,20 @@ module Boto
           template, project = project_from_arguments
           ensure_available!(project)
           source = botofile_with(project)
-          database = database_setup(template, project, source)
-          missing_gems = database ? GemfileEditor.new(cwd).missing(database.gems) : {}
-          files = generate(template, project)
+          parsed = Boto::Botofile.parse(source, path: botofile_path)
+          driver = parsed.project(project.name).database
+          database = database_setup(template, project, parsed, driver)
+          gemfiles = ProjectGemfileSetup.new(root: cwd, project: project,
+                                             http: Boto::Templates.http?(template.name), driver: driver)
+          missing = gemfiles.missing_root_gems(database)
+          files = generate(template, project, driver) + gemfiles.write_project_gemfile
           files += database.generate(project_dir(project)) if database
           File.write(botofile_path, source)
           files.each { |file| out.puts "create #{project.path}/#{file}" }
           out.puts "update #{BOTOFILE_NAME}"
-          add_gems(missing_gems)
+          gemfiles.regenerate(parsed.projects).each { out.puts _1 }
+          out.puts "create #{DockerFiles::IGNORE_FILE}" if DockerFiles.new(root: cwd).copy_ignore_file
+          gemfiles.append_root_gems(missing).each { out.puts _1 }
           SUCCESS
         end
 
@@ -90,15 +95,16 @@ module Boto
           raise Error, %(directory "#{project.path}" already exists)
         end
 
-        def generate(template, project)
-          Generator.for_template(template).generate(project_dir(project), template_locals(project))
+        def generate(template, project, driver)
+          Generator.for_template(template).generate(project_dir(project), template_locals(project, driver))
         end
 
         def project_dir(project) = File.join(cwd, project.path)
 
-        def template_locals(project)
+        def template_locals(project, driver)
           { name: project.name, namespace: project.namespace_name, refs: project.refs,
-            template: project.template, boto_version: Boto::CLI::VERSION }
+            template: project.template, boto_version: Boto::CLI::VERSION,
+            **DockerFiles.new(root: cwd).locals(project, driver) }
         end
 
         # Parses the new Botofile before anything is written, so a bad line never reaches disk.
@@ -116,20 +122,10 @@ module Boto
         end
 
         # Only HTTP templates talk to a database; the driver is the one the solution declares, default included.
-        def database_setup(template, project, source)
+        def database_setup(template, project, parsed, driver)
           return unless Boto::Templates.http?(template.name)
 
-          parsed = Boto::Botofile.parse(source, path: botofile_path)
-          DatabaseSetup.new(solution: parsed.name, project: project.name,
-                            driver: parsed.project(project.name).database)
-        end
-
-        def add_gems(missing)
-          return if missing.empty?
-
-          GemfileEditor.new(cwd).append(missing)
-          out.puts "update Gemfile"
-          out.puts GEMS_NOTE
+          DatabaseSetup.new(solution: parsed.name, project: project.name, driver: driver)
         end
 
         def botofile_path = File.join(cwd, BOTOFILE_NAME)

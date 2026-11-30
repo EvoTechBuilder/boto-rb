@@ -93,6 +93,13 @@ class Boto::CLI::ProjectGemfileTest < Minitest::Test
     assert_empty project_gemfile.declarations
   end
 
+  def test_declares_tells_whether_a_gem_is_in_the_project_gemfile
+    read(%(gem "boto-rb-data", require: "boto/database"\n))
+
+    assert project_gemfile.declares?("boto-rb-data")
+    refute project_gemfile.declares?("boto-rb-security")
+  end
+
   def test_invalid_gemfile_raises_with_its_relative_path
     gemfile = <<~RUBY
       gem "pg"

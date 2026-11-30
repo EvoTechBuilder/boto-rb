@@ -328,16 +328,118 @@ class Boto::CLI::AddCommandTest < Minitest::Test
     end
   end
 
-  def test_database_gems_already_declared_are_not_repeated
+  def test_webapi_writes_project_gemfile_with_its_gems
     with_solution do |dir|
       out = StringIO.new
-
       add_command(%w[webapi api], cwd: dir, out: out).call
 
-      gemfile = read(dir, "Gemfile")
-      assert_equal 1, gemfile.scan(/^gem "sqlite3"/).size
-      assert_equal 1, gemfile.scan(/^gem "boto-rb-data"/).size
+      gemfile = read(dir, "apps/api/Gemfile")
+      assert_includes gemfile.lines.map(&:chomp), 'gem "boto-rb-security"'
+      assert_includes gemfile.lines.map(&:chomp), 'gem "boto-rb-data"'
+      assert_includes gemfile, %(gem "sqlite3", "~> 2.0")
+      assert_includes out.string, "create apps/api/Gemfile"
+    end
+  end
+
+  def test_library_project_gemfile_has_no_gems
+    with_solution do |dir|
+      add_command(%w[library domain], cwd: dir).call
+
+      assert_equal %(# Gems this project uses. Run `boto bundle` after changing this file.\n) \
+                   + %(source "https://rubygems.org"\n), read(dir, "libs/domain/Gemfile")
+    end
+  end
+
+  def test_new_solution_leaves_the_root_gemfile_alone
+    with_solution do |dir|
+      before = read(dir, "Gemfile")
+      add_command(%w[webapi api], cwd: dir).call
+
+      assert_equal before, read(dir, "Gemfile")
+    end
+  end
+
+  def test_new_solution_regenerates_gemfile_projects_and_says_to_bundle
+    with_solution do |dir|
+      out = StringIO.new
+      add_command(%w[webapi api], cwd: dir, out: out).call
+
+      gemfile_projects = read(dir, "Gemfile.projects")
+      assert_match(/^gem "boto-rb-security", .*:boto_project_api/, gemfile_projects)
+      assert_match(/^gem "sqlite3", .*:boto_project_api/, gemfile_projects)
+      assert_includes out.string, "update Gemfile.projects"
+      assert_includes out.string, "Run boto bundle to install the project's gems."
       refute_includes out.string, "Run bundle install"
+    end
+  end
+
+  def test_webapi_generates_dockerfile_with_the_project_and_the_solution_ruby
+    with_solution do |dir|
+      File.write(File.join(dir, ".ruby-version"), "3.4.5\n")
+      add_command(%w[webapi api], cwd: dir).call
+
+      dockerfile = read(dir, "apps/api/Dockerfile")
+      assert_includes dockerfile, "ARG RUBY_VERSION=3.4.5\n"
+      assert_includes dockerfile, "ARG PROJECT=api\n"
+      assert_includes dockerfile, "docker build -f apps/api/Dockerfile -t api ."
+      assert_includes dockerfile.partition("FROM ").last, "ARG PROJECT\n"
+      assert_includes dockerfile, "USER boto"
+      assert_no_template_leftovers(File.join(dir, "apps", "api"))
+    end
+  end
+
+  def test_dockerfile_installs_libpq_only_with_postgres
+    with_solution(database: "postgres") do |dir|
+      add_command(%w[webapi api], cwd: dir).call
+
+      dockerfile = read(dir, "apps/api/Dockerfile")
+      assert_includes dockerfile, "libpq-dev"
+      assert_includes dockerfile, "libpq5"
+    end
+  end
+
+  def test_dockerfile_installs_no_database_packages_with_sqlite
+    with_solution do |dir|
+      add_command(%w[webapi api], cwd: dir).call
+
+      dockerfile = read(dir, "apps/api/Dockerfile")
+      refute_includes dockerfile, "libpq"
+      refute_includes dockerfile, "libmariadb"
+      assert_includes dockerfile, "build-essential"
+    end
+  end
+
+  def test_missing_dockerignore_is_created_from_the_template
+    with_solution do |dir|
+      File.delete(File.join(dir, ".dockerignore"))
+      out = StringIO.new
+      add_command(%w[webapi api], cwd: dir, out: out).call
+
+      assert_includes read(dir, ".dockerignore"), "**/db/*.sqlite3\n"
+      assert_includes out.string, "create .dockerignore"
+    end
+  end
+
+  def test_existing_dockerignore_is_kept
+    with_solution do |dir|
+      File.write(File.join(dir, ".dockerignore"), "mine\n")
+      add_command(%w[webapi api], cwd: dir).call
+
+      assert_equal "mine\n", read(dir, ".dockerignore")
+    end
+  end
+
+  def test_legacy_solution_keeps_gems_in_the_root_gemfile
+    with_solution do |dir|
+      File.write(File.join(dir, "Gemfile"), %(source "https://rubygems.org"\n))
+      out = StringIO.new
+      add_command(%w[webapi api], cwd: dir, out: out).call
+
+      assert_includes read(dir, "Gemfile"), %(gem "boto-rb-data")
+      assert_includes out.string, "update Gemfile"
+      refute File.exist?(File.join(dir, "apps/api/Gemfile"))
+      refute_includes out.string, "Gemfile.projects"
+      assert File.file?(File.join(dir, "apps/api/Dockerfile"))
     end
   end
 
@@ -361,9 +463,10 @@ class Boto::CLI::AddCommandTest < Minitest::Test
     YAML.safe_load(ERB.new(template).result_with_hash(env: env), permitted_classes: [], aliases: false)
   end
 
-  def with_solution
+  def with_solution(database: nil)
+    argv = database ? ["shop", "--database", database] : ["shop"]
     Dir.mktmpdir do |tmp|
-      Boto::CLI::Commands::New.new(["shop"], out: StringIO.new, err: StringIO.new, cwd: tmp).call
+      Boto::CLI::Commands::New.new(argv, out: StringIO.new, err: StringIO.new, cwd: tmp).call
       yield File.join(tmp, "shop")
     end
   end
