@@ -34,6 +34,42 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   RUBY
   ORDERS_PATH = "apps/orders/endpoints/order.rb"
+  ROOT_GEMFILE = <<~RUBY
+    source "https://rubygems.org"
+    gem "boto-rb"
+    eval_gemfile "Gemfile.projects"
+  RUBY
+  EMPTY_GEMFILE = %(source "https://rubygems.org"\n)
+  STRIPE_GEMFILE = <<~RUBY
+    source "https://rubygems.org"
+    gem "stripe", "~> 12.0"
+  RUBY
+  OLD_STRIPE_GEMFILE = <<~RUBY
+    source "https://rubygems.org"
+    gem "stripe", "~> 11.0"
+  RUBY
+  SECURITY_LINE = %(gem "boto-rb-security"\n)
+  SECURITY_GEMFILE = %(source "https://rubygems.org"\n#{SECURITY_LINE})
+  CORS_APP = <<~RUBY
+    Boto.configure do |app|
+      app.use :cors
+    end
+  RUBY
+  HEALTH_APP = <<~RUBY
+    Boto.configure do |app|
+      app.use :health
+    end
+  RUBY
+  UNEVALUATED_APP = <<~RUBY
+    Boto.configure do |app|
+      app.use :cors, origins: ENV.fetch("BOTO_CHECK_TEST_MISSING_VARIABLE")
+    end
+  RUBY
+  OUT_OF_DATE_LINE = "Gemfile.projects is out of date with the projects' Gemfiles (run `boto bundle`):"
+  UNDECLARED_CORS = <<~TEXT.chomp
+    apps/orders/config/app.rb uses :cors from "boto-rb-security", which apps/orders/Gemfile does not declare (nor its refs).
+    Add `gem "boto-rb-security"` to apps/orders/Gemfile and run `boto bundle`.
+  TEXT
 
   def test_clean_solution_succeeds
     Dir.mktmpdir do |cwd|
@@ -122,7 +158,148 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  def test_gemfile_projects_out_of_date_names_the_gems_to_add
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/billing" => STRIPE_GEMFILE })
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "#{OUT_OF_DATE_LINE}\n  + stripe"
+    end
+  end
+
+  def test_gemfile_projects_up_to_date_succeeds
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/billing" => STRIPE_GEMFILE })
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_empty err
+    end
+  end
+
+  def test_gemfile_conflict_is_reported_as_a_problem
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/billing" => STRIPE_GEMFILE, "apps/orders" => OLD_STRIPE_GEMFILE })
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "has conflicting versions across projects:"
+    end
+  end
+
+  def test_gemfile_check_runs_when_a_project_is_named
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/billing" => STRIPE_GEMFILE })
+
+      status, _out, err = check_result(cwd, ["domain"])
+
+      assert_equal 1, status
+      assert_includes err, OUT_OF_DATE_LINE
+    end
+  end
+
+  def test_plugin_gem_missing_from_project_gemfile_fails
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      sync_projects_gemfile(cwd)
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_empty out
+      assert_equal "#{UNDECLARED_CORS}\n", err
+    end
+  end
+
+  def test_plugin_gem_declared_by_a_ref_succeeds
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE, "apps/billing" => SECURITY_GEMFILE })
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      sync_projects_gemfile(cwd)
+
+      assert_equal 0, check_result(cwd).first
+    end
+  end
+
+  def test_plugin_gem_declared_by_the_root_succeeds
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE }, root: ROOT_GEMFILE + SECURITY_LINE)
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      sync_projects_gemfile(cwd)
+
+      assert_equal 0, check_result(cwd).first
+    end
+  end
+
+  def test_boto_rb_plugin_needs_no_extra_gem
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
+      write(cwd, "apps/orders/config/app.rb", HEALTH_APP)
+      sync_projects_gemfile(cwd)
+
+      assert_equal 0, check_result(cwd).first
+    end
+  end
+
+  def test_plugin_config_that_cannot_be_evaluated_is_reported
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
+      write(cwd, "apps/orders/config/app.rb", UNEVALUATED_APP)
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "apps/orders/config/app.rb could not be evaluated:"
+    end
+  end
+
+  def test_gem_checks_do_not_run_without_project_or_root_gemfiles
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_empty err
+    end
+  end
+
   private
+
+  def write_gemfiles(cwd, gemfiles, root: ROOT_GEMFILE)
+    write(cwd, "Gemfile", root)
+    gemfiles.each { |project_path, content| write(cwd, File.join(project_path, "Gemfile"), content) }
+  end
+
+  def sync_projects_gemfile(cwd)
+    plan = Boto::Botofile.load(File.join(cwd, "Botofile"))
+    write(cwd, "Gemfile.projects", Boto::CLI::ProjectsGemfile.new(root: cwd, projects: plan.projects).expected)
+  end
+
+  def check_result(cwd, argv = [])
+    out = StringIO.new
+    err = StringIO.new
+    status = check_command(argv, cwd: cwd, out: out, err: err).call
+    [status, out.string, err.string]
+  end
 
   def write_solution(cwd, orders: ORDERS_SOURCE)
     write(cwd, "Botofile", BOTOFILE)

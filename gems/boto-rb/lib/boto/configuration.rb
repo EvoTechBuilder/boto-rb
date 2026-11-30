@@ -190,6 +190,9 @@ module Boto
       declaration && build(declaration)
     end
 
+    # Classes of the declared plugins, read without building them (the tools that list gems must not need secrets).
+    def plugin_classes = @declarations.values.map(&:klass)
+
     private
 
     # Checks the whole list before anything is added, so a failed call leaves the declarations as they were.

@@ -11,8 +11,8 @@ module Boto
         def call
           plan = solution
           names = requested_names(plan)
-          violations = Boto::Isolation.check(plan, root: cwd, projects: names)
-          return report_violations(violations) if violations.any?
+          problems = problems(plan, names)
+          return report_problems(problems) if problems.any?
 
           count = (names || plan.projects).size
           out.puts "No isolation violations in #{count} #{count == 1 ? "project" : "projects"}"
@@ -20,6 +20,17 @@ module Boto
         end
 
         private
+
+        def problems(plan, names)
+          gems = GemCheck.new(plan, root: cwd)
+          checked = names || plan.projects.map(&:name)
+          isolation_problems(plan, names) + gems.gemfile_problems + gems.plugin_problems(checked)
+        end
+
+        def isolation_problems(plan, names)
+          violations = Boto::Isolation.check(plan, root: cwd, projects: names)
+          violations.any? ? [Boto::IsolationError.new(violations).message] : []
+        end
 
         def requested_names(plan)
           raise Error, USAGE if argv.size > 1
@@ -37,8 +48,8 @@ module Boto
           raise Error, %(unknown project "#{name}")
         end
 
-        def report_violations(violations)
-          err.puts Boto::IsolationError.new(violations).message
+        def report_problems(problems)
+          err.puts problems.join("\n\n")
           FAILURE
         end
       end

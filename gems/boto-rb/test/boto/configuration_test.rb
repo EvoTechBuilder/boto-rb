@@ -358,6 +358,15 @@ module Boto
       assert_nil @config.build_only(:missing)
     end
 
+    def test_plugin_classes_lists_declarations_without_building_them
+      @config.use(ConfigurationTestPlugins::Resolving, value: -> { raise "secrets must not be read" })
+      log = []
+      @config.use(ConfigurationTestPlugins::Counting, log: log)
+
+      assert_equal [ConfigurationTestPlugins::Resolving, ConfigurationTestPlugins::Counting], @config.plugin_classes
+      assert_empty log
+    end
+
     def test_env_is_the_object_given_to_configuration
       env = Object.new
       config = Boto::Configuration.new(env_name: "test", env: env)
