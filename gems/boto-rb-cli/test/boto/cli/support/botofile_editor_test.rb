@@ -80,6 +80,41 @@ class Boto::CLI::BotofileEditorTest < Minitest::Test
     assert_equal "refs must be a literal array", error.message
   end
 
+  def test_keep_projects_removes_other_projects_with_their_line
+    source = %(solution "shop"\nproject "domain", template: :library\nproject "api", template: :webapi\n)
+    assert_equal %(solution "shop"\nproject "domain", template: :library\n),
+                 Boto::CLI::BotofileEditor.keep_projects(source, %w[domain])
+  end
+
+  def test_keep_projects_removes_block_and_multiline_declarations
+    source = <<~BOTOFILE
+      solution "shop"
+      database :sqlite
+      project "domain", template: :library
+      project "orders",
+              template: :webapi,
+              refs: %w[domain] do
+        generators tests: false
+      end
+      project "api", template: :webapi, # trailing comment
+                     refs: %w[domain]
+    BOTOFILE
+    result = Boto::CLI::BotofileEditor.keep_projects(source, %w[domain])
+
+    assert_equal <<~BOTOFILE, result
+      solution "shop"
+      database :sqlite
+      project "domain", template: :library
+    BOTOFILE
+    assert_equal %w[domain], Boto::Botofile.parse(result).projects.map(&:name)
+  end
+
+  def test_keep_projects_keeps_comments_and_settings_of_kept_lines
+    source = %(solution "shop"\n# kept\nproject "domain", template: :library\nproject "api", template: :webapi\n)
+    assert_equal %(solution "shop"\n# kept\nproject "domain", template: :library\n),
+                 Boto::CLI::BotofileEditor.keep_projects(source, %w[domain])
+  end
+
   private
 
   def add_ref(source, project, ref)

@@ -10,6 +10,7 @@ module Boto
       REFS_KEY = "refs"
       WORD_ARRAY_OPENINGS = %w[%w %i].freeze
       SYNTAX_ERROR_MESSAGE = "Botofile has syntax errors"
+      NEWLINE = "\n"
 
       def self.add_ref(source, project:, ref:)
         call = find_project_call(parse(source), project)
@@ -18,6 +19,13 @@ module Boto
 
         array = refs_array(option, project, ref)
         splice(source, array.closing_loc.start_offset, array_insertion(array, ref))
+      end
+
+      # Removes the top-level `project` declarations whose name is not in names, with their whole line.
+      # Offsets come from the original source, so the statements are removed from the last one backwards.
+      def self.keep_projects(source, names)
+        dropped = parse(source).statements.body.select { |node| dropped_project?(node, names) }
+        dropped.reverse_each.reduce(source) { |text, node| remove_statement(text, node) }
       end
 
       def self.parse(source)
@@ -35,16 +43,34 @@ module Boto
       end
 
       def self.project_call?(node, project)
-        node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == PROJECT_METHOD &&
-          string_named?(first_argument(node), project)
+        project_name(node) == project
+      end
+
+      # Name of a top-level `project "name"` call, nil for any other statement.
+      def self.project_name(node)
+        return unless node.is_a?(Prism::CallNode) && node.receiver.nil? && node.name == PROJECT_METHOD
+
+        argument = first_argument(node)
+        argument.unescaped if argument.is_a?(Prism::StringNode)
       end
 
       def self.first_argument(call)
         call.arguments&.arguments&.first
       end
 
-      def self.string_named?(node, name)
-        node.is_a?(Prism::StringNode) && node.unescaped == name
+      def self.dropped_project?(node, names)
+        name = project_name(node)
+        !name.nil? && !names.include?(name)
+      end
+
+      def self.remove_statement(source, node)
+        cut(source, node.location.start_offset, line_end(source, node.location.end_offset))
+      end
+
+      # Past the statement's own line, so a trailing comment on that line goes with it.
+      def self.line_end(source, offset)
+        newline = source.byteslice(offset..).b.index(NEWLINE)
+        newline ? offset + newline + NEWLINE.bytesize : source.bytesize
       end
 
       def self.refs_option(call)
@@ -85,6 +111,10 @@ module Boto
       # Prism offsets are byte offsets, so splice on bytes and restore the source encoding.
       def self.splice(source, offset, text)
         (source.byteslice(0, offset).b + text.b + source.byteslice(offset..).b).force_encoding(source.encoding)
+      end
+
+      def self.cut(source, from, to)
+        (source.byteslice(0, from).b + source.byteslice(to..).b).force_encoding(source.encoding)
       end
     end
   end
