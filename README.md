@@ -48,6 +48,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Botofile](#botofile)
   - [Estrutura de pastas](#estrutura-de-pastas)
   - [Namespaces e isolamento](#namespaces-e-isolamento)
+  - [Gems de cada projeto](#gems-de-cada-projeto)
 - **Construindo uma API**
   - [Endpoints](#endpoints)
   - [Versões da API](#versões-da-api)
@@ -67,6 +68,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
 - **Operação**
   - [Rodando a solution](#rodando-a-solution)
   - [Gateway e painel `/_boto`](#gateway-e-painel-_boto)
+  - [Deploy](#deploy)
   - [Gerando código](#gerando-código)
   - [Testes](#testes)
 - **Referência**
@@ -104,16 +106,37 @@ repositório com cópias do código compartilhado.
 ```bash
 gem install boto-rb-cli
 
-boto new loja            # cria a solution: Botofile, Gemfile, AGENTS.md, .ruby-version e .gitignore
+boto new loja                # cria a solution: Botofile, Gemfiles, bin/, AGENTS.md, .ruby-version...
 cd loja
-bundle install
+bin/setup                    # bundle install, .env a partir dos .env.example, migrations
 
-boto add library dominio # cria libs/dominio
-boto add webapi pedidos  # cria apps/pedidos
-boto ref pedidos dominio # pedidos passa a enxergar Dominio::
+bin/boto add library dominio # cria libs/dominio
+bin/boto add webapi pedidos  # cria apps/pedidos, com Gemfile, Dockerfile e bin/
+bin/boto ref pedidos dominio # pedidos passa a enxergar Dominio::
+bin/boto bundle              # instala as gems dos projetos novos
 
-boto run                 # sobe os serviços HTTP em http://127.0.0.1:3000, 3001...
-boto test                # roda os testes de todos os projetos
+bin/dev                      # sobe os serviços HTTP em http://127.0.0.1:3000, 3001...
+bin/boto test                # roda os testes de todos os projetos
+```
+
+### Scripts `bin/`
+
+| Script | O que faz |
+|---|---|
+| `bin/boto` | O `boto` da solution, na versão do `Gemfile.lock`, sem `bundle exec`. |
+| `bin/setup` | Prepara um clone novo: `bundle install`, cria cada `.env` a partir do `.env.example` (sem sobrescrever) e roda as migrations. Pode rodar de novo. |
+| `bin/dev` | `bin/boto run`, repassando os argumentos. |
+| `bin/console` | IRB com a solution inteira carregada. |
+
+Cada projeto tem também o seu `bin/`, que já preenche o projeto nos
+comandos:
+
+```bash
+cd apps/pedidos
+bin/boto test                  # = boto test pedidos
+bin/boto db migrate            # = boto db migrate pedidos
+bin/boto generate model order "total:decimal{10,2}"
+bin/console                    # IRB só com pedidos e suas refs
 ```
 
 > [!TIP]
@@ -152,9 +175,14 @@ ciclo entre projetos, é erro. O `boto graph` mostra o grafo de dependências.
 ```
 loja/
 ├── Botofile
-├── Gemfile
+├── Gemfile                   # gems da solution: o framework, ferramentas e o grupo test
+├── Gemfile.projects          # gerado pelo `boto bundle` a partir dos Gemfiles dos projetos
+├── Gemfile.lock              # um só para a solution
+├── .dockerignore
 ├── apps/                     # projetos webapi
 │   └── pedidos/
+│       ├── Gemfile           # gems deste projeto
+│       ├── Dockerfile        # imagem deste serviço (veja Deploy)
 │       ├── config/app.rb     # plugins do projeto
 │       ├── endpoints/        # um endpoint por classe
 │       ├── middlewares/      # middlewares próprios do projeto
@@ -180,6 +208,44 @@ Cada projeto tem um namespace derivado do nome. O
 Isso evita colisões quando a solution roda num processo só e reforça o
 isolamento: `pedidos` usa `Dominio::` porque referencia `dominio`. O
 `boto check` aponta o uso do namespace de um projeto sem a referência.
+
+### Gems de cada projeto
+
+Cada projeto declara as gems que usa no próprio `Gemfile`. As referências
+entre projetos ficam no Botofile, nunca no Gemfile.
+
+```ruby
+# apps/pedidos/Gemfile
+source "https://rubygems.org"
+
+gem "boto-rb-security"   # gems do Boto sem versão: vale a da solution
+gem "boto-rb-data"
+gem "stripe", "~> 12.0"
+
+source "https://gems.empresa.com.br" do
+  gem "auth-interno", "~> 2.0"
+end
+```
+
+Depois de mudar um Gemfile de projeto, rode `boto bundle`. Ele junta os
+Gemfiles no `Gemfile.projects` (cada gem uma vez, num grupo por projeto) e
+roda o `bundle install`; argumentos vão para o Bundler
+(`boto bundle update stripe`).
+
+- **Uma versão por gem na solution:** em desenvolvimento tudo roda num
+  processo, então há um só `Gemfile.lock`. Restrições compatíveis se combinam
+  (`>= 6.0` e `~> 6.19`); versões incompatíveis, a mesma gem de fontes
+  diferentes ou com opções diferentes são recusadas, com arquivo e linha.
+- **Gems privadas** (servidor da empresa, `git:`, `path:`) funcionam como em
+  qualquer Gemfile. As credenciais ficam no `bundle config` ou em variáveis
+  `BUNDLE_*`, nunca no Gemfile.
+- **O `Gemfile` da raiz** é seu, para o que vale para a solution inteira:
+  ferramentas como o `rubocop`, gems de template e o grupo `test`. Uma gem não
+  pode estar nele e num projeto ao mesmo tempo.
+- **`boto check`** acusa um `Gemfile.projects` desatualizado e um plugin
+  ligado num projeto cuja gem ele (ou suas refs) não declara. Em
+  desenvolvimento a gem estaria carregada por outro projeto, e o erro só
+  apareceria na imagem do serviço.
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
@@ -851,6 +917,45 @@ end
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
+## Deploy
+
+Cada serviço vira uma imagem Docker só com o próprio código, as libs que ele
+referencia e as gems deles. O `boto add webapi` gera o Dockerfile do projeto,
+que se constrói a partir da raiz da solution:
+
+```bash
+docker build -f apps/pedidos/Dockerfile -t pedidos .
+docker build -f apps/pedidos/Dockerfile -t pedidos \
+  --secret id=bundle_config,src=$HOME/.bundle/config .   # com gems privadas
+```
+
+O Dockerfile não precisa ser regenerado: refs e gems novas entram no próximo
+build. Ele é seu, para editar (pacotes do sistema, imagem base). Dentro dele,
+dois comandos fazem o trabalho:
+
+- **`boto deploy prepare <projeto> --out DIR`**, no estágio de build: copia o
+  projeto e o fecho de refs (sem `test/` e sem `.env*`), escreve um Botofile
+  só com eles e instala as gems desses projetos, em modo deployment.
+- **`boto deploy`**, o comando da imagem: sobe o único serviço da solution
+  reduzida com `BOTO_ENV=production`, em `0.0.0.0`, na `PORT` do ambiente,
+  sem reload e com graceful shutdown.
+
+O mesmo vale fora do Docker, por exemplo para conferir o que vai para a
+imagem:
+
+```bash
+boto deploy prepare pedidos --out ../build/pedidos
+cd ../build/pedidos && bundle exec boto deploy
+```
+
+- As credenciais de gems privadas entram só no estágio de build, como secret;
+  a imagem final não as carrega e roda com um usuário sem privilégios.
+- Em produção as variáveis vêm do ambiente: nenhum `.env` vai para a imagem.
+- Migrations não rodam no `boto deploy`: rode `boto db migrate` como etapa do
+  seu pipeline.
+
+<p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
+
 ## Gerando código
 
 O `boto generate` (ou `boto g`) cria o arquivo na pasta certa, com o namespace
@@ -928,13 +1033,22 @@ assert_equal 200, response.status
 | `boto ref <projeto> <referência>` | Adiciona uma referência e recusa ciclos. |
 | `boto generate <tipo> <projeto> <nome>` | Gera schema, model, endpoint ou operation com o teste (`boto g`, `--skip-tests`, `--force`). |
 | `boto graph` | Mostra o grafo de dependências. |
-| `boto check [projeto]` | Confere o isolamento entre projetos. |
+| `boto bundle [args]` | Junta os Gemfiles dos projetos no `Gemfile.projects` e roda `bundle` (padrão `install`). |
+| `boto check [projeto]` | Confere o isolamento entre projetos, o `Gemfile.projects` e as gems dos plugins. |
 | `boto run [projeto]` | Sobe os serviços num processo, com reload em development (`--port`, `--host`, `--no-reload`, `--shutdown-timeout`, `--drain-delay`). Com um gateway, tudo responde na porta dele. |
 | `boto test [projeto]` | Roda os testes (`--affected`, `--base REF`). |
 | `boto db <migrate\|rollback\|status> [projeto]` | Migrations por projeto (`--steps N` no rollback). Precisa da `boto-rb-data`. |
 | `boto openapi <projeto>` | Imprime ou grava (`-o`) o documento OpenAPI (`--api-version`). |
+| `boto deploy prepare <projeto> --out DIR` | Monta a solution reduzida de um serviço, com só suas refs e gems. |
+| `boto deploy` | Sobe o serviço da solution reduzida em produção (`--shutdown-timeout`, `--drain-delay`). |
+| `boto console [projeto]` | Abre um IRB com a solution, ou com um projeto e suas refs, carregados. |
 
 `boto help <comando>` mostra as opções, e `boto -v`, a versão.
+
+Nos comandos que recebem projeto (`run`, `test`, `check`, `openapi`, `db`,
+`generate`, `console`, `deploy prepare`), a variável `BOTO_PROJECT` vale como
+projeto padrão; um projeto passado no comando vence. É ela que o `bin/boto` de
+cada projeto define.
 
 ## Estendendo o Boto
 

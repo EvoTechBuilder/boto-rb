@@ -9,8 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Boto::Middleware`: project middlewares outside the plugin format. A subclass implements `call(env)` and continues with `call_next(env)`; `request(env)` wraps the env in a `Rack::Request`, and options are validated at boot in a private `configure`.
 - `app.middleware [A, B]` in `config/app.rb` runs project middlewares in array order, after the global plugins and before routing; `middleware A, **options` in an endpoint runs it for that endpoint only, after `:auth` and `:rate_limit`.
 - Projects load a `middlewares/` folder under their namespace (`apps/pedidos/middlewares/request_id.rb` -> `Pedidos::RequestId`).
+- Each project declares its gems in its own `Gemfile`. `boto bundle [args]` merges them into `Gemfile.projects`, which the root `Gemfile` loads with `eval_gemfile`: each gem appears once, in a Bundler group per project (`Project#bundle_group`, `boto_project_<name>`), with one `Gemfile.lock` for the solution. Compatible requirements are combined; conflicting versions, sources or options, and gems the root `Gemfile` already declares, are refused with their file and line. Boto gems declared without a version get the solution's version.
+- `boto deploy prepare <project> --out DIR` copies a project, its refs and the solution files into a directory, with a Botofile of only those projects, and installs only their gems. `boto deploy` serves the only HTTP project of that reduced solution with production defaults (`BOTO_ENV=production`, host `0.0.0.0`, the `PORT` of the environment, no reload, graceful shutdown).
+- `boto add webapi` writes a `Dockerfile` for the project, built from the solution root (`docker build -f apps/<name>/Dockerfile .`), and `boto new` writes a `.dockerignore`.
+- `boto check` reports a `Gemfile.projects` that `boto bundle` would change, and a plugin whose gem the project and its refs do not declare.
+- `BOTO_PROJECT` is the default project of `run`, `test`, `check`, `openapi`, `db`, `generate`, `console` and `deploy prepare`; a project given on the command line wins.
+- `boto console [project]` opens IRB with the solution's code loaded, or with one project and its refs only.
+- `boto new` writes `bin/boto` (the solution's `boto` without `bundle exec`), `bin/setup` (bundle, `.env` from `.env.example`, migrations), `bin/console` and `bin/dev`; `boto add` writes `bin/boto` and `bin/console` in the project, which set `BOTO_PROJECT`.
+- `Boto::Configuration#plugin_classes` lists the declared plugins without building them.
 
 ### Changed
+
+- New solutions: the root `Gemfile` declares only `boto-rb`, `boto-rb-cli` and the `test` group, and loads `Gemfile.projects`. `boto add` writes `boto-rb-security`, `boto-rb-data` and the database driver to the project's `Gemfile` instead of the root one. Solutions whose root `Gemfile` does not load `Gemfile.projects` keep the previous behavior.
 
 - Every layer of the request now answers the errors raised inside it: the endpoint run, each middleware and each plugin. A `Boto::Error` (such as `not_found`, a `422` from the schema, or one raised by a middleware or plugin) or an unexpected error (a `500`, logged once) comes back to the layer outside as `[status, headers, body]` instead of an exception, so `call_next` and a plugin's `app.call` always return a response. Global plugins such as `:cors` now add their headers to these error responses too. The response body and status are unchanged.
 

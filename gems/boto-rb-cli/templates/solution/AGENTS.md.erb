@@ -9,6 +9,7 @@ without code changes.
 ## Solution guidelines
 
 - The `Botofile` at the root declares every project, its template and its `refs`. It is the source of truth for the dependency graph
+- Run commands through `bin/boto` (no `bundle exec`). Inside a project folder, `bin/boto` already targets that project (`apps/pedidos/bin/boto test`). `bin/setup` prepares a fresh clone, `bin/console` opens IRB with the code loaded
 - Projects live in `apps/` (HTTP: `webapi`, `gateway`...), `libs/` (`library`) and `workers/`
 - Every project has its **own namespace**, derived from its name: `apps/catalogo` is `Catalogo::`
 - A project may **only** use the namespaces of the projects in its `refs`. Using any other one is an error caught by `boto check`
@@ -17,6 +18,9 @@ without code changes.
       boto ref pedidos catalogo
 
 - The default database is <%= database %> (`database` in the `Botofile`)
+- Each project declares the gems it uses in its own `Gemfile` (`apps/<project>/Gemfile`). Boto gems go there **without** a version (`gem "boto-rb-security"`); the solution's version applies. After changing it, run `boto bundle`
+- **Never** edit `Gemfile.projects`: `boto bundle` writes it. The root `Gemfile` holds only what the whole solution uses (the framework, tools, the `test` group); a gem never goes both there and in a project
+- Every gem has one version for the whole solution (one `Gemfile.lock`). If `boto bundle` reports conflicting versions, align the requirement in every project instead of forcing one
 
 ## Ruby guidelines
 
@@ -39,7 +43,8 @@ without code changes.
 - **Always** quote fields that use `{...}` (`'price:decimal{10,2}'`); the shell expands the braces otherwise
 - `boto g endpoint` deduces verb, route and schemas from `index`, `show`, `create`, `update`, `destroy` and `search` (`products/show` is `GET /products/:id`)
 - Run `boto help <command>` to read the options of a command before guessing them
-- `boto test [project | --affected]` runs Minitest per project; `boto check` checks isolation; `boto run [project]` starts the solution; `boto db migrate|rollback|status [project]` manages migrations; `boto openapi <project> [--api vN]` prints the OpenAPI document
+- `boto test [project | --affected]` runs Minitest per project; `boto check` checks isolation, `Gemfile.projects` and plugin gems; `boto run [project]` starts the solution; `boto db migrate|rollback|status [project]` manages migrations; `boto openapi <project> [--api vN]` prints the OpenAPI document
+- Each HTTP project has a `Dockerfile`, built from the solution root (`docker build -f apps/<project>/Dockerfile .`). It runs `boto deploy prepare` and `boto deploy`; **never** copy `.env*` files or secrets into an image
 
 ## Boto endpoint guidelines
 
