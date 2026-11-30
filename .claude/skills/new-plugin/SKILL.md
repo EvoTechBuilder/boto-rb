@@ -24,8 +24,9 @@ description: Use ao criar ou alterar um plugin do Boto (auth, cors, rate_limit, 
 4. Valide as opções no `configure` e lance `ArgumentError` com mensagem
    clara, para falhar no boot. Leia os segredos uma vez, com
    `Boto::Security::Secrets.resolve`.
-5. Se for um plugin de segurança, coloque-o na posição certa da ordem fixa
-   (hosts -> cors -> secure_headers -> sessions -> csrf -> auth -> rate_limit).
+5. Coloque o plugin na posição certa da ordem fixa (health -> hosts -> cors ->
+   secure_headers -> sessions -> csrf -> openapi -> swagger_ui -> scalar ->
+   auth -> rate_limit). Plugin fora da lista entra no fim.
    A posição precisa ser atualizada em `Boto::Plugin::ORDER`, no CLAUDE.md e
    em `.claude/rules/security.md`.
 6. Com `scope :endpoint`, o `skip :<nome>` no `Boto::Endpoint` já funciona e

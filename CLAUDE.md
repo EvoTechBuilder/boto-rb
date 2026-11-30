@@ -5,7 +5,7 @@ Evo Tech Builder. O nome vem do boto, o golfinho da Amazônia.
 
 ## Proposta de valor
 
-Organizar projetos Ruby como as *solutions* do .NET: uma solution reúne vários
+Organizar projetos Ruby em *solutions*: uma solution reúne vários
 projetos (frontends, APIs, workers, bibliotecas compartilhadas) com referências
 explícitas entre eles. O Ruby não tem nada nativo equivalente; esse é o
 diferencial do Boto. Performance alta é um requisito, mas não é o único
@@ -15,7 +15,7 @@ argumento.
 
 ## Conceitos centrais
 
-- **Botofile**: DSL Ruby na raiz da solution, equivalente ao `.sln`. Cada
+- **Botofile**: DSL Ruby na raiz da solution, que descreve a solution. Cada
   projeto declara o template de origem e suas referências.
   ```ruby
   solution "loja"
@@ -38,7 +38,7 @@ argumento.
 
 ## Templates
 
-Equivalentes aos `dotnet new <template>`:
+Escolhidos no `boto add <template>`:
 
 - **web**: páginas renderizadas no servidor, estilo Rails/Hotwire. Views em ERB
   ou Phlex, Turbo e Stimulus configurados, assets via importmap (sem Node).
@@ -56,10 +56,9 @@ Equivalentes aos `dotnet new <template>`:
 - **library**: código compartilhado entre projetos.
 
 Templates são **distribuídos como gems**. Os oficiais vêm embutidos; terceiros
-podem publicar os seus (`boto templates install boto-template-graphql`), como
-no `dotnet new install`.
+podem publicar os seus (`boto templates install boto-template-graphql`).
 
-## CLI (papel do `dotnet`)
+## CLI
 
 - `boto new <solution> [-t <template>]` (sem template: solution vazia)
 - `boto add <template> <nome> [--refs a,b] [--framework react|vue]`
@@ -153,12 +152,13 @@ boto/
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
-│   ├── boto-rb-gateway/  # template gateway, plugin :gateway e painel /_boto (dev)
-│   └── boto-rb-telemetry/
-├── benchmarks/
-├── examples/            # solutions completas de exemplo
-└── docs/
+│   └── boto-rb-gateway/  # template gateway, plugin :gateway e painel /_boto (dev)
+├── benchmarks/          # Boto x Roda x Sinatra
+└── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
 ```
+
+Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
+(solutions completas de exemplo).
 
 ## Core do framework
 
@@ -175,7 +175,7 @@ boto/
   conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
   `app.uploads max_size:` (10 MiB), `app.file_type` e `app.file_types` no
   `config/app.rb`. Armazenamento fica para uma futura `boto-rb-storage`.
-- **Um endpoint por classe** (estilo FastEndpoints), herdando de
+- **Um endpoint por classe**, herdando de
   `Boto::Endpoint`. Cada classe declara rota, params tipados e schema de
   retorno; a lógica fica em `call`, com os params injetados como keyword args.
   ```ruby
@@ -210,8 +210,8 @@ boto/
   rotas são registradas sozinhas, sem arquivo de rotas central. A pasta espelha
   o namespace, sempre sob o namespace do projeto
   (`apps/pedidos/endpoints/users/show.rb` -> `Pedidos::Users::Show`).
-- **Plugins no nível do projeto** (como o `builder.Services` do .NET), nunca
-  dentro dos endpoints. Núcleo mínimo; telemetria, auth, CORS etc. são plugins.
+- **Plugins no nível do projeto**, nunca dentro dos endpoints. Núcleo mínimo;
+  telemetria, auth, CORS etc. são plugins.
   ```ruby
   # apps/pedidos/config/app.rb
   Boto.configure do |app|
@@ -281,10 +281,13 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     end
   end
   ```
-- **Implementação:** cada plugin é um middleware Rack inserido numa ordem fixa:
-  hosts -> cors -> secure_headers -> sessions -> csrf -> auth -> rate_limit.
-  - **Plugins globais** (hosts, cors e os de sessão/CSRF) rodam antes do
-    roteamento, então também valem para 404, 405 e preflight.
+- **Implementação:** cada plugin é um middleware Rack inserido numa ordem fixa
+  (`Boto::Plugin::ORDER`): health -> hosts -> cors -> secure_headers ->
+  sessions -> csrf -> openapi -> swagger_ui -> scalar -> auth -> rate_limit.
+  Plugin fora da lista (como o `:gateway`) entra no fim.
+  - **Plugins globais** (health, hosts, cors, os de sessão/CSRF e os de
+    documentação: openapi, swagger_ui, scalar) rodam antes do roteamento,
+    então também valem para 404, 405 e preflight.
   - **Plugins de endpoint** (auth, rate_limit) rodam depois do roteamento e
     podem ser pulados com `skip`.
   - **CORS antes do auth:** o preflight não leva credenciais, então o `cors`
@@ -297,18 +300,31 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 ## Roadmap
 
-- **Fase 0 (atual)**: monorepo com as gems `boto-rb` (core) e `boto-rb-cli`; parser
-  do Botofile com validação de refs e detecção de ciclos; `boto new` criando
-  solution; comandos básicos do CLI; `Boto::Endpoint` com roteador, params
-  tipados, descoberta automática de endpoints e erros JSON; testes; benchmark contra Roda e Sinatra (hello world e
-  cenário com banco).
-- **Fase 1**: schemas, geração de OpenAPI, tratamento de erros; templates
-  `webapi` e `library`; plugins `:auth`, `:cors`, `:rate_limit` e `:hosts`.
-- **Fase 2**: async por padrão, OpenTelemetry, health checks, graceful
-  shutdown; templates `microservice` e `worker`; sistema de templates como gems.
+Versão atual: 0.23.1. As propostas aprovadas ficam em `docs/proposals/` e os
+planos em `docs/plans/`.
+
+- **Fase 0 (concluída)**: monorepo com as gems `boto-rb` (core) e
+  `boto-rb-cli`; parser do Botofile com validação de refs e detecção de
+  ciclos; `boto new` criando solution; comandos básicos do CLI;
+  `Boto::Endpoint` com roteador, params tipados, descoberta automática de
+  endpoints e erros JSON; testes; benchmark contra Roda e Sinatra.
+- **Fase 1 (concluída)**: schemas, geração de OpenAPI, tratamento de erros;
+  templates `webapi` e `library`; plugins `:auth`, `:cors`, `:rate_limit` e
+  `:hosts`.
+- **Além do roadmap original (entregue)**: verbo `QUERY`, versões da API,
+  upload com `Boto::FormFile`, isolamento (`boto check`), dev reload, config
+  por ambiente e `.env`, `boto generate`, `Boto::Operation`, camada de dados
+  (`boto-rb-data`), store Redis, `:openapi`, `:swagger_ui`, `:scalar` e
+  `boto-rb-gateway`.
+- **Fase 2 (em andamento)**: feitos health checks, graceful shutdown, sistema
+  de templates como gems e `boto plugin new`. Faltam async por padrão,
+  OpenTelemetry (`boto-rb-telemetry`), e o conteúdo dos templates
+  `microservice` (Dockerfile e manifesto do PaaS) e `worker` (filas, retry e
+  dead letter), que hoje só declaram a pasta.
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
-  do cliente TypeScript; depois template `web` (Hotwire),
-  com os plugins `:sessions` e `:csrf`.
+  do cliente TypeScript; depois template `web` (Hotwire), com os plugins
+  `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
+  registrados, mas ainda sem conteúdo.
 - **Fase 4**: site de docs, exemplos e beta num serviço real da Evo antes do
   lançamento público.
 
