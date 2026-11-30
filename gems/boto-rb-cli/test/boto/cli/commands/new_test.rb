@@ -2,8 +2,10 @@
 
 require "test_helper"
 require "fileutils"
+require "json"
 require "stringio"
 require "tmpdir"
+require "yaml"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
 class Boto::CLI::NewCommandTest < Minitest::Test
@@ -179,7 +181,85 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     end
   end
 
+  def test_dev_container_is_not_created_without_the_option
+    Dir.mktmpdir do |cwd|
+      new_command(["shop", "--database", "postgres"], cwd: cwd).call
+
+      refute File.exist?(File.join(cwd, "shop", ".devcontainer"))
+    end
+  end
+
+  def test_dev_container_option_is_listed_in_help
+    assert_includes Boto::CLI::Commands::New.help, "--dev-container"
+  end
+
+  def test_sqlite_dev_container_builds_from_its_dockerfile
+    Dir.mktmpdir do |cwd|
+      out = StringIO.new
+      new_command(["shop", "--dev-container"], out: out, cwd: cwd).call
+      devcontainer = JSON.parse(read_dev_container(cwd, "devcontainer.json"))
+
+      assert_equal({ "dockerfile" => "Dockerfile" }, devcontainer["build"])
+      assert_equal "shop", devcontainer["name"]
+      assert_equal "bin/setup", devcontainer["postCreateCommand"]
+      assert_equal "boto", devcontainer["remoteUser"]
+      assert_includes read_dev_container(cwd, "Dockerfile"), "ARG RUBY_VERSION=#{RUBY_VERSION}"
+      refute File.exist?(File.join(cwd, "shop", ".devcontainer", "compose.yaml"))
+      assert_includes out.string, "create shop/.devcontainer/devcontainer.json\n"
+      assert_includes out.string, "create shop/.devcontainer/Dockerfile\n"
+    end
+  end
+
+  def test_sqlite_dev_container_installs_no_database_client
+    Dir.mktmpdir do |cwd|
+      new_command(["shop", "--dev-container"], cwd: cwd).call
+
+      dockerfile = read_dev_container(cwd, "Dockerfile")
+      refute_includes dockerfile, "apt-get"
+      assert_includes dockerfile, "USER boto"
+    end
+  end
+
+  def test_postgres_dev_container_runs_the_database_in_compose
+    Dir.mktmpdir do |cwd|
+      new_command(["shop", "--database", "postgres", "--dev-container"], cwd: cwd).call
+      devcontainer = JSON.parse(read_dev_container(cwd, "devcontainer.json"))
+      compose = YAML.safe_load(read_dev_container(cwd, "compose.yaml"))
+
+      assert_equal "compose.yaml", devcontainer["dockerComposeFile"]
+      assert_equal "app", devcontainer["service"]
+      assert_equal "/workspaces/shop", devcontainer["workspaceFolder"]
+      refute devcontainer.key?("build")
+      assert_equal "postgres:17", compose["services"]["db"]["image"]
+      assert_equal "service:db", compose["services"]["app"]["network_mode"]
+      assert_equal "postgres", compose["services"]["app"]["environment"]["PGUSER"]
+      assert_includes compose["services"]["db"]["volumes"], "postgres-data:/var/lib/postgresql/data"
+      assert_includes compose["volumes"].keys, "postgres-data"
+      assert_includes read_dev_container(cwd, "Dockerfile"), "postgresql-client"
+      assert_includes File.read(File.join(cwd, "shop", ".devcontainer", "compose.yaml")).lines.first, "Development only"
+    end
+  end
+
+  def test_mysql_dev_container_shares_the_socket_with_the_app
+    Dir.mktmpdir do |cwd|
+      out = StringIO.new
+      new_command(["shop", "--database", "mysql", "--dev-container"], out: out, cwd: cwd).call
+      compose = YAML.safe_load(read_dev_container(cwd, "compose.yaml"))
+
+      assert_equal "mysql:8.4", compose["services"]["db"]["image"]
+      assert_includes compose["services"]["app"]["volumes"], "mysql-socket:/run/mysqld"
+      assert_includes compose["services"]["db"]["volumes"], "mysql-socket:/run/mysqld"
+      assert_includes compose["volumes"].keys, "mysql-socket"
+      assert_includes read_dev_container(cwd, "Dockerfile"), "default-mysql-client"
+      assert_includes out.string, "create shop/.devcontainer/compose.yaml\n"
+    end
+  end
+
   private
+
+  def read_dev_container(cwd, file)
+    File.read(File.join(cwd, "shop", ".devcontainer", file))
+  end
 
   def touch_all(repo, relatives)
     relatives.each do |relative|

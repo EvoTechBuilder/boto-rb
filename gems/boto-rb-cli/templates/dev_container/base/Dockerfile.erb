@@ -1,0 +1,11 @@
+# Development image of <%= name %>. Production images come from each project's Dockerfile.
+ARG RUBY_VERSION=<%= ruby_version %>
+FROM ruby:${RUBY_VERSION}
+<% if database == :postgres -%>
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client && rm -rf /var/lib/apt/lists/*
+<% elsif database == :mysql -%>
+RUN apt-get update && apt-get install -y --no-install-recommends default-mysql-client && rm -rf /var/lib/apt/lists/*
+<% end -%>
+# The ruby image installs gems as root in /usr/local/bundle; bin/setup runs bundle install as boto.
+RUN useradd --create-home --uid 1000 boto && chown -R boto:boto /usr/local/bundle
+USER boto

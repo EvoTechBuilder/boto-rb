@@ -1,0 +1,41 @@
+# Development only: the database accepts connections without a password and is reachable only from the app container.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ..:/workspaces/<%= name %>:cached
+<% if database == :mysql -%>
+      - mysql-socket:/run/mysqld
+<% end -%>
+    command: sleep infinity
+    # Shares the database's network namespace, so the localhost URLs of database.yml reach it.
+    network_mode: service:db
+<% if database == :postgres -%>
+    environment:
+      PGUSER: postgres
+<% end -%>
+  db:
+<% if database == :postgres -%>
+    image: postgres:17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+<% else -%>
+    image: mysql:8.4
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # The mysql2 driver uses the socket instead of TCP when the host is localhost.
+      - mysql-socket:/run/mysqld
+<% end -%>
+volumes:
+<% if database == :postgres -%>
+  postgres-data:
+<% else -%>
+  mysql-data:
+  mysql-socket:
+<% end -%>

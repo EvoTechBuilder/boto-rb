@@ -1,0 +1,13 @@
+{
+  "name": "<%= name %>",
+<% if database == :sqlite -%>
+  "build": { "dockerfile": "Dockerfile" },
+<% else -%>
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/<%= name %>",
+<% end -%>
+  "remoteUser": "boto",
+  "postCreateCommand": "bin/setup",
+  "customizations": { "vscode": { "extensions": ["Shopify.ruby-lsp"] } }
+}
