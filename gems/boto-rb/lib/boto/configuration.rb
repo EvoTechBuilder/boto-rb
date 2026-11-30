@@ -23,6 +23,10 @@ module Boto
     RACK_MULTIPART_LIMIT = Rack::Multipart::Parser.const_get(:PARSER_BYTESIZE_LIMIT)
     RACK_LIMIT_MESSAGE = "uploads: max_size %<max_size>d is above Rack's multipart limit (%<limit>d bytes); " \
                          "raise RACK_MULTIPART_PARSER_BYTESIZE_LIMIT or send large files straight to storage"
+    NO_OPTIONS = {}.freeze
+    MIDDLEWARE_LIST_MESSAGE = "middleware expects an Array of Boto::Middleware subclasses"
+    MIDDLEWARE_CLASS_MESSAGE = "middleware %<klass>s is not a Boto::Middleware subclass"
+    MIDDLEWARE_DUPLICATE_MESSAGE = "middleware %<klass>s already added"
 
     attr_reader :env_name, :env, :project_dir
 
@@ -64,6 +68,7 @@ module Boto
       @upload_max_size = DEFAULT_UPLOAD_MAX_SIZE
       @extra_types = {}
       @file_type_sets = {}
+      @middlewares = []
       @phase = APP_PHASE
     end
 
@@ -71,6 +76,19 @@ module Boto
       ensure_not_built!
       declare(PluginLookup.resolve(plugin_ref), options)
       self
+    end
+
+    # Runs after the plugins, in declaration order: the first class is the outermost and sees the request first.
+    def middleware(classes)
+      ensure_not_built!
+      validate_middleware!(classes)
+      @middlewares.concat(classes)
+      self
+    end
+
+    # Pairs of [klass, options] in the order the app wraps them; options are empty for now.
+    def middlewares
+      @middlewares.map { |klass| [klass, NO_OPTIONS] }.freeze
     end
 
     # Declared once per version: a second declaration is a mistake, not an override.
@@ -173,6 +191,22 @@ module Boto
     end
 
     private
+
+    # Checks the whole list before anything is added, so a failed call leaves the declarations as they were.
+    def validate_middleware!(classes)
+      raise ArgumentError, MIDDLEWARE_LIST_MESSAGE unless classes.is_a?(Array) && !classes.empty?
+
+      classes.each { |klass| validate_middleware_class!(klass) }
+      all = @middlewares + classes
+      duplicate = all.find { |klass| all.count(klass) > 1 }
+      raise ArgumentError, format(MIDDLEWARE_DUPLICATE_MESSAGE, klass: duplicate.inspect) if duplicate
+    end
+
+    def validate_middleware_class!(klass)
+      return if klass.is_a?(Class) && klass < Boto::Middleware
+
+      raise ArgumentError, format(MIDDLEWARE_CLASS_MESSAGE, klass: klass.inspect)
+    end
 
     # Re-declaring in a later phase merges options (the later file wins per key); in the same phase it is a mistake.
     def declare(klass, options)
