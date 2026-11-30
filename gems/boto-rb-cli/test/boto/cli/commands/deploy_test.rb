@@ -3,6 +3,7 @@
 require "test_helper"
 require "fileutils"
 require "stringio"
+require "support/inline_worker_pool"
 require "tmpdir"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
@@ -38,6 +39,8 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       @apps_by_port = apps_by_port
       @host = host
     end
+
+    def bind = self
 
     def run; end
   end
@@ -297,7 +300,8 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   def serve(root, argv = [], env: {})
     factory = ->(apps_by_port, host:) { @server = FakeServer.new(apps_by_port, host: host) }
     Boto::CLI::Commands::Deploy.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
-                                          server_factory: factory, env: BOOT_ENV.merge(env)).call
+                                          server_factory: factory, worker_pool_factory: InlineWorkerPool.factory,
+                                          env: BOOT_ENV.merge(env)).call
   end
 
   def assert_serve_usage_error(argv, root)

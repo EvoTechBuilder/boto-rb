@@ -7,6 +7,7 @@ require "json"
 require "rack/mock"
 require "stringio"
 require "support/fake_template_gem"
+require "support/inline_worker_pool"
 require "tmpdir"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
@@ -26,6 +27,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   SERVICE_TEMPLATE = "service_api"
   # The tests inject the free ports they expect; a real pick would make the expected ports depend on the OS.
   NO_FREE_PORT = ->(_host) { raise "a free port was not expected in this test" }
+  NO_WORKER_POOL = ->(**) { raise "a worker pool was not expected in this test" }
 
   # Records the lifecycle calls of the plugin declared by the solution's config/app.rb.
   class LifecycleRecorder < Boto::Plugin
@@ -36,11 +38,16 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   end
 
   class FakeServer
-    attr_reader :apps_by_port, :host
+    attr_reader :apps_by_port, :host, :bound
 
     def initialize(apps_by_port, host:)
       @apps_by_port = apps_by_port
       @host = host
+    end
+
+    def bind
+      @bound = true
+      self
     end
 
     def run; end
@@ -394,8 +401,39 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   end
 
   def test_processes_option_is_accepted_without_reload
-    assert_equal 0, run_command(%w[--no-reload --processes 2])
-    assert_equal 0, run_command(%w[--no-reload --processes auto])
+    pools = []
+    factory = InlineWorkerPool.factory(pools)
+
+    assert_equal 0, run_command(%w[--no-reload --processes 2], worker_pool_factory: factory)
+    assert_equal 0, run_command(%w[--no-reload --processes auto], worker_pool_factory: factory)
+  end
+
+  def test_one_process_serves_without_a_worker_pool
+    pool_factory = ->(**) { flunk "one process must not use a worker pool" }
+
+    assert_equal 0, run_command(%w[--no-reload --processes 1], worker_pool_factory: pool_factory)
+    refute @server.bound
+  end
+
+  def test_several_processes_bind_then_stop_the_apps_and_start_them_in_the_worker
+    LifecycleRecorder::EVENTS.clear
+    pools = []
+    out = StringIO.new
+    Dir.mktmpdir do |root|
+      dir = self.class.create_solution(root, [["webapi", LIFECYCLE]])
+      declare_lifecycle_recorder(dir)
+
+      status = run_command(%w[--no-reload --processes 2 --shutdown-timeout 3 --drain-delay 1], cwd: dir, out: out,
+                           worker_pool_factory: InlineWorkerPool.factory(pools))
+      assert_equal 0, status
+    end
+
+    assert @server.bound
+    assert_includes out.string, "2 processes\n"
+    assert_equal 1, pools.size
+    assert_equal 2, pools.first.count
+    assert_equal 9.0, pools.first.timeout
+    assert_equal %i[start stop start stop], LifecycleRecorder::EVENTS
   end
 
   def test_gateway_serves_its_services_on_their_ports_and_a_free_one
@@ -581,10 +619,10 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   end
 
   def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, server_class: FakeServer, env: {},
-                  free_port: NO_FREE_PORT)
+                  free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL)
     factory = ->(apps_by_port, host:) { @server = server_class.new(apps_by_port, host: host) }
-    Boto::CLI::Commands::Run.new(argv, out: out, err: StringIO.new, cwd: cwd,
-                                       server_factory: factory, env: env, free_port: free_port).call
+    Boto::CLI::Commands::Run.new(argv, out: out, err: StringIO.new, cwd: cwd, server_factory: factory, env: env,
+                                       free_port: free_port, worker_pool_factory: worker_pool_factory).call
   end
 
   def free_ports(*ports) = ->(_host) { ports.shift }

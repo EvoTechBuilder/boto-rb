@@ -42,14 +42,19 @@ module Boto
         ].freeze
 
         DEFAULT_SERVER_FACTORY = ->(apps_by_port, host:) { Boto::CLI::Server.new(apps_by_port, host:) }
+        DEFAULT_WORKER_POOL_FACTORY = ->(count:, timeout:, err:) { Boto::CLI::WorkerPool.new(count:, timeout:, err:) }
+        # Time the supervisor allows the workers beyond their drain, before it kills them.
+        EXIT_MARGIN = 5
+        PROCESSES_MESSAGE = "%d processes"
         # shortcut: the port is free when picked, not when bound; another process could take it in between (rare in dev, the boot then fails).
         DEFAULT_FREE_PORT = ->(host) { TCPServer.open(host, 0) { |server| server.addr[1] } }
 
         def initialize(argv, out:, err:, cwd:, server_factory: DEFAULT_SERVER_FACTORY, env: ENV,
-                       free_port: DEFAULT_FREE_PORT)
+                       free_port: DEFAULT_FREE_PORT, worker_pool_factory: DEFAULT_WORKER_POOL_FACTORY)
           super(argv, out: out, err: err, cwd: cwd, env: env)
           @server_factory = server_factory
           @free_port = free_port
+          @worker_pool_factory = worker_pool_factory
         end
 
         def call
@@ -73,7 +78,7 @@ module Boto
 
         private
 
-        attr_reader :server_factory, :free_port
+        attr_reader :server_factory, :free_port, :worker_pool_factory
 
         def parse_options
           options = default_options
@@ -165,14 +170,42 @@ module Boto
         # Exit status 1 when a second signal cut the drain short, 0 otherwise. boot.shutdown still runs (ensure).
         def serve(runtime, assignment, options, env_name:, reloading:)
           apps_by_port = build_apps(runtime, assignment.ports, env_name: env_name, reloading: reloading)
-          announce(assignment, options[:host], env_name: env_name, reloading: reloading)
+          announce(assignment, options[:host], env_name: env_name, reloading: reloading,
+                                               processes: options[:processes])
           server = server_factory.call(apps_by_port, host: options[:host])
+          return serve_processes(server, apps_by_port, options) if options[:processes] > ProcessCount::SINGLE
+
           signals = Boto::CLI::ShutdownSignal.new
           signals.install { server.run { drain_on_signal(server, signals, options) } }
           signals.repeated? ? FAILURE : SUCCESS
         rescue Interrupt
           out.puts STOP_MESSAGE
           SUCCESS
+        end
+
+        # The listeners are bound before the fork, so every worker inherits them. Connections never cross the fork:
+        # the parent stops its apps and each worker starts its own.
+        def serve_processes(server, apps_by_port, options)
+          server.bind
+          apps_by_port.each_value(&:stop)
+          pool = worker_pool_factory.call(count: options[:processes], timeout: worker_timeout(options), err: err)
+          pool.run { serve_worker(server, apps_by_port, options) }
+        end
+
+        # The worker takes only TERM: a terminal Ctrl-C reaches the whole group, and the supervisor passes TERM on.
+        # Handling INT too would count one stop as two and cut the drain short.
+        def serve_worker(server, apps_by_port, options)
+          trap("INT", "IGNORE")
+          apps_by_port.each_value(&:start)
+          signals = Boto::CLI::ShutdownSignal.new(signals: %w[TERM])
+          signals.install { server.run { drain_on_signal(server, signals, options) } }
+          signals.repeated? ? FAILURE : SUCCESS
+        ensure
+          apps_by_port.each_value(&:stop)
+        end
+
+        def worker_timeout(options)
+          options[:shutdown_timeout] + options[:drain_delay] + EXIT_MARGIN
         end
 
         def drain_on_signal(server, signals, options)
@@ -215,8 +248,9 @@ module Boto
           Boto::CLI::FileWatcher.new(names.map { |name| File.join(cwd, name) })
         end
 
-        def announce(assignment, host, env_name:, reloading:)
+        def announce(assignment, host, env_name:, reloading:, processes:)
           out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
+          out.puts format(PROCESSES_MESSAGE, processes) if processes > ProcessCount::SINGLE
           PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV).lines.each do |line|
             out.puts line
           end

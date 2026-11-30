@@ -23,10 +23,12 @@ module Boto
                            "build the image with `boto deploy prepare <project>`"
 
         def initialize(argv, out:, err:, cwd:, process_runner: DeployPreparation::DEFAULT_PROCESS_RUNNER,
-                       server_factory: Run::DEFAULT_SERVER_FACTORY, env: ENV)
+                       server_factory: Run::DEFAULT_SERVER_FACTORY,
+                       worker_pool_factory: Run::DEFAULT_WORKER_POOL_FACTORY, env: ENV)
           super(argv, out: out, err: err, cwd: cwd, env: env)
           @process_runner = process_runner
           @server_factory = server_factory
+          @worker_pool_factory = worker_pool_factory
         end
 
         def call
@@ -38,7 +40,7 @@ module Boto
 
         private
 
-        attr_reader :process_runner, :server_factory
+        attr_reader :process_runner, :server_factory, :worker_pool_factory
 
         def prepare(args)
           DeployPreparation.new(args, out: out, err: err, cwd: cwd, process_runner: process_runner,
@@ -49,7 +51,8 @@ module Boto
           options = parse_serve(args)
           project = service_project(solution)
           Run.new(run_argv(project.name, options), out: out, err: err, cwd: cwd,
-                                                    server_factory: server_factory, env: deploy_env).call
+                                                    server_factory: server_factory,
+                                                    worker_pool_factory: worker_pool_factory, env: deploy_env).call
         end
 
         def parse_serve(args)
