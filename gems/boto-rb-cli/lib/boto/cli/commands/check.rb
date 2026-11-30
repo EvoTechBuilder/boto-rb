@@ -11,6 +11,7 @@ module Boto
         def call
           plan = solution
           names = requested_names(plan)
+          warn_blocking_gems
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -47,6 +48,10 @@ module Boto
           plan.project(name)
         rescue KeyError
           raise Error, self.class.unknown_project_message(name, explicit: explicit)
+        end
+
+        def warn_blocking_gems
+          BlockingGems.new(root: cwd).warnings.each { err.puts _1 }
         end
 
         def report_problems(problems)

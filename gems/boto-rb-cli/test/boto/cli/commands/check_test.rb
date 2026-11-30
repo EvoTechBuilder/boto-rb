@@ -65,6 +65,36 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
       app.use :cors, origins: ENV.fetch("BOTO_CHECK_TEST_MISSING_VARIABLE")
     end
   RUBY
+  MYSQL_LOCK = <<~LOCK
+    GEM
+      remote: https://rubygems.org/
+      specs:
+        mysql2 (0.5.6)
+
+    PLATFORMS
+      ruby
+
+    DEPENDENCIES
+      mysql2
+
+    BUNDLED WITH
+       2.6.0
+  LOCK
+  RACK_LOCK = <<~LOCK
+    GEM
+      remote: https://rubygems.org/
+      specs:
+        rack (3.1.0)
+
+    PLATFORMS
+      ruby
+
+    DEPENDENCIES
+      rack
+
+    BUNDLED WITH
+       2.6.0
+  LOCK
   OUT_OF_DATE_LINE = "Gemfile.projects is out of date with the projects' Gemfiles (run `boto bundle`):"
   UNDECLARED_CORS = <<~TEXT.chomp
     apps/orders/config/app.rb uses :cors from "boto-rb-security", which apps/orders/Gemfile does not declare (nor its refs).
@@ -295,6 +325,31 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
 
       assert_equal 1, status
       assert_includes err, "apps/orders/config/app.rb could not be evaluated:"
+    end
+  end
+
+  def test_blocking_gem_in_lock_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "Gemfile.lock", MYSQL_LOCK)
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_match(/\Awarning: mysql2 blocks the reactor .* use trilogy instead\n\z/, err)
+    end
+  end
+
+  def test_lock_without_blocking_gem_prints_no_warning
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "Gemfile.lock", RACK_LOCK)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_empty err
     end
   end
 
