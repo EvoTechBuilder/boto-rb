@@ -49,8 +49,7 @@ Escolhidos no `boto add <template>`:
   contrato quebra o build do frontend.
 - **webapi**: API REST com rotas, schemas, OpenAPI gerado e erros JSON.
 - **microservice**: webapi pronto para produção distribuída: OpenTelemetry,
-  health checks, graceful shutdown, config via env, Dockerfile e manifesto
-  para o PaaS da Evo.
+  health checks, graceful shutdown, config via env e Dockerfile.
 - **worker**: consumidor de filas sem HTTP (só health check), com retry e
   dead letter.
 - **library**: código compartilhado entre projetos.
@@ -127,7 +126,7 @@ apps/pedidos/
 ```
 
 ### Variações por template
-- **webapi**: igual ao microservice, sem Dockerfile/manifesto de deploy.
+- **webapi**: igual ao microservice, sem Dockerfile.
 - **worker**: `jobs/` no lugar de `endpoints/`.
 - **library**: só `schemas/`, `operations/` e `models/`.
 - **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
@@ -330,7 +329,7 @@ planos em `docs/plans/`.
 - **Fase 2 (em andamento)**: feitos health checks, graceful shutdown, sistema
   de templates como gems e `boto plugin new`. Faltam async por padrão,
   OpenTelemetry (`boto-rb-telemetry`), e o conteúdo dos templates
-  `microservice` (Dockerfile e manifesto do PaaS) e `worker` (filas, retry e
+  `microservice` (Dockerfile) e `worker` (filas, retry e
   dead letter), que hoje só declaram a pasta.
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
