@@ -58,6 +58,19 @@ class Boto::ProjectTest < Minitest::Test
     assert_equal "OrderItems", build("order_items").namespace_name
   end
 
+  def test_bundle_group_prefixes_project_name
+    assert_equal :boto_project_pedidos, build("pedidos").bundle_group
+  end
+
+  def test_bundle_group_keeps_underscores_in_name
+    assert_equal :boto_project_order_items, build("order_items").bundle_group
+  end
+
+  def test_bundle_group_does_not_collide_with_bundler_groups
+    refute_equal :test, build("test").bundle_group
+    assert_equal :boto_project_test, build("test").bundle_group
+  end
+
   def test_generators_default_to_empty_frozen_hash
     assert_equal({}, build("domain").generators)
     assert_predicate build("domain").generators, :frozen?

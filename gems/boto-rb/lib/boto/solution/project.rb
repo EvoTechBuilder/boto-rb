@@ -2,6 +2,7 @@
 
 module Boto
   class Project < Data.define(:name, :template, :refs, :line, :generators, :ids, :database)
+    BUNDLE_GROUP_PREFIX = "boto_project_"
     # Code folders loaded under the project namespace; every tool reads this list.
     CODE_DIRS = %w[endpoints middlewares operations models repositories schemas].freeze
     LEGACY_HTTP_DIR = "services"
@@ -49,5 +50,8 @@ module Boto
     def namespace_name
       self.class.namespace_for(name)
     end
+
+    # Bundler group of the project's gems; the prefix keeps it apart from default, development and test.
+    def bundle_group = :"#{BUNDLE_GROUP_PREFIX}#{name}"
   end
 end
