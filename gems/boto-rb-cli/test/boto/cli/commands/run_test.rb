@@ -368,7 +368,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
         touch_future(path)
         responses << ping_version(apps_by_port.fetch(3000))
       end
-      factory = ->(apps_by_port, host:) { ScriptedServer.new(apps_by_port, host: host, script: script) }
+      factory = ->(apps_by_port, host:, **) { ScriptedServer.new(apps_by_port, host: host, script: script) }
 
       Boto::CLI::Commands::Run.new([], out: StringIO.new, err: StringIO.new, cwd: dir,
                                        server_factory: factory, env: {}).call
@@ -383,6 +383,19 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     assert_equal 1, run_command([], out: out, server_class: TermThenIntServer)
 
     assert_equal true, @server.drain_calls.last[:interrupted]
+  end
+
+  def test_development_serves_with_a_reactor_monitor
+    run_command(%w[--no-reload])
+
+    assert_kind_of Boto::CLI::ReactorMonitor, @monitor
+  end
+
+  def test_production_serves_without_a_reactor_monitor
+    run_command(%w[--no-reload], env: { "BOTO_ENV" => "production", "API_TOKENS" => "t",
+                                        "DATABASE_URL" => "sqlite://db/production.sqlite3" })
+
+    assert_nil @monitor
   end
 
   def test_invalid_shutdown_timeout_raises
@@ -620,7 +633,10 @@ class Boto::CLI::RunCommandTest < Minitest::Test
 
   def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, server_class: FakeServer, env: {},
                   free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL)
-    factory = ->(apps_by_port, host:) { @server = server_class.new(apps_by_port, host: host) }
+    factory = lambda do |apps_by_port, host:, monitor: nil|
+      @monitor = monitor
+      @server = server_class.new(apps_by_port, host: host)
+    end
     Boto::CLI::Commands::Run.new(argv, out: out, err: StringIO.new, cwd: cwd, server_factory: factory, env: env,
                                        free_port: free_port, worker_pool_factory: worker_pool_factory).call
   end

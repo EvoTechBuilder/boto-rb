@@ -298,7 +298,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   # The generated webapi reads its tokens and its production database from the env when it boots.
   def serve(root, argv = [], env: {})
-    factory = ->(apps_by_port, host:) { @server = FakeServer.new(apps_by_port, host: host) }
+    factory = ->(apps_by_port, host:, **) { @server = FakeServer.new(apps_by_port, host: host) }
     Boto::CLI::Commands::Deploy.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
                                           server_factory: factory, worker_pool_factory: InlineWorkerPool.factory,
                                           env: BOOT_ENV.merge(env)).call

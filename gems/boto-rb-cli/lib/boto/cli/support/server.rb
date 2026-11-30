@@ -15,10 +15,11 @@ module Boto
 
       attr_reader :apps_by_port, :host
 
-      def initialize(apps_by_port, host: DEFAULT_HOST, clock: MONOTONIC_CLOCK)
+      def initialize(apps_by_port, host: DEFAULT_HOST, clock: MONOTONIC_CLOCK, monitor: nil)
         @apps_by_port = apps_by_port
         @host = host
         @clock = clock
+        @monitor = monitor
         @tracker = RequestTracker.new
         @listeners = []
         @bound = {}
@@ -37,6 +38,7 @@ module Boto
         Async do |task|
           apps_by_port.each { |port, app| task.async { listen(app, port) } }
           task.async { yield } if block_given?
+          task.async { @monitor.run } if @monitor
         end
       end
 
@@ -49,6 +51,8 @@ module Boto
         drained = wait_for_requests(timeout, interrupted)
         @tracker.cut_all unless drained
         stop_servers
+        # The monitor's run is a reactor task, so the reactor only ends once it stops.
+        @monitor&.stop
         drained
       end
 

@@ -4,6 +4,7 @@ require "test_helper"
 require "async"
 require "async/http/internet"
 require "socket"
+require "stringio"
 
 class Boto::CLI::ServerTest < Minitest::Test
   HOST = "127.0.0.1"
@@ -89,6 +90,17 @@ class Boto::CLI::ServerTest < Minitest::Test
     server.run { server.drain(delay: 0, timeout: 0.1) }
 
     assert app.draining
+  end
+
+  def test_run_with_a_monitor_ends_once_drained
+    port = free_port
+    err = StringIO.new
+    monitor = Boto::CLI::ReactorMonitor.new(err: err, interval: 0.01, threshold: 10)
+    server = Boto::CLI::Server.new({ port => ->(_env) { OK } }, host: HOST, monitor: monitor)
+
+    server.run { server.drain(delay: 0, timeout: 0.1) }
+
+    assert_empty err.string
   end
 
   def test_bind_opens_the_port_before_run

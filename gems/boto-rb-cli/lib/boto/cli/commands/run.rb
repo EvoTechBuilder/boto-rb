@@ -41,7 +41,9 @@ module Boto
                      description: "Do not reload code changes (reload is on in development)")
         ].freeze
 
-        DEFAULT_SERVER_FACTORY = ->(apps_by_port, host:) { Boto::CLI::Server.new(apps_by_port, host:) }
+        DEFAULT_SERVER_FACTORY = ->(apps_by_port, host:, monitor: nil) do
+          Boto::CLI::Server.new(apps_by_port, host:, monitor:)
+        end
         DEFAULT_WORKER_POOL_FACTORY = ->(count:, timeout:, err:) { Boto::CLI::WorkerPool.new(count:, timeout:, err:) }
         # Time the supervisor allows the workers beyond their drain, before it kills them.
         EXIT_MARGIN = 5
@@ -172,7 +174,7 @@ module Boto
           apps_by_port = build_apps(runtime, assignment.ports, env_name: env_name, reloading: reloading)
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
                                                processes: options[:processes])
-          server = server_factory.call(apps_by_port, host: options[:host])
+          server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
           return serve_processes(server, apps_by_port, options) if options[:processes] > ProcessCount::SINGLE
 
           signals = Boto::CLI::ShutdownSignal.new
@@ -181,6 +183,11 @@ module Boto
         rescue Interrupt
           out.puts STOP_MESSAGE
           SUCCESS
+        end
+
+        # Only development warns: a blocked reactor is a bug there, and production runs stay quiet.
+        def reactor_monitor(env_name)
+          ReactorMonitor.new(err: err) if env_name == DEFAULT_ENV
         end
 
         # The listeners are bound before the fork, so every worker inherits them. Connections never cross the fork:
