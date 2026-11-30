@@ -55,8 +55,9 @@ Escolhidos no `boto add <template>`:
   contrato quebra o build do frontend.
 - **webapi**: API REST com rotas, schemas, OpenAPI gerado e erros JSON, com
   Dockerfile para deploy.
-- **microservice** (planejado): serviço chamado por outros serviços, com gRPC
-  no lugar de REST/JSON. Ainda sem arquivos (`boto add microservice` recusa).
+- **microservice** (planejado para a v2): serviço chamado por outros
+  serviços, com gRPC no lugar de REST/JSON. Ainda sem arquivos
+  (`boto add microservice` recusa).
 - **worker**: consumidor de filas sem HTTP (só health check), com retry e
   dead letter.
 - **library**: código compartilhado entre projetos.
@@ -356,15 +357,17 @@ planos em `docs/plans/`.
   de templates como gems, `boto plugin new`, Gemfile por projeto
   (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
   `bin/`, `BOTO_PROJECT` e `boto console`. Faltam async por padrão,
-  OpenTelemetry (`boto-rb-telemetry`), e o conteúdo dos templates
-  `microservice` (gRPC) e `worker` (filas, retry e dead letter), que hoje só
-  declaram a pasta.
+  OpenTelemetry (`boto-rb-telemetry`) e o conteúdo do template `worker`
+  (filas, retry e dead letter), que hoje só declara a pasta.
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
   registrados, mas ainda sem conteúdo.
 - **Fase 4**: site de docs, exemplos e beta num serviço real da Evo antes do
   lançamento público.
+- **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
+  o gRPC no Ruby, com integração simples para construir microservices; e uma
+  gem de integração com RabbitMQ e Kafka (nome a definir).
 
 ## Versões do Ruby
 
