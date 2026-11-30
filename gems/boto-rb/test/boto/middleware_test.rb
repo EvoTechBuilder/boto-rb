@@ -4,6 +4,21 @@ require "test_helper"
 require "rack/mock_request"
 
 module MiddlewareTestMiddlewares
+  class Raiser < Boto::Middleware
+    def call(_env) = raise(Boto::Error::Forbidden, "no")
+  end
+
+  class Breaker < Boto::Middleware
+    def call(_env) = raise("boom")
+  end
+
+  class StatusSeer < Boto::Middleware
+    def call(env)
+      status, headers, body = call_next(env)
+      [status, headers.merge("x-seen" => status.to_s), body]
+    end
+  end
+
   class Recorder < Boto::Middleware
     def call(env)
       env[:order] << @label
@@ -156,6 +171,30 @@ module Boto
 
     def test_chain_without_declarations_returns_inner
       assert_same @inner, Boto::Middleware.chain([], @inner)
+    end
+
+    ON_ERROR = ->(error) { [error.is_a?(Boto::Error) ? error.status : 500, {}, [error.message]] }
+
+    def test_chain_with_on_error_gives_the_outer_middleware_the_response_of_an_inner_raise
+      declarations = [[MiddlewareTestMiddlewares::StatusSeer, {}], [MiddlewareTestMiddlewares::Raiser, {}]]
+
+      response = Boto::Middleware.chain(declarations, @inner, on_error: ON_ERROR).call({})
+
+      assert_equal [403, "403"], [response[0], response[1]["x-seen"]]
+    end
+
+    def test_chain_with_on_error_converts_unexpected_errors_too
+      declarations = [[MiddlewareTestMiddlewares::StatusSeer, {}], [MiddlewareTestMiddlewares::Breaker, {}]]
+
+      response = Boto::Middleware.chain(declarations, @inner, on_error: ON_ERROR).call({})
+
+      assert_equal "500", response[1]["x-seen"]
+    end
+
+    def test_chain_without_on_error_lets_the_error_go_up
+      declarations = [[MiddlewareTestMiddlewares::StatusSeer, {}], [MiddlewareTestMiddlewares::Raiser, {}]]
+
+      assert_raises(Boto::Error::Forbidden) { Boto::Middleware.chain(declarations, @inner).call({}) }
     end
   end
 end

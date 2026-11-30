@@ -56,6 +56,29 @@ module AppMiddlewareFakes
     end
   end
 
+  # Stands in for :cors: a global plugin that adds a header to whatever comes back.
+  class GlobalHeader < Boto::Plugin
+    scope :global
+
+    def call(env, app)
+      status, headers, body = app.call(env)
+      [status, headers.merge("x-global" => status.to_s), body]
+    end
+  end
+
+  class EndpointHeader < Boto::Plugin
+    def call(env, app)
+      status, headers, body = app.call(env)
+      [status, headers.merge("x-endpoint-plugin" => status.to_s), body]
+    end
+  end
+
+  class GlobalRaiser < Boto::Plugin
+    scope :global
+
+    def call(_env, _app) = raise(Boto::Error::Forbidden, "no")
+  end
+
   class Passthrough < Boto::Middleware
     def call(env) = call_next(env)
   end
@@ -124,6 +147,14 @@ module AppMiddlewareFakes
 
         { id: }
       end
+    end
+  end
+
+  module RaisingRoutes
+    class Raising < Boto::Endpoint
+      get "/raising"
+      middleware Forbidder
+      def call = {}
     end
   end
 end
@@ -220,6 +251,35 @@ module Boto
     def test_endpoint_plugin_receives_the_response_of_an_endpoint_error
       res = get(app(plugins: [AppMiddlewareFakes::Logged]), "/stamped/0")
       assert_equal [404, "1"], [res.status, res.headers["x-stamp"]]
+    end
+
+    def test_global_plugin_sees_the_response_of_a_boto_error_raised_by_a_project_middleware
+      res = get(app(plugins: [AppMiddlewareFakes::GlobalHeader], middlewares: [[AppMiddlewareFakes::Forbidder, {}]]),
+                "/users/7")
+      assert_equal [403, "403"], [res.status, res.headers["x-global"]]
+    end
+
+    def test_global_plugin_sees_the_500_of_a_project_middleware_and_the_error_is_logged_once
+      res = get(app(plugins: [AppMiddlewareFakes::GlobalHeader], middlewares: [[AppMiddlewareFakes::Exploder, {}]]),
+                "/users/7")
+      assert_equal [500, "500"], [res.status, res.headers["x-global"]]
+      assert_equal 1, @error_output.string.scan("RuntimeError: boom").size
+    end
+
+    def test_outer_project_middleware_sees_the_response_of_an_inner_one_that_raises
+      res = get(app(middlewares: [[AppMiddlewareFakes::Stamp, {}], [AppMiddlewareFakes::Forbidder, {}]]), "/users/7")
+      assert_equal [403, "403"], [res.status, res.headers["x-inner-status"]]
+    end
+
+    def test_outer_global_plugin_sees_the_response_of_an_inner_global_plugin_that_raises
+      res = get(app(plugins: [AppMiddlewareFakes::GlobalHeader, AppMiddlewareFakes::GlobalRaiser]), "/users/7")
+      assert_equal [403, "403"], [res.status, res.headers["x-global"]]
+    end
+
+    def test_endpoint_plugin_sees_the_response_of_an_endpoint_middleware_that_raises
+      res = get(app(namespace: AppMiddlewareFakes::RaisingRoutes, plugins: [AppMiddlewareFakes::EndpointHeader]),
+                "/raising")
+      assert_equal [403, "403"], [res.status, res.headers["x-endpoint-plugin"]]
     end
 
     def test_boto_error_in_project_middleware_renders_its_own_response

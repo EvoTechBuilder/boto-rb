@@ -748,9 +748,11 @@ end
   `:rate_limit`, e enxergam `env["boto.path_params"]` e `env["boto.principal"]`.
 - Opções vão para o `configure` privado, validado no boot. `request(env)`
   devolve um `Rack::Request` sobre o `env`.
-- `call_next(env)` sempre devolve a tripla, também quando o endpoint falha:
-  um `not_found`, um `422` do schema ou um erro inesperado (`500`) chegam ao
-  middleware já como resposta, no projeto e no endpoint.
+- `call_next(env)` sempre devolve a tripla, também quando algo mais para dentro
+  falha: um `not_found`, um `422` do schema, um `Boto::Error` levantado por
+  outro middleware ou plugin, ou um erro inesperado (`500`, logado uma vez)
+  chegam já como resposta. O mesmo vale para o `app.call(env)` dos plugins,
+  então o `:cors` põe os headers também nas respostas de erro.
 - Sem `call_next`, o request para ali: devolva uma tripla própria ou levante
   um `Boto::Error`, que vira resposta JSON como em qualquer endpoint.
 - A mesma instância atende todos os requests: não guarde estado do request

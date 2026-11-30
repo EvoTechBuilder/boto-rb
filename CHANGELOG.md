@@ -12,7 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- Errors raised by an endpoint (a `Boto::Error` such as `not_found` or a `422` from the schema, or an unexpected error answered with `500`) now become a response right around the endpoint, so its middlewares and endpoint plugins always get `[status, headers, body]` back from the next step instead of an exception. The response body and status are unchanged.
+- Every layer of the request now answers the errors raised inside it: the endpoint run, each middleware and each plugin. A `Boto::Error` (such as `not_found`, a `422` from the schema, or one raised by a middleware or plugin) or an unexpected error (a `500`, logged once) comes back to the layer outside as `[status, headers, body]` instead of an exception, so `call_next` and a plugin's `app.call` always return a response. Global plugins such as `:cors` now add their headers to these error responses too. The response body and status are unchanged.
 
 ## [0.23.1] - 2026-11-29
 

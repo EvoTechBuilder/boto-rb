@@ -65,6 +65,7 @@ module Boto
       @file_types = file_types
       @services = services.dup.freeze
       @title = namespace.name.freeze
+      @on_error = method(:error_response)
       @global_plugins, @endpoint_plugins = ordered(plugins).partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @auth_by_endpoint = {}
       @plugins_by_endpoint = {}
@@ -75,7 +76,7 @@ module Boto
       @versions = build_versions(found, namespace, api_versions)
       @endpoints = found.each { |endpoint| register(endpoint, namespace) }.freeze
       @router.compile
-      @handler = Boto::Plugin::Stack.build(@global_plugins, Boto::Middleware.chain(middlewares, method(:dispatch)))
+      @handler = build_handler(middlewares)
       @openapi = build_openapi
     end
 
@@ -315,21 +316,31 @@ module Boto
       base.with(handler: endpoint_stack(endpoint, plugins, base))
     end
 
-    # The endpoint plugins wrap its middlewares, which wrap the endpoint run.
-    def endpoint_stack(endpoint, plugins, entry)
-      inner = Boto::Middleware.chain(endpoint.middlewares, endpoint_handler(entry))
-      Boto::Plugin::Stack.build(plugins, inner)
+    # Every layer answers the errors raised inside it, so the one outside always gets a Rack triple back.
+    def build_handler(middlewares)
+      inner = Boto::Middleware.chain(middlewares, method(:dispatch), on_error: @on_error)
+      Boto::Plugin::Stack.build(@global_plugins, inner, on_error: @on_error)
     end
 
-    # Errors become a response here, so the endpoint plugins and middlewares always get a Rack triple back.
+    # The endpoint plugins wrap its middlewares, which wrap the endpoint run.
+    def endpoint_stack(endpoint, plugins, entry)
+      inner = Boto::Middleware.chain(endpoint.middlewares, endpoint_handler(entry), on_error: @on_error)
+      Boto::Plugin::Stack.build(plugins, inner, on_error: @on_error)
+    end
+
     def endpoint_handler(entry)
       lambda do |env|
         run(entry, env[PATH_PARAMS_KEY], env)
-      rescue Boto::Error => e
-        e.to_response
       rescue StandardError, NotImplementedError => e
-        internal_error_response(e)
+        error_response(e)
       end
+    end
+
+    # A Boto::Error answers with its own status; anything else is a logged 500.
+    def error_response(error)
+      return error.to_response if error.is_a?(Boto::Error)
+
+      internal_error_response(error)
     end
 
     def needs_query?(endpoint)
