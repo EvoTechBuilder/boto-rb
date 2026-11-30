@@ -5,14 +5,16 @@ description: Use sempre que for implementar uma feature, correção ou mudança 
 
 # Implementar uma feature
 
-Nenhuma linha de implementação é escrita antes do plano aprovado.
+Nenhuma linha de implementação é escrita antes da proposta e do plano
+aprovados.
 
-## 1. Entender
+## 1. Entender e propor
 
 - Leia o CLAUDE.md e o código da área afetada.
-- Se a feature cria ou muda API pública (DSL, classes do core, comandos do
-  CLI, plugins, templates), use antes a skill `propose-api` e espere a
-  aprovação.
+- Escreva sempre a proposta com a skill `propose-api` e espere a aprovação,
+  mesmo que o desenho já tenha sido discutido na conversa. Só pule a
+  proposta se o usuário pedir isso para aquela feature.
+- O plano só é escrito depois da proposta aprovada, e aponta para ela.
 
 ## 2. Planejar
 
@@ -62,5 +64,7 @@ Mostre o plano e espere a aprovação do usuário.
 - Rode a suíte completa.
 - Se mexeu no caminho quente, use a skill `benchmark`.
 - Atualize o `CHANGELOG.md` se a API pública mudou.
-- Marque o plano como concluído e resuma em português o que foi entregue e o
-  que ficou pendente.
+- Marque o plano como concluído.
+- Use a skill `sync-claude-context` para atualizar o `CLAUDE.md` e conferir
+  as skills, rules e agentes de `.claude/`.
+- Resuma em português o que foi entregue e o que ficou pendente.

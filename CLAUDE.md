@@ -367,7 +367,9 @@ planos em `docs/plans/`.
 - **Nomes de pastas e arquivos sempre em inglês**, assim como classes,
   métodos e variáveis (o Zeitwerk liga o nome do arquivo ao da constante).
 - **Commits sempre em Conventional Commits**, pela skill `commit`.
-- **Toda feature passa pela skill `implement-feature`**: primeiro o plano, que
-  é dividido em tasks, e cada task roda num subagente `task-runner` com o
-  modelo Haiku.
+- **Toda feature passa pela skill `implement-feature`**: primeiro a proposta
+  (skill `propose-api`), sempre; com ela aprovada, o plano, que é dividido em
+  tasks, e cada task roda num subagente `task-runner` com o modelo Haiku.
 - **Código limpo e sempre testável** (veja `.claude/rules/clean-code.md`).
+- **Ao concluir um plano**, a skill `sync-claude-context` atualiza este
+  arquivo e confere as skills, rules e agentes de `.claude/`.
