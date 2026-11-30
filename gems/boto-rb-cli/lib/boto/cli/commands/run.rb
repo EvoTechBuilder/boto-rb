@@ -44,9 +44,8 @@ module Boto
 
         def initialize(argv, out:, err:, cwd:, server_factory: DEFAULT_SERVER_FACTORY, env: ENV,
                        free_port: DEFAULT_FREE_PORT)
-          super(argv, out: out, err: err, cwd: cwd)
+          super(argv, out: out, err: err, cwd: cwd, env: env)
           @server_factory = server_factory
-          @env = env
           @free_port = free_port
         end
 
@@ -55,7 +54,7 @@ module Boto
           options = parse_options
           plan = solution
           env_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
-          assignment = assign_ports(select_projects(plan, options[:project]), options, env_name)
+          assignment = assign_ports(select_projects(plan, options), options, env_name)
           reloading = reload?(options, env_name)
           runtime = if reloading
                       build_reloader(plan, assignment.ports, env_name, process_env)
@@ -70,7 +69,7 @@ module Boto
 
         private
 
-        attr_reader :server_factory, :env, :free_port
+        attr_reader :server_factory, :free_port
 
         def parse_options
           options = default_options
@@ -78,7 +77,7 @@ module Boto
           raise Error, USAGE if positional.size > 1
 
           validate_options(options)
-          options.merge(project: positional.first)
+          options.merge(project: positional.first || default_project, project_explicit: !positional.empty?)
         rescue OptionParser::ParseError => error
           raise Error, error.message
         end
@@ -101,8 +100,8 @@ module Boto
           raise Error, %(invalid drain delay "#{options[:drain_delay]}") if options[:drain_delay].negative?
         end
 
-        def select_projects(plan, name)
-          return named_projects(plan, name) if name
+        def select_projects(plan, options)
+          return named_projects(plan, options[:project], explicit: options[:project_explicit]) if options[:project]
 
           servable = plan.topological_order.select { |project| servable?(project) }
           raise Error, "no servable projects (#{http_template_names.join(", ")})" if servable.empty?
@@ -111,17 +110,17 @@ module Boto
         end
 
         # A gateway runs together with the refs it mounts; any other project runs alone.
-        def named_projects(plan, name)
-          project = named_project(plan, name)
+        def named_projects(plan, name, explicit:)
+          project = named_project(plan, name, explicit: explicit)
           return [project] unless Boto::Templates.mounts_refs?(project.template)
 
           names = [project.name, *project.refs]
           plan.topological_order.select { |candidate| names.include?(candidate.name) }
         end
 
-        def named_project(plan, name)
+        def named_project(plan, name, explicit:)
           project = plan.projects.find { |declared| declared.name == name }
-          raise Error, %(unknown project "#{name}") unless project
+          raise Error, self.class.unknown_project_message(name, explicit: explicit) unless project
           raise Error, %(project "#{name}" (#{project.template}) cannot be served) unless servable?(project)
 
           project

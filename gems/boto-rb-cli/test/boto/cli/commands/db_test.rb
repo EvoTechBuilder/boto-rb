@@ -116,6 +116,42 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     assert_equal %(unknown project "nope"), error.message
   end
 
+  def test_boto_project_is_the_default_project
+    use_database
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS)
+
+    assert_equal 0, db(%w[migrate], env: { "BOTO_PROJECT" => DATABASE_PROJECT }).call
+    assert_equal "#{DATABASE_PROJECT}: migrated #{FIRST_MIGRATION}\n", @out.string
+    assert_equal [:products], tables
+  end
+
+  def test_rollback_without_project_uses_boto_project
+    use_database
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS)
+    env = { "BOTO_PROJECT" => DATABASE_PROJECT }
+    db(%w[migrate], env: env).call
+    @out = StringIO.new
+
+    assert_equal 0, db(%w[rollback], env: env).call
+    assert_equal "#{DATABASE_PROJECT}: rolled back #{FIRST_MIGRATION}\n", @out.string
+    assert_empty tables
+  end
+
+  def test_project_argument_wins_over_boto_project
+    use_database
+    error = assert_raises(Boto::CLI::Error) do
+      db(%w[migrate pedidos], env: { "BOTO_PROJECT" => DATABASE_PROJECT }).call
+    end
+
+    assert_equal format(Boto::CLI::Commands::Db::NO_DATABASE_MESSAGE, PLAIN_PROJECT), error.message
+  end
+
+  def test_unknown_boto_project_is_an_error
+    error = assert_raises(Boto::CLI::Error) { db(%w[migrate], env: { "BOTO_PROJECT" => "nope" }).call }
+
+    assert_equal %(unknown project "nope" (from BOTO_PROJECT)), error.message
+  end
+
   def test_missing_subcommand_or_unknown_one_shows_usage
     usage = "Usage: boto db <migrate|rollback|status> [project] [--steps N]"
 

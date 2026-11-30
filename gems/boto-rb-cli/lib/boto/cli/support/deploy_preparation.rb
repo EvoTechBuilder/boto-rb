@@ -23,19 +23,22 @@ module Boto
         Bundler.with_unbundled_env { system(env, *command, chdir: chdir) }
       end
 
-      def initialize(argv, out:, err:, cwd:, load_solution:, process_runner: DEFAULT_PROCESS_RUNNER)
+      def initialize(argv, out:, err:, cwd:, load_solution:, process_runner: DEFAULT_PROCESS_RUNNER,
+                     default_project: nil)
         @argv = argv
         @out = out
         @err = err
         @cwd = cwd
         @load_solution = load_solution
         @process_runner = process_runner
+        @default_project = default_project
       end
 
       def call
-        project_name, out_option = parse(argv)
+        explicit_name, out_option = parse(argv)
+        project_name = resolve_project_name(explicit_name)
         plan = load_solution.call
-        project = deployable_project(plan, project_name)
+        project = deployable_project(plan, project_name, explicit: explicit_name)
         out_dir = File.expand_path(out_option, root)
         check_out(out_dir)
         result = DeployBundle.new(root: root, solution: plan, project_name: project.name, out: out_dir).copy
@@ -48,12 +51,20 @@ module Boto
 
       private
 
-      attr_reader :argv, :out, :err, :cwd, :load_solution, :process_runner
+      attr_reader :argv, :out, :err, :cwd, :load_solution, :process_runner, :default_project
+
+      # The argument wins over BOTO_PROJECT (passed in as default_project); neither means usage.
+      def resolve_project_name(explicit_name)
+        name = explicit_name || default_project
+        raise Error, Commands::Deploy::USAGE unless name
+
+        name
+      end
 
       def parse(args)
         values = {}
         positional = prepare_parser(values).parse(args)
-        raise Error, Commands::Deploy::USAGE unless positional.size == 1 && values[:out]
+        raise Error, Commands::Deploy::USAGE unless positional.size <= 1 && values[:out]
 
         [positional.first, values[:out]]
       rescue OptionParser::ParseError => error
@@ -67,18 +78,18 @@ module Boto
         end
       end
 
-      def deployable_project(plan, name)
-        project = named_project(plan, name)
+      def deployable_project(plan, name, explicit:)
+        project = named_project(plan, name, explicit: explicit)
         return project if Boto::Templates.http?(project.template)
 
         raise Error, %(project "#{name}" (#{project.template}) cannot be deployed: ) +
                      "only HTTP projects run as a service"
       end
 
-      def named_project(plan, name)
+      def named_project(plan, name, explicit:)
         plan.project(name)
       rescue KeyError
-        raise Error, %(unknown project "#{name}")
+        raise Error, Command.unknown_project_message(name, explicit: explicit)
       end
 
       def check_out(dir)

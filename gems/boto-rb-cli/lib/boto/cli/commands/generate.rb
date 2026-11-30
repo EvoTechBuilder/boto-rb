@@ -51,19 +51,22 @@ module Boto
           "  #{action.ljust(8)}#{rule.verb.upcase.ljust(8)}#{rule.path}"
         end
 
-        def initialize(argv, out:, err:, cwd:, clock: Time)
-          super(argv, out: out, err: err, cwd: cwd)
+        def initialize(argv, out:, err:, cwd:, clock: Time, env: ENV)
+          super(argv, out: out, err: err, cwd: cwd, env: env)
           @clock = clock
         end
 
         def call
           options = {}
-          kind, project_name, name, *args = parse_arguments(options)
-          raise Error, USAGE if [kind, project_name, name].any?(&:nil?)
+          kind, *positional = parse_arguments(options)
+          raise Error, USAGE if kind.nil?
 
           ensure_kind!(kind)
           plan = solution
-          project = find_project(plan, project_name)
+          project_name, explicit, name, *args = project_arguments(plan, positional)
+          raise Error, USAGE if [project_name, name].any?(&:nil?)
+
+          project = find_project(plan, project_name, explicit: explicit)
           blueprint = build_blueprint(project, kind, name, args, options)
           files = blueprint.files(with_test: with_test?(plan, project, options))
           ensure_writable!(project, files, force: options[:force])
@@ -87,9 +90,19 @@ module Boto
           raise Error, %(unknown generator "#{kind}" (available: #{BlueprintBuilder::KINDS.join(", ")}))
         end
 
-        def find_project(plan, name)
+        # With BOTO_PROJECT the project can be left out: a second word that is not a declared project is the name.
+        def project_arguments(plan, positional)
+          first, *rest = positional
+          return [first, true, *rest] if default_project.nil? || declared?(plan, first)
+
+          [default_project, false, *positional]
+        end
+
+        def declared?(plan, name) = plan.projects.any? { _1.name == name }
+
+        def find_project(plan, name, explicit:)
           project = plan.projects.find { |declared| declared.name == name }
-          raise Error, %(unknown project "#{name}") unless project
+          raise Error, self.class.unknown_project_message(name, explicit: explicit) unless project
 
           project
         end

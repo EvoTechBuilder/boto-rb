@@ -177,6 +177,31 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     assert_equal %(unknown project "ghost"), error.message
   end
 
+  def test_boto_project_is_the_default_project
+    assert_equal 0, run_command([], env: { "BOTO_PROJECT" => BILLING })
+
+    assert_equal [3000], @server.apps_by_port.keys
+  end
+
+  def test_project_argument_wins_over_boto_project
+    out = StringIO.new
+    assert_equal 0, run_command([WEBAPI], out: out, env: { "BOTO_PROJECT" => BILLING })
+
+    assert_includes out.string, "  #{WEBAPI}  http://127.0.0.1:3000\n"
+    refute_includes out.string, BILLING
+  end
+
+  def test_empty_boto_project_serves_the_solution
+    assert_equal 0, run_command([], env: { "BOTO_PROJECT" => "" })
+
+    assert_equal [3000, 3001], @server.apps_by_port.keys
+  end
+
+  def test_unknown_boto_project_raises
+    error = assert_raises(Boto::CLI::Error) { run_command([], env: { "BOTO_PROJECT" => "ghost" }) }
+    assert_equal %(unknown project "ghost" (from BOTO_PROJECT)), error.message
+  end
+
   def test_invalid_option_raises
     error = assert_raises(Boto::CLI::Error) { run_command(["--bogus"]) }
     assert_includes error.message, "--bogus"

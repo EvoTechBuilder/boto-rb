@@ -35,17 +35,18 @@ module Boto
         def requested_names(plan)
           raise Error, USAGE if argv.size > 1
 
-          name = argv.first
+          explicit = argv.first
+          name = explicit || default_project
           return unless name
 
-          verify_project(plan, name)
+          verify_project(plan, name, explicit: explicit)
           [name]
         end
 
-        def verify_project(plan, name)
+        def verify_project(plan, name, explicit:)
           plan.project(name)
         rescue KeyError
-          raise Error, %(unknown project "#{name}")
+          raise Error, self.class.unknown_project_message(name, explicit: explicit)
         end
 
         def report_problems(problems)

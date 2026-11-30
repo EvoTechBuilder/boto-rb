@@ -87,6 +87,25 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
     assert_equal %(unknown project "ghost"), error.message
   end
 
+  def test_boto_project_is_the_default_project
+    out = StringIO.new
+    assert_equal 0, run_command([], out: out, env: { "BOTO_PROJECT" => WEBAPI })
+
+    assert_equal WEBAPI, JSON.parse(out.string).dig("info", "title")
+  end
+
+  def test_project_argument_wins_over_boto_project
+    out = StringIO.new
+    assert_equal 0, run_command([VERSIONED], out: out, env: { "BOTO_PROJECT" => WEBAPI })
+
+    assert_equal VERSIONED, JSON.parse(out.string).dig("info", "title")
+  end
+
+  def test_unknown_boto_project_raises
+    error = assert_raises(Boto::CLI::Error) { run_command([], env: { "BOTO_PROJECT" => "ghost" }) }
+    assert_equal %(unknown project "ghost" (from BOTO_PROJECT)), error.message
+  end
+
   def test_missing_project_raises_usage
     error = assert_raises(Boto::CLI::Error) { run_command([]) }
     assert_equal Boto::CLI::Commands::Openapi::USAGE, error.message
@@ -162,8 +181,8 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
 
   private
 
-  def run_command(argv, out: StringIO.new, cwd: self.class.solution_dir)
-    Boto::CLI::Commands::Openapi.new(argv, out: out, err: StringIO.new, cwd: cwd).call
+  def run_command(argv, out: StringIO.new, cwd: self.class.solution_dir, env: {})
+    Boto::CLI::Commands::Openapi.new(argv, out: out, err: StringIO.new, cwd: cwd, env: env).call
   end
 
   # A fresh solution with one project from a fake gem template ("gemjobs" when not http), named "gemdoc".

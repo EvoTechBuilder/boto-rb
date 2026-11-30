@@ -109,6 +109,35 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  def test_boto_project_is_the_default_project
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd, orders: ORDERS_VIOLATION_SOURCE)
+      out = StringIO.new
+
+      assert_equal 0, check_command([], cwd: cwd, out: out, env: { "BOTO_PROJECT" => "billing" }).call
+      assert_equal "No isolation violations in 1 project\n", out.string
+    end
+  end
+
+  def test_project_argument_wins_over_boto_project
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd, orders: ORDERS_VIOLATION_SOURCE)
+      err = StringIO.new
+
+      assert_equal 1, check_command(["orders"], cwd: cwd, err: err, env: { "BOTO_PROJECT" => "billing" }).call
+      assert_includes err.string, ORDERS_PATH
+    end
+  end
+
+  def test_unknown_boto_project_raises
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+
+      error = assert_raises(Boto::CLI::Error) { check_command([], cwd: cwd, env: { "BOTO_PROJECT" => "nope" }).call }
+      assert_equal %(unknown project "nope" (from BOTO_PROJECT)), error.message
+    end
+  end
+
   def test_unknown_project_raises
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
@@ -314,7 +343,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     File.write(path, content)
   end
 
-  def check_command(argv, cwd:, out: StringIO.new, err: StringIO.new)
-    Boto::CLI::Commands::Check.new(argv, out: out, err: err, cwd: cwd)
+  def check_command(argv, cwd:, out: StringIO.new, err: StringIO.new, env: {})
+    Boto::CLI::Commands::Check.new(argv, out: out, err: err, cwd: cwd, env: env)
   end
 end

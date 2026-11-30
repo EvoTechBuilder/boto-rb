@@ -8,6 +8,7 @@ module Boto
       SUCCESS = 0
       FAILURE = 1
       BOTOFILE_NAME = "Botofile"
+      PROJECT_VARIABLE = "BOTO_PROJECT"
       HELP_INDENT = "  "
       HELP_GAP = "   "
       OPTIONS = [].freeze
@@ -44,11 +45,18 @@ module Boto
         ["Options:", *lines].join("\n")
       end
 
-      def initialize(argv, out:, err:, cwd:)
+      # The message says where the name came from when BOTO_PROJECT supplied it.
+      def self.unknown_project_message(name, explicit:)
+        source = " (from #{PROJECT_VARIABLE})" unless explicit
+        %(unknown project "#{name}"#{source})
+      end
+
+      def initialize(argv, out:, err:, cwd:, env: ENV)
         @argv = argv
         @out = out
         @err = err
         @cwd = cwd
+        @env = env
       end
 
       def call
@@ -56,6 +64,14 @@ module Boto
       end
 
       private
+
+      attr_reader :env
+
+      # Commands that take a project use it when the arguments do not name one.
+      def default_project
+        value = env[PROJECT_VARIABLE]
+        value unless value.nil? || value.empty?
+      end
 
       def http_template_names = Boto::Templates.all.select(&:http).map(&:name)
 

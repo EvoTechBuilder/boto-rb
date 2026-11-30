@@ -23,10 +23,9 @@ module Boto
 
         def initialize(argv, out:, err:, cwd:, process_runner: DeployPreparation::DEFAULT_PROCESS_RUNNER,
                        server_factory: Run::DEFAULT_SERVER_FACTORY, env: ENV)
-          super(argv, out: out, err: err, cwd: cwd)
+          super(argv, out: out, err: err, cwd: cwd, env: env)
           @process_runner = process_runner
           @server_factory = server_factory
-          @env = env
         end
 
         def call
@@ -38,11 +37,11 @@ module Boto
 
         private
 
-        attr_reader :process_runner, :server_factory, :env
+        attr_reader :process_runner, :server_factory
 
         def prepare(args)
           DeployPreparation.new(args, out: out, err: err, cwd: cwd, process_runner: process_runner,
-                                      load_solution: -> { solution }).call
+                                      load_solution: -> { solution }, default_project: default_project).call
         end
 
         def serve(args)

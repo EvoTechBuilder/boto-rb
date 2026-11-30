@@ -76,6 +76,37 @@ class Boto::CLI::TestCommandTest < Minitest::Test
     end
   end
 
+  def test_boto_project_is_the_default_project
+    with_solution do |cwd|
+      assert_equal 0, build_command([], cwd: cwd, env: { "BOTO_PROJECT" => "billing" }).call
+      assert_equal [File.join(cwd, "apps/billing")], chdirs
+    end
+  end
+
+  def test_project_argument_wins_over_boto_project
+    with_solution do |cwd|
+      build_command(["domain"], cwd: cwd, env: { "BOTO_PROJECT" => "billing" }).call
+      assert_equal [File.join(cwd, "libs/domain")], chdirs
+    end
+  end
+
+  def test_affected_ignores_boto_project
+    with_solution do |cwd|
+      build_command(["--affected"], cwd: cwd, changed: ["libs/domain/lib/a.rb"],
+                    env: { "BOTO_PROJECT" => "tools" }).call
+      assert_equal [File.join(cwd, "libs/domain"), File.join(cwd, "apps/billing")], chdirs
+    end
+  end
+
+  def test_unknown_boto_project_raises
+    with_solution do |cwd|
+      error = assert_raises(Boto::CLI::Error) do
+        build_command([], cwd: cwd, env: { "BOTO_PROJECT" => "nope" }).call
+      end
+      assert_equal %(unknown project "nope" (from BOTO_PROJECT)), error.message
+    end
+  end
+
   def test_invalid_option_raises
     with_solution do |cwd|
       error = assert_raises(Boto::CLI::Error) { build_command(["--wat"], cwd: cwd).call }
@@ -203,11 +234,11 @@ class Boto::CLI::TestCommandTest < Minitest::Test
   end
 
   def build_command(argv, cwd:, out: StringIO.new, failing: [], changed: [], observe: nil,
-                    database_library: -> {})
+                    database_library: -> {}, env: {})
     Boto::CLI::Commands::Test.new(
       argv, out: out, err: StringIO.new, cwd: cwd,
       process_runner: process_runner(failing, observe), changed_files: changed_files(changed),
-      env: { "API_TOKENS" => "test-token" }, database_library: database_library
+      env: { "API_TOKENS" => "test-token" }.merge(env), database_library: database_library
     )
   end
 

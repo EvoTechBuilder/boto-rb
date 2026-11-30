@@ -29,8 +29,7 @@ module Boto
         DEFAULT_REQUIRE_LIBRARY = -> { require DatabaseTasks::LIBRARY }
 
         def initialize(argv, out:, err:, cwd:, env: ENV, require_library: DEFAULT_REQUIRE_LIBRARY)
-          super(argv, out: out, err: err, cwd: cwd)
-          @env = env
+          super(argv, out: out, err: err, cwd: cwd, env: env)
           @require_library = require_library
         end
 
@@ -44,13 +43,14 @@ module Boto
         # The rescue lives here, not in #call: its constant only exists once the library is loaded.
         def run
           options = {}
-          subcommand, project_name, *extra = parse_arguments(options)
+          subcommand, argument_project, *extra = parse_arguments(options)
+          project_name = argument_project || default_project
           ensure_usage!(subcommand, project_name, extra)
           steps = steps_for(subcommand, options)
           plan = solution
-          tasks = DatabaseTasks.new(plan, boot: Boto::Boot.new(plan, root: cwd, env: @env), root: cwd,
+          tasks = DatabaseTasks.new(plan, boot: Boto::Boot.new(plan, root: cwd, env: env), root: cwd,
                                           env_name: env_name)
-          projects = select_projects(plan, tasks, project_name)
+          projects = select_projects(plan, tasks, project_name, explicit: argument_project)
           return report_no_projects if projects.empty?
 
           projects.each { |name| perform(subcommand, tasks, name, steps) }
@@ -86,21 +86,21 @@ module Boto
           options[:steps]
         end
 
-        def env_name = @env.fetch(Run::ENV_VARIABLE, Run::DEFAULT_ENV)
+        def env_name = env.fetch(Run::ENV_VARIABLE, Run::DEFAULT_ENV)
 
-        def select_projects(plan, tasks, project_name)
-          return [named_database_project(plan, tasks, project_name)] if project_name
+        def select_projects(plan, tasks, project_name, explicit:)
+          return [named_database_project(plan, tasks, project_name, explicit: explicit)] if project_name
 
           plan.topological_order.map(&:name).select { tasks.database?(_1) }
         end
 
-        def named_database_project(plan, tasks, name)
+        def named_database_project(plan, tasks, name, explicit:)
           plan.project(name)
           raise Error, format(NO_DATABASE_MESSAGE, name) unless tasks.database?(name)
 
           name
         rescue KeyError
-          raise Error, %(unknown project "#{name}")
+          raise Error, self.class.unknown_project_message(name, explicit: explicit)
         end
 
         def report_no_projects

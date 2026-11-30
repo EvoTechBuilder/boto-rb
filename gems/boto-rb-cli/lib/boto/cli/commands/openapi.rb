@@ -28,7 +28,7 @@ module Boto
         def call
           options = parse_options
           plan = solution
-          project = named_project(plan, options[:project])
+          project = named_project(plan, options[:project], explicit: options[:project_explicit])
           boot = Boto::Boot.new(plan, root: cwd)
           emit(JSON.pretty_generate(document(boot, project, options)), options[:output])
           SUCCESS
@@ -42,17 +42,20 @@ module Boto
         def parse_options
           options = {}
           positional = option_parser(options).parse(argv)
-          raise Error, USAGE unless positional.size == 1
+          raise Error, USAGE if positional.size > 1
           raise Error, API_VERSION_ONLY_MESSAGE if options[:api] && options[:api_version]
 
-          options.merge(project: positional.first)
+          project = positional.first || default_project
+          raise Error, USAGE unless project
+
+          options.merge(project: project, project_explicit: !positional.empty?)
         rescue OptionParser::ParseError => error
           raise Error, error.message
         end
 
-        def named_project(plan, name)
+        def named_project(plan, name, explicit:)
           project = plan.projects.find { |declared| declared.name == name }
-          raise Error, %(unknown project "#{name}") unless project
+          raise Error, self.class.unknown_project_message(name, explicit: explicit) unless project
           raise Error, %(project "#{name}" (#{project.template}) has no endpoints) unless endpoints?(project)
 
           project

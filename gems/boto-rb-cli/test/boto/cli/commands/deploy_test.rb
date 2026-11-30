@@ -81,6 +81,39 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_prepare_uses_boto_project_without_argument
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+
+      assert_equal 0, deploy(["prepare", "--out", out], root, env: { "BOTO_PROJECT" => "pedidos" }).call
+      assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
+      refute_path_exists File.join(out, "apps/clientes")
+    end
+  end
+
+  def test_prepare_argument_wins_over_boto_project
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+
+      assert_equal 0, deploy(["prepare", "pedidos", "--out", out], root, env: { "BOTO_PROJECT" => "ghost" }).call
+      assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
+    end
+  end
+
+  def test_prepare_unknown_boto_project_raises
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+
+      error = assert_raises(Boto::CLI::Error) do
+        deploy(["prepare", "--out", out], root, env: { "BOTO_PROJECT" => "ghost" }).call
+      end
+      assert_equal %(unknown project "ghost" (from BOTO_PROJECT)), error.message
+    end
+  end
+
   def test_unknown_project_raises
     Dir.mktmpdir do |base|
       root, out = paths(base)
@@ -267,8 +300,8 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     File.write(path, content)
   end
 
-  def deploy(argv, root, out: StringIO.new, err: StringIO.new, runner: SUCCEEDING_RUNNER)
-    Boto::CLI::Commands::Deploy.new(argv, out: out, err: err, cwd: root, process_runner: runner)
+  def deploy(argv, root, out: StringIO.new, err: StringIO.new, runner: SUCCEEDING_RUNNER, env: {})
+    Boto::CLI::Commands::Deploy.new(argv, out: out, err: err, cwd: root, process_runner: runner, env: env)
   end
 
   def assert_usage_error(argv, root)

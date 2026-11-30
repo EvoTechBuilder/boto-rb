@@ -50,6 +50,34 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     FileUtils.remove_entry(@root)
   end
 
+  def test_boto_project_is_the_project_when_it_is_left_out
+    generate(%w[model order total:decimal{10,2}], env: { "BOTO_PROJECT" => PROJECT })
+
+    assert_path_exists File.join(@dir, "apps/catalogo/models/order.rb")
+    refute_path_exists File.join(@dir, "apps/pedidos/models/order.rb")
+  end
+
+  def test_project_argument_wins_over_boto_project
+    generate(%w[schema pedidos product id:integer], env: { "BOTO_PROJECT" => PROJECT })
+
+    assert_path_exists File.join(@dir, "apps/pedidos/schemas/product_schema.rb")
+    refute_path_exists File.join(@dir, "apps/catalogo/schemas/product_schema.rb")
+  end
+
+  def test_unknown_boto_project_is_an_error
+    error = assert_raises(Boto::CLI::Error) do
+      generate(%w[schema product id:integer], env: { "BOTO_PROJECT" => "nope" })
+    end
+
+    assert_equal %(unknown project "nope" (from BOTO_PROJECT)), error.message
+  end
+
+  def test_missing_project_without_boto_project_is_an_error
+    error = assert_raises(Boto::CLI::Error) { generate(%w[schema product id:integer]) }
+
+    assert_equal %(unknown project "product"), error.message
+  end
+
   def test_schema_writes_the_source_and_its_test_in_order
     generate(%w[schema catalogo product id:integer name:string tags:[string] available_on:date?])
 
@@ -1171,8 +1199,8 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
     dir
   end
 
-  def generate(argv, clock: Time)
-    Boto::CLI::Commands::Generate.new(argv, out: @out, err: @err, cwd: @dir, clock: clock).call
+  def generate(argv, clock: Time, env: {})
+    Boto::CLI::Commands::Generate.new(argv, out: @out, err: @err, cwd: @dir, clock: clock, env: env).call
   end
 
   def clock_at(time) = FixedClock.new(time)

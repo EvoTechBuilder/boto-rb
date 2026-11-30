@@ -42,10 +42,9 @@ module Boto
         def initialize(argv, out:, err:, cwd:, process_runner: DEFAULT_PROCESS_RUNNER,
                        changed_files: DEFAULT_CHANGED_FILES, env: ENV,
                        database_library: DEFAULT_DATABASE_LIBRARY)
-          super(argv, out: out, err: err, cwd: cwd)
+          super(argv, out: out, err: err, cwd: cwd, env: env)
           @process_runner = process_runner
           @changed_files = changed_files
-          @env = env
           @database_library = database_library
         end
 
@@ -71,18 +70,21 @@ module Boto
           raise Error, error.message
         end
 
+        # BOTO_PROJECT is the default project, but --affected means the changed projects, so it is ignored there.
         def select_projects(options, plan)
           raise Error, CONFLICT_MESSAGE if options[:project] && options[:affected]
-          return [named_project(plan, options[:project])] if options[:project]
           return affected_projects(plan, options[:base]) if options[:affected]
+
+          name = options[:project] || default_project
+          return [named_project(plan, name, explicit: options[:project])] if name
 
           plan.topological_order
         end
 
-        def named_project(plan, name)
+        def named_project(plan, name, explicit:)
           plan.project(name)
         rescue KeyError
-          raise Error, %(unknown project "#{name}")
+          raise Error, self.class.unknown_project_message(name, explicit: explicit)
         end
 
         def affected_projects(plan, base)
@@ -116,7 +118,7 @@ module Boto
         end
 
         def database_tasks(plan)
-          boot = Boto::Boot.new(plan, root: cwd, env: @env)
+          boot = Boto::Boot.new(plan, root: cwd, env: env)
           DatabaseTasks.new(plan, boot: boot, root: cwd, env_name: TEST_ENV)
         end
 

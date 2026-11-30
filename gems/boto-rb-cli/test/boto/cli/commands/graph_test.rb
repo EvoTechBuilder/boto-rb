@@ -31,6 +31,17 @@ class Boto::CLI::GraphCommandTest < Minitest::Test
     end
   end
 
+  def test_boto_project_does_not_change_the_graph
+    Dir.mktmpdir do |cwd|
+      File.write(File.join(cwd, "Botofile"), BOTOFILE)
+      out = StringIO.new
+
+      assert_equal 0, graph_command([], out: out, cwd: cwd, env: { "BOTO_PROJECT" => "orders" }).call
+      assert_includes out.string, "solution shop\n  domain [library]\n"
+      assert_includes out.string, "  billing [webapi]\n"
+    end
+  end
+
   def test_empty_solution_prints_no_projects
     Dir.mktmpdir do |cwd|
       File.write(File.join(cwd, "Botofile"), %(solution "shop"\n))
@@ -60,7 +71,7 @@ class Boto::CLI::GraphCommandTest < Minitest::Test
 
   private
 
-  def graph_command(argv, cwd:, out: StringIO.new)
-    Boto::CLI::Commands::Graph.new(argv, out: out, err: StringIO.new, cwd: cwd)
+  def graph_command(argv, cwd:, out: StringIO.new, env: {})
+    Boto::CLI::Commands::Graph.new(argv, out: out, err: StringIO.new, cwd: cwd, env: env)
   end
 end
