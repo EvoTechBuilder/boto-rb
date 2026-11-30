@@ -58,8 +58,8 @@ Escolhidos no `boto add <template>`:
 - **microservice** (planejado para a v2): serviço chamado por outros
   serviços, com gRPC no lugar de REST/JSON. Ainda sem arquivos
   (`boto add microservice` recusa).
-- **worker**: consumidor de filas sem HTTP (só health check), com retry e
-  dead letter.
+- **worker** (planejado para a v2): consumidor de filas sem HTTP (só health
+  check), com retry e dead letter. Hoje só declara a pasta.
 - **library**: código compartilhado entre projetos.
 
 Templates são **distribuídos como gems**. Os oficiais vêm embutidos; terceiros
@@ -356,9 +356,8 @@ planos em `docs/plans/`.
 - **Fase 2 (em andamento)**: feitos health checks, graceful shutdown, sistema
   de templates como gems, `boto plugin new`, Gemfile por projeto
   (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
-  `bin/`, `BOTO_PROJECT` e `boto console`. Faltam async por padrão,
-  OpenTelemetry (`boto-rb-telemetry`) e o conteúdo do template `worker`
-  (filas, retry e dead letter), que hoje só declara a pasta.
+  `bin/`, `BOTO_PROJECT` e `boto console`. Faltam async por padrão e
+  OpenTelemetry (`boto-rb-telemetry`).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
@@ -367,7 +366,8 @@ planos em `docs/plans/`.
   lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
-  gem de integração com RabbitMQ e Kafka (nome a definir).
+  gem de integração com RabbitMQ e Kafka (nome a definir), base do template
+  `worker` (filas, retry e dead letter).
 
 ## Versões do Ruby
 
