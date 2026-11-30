@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-11-30
+
 ### Added
 
 - `concurrently(*callables, timeout: nil)` in endpoints, operations and middlewares, and `Boto.concurrently`: the `Promise.all` of Boto. Under a fiber scheduler (Falcon) the blocks run side by side on fibers; results come back in block order, and the first error by that order is raised after every block finished. Without a scheduler (tests, console) they run in sequence. `timeout:` raises `Boto::Concurrency::Timeout`; inside `Repository.transaction` it raises `Boto::Concurrency::TransactionError`.
