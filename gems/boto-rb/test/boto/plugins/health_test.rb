@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "async"
 require "rack/mock"
 require "stringio"
 require "json"
@@ -163,6 +164,32 @@ module Boto
         body = get(application, "/openapi.json").body
         refute_includes body, "/health"
         assert_includes body, "/users/{id}"
+      end
+
+      def test_checks_run_side_by_side_under_a_fiber_scheduler
+        application = app(plugins: [health(checks: { db: -> { sleep 0.1 }, redis: -> { sleep 0.1 } })])
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        res = Sync { get(application, "/health/ready") }
+        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+        assert_equal 200, res.status
+        assert_equal({ "db" => "ok", "redis" => "ok" }, json(res.body)["checks"])
+        assert_operator elapsed, :<, 0.18
+      end
+
+      def test_slow_check_times_out_under_a_fiber_scheduler
+        application = app(plugins: [health(timeout: 0.05, checks: { slow: -> { sleep 0.2 } })])
+        res = Sync { get(application, "/health/ready") }
+        assert_equal 503, res.status
+        assert_equal({ "status" => "fail", "checks" => { "slow" => "fail" } }, json(res.body))
+        assert_includes @error_output.string, "health check slow timed out after 0.05s"
+      end
+
+      def test_raising_check_fails_under_a_fiber_scheduler
+        application = app(plugins: [health(checks: { db: -> { raise "boom" } })])
+        res = Sync { get(application, "/health/ready") }
+        assert_equal 503, res.status
+        assert_equal({ "status" => "fail", "checks" => { "db" => "fail" } }, json(res.body))
+        assert_includes @error_output.string, "db raised RuntimeError: boom"
       end
     end
   end

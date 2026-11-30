@@ -76,16 +76,44 @@ module Boto
         [status, { "content-type" => JSON_TYPE }, [body]]
       end
 
-      # All checks start at once; each one gets whatever time is left of the shared deadline.
       def run_checks
+        Fiber.scheduler ? run_checks_on_fibers : run_checks_on_threads
+      end
+
+      # All checks start at once; each one gets whatever time is left of the shared deadline.
+      def run_checks_on_threads
         deadline = now + @timeout
         threads = @checks.map { |name, check| [name, Thread.new { check_status(name, check) }] }
         threads.to_h { |name, thread| [name, join_status(name, thread, deadline)] }
       end
 
+      # Under a fiber scheduler (Falcon/Async) the checks yield while waiting on IO, so threads are not needed.
+      def run_checks_on_fibers
+        deadline = now + @timeout
+        results = Thread::Queue.new
+        @checks.each { |name, check| Fiber.schedule { results << [name, check_status(name, check)] } }
+        statuses = collect_statuses(results, deadline)
+        @checks.to_h { |name, _check| [name, statuses.fetch(name) { timeout_status(name) }] }
+      end
+
+      def collect_statuses(results, deadline)
+        statuses = {}
+        until statuses.size == @checks.size
+          name, status = results.pop(timeout: [deadline - now, 0].max)
+          break unless name
+
+          statuses[name] = status
+        end
+        statuses
+      end
+
       def join_status(name, thread, deadline)
         return thread.value if thread.join([deadline - now, 0].max)
 
+        timeout_status(name)
+      end
+
+      def timeout_status(name)
         log("health check #{name} timed out after #{@timeout}s")
         STATUS_FAIL
       end
