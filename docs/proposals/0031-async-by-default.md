@@ -1,6 +1,6 @@
 # 0031: async por padrão
 
-Status: aprovada
+Status: **implementada**
 
 ## Problema
 

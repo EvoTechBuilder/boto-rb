@@ -1,6 +1,6 @@
 # Plano: async por padrão
 
-Status: aprovado
+Status: concluído (2026-11-30)
 
 Proposta aprovada: [0031](../proposals/0031-async-by-default.md).
 
