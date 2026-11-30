@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto new --dev-container`: generates `.devcontainer/` with the official `ruby` image of the solution, a non-root `boto` user and `bin/setup` on create; with `--database postgres` or `mysql`, a `compose.yaml` runs the database next to it (development only: no password, no published port).
+
 ## [0.25.0] - 2026-11-30
 
 ### Added

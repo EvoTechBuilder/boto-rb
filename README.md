@@ -120,6 +120,24 @@ bin/dev                      # sobe os serviços HTTP em http://127.0.0.1:3000, 
 bin/boto test                # roda os testes de todos os projetos
 ```
 
+### Dev container
+
+`boto new loja --dev-container` gera `.devcontainer/`, que VS Code, RubyMine,
+Zed e GitHub Codespaces abrem como ambiente de desenvolvimento:
+
+- `Dockerfile`: imagem oficial `ruby` na versão da solution, usuário `boto`
+  (não `root`) e, com postgres ou mysql, o cliente do banco.
+- `devcontainer.json`: roda o `bin/setup` ao criar o container e sugere a
+  extensão Ruby LSP.
+- `compose.yaml` (só com `--database postgres` ou `mysql`): sobe o banco
+  junto, na mesma rede do container, então o `localhost` das URLs padrão do
+  `config/database.yml` já funciona. O banco aceita conexão sem senha e não
+  publica porta: é só para development.
+
+O `boto db migrate` não cria o banco; com postgres ou mysql, crie o de cada
+projeto antes (`createdb loja_pedidos_development` ou
+`mysql -uroot -e "create database loja_pedidos_development"`).
+
 ### Scripts `bin/`
 
 | Script | O que faz |
@@ -1080,7 +1098,7 @@ assert_equal 200, response.status
 
 | Comando | O que faz |
 |---|---|
-| `boto new <nome>` | Cria uma solution. Não existe projeto avulso. |
+| `boto new <nome>` | Cria uma solution (`--database`, `--dev-container`). Não existe projeto avulso. |
 | `boto add <template> <nome>` | Adiciona um projeto e o registra no Botofile (`--refs a,b`). |
 | `boto templates list` | Lista os templates, com a gem de origem. `install <gem>` acrescenta a gem ao Gemfile. |
 | `boto plugin new <gem>` | Gera uma gem que estende o Boto (`--plugin`, `--template`). |
