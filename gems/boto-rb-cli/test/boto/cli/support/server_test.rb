@@ -91,6 +91,40 @@ class Boto::CLI::ServerTest < Minitest::Test
     assert app.draining
   end
 
+  def test_bind_opens_the_port_before_run
+    port = free_port
+    server = server_for(port, ->(_env) { OK })
+
+    assert_same server, server.bind
+    assert reachable?(port)
+
+    server.drain(delay: 0, timeout: 0.1)
+  end
+
+  def test_bound_port_serves_requests_once_run
+    port = free_port
+    outcome = {}
+    server = server_for(port, ->(_env) { OK })
+
+    server.bind
+    server.run do
+      outcome[:status] = get(port)
+      server.drain(delay: 0, timeout: 1)
+    end
+
+    assert_equal 200, outcome[:status]
+  end
+
+  def test_drain_after_bind_closes_the_bound_listener
+    port = free_port
+    server = server_for(port, ->(_env) { OK })
+
+    server.bind
+    server.run { server.drain(delay: 0, timeout: 0.1) }
+
+    refute reachable?(port)
+  end
+
   private
 
   def server_for(port, app)

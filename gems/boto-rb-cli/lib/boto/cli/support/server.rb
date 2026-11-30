@@ -21,8 +21,15 @@ module Boto
         @clock = clock
         @tracker = RequestTracker.new
         @listeners = []
+        @bound = {}
         @server_tasks = []
         @closing = false
+      end
+
+      # Opens the listeners before #run, so forked workers can inherit the same sockets. Call it at most once.
+      def bind
+        apps_by_port.each_key { |port| @bound[port] = open_listener(port) }
+        self
       end
 
       # Blocks until the server stops. The block runs as a task inside the reactor, so it can call #drain.
@@ -50,9 +57,7 @@ module Boto
       # Binding yields to the reactor (address resolution on Ruby 3.4), so a drain can run before the listener
       # or the server task is registered; each is closed here when that happened.
       def listen(app, port)
-        endpoint = Async::HTTP::Endpoint.parse("http://#{host}:#{port}")
-        listener = endpoint.bound
-        @listeners << listener
+        endpoint, listener = @bound.fetch(port) { open_listener(port) }
         return listener.close if @closing
 
         server_task = falcon_server(app, endpoint, listener).run
@@ -62,6 +67,14 @@ module Boto
       rescue IOError
         # Closing the listener is how drain ends the accept loop; any other IOError is a real failure.
         raise unless @closing
+      end
+
+      # Binding may yield to the reactor, so it runs inside Sync: it works with or without a running reactor.
+      def open_listener(port)
+        endpoint = Async::HTTP::Endpoint.parse("http://#{host}:#{port}")
+        listener = Sync { endpoint.bound }
+        @listeners << listener
+        [endpoint, listener]
       end
 
       # Falcon's HTTP cache is on by default and would replay GET responses without reaching the app,
