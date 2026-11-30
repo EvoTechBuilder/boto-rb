@@ -41,6 +41,10 @@ module OperationTestOps
   class Counter < Boto::Operation
     def call = (@calls = (@calls || 0) + 1)
   end
+
+  class Parallel < Boto::Operation
+    def call = concurrently(-> { input }, -> { input * 2 })
+  end
 end
 
 module Boto
@@ -116,6 +120,10 @@ module Boto
     def test_each_call_gets_a_new_instance
       assert_equal 1, OperationTestOps::Counter.call.value
       assert_equal 1, OperationTestOps::Counter.call.value
+    end
+
+    def test_concurrently_returns_the_results_of_the_callables
+      assert_equal [3, 6], OperationTestOps::Parallel.call(3).value
     end
   end
 end

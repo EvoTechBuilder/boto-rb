@@ -331,5 +331,15 @@ module Boto
     def test_principal_is_nil_without_key
       assert_nil Class.new(Boto::Endpoint).new.principal
     end
+
+    def test_concurrently_returns_the_results_of_the_callables
+      endpoint = Class.new(Boto::Endpoint) do
+        get "/x"
+
+        def call = concurrently(-> { 1 }, -> { 2 })
+      end
+
+      assert_equal [1, 2], endpoint.new.call
+    end
   end
 end

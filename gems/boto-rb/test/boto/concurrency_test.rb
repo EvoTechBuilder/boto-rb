@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "async"
+
+module Boto
+  class ConcurrencyTest < Minitest::Test
+    SHORT = 0.05
+    LONG = 0.1
+    PARALLEL_LIMIT = 0.18
+    TIMEOUT = 0.05
+    OVER_TIMEOUT = 0.2
+
+    def test_results_keep_the_order_of_the_callables
+      results = Sync { Concurrency.run([-> { sleep SHORT; 1 }, -> { 2 }, -> { 3 }]) }
+
+      assert_equal [1, 2, 3], results
+    end
+
+    def test_without_scheduler_callables_run_in_sequence
+      calls = []
+
+      results = Concurrency.run([-> { calls << 1; :a }, -> { calls << 2; :b }])
+
+      assert_equal [1, 2], calls
+      assert_equal [:a, :b], results
+    end
+
+    def test_with_scheduler_callables_run_in_parallel
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      Sync { Concurrency.run([-> { sleep LONG }, -> { sleep LONG }]) }
+
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, PARALLEL_LIMIT
+    end
+
+    def test_first_error_by_order_wins_even_when_a_later_block_fails_first
+      error = assert_raises(RuntimeError) do
+        Sync { Concurrency.run([-> { sleep SHORT; raise "first" }, -> { raise "second" }]) }
+      end
+
+      assert_equal "first", error.message
+    end
+
+    def test_error_waits_for_the_other_blocks
+      finished = false
+
+      assert_raises(RuntimeError) do
+        Sync { Concurrency.run([-> { raise "boom" }, -> { sleep SHORT; finished = true }]) }
+      end
+
+      assert finished
+    end
+
+    def test_timeout_raises_timeout_error
+      assert_raises(Concurrency::Timeout) do
+        Sync { Concurrency.run([-> { sleep OVER_TIMEOUT }], timeout: TIMEOUT) }
+      end
+    end
+
+    def test_transaction_raises_transaction_error
+      previous = Fiber[Concurrency::TRANSACTION_KEY]
+      Fiber[Concurrency::TRANSACTION_KEY] = true
+
+      assert_raises(Concurrency::TransactionError) { Concurrency.run([-> { 1 }]) }
+    ensure
+      Fiber[Concurrency::TRANSACTION_KEY] = previous
+    end
+
+    def test_empty_list_returns_empty_array
+      assert_equal [], Concurrency.run([])
+    end
+
+    def test_boto_concurrently_delegates_to_run
+      assert_equal [1, 2], Boto.concurrently(-> { 1 }, -> { 2 })
+    end
+
+    def test_boto_concurrently_passes_timeout_through
+      assert_raises(Concurrency::Timeout) do
+        Sync { Boto.concurrently(-> { sleep OVER_TIMEOUT }, timeout: TIMEOUT) }
+      end
+    end
+  end
+end

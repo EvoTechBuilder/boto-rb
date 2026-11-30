@@ -22,4 +22,7 @@ module Boto
     yield config
     config
   end
+
+  # Promise.all for callables: runs them in parallel under a fiber scheduler, returns results in order.
+  def self.concurrently(*callables, timeout: nil) = Concurrency.run(callables, timeout: timeout)
 end

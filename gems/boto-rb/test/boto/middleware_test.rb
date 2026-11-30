@@ -52,6 +52,10 @@ module MiddlewareTestMiddlewares
     end
   end
 
+  class Parallel < Boto::Middleware
+    def pair = concurrently(-> { :a }, -> { :b })
+  end
+
   class Strict < Boto::Middleware
     def call(env) = call_next(env)
 
@@ -195,6 +199,10 @@ module Boto
       declarations = [[MiddlewareTestMiddlewares::StatusSeer, {}], [MiddlewareTestMiddlewares::Raiser, {}]]
 
       assert_raises(Boto::Error::Forbidden) { Boto::Middleware.chain(declarations, @inner).call({}) }
+    end
+
+    def test_concurrently_runs_the_callables_and_returns_their_results
+      assert_equal [:a, :b], MiddlewareTestMiddlewares::Parallel.new(@inner).pair
     end
   end
 end

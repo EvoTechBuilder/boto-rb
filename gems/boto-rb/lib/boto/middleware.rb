@@ -32,5 +32,7 @@ module Boto
     def request(env) = Rack::Request.new(env)
 
     def configure = nil
+
+    def concurrently(*callables, timeout: nil) = Concurrency.run(callables, timeout: timeout)
   end
 end

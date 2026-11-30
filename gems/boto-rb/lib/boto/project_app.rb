@@ -21,6 +21,10 @@ module Boto
 
     def app = self.class.project_app
 
+    private
+
+    def concurrently(*callables, timeout: nil) = Concurrency.run(callables, timeout: timeout)
+
     module ClassMethods
       def project_app
         namespace = project_namespace
