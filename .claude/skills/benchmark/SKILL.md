@@ -5,8 +5,11 @@ description: Use ao mexer no caminho quente do core do Boto (roteador, dispatch 
 
 # Benchmark
 
-Os cenários ficam em `benchmarks/`: hello world e um cenário com banco. Cada
-cenário tem um app equivalente em Boto, Roda e Sinatra.
+Os cenários ficam em `benchmarks/` (lista e descrição no
+`benchmarks/README.md`). `hello` e `db` têm um app equivalente em Boto, Roda e
+Sinatra; os outros (`db_schema`, `db_auth`, `db_auth_redis`, `db_repository`,
+`io` e `io_concurrently`) medem só o Boto. Cenário que depende de código novo
+é pulado com aviso quando a base medida (`BOTO_ROOT`) não o tem.
 
 ## Regras de medição
 

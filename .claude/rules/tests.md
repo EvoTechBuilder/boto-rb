@@ -13,6 +13,10 @@ paths:
 - Para testar a pilha Rack (roteador, plugins, ordem de middlewares), use
   `Rack::MockRequest`, sem adicionar gem de teste.
 - Não use rede real, `sleep` nem dependência de ordem entre testes.
+  Exceção: testes de concorrência (fibers dentro de `Async`/`Sync`) podem usar
+  `sleep` curto (até 0,2 s) para provar paralelismo ou timeout.
+- Teste com `fork` real colhe todos os filhos no `ensure` e pula sem
+  `Process.respond_to?(:fork)`; nenhum processo pode sobrar.
 - Comando do CLI que chama processo externo (`bundle`, `git`, servidor) recebe
   um executor injetável (`process_runner:`, `server_factory:`, `repl:`) e o
   ambiente por `env:`; nos testes use dublês. Nunca rode `bundle install` de

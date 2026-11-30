@@ -19,3 +19,6 @@ performance piorar.
   encontrada, param inválido).
 - Antes de mudar roteador, dispatch, params ou serialização, rode a skill
   `benchmark` antes e depois da mudança e informe a diferença.
+- O código roda num reactor de fibers: nada de `Thread.new`, laço pesado de
+  CPU ou chamada bloqueante no caminho do request. Para IO em paralelo, use
+  `Boto::Concurrency` (`concurrently`).

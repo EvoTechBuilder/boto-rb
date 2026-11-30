@@ -86,16 +86,20 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto run [projeto]` (sem argumento, sobe a solution inteira). `PORT` no
   `.env` do próprio projeto fixa a porta (`0` = livre); com um projeto
   `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço
-  segue na própria porta. `PORT` sempre existe no `app.env` do projeto servido
+  segue na própria porta. `PORT` sempre existe no `app.env` do projeto servido.
+  Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
+  workers que dividem a porta; em development avisa quando o reactor fica
+  bloqueado
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
-  declaram)
+  declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2`)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos) e `boto deploy` (sobe o
-  único projeto HTTP em produção: `0.0.0.0`, `PORT` do ambiente, sem reload)
+  único projeto HTTP em produção: `0.0.0.0`, `PORT` do ambiente, sem reload,
+  um processo por núcleo por padrão, proposta 0031)
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
   `generate`, `console` e `deploy prepare`; o explícito vence (proposta 0030)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
@@ -186,9 +190,15 @@ Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
 ## Core do framework
 
 - **HTTP: Rack 3 é o contrato.** O Boto fala apenas Rack; o servidor é uma
-  peça trocável via adaptador `Boto::Server`.
-- **Servidor padrão: Falcon** (async/fibers). Puma como alternativa pelo
-  adaptador.
+  peça trocável (adaptador `Boto::Server` e Puma como alternativa: planejados).
+- **Servidor padrão: Falcon** (async/fibers).
+- **Async por padrão:** cada request roda numa fiber e todo IO cede a vez, sem
+  `async`/`await`. `concurrently(-> { a }, -> { b })` (em endpoint, operation,
+  middleware, ou `Boto.concurrently`) é o `Promise.all`: devolve na ordem,
+  levanta o primeiro erro pela ordem, `timeout:`, sequencial sem scheduler
+  (testes) e proibido dentro de `transaction`. Em produção, N processos por
+  fork (`Boto::CLI::WorkerPool`): conexões abrem no `start` de cada worker,
+  nunca antes do fork. Nada pode bloquear o reactor.
 - **Não construir servidor HTTP próprio** por enquanto. Só reavaliar se
   benchmarks mostrarem o Falcon como gargalo medido.
 - Roteador radix compilado no boot, mínimo de alocação por request.
@@ -356,8 +366,9 @@ planos em `docs/plans/`.
 - **Fase 2 (em andamento)**: feitos health checks, graceful shutdown, sistema
   de templates como gems, `boto plugin new`, Gemfile por projeto
   (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
-  `bin/`, `BOTO_PROJECT` e `boto console`. Faltam async por padrão e
-  OpenTelemetry (`boto-rb-telemetry`).
+  `bin/`, `BOTO_PROJECT`, `boto console` e async por padrão (`concurrently`,
+  workers por fork, `:health` em fibers). Falta OpenTelemetry
+  (`boto-rb-telemetry`).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
