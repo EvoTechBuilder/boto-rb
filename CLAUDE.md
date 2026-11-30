@@ -116,6 +116,7 @@ apps/pedidos/
 │   └── credentials.yml.enc
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
 ├── endpoints/           # um endpoint por classe
+├── middlewares/         # Boto::Middleware do projeto
 ├── schemas/             # contratos de entrada/saída
 ├── operations/          # regras de negócio: subclasses de Boto::Operation, .call devolve Result
 ├── models/              # Boto::Model (tipados, estritos, belongs_to/has_many)
@@ -222,6 +223,14 @@ Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
   ```
 - Um endpoint pode abrir mão de um plugin do projeto quando necessário
   (ex.: `skip :auth` em health check ou login).
+- **Middlewares do projeto**: código próprio em volta do request, fora do
+  formato de plugin. Subclasse de `Boto::Middleware` em `middlewares/`, com
+  `call(env)` que segue com `call_next(env)` (`next` é palavra reservada) e
+  devolve a tripla Rack; `request(env)` dá um `Rack::Request`; opções no
+  `configure` privado, validadas no boot. `app.middleware [A, B]` (só Array,
+  roda na ordem do array, depois dos plugins globais e antes do roteamento) ou
+  `middleware A, **opções` no endpoint (depois de auth/rate_limit). As cadeias
+  são montadas no boot; sem middleware, o caminho do request não muda.
 - Endpoints são testados chamando `call` direto, sem subir servidor.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `app.use :openapi` (core) serve o documento em qualquer

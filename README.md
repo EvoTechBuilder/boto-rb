@@ -60,6 +60,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Configurando plugins](#plugins)
   - [Plugins disponíveis](#plugins-disponíveis)
   - [Ordem de execução](#ordem-de-execução)
+  - [Middlewares](#middlewares)
   - [Configuração por ambiente](#configuração-por-ambiente)
   - [Variáveis e arquivos `.env`](#variáveis-e-arquivos-env)
   - [OpenAPI e Swagger UI](#openapi-e-swagger-ui)
@@ -156,6 +157,7 @@ loja/
 │   └── pedidos/
 │       ├── config/app.rb     # plugins do projeto
 │       ├── endpoints/        # um endpoint por classe
+│       ├── middlewares/      # middlewares próprios do projeto
 │       ├── schemas/          # contratos de entrada e saída
 │       ├── operations/       # regras de negócio (casos de uso)
 │       ├── models/           # persistência
@@ -214,6 +216,7 @@ end
 | `status 201` | Status de sucesso. |
 | `summary "..."` / `errors 404, 409` | Documentação no OpenAPI. |
 | `skip :plugin` / `authenticate :estratégia, ...` | Exceções aos [plugins](#plugins) do projeto. |
+| `middleware Classe, ...` | [Middleware](#middlewares) só deste endpoint. |
 
 Só os params declarados chegam ao `call`, já convertidos para o tipo.
 
@@ -704,6 +707,51 @@ health → hosts → cors → secure_headers → sessions → csrf → openapi �
   e aceitam `skip`.
 - Por isso o CORS responde o preflight antes do `:auth`, e os probes de health
   não exigem credencial.
+
+### Middlewares
+
+Para código próprio que roda em volta do request (request id, timing,
+auditoria), sem escrever um plugin, herde de `Boto::Middleware`. É um
+middleware Rack comum: recebe o `env`, segue com `call_next(env)` e devolve a
+tripla `[status, headers, body]`.
+
+```ruby
+# apps/pedidos/middlewares/request_id.rb
+class Pedidos::RequestId < Boto::Middleware
+  def call(env)
+    id = env["HTTP_X_REQUEST_ID"] ||= SecureRandom.uuid
+    status, headers, body = call_next(env)
+    [status, headers.merge("x-request-id" => id), body]
+  end
+end
+```
+
+```ruby
+# apps/pedidos/config/app.rb
+Boto.configure do |app|
+  app.middleware [Pedidos::RequestId, Pedidos::Timing]
+end
+
+# apps/pedidos/endpoints/orders/create.rb
+class Pedidos::Orders::Create < Boto::Endpoint
+  post "/orders"
+  middleware Pedidos::Audit, action: "create_order"
+  # ...
+end
+```
+
+- `app.middleware` recebe um array e roda os middlewares na ordem dele: o
+  primeiro vê o request primeiro e a resposta por último. Uma nova chamada em
+  `config/environments/<env>.rb` acrescenta no fim.
+- Os do projeto rodam depois dos plugins globais e antes do roteamento, então
+  valem também para `404` e `405`. Os do endpoint rodam depois do `:auth` e do
+  `:rate_limit`, e enxergam `env["boto.path_params"]` e `env["boto.principal"]`.
+- Opções vão para o `configure` privado, validado no boot. `request(env)`
+  devolve um `Rack::Request` sobre o `env`.
+- Sem `call_next`, o request para ali: devolva uma tripla própria ou levante
+  um `Boto::Error`, que vira resposta JSON como em qualquer endpoint.
+- A mesma instância atende todos os requests: não guarde estado do request
+  em variáveis de instância.
 
 ### OpenAPI e Swagger UI
 

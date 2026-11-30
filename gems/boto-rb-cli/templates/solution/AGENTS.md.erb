@@ -93,6 +93,7 @@ without code changes.
 
 - Plugins (auth, cors, rate_limit, openapi, swagger_ui...) are **always** turned on in the project's `config/app.rb` with `app.use`, and `config/environments/<env>.rb` overrides it per environment. **Never** configure a plugin inside an endpoint
 - An endpoint may only opt out of a plugin with `skip :auth` or ask for a strategy with `authenticate`
+- Project code that wraps requests (request id, timing, audit) is a `Boto::Middleware` subclass in the project's `middlewares/` folder, turned on with `app.middleware [A, B]` (runs in array order, before routing) or with `middleware A, **options` in one endpoint (after `:auth`). Its `call(env)` returns `call_next(env)` or a `[status, headers, body]` triple; **never** keep request state in instance variables
 - Read settings with `app.env.fetch("NAME")`. Variables come from the project's `.env*` files or the process; `PORT` always exists
 - **Never** commit `.env*` files (except `.env.example`), `*.key` files or decrypted credentials, and **never** hardcode secrets
 

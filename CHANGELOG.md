@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `Boto::Middleware`: project middlewares outside the plugin format. A subclass implements `call(env)` and continues with `call_next(env)`; `request(env)` wraps the env in a `Rack::Request`, and options are validated at boot in a private `configure`.
+- `app.middleware [A, B]` in `config/app.rb` runs project middlewares in array order, after the global plugins and before routing; `middleware A, **options` in an endpoint runs it for that endpoint only, after `:auth` and `:rate_limit`.
+- Projects load a `middlewares/` folder under their namespace (`apps/pedidos/middlewares/request_id.rb` -> `Pedidos::RequestId`).
+
 ## [0.23.1] - 2026-11-29
 
 ### Fixed
