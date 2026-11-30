@@ -41,8 +41,14 @@ module Boto
 
       # Repository calls inside the block share its connection, which Sequel keeps per fiber or thread.
       # Options go to Sequel: rollback: :always keeps a test's writes out of the database.
+      # The flag makes Boto.concurrently refuse to run inside the block: its fibers would use other connections.
+      # The previous value is restored, so a nested transaction keeps the flag until the outer one ends.
       def transaction(**options, &)
+        previous = Fiber[Boto::Concurrency::TRANSACTION_KEY]
+        Fiber[Boto::Concurrency::TRANSACTION_KEY] = true
         database.transaction(**options, &)
+      ensure
+        Fiber[Boto::Concurrency::TRANSACTION_KEY] = previous
       end
 
       private

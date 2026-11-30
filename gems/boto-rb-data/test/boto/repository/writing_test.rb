@@ -180,6 +180,37 @@ class WritingTest < Minitest::Test
     assert_equal 0, PRODUCT_REPO.count
   end
 
+  def test_transaction_marks_the_fiber_and_restores_the_previous_value
+    inside = PRODUCT_REPO.transaction { Fiber[Boto::Concurrency::TRANSACTION_KEY] }
+
+    assert_equal true, inside
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
+  end
+
+  def test_transaction_restores_the_flag_when_the_block_raises
+    assert_raises(BOOM) { PRODUCT_REPO.transaction { raise BOOM } }
+
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
+  end
+
+  def test_nested_transaction_keeps_the_flag_until_the_outer_one_ends
+    inner_flag = nil
+    PRODUCT_REPO.transaction do
+      PRODUCT_REPO.transaction { inner_flag = Fiber[Boto::Concurrency::TRANSACTION_KEY] }
+
+      assert_equal true, Fiber[Boto::Concurrency::TRANSACTION_KEY]
+    end
+
+    assert_equal true, inner_flag
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
+  end
+
+  def test_concurrently_inside_a_transaction_raises
+    PRODUCT_REPO.transaction do
+      assert_raises(Boto::Concurrency::TransactionError) { Boto.concurrently(-> { 1 }) }
+    end
+  end
+
   def test_quotes_in_values_are_stored_literally
     value = "x' OR '1'='1"
     created = PRODUCT_REPO.create(name: value, price: 1.0)
