@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boto gateway: monitor</title>
+<!-- Design draft of the /_boto panel with the Monitor tab (before proposal 0036). Static sample data.
+     The base styles are a copy of gems/boto-rb-gateway/lib/boto/gateway/assets/panel.css. -->
+<style>
+:root {
+  --ink: #1f1f24; --muted: #52525b; --line: #e4e4e7; --line-soft: #f0f0f1;
+  --surface: #ffffff; --page: #f6f6f7;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: "Avenir Next", Avenir, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --red: #cc342d; --ok: #166534; --bad: #b42318; --warn: #9a3412;
+  --chart-a: #cc342d; --chart-b: #1e40af; --chart-c: #71717a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.5; min-height: 100vh; }
+a { color: var(--ink); } a:hover { color: var(--red); }
+h1, h2, h3 { margin: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.mono { font-family: var(--mono); }
+
+/* Design-only switch (not part of the panel) */
+.design-bar { background: #fffbeb; border-bottom: 1px solid #fde68a; font-size: 13px; }
+.design-bar__inner { max-width: 1120px; margin: 0 auto; padding: 8px 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.design-bar button { font: inherit; border: 1px solid #fcd34d; background: #fff; border-radius: 999px; padding: 2px 12px; cursor: pointer; }
+.design-bar button[aria-pressed="true"] { background: #fcd34d; font-weight: 600; }
+
+/* Top bar (as today) + main tabs (new) */
+.topbar { background: var(--ink); color: #fff; }
+.topbar__inner { max-width: 1120px; margin: 0 auto; padding: 14px 24px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar__brand, .topbar__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.topbar__nav { gap: 20px; font-size: 14px; }
+.topbar a { color: #fff; }
+.topbar .muted { color: #a1a1aa; }
+.brand { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+.gateway-name { font-size: 16px; font-weight: 600; }
+.env-badge { font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #3f3f46; color: #fde68a; }
+.env-badge--production { color: #fecaca; }
+.host { font-family: var(--mono); color: #d4d4d8; }
+.tabs { max-width: 1120px; margin: 0 auto; padding: 10px 24px 0; display: flex; gap: 4px; }
+.tabs button { font: inherit; font-size: 14px; font-weight: 600; color: #d4d4d8; background: none; border: 0; padding: 8px 14px 10px; border-radius: 8px 8px 0 0; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--page); color: var(--ink); }
+.tabs .count { font-size: 12px; font-weight: 600; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #3f3f46; color: #fecaca; }
+.tabs button[aria-selected="true"] .count { background: #fee2e2; color: var(--bad); }
+
+/* Layout */
+.panel { display: flex; flex-direction: column; gap: 24px; max-width: 1120px; margin: 0 auto; padding: 28px 24px 48px; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.stat__label { font-size: 13px; color: var(--muted); }
+.stat__value { font-size: 28px; font-weight: 700; }
+.stat__value small { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+.stat__delta { font-size: 12px; color: var(--muted); }
+.stat__value--ready { color: var(--ok); } .stat__value--failing { color: var(--bad); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--line-soft); }
+.card__title { font-size: 19px; font-weight: 700; }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.section-title { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
+
+/* Source strip and range */
+.source { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 13px; color: var(--muted); padding: 10px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.source strong { color: var(--ink); font-weight: 600; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #16a34a; margin-right: 6px; box-shadow: 0 0 0 3px #dcfce7; }
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.segmented button { font: inherit; font-size: 13px; border: 0; background: none; padding: 5px 12px; cursor: pointer; color: var(--muted); }
+.segmented button + button { border-left: 1px solid var(--line); }
+.segmented button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+/* Tables (as today) */
+.table-wrap { overflow-x: auto; padding: 0 22px 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+thead { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; }
+th { text-align: left; font-weight: 600; padding: 10px 12px 6px 0; }
+td { padding: 9px 12px 9px 0; border-top: 1px solid var(--line-soft); white-space: nowrap; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.clickable { cursor: pointer; } tr.clickable:hover td { background: #fafafa; }
+tr.selected td { background: #fdf2f1; }
+.route-path { font-family: var(--mono); }
+.prefix { font-family: var(--mono); font-size: 14px; padding: 2px 8px; border-radius: 6px; background: #fdf2f1; color: #9f2a24; }
+.verb { display: inline-block; min-width: 58px; text-align: center; font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+.verb--get { background: #e0ecff; color: #1e40af; } .verb--post { background: #dcfce7; color: #166534; }
+.verb--put, .verb--patch { background: #ffedd5; color: #9a3412; } .verb--delete { background: #fee2e2; color: #991b1b; }
+.verb--query { background: #ede9fe; color: #5b21b6; }
+.health { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+.health--ready { color: var(--ok); } .health--failing { color: var(--bad); }
+.err { color: var(--bad); font-weight: 600; } .slow { color: var(--warn); font-weight: 600; }
+.badge { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-left: 6px; }
+.badge--error { background: #fee2e2; color: var(--bad); } .badge--slow { background: #ffedd5; color: var(--warn); }
+.badge--n1 { background: #ede9fe; color: #5b21b6; } .badge--sample { background: #f4f4f5; color: var(--muted); }
+.status { font-family: var(--mono); font-weight: 700; } .status--5 { color: var(--bad); } .status--4 { color: var(--warn); } .status--2 { color: var(--ok); }
+
+/* Service view */
+.service-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--line-soft); }
+.service-head__identity { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.service-head__name { font-size: 22px; font-weight: 700; }
+.back { font-size: 14px; }
+.subtabs { display: flex; gap: 2px; padding: 0 22px; border-bottom: 1px solid var(--line-soft); }
+.subtabs button { font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; cursor: pointer; }
+.subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--red); }
+.subtabs .count { font-size: 12px; margin-left: 4px; color: var(--bad); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; padding: 18px 22px; }
+.chart { border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px 14px 8px; }
+.chart__title { font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+.chart__now { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart__now small { font-weight: 400; color: var(--muted); }
+.chart__legend { font-size: 12px; color: var(--muted); display: flex; gap: 12px; margin-top: 2px; }
+.chart__legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.chart__legend .dash { height: 0; border-top: 2px dashed var(--red); background: none; }
+.chart__plot { position: relative; margin-top: 6px; }
+.chart__plot svg { display: block; overflow: visible; }
+.chart__plot .axis { font-size: 10px; fill: #71717a; font-family: var(--sans); }
+.chart__plot .grid { stroke: #f0f0f1; }
+.chart__plot .cursor { stroke: #a1a1aa; stroke-width: 1; }
+.tooltip { position: absolute; top: 0; pointer-events: none; background: var(--ink); color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 12px; line-height: 1.45; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.18); z-index: 2; }
+.tooltip b { font-weight: 600; }
+.tooltip .row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.tooltip .row i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.tooltip .muted { color: #a1a1aa; font-size: 11px; }
+.pane { padding: 4px 0 8px; }
+.pane[hidden] { display: none; }
+.spark { width: 90px; height: 22px; vertical-align: middle; }
+
+/* Errors */
+.error-row { padding: 14px 22px; border-top: 1px solid var(--line-soft); display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; }
+.error-row:first-child { border-top: 0; }
+.error-class { font-family: var(--mono); font-weight: 700; color: var(--bad); }
+.error-msg { font-family: var(--mono); font-size: 14px; }
+.error-meta { font-size: 13px; color: var(--muted); }
+.error-count { text-align: right; font-size: 22px; font-weight: 700; }
+.backtrace { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 14px; background: #fafafa; border: 1px solid var(--line-soft); border-radius: 8px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); white-space: pre; overflow-x: auto; }
+.backtrace b { color: var(--ink); font-weight: 600; }
+
+/* Trace waterfall */
+.trace { margin: 0 22px 18px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.trace__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 14px; background: #fafafa; border-bottom: 1px solid var(--line-soft); font-size: 14px; }
+.span { display: grid; grid-template-columns: minmax(260px, 38%) 1fr 70px; align-items: center; gap: 10px; padding: 5px 14px; font-size: 13px; border-top: 1px solid var(--line-soft); }
+.span:first-of-type { border-top: 0; }
+.span__name { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.span__track { position: relative; height: 14px; background: #f4f4f5; border-radius: 3px; }
+.span__bar { position: absolute; top: 2px; height: 10px; border-radius: 3px; background: var(--chart-b); }
+.span__bar--request { background: var(--ink); } .span__bar--op { background: var(--chart-a); } .span__bar--sql { background: #7c3aed; } .span__bar--plugin { background: var(--chart-c); }
+.span__ms { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.n1-note { margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; color: #4c1d95; font-size: 13px; }
+
+/* Runtime */
+.meter { display: inline-block; width: 90px; height: 8px; border-radius: 999px; background: #f4f4f5; vertical-align: middle; margin-right: 8px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--chart-b); }
+.meter--warn i { background: var(--warn); }
+.compact .meter { width: 44px; margin-right: 6px; }
+.compact td, .compact th { padding-right: 10px; }
+.compact .spark { width: 70px; }
+
+.footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); padding: 0 22px 16px; }
+</style>
+</head>
+<body>
+
+<div class="design-bar"><div class="design-bar__inner">
+  <strong>Rascunho de design</strong><span>ambiente do painel:</span>
+  <button type="button" data-env="production" aria-pressed="true">production</button>
+  <button type="button" data-env="development" aria-pressed="false">development</button>
+  <span class="muted">Dados de exemplo. Esta faixa não faz parte do painel.</span>
+</div></div>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <div class="topbar__brand">
+      <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><polygon points="16,10 48,10 60,24 4,24" fill="#e0473f"></polygon><polygon points="4,24 60,24 32,56" fill="#cc342d"></polygon><path d="M16 10 L24 24 L32 56 L40 24 L48 10" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round" fill="none"></path></svg>
+      <span class="brand">Boto</span><span class="muted">/</span>
+      <span class="gateway-name">gateway</span>
+      <span class="env-badge env-badge--production" id="env-badge">production</span>
+    </div>
+    <nav class="topbar__nav" aria-label="Panel links">
+      <span class="host" id="host">monitor.loja.internal</span>
+      <a href="#">services.json</a>
+      <a href="#" id="signout">sair</a>
+    </nav>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Panel">
+    <button type="button" role="tab" data-main="services" aria-selected="false">Serviços</button>
+    <button type="button" role="tab" data-main="monitor" aria-selected="true">Monitor <span class="count">3 erros novos</span></button>
+  </div>
+</header>
+
+<main class="panel">
+
+  <!-- ============ SERVICES TAB (today's panel, unchanged) ============ -->
+  <section id="main-services" hidden>
+    <div class="source"><span>Esta é a aba que existe hoje: serviços, rotas, health, OpenAPI e env. Continua igual; em produção ela mostra o que cada serviço informa no envio (versão, rotas, health), sem os valores de env.</span></div>
+  </section>
+
+  <!-- ============ MONITOR TAB: SOLUTION OVERVIEW ============ -->
+  <section id="main-monitor">
+    <div class="section-head" style="margin-bottom:12px">
+      <h1 class="section-title" id="view-title">Solution loja</h1>
+      <div class="segmented" role="group" aria-label="Período">
+        <button type="button" aria-pressed="false">15 min</button>
+        <button type="button" aria-pressed="true">1 h</button>
+        <button type="button" aria-pressed="false">24 h</button>
+        <button type="button" aria-pressed="false">7 dias</button>
+      </div>
+    </div>
+
+    <div class="source" id="source-production">
+      <span><span class="dot"></span><strong>Recebendo</strong> de 3 serviços · 7 instâncias</span>
+      <span>último lote há <strong>4 s</strong></span>
+      <span>armazenamento <strong>SQLite</strong> · retenção 7 dias (métricas) e 3 dias (traces)</span>
+      <span>traces: amostra de 5% + erros + lentos (&gt; 500 ms)</span>
+    </div>
+    <div class="source" id="source-development" hidden>
+      <span><span class="dot"></span><strong>Mesmo processo</strong> · 3 serviços</span>
+      <span>em memória · última hora · some ao reiniciar o <span class="mono">boto run</span></span>
+      <span>traces: <strong>todos os requests</strong></span>
+    </div>
+
+    <div id="overview">
+      <section class="summary" aria-label="Resumo" style="margin:16px 0 20px">
+        <div class="stat"><div class="stat__label">Requests</div><div class="stat__value">412<small>req/s</small></div><div class="stat__delta">1,48 M na última hora</div></div>
+        <div class="stat"><div class="stat__label">Latência p95</div><div class="stat__value">84<small>ms</small></div><div class="stat__delta">p50 12 ms · p99 310 ms</div></div>
+        <div class="stat"><div class="stat__label">Erros (5xx)</div><div class="stat__value stat__value--failing">0,6<small>%</small></div><div class="stat__delta">8.912 na última hora · 3 tipos novos</div></div>
+        <div class="stat"><div class="stat__label">Em andamento</div><div class="stat__value">9</div><div class="stat__delta">soma das instâncias, agora</div></div>
+      </section>
+
+      <div class="card">
+        <div class="card__head"><h2 class="card__title">Serviços</h2><span class="muted">clique num serviço para ver as rotas, os erros, os traces e o runtime</span></div>
+        <div class="table-wrap">
+          <table class="compact">
+            <thead><tr><th>Serviço</th><th>Health</th><th class="num">Instâncias</th><th>Requests</th><th class="num">req/s</th><th class="num">p50</th><th class="num">p95</th><th class="num">p99</th><th class="num">Erros</th><th>CPU</th><th>Memória</th></tr></thead>
+            <tbody>
+              <tr class="clickable" data-service="pedidos"><td><strong>pedidos</strong> <span class="prefix">/pedidos</span></td><td><span class="health health--ready">● pronto</span></td><td class="num">3</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,15 8,14 16,12 24,13 32,10 40,9 48,11 56,8 64,6 72,8 80,5 90,7"/></svg></td><td class="num">231</td><td class="num">14 ms</td><td class="num slow">118 ms</td><td class="num slow">420 ms</td><td class="num err">1,4%</td><td><span class="meter meter--warn"><i style="width:80%"></i></span>2,4 / 3</td><td><span class="meter"><i style="width:39%"></i></span>1,2 / 3 GB</td></tr>
+              <tr class="clickable" data-service="catalogo"><td><strong>catalogo</strong> <span class="prefix">/catalogo</span></td><td><span class="health health--ready">● pronto</span></td><td class="num">2</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,9 8,10 16,9 24,8 32,9 40,10 48,9 56,8 64,9 72,8 80,9 90,8"/></svg></td><td class="num">164</td><td class="num">6 ms</td><td class="num">31 ms</td><td class="num">72 ms</td><td class="num">0,0%</td><td><span class="meter"><i style="width:35%"></i></span>1,4 / 4</td><td><span class="meter"><i style="width:30%"></i></span>610 MB / 2 GB</td></tr>
+              <tr class="clickable" data-service="usuarios"><td><strong>usuarios</strong> <span class="prefix">/usuarios</span></td><td><span class="health health--failing">● sem banco</span></td><td class="num">2</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,18 8,18 16,17 24,18 32,17 40,18 48,16 56,17 64,18 72,17 80,18 90,17"/></svg></td><td class="num">17</td><td class="num">9 ms</td><td class="num">40 ms</td><td class="num">95 ms</td><td class="num err">2,1%</td><td><span class="meter"><i style="width:6%"></i></span>0,3 / 5</td><td><span class="meter"><i style="width:40%"></i></span>820 MB / 2 GB</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MONITOR TAB: ONE SERVICE ============ -->
+    <div id="service" hidden>
+      <div class="card" style="margin-top:16px">
+        <div class="service-head">
+          <div class="service-head__identity">
+            <a href="#" class="back" id="back">← Solution</a>
+            <h2 class="service-head__name">pedidos</h2>
+            <span class="prefix">/pedidos</span>
+            <span class="health health--ready">● pronto</span>
+            <span class="muted">3 instâncias · versão 2026.12.01-a1b2 · 0.27.0</span>
+          </div>
+          <div class="muted">231 req/s · p95 118 ms · erros 1,4% · CPU 2,4 de 3 núcleos · 1,2 de 3 GB</div>
+        </div>
+
+        <div class="subtabs" role="tablist" aria-label="Serviço">
+          <button type="button" role="tab" data-sub="routes" aria-selected="true">Rotas</button>
+          <button type="button" role="tab" data-sub="errors" aria-selected="false">Erros <span class="count">3</span></button>
+          <button type="button" role="tab" data-sub="traces" aria-selected="false">Traces</button>
+          <button type="button" role="tab" data-sub="runtime" aria-selected="false">Runtime</button>
+        </div>
+
+        <!-- Routes -->
+        <div class="pane" data-pane="routes">
+          <div class="charts">
+            <div class="chart" data-chart="requests">
+              <div class="chart__title"><span>Requests por segundo</span><span class="chart__now" data-now></span></div>
+              <div class="chart__legend" data-legend></div>
+              <div class="chart__plot" data-plot></div>
+            </div>
+            <div class="chart" data-chart="latency">
+              <div class="chart__title"><span>Latência</span><span class="chart__now" data-now></span></div>
+              <div class="chart__legend" data-legend></div>
+              <div class="chart__plot" data-plot></div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Método</th><th>Rota</th><th>Requests</th><th class="num">req/min</th><th class="num">p50</th><th class="num">p95</th><th class="num">p99</th><th class="num">Erros</th></tr></thead>
+              <tbody>
+                <tr class="clickable"><td><span class="verb verb--post">POST</span></td><td class="route-path">/orders</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,16 15,14 30,12 45,10 60,8 75,7 90,6"/></svg></td><td class="num">4.210</td><td class="num">38 ms</td><td class="num slow">240 ms</td><td class="num slow">780 ms</td><td class="num err">3,2%</td></tr>
+                <tr class="clickable"><td><span class="verb verb--get">GET</span></td><td class="route-path">/orders/:id</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,10 15,11 30,9 45,10 60,9 75,10 90,9"/></svg></td><td class="num">6.880</td><td class="num">9 ms</td><td class="num">41 ms</td><td class="num">96 ms</td><td class="num">0,1%</td></tr>
+                <tr class="clickable"><td><span class="verb verb--query">QUERY</span></td><td class="route-path">/orders/search</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,14 15,13 30,15 45,12 60,13 75,11 90,12"/></svg></td><td class="num">2.190</td><td class="num">22 ms</td><td class="num slow">160 ms</td><td class="num slow">510 ms</td><td class="num">0,4%</td></tr>
+                <tr class="clickable"><td><span class="verb verb--delete">DELETE</span></td><td class="route-path">/orders/:id</td><td><svg class="spark" viewBox="0 0 90 22"><polyline fill="none" stroke="#cc342d" stroke-width="1.6" points="0,19 15,19 30,18 45,19 60,18 75,19 90,18"/></svg></td><td class="num">120</td><td class="num">11 ms</td><td class="num">28 ms</td><td class="num">44 ms</td><td class="num">0,0%</td></tr>
+                <tr><td><span class="muted">—</span></td><td class="muted">sem rota (404 e 405)</td><td></td><td class="num">310</td><td class="num">1 ms</td><td class="num">2 ms</td><td class="num">4 ms</td><td class="num muted">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Errors -->
+        <div class="pane" data-pane="errors" hidden>
+          <div class="error-row">
+            <div><span class="error-class">Sequel::DatabaseConnectionError</span> <span class="badge badge--error">novo</span><div class="error-msg">PG::ConnectionBad: connection to server at "db" failed: too many clients</div><div class="error-meta">operations/orders/create.rb:18 · <span class="verb verb--post">POST</span> <span class="mono">/orders</span> · 3 instâncias · primeira vez há 22 min · última há 40 s</div></div>
+            <div class="error-count">412<div class="muted">ocorrências</div></div>
+            <div class="backtrace"><b>apps/pedidos/operations/orders/create.rb:18</b>:in 'Pedidos::Orders::Create#call'
+<b>apps/pedidos/repositories/order_repository.rb:31</b>:in 'Pedidos::OrderRepository#insert'
+gems/boto-rb-data/lib/boto/repository/writing.rb:44:in 'transaction'
+<span>… 14 linhas de gems</span></div>
+          </div>
+          <div class="error-row">
+            <div><span class="error-class">NoMethodError</span> <span class="badge badge--error">novo</span><div class="error-msg">undefined method 'total' for nil</div><div class="error-meta">endpoints/orders/show.rb:12 · <span class="verb verb--get">GET</span> <span class="mono">/orders/:id</span> · 1 instância · primeira vez há 8 min</div></div>
+            <div class="error-count">7<div class="muted">ocorrências</div></div>
+          </div>
+          <div class="error-row">
+            <div><span class="error-class">Boto::Concurrency::Timeout</span><div class="error-msg">concurrently took longer than 2.0 s</div><div class="error-meta">operations/orders/search.rb:9 · <span class="verb verb--query">QUERY</span> <span class="mono">/orders/search</span> · desde ontem</div></div>
+            <div class="error-count">31<div class="muted">ocorrências</div></div>
+          </div>
+          <p class="note">Agrupados por classe e local do erro. Só erros que viraram 500 entram aqui; 4xx são respostas, não falhas. Cada grupo leva ao trace de uma ocorrência.</p>
+        </div>
+
+        <!-- Traces -->
+        <div class="pane" data-pane="traces" hidden>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Quando</th><th>Request</th><th class="num">Status</th><th class="num">Duração</th><th class="num">SQL</th><th>Por que foi guardado</th></tr></thead>
+              <tbody>
+                <tr class="clickable selected"><td class="muted">há 12 s</td><td><span class="verb verb--post">POST</span> <span class="route-path">/orders</span></td><td class="num"><span class="status status--2">201</span></td><td class="num slow">612 ms</td><td class="num">34</td><td><span class="badge badge--slow">lento</span><span class="badge badge--n1">N+1</span></td></tr>
+                <tr class="clickable"><td class="muted">há 40 s</td><td><span class="verb verb--post">POST</span> <span class="route-path">/orders</span></td><td class="num"><span class="status status--5">500</span></td><td class="num">1.204 ms</td><td class="num">2</td><td><span class="badge badge--error">erro</span></td></tr>
+                <tr class="clickable"><td class="muted">há 1 min</td><td><span class="verb verb--get">GET</span> <span class="route-path">/orders/:id</span></td><td class="num"><span class="status status--2">200</span></td><td class="num">8 ms</td><td class="num">1</td><td><span class="badge badge--sample">amostra</span></td></tr>
+                <tr class="clickable"><td class="muted">há 1 min</td><td><span class="verb verb--query">QUERY</span> <span class="route-path">/orders/search</span></td><td class="num"><span class="status status--4">422</span></td><td class="num">3 ms</td><td class="num">0</td><td><span class="badge badge--sample">amostra</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="trace">
+            <div class="trace__head"><span><span class="verb verb--post">POST</span> <span class="route-path">/pedidos/orders</span> · <span class="status status--2">201</span> · <strong>612 ms</strong></span><span class="muted mono">trace 4bf92f35…4736 · instância pedidos-7c9f-2 · veio do <a href="#">painel</a></span></div>
+            <div class="span"><span class="span__name">POST /orders</span><span class="span__track"><span class="span__bar span__bar--request" style="left:0;width:100%"></span></span><span class="span__ms">612 ms</span></div>
+            <div class="span"><span class="span__name">&nbsp;&nbsp;plugin :auth</span><span class="span__track"><span class="span__bar span__bar--plugin" style="left:0.5%;width:1%"></span></span><span class="span__ms">4 ms</span></div>
+            <div class="span"><span class="span__name">&nbsp;&nbsp;Pedidos::Orders::Create</span><span class="span__track"><span class="span__bar span__bar--op" style="left:2%;width:96%"></span></span><span class="span__ms">590 ms</span></div>
+            <div class="span"><span class="span__name">&nbsp;&nbsp;&nbsp;&nbsp;SELECT customers WHERE id = ?</span><span class="span__track"><span class="span__bar span__bar--sql" style="left:3%;width:1%"></span></span><span class="span__ms">3 ms</span></div>
+            <div class="span"><span class="span__name">&nbsp;&nbsp;&nbsp;&nbsp;SELECT products WHERE id = ? <span class="badge badge--n1">×30</span></span><span class="span__track"><span class="span__bar span__bar--sql" style="left:5%;width:70%;opacity:.7"></span></span><span class="span__ms">430 ms</span></div>
+            <div class="span"><span class="span__name">&nbsp;&nbsp;&nbsp;&nbsp;INSERT INTO orders</span><span class="span__track"><span class="span__bar span__bar--sql" style="left:76%;width:3%"></span></span><span class="span__ms">19 ms</span></div>
+            <div class="span"><span class="span__name">&nbsp;&nbsp;&nbsp;&nbsp;INSERT INTO order_items</span><span class="span__track"><span class="span__bar span__bar--sql" style="left:80%;width:16%"></span></span><span class="span__ms">98 ms</span></div>
+          </div>
+          <div class="n1-note"><strong>Possível N+1:</strong> <span class="mono">SELECT products WHERE id = ?</span> rodou 30 vezes neste request (430 ms). Uma consulta com <span class="mono">WHERE id IN (…)</span> resolveria. <span class="muted">(Detecção de N+1 na segunda entrega.)</span></div>
+          <p class="note">O SQL aparece com os valores trocados por <span class="mono">?</span>: nenhum dado do usuário sai do serviço.</p>
+        </div>
+
+        <!-- Runtime -->
+        <div class="pane" data-pane="runtime" hidden>
+          <div class="table-wrap">
+            <table class="compact">
+              <thead><tr><th>Instância</th><th>Desde</th><th class="num">Workers</th><th>CPU</th><th>Memória</th><th class="num">GC/min</th><th>Pool do banco</th><th class="num">Em andamento</th><th>Último lote</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">pedidos-7c9f-1</td><td class="muted">há 2 h</td><td class="num">4</td><td><span class="meter"><i style="width:70%"></i></span>0,7 / 1 núcleo</td><td><span class="meter"><i style="width:40%"></i></span>412 MB / 1 GB</td><td class="num">38</td><td><span class="meter"><i style="width:40%"></i></span>8 / 20</td><td class="num">3</td><td class="muted">há 3 s</td></tr>
+                <tr><td class="mono">pedidos-7c9f-2</td><td class="muted">há 2 h</td><td class="num">4</td><td><span class="meter meter--warn"><i style="width:96%"></i></span>0,96 / 1 núcleo</td><td><span class="meter"><i style="width:44%"></i></span>455 MB / 1 GB</td><td class="num">41</td><td><span class="meter meter--warn"><i style="width:95%"></i></span>19 / 20</td><td class="num">5</td><td class="muted">há 4 s</td></tr>
+                <tr><td class="mono">pedidos-7c9f-3</td><td class="muted">há 26 min</td><td class="num">4</td><td><span class="meter"><i style="width:74%"></i></span>0,74 / 1 núcleo</td><td><span class="meter"><i style="width:29%"></i></span>298 MB / 1 GB</td><td class="num">35</td><td><span class="meter"><i style="width:30%"></i></span>6 / 20</td><td class="num">1</td><td class="muted">há 6 s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="charts">
+            <div class="chart" data-chart="cpu">
+              <div class="chart__title"><span>CPU do serviço</span><span class="chart__now" data-now></span></div>
+              <div class="chart__legend" data-legend></div>
+              <div class="chart__plot" data-plot></div>
+            </div>
+            <div class="chart" data-chart="memory">
+              <div class="chart__title"><span>Memória do serviço</span><span class="chart__now" data-now></span></div>
+              <div class="chart__legend" data-legend></div>
+              <div class="chart__plot" data-plot></div>
+            </div>
+          </div>
+          <p class="note">Uma linha por container (a soma dos workers do fork). A CPU é o tempo de CPU dos processos entre dois lotes; a memória e os limites vêm do cgroup do container, que conta uma vez só a memória que os workers dividem com o processo principal. Sem cgroup (fora de container), a memória é a soma por processo e aparece como aproximada. Uma instância que para de enviar some depois de 2 minutos sem lote.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>boto-rb-gateway 0.27.0</span>
+    <span id="footer-note">Painel protegido pelo :auth do gateway · o gateway não roteia o tráfego em produção</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  $$(".tabs [data-main]").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      $$(".tabs [data-main]").forEach(function (t) { t.setAttribute("aria-selected", String(t === tab)); });
+      $("#main-services").hidden = tab.dataset.main !== "services";
+      $("#main-monitor").hidden = tab.dataset.main !== "monitor";
+    });
+  });
+
+  function showService(name) {
+    $("#overview").hidden = !!name ? true : false;
+    $("#service").hidden = !name;
+    $("#view-title").textContent = name ? "Solution loja · " + name : "Solution loja";
+  }
+  $$("tr[data-service]").forEach(function (row) { row.addEventListener("click", function () { showService(row.dataset.service); }); });
+  $("#back").addEventListener("click", function (e) { e.preventDefault(); showService(null); });
+
+  $$(".subtabs [data-sub]").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      $$(".subtabs [data-sub]").forEach(function (t) { t.setAttribute("aria-selected", String(t === tab)); });
+      $$("[data-pane]").forEach(function (p) { p.hidden = p.dataset.pane !== tab.dataset.sub; });
+    });
+  });
+
+  $$(".segmented button").forEach(function (b) {
+    b.addEventListener("click", function () { $$(".segmented button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); });
+  });
+
+  $$(".design-bar [data-env]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var prod = b.dataset.env === "production";
+      $$(".design-bar [data-env]").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+      $("#env-badge").textContent = b.dataset.env;
+      $("#env-badge").classList.toggle("env-badge--production", prod);
+      $("#host").textContent = prod ? "monitor.loja.internal" : "localhost:3000";
+      $("#signout").hidden = !prod;
+      $("#source-production").hidden = !prod;
+      $("#source-development").hidden = prod;
+      $("#footer-note").textContent = prod
+        ? "Painel protegido pelo :auth do gateway · o gateway não roteia o tráfego em produção"
+        : "Em development o painel é livre e o gateway monta os serviços em /<projeto>";
+    });
+  });
+
+  /* ---------- Charts: one point per minute over the last hour (sample data) ---------- */
+  var POINTS = 60;
+  var now = new Date(2026, 11, 1, 15, 0);
+  function minuteLabel(i) { var d = new Date(now.getTime() - (POINTS - 1 - i) * 60000); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function series(base, wave, trend, noise, seed) {
+    var out = [], x = seed;
+    for (var i = 0; i < POINTS; i++) { x = (x * 9301 + 49297) % 233280; out.push(Math.max(0, base + Math.sin(i / 6) * wave + i * trend + (x / 233280 - 0.5) * noise)); }
+    return out;
+  }
+  var num = function (v, d) { return v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  var memory = series(1.05, 0.04, 0.0026, 0.05, 7); memory[44] = 0.86; memory[45] = 0.9;
+  var charts = {
+    requests: { max: 320, ticks: [0, 150, 300], tick: function (v) { return num(v, 0); }, unit: function (v) { return num(v, 0) + " req/s"; },
+      series: [ { name: "total", color: "#cc342d", fill: "#fdf2f1", values: series(170, 22, 0.9, 30, 3) },
+                { name: "5xx", color: "#b42318", values: series(2, 1.5, 0.02, 3, 5), bars: true } ],
+      now: function (s) { return num(s[0].values[POINTS - 1], 0) + " req/s <small>· 5xx " + num(s[1].values[POINTS - 1], 1) + "/s</small>"; } },
+    latency: { max: 500, ticks: [0, 250, 500], tick: function (v) { return num(v, 0); }, unit: function (v) { return num(v, 0) + " ms"; },
+      series: [ { name: "p50", color: "#71717a", values: series(14, 2, 0, 4, 11) },
+                { name: "p95", color: "#1e40af", values: series(100, 18, 0.3, 30, 13) },
+                { name: "p99", color: "#cc342d", values: series(330, 60, 1.2, 90, 17) } ],
+      now: function (s) { return "p95 " + num(s[1].values[POINTS - 1], 0) + " ms <small>· p99 " + num(s[2].values[POINTS - 1], 0) + " ms</small>"; } },
+    cpu: { max: 3.3, ticks: [0, 1.5, 3], tick: function (v) { return num(v, 1); }, limit: 3, limitLabel: "limite 3 núcleos", unit: function (v) { return num(v, 2) + " núcleos"; },
+      series: [ { name: "uso", color: "#1e40af", fill: "#e0ecff", values: series(1.5, 0.25, 0.014, 0.25, 19) } ],
+      share: function (v) { return num(v / 3 * 100, 0) + "% do limite"; },
+      now: function (s) { var v = s[0].values[POINTS - 1]; return num(v, 1) + " <small>de 3 núcleos (" + num(v / 3 * 100, 0) + "%)</small>"; } },
+    memory: { max: 3.3, ticks: [0, 1.5, 3], tick: function (v) { return v ? num(v, 1) + " GB" : "0"; }, limit: 3, limitLabel: "limite 3 GB", unit: function (v) { return v < 1 ? num(v * 1024, 0) + " MB" : num(v, 2) + " GB"; },
+      series: [ { name: "uso", color: "#1e40af", fill: "#e0ecff", values: memory } ],
+      share: function (v) { return num(v / 3 * 100, 0) + "% do limite"; },
+      now: function (s) { var v = s[0].values[POINTS - 1]; return num(v, 2) + " GB <small>de 3 GB (" + num(v / 3 * 100, 0) + "%)</small>"; } }
+  };
+
+  var W = 300, H = 150, L = 40, R = 6, T = 8, B = 18; // W is set to the plot's real width on each draw
+  function px(i) { return L + i * (W - L - R) / (POINTS - 1); }
+  function py(v, max) { return T + (H - T - B) * (1 - v / max); }
+  function svgEl(tag, attrs) { var e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  function draw(box) {
+    var c = charts[box.dataset.chart], plot = box.querySelector("[data-plot]");
+    if (!plot.clientWidth) return;
+    W = plot.clientWidth;
+    box.querySelector("[data-now]").innerHTML = c.now(c.series);
+    box.querySelector("[data-legend]").innerHTML = c.series.map(function (s) { return '<span><i style="background:' + s.color + '"></i>' + s.name + "</span>"; }).join("") +
+      (c.limit ? '<span><i class="dash"></i>' + c.limitLabel + "</span>" : "");
+    var svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H });
+    var width = W;
+    c.ticks.forEach(function (v) {
+      var y = py(v, c.max);
+      svg.appendChild(svgEl("line", { x1: L, x2: W - R, y1: y, y2: y, class: "grid" }));
+      var t = svgEl("text", { x: L - 4, y: y + 3, "text-anchor": "end", class: "axis" }); t.textContent = c.tick(v); svg.appendChild(t);
+    });
+    [0, 30, 59].forEach(function (i) { var t = svgEl("text", { x: px(i), y: H - 4, "text-anchor": i === 0 ? "start" : i === 59 ? "end" : "middle", class: "axis" }); t.textContent = minuteLabel(i); svg.appendChild(t); });
+    if (c.limit) svg.appendChild(svgEl("line", { x1: L, x2: W - R, y1: py(c.limit, c.max), y2: py(c.limit, c.max), stroke: "#cc342d", "stroke-dasharray": "4 4" }));
+    c.series.forEach(function (s) {
+      if (s.bars) { s.values.forEach(function (v, i) { svg.appendChild(svgEl("rect", { x: px(i) - 1.2, width: 2.4, y: py(v, c.max), height: H - B - py(v, c.max), fill: s.color })); }); return; }
+      var pts = s.values.map(function (v, i) { return px(i) + "," + py(v, c.max); }).join(" ");
+      if (s.fill) svg.appendChild(svgEl("polygon", { points: L + "," + (H - B) + " " + pts + " " + (W - R) + "," + (H - B), fill: s.fill }));
+      svg.appendChild(svgEl("polyline", { points: pts, fill: "none", stroke: s.color, "stroke-width": 2, "vector-effect": "non-scaling-stroke" }));
+    });
+    var cursor = svgEl("line", { y1: T, y2: H - B, class: "cursor", visibility: "hidden", "vector-effect": "non-scaling-stroke" });
+    svg.appendChild(cursor);
+    var dots = c.series.map(function (s) { var d = svgEl("circle", { r: 3.5, fill: "#fff", stroke: s.color, "stroke-width": 2, visibility: "hidden", "vector-effect": "non-scaling-stroke" }); svg.appendChild(d); return d; });
+    plot.innerHTML = ""; plot.appendChild(svg);
+    var tip = document.createElement("div"); tip.className = "tooltip"; tip.hidden = true; plot.appendChild(tip);
+
+    function show(evt) {
+      W = width;
+      var r = svg.getBoundingClientRect(), x = evt.clientX - r.left;
+      var i = Math.max(0, Math.min(POINTS - 1, Math.round((x - L) / (W - L - R) * (POINTS - 1))));
+      cursor.setAttribute("x1", px(i)); cursor.setAttribute("x2", px(i)); cursor.setAttribute("visibility", "visible");
+      c.series.forEach(function (s, k) { dots[k].setAttribute("cx", px(i)); dots[k].setAttribute("cy", py(s.values[i], c.max)); dots[k].setAttribute("visibility", s.bars ? "hidden" : "visible"); });
+      tip.innerHTML = "<b>" + minuteLabel(i) + "</b> <span class=\"muted\">média do minuto</span>" + c.series.map(function (s) {
+        return '<div class="row"><i style="background:' + s.color + '"></i>' + s.name + ": <b>" + c.unit(s.values[i]) + "</b>" + (c.share ? ' <span class="muted">(' + c.share(s.values[i]) + ")</span>" : "") + "</div>";
+      }).join("");
+      tip.hidden = false;
+      var left = px(i) + 12;
+      if (left + tip.offsetWidth > r.width) left = px(i) - tip.offsetWidth - 12;
+      tip.style.left = left + "px";
+    }
+    svg.addEventListener("mousemove", show);
+    svg.addEventListener("mouseleave", function () { cursor.setAttribute("visibility", "hidden"); dots.forEach(function (d) { d.setAttribute("visibility", "hidden"); }); tip.hidden = true; });
+  }
+  function drawVisible() { $$("[data-chart]").forEach(draw); }
+  drawVisible();
+  window.addEventListener("resize", drawVisible);
+  $$(".subtabs [data-sub], tr[data-service]").forEach(function (el) { el.addEventListener("click", function () { setTimeout(drawVisible, 0); }); });
+})();
+</script>
+</body>
+</html>
