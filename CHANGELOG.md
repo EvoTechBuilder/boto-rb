@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-11-30
+
 ### Added
 
 - `BOTO_HOST`: the host `boto run` binds when `--host` is not given (default `127.0.0.1`).
