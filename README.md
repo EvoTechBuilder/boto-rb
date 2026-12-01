@@ -849,7 +849,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | `:openapi` | [`boto-rb`](gems/boto-rb) | Serve o documento OpenAPI em qualquer ambiente: `path:` (`/openapi.json`), `title:` (o namespace do projeto), `description:`, `version:` (`"0.0.0"`) e `auth:` (`true`, protegido pelo `:auth` do projeto). |
 | `:swagger_ui` | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | [Swagger UI](https://swagger.io/tools/swagger-ui/) em `/docs` (`path:`), com os arquivos embutidos na gem, sem CDN. Precisa do `:openapi`. |
 | `:scalar` | [`boto-rb-scalar`](gems/boto-rb-scalar) | [Scalar](https://github.com/scalar/scalar) em `/scalar` (`path:`), alternativa ao Swagger UI, com os arquivos embutidos na gem e sem telemetria, proxy ou IA da Scalar. Precisa do `:openapi` e convive com o `:swagger_ui`. |
-| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Um span [OpenTelemetry](https://opentelemetry.io) por request e por operation, uma linha de log JSON por request (com o `trace_id`) e máscara de parâmetros sensíveis. Exporta só com `OTEL_EXPORTER_OTLP_ENDPOINT`. Opções: `filter:`, `instrument:` e `log:`. |
+| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Um span [OpenTelemetry](https://opentelemetry.io) por request e por operation, métricas de HTTP e de operations, uma linha de log JSON por request (com o `trace_id`) e máscara de parâmetros sensíveis. Exporta só com `OTEL_EXPORTER_OTLP_ENDPOINT`. Opções: `filter:`, `instrument:`, `log:` e `metrics:`. |
 | `:hosts` | [`boto-rb-security`](gems/boto-rb-security) | Só aceita os hosts de `allow:`, contra DNS rebinding. |
 | `:cors` | [`boto-rb-security`](gems/boto-rb-security) | [CORS](https://developer.mozilla.org/docs/Web/HTTP/CORS) com `origins:`, `methods:`, `headers:`, `expose:`, `credentials:` e `max_age:`. Responde o preflight. |
 | `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks). |
@@ -955,8 +955,9 @@ end
 
 ### Telemetria
 
-Um span OpenTelemetry por request e por operation, e uma linha de log JSON por
-request no `stdout`, com a máscara de parâmetros sensíveis. Vem na gem
+Um span OpenTelemetry por request e por operation, métricas de HTTP e de
+operations (duração, requests em andamento), e uma linha de log JSON por request
+no `stdout`, com a máscara de parâmetros sensíveis. Vem na gem
 [`boto-rb-telemetry`](gems/boto-rb-telemetry):
 
 ```ruby
@@ -971,9 +972,14 @@ Boto::Plugin.configure do |plugin|
 end
 ```
 
-Para exportar os spans, o ambiente (ou o `.env` do projeto) define
+Para exportar os spans e as métricas, o ambiente (ou o `.env` do projeto) define
 `OTEL_EXPORTER_OTLP_ENDPOINT`. Sem ela, nada é exportado e nenhuma conexão é
-aberta, mas os logs continuam (sem `trace_id`):
+aberta, mas os logs continuam (sem `trace_id`). As métricas são
+`http.server.request.duration`, `http.server.active_requests` e
+`boto.operation.duration`, com `metrics: false` para desligar. Cada processo
+leva um `service.instance.id`. Para o Prometheus, as métricas passam por um
+OpenTelemetry Collector, já que a gem não traz exportador Prometheus. O
+exemplo de log abaixo mostra a linha com o `trace_id`:
 
 ```json
 {"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf9...","span_id":"00f0..."}
@@ -1245,7 +1251,7 @@ Só entram templates das gems do bundle, e os nomes oficiais (`webapi`,
 | [`boto-rb-redis`](https://rubygems.org/gems/boto-rb-redis) | Store Redis do `:rate_limit`. |
 | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | Plugin `:swagger_ui`. |
 | [`boto-rb-scalar`](gems/boto-rb-scalar) | Plugin `:scalar`. |
-| [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Plugin `:telemetry`: spans OpenTelemetry por request e operation e log JSON por request. |
+| [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Plugin `:telemetry`: spans OpenTelemetry por request e operation, métricas OTLP e log JSON por request. |
 | [`boto-rb-data`](gems/boto-rb-data) | `Boto::Repository`, plugin `:database` e migrations, sobre o Sequel. |
 | [`boto-rb-gateway`](gems/boto-rb-gateway) | Template `gateway`, plugin `:gateway` e o painel `/_boto`. |
 

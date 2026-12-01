@@ -12,7 +12,7 @@ Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON f
 
 `io` é o `hello` com duas esperas de 20 ms em sequência (`sleep`, que sob o Falcon cede ao reactor como um IO). Só para o Boto. Mede a espera em si: não entra na contagem de alocações.
 
-`hello_telemetry` é o `hello` com o plugin `:telemetry` da boto-rb-telemetry ligado, com `log: false` e sem exportador (sem `OTEL_EXPORTER_OTLP_ENDPOINT` no ambiente), e mede o custo do span por request. Só para o Boto; sem `gems/boto-rb-telemetry` (bases antigas) o cenário é pulado com um aviso. Sem o SDK configurado, os spans não são gravados nem exportados: o número é o custo do caminho do plugin, não o da exportação. Entra na contagem de alocações.
+`hello_telemetry` é o `hello` com o plugin `:telemetry` da boto-rb-telemetry ligado, com `log: false`, e mede o custo de trace e métricas por request, sem rede. O SDK é configurado no próprio `.ru` com um `SimpleSpanProcessor` cujo exportador descarta os spans (síncrono, então o custo do span entra no request) e um `MetricReader` base, que agrega as métricas em memória e nunca exporta. Não usa `OTEL_EXPORTER_OTLP_ENDPOINT` nem o env da máquina. Não mede a exportação OTLP nem a rede. Só para o Boto; sem `gems/boto-rb-telemetry` (bases antigas) o cenário é pulado com um aviso. Entra na contagem de alocações.
 
 `io_concurrently` é o `io` com as duas esperas dentro de `concurrently`, que roda os blocos em fibers paralelas com o fiber scheduler. Espera-se ~2x o req/s do `io`. Só para o Boto; sem `gems/boto-rb/lib/boto/concurrency.rb` (bases antigas) o cenário é pulado com um aviso. Também fica fora das alocações.
 

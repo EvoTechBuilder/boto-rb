@@ -1,8 +1,9 @@
 # boto-rb-telemetry
 
 Telemetria para projetos Boto: um span OpenTelemetry por request e um por
-operation, uma linha de log JSON por request no `stdout` e a máscara de
-parâmetros sensíveis. Tudo entra pelo plugin `:telemetry`; sem ele, nada muda.
+operation, métricas de HTTP e de operations, uma linha de log JSON por request
+no `stdout` e a máscara de parâmetros sensíveis. Tudo entra pelo plugin
+`:telemetry`; sem ele, nada muda.
 
 ## Instalação
 
@@ -40,6 +41,8 @@ ordem das linhas.
   [Máscara](#máscara)). Padrão: `[]`.
 - `instrument:`: instrumentações oficiais do OpenTelemetry a ligar. Padrão: `[]`.
 - `log:`: `false` desliga a linha de log por request. Padrão: `true`.
+- `metrics:`: `false` desliga as métricas (veja [Métricas](#métricas)). Padrão:
+  `true`.
 
 ```ruby
 plugin.use :telemetry,
@@ -71,6 +74,9 @@ Lidas do ambiente e dos `.env` do projeto, como as demais variáveis do Boto:
   `chave=valor,chave2=valor2` (por exemplo, a autenticação do backend).
 - `OTEL_SERVICE_NAME`: nome do serviço no trace. Sem ele, vale o nome da pasta
   do projeto.
+- `OTEL_METRIC_EXPORT_INTERVAL`: intervalo, em milissegundos, entre os envios
+  de métricas. Padrão: `60000`. Precisa ser um inteiro positivo, senão o boot
+  falha.
 
 As demais variáveis `OTEL_*` (como `OTEL_TRACES_SAMPLER`) são lidas pelo SDK do
 processo, sem opção própria no Boto.
@@ -133,15 +139,86 @@ antes de comparar. Assim `user_password` e `X-Api-Key` são mascarados. Os nomes
 extras de `filter:` se somam a esses. O nome do parâmetro continua no log; só o
 valor sai.
 
+## Métricas
+
+O `:telemetry` exporta três métricas, pelo mesmo SDK e pelo mesmo endpoint OTLP
+dos traces (`<endpoint>/v1/metrics`):
+
+| Nome | Tipo | Unidade | Atributos |
+| --- | --- | --- | --- |
+| `http.server.request.duration` | histograma | `s` | `http.request.method`, `http.route` (só com rota casada), `http.response.status_code`, `error.type` (só nos 5xx), `boto.project` |
+| `http.server.active_requests` | contador reversível | `{request}` | `http.request.method`, `boto.project` |
+| `boto.operation.duration` | histograma | `s` | `boto.operation`, `boto.operation.result` (`success`, `failure` ou `error`), `boto.project` |
+
+- Os histogramas usam os buckets da convenção semântica HTTP do OpenTelemetry:
+  de 5 ms a 10 s.
+- `error.type` leva a classe da exceção; um `5xx` sem exceção leva o próprio
+  status (`503`).
+- Nenhum atributo leva query string, path ou headers. O `http.route` é a rota
+  declarada no endpoint, como nos spans.
+- Com `metrics: false`, nada disso é registrado. Com `metrics: true` (o padrão)
+  e sem `OTEL_EXPORTER_OTLP_ENDPOINT`, nada é exportado e nenhuma conexão é aberta.
+- Os envios saem a cada `OTEL_METRIC_EXPORT_INTERVAL`. Ao parar o processo, o
+  `stop` exporta o que ainda falta.
+
+### `service.instance.id`
+
+Cada processo leva o atributo de recurso `service.instance.id`, no formato
+`<host>-<pid>`, nos traces e nas métricas. Com `boto run --processes N` ou
+`boto deploy`, cada worker tem o próprio id, então o backend soma as instâncias
+em vez de um worker sobrescrever os outros.
+
+### Prometheus
+
+A gem não traz exportador Prometheus: não existe um exportador oficial para
+Ruby. O caminho é o OpenTelemetry Collector, que recebe o OTLP da aplicação e
+expõe as séries em `/metrics`. Um Collector mínimo:
+
+```yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
+    resource_to_telemetry_conversion:
+      enabled: true # sem isto, o service.instance.id não vira label
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [prometheus]
+```
+
+A aplicação aponta para o Collector com `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318`.
+No Prometheus, o histograma `http.server.request.duration` aparece como
+`http_server_request_duration_seconds`, com `http_route` e
+`service_instance_id` como labels.
+
+### Estabilidade
+
+As APIs de métricas do OpenTelemetry em Ruby estão na versão 0.x
+(`opentelemetry-metrics-api` 0.10, `opentelemetry-metrics-sdk` 0.22 e
+`opentelemetry-exporter-otlp-metrics` 0.15). Uma versão 0.x pode mudar a API
+entre versões menores, por isso as três estão travadas com `~>` no gemspec.
+Atualize essas gems com cuidado e confira os testes de métricas.
+
 ## Processos
 
 Com `boto run --processes N` ou `boto deploy` fora de development, cada worker
-configura o SDK depois do fork, com o próprio pid. Ao parar, o `stop` (a
-drenagem do worker) exporta os spans que ainda estão na fila.
+configura o SDK depois do fork, com o próprio pid, e leva o próprio
+`service.instance.id`. Ao parar, o `stop` (a drenagem do worker) exporta os
+spans e as métricas que ainda estão na fila.
 
 ## Fora de escopo
 
-- **Métricas**: não são geradas pela gem.
+- **Views configuráveis e exportador Prometheus próprio**: as métricas têm
+  nomes e buckets fixos, e a exportação para Prometheus passa pelo Collector.
+- **Métricas de banco ou de runtime** (GC, memória): não são geradas pela gem.
 - **Sinal de logs do OpenTelemetry**: ainda não é estável em Ruby. A linha de
   log do Boto é JSON no `stdout`, e muitos backends calculam métricas a partir
   dos spans.
