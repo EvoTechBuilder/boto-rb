@@ -62,6 +62,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # A bundle install on a machine with prebuilt gems can drop the generic "ruby" platform from a lockfile,
+      # and then a Ruby without prebuilt native gems (ruby-head) cannot install sqlite3 or google-protobuf.
+      # Checked here so the blocking jobs fail too. Fix: bundle lock --add-platform ruby.
+      - name: Lockfiles keep the ruby platform
+        run: |
+          for lock in Gemfile.lock benchmarks/Gemfile.lock; do
+            sed -n '/^PLATFORMS/,/^$/p' "$lock" | grep -qx '  ruby' \
+              || { echo "::error file=$lock::$lock lost the ruby platform (run: bundle lock --add-platform ruby)"; exit 1; }
+          done
+
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}

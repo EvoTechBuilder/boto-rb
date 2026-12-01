@@ -423,7 +423,10 @@ planos em `docs/plans/`.
 - Testes com Minitest. Matriz da CI: Ruby 3.4, 4.0 e `ruby-head` (este último
   não bloqueante), cada uma com YJIT ligado e desligado. A CI só dispara com
   mudança em `gems/`, `benchmarks/`, Gemfiles, `Rakefile`, `.ruby-version` ou
-  no próprio `ci.yml`; tag `v*` sempre roda.
+  no próprio `ci.yml`; tag `v*` sempre roda. Os dois `Gemfile.lock` mantêm a
+  plataforma `ruby` (o `ruby-head` compila as gems nativas do fonte): um
+  `bundle install` pode tirá-la, e a CI acusa; corrija com
+  `bundle lock --add-platform ruby`.
 - Benchmark no CI falha em caso de regressão de performance.
 - Versionamento semântico e CHANGELOG desde o início.
 - Antes de implementar algo grande, propor estrutura e API pública para revisão.
