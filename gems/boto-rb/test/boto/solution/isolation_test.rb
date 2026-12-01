@@ -16,10 +16,18 @@ class Boto::IsolationTest < Minitest::Test
     project "orders", template: :webapi, refs: %w[billing]
   BOTO
 
-  def with_solution(files)
+  PATHS_SOURCE = <<~BOTO
+    solution "shop"
+    project "domain", template: :library
+    project "billing", template: :webapi, refs: %w[domain]
+    project "orders", template: :webapi, refs: %w[billing],
+                     paths: { models: "domain/models", ignore: %w[legacy domain/legacy] }
+  BOTO
+
+  def with_solution(files, source: SOURCE)
     Dir.mktmpdir do |root|
       files.each { |path, body| write(root, path, body) }
-      yield Boto::Botofile.parse(SOURCE), root
+      yield Boto::Botofile.parse(source), root
     end
   end
 
@@ -29,8 +37,8 @@ class Boto::IsolationTest < Minitest::Test
     File.write(full_path, body)
   end
 
-  def check(files, **options)
-    with_solution(files) { |solution, root| Boto::Isolation.check(solution, root: root, **options) }
+  def check(files, source: SOURCE, **options)
+    with_solution(files, source: source) { |solution, root| Boto::Isolation.check(solution, root: root, **options) }
   end
 
   def test_use_of_direct_reference_and_own_namespace_is_allowed
@@ -130,6 +138,33 @@ class Boto::IsolationTest < Minitest::Test
     violations = check({ "apps/orders/test/checkout_test.rb" => "Domain::Customer\n" })
 
     assert_equal ["apps/orders/test/checkout_test.rb"], violations.map(&:path)
+  end
+
+  def test_reference_in_utils_folder_is_a_violation
+    violations = check({ "apps/orders/utils/money.rb" => "Domain::Customer\n" })
+
+    assert_equal ["apps/orders/utils/money.rb"], violations.map(&:path)
+  end
+
+  def test_reference_in_declared_paths_folder_is_a_violation
+    violations = check({ "apps/orders/domain/models/order.rb" => "Domain::Customer\n" }, source: PATHS_SOURCE)
+
+    assert_equal ["apps/orders/domain/models/order.rb"], violations.map(&:path)
+  end
+
+  def test_ignored_folders_are_not_scanned
+    files = {
+      "apps/orders/legacy/old.rb" => "Domain::Customer\n",
+      "apps/orders/domain/legacy/old.rb" => "Domain::Customer\n"
+    }
+
+    assert_empty check(files, source: PATHS_SOURCE)
+  end
+
+  def test_declared_paths_keep_config_and_test_scanned
+    violations = check({ "apps/orders/config/app.rb" => "Domain::Customer\n" }, source: PATHS_SOURCE)
+
+    assert_equal ["apps/orders/config/app.rb"], violations.map(&:path)
   end
 
   def test_projects_option_filters_the_result

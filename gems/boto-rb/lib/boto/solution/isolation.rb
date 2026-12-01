@@ -8,7 +8,8 @@ module Boto
     Violation = Data.define(:project, :path, :line, :constant, :missing_ref)
     NamespaceViolation = Data.define(:project, :path, :line, :constant, :namespace)
 
-    SOURCE_DIRS = (Project::CODE_DIRS + %w[config test]).freeze
+    # Reserved folders scanned anyway: their constants reach the shared Object.
+    SCANNED_RESERVED = %w[config test].freeze
     RUBY_GLOB = "**/*.rb"
     TEST_DIR = "test"
     SORT_KEYS = ->(violation) { [violation.project, violation.path, violation.line] }
@@ -68,12 +69,20 @@ module Boto
     end
 
     def self.source_paths(project, root)
-      SOURCE_DIRS.flat_map do |dir|
-        Dir.glob(RUBY_GLOB, base: File.join(root, project.path, dir)).map { File.join(project.path, dir, _1) }
-      end.sort
+      dir = File.join(root, project.path)
+      layout = ProjectLayout.new(project, dir: dir)
+      ignored = layout.ignored - SCANNED_RESERVED.map { File.join(dir, _1) }
+
+      (layout.source_dirs + SCANNED_RESERVED).flat_map do |folder|
+        Dir.glob(RUBY_GLOB, base: File.join(dir, folder)).map { File.join(project.path, folder, _1) }
+      end.reject { |path| ignored_file?(File.join(root, path), ignored) }.sort
+    end
+
+    def self.ignored_file?(file, ignored)
+      ignored.any? { |folder| file.start_with?(File.join(folder, "")) }
     end
 
     private_class_method :namespace_owners, :project_violations, :reference_violations, :namespace_violations,
-                         :test_file?, :scan_project, :source_paths
+                         :test_file?, :scan_project, :source_paths, :ignored_file?
   end
 end
