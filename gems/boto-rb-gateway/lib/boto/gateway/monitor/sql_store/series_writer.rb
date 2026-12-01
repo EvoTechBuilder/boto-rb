@@ -21,12 +21,13 @@ module Boto
           private
 
           # Labels that do not apply to the kind are null; `where` with nil matches IS NULL, so the row is found.
+          # Two gateway workers on Postgres can insert the same key at once (no unique index takes nulls), so only
+          # the row read is updated; the queries sum the rows of a key.
           def add(service, minute, kind, labels, entry)
             key = { service: service, minute: minute, kind: kind }.merge(entry.slice(*labels).transform_keys(&:to_sym))
-            dataset = @database[:boto_monitor_series].where(key)
-            previous = dataset.first
+            previous = @database[:boto_monitor_series].where(key).for_update.first
             if previous
-              dataset.update(total(point_of(previous), entry))
+              @database[:boto_monitor_series].where(id: previous[:id]).update(total(point_of(previous), entry))
             else
               @database[:boto_monitor_series].insert(key.merge(total(EMPTY_POINT, entry)))
             end

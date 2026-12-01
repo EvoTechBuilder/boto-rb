@@ -33,8 +33,10 @@ module Boto
 
         private
 
-        # SQLite is one process, so there is nothing to lock; Postgres can have many gateways starting together.
+        # Gateway workers (--processes) and replicas start together. SQLite: the first worker holds the write lock
+        # while it migrates and the others wait for it; Postgres: an advisory lock.
         def with_lock(&block)
+          return @database.transaction(mode: :immediate, &block) if @database.database_type == :sqlite
           return yield unless @database.database_type == :postgres
 
           @database.synchronize do

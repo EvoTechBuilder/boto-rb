@@ -11,6 +11,10 @@ module Boto
         include Store
 
         SECONDS_PER_MINUTE = 60
+        # With --processes, gateway workers write together. SQLite takes the write lock up front, so the other
+        # worker waits out the busy timeout instead of failing when its read turns into a write; Postgres locks the
+        # rows it adds to (FOR UPDATE in the writers).
+        SQLITE_WRITE_LOCK = { mode: :immediate }.freeze
 
         # clock is reserved for the instance expiry of the panel queries (task 9).
         def initialize(database:, clock: Time)
@@ -19,7 +23,7 @@ module Boto
         end
 
         def ingest(batch, received_at:)
-          @database.transaction do
+          @database.transaction(**write_lock) do
             service = batch["service"]
             minute = minute_of(batch["to"])
             SeriesWriter.new(@database).write(service, minute, batch)
@@ -81,6 +85,8 @@ module Boto
         end
 
         private
+
+        def write_lock = @database.database_type == :sqlite ? SQLITE_WRITE_LOCK : {}
 
         def insert_trace(service, trace, received_at)
           row = trace.slice(*Rows::TRACE_COLUMNS.map(&:to_s)).transform_keys(&:to_sym)

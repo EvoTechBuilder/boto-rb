@@ -23,6 +23,16 @@ module Boto
           @database.disconnect
         end
 
+        # Two gateway workers on Postgres can each insert the row of a key: adding to one must not touch the other.
+        def test_a_duplicated_series_row_is_not_counted_twice
+          ingest
+          row = @database[:boto_monitor_series].where(kind: "routes").first
+          @database[:boto_monitor_series].insert(row.except(:id))
+          ingest
+
+          assert_equal 3 * BatchFixture.route["count"], @database[:boto_monitor_series].where(kind: "routes").sum(:count)
+        end
+
         def test_trace_keeps_its_ids_spans_and_start
           ingest
           trace = @store.traces("pedidos", limit: 1).first

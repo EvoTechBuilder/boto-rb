@@ -19,15 +19,19 @@ module Boto
 
           private
 
+          # Another gateway worker may insert the same fingerprint at the same time: the insert then does nothing
+          # (Postgres answers nil), and the count goes into the row that worker created.
           def remember(service, error)
             dataset = @database[:boto_monitor_errors].where(service: service, fingerprint: error["fingerprint"])
-            previous = dataset.first
-            if previous
-              values = error_row(error).merge(count: previous[:count] + error["count"], first_at: previous[:first_at])
-              dataset.update(values)
-            else
-              @database[:boto_monitor_errors].insert(error_row(error).merge(service: service))
-            end
+            previous = dataset.for_update.first
+            return add(dataset, previous, error) if previous
+            return if @database[:boto_monitor_errors].insert_conflict.insert(error_row(error).merge(service: service))
+
+            add(dataset, dataset.for_update.first, error)
+          end
+
+          def add(dataset, previous, error)
+            dataset.update(error_row(error).merge(count: previous[:count] + error["count"], first_at: previous[:first_at]))
           end
 
           def error_row(error)
