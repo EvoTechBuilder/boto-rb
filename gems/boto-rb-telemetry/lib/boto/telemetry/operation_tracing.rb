@@ -2,100 +2,71 @@
 
 module Boto
   module Telemetry
-    # Wraps each Boto::Operation.call in an internal span, child of the request span, and records its duration.
-    # Operations are called with `.call` on the class, so it is prepended to the singleton class; the core does
-    # not depend on OpenTelemetry. Helpers are module methods, so an operation's own class methods cannot shadow them.
+    # Times each Boto::Operation.call: the duration and the outcome go to the agent of the operation's project, and an
+    # "operation" span goes to the trace of the running request. Operations are called with `.call` on the class, so
+    # this module is prepended to the singleton class of Boto::Operation.
     module OperationTracing
-      SPAN_KIND = :internal
-      ANONYMOUS_NAME = "Boto::Operation"
-      DURATION_NAME = "boto.operation.duration"
-      OPERATION_KEY = "boto.operation"
-      PROJECT_KEY = "boto.project"
-      RESULT_KEY = "boto.operation.result"
-      FAILURE_KEY = "boto.operation.failure"
       SUCCESS = "success"
       FAILURE = "failure"
       ERROR = "error"
-      CLOCK = Process::CLOCK_MONOTONIC
+      KIND = "operation"
+      ANONYMOUS_NAME = "Boto::Operation"
+      LOCK = Thread::Mutex.new
 
-      # Idempotent: the plugin calls it on every start, and the histogram is created again each time, so it
-      # belongs to the meter provider configured by then. Without metrics the duration is not recorded.
-      def self.install(metrics: true, tracing: true)
-        singleton = Boto::Operation.singleton_class
-        singleton.prepend(self) unless singleton.include?(self)
-        @duration = metrics ? create_duration : nil
-        @attributes = {}
-        # Looked up once: the provider's #tracer takes a lock and builds a key on every call.
-        @tracer = tracing ? OpenTelemetry.tracer_provider.tracer(Boto::Plugins::Telemetry::TRACER_NAME) : nil
-        @active = !@tracer.nil? || !@duration.nil?
-      end
+      # Agents by project name, replaced on each change so a call reads it without a lock.
+      @agents = {}.freeze
 
-      # False when nothing is exported: the operation then runs without a span or a measurement.
-      def self.active? = @active
-
-      def self.trace(operation)
-        started = clock
-        result = tracer.in_span(span_name(operation), kind: SPAN_KIND) do |span|
-          record(span, yield)
+      class << self
+        # Idempotent: the plugin calls it on every start, and the prepend happens once per process.
+        def install
+          singleton = Boto::Operation.singleton_class
+          singleton.prepend(self) unless singleton.include?(self)
         end
-        record_duration(operation, outcome(result), started)
-        result
-      rescue StandardError
-        record_duration(operation, ERROR, started)
-        raise
-      end
 
-      def self.span_name(operation) = operation.name || ANONYMOUS_NAME
-
-      def self.record(span, result)
-        if result.success?
-          span.set_attribute(RESULT_KEY, SUCCESS)
-        else
-          span.set_attribute(RESULT_KEY, FAILURE)
-          span.set_attribute(FAILURE_KEY, result.failure.code.to_s)
+        def register(project, agent)
+          LOCK.synchronize { @agents = @agents.merge(project => agent).freeze }
         end
-        result
-      end
 
-      def self.outcome(result) = result.success? ? SUCCESS : FAILURE
+        def unregister(project, agent)
+          LOCK.synchronize { @agents = @agents.reject { |name, held| name == project && held.equal?(agent) }.freeze }
+        end
 
-      def self.record_duration(operation, outcome, started)
-        return unless @duration
+        # The agent of the operation's own project: an operation of a project that runs elsewhere is not counted here.
+        def trace(operation)
+          agent = @agents[project_name(operation)]
+          return yield unless agent
 
-        @duration.record(clock - started, attributes: duration_attributes(operation, outcome))
-      end
+          measure(agent, operation) { yield }
+        end
 
-      # Built once per operation class and outcome: a call allocates no attribute hash.
-      def self.duration_attributes(operation, outcome)
-        by_outcome = (@attributes ||= {})[operation] ||= {}
-        by_outcome[outcome] ||= begin
-          attributes = { OPERATION_KEY => span_name(operation), RESULT_KEY => outcome }
-          project = project_name(operation)
-          attributes[PROJECT_KEY] = project if project
-          attributes
+        private
+
+        def measure(agent, operation)
+          started = Current::CLOCK.call
+          outcome = ERROR
+          result = yield
+          outcome = result.success? ? SUCCESS : FAILURE
+          result
+        ensure
+          finish(agent, operation, outcome, started)
+        end
+
+        def finish(agent, operation, outcome, started)
+          finished = Current::CLOCK.call
+          name = operation.name || ANONYMOUS_NAME
+          agent.record_operation(name, outcome, finished - started)
+          Current.trace&.add_span(KIND, name, started, finished)
+        end
+
+        # nil when the operation's namespace is not a booted project (for example, in a console without it).
+        def project_name(operation)
+          operation.project_app.name
+        rescue Boto::ProjectApp::NotBootedError
+          nil
         end
       end
-
-      # nil when the operation's namespace is not a booted project (for example, in a console without it).
-      def self.project_name(operation)
-        operation.project_app.name
-      rescue Boto::ProjectApp::NotBootedError
-        nil
-      end
-
-      def self.create_duration
-        OpenTelemetry.meter_provider.meter(RequestMetrics::METER_NAME)
-                     .create_histogram(DURATION_NAME, unit: "s", description: "Duration of Boto operations.",
-                                                      exemplar_reservoir: RequestMetrics.no_exemplars)
-      end
-
-      def self.tracer = @tracer || OpenTelemetry.tracer_provider.tracer(Boto::Plugins::Telemetry::TRACER_NAME)
-
-      def self.clock = Process.clock_gettime(CLOCK)
 
       def call(...)
-        return super unless OperationTracing.active?
-
         OperationTracing.trace(self) { super }
       end
     end

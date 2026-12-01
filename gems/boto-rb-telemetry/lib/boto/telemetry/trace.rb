@@ -8,11 +8,13 @@ module Boto
     class Trace
       MAX_SPANS = 200
 
-      attr_reader :trace_id, :parent_id, :verb, :path, :started_at, :route, :status, :duration, :reason,
+      attr_reader :trace_id, :span_id, :parent_id, :verb, :path, :started_at, :route, :status, :duration, :reason,
                   :spans, :dropped_spans
 
-      def initialize(trace_id:, parent_id:, verb:, path:, started_at:, clock:)
+      # span_id is the id of the request span; the request log quotes it next to the trace_id.
+      def initialize(trace_id:, parent_id:, verb:, path:, started_at:, clock:, span_id: TraceContext.new_span_id)
         @trace_id = trace_id
+        @span_id = span_id
         @parent_id = parent_id
         @verb = verb
         @path = path

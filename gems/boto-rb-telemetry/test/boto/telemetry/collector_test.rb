@@ -9,6 +9,12 @@ class CollectorTest < Minitest::Test
     @collector = Boto::Telemetry::Collector.new(routes: ROUTES)
   end
 
+  def test_head_of_a_get_route_keeps_the_route
+    @collector.record_request("HEAD", "/orders/:id", 200, 0.001)
+
+    assert_equal [["HEAD", "/orders/:id"]], @collector.drain[:routes].map { [_1[:verb], _1[:route]] }
+  end
+
   def test_drain_on_a_fresh_collector_is_empty
     assert_equal({ routes: [], operations: [], in_flight: 0 }, @collector.drain)
   end

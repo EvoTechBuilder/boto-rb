@@ -11,6 +11,8 @@ module Boto
     class Collector
       KNOWN_METHODS = %w[GET HEAD POST PUT PATCH DELETE OPTIONS QUERY TRACE CONNECT].freeze
       OTHER_METHOD = "_OTHER"
+      GET = "GET"
+      HEAD = "HEAD"
 
       Series = Struct.new(:labels, :histogram)
 
@@ -24,7 +26,7 @@ module Boto
         @in_flight = 0
         @drain_lock = Thread::Mutex.new
         (KNOWN_METHODS + [OTHER_METHOD]).each { |verb| @requests[verb] = { nil => {} } }
-        routes.each { |verb, route| @requests[known_verb(verb)][route] ||= {} }
+        routes.each { |verb, route| add_route(verb, route) }
       end
 
       def record_request(verb, route, status, seconds)
@@ -57,6 +59,12 @@ module Boto
       end
 
       private
+
+      # The core answers HEAD from the GET endpoint, so each GET route also gets a HEAD series.
+      def add_route(verb, route)
+        @requests[known_verb(verb)][route] ||= {}
+        @requests[HEAD][route] ||= {} if verb == GET
+      end
 
       def known_verb(verb)
         KNOWN_METHODS.include?(verb) ? verb : OTHER_METHOD

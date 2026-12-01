@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = Boto::Telemetry::VERSION
   spec.authors = ["Evo Tech Builder"]
   spec.license = "MIT"
-  spec.summary = "OpenTelemetry traces and request logs for Boto"
+  spec.summary = "Monitor agent (requests, errors, traces and runtime) and request logs for Boto"
   spec.homepage = "https://github.com/EvoTechBuilder/boto-rb"
   spec.required_ruby_version = ">= 3.4"
   spec.metadata["rubygems_mfa_required"] = "true"
@@ -18,9 +18,4 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "boto-rb", "= #{Boto::Telemetry::VERSION}"
-  spec.add_dependency "opentelemetry-sdk", "~> 1.13"
-  spec.add_dependency "opentelemetry-exporter-otlp", "~> 0.37"
-  spec.add_dependency "opentelemetry-metrics-api", "~> 0.10"
-  spec.add_dependency "opentelemetry-metrics-sdk", "~> 0.22.0"
-  spec.add_dependency "opentelemetry-exporter-otlp-metrics", "~> 0.15"
 end

@@ -1,17 +1,13 @@
 # frozen_string_literal: true
 
 require "boto"
-require "opentelemetry/sdk"
-require "opentelemetry/exporter/otlp"
-require "opentelemetry-metrics-sdk"
-require "opentelemetry-exporter-otlp-metrics"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
 loader.setup
 
 module Boto
-  # OpenTelemetry traces, metrics and request logs for projects that enable the :telemetry plugin.
+  # The monitor agent of the :telemetry plugin: request series, traces, errors and runtime, shipped in batches.
   module Telemetry
   end
 end

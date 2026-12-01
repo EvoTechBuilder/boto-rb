@@ -1,0 +1,190 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/telemetry_test_support"
+
+class AgentTest < Minitest::Test
+  include TelemetryTestSupport
+
+  PARENT_HEADER = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  BOOM = -> { raise "boom" }
+  SLOW_SECONDS = 0.001
+
+  def setup
+    @agents = []
+  end
+
+  def teardown
+    @agents.each(&:stop)
+  end
+
+  def started(**options)
+    build_agent(**options).tap do |agent|
+      @agents << agent
+      agent.start
+    end
+  end
+
+  def serve(agent, app, env = request_env)
+    agent.request(env, app)
+  end
+
+  def test_counts_each_route_and_status_in_its_own_series
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    serve(agent, answering)
+    serve(agent, answering)
+    serve(agent, answering(404, route: nil))
+    agent.flush
+
+    assert_equal 2, routes_row(delivery.last, route: "/users/:id", status: 200)[:count]
+    assert_equal 1, routes_row(delivery.last, route: nil, status: 404)[:count]
+  end
+
+  def test_a_request_without_matched_route_goes_to_the_route_less_series
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    serve(agent, answering(404, route: nil))
+    agent.flush
+
+    row = routes_row(delivery.last, route: nil, status: 404)
+    assert_equal "GET", row[:verb]
+    assert_equal 1, row[:count]
+  end
+
+  def test_a_500_with_an_error_counts_in_the_series_and_groups_the_error
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    serve(agent, answering(500, error: RuntimeError.new("down")))
+    agent.flush
+
+    batch = delivery.last
+    assert_equal 1, routes_row(batch, route: "/users/:id", status: 500)[:count]
+    assert_equal ["RuntimeError"], batch[:errors].map { |group| group[:class] }
+    assert_equal "down", batch[:errors].first[:message]
+  end
+
+  def test_an_app_that_raises_is_counted_as_a_500_and_leaves_no_request_in_flight
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    assert_raises(RuntimeError) { serve(agent, ->(_env) { BOOM.call }) }
+    agent.flush
+
+    assert_equal 1, routes_row(delivery.last, route: nil, status: 500)[:count]
+    assert_equal 0, delivery.last[:in_flight]
+  end
+
+  def test_repeated_errors_from_one_line_are_one_group
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    2.times { assert_raises(RuntimeError) { serve(agent, ->(_env) { BOOM.call }) } }
+    agent.flush
+
+    assert_equal [2], delivery.last[:errors].map { |group| group[:count] }
+  end
+
+  def test_a_sampled_request_keeps_its_trace_with_the_reason_sample
+    delivery = ManualDelivery.new
+    agent = started(sample: 1, delivery:)
+    serve(agent, answering)
+    agent.flush
+
+    trace = delivery.last[:traces].first
+    assert_equal "sample", trace[:reason]
+    assert_equal "/users/42", trace[:path]
+    assert_equal 200, trace[:status]
+  end
+
+  def test_a_request_is_not_kept_with_sample_zero_and_no_error_or_slowness
+    delivery = ManualDelivery.new
+    agent = started(sample: 0, delivery:)
+    serve(agent, answering)
+    agent.flush
+
+    assert_empty delivery.last[:traces]
+  end
+
+  def test_an_error_keeps_a_trace_even_when_it_was_not_sampled
+    delivery = ManualDelivery.new
+    agent = started(sample: 0, delivery:)
+    serve(agent, answering(500, error: RuntimeError.new("down")))
+    agent.flush
+
+    trace = delivery.last[:traces].first
+    assert_equal "error", trace[:reason]
+    assert_equal "/users/:id", trace[:route]
+    assert_equal trace[:trace_id], delivery.last[:errors].first[:trace_id]
+  end
+
+  def test_a_slow_request_keeps_its_trace_even_when_it_was_not_sampled
+    delivery = ManualDelivery.new
+    agent = started(sample: 0, slow: SLOW_SECONDS, delivery:)
+    serve(agent, ->(env) { spend(SLOW_SECONDS * 2) && answering.call(env) })
+    agent.flush
+
+    assert_equal "slow", delivery.last[:traces].first[:reason]
+  end
+
+  # Busy-waits instead of sleeping: the request must really take longer than the slow threshold.
+  def spend(seconds)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
+    true while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    true
+  end
+
+  def test_development_keeps_every_trace
+    delivery = ManualDelivery.new
+    agent = started(sample: 0, all: true, delivery:)
+    serve(agent, answering)
+    agent.flush
+
+    assert_equal "all", delivery.last[:traces].first[:reason]
+  end
+
+  def test_a_valid_traceparent_continues_the_trace_of_the_caller
+    delivery = ManualDelivery.new
+    agent = started(sample: 1, delivery:)
+    serve(agent, answering, request_env(headers: { "HTTP_TRACEPARENT" => PARENT_HEADER }))
+    agent.flush
+
+    trace = delivery.last[:traces].first
+    assert_equal "4bf92f3577b34da6a3ce929d0e0e4736", trace[:trace_id]
+    assert_equal "00f067aa0ba902b7", trace[:parent_id]
+  end
+
+  def test_an_invalid_traceparent_is_ignored_and_the_trace_gets_new_ids
+    delivery = ManualDelivery.new
+    agent = started(sample: 1, delivery:)
+    serve(agent, answering, request_env(headers: { "HTTP_TRACEPARENT" => "garbage" }))
+    agent.flush
+
+    trace = delivery.last[:traces].first
+    assert_equal 32, trace[:trace_id].size
+    assert_nil trace[:parent_id]
+  end
+
+  def test_the_trace_is_left_in_env_only_when_the_sampler_drew_it
+    agent = started(sample: 1)
+    env = request_env
+    serve(agent, answering, env)
+
+    assert_kind_of Boto::Telemetry::Trace, env[Boto::Telemetry::Agent::TRACE_KEY]
+  end
+
+  def test_the_trace_of_the_request_is_the_current_one_while_the_app_runs
+    agent = started(sample: 1)
+    seen = nil
+    serve(agent, ->(_env) { seen = Boto::Telemetry::Current.trace && :inside; [200, {}, []] })
+
+    assert_equal :inside, seen
+    assert_nil Boto::Telemetry::Current.trace
+  end
+
+  def test_a_request_without_a_trace_does_not_touch_env
+    agent = started(sample: 0)
+    env = request_env
+    serve(agent, answering, env)
+
+    refute env.key?(Boto::Telemetry::Agent::TRACE_KEY)
+  end
+end

@@ -1,170 +1,87 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "rack/mock"
-require "stringio"
+require "support/telemetry_test_support"
 
-module TelemetryOps
-  STORED = Boto::Operation::Result.success(:stored)
+# A project namespace with two operations: one bound to the "pedidos" project, one to "dominio".
+module OperationFakes
+  extend Boto::ProjectApp::Namespace
 
-  Create = Class.new(Boto::Operation) { def call = success(:created) }
-  Missing = Class.new(Boto::Operation) { def call = failure(:not_found) }
-  Explodes = Class.new(Boto::Operation) { def call = raise("boom") }
-  Stored = Class.new(Boto::Operation) { def call = STORED }
+  class Charge < Boto::Operation
+    def call = input.positive? ? success(input) : failure(:invalid)
+  end
+
+  class Explode < Boto::Operation
+    def call = raise("boom")
+  end
+end
+
+module DominioFakes
+  extend Boto::ProjectApp::Namespace
+
+  class Price < Boto::Operation
+    def call = success(1)
+  end
 end
 
 class OperationTracingTest < Minitest::Test
-  ERROR = OpenTelemetry::Trace::Status::ERROR
-  EXPORT = OpenTelemetry::SDK::Trace::Export
-  REQUEST_NAME = "GET"
-  OPERATION_NAME = "TelemetryOps::Create"
+  include TelemetryTestSupport
 
   def setup
-    OtelGlobals.reset
-    @exporter = EXPORT::InMemorySpanExporter.new
-    @plugin = Boto::Plugins::Telemetry.new(
-      env_name: "production", project_dir: "/apps/pedidos", env: Boto::Env.new({}),
-      span_processor: EXPORT::SimpleSpanProcessor.new(@exporter), output: StringIO.new
-    )
-    @plugin.start
+    OperationFakes.bind_app(Boto::ProjectContext.new(name: "pedidos", env_name: "test", env: nil))
+    DominioFakes.bind_app(Boto::ProjectContext.new(name: "dominio", env_name: "test", env: nil))
+    @delivery = ManualDelivery.new
+    @agent = build_agent(sample: 1, delivery: @delivery)
+    @agent.start
   end
 
   def teardown
-    @plugin.stop
-    OtelGlobals.reset
+    @agent.stop
+    OperationFakes.bind_app(nil)
+    DominioFakes.bind_app(nil)
   end
 
-  def request(app)
-    @plugin.call(Rack::MockRequest.env_for("/orders", method: "GET"), app)
+  def row(batch, name:, result:)
+    batch[:operations].find { |op| op[:name] == name && op[:result] == result }
   end
 
-  def run_operation(klass)
-    request(lambda { |_env|
-      result = klass.call
-      [200, {}, [result.inspect]]
-    })
+  def test_counts_success_and_failure_by_operation_and_result
+    OperationFakes::Charge.call(2)
+    OperationFakes::Charge.call(-1)
+    @agent.flush
+
+    assert_equal 1, row(@delivery.last, name: "OperationFakes::Charge", result: "success")[:count]
+    assert_equal 1, row(@delivery.last, name: "OperationFakes::Charge", result: "failure")[:count]
   end
 
-  def span_named(name)
-    @exporter.finished_spans.find { |span| span.name == name }
+  def test_an_operation_that_raises_is_counted_as_error_and_the_error_goes_on
+    assert_raises(RuntimeError) { OperationFakes::Explode.call }
+    @agent.flush
+
+    assert_equal 1, row(@delivery.last, name: "OperationFakes::Explode", result: "error")[:count]
   end
 
-  def test_operation_span_is_child_of_the_request_span
-    run_operation(TelemetryOps::Create)
+  def test_an_operation_of_another_project_is_not_counted_here
+    DominioFakes::Price.call
+    @agent.flush
 
-    operation = span_named(OPERATION_NAME)
-    request_span = span_named(REQUEST_NAME)
-    assert_equal :internal, operation.kind
-    assert_equal request_span.span_id, operation.parent_span_id
-    assert_equal "success", operation.attributes["boto.operation.result"]
+    assert_empty @delivery.last[:operations]
   end
 
-  def test_failure_records_the_code
-    run_operation(TelemetryOps::Missing)
+  def test_an_operation_inside_a_sampled_request_adds_an_operation_span
+    @agent.request(request_env, ->(_env) { OperationFakes::Charge.call(3) && [200, {}, []] })
+    @agent.flush
 
-    operation = span_named("TelemetryOps::Missing")
-    assert_equal "failure", operation.attributes["boto.operation.result"]
-    assert_equal "not_found", operation.attributes["boto.operation.failure"]
+    span = @delivery.last[:traces].first[:spans].find { |item| item[:kind] == "operation" }
+    assert_equal "OperationFakes::Charge", span[:name]
+    assert_operator span[:duration], :>=, 0
   end
 
-  def test_exception_propagates_and_marks_the_span
-    assert_raises(RuntimeError) { run_operation(TelemetryOps::Explodes) }
+  def test_an_operation_outside_a_request_records_no_span
+    OperationFakes::Charge.call(1)
+    @agent.flush
 
-    operation = span_named("TelemetryOps::Explodes")
-    assert_equal ERROR, operation.status.code
-    assert_equal ["exception"], operation.events.map(&:name)
-  end
-
-  def test_returns_the_same_result_object
-    returned = nil
-    request(lambda { |_env|
-      returned = TelemetryOps::Stored.call
-      [200, {}, []]
-    })
-
-    assert_same TelemetryOps::STORED, returned
-  end
-
-  def test_anonymous_operation_uses_the_base_name
-    anonymous = Class.new(Boto::Operation) { def call = success }
-    run_operation(anonymous)
-
-    assert span_named(Boto::Telemetry::OperationTracing::ANONYMOUS_NAME)
-  end
-
-  def test_install_twice_prepends_once
-    Boto::Telemetry::OperationTracing.install
-    Boto::Telemetry::OperationTracing.install
-
-    assert_equal 1, Boto::Operation.singleton_class.ancestors.count(Boto::Telemetry::OperationTracing)
-  end
-end
-
-module DurationOps
-  Create = Class.new(Boto::Operation) { def call = success(:created) }
-  Missing = Class.new(Boto::Operation) { def call = failure(:not_found) }
-  Explodes = Class.new(Boto::Operation) { def call = raise("boom") }
-end
-
-module UnboundOps
-  Create = Class.new(Boto::Operation) { def call = success }
-end
-
-class OperationDurationTest < Minitest::Test
-  DURATION = "boto.operation.duration"
-  EXPORT = OpenTelemetry::SDK::Trace::Export
-
-  def setup
-    OtelGlobals.reset
-    @sink = MetricsSink.new
-    @plugin = Boto::Plugins::Telemetry.new(
-      env_name: "production", project_dir: "/apps/pedidos", env: Boto::Env.new({}),
-      span_processor: EXPORT::SimpleSpanProcessor.new(EXPORT::InMemorySpanExporter.new),
-      output: StringIO.new, metric_reader: @sink
-    )
-    @plugin.start
-    DurationOps.extend(Boto::ProjectApp::Namespace)
-    DurationOps.bind_app(Boto::ProjectContext.new(name: "pedidos", env_name: "production", env: Boto::Env.new({})))
-  end
-
-  def teardown
-    @plugin.stop
-    DurationOps.bind_app(nil)
-    OtelGlobals.reset
-  end
-
-  def attributes = @sink.points(DURATION).first.attributes
-
-  def test_records_the_name_result_and_project
-    DurationOps::Create.call
-
-    assert_equal 1, @sink.points(DURATION).first.count
-    assert_equal({ "boto.operation" => "DurationOps::Create", "boto.operation.result" => "success",
-                   "boto.project" => "pedidos" }, attributes)
-  end
-
-  def test_failure_result_is_recorded
-    DurationOps::Missing.call
-
-    assert_equal "failure", attributes["boto.operation.result"]
-  end
-
-  def test_exception_is_recorded_as_error_and_propagates
-    assert_raises(RuntimeError) { DurationOps::Explodes.call }
-
-    assert_equal "error", attributes["boto.operation.result"]
-  end
-
-  def test_operation_outside_a_booted_project_has_no_project
-    UnboundOps::Create.call
-
-    refute attributes.key?("boto.project")
-  end
-
-  def test_metrics_off_records_no_duration
-    Boto::Telemetry::OperationTracing.install(metrics: false)
-    DurationOps::Create.call
-
-    assert_empty @sink.points(DURATION)
+    assert_empty @delivery.last[:traces]
+    assert_equal 1, row(@delivery.last, name: "OperationFakes::Charge", result: "success")[:count]
   end
 end
