@@ -43,6 +43,15 @@ module Boto
         [Boto::Error::Unauthorized::STATUS, *strategy_error_statuses]
       end
 
+      # The login endpoint signs with the same :jwt that verifies the requests after it.
+      def issue_token(claims, expires_in:)
+        unless strategy.is_a?(Boto::Authentication::Jwt)
+          raise ArgumentError, "issue_token needs a :jwt strategy, got #{strategy.class}"
+        end
+
+        strategy.issue(claims, expires_in: expires_in)
+      end
+
       def call(env, app)
         principal = strategy.call(env)
         return Boto::Error::Unauthorized.new(strategy.challenge).to_response unless principal

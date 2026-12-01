@@ -8,6 +8,8 @@ module Boto
     # Bearer JWT scheme: the token must pass signature, exp, iss and aud before #authenticate gets the claims.
     class Jwt < Authentication
       NONE_ALGORITHM = "none"
+      PUBLIC_KEY_ISSUE_ERROR = "this :jwt verifies with a public key and cannot issue tokens; " \
+                               "pass private_key: to Boto::Security::Token.issue"
       REQUIRED_CLAIMS = ["exp"].freeze
       DEFAULT_REALM = "Boto"
       SECURITY_SCHEME = { "type" => "http", "scheme" => "bearer", "bearerFormat" => "JWT" }.freeze
@@ -20,6 +22,14 @@ module Boto
       # Default principal: the verified claims with symbol keys, frozen.
       def authenticate(claims) = claims.transform_keys(&:to_sym).freeze
 
+      # Signs with the same secret and algorithm that verify; a public key cannot sign, so it is refused.
+      def issue(claims, expires_in:)
+        raise ArgumentError, PUBLIC_KEY_ISSUE_ERROR unless @signable
+
+        Boto::Security::Token.issue(claims, expires_in: expires_in, algorithm: algorithm, secret: @key,
+                                    issuer: issuer, audience: audience)
+      end
+
       private
 
       attr_reader :key, :issuer, :audience
@@ -27,6 +37,7 @@ module Boto
       def configure(algorithms:, secret: nil, public_key: nil, issuer: nil, audience: nil, leeway: 0, realm: DEFAULT_REALM)
         @algorithms = validate_algorithms(algorithms)
         @key = load_key(secret, public_key)
+        @signable = !secret.nil?
         @issuer = Boto::Security::Secrets.frozen_copy(issuer)
         @audience = Boto::Security::Secrets.frozen_copy(audience)
         @decode_options = build_decode_options(validate_leeway(leeway))
