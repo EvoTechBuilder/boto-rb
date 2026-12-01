@@ -39,7 +39,48 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
       thread.join(JOIN_LIMIT)
     end
 
-    assert_match(/\A\[boto\] worker \d+ exited \(pid \d+ exit 3\), starting another\n/, err.string)
+    assert_match(/\A\[boto\] worker \d+ exited \(pid \d+ exit 3\), starting another in 0\.5s\n/, err.string)
+  end
+
+  def test_quick_exits_restart_after_a_doubling_delay
+    err = StringIO.new
+    pool = Boto::CLI::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
+                                     max_quick_exits: 4)
+
+    run_pool(pool, -> { exit!(3) }) { |thread| thread.join(JOIN_LIMIT) }
+
+    delays = err.string.scan(/starting another in ([\d.]+)s/).flatten.map(&:to_f)
+    assert_equal [0.01, 0.02, 0.04], delays
+  end
+
+  # Each read of this clock is 20 s later, so every worker looks like it served for a while before exiting.
+  def test_a_worker_that_lived_for_a_while_is_replaced_at_once_and_never_gives_up
+    err = StringIO.new
+    ticks = 0
+    clock = -> { ticks += 20 }
+    pool = Boto::CLI::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, clock: clock, max_quick_exits: 2)
+
+    run_pool(pool, -> { exit!(3) }) do |thread|
+      wait_until { err.string.scan(RESTART_MESSAGE).size >= 4 }
+      pool.stop
+      thread.join(JOIN_LIMIT)
+    end
+
+    refute_includes err.string, "stopping"
+    assert_equal ["0"], err.string.scan(/starting another in (\d+)s/).flatten.uniq
+  end
+
+  # A worker that dies on boot would otherwise be forked again forever.
+  def test_the_pool_gives_up_after_too_many_quick_exits
+    err = StringIO.new
+    pool = Boto::CLI::WorkerPool.new(count: 2, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
+                                     max_quick_exits: 3)
+
+    run_pool(pool, -> { exit!(3) }) do |thread|
+      assert_equal 1, thread.value
+    end
+
+    assert_includes err.string, "3 workers exited within 10s of starting; stopping"
   end
 
   def test_a_worker_that_ignores_term_is_killed_after_the_timeout

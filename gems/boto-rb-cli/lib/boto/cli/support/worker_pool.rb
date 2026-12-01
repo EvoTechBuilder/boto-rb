@@ -4,6 +4,8 @@ module Boto
   module CLI
     # Forks the workers that serve in production and supervises them. A worker that exits on its own is replaced;
     # on TERM or INT every worker is asked to drain, and the ones still running after the timeout are killed.
+    # A worker that exits soon after it started (a boot that fails, a crash on every request) is replaced after a
+    # growing delay, and after MAX_QUICK_EXITS in a row the pool stops with status 1 instead of forking in a loop.
     # It has its own supervisor on purpose: async-container sends INT before TERM, which would cut the drain short.
     class WorkerPool
       SIGNALS = %w[TERM INT].freeze
@@ -15,15 +17,29 @@ module Boto
       SUCCESS = 0
       FAILURE = 1
       MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+      # A worker that lived less than this counts as a quick exit.
+      QUICK_EXIT_SECONDS = 10
+      FIRST_RESTART_DELAY = 0.5
+      MAX_RESTART_DELAY = 30
+      MAX_QUICK_EXITS = 10
+      RESTART_MESSAGE = "[boto] worker %<pid>s exited (%<status>s), starting another in %<delay>ss"
+      GIVE_UP_MESSAGE = "[boto] %<count>s workers exited within %<seconds>ss of starting; stopping. " \
+                        "Check the error above: the boot or every request is failing"
 
-      def initialize(count:, timeout:, err:, process: Process, clock: MONOTONIC_CLOCK)
+      def initialize(count:, timeout:, err:, process: Process, clock: MONOTONIC_CLOCK,
+                     first_restart_delay: FIRST_RESTART_DELAY, max_quick_exits: MAX_QUICK_EXITS)
         @count = count
+        @first_restart_delay = first_restart_delay
+        @max_quick_exits = max_quick_exits
         @timeout = timeout
         @err = err
         @process = process
         @clock = clock
         @reader, @writer = IO.pipe
         @pids = []
+        @started_at = {}
+        @restarts = []
+        @quick_exits = 0
         @signals = 0
         @stopping = false
         @failed = false
@@ -56,6 +72,7 @@ module Boto
           IO.select([@reader], nil, nil, POLL_INTERVAL)
           receive_signals
           reap
+          start_due_workers
           return exit_status if @stopping && @pids.empty?
 
           kill_workers if escalate?
@@ -78,6 +95,7 @@ module Boto
 
       def begin_stop
         @stopping = true
+        @restarts.clear
         @deadline = now + @timeout
         @pids.each { |pid| signal(TERM, pid) }
       end
@@ -94,17 +112,38 @@ module Boto
       end
 
       def worker_exited(pid, status)
-        if @stopping
-          @failed ||= !status.success?
-        else
-          # shortcut: sem proteção contra reinício em laço (worker que morre no boot); adicionar backoff se aparecer.
-          @err.puts "[boto] worker #{pid} exited (#{status}), starting another"
-          start_worker
-        end
+        lived = now - @started_at.delete(pid)
+        return @failed ||= !status.success? if @stopping
+
+        @quick_exits = lived < QUICK_EXIT_SECONDS ? @quick_exits + 1 : 0
+        return give_up if @quick_exits >= @max_quick_exits
+
+        delay = restart_delay
+        @err.puts format(RESTART_MESSAGE, pid: pid, status: status, delay: delay)
+        @restarts << now + delay
+      end
+
+      # No delay after a worker that served for a while; doubling ones while workers keep exiting right away.
+      def restart_delay
+        return 0 if @quick_exits.zero?
+
+        [@first_restart_delay * (2**(@quick_exits - 1)), MAX_RESTART_DELAY].min
+      end
+
+      def give_up
+        @err.puts format(GIVE_UP_MESSAGE, count: @quick_exits, seconds: QUICK_EXIT_SECONDS)
+        @failed = true
+        begin_stop
+      end
+
+      def start_due_workers
+        due, @restarts = @restarts.partition { |at| at <= now }
+        due.each { start_worker }
       end
 
       def start_worker
         pid = @process.fork { exit!(run_worker) }
+        @started_at[pid] = now
         @pids << pid
       end
 
