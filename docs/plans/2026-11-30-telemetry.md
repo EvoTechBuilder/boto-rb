@@ -1,6 +1,6 @@
 # Plano: telemetria (`boto-rb-telemetry`)
 
-Status: aprovado
+Status: concluído (2026-11-30)
 
 Proposta aprovada: [0033](../proposals/0033-telemetry.md). Roda depois do
 plano [plugins-file](2026-11-30-plugins-file.md).
@@ -11,6 +11,19 @@ Gem `boto-rb-telemetry` com o plugin `:telemetry`: span por request e por
 operation, linha de log JSON por request com `trace_id`, máscara de
 parâmetros sensíveis e instrumentações oficiais por `instrument:`,
 configurado pelas variáveis `OTEL_*`.
+
+## Resultado
+
+- E2E: Jaeger 1.62 em Docker, `boto run --processes 2` em production com
+  `OTEL_EXPORTER_OTLP_ENDPOINT`: spans dos dois workers exportados no drain,
+  pai vindo do `traceparent`, operation como filha, query mascarada, 404 sem
+  rota, `/health` fora. O E2E achou o buffer do stdout (corrigido com
+  `flush`).
+- Sem `instrument: %i[pg]` no E2E: a gem da instrumentação não está no
+  bundle do repositório; o caminho é coberto pelo teste do erro de gem
+  ausente.
+- Observação: dois testes de integração falharam uma vez com o span sem a
+  rota e não reproduziram em ~90 rodadas; acompanhar na CI.
 
 ## Fora de escopo
 

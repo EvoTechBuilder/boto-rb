@@ -183,13 +183,13 @@ boto/
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
+│   ├── boto-rb-telemetry/ # plugin :telemetry (OpenTelemetry: spans e log JSON por request)
 │   └── boto-rb-gateway/  # template gateway, plugin :gateway e painel /_boto (dev)
 ├── benchmarks/          # Boto x Roda x Sinatra
 └── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
 ```
 
-Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
-(solutions completas de exemplo).
+Ainda não existe: `examples/` (solutions completas de exemplo).
 
 ## Core do framework
 
@@ -281,6 +281,13 @@ Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
   resposta própria; resto -> 500 logado uma vez). Quem chama o próximo
   (`app.call` no plugin, `call_next` no middleware) sempre recebe a tripla.
 - Endpoints são testados chamando `call` direto, sem subir servidor.
+- **Telemetria**: `plugin.use :telemetry` (gem `boto-rb-telemetry`), de
+  preferência logo depois do `:health`. Span por request (nome pela rota,
+  `env["boto.route"]`; erro do 500 por `env["boto.error"]`), span por
+  operation e uma linha JSON de log por request com `trace_id`. Exporta por
+  OTLP só com `OTEL_EXPORTER_OTLP_ENDPOINT`; `instrument:` liga as
+  instrumentações oficiais. O SDK é configurado uma vez por processo (cada
+  worker do fork configura o seu). Métricas ficam de fora.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
@@ -315,8 +322,9 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - Headers de segurança (CSP, HSTS, X-Frame-Options) -> `:secure_headers`.
   - Host authorization (DNS rebinding) -> `:hosts`.
   - `rate_limit` -> `:rate_limit` (memória ou Redis).
-  - `filter_parameters` -> telemetria mascara senhas e tokens nos logs por
-    padrão.
+  - `filter_parameters` -> o `:telemetry` mascara na query (log e span)
+    nomes com password, secret, token, authorization, api_key, cookie e
+    session (`filter:` acrescenta); corpo e headers nunca entram.
   - `force_ssl` -> respeita `X-Forwarded-Proto` (TLS termina no ingress).
 - **Exemplo:**
   ```ruby
@@ -376,12 +384,13 @@ planos em `docs/plans/`.
   por ambiente e `.env`, `boto generate`, `Boto::Operation`, camada de dados
   (`boto-rb-data`), store Redis, `:openapi`, `:swagger_ui`, `:scalar` e
   `boto-rb-gateway`, `Boto::Middleware` e fronteiras de erro por camada.
-- **Fase 2 (em andamento)**: feitos health checks, graceful shutdown, sistema
+- **Fase 2 (concluída)**: health checks, graceful shutdown, sistema
   de templates como gems, `boto plugin new`, Gemfile por projeto
   (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
   `bin/`, `BOTO_PROJECT`, `boto console` e async por padrão (`concurrently`,
-  workers por fork, `:health` em fibers). Falta OpenTelemetry
-  (`boto-rb-telemetry`).
+  workers por fork, `:health` em fibers), `config/plugins.rb` com a ordem
+  de declaração (proposta 0034) e telemetria (`boto-rb-telemetry`, proposta
+  0033).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão

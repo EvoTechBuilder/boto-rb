@@ -1,6 +1,6 @@
 # 0033: telemetria (`boto-rb-telemetry`)
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 
@@ -74,8 +74,14 @@ do `.env` do projeto, como qualquer variável do Boto.
 - Sem `OTEL_EXPORTER_OTLP_ENDPOINT`, os spans não são exportados (nenhuma
   conexão é aberta), e os logs continuam. No development isso é o normal.
 - `service.name`: `OTEL_SERVICE_NAME`; sem ele, o nome do projeto. No
-  development, com vários projetos num processo só, vale o nome da solution,
-  e o `boto.project` de cada span diz de qual projeto ele é.
+  development, com vários projetos num processo só, vale o do primeiro
+  projeto que liga o plugin (revisto na implementação: o plugin não conhece
+  a solution), e o `boto.project` de cada span diz de qual projeto ele é.
+- `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` e
+  `OTEL_SERVICE_NAME` são lidas do env do projeto (processo e `.env`); as
+  demais `OTEL_*` (sampler etc.) o SDK lê do processo.
+- A linha de log sai com `flush` a cada request: num container, o stdout
+  redirecionado guardaria as linhas no buffer até o fim do processo.
 
 ## Estrutura
 
