@@ -3,10 +3,30 @@
 require "test_helper"
 
 class SdkTest < Minitest::Test
+  # Counts the shutdowns that the SDK's meter provider sends to its readers.
+  class CountingReader < OpenTelemetry::SDK::Metrics::Export::MetricReader
+    attr_reader :shutdowns
+
+    def initialize
+      super
+      @shutdowns = 0
+    end
+
+    def shutdown(timeout: nil)
+      @shutdowns += 1
+      OpenTelemetry::SDK::Metrics::Export::SUCCESS
+    end
+  end
+
   def setup
+    OtelGlobals.reset
     @sdk = Boto::Telemetry::Sdk.new
     @configured = 0
     @shutdowns = 0
+  end
+
+  def teardown
+    OtelGlobals.reset
   end
 
   def configure
@@ -66,6 +86,27 @@ class SdkTest < Minitest::Test
     assert_equal 0, @shutdowns
 
     @sdk.stop(2) { shutdown }
+    assert_equal 1, @shutdowns
+  end
+
+  def test_last_stop_shuts_down_the_sdk_meter_provider
+    reader = CountingReader.new
+    @sdk.start(1) do
+      provider = OpenTelemetry::SDK::Metrics::MeterProvider.new
+      provider.add_metric_reader(reader)
+      OpenTelemetry.meter_provider = provider
+      true
+    end
+
+    @sdk.stop(1) { shutdown }
+
+    assert_equal 1, reader.shutdowns
+  end
+
+  def test_stop_without_an_sdk_meter_provider_only_runs_the_block
+    @sdk.start(1) { configure }
+    @sdk.stop(1) { shutdown }
+
     assert_equal 1, @shutdowns
   end
 end

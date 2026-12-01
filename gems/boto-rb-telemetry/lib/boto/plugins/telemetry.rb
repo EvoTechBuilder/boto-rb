@@ -2,9 +2,12 @@
 
 module Boto
   module Plugins
-    # Traces each request with an OpenTelemetry span and writes one JSON log line per request.
+    # Traces each request with an OpenTelemetry span, writes one JSON log line per request and,
+    # with metrics on, exports the process metrics through the same SDK.
     class Telemetry < Boto::Plugin
       scope :global
+
+      include Boto::Telemetry::Options
 
       SERVICE_NAME = "OTEL_SERVICE_NAME"
       TRACER_NAME = "boto"
@@ -44,13 +47,16 @@ module Boto
 
       private
 
-      # span_processor: is for tests only; it replaces the OTLP exporter that the environment would build.
-      def configure(filter: [], instrument: [], log: true, output: $stdout, span_processor: nil)
+      # span_processor: and metric_reader: are for tests only; they replace the OTLP exporters that the environment would build.
+      def configure(filter: [], instrument: [], log: true, metrics: true, output: $stdout,
+                    span_processor: nil, metric_reader: nil)
         @filter = Boto::Telemetry::Filter.new(extra: list(:filter, filter))
         @instrumentations = Boto::Telemetry::Instrumentation.prepare(list(:instrument, instrument))
         @log = boolean(:log, log)
+        @metrics = boolean(:metrics, metrics)
         @output = output
         @span_processor = span_processor
+        @metric_reader = metric_reader
         @spans = Boto::Telemetry::RequestSpan.new(filter: @filter, project: project_name)
         @request_log = Boto::Telemetry::RequestLog.new(filter: @filter)
         @started = false
@@ -60,12 +66,25 @@ module Boto
         processor = @span_processor || Boto::Telemetry::Otlp.span_processor(env)
         return false unless processor
 
+        reader = metric_reader
         OpenTelemetry::SDK.configure do |config|
           config.service_name = env[SERVICE_NAME] || project_name
+          config.resource = Boto::Telemetry::Instance.resource
           config.add_span_processor(processor)
+          # Without a reader the SDK builds its own exporter from OTEL_METRICS_EXPORTER; a base reader never exports.
+          config.add_metric_reader(reader || OpenTelemetry::SDK::Metrics::Export::MetricReader.new)
           @instrumentations.each { |name| config.use(name) }
         end
+        # The SDK installs its meter provider even without a reader; without metrics the API's no-op one goes back in.
+        OpenTelemetry.meter_provider = OpenTelemetry::Internal::ProxyMeterProvider.new unless reader
         true
+      end
+
+      # nil when metrics are off or there is no endpoint.
+      def metric_reader
+        return unless @metrics
+
+        @metric_reader || Boto::Telemetry::Otlp.metric_reader(env)
       end
 
       def write_log(env, span, status, started)
@@ -85,18 +104,6 @@ module Boto
       def project_name = File.basename(project_dir.to_s)
 
       def monotonic_now = Process.clock_gettime(CLOCK)
-
-      def list(name, value)
-        return value if value.is_a?(Array)
-
-        raise ArgumentError, "telemetry: #{name} must be an Array, got #{value.inspect}"
-      end
-
-      def boolean(name, value)
-        return value if [true, false].include?(value)
-
-        raise ArgumentError, "telemetry: #{name} must be true or false, got #{value.inspect}"
-      end
     end
   end
 end

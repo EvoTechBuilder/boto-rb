@@ -2,8 +2,8 @@
 
 module Boto
   module Telemetry
-    # Configures the OpenTelemetry SDK once per process. The tracer provider is global to the process,
-    # so several :telemetry plugins share it; a forked worker has its own pid and configures its own.
+    # Configures the OpenTelemetry SDK once per process. The tracer and meter providers are global to the
+    # process, so several :telemetry plugins share them; a forked worker has its own pid and configures its own.
     class Sdk
       def initialize
         @pid = nil
@@ -26,7 +26,10 @@ module Boto
         @users -= 1
         return unless @users.zero?
 
-        yield if @configured
+        if @configured
+          yield
+          shutdown_meter_provider
+        end
         @configured = false
       end
 
@@ -39,6 +42,12 @@ module Boto
         @pid = pid
         @users = 0
         @configured = false
+      end
+
+      # Drains the readers of the SDK's meter provider. Before configuration the global is a proxy, which has nothing to drain.
+      def shutdown_meter_provider
+        provider = OpenTelemetry.meter_provider
+        provider.shutdown if provider.is_a?(OpenTelemetry::SDK::Metrics::MeterProvider)
       end
 
       SHARED = new

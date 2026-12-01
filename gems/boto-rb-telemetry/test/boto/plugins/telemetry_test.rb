@@ -141,6 +141,21 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal 1, output.flushes
   end
 
+  # Keeps the metrics for the test to read, and counts the shutdowns that the SDK sends.
+  class MetricsSink < OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter
+    attr_reader :shutdowns
+
+    def initialize
+      super
+      @shutdowns = 0
+    end
+
+    def shutdown(timeout: nil)
+      @shutdowns += 1
+      super()
+    end
+  end
+
   # Records flushes, so the test proves each line leaves the buffer before the next request.
   class FlushCounter < StringIO
     attr_reader :flushes
@@ -210,6 +225,70 @@ class TelemetryPluginTest < Minitest::Test
     assert_raises(ArgumentError) { plugin(filter: "token") }
     assert_raises(ArgumentError) { plugin(instrument: :pg) }
     assert_raises(ArgumentError) { plugin(log: "yes") }
+    assert_raises(ArgumentError) { plugin(metrics: "yes") }
+  end
+
+  def test_metrics_reader_is_registered_on_the_sdk_meter_provider
+    sink = MetricsSink.new
+    started(metric_reader: sink)
+
+    assert_kind_of OpenTelemetry::SDK::Metrics::MeterProvider, OpenTelemetry.meter_provider
+    assert_includes OpenTelemetry.meter_provider.metric_readers, sink
+  end
+
+  def test_counter_reaches_the_metrics_reader
+    sink = MetricsSink.new
+    started(metric_reader: sink)
+    OpenTelemetry.meter_provider.meter("boto.test").create_counter("boto.test.hits").add(1)
+    sink.pull
+
+    assert_equal ["boto.test.hits"], sink.metric_snapshots.map(&:name)
+  end
+
+  def test_metrics_false_keeps_the_api_no_op_meter_provider
+    started(metrics: false, metric_reader: MetricsSink.new)
+
+    refute_kind_of OpenTelemetry::SDK::Metrics::MeterProvider, OpenTelemetry.meter_provider
+    assert_kind_of OpenTelemetry::SDK::Trace::TracerProvider, OpenTelemetry.tracer_provider
+  end
+
+  def test_without_endpoint_the_meter_provider_stays_the_api_no_op
+    plugin(span_processor: nil).start
+
+    refute_kind_of OpenTelemetry::SDK::Metrics::MeterProvider, OpenTelemetry.meter_provider
+  end
+
+  def test_endpoint_configures_an_otlp_metrics_reader
+    telemetry = plugin(span_processor: nil, env: { "OTEL_EXPORTER_OTLP_ENDPOINT" => "http://collector:4318" })
+    telemetry.start
+
+    assert_kind_of OpenTelemetry::SDK::Metrics::MeterProvider, OpenTelemetry.meter_provider
+    assert_kind_of OpenTelemetry::SDK::Metrics::Export::PeriodicMetricReader,
+                   OpenTelemetry.meter_provider.metric_readers.first
+  end
+
+  def test_invalid_export_interval_fails_the_boot
+    telemetry = plugin(span_processor: nil,
+                       env: { "OTEL_EXPORTER_OTLP_ENDPOINT" => "http://collector:4318",
+                              "OTEL_METRIC_EXPORT_INTERVAL" => "soon" })
+
+    assert_raises(ArgumentError) { telemetry.start }
+  end
+
+  def test_last_stop_shuts_down_the_metrics_reader
+    sink = MetricsSink.new
+    started(metric_reader: sink).stop
+
+    assert_equal 1, sink.shutdowns
+  end
+
+  def test_traces_and_metrics_share_the_service_and_the_instance
+    started(metric_reader: MetricsSink.new)
+    attributes = OpenTelemetry.meter_provider.resource.attribute_enumerator.to_h
+
+    assert_equal OpenTelemetry.tracer_provider.resource.attribute_enumerator.to_h, attributes
+    assert_equal "pedidos", attributes["service.name"]
+    assert_equal Boto::Telemetry::Instance.id, attributes[Boto::Telemetry::Instance::ID_KEY]
   end
 
   def test_integration_with_a_boto_app
