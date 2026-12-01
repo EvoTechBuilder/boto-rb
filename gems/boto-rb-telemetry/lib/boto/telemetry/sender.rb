@@ -80,14 +80,13 @@ module Boto
 
       # Never raises: a failure here must not kill the thread, so it only counts and logs.
       def deliver
-        status = @http.call(@uri, payload, @headers, @timeout)
+        batch = @build_batch.call
+        return unless batch
+
+        status = @http.call(@uri, Zlib.gzip(JSON.generate(batch)), @headers, @timeout)
         failed("HTTP #{status}") unless SUCCESS.cover?(status)
       rescue StandardError => error
         failed("#{error.class}: #{error.message}")
-      end
-
-      def payload
-        Zlib.gzip(JSON.generate(@build_batch.call))
       end
 
       def failed(reason)

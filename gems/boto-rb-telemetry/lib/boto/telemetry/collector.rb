@@ -43,6 +43,9 @@ module Boto
         series.histogram.record(seconds)
       end
 
+      # True once any request was recorded: the request series are only created by the first one.
+      def recorded? = !@request_series.empty?
+
       def request_started
         @in_flight += 1
       end

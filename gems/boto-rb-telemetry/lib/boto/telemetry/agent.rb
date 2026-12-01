@@ -22,17 +22,22 @@ module Boto
         @traces = TraceBuffer.new
         @batch = Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
                            collector: @collector, traces: @traces, errors: @errors, runtime: Runtime.new(pool:))
+        @built = false
+        @skip_last_batch = false
       end
 
       def start
         OperationTracing.install
         OperationTracing.register(@service, self)
         SqlSpans.retain
-        @delivery.start { @batch.build }
+        @delivery.start { build_batch }
       end
 
-      # Sends the last batch, then lets go of the process-wide hooks.
+      # Sends the last batch, then lets go of the process-wide hooks. The supervisor of --processes starts the app
+      # to check the boot and stops it before forking: that process never served, so it sends nothing, or the panel
+      # would count it as one more worker.
       def stop
+        @skip_last_batch = !@built && !@collector.recorded?
         @delivery.stop
         SqlSpans.release
         OperationTracing.unregister(@service, self)
@@ -62,6 +67,13 @@ module Boto
       end
 
       private
+
+      def build_batch
+        return if @skip_last_batch
+
+        @built = true
+        @batch.build
+      end
 
       # Counts the request, and keeps its trace when the sampler says so. An error or a slow request gets a trace
       # here even when it was not drawn at the start, with the request span only.

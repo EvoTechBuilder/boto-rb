@@ -41,6 +41,26 @@ class AgentTest < Minitest::Test
     assert_equal 1, routes_row(delivery.last, route: nil, status: 404)[:count]
   end
 
+  # The supervisor of --processes starts the app and stops it before forking, without serving.
+  def test_stop_sends_no_last_batch_when_the_process_never_served
+    batches = []
+    agent = build_agent(delivery: Boto::Telemetry::LocalSender.new(interval: 60, transport: ->(batch) { batches << batch }))
+    agent.start
+    agent.stop
+
+    assert_empty batches
+  end
+
+  def test_stop_sends_the_last_batch_after_a_request
+    batches = []
+    agent = build_agent(delivery: Boto::Telemetry::LocalSender.new(interval: 60, transport: ->(batch) { batches << batch }))
+    agent.start
+    serve(agent, answering)
+    agent.stop
+
+    assert_equal 1, routes_row(batches.last, route: "/users/:id", status: 200)[:count]
+  end
+
   def test_a_request_without_matched_route_goes_to_the_route_less_series
     delivery = ManualDelivery.new
     agent = started(delivery:)

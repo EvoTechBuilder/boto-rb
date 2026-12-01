@@ -35,7 +35,10 @@ module Boto
 
       # Builds and hands over one batch now, on the caller's thread.
       def flush
-        @lock.synchronize { @transport.call(@build_batch.call) }
+        @lock.synchronize do
+          batch = @build_batch.call
+          @transport.call(batch) if batch
+        end
       rescue StandardError
         # The loop must keep running; the next batch carries the data, so a failed one is not retried.
         nil
