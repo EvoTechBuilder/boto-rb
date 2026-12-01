@@ -110,6 +110,29 @@ module Boto
         assert_equal %w[pedidos], JSON.parse(response.body)["services"].map { |service| service["name"] }
       end
 
+      def test_monitor_n_plus_ones_json_is_answered_through_the_panel
+        app = gateway_app
+        now = Time.now
+        batch = recent_batch(now).merge("n_plus_ones" => [Monitor::BatchFixture.n_plus_one])
+        Boto::Telemetry::InProcess.deliver(batch, received_at: now)
+
+        response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/n_plus_ones.json")
+
+        assert_equal 200, response.status
+        assert_equal "application/json", response.headers["content-type"]
+        groups = JSON.parse(response.body)["n_plus_ones"]
+        assert_equal ["SELECT * FROM products WHERE id = ?"], groups.map { |group| group["sql"] }
+      end
+
+      def test_monitor_script_has_the_n_plus_one_tab_and_the_http_span_colour
+        script = mock.get("/_boto/monitor.js").body
+        stylesheet = mock.get("/_boto/panel.css").body
+
+        assert_includes script, "n_plus_ones.json"
+        assert_includes stylesheet, ".span__bar--http"
+        assert_includes stylesheet, ".badge--n1"
+      end
+
       def test_monitor_without_data_answers_empty_lists
         request = Rack::MockRequest.new(gateway_app)
 

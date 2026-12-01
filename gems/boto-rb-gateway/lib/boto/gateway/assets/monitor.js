@@ -14,15 +14,19 @@
   var CHART = { width: 300, height: 150, left: 40, right: 6, top: 8, bottom: 18 };
   var SPARK = { width: 90, height: 22 };
   var COLORS = { total: "#cc342d", errors: "#b42318", p50: "#71717a", p95: "#1e40af", p99: "#cc342d", usage: "#1e40af", limit: "#cc342d" };
-  var SUB_TABS = [["routes", "Rotas"], ["errors", "Erros"], ["traces", "Traces"], ["runtime", "Runtime"]];
-  var SPAN_CLASSES = { plugin: "span__bar--plugin", operation: "span__bar--op", sql: "span__bar--sql" };
-  var REASONS = { error: ["erro", "badge--error"], slow: ["lento", "badge--slow"], sample: ["amostra", "badge--sample"], all: ["todos", "badge--sample"] };
+  var SUB_TABS = [["routes", "Rotas"], ["errors", "Erros"], ["n_plus_one", "N+1"], ["traces", "Traces"], ["runtime", "Runtime"]];
+  var SPAN_CLASSES = { plugin: "span__bar--plugin", operation: "span__bar--op", sql: "span__bar--sql", http: "span__bar--http" };
+  var REASONS = {
+    error: ["erro", "badge--error"], slow: ["lento", "badge--slow"], sample: ["amostra", "badge--sample"],
+    all: ["todos", "badge--sample"], n_plus_one: ["N+1", "badge--n1"]
+  };
   var MESSAGES = {
     empty: "Ainda não chegou nenhum lote de serviço. Os lotes chegam dos projetos a cada poucos segundos.",
     loading: "Carregando…",
     noService: "Este serviço não enviou lotes.",
     noRequests: "Nenhum request neste período.",
     noErrors: "Nenhum erro de 500 neste período. Os 4xx são respostas, não falhas.",
+    noNPlusOne: "Nenhum N+1 guardado para este serviço. Consultas repetidas no mesmo request aparecem aqui.",
     noTraces: "Nenhum trace guardado neste período.",
     traceMissing: "Este trace não ficou guardado: só entram os amostrados, os com erro e os lentos.",
     noInstances: "Nenhuma instância enviou lotes recentemente.",
@@ -34,6 +38,7 @@
   var SERVICE_HEADERS = [["Serviço"], ["Instâncias", true], ["Requests"], ["req/s", true], ["p50", true], ["p95", true], ["p99", true], ["Erros", true], ["CPU"], ["Memória"]];
   var ROUTE_HEADERS = [["Método"], ["Rota"], ["Requests"], ["req/min", true], ["p50", true], ["p95", true], ["p99", true], ["Erros", true]];
   var TRACE_HEADERS = [["Quando"], ["Request"], ["Status", true], ["Duração", true], ["Por que foi guardado"]];
+  var N_PLUS_ONE_HEADERS = [["Rota"], ["Consulta"], ["Vezes", true], ["Máx. repetições", true], ["Última vez"], ["Trace"]];
   var RUNTIME_HEADERS = [["Instância"], ["Desde"], ["Workers", true], ["CPU"], ["Memória"], ["GC/min", true], ["Pool do banco"], ["Em andamento", true], ["Último lote"]];
 
   var $ = function (selector, scope) { return (scope || document).querySelector(selector); };
@@ -276,8 +281,11 @@
     state.service = name;
     state.sub = sub || DEFAULT_SUB;
     $("#view-title", root).textContent = "Solution · " + name;
-    show(Promise.all([load("/services.json"), load(servicePath(name) + "/errors.json")]), function (pair) {
-      renderService(pair[0].services.find(function (entry) { return entry.name === name; }), pair[1].errors.length);
+    var requests = [load("/services.json"), load(servicePath(name) + "/errors.json"), load(servicePath(name) + "/n_plus_ones.json")];
+    show(Promise.all(requests), function (results) {
+      renderService(results[0].services.find(function (entry) { return entry.name === name; }), {
+        errors: results[1].errors.length, n_plus_one: results[2].n_plus_ones.length
+      });
     });
   }
 
@@ -286,9 +294,9 @@
     openService(state.service, "traces");
   }
 
-  function renderService(service, errorCount) {
+  function renderService(service, counts) {
     if (!service) return fill(content, note(MESSAGES.noService));
-    fill(content, [el("div", { className: "card" }, [serviceHead(service), subTabs(errorCount), el("div", { className: "pane" })])]);
+    fill(content, [el("div", { className: "card" }, [serviceHead(service), subTabs(counts), el("div", { className: "pane" })])]);
     return showSub(state.sub);
   }
 
@@ -310,10 +318,11 @@
     ]);
   }
 
-  function subTabs(errorCount) {
+  // counts: the number shown next to a sub tab's name, when it has any (errors and N+1).
+  function subTabs(counts) {
     return el("div", { className: "subtabs", role: "tablist" }, SUB_TABS.map(function (tab) {
       var label = [tab[1]];
-      if (tab[0] === "errors" && errorCount) label.push(el("span", { className: "count" }, String(errorCount)));
+      if (counts[tab[0]]) label.push(el("span", { className: "count" }, String(counts[tab[0]])));
       return el("button", {
         type: "button", role: "tab", "data-sub": tab[0], "aria-selected": String(tab[0] === state.sub),
         onclick: function () { showSub(tab[0]); }
@@ -337,6 +346,7 @@
   var PANES = {
     routes: routesPane,
     errors: errorsPane,
+    n_plus_one: nPlusOnePane,
     traces: tracesPane,
     runtime: runtimePane
   };
@@ -351,9 +361,10 @@
 
   function routeRow(route) {
     var unmatched = route.route == null;
+    var flag = route.n_plus_one ? el("span", { className: "badge badge--n1", title: "Consultas repetidas num request" }, "N+1") : null;
     return row([
       cell(unmatched ? "—" : verbBadge(route.verb)),
-      cell(unmatched ? "sem rota (404 e 405)" : route.route, "route-path"),
+      cell(unmatched ? "sem rota (404 e 405)" : [route.route, flag], "route-path"),
       cell(spark(route.spark)),
       cell(fmt(route.requests_per_minute, 0), "num"),
       cell(ms(route.latency.p50), "num"),
@@ -367,6 +378,23 @@
     return load(servicePath() + "/errors.json").then(function (data) {
       return data.errors.length ? data.errors.map(errorRow) : note(MESSAGES.noErrors);
     });
+  }
+
+  function nPlusOnePane() {
+    return load(servicePath() + "/n_plus_ones.json").then(function (data) {
+      return data.n_plus_ones.length ? grid(N_PLUS_ONE_HEADERS, data.n_plus_ones.map(nPlusOneRow), null) : note(MESSAGES.noNPlusOne);
+    });
+  }
+
+  function nPlusOneRow(group) {
+    return row([
+      cell(routeOf(group)),
+      cell(el("span", { className: "sql" }, group.sql)),
+      cell(fmt(group.count, 0), "num"),
+      cell(fmt(group.max_repeats, 0), "num"),
+      cell(ago(group.last_at), "muted"),
+      cell(traceLink(group.trace_id))
+    ]);
   }
 
   function errorRow(error) {
@@ -426,11 +454,25 @@
         " · ", statusBadge(trace.status), " · ", el("strong", null, ms(trace.duration))]),
       el("span", { className: "muted" }, "trace " + shortId(trace.trace_id))
     ]);
-    var lines = [spanLine(trace.verb + " " + (trace.route || trace.path), "span__bar--request", 0, trace.duration, trace.duration, 0)]
-      .concat(trace.spans.map(function (span) {
-        return spanLine(span.name, SPAN_CLASSES[span.kind], span.start, span.duration, trace.duration, INDENT);
-      }));
-    return [el("div", { className: "trace" }, [head, lines]), note(MESSAGES.sql)];
+    return [el("div", { className: "trace" }, [head, traceLines(trace, 0)]), note(MESSAGES.sql)];
+  }
+
+  // The waterfall of a trace. Under each http span, the trace of the service it called, one level deeper.
+  // The children come from the server, already nested, so each level only looks at its own http spans.
+  function traceLines(trace, depth) {
+    var lines = [spanLine(requestName(trace, depth), "span__bar--request", 0, trace.duration, trace.duration, depth * INDENT)];
+    trace.spans.forEach(function (span) {
+      lines.push(spanLine(span.name, SPAN_CLASSES[span.kind], span.start, span.duration, trace.duration, (depth + 1) * INDENT));
+      trace.children.filter(function (child) { return child.parent_id === span.id; }).forEach(function (child) {
+        lines.push(traceLines(child, depth + 1));
+      });
+    });
+    return lines;
+  }
+
+  function requestName(trace, depth) {
+    var request = trace.verb + " " + (trace.route || trace.path);
+    return depth === 0 ? request : trace.service + " · " + request;
   }
 
   function spanLine(name, barClass, start, duration, total, indent) {

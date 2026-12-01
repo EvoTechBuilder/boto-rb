@@ -483,9 +483,13 @@ h1, h2 { margin: 0; }
 
 .badge--sample { background: #f4f4f5; color: var(--muted); }
 
+.badge--n1 { background: #ede9fe; color: #5b21b6; }
+
 /* Monitor: sparklines and meters */
 
 .spark { width: 90px; height: 22px; vertical-align: middle; }
+
+.sql { font-family: var(--mono); font-size: 13px; }
 
 .meter {
   display: inline-block;
@@ -678,5 +682,7 @@ h1, h2 { margin: 0; }
 .span__bar--sql { background: #7c3aed; }
 
 .span__bar--plugin { background: #71717a; }
+
+.span__bar--http { background: #0e7490; }
 
 .span__ms { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
