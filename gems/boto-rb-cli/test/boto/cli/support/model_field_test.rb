@@ -12,6 +12,13 @@ class Boto::CLI::ModelFieldTest < Minitest::Test
     assert_equal "t.string :name, null: false, size: 120", field.column
   end
 
+  def test_string_without_size_is_declared_without_max
+    field = model_field("name:string")
+
+    assert_equal "field :name, String", field.declaration
+    assert_equal "t.string :name, null: false", field.column
+  end
+
   def test_optional_text_is_declared_as_text_and_its_column_is_nullable
     field = model_field("description:text?")
 

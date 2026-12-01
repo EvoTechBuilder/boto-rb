@@ -37,7 +37,7 @@ module Boto
 
       def constraints
         case spec.type.word
-        when "string" then ["max: #{size}"]
+        when "string" then size ? ["max: #{size}"] : []
         when "text" then ["text: true"]
         when "decimal" then options_arguments
         else []
