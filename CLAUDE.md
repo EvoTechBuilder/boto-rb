@@ -99,7 +99,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
   `app.use`, `config/environments/<env>.rb`, ordem de plugins diferente da
-  anterior à 0034 e `:telemetry` sem `BOTO_MONITOR_URL` em produção)
+  anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` em produção e pastas
+  extras que passam a ser carregadas, proposta 0038)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway vai sozinho,
@@ -174,6 +175,22 @@ Todo projeto tem **namespace próprio derivado do nome** (`pedidos` ->
 colisões quando a solution roda num único processo (modo dev) e reforça o
 isolamento: um projeto só enxerga o namespace dos projetos que referencia
 (`pedidos` usa `Dominio::` porque referencia `dominio`).
+
+### Pastas livres (proposta 0038)
+A estrutura acima é a padrão (o `boto add` a cria), não a única:
+
+- **Pastas padrão e as de `paths:`** são raiz do namespace (`models/order.rb`
+  -> `Pedidos::Order`). O Botofile declara o `paths:`, por exemplo
+  `project "pedidos", template: :webapi, paths: { models: "domain/models" }`,
+  com as chaves `endpoints`, `middlewares`, `operations`, `models`,
+  `repositories`, `schemas`, `migrations` e `ignore`.
+- **Qualquer outra pasta com `.rb`** vira namespace com o próprio nome
+  (`utils/money.rb` -> `Pedidos::Utils::Money`).
+- **Nunca carregadas:** as reservadas (`Boto::Project::RESERVED_DIRS`), as de
+  `ignore:`, as com ponto e os `.rb` soltos na raiz.
+- **`Boto::ProjectLayout`** responde onde fica cada coisa. O loader, o
+  isolamento, o `boto g`, o `boto db`, o reload e o `boto check` (que avisa
+  sobre as pastas extras) a usam.
 
 ### Repositório do próprio Boto
 ```
@@ -298,6 +315,16 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   guarda no banco do projeto (`boto-rb-data`, SQLite ou Postgres, tabelas
   `boto_monitor_*` aplicadas sozinhas), tem `retention:` e o painel fica
   atrás do `:auth` do projeto (o boot falha sem ele ou sem o token).
+  Proposta 0037:
+  - **Spans de plugin:** tempo próprio de cada plugin depois do `:telemetry`,
+    pelo gancho `wrap_plugin(plugin, app)` do core.
+  - **Spans `http`:** chamadas de saída por `Net::HTTP` e `Async::HTTP`, com
+    o `traceparent`. `http:` e `propagate:` (`:all`, `:none` ou hosts)
+    controlam; um pai `sampled` guarda o trace do filho (motivo `parent`).
+  - **N+1:** a mesma consulta normalizada `n_plus_one:` vezes (5) num
+    request, contada em todo request e também nas fibers do `concurrently`.
+  - **No painel:** aba N+1, selo nas rotas e o trace do serviço chamado
+    aninhado sob o span `http`. Alertas ficam para a v2.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
@@ -400,7 +427,8 @@ planos em `docs/plans/`.
   `bin/`, `BOTO_PROJECT`, `boto console` e async por padrão (`concurrently`,
   workers por fork, `:health` em fibers), `config/plugins.rb` com a ordem
   de declaração (proposta 0034) e monitoramento próprio (agente no
-  `:telemetry` e monitor no gateway, proposta 0036).
+  `:telemetry` e monitor no gateway, propostas 0036 e 0037) e pastas livres
+  no projeto (`paths:`, proposta 0038).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão

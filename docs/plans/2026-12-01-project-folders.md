@@ -1,6 +1,6 @@
 # Plano: pastas livres no projeto
 
-Status: aprovado
+Status: concluído
 
 Proposta aprovada: [0038](../proposals/0038-project-folders.md).
 

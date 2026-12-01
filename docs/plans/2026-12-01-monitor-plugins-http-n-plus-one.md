@@ -1,6 +1,6 @@
 # Plano: spans de plugin, chamadas HTTP entre serviços e N+1
 
-Status: aprovado
+Status: concluído
 
 Proposta aprovada: [0037](../proposals/0037-monitor-plugins-http-n-plus-one.md).
 Base: o monitor da [0036](../proposals/0036-boto-monitor.md) e o formato do
