@@ -9,7 +9,7 @@ module Boto
       def test_shows_gateway_environment_host_and_summary
         html = render(PanelFakes.page)
 
-        assert_includes html, "gateway gateway"
+        assert_includes html, "<span class=\"gateway-name\">gateway</span>"
         assert_includes html, "development"
         assert_includes html, "localhost:3000"
         assert_includes html, "Health checked in-process at page load"
@@ -68,14 +68,15 @@ module Boto
         html = render(PanelFakes.page)
 
         assert_includes html, "&lt;script&gt;alert(1)&lt;/script&gt;"
-        refute_match(/<script/i, html)
+        refute_includes html, "<script>alert(1)"
       end
 
+      # The page links monitor.js from the gem; it never carries inline script or style.
       def test_page_has_no_inline_styles_or_scripts
         html = render(PanelFakes.page)
 
         refute_match(/style=/, html)
-        refute_match(/<script/i, html)
+        refute_match(/<script(?![^>]*\bsrc=)/i, html)
       end
 
       def test_failing_health_shows_not_ready_and_the_reason

@@ -171,6 +171,17 @@ module Boto
         assert_equal 200, request.get("/_boto", "HTTP_X_PANEL" => "1").status
       end
 
+      def test_production_guards_the_monitor_json_and_script_like_the_panel
+        request = Rack::MockRequest.new(production_app)
+
+        assert_equal 401, request.get("/_boto/monitor/services.json").status
+        assert_equal 401, request.get("/_boto/monitor.js").status
+        response = request.get("/_boto/monitor/services.json", "HTTP_X_PANEL" => "1")
+
+        assert_equal 200, response.status
+        assert_equal [], JSON.parse(response.body)["services"]
+      end
+
       def test_production_ingest_with_the_token_stores_the_batch
         app = production_app
         response = Rack::MockRequest.new(app).post("/_boto/ingest", input: JSON.generate(batch),

@@ -30,7 +30,8 @@ module Boto
         @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::Gateway::MonitorSetup::AUTH_PLUGIN }
         @mounts = Boto::Gateway::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes)
         @router = production? ? nil : Rack::URLMap.new(@mounts.apps_by_prefix)
-        @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name) if panel?
+        @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name,
+                                          monitor_api: -> { monitor_api }, retention: @retention_days) if panel?
       end
 
       # Panel is on in development and production; test keeps it off. An explicit true or false wins.
@@ -40,6 +41,14 @@ module Boto
 
       def monitor_store
         @lock.synchronize { @monitor_store ||= build_monitor_store }
+      end
+
+      # The JSON api of the panel's monitor tab, built on the first request to it so the store opens on use.
+      def monitor_api
+        @lock.synchronize do
+          queries = Boto::Gateway::Monitor::Queries.new(store: monitor_store)
+          @monitor_api ||= Boto::Gateway::Monitor::Api.new(queries: queries)
+        end
       end
 
       def start

@@ -13,7 +13,7 @@
       <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><polygon points="16,10 48,10 60,24 4,24" fill="#e0473f"></polygon><polygon points="4,24 60,24 32,56" fill="#cc342d"></polygon><path d="M16 10 L24 24 L32 56 L40 24 L48 10" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round" fill="none"></path></svg>
       <span class="brand">Boto</span>
       <span class="muted">/</span>
-      <span class="gateway-name">gateway <%= h(page.gateway) %></span>
+      <span class="gateway-name">gateway</span>
       <span class="env-badge"><%= h(page.env_name) %></span>
     </div>
     <nav class="topbar__nav" aria-label="Panel links">
@@ -21,9 +21,14 @@
       <a href="<%= h(page.link(Panel::JSON_PATH)) %>">services.json</a>
     </nav>
   </div>
+  <div class="tabs" role="tablist" aria-label="Panel">
+    <button type="button" role="tab" data-main="services" aria-selected="false">Serviços</button>
+    <button type="button" role="tab" data-main="monitor" aria-selected="true">Monitor</button>
+  </div>
 </header>
 
 <main class="panel">
+  <div id="services-view" class="panel-view" hidden>
   <section class="summary" aria-label="Summary">
     <div class="stat"><div class="stat__label">Services</div><div class="stat__value"><%= page.services.size %></div></div>
     <div class="stat"><div class="stat__label">Ready</div><div class="stat__value stat__value--ready"><%= page.ready_count %></div></div>
@@ -129,11 +134,41 @@
     </article>
     <% end %>
   </section>
+  </div>
+
+  <section id="monitor-view" class="monitor" data-base="<%= h(page.link(Panel::MONITOR_PATH)) %>" data-env="<%= h(page.env_name) %>" aria-label="Monitor">
+    <div class="section-head monitor__head">
+      <h1 class="section-title" id="view-title">Solution</h1>
+      <div class="segmented" role="group" aria-label="Período">
+        <button type="button" data-period="15m" aria-pressed="false">15 min</button>
+        <button type="button" data-period="1h" aria-pressed="true">1 h</button>
+        <button type="button" data-period="24h" aria-pressed="false">24 h</button>
+        <button type="button" data-period="7d" aria-pressed="false">7 dias</button>
+      </div>
+    </div>
+
+    <% if page.production? %>
+    <div class="source">
+      <span><span class="dot"></span><span data-field="fleet">Aguardando lotes</span></span>
+      <span>último lote <strong data-field="last-batch">—</strong></span>
+      <span>armazenamento do projeto · retenção <strong><%= page.retention[:metrics] %> dias</strong> (métricas) e <strong><%= page.retention[:traces] %> dias</strong> (traces)</span>
+      <span>traces: amostra, erros e lentos</span>
+    </div>
+    <% else %>
+    <div class="source">
+      <span><span class="dot"></span><span data-field="fleet">—</span></span>
+      <span>em memória · última hora · some ao reiniciar o <span class="mono">boto run</span></span>
+      <span>traces: <strong>todos os requests</strong></span>
+    </div>
+    <% end %>
+
+    <div data-content></div>
+  </section>
 
   <footer class="footer">
     <span>boto-rb-gateway <%= h(Boto::Gateway::VERSION) %></span>
-    <span>This panel is on in development only</span>
   </footer>
 </main>
+<script src="<%= h(page.link(Panel::SCRIPT_PATH)) %>"></script>
 </body>
 </html>

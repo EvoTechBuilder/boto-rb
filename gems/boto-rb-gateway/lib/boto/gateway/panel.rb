@@ -3,27 +3,37 @@
 module Boto
   module Gateway
     # Rack app for the panel under /_boto. Read-only: GET and HEAD, the page is built on each request.
+    # /_boto/monitor/* goes to the monitor's JSON api; monitor_api is called per request, so the store opens on use.
     class Panel
       PATH = "/_boto"
       HTML_PATH = PATH
       JSON_PATH = "/_boto/services.json"
       CSS_PATH = "/_boto/panel.css"
+      SCRIPT_PATH = "/_boto/monitor.js"
+      MONITOR_PATH = "/_boto/monitor"
       STYLESHEET_FILE = File.join(__dir__, "assets", "panel.css")
+      SCRIPT_FILE = File.join(__dir__, "assets", "monitor.js")
       TEMPLATE_FILE = File.join(__dir__, "panel.html.erb")
       READ_METHODS = %w[GET HEAD].freeze
       ALLOW = "GET, HEAD"
       HTML_TYPE = "text/html; charset=utf-8"
       JSON_TYPE = "application/json; charset=utf-8"
       CSS_TYPE = "text/css; charset=utf-8"
+      SCRIPT_TYPE = "text/javascript; charset=utf-8"
       TEXT_TYPE = "text/plain; charset=utf-8"
       NO_STORE = "no-store"
 
-      def initialize(gateway:, mounts:, env_name:, stylesheet: File.read(STYLESHEET_FILE, encoding: Encoding::UTF_8),
+      def initialize(gateway:, mounts:, env_name:, monitor_api:, retention: MonitorSetup::DEFAULT_RETENTION,
+                     stylesheet: File.read(STYLESHEET_FILE, encoding: Encoding::UTF_8),
+                     script: File.read(SCRIPT_FILE, encoding: Encoding::UTF_8),
                      html: HtmlView.new(HtmlView.template))
         @gateway = gateway
         @mounts = mounts
         @env_name = env_name
+        @monitor_api = monitor_api
+        @retention = retention
         @stylesheet = stylesheet.freeze
+        @script = script.freeze
         @html = html
       end
 
@@ -33,8 +43,9 @@ module Boto
         case env["PATH_INFO"]
         when HTML_PATH then html(env)
         when JSON_PATH then json(env)
-        when CSS_PATH then [200, { "content-type" => CSS_TYPE }, [@stylesheet]]
-        else text(404, "Not Found")
+        when CSS_PATH then asset(CSS_TYPE, @stylesheet)
+        when SCRIPT_PATH then asset(SCRIPT_TYPE, @script)
+        else monitor_or_not_found(env)
         end
       end
 
@@ -48,9 +59,26 @@ module Boto
         [200, { "content-type" => JSON_TYPE, "cache-control" => NO_STORE }, [JsonView.render(page(env))]]
       end
 
+      def asset(type, body)
+        [200, { "content-type" => type }, [body]]
+      end
+
       def page(env)
         Page.build(gateway_app: @gateway, mounts: @mounts, env_name: @env_name,
-                   host: env["HTTP_HOST"], base: env["SCRIPT_NAME"].to_s)
+                   host: env["HTTP_HOST"], base: env["SCRIPT_NAME"].to_s, retention: @retention)
+      end
+
+      def monitor_or_not_found(env)
+        path = env["PATH_INFO"].to_s
+        return text(404, "Not Found") unless path.start_with?("#{MONITOR_PATH}/")
+
+        @monitor_api.call.call(monitor_env(env, path))
+      end
+
+      # The monitor api takes PATH_INFO relative to its mount point and SCRIPT_NAME as the mount point.
+      def monitor_env(env, path)
+        env.merge("SCRIPT_NAME" => "#{env["SCRIPT_NAME"]}#{MONITOR_PATH}",
+                  "PATH_INFO" => path.delete_prefix(MONITOR_PATH))
       end
 
       def method_not_allowed

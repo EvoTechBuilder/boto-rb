@@ -9,6 +9,10 @@ module PanelFakes
   module Gateway
   end
 
+  # A project whose name the panel must not show in its top bar.
+  module Borda
+  end
+
   module Catalogo
     class ListProducts < Boto::Endpoint
       get "/products"
@@ -90,8 +94,8 @@ module PanelFakes
     STARTED_APPS.clear
   end
 
-  def gateway_app(services:, plugins: [Boto::Plugins::Gateway.new(env_name: "development")])
-    started(Boto::App.new(namespace: Gateway, plugins: plugins, env_name: "development", env: gateway_env,
+  def gateway_app(services:, plugins: [Boto::Plugins::Gateway.new(env_name: "development")], namespace: Gateway)
+    started(Boto::App.new(namespace: namespace, plugins: plugins, env_name: "development", env: gateway_env,
                           services: services))
   end
 

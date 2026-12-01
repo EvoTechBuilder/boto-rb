@@ -2,7 +2,10 @@
 
 require "test_helper"
 require "json"
+require "time"
 require "rack/mock"
+require "boto/telemetry/in_process"
+require_relative "monitor/batch_fixture"
 require_relative "../../support/panel_fakes"
 
 module Boto
@@ -73,11 +76,109 @@ module Boto
         assert_equal 404, mock(plugin: plugin).get("/_boto").status
       end
 
+      def test_both_tabs_are_rendered_and_the_gateway_is_named_only_gateway
+        html = mock(namespace: PanelFakes::Borda).get("/_boto").body
+
+        assert_includes html, "data-main=\"services\""
+        assert_includes html, "data-main=\"monitor\""
+        assert_includes html, "<span class=\"gateway-name\">gateway</span>"
+        refute_includes html, "borda"
+      end
+
+      def test_development_source_strip_says_the_data_is_in_memory
+        assert_includes mock.get("/_boto").body, "em memória"
+      end
+
+      def test_monitor_script_is_linked_and_served_like_the_stylesheet
+        assert_includes mock.get("/_boto").body, "src=\"/_boto/monitor.js\""
+
+        response = mock.get("/_boto/monitor.js")
+
+        assert_equal 200, response.status
+        assert_equal "text/javascript; charset=utf-8", response.headers["content-type"]
+        assert_includes response.body, "monitor-view"
+      end
+
+      def test_monitor_services_json_is_answered_through_the_panel
+        app = gateway_app
+        deliver_recent_batch
+
+        response = Rack::MockRequest.new(app).get("/_boto/monitor/services.json")
+
+        assert_equal 200, response.status
+        assert_equal "application/json", response.headers["content-type"]
+        assert_equal %w[pedidos], JSON.parse(response.body)["services"].map { |service| service["name"] }
+      end
+
+      def test_monitor_without_data_answers_empty_lists
+        request = Rack::MockRequest.new(gateway_app)
+
+        assert_equal [], JSON.parse(request.get("/_boto/monitor/services.json").body)["services"]
+        solution = JSON.parse(request.get("/_boto/monitor/solution.json").body)
+
+        assert_equal 0, solution["services"]
+        assert_equal 0, solution["requests"]
+      end
+
+      def test_monitor_root_without_a_resource_is_not_found
+        assert_equal 404, mock.get("/_boto/monitor").status
+      end
+
+      def test_monitor_requests_reach_the_api_with_relative_path_and_script_name
+        request = Rack::MockRequest.new(panel(monitor_api: -> { echo_api }))
+        response = request.get("/_boto/monitor/services/pedidos/routes.json", "SCRIPT_NAME" => "/gw")
+
+        assert_equal "/gw/_boto/monitor|/services/pedidos/routes.json", response.body
+      end
+
+      def test_monitor_api_is_built_only_when_the_monitor_is_requested
+        built = 0
+        monitor_api = lambda do
+          built += 1
+          echo_api
+        end
+        request = Rack::MockRequest.new(panel(monitor_api: monitor_api))
+
+        request.get("/_boto")
+        assert_equal 0, built
+
+        request.get("/_boto/monitor/services.json")
+        assert_equal 1, built
+      end
+
       private
 
-      def mock(plugin: Boto::Plugins::Gateway.new(env_name: "development"))
+      def mock(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway)
+        Rack::MockRequest.new(gateway_app(plugin: plugin, namespace: namespace))
+      end
+
+      def gateway_app(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway)
         services = { "catalogo" => PanelFakes.catalogo_app, "pedidos" => PanelFakes.pedidos_app }
-        Rack::MockRequest.new(PanelFakes.gateway_app(services: services, plugins: [plugin]))
+        PanelFakes.gateway_app(services: services, plugins: [plugin], namespace: namespace)
+      end
+
+      def panel(monitor_api:)
+        gateway = PanelFakes.gateway_app(services: {}, plugins: [])
+        Boto::Gateway::Panel.new(gateway: gateway, mounts: Mounts.new(services: {}),
+                                 env_name: "development", monitor_api: monitor_api)
+      end
+
+      # Answers with the SCRIPT_NAME and PATH_INFO it received, so a test can check how the panel rewrote them.
+      def echo_api
+        ->(env) { [200, {}, ["#{env["SCRIPT_NAME"]}|#{env["PATH_INFO"]}"]] }
+      end
+
+      def deliver_recent_batch(now = Time.now)
+        Boto::Telemetry::InProcess.deliver(recent_batch(now), received_at: now)
+      end
+
+      # Data inside the last hour, so the queries of the panel see it.
+      def recent_batch(now)
+        stamp = ->(seconds_ago) { (now - seconds_ago).utc.iso8601 }
+        batch = Monitor::BatchFixture
+        batch.batch("from" => stamp.(30), "to" => stamp.(20), "started_at" => stamp.(60),
+                    "errors" => [batch.error("first_at" => stamp.(50), "last_at" => stamp.(5))],
+                    "traces" => [batch.trace("started_at" => stamp.(10))])
       end
     end
   end
