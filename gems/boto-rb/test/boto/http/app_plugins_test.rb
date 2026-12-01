@@ -53,6 +53,24 @@ module AppPluginsFakes
     end
   end
 
+  class GlobalTag < Boto::Plugin
+    scope :global
+
+    def call(env, app)
+      Trail.record(env, "global_tag")
+      app.call(env)
+    end
+  end
+
+  class GlobalMark < Boto::Plugin
+    scope :global
+
+    def call(env, app)
+      Trail.record(env, "global_mark")
+      app.call(env)
+    end
+  end
+
   class Block < Boto::Plugin
     def call(_env, _app)
       Boto::Error::Forbidden.new("blocked").to_response
@@ -163,9 +181,24 @@ module Boto
       assert_equal 403, get(application, "/guarded").status
     end
 
-    def test_endpoint_plugins_run_in_order_index_order
+    def test_endpoint_plugins_run_in_declaration_order
       application = app(plugins: [AppPluginsFakes::Tag, AppPluginsFakes::Csrf])
-      assert_equal %w[csrf tag], json(get(application, "/users/7").body)["trail"]
+      assert_equal %w[tag csrf], json(get(application, "/users/7").body)["trail"]
+    end
+
+    def test_global_plugins_run_in_declaration_order
+      application = app(plugins: [AppPluginsFakes::GlobalTag, AppPluginsFakes::GlobalMark])
+      assert_equal %w[global_tag global_mark], json(get(application, "/users/7").body)["trail"]
+    end
+
+    def test_global_plugins_declared_in_reverse_run_in_reverse
+      application = app(plugins: [AppPluginsFakes::GlobalMark, AppPluginsFakes::GlobalTag])
+      assert_equal %w[global_mark global_tag], json(get(application, "/users/7").body)["trail"]
+    end
+
+    def test_endpoint_plugin_declared_before_global_still_runs_after_it
+      application = app(plugins: [AppPluginsFakes::Tag, AppPluginsFakes::GlobalTag])
+      assert_equal %w[global_tag tag], json(get(application, "/users/7").body)["trail"]
     end
 
     def test_path_params_reach_endpoint_when_endpoint_plugins_run

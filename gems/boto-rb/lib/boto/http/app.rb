@@ -66,7 +66,7 @@ module Boto
       @services = services.dup.freeze
       @title = namespace.name.freeze
       @on_error = method(:error_response)
-      @global_plugins, @endpoint_plugins = ordered(plugins).partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
+      @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @auth_by_endpoint = {}
       @plugins_by_endpoint = {}
       @versions_by_endpoint = {}
@@ -117,7 +117,7 @@ module Boto
 
     # Every plugin the app runs at boot and shutdown: the declared ones plus the :auth instances of endpoints.
     def plugins
-      declared = ordered(@global_plugins + @endpoint_plugins)
+      declared = @global_plugins + @endpoint_plugins
       declared + extra_auth_plugins(declared)
     end
 
@@ -289,17 +289,18 @@ module Boto
       plugins = @endpoint_plugins.reject { |plugin| endpoint.skipped_plugins.include?(plugin.class.plugin_name) }
       return plugins unless endpoint.authentication
 
-      kept = plugins.reject { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
-      ordered(kept << endpoint_auth(endpoint))
+      with_endpoint_auth(plugins, endpoint_auth(endpoint))
+    end
+
+    # The endpoint's :auth takes the project's :auth slot; with no project :auth (or it is skipped), the first slot.
+    def with_endpoint_auth(plugins, auth)
+      index = plugins.index { |plugin| plugin.class.plugin_name == AUTH_PLUGIN } || 0
+      plugins.reject { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }.insert(index, auth)
     end
 
     def endpoint_auth(endpoint)
       strategy, options = endpoint.authentication
       Configuration.new(env_name: @env_name).use(AUTH_PLUGIN, strategy: strategy, **options).plugin(AUTH_PLUGIN)
-    end
-
-    def ordered(plugins)
-      plugins.sort_by.with_index { |plugin, index| [plugin.class.order_index, index] }
     end
 
     def entry_for(endpoint, plugins, deprecation)

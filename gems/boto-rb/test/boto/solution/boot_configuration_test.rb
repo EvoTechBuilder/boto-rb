@@ -9,6 +9,9 @@ require "rack/mock"
 class Boto::BootConfigurationTest < Minitest::Test
   FIXTURE = File.expand_path("../../fixtures/environment", __dir__)
   RECORDER = "Boto::BootConfigurationTest::Recorder"
+  RECORDER_OTHER = "Boto::BootConfigurationTest::Other"
+
+  class Other < Boto::Plugin; end
 
   # Records the lifecycle calls it receives, so a test can tell whether the configuration started it.
   class Recorder < Boto::Plugin
@@ -43,6 +46,21 @@ class Boto::BootConfigurationTest < Minitest::Test
     plugin = recorder(build_boot.configuration("orders", env_name: "development"))
 
     assert_equal ["dev", 5], [plugin.label, plugin.limit]
+  end
+
+  def test_environment_redeclaration_merges_options_and_keeps_the_position
+    write("apps/orders/config/app.rb", <<~RUBY)
+      Boto.configure do |app|
+        app.use #{RECORDER}, label: "base"
+        app.use #{RECORDER_OTHER}
+      end
+    RUBY
+    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use #{RECORDER}, limit: 9 }")
+
+    config = build_boot.configuration("orders", env_name: "development")
+
+    assert_equal [Recorder, Other], config.plugins.map(&:class)
+    assert_equal ["base", 9], [recorder(config).label, recorder(config).limit]
   end
 
   def test_configuration_applies_the_project_env_file

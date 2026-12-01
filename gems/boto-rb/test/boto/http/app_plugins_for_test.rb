@@ -16,6 +16,9 @@ module AppPluginsForFakes
   class Guard < Boto::Plugin
   end
 
+  class RateLimit < Boto::Plugin
+  end
+
   module Stand
     # A name ending in Auth keeps plugin_name :auth, so `authenticate` builds this instance.
     class Auth < Boto::Plugin
@@ -70,6 +73,23 @@ class Boto::AppPluginsForTest < Minitest::Test
 
     assert_equal [@global, auth, @guard].map(&:object_id).sort, plugins.map(&:object_id).sort
     assert_equal 1, plugins.count { |plugin| plugin.equal?(auth) }
+  end
+
+  def test_endpoint_auth_takes_the_slot_of_the_project_auth
+    project_auth = AppPluginsForFakes::Stand::Auth.new(env_name: "production", strategy: :basic)
+    limit = AppPluginsForFakes::RateLimit.new(env_name: "production")
+    app = build_app([@global, @guard, project_auth, limit])
+
+    auth = app.auth_for(AppPluginsForFakes::Shop::Secured)
+    assert_equal [@global, @guard, auth, limit], app.plugins_for(AppPluginsForFakes::Shop::Secured)
+  end
+
+  def test_endpoint_auth_goes_first_when_the_project_has_no_auth
+    limit = AppPluginsForFakes::RateLimit.new(env_name: "production")
+    app = build_app([@global, @guard, limit])
+
+    auth = app.auth_for(AppPluginsForFakes::Shop::Secured)
+    assert_equal [@global, auth, @guard, limit], app.plugins_for(AppPluginsForFakes::Shop::Secured)
   end
 
   private

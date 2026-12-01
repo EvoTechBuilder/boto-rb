@@ -142,13 +142,13 @@ module Boto
       assert_raises(ArgumentError) { @config.plugins }
     end
 
-    def test_plugins_are_sorted_by_order_then_declaration
+    def test_plugins_keep_declaration_order
       @config.use ConfigurationTestPlugins::CustomThing
       @config.use ConfigurationTestPlugins::RateLimit
       @config.use ConfigurationTestPlugins::Other
       @config.use ConfigurationTestPlugins::Hosts
 
-      assert_equal %i[hosts rate_limit custom_thing other], names(@config.plugins)
+      assert_equal %i[custom_thing rate_limit other hosts], names(@config.plugins)
     end
 
     def test_plugins_list_is_frozen
@@ -318,7 +318,7 @@ module Boto
       assert_equal "development", @config.plugin(:resolving).value
     end
 
-    def test_fixed_order_is_kept_after_merge
+    def test_redeclared_plugin_keeps_its_position_after_merge
       @config.use ConfigurationTestPlugins::CustomThing
       @config.use ConfigurationTestPlugins::RateLimit
       @config.use ConfigurationTestPlugins::Other
@@ -327,7 +327,7 @@ module Boto
         @config.use ConfigurationTestPlugins::RateLimit
       end
 
-      assert_equal %i[hosts rate_limit custom_thing other], names(@config.plugins)
+      assert_equal %i[custom_thing rate_limit other hosts], names(@config.plugins)
     end
 
     def test_use_after_build_is_rejected

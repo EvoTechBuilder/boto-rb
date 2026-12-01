@@ -49,15 +49,6 @@ module Boto
       assert_equal :http_cache, PluginTestPlugins::HTTPCache.plugin_name
     end
 
-    def test_order_index_follows_known_order
-      assert_equal Boto::Plugin::ORDER.index(:hosts), PluginTestPlugins::Hosts.order_index
-      assert_equal Boto::Plugin::ORDER.index(:rate_limit), PluginTestPlugins::RateLimit.order_index
-    end
-
-    def test_order_index_puts_third_party_plugins_last
-      assert_equal Boto::Plugin::ORDER.size, PluginTestPlugins::CustomThing.order_index
-    end
-
     def test_env_name_is_kept
       assert_equal "production", PluginTestPlugins::Hosts.new(env_name: "production").env_name
     end

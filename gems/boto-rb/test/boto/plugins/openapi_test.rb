@@ -275,13 +275,6 @@ module Boto
         assert_same first[2].first, second[2].first
       end
 
-      def test_order_puts_openapi_and_swagger_ui_between_csrf_and_auth
-        order = Boto::Plugin::ORDER
-        assert order.index(:csrf) < order.index(:openapi)
-        assert order.index(:openapi) < order.index(:swagger_ui)
-        assert order.index(:swagger_ui) < order.index(:auth)
-      end
-
       def versioned_app(**options)
         app(namespace: OpenAPIPluginFakes::Versioned, **options)
       end

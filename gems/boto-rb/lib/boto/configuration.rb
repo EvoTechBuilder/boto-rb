@@ -222,8 +222,7 @@ module Boto
     end
 
     def build_plugins
-      instances = @declarations.values.map { |declaration| build(declaration) }
-      instances.sort_by.with_index { |plugin, index| [plugin.class.order_index, index] }.freeze
+      @declarations.values.map { |declaration| build(declaration) }.freeze
     end
 
     def build(declaration)
