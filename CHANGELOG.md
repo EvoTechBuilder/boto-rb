@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-01
+
 ### Added
 
 - `:telemetry` option `http:` (default `true`): outgoing calls made with `Net::HTTP`, and with `Async::HTTP` when its gem is loaded before the agent starts, become `http` spans named `GET host:port/path status`. The query and the userinfo stay out of the name, and numeric or UUID segments become `:id`.
