@@ -183,9 +183,9 @@ Complementa a Fase 2 (telemetria) e entra antes da Fase 3. Em duas entregas:
 1. **Esta proposta:** o agente (métricas por rota e operation, erros,
    runtime, traces com operations e SQL), o monitor do gateway em development
    e produção, e o painel do design.
-2. **Depois (proposta própria):** chamadas HTTP entre serviços (o
-   `traceparent` na saída e o trace ligando serviços), a detecção de N+1 e
-   alertas.
+2. **Depois (proposta própria):** spans de plugin, chamadas HTTP entre
+   serviços (o `traceparent` na saída e o trace ligando serviços) e a
+   detecção de N+1. Os alertas ficam para a v2, depois da 1.0.
 
 ## Performance
 
@@ -293,7 +293,7 @@ Complementa a Fase 2 (telemetria) e entra antes da Fase 3. Em duas entregas:
 
 ## Desvios na implementação
 
-- **Spans de plugin** ficam para a segunda entrega: precisam de um gancho no
+- **Spans de plugin** ficam para a próxima proposta: precisam de um gancho no
   core em volta de cada plugin.
 - **Agente das operations** é achado por um registro do nome do projeto para
   o agente, porque `Boto::Operation` não recebe o `env` do request.

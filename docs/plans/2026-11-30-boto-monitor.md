@@ -14,8 +14,9 @@ Monitor do `/_boto`, em development e em produção.
 
 ## Fora de escopo
 
-Chamadas HTTP entre serviços (o `traceparent` na saída), detecção de N+1,
-alertas, exportação para ferramentas externas (segunda entrega).
+Spans de plugin, chamadas HTTP entre serviços (o `traceparent` na saída) e
+detecção de N+1 (próxima proposta); alertas (v2, depois da 1.0); exportação
+para ferramentas externas (sem data, só se for pedida).
 
 ## Formato do lote (contrato entre as tasks)
 

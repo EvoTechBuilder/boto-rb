@@ -231,7 +231,6 @@ project:
 
 ## Out of scope
 
-- HTTP calls between services (`traceparent` on outgoing calls): second
-  delivery.
-- Plugin spans: they need a hook in the core.
-- N+1 detection and alerts.
+- Plugin spans, HTTP calls between services (`traceparent` on outgoing calls)
+  and N+1 detection: next release.
+- Alerts: v2 (after 1.0).

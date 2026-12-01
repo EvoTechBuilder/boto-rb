@@ -410,7 +410,7 @@ planos em `docs/plans/`.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
-  `worker` (filas, retry e dead letter).
+  `worker` (filas, retry e dead letter); e alertas no monitor.
 
 ## Versões do Ruby
 
