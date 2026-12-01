@@ -144,6 +144,18 @@ class Boto::BootConfigurationTest < Minitest::Test
     assert_equal [404, "1"], [response.status, response.headers["x-stamp"]]
   end
 
+  # The usual pre-0.29 project: config/app.rb names the middleware before the eager load reaches it.
+  def test_app_explains_a_middleware_still_named_after_the_old_namespace
+    write("apps/orders/middlewares/stamp.rb", "class Orders::Stamp < Boto::Middleware\nend\n")
+    write("apps/orders/config/app.rb", "Boto.configure { |app| app.middleware [Orders::Stamp] }")
+
+    error = assert_raises(Boto::App::BootError) { build_boot.app("orders", env_name: "test") }
+
+    assert_includes error.message, "middlewares/stamp.rb must define Orders::Middlewares::Stamp"
+  ensure
+    Orders.send(:remove_const, :Stamp) if defined?(Orders) && Orders.const_defined?(:Stamp, false)
+  end
+
   def test_configuration_refuses_an_invalid_environment_name
     error = assert_raises(Boto::Boot::InvalidEnvironmentError) do
       build_boot.configuration("orders", env_name: "Prod")

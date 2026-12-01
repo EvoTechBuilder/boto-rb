@@ -133,6 +133,9 @@ module Boto
       yield if block_given?
       loaders.each(&:eager_load)
       names.each { prepare_models(_1) }
+    rescue Zeitwerk::NameError => error
+      discard(created)
+      raise loaders.filter_map { _1.misnamed_middleware(error) }.first || error
     rescue StandardError
       discard(created)
       raise

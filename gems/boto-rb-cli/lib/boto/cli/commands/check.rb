@@ -17,6 +17,7 @@ module Boto
           warn_legacy_plugin_config(plan, names)
           warn_monitor_url(plan, names)
           warn_loaded_folders(plan, names)
+          warn_middleware_names(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -73,9 +74,22 @@ module Boto
               .each { err.puts _1 }
         end
 
+        def warn_middleware_names(plan, names)
+          plan.projects.select { names.nil? || names.include?(_1.name) }
+              .flat_map { middleware_name_warnings(_1) }
+              .each { err.puts _1 }
+        end
+
         def loaded_folder_warnings(project)
-          layout = Boto::ProjectLayout.new(project, dir: File.join(cwd, project.path))
-          LoadedFoldersNotice.new(project: project, layout: layout).warnings
+          LoadedFoldersNotice.new(project: project, layout: project_layout(project)).warnings
+        end
+
+        def middleware_name_warnings(project)
+          MiddlewareNameNotice.new(project: project, layout: project_layout(project)).warnings
+        end
+
+        def project_layout(project)
+          Boto::ProjectLayout.new(project, dir: File.join(cwd, project.path))
         end
 
         def monitor_url_warnings(plan, project)

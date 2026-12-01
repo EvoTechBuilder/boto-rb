@@ -256,6 +256,29 @@ class Boto::ProjectLoaderTest < Minitest::Test
     end
   end
 
+  def test_middleware_named_after_the_old_namespace_fails_boot_with_the_fix
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/middlewares/request_id.rb", "class Pedidos::RequestId; end\n")
+      @loader = load_project(root)
+
+      error = assert_raises(Boto::App::BootError) { @loader.eager_load }
+
+      assert_includes error.message, 'project "pedidos": middlewares/request_id.rb must define Pedidos::Middlewares::RequestId'
+      assert_includes error.message, "Fix: rename the class to Pedidos::Middlewares::RequestId; references to Pedidos::RequestId keep working"
+      # The file defined the old name before Zeitwerk complained, and unload does not track that constant.
+      Pedidos.send(:remove_const, :RequestId)
+    end
+  end
+
+  def test_name_error_outside_the_middlewares_folder_stays_a_zeitwerk_error
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/models/order.rb", "class Pedidos::Thing; end\n")
+      @loader = load_project(root)
+
+      assert_raises(Zeitwerk::NameError) { @loader.eager_load }
+    end
+  end
+
   private
 
   def write_file(root, relative, body)

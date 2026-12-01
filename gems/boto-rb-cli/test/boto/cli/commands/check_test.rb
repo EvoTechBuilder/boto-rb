@@ -396,6 +396,20 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  def test_old_middleware_name_warns_without_changing_the_status
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/middlewares/request_id.rb", "class Orders::RequestId; end\n")
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_equal "orders: middlewares/request_id.rb:1 defines Orders::RequestId; " \
+                   "rename it to Orders::Middlewares::RequestId (0.29)\n", err
+    end
+  end
+
   def test_environment_file_warns_for_any_environment_on_disk
     Dir.mktmpdir do |cwd|
       write_solution(cwd)

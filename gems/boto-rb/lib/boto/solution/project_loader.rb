@@ -10,6 +10,12 @@ module Boto
     ESCAPE_FIX = "Fix: replace the link with the real folder inside the project"
     # The middlewares folder loads under this module of the project, so its files are `Project::Middlewares::X`.
     MIDDLEWARES_NAMESPACE = :Middlewares
+    # Zeitwerk's message for a file that does not define the constant its name implies.
+    MISNAMED_FILE = /expected file (?<path>.+) to define constant (?<constant>[\w:]+), but didn't/
+    MISNAMED_MIDDLEWARE_MESSAGE = %(project "%<project>s": %<file>s must define %<constant>s ) +
+                                  "(0.29 loads the middlewares folder under %<namespace>s)"
+    MISNAMED_MIDDLEWARE_FIX = "Fix: rename the class to %<constant>s; references to %<legacy>s keep working, " \
+                              "with a warning, until 1.0"
 
     attr_reader :namespace
 
@@ -42,6 +48,8 @@ module Boto
       setup
       @loader.eager_load
       self
+    rescue Zeitwerk::NameError => error
+      raise misnamed_middleware(error) || error
     end
 
     # A setup refused before Zeitwerk's own setup (a linked root) has nothing loaded, and Zeitwerk would raise.
@@ -49,6 +57,15 @@ module Boto
       @loader.unload if @set_up
     ensure
       @loader.unregister
+    end
+
+    # Public for the boot, which also loads constants before the eager load (config/app.rb).
+    # Only a middleware file named after the old namespace gets the fix; any other name error stays as Zeitwerk raised it.
+    def misnamed_middleware(error)
+      match = MISNAMED_FILE.match(error.message)
+      return unless match && middleware_file?(match[:path])
+
+      App::BootError.new(misnamed_middleware_message(folder_of(match[:path]), match[:constant]))
     end
 
     private
@@ -88,6 +105,18 @@ module Boto
 
     def folder_of(dir)
       dir.delete_prefix("#{@project_dir}#{File::SEPARATOR}")
+    end
+
+    def middleware_file?(path)
+      path.start_with?("#{@layout.middlewares_root}#{File::SEPARATOR}")
+    end
+
+    def misnamed_middleware_message(file, constant)
+      middlewares = "#{@namespace.name}::#{MIDDLEWARES_NAMESPACE}"
+      legacy = "#{@namespace.name}::#{constant.delete_prefix("#{middlewares}::")}"
+      message = format(MISNAMED_MIDDLEWARE_MESSAGE, project: @project.name, file: file, constant: constant,
+                                                    namespace: middlewares)
+      "#{message}\n#{format(MISNAMED_MIDDLEWARE_FIX, constant: constant, legacy: legacy)}"
     end
   end
 end
