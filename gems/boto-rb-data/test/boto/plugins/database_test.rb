@@ -113,6 +113,14 @@ class DatabasePluginTest < Minitest::Test
     refute Boto::Database::Connections.registered?(DatabaseTestShop)
   end
 
+  def test_start_extends_the_connection_with_the_query_hook
+    start_plugin
+
+    database = Boto::Database::Connections.for(DatabaseTestShop)
+
+    assert_kind_of Boto::Database::QueryHook::DatabaseExtension, database
+  end
+
   def test_stop_twice_does_not_fail
     plugin = start_plugin
 

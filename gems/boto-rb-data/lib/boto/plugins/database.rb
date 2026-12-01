@@ -29,6 +29,7 @@ module Boto
       def start
         Sequel.extension FIBER_EXTENSION
         database = open_connection
+        database.extend(Boto::Database::QueryHook::DatabaseExtension)
         check_repositories(database)
         @database = database
         Boto::Database::Connections.register(@namespace, @database)
