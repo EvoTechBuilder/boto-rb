@@ -485,11 +485,16 @@ h1, h2 { margin: 0; }
 
 .badge--n1 { background: #ede9fe; color: #5b21b6; }
 
+.badge--parent { background: #e4e4e7; color: #3f3f46; }
+
 /* Monitor: sparklines and meters */
 
 .spark { width: 90px; height: 22px; vertical-align: middle; }
 
 .sql { font-family: var(--mono); font-size: 13px; }
+
+/* Long SQL wraps inside its cell, so the table keeps the card width and the "ver trace" column stays visible */
+.monitor table .sql { white-space: normal; overflow-wrap: anywhere; }
 
 .meter {
   display: inline-block;
@@ -686,3 +691,5 @@ h1, h2 { margin: 0; }
 .span__bar--http { background: #0e7490; }
 
 .span__ms { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+.n1-note { margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #f5f3ff; border: 1px solid #ddd6fe; color: #4c1d95; font-size: 13px; }

@@ -36,6 +36,13 @@ module Boto
         assert_includes response.body, ".topbar"
       end
 
+      def test_stylesheet_wraps_long_sql_and_styles_the_parent_reason
+        body = mock.get("/_boto/panel.css").body
+
+        assert_includes body, ".monitor table .sql { white-space: normal; overflow-wrap: anywhere; }"
+        assert_includes body, ".badge--parent"
+      end
+
       def test_unknown_path_under_panel_is_not_found
         assert_equal 404, mock.get("/_boto/x").status
       end

@@ -68,8 +68,10 @@ module Boto
           { "errors" => kept.sort_by { |error| -Time.iso8601(error["last_at"]).to_i } }
         end
 
-        def n_plus_ones(service:)
-          { "n_plus_ones" => @store.n_plus_ones(service).sort_by { |entry| -Time.iso8601(entry["last_at"]).to_i } }
+        def n_plus_ones(service:, period:)
+          period = Period.parse(period)
+          groups = recent_n_plus_ones(service, period)
+          { "n_plus_ones" => groups.sort_by { |entry| -Time.iso8601(entry["last_at"]).to_i } }
         end
 
         def traces(service:, limit: DEFAULT_TRACE_LIMIT)
@@ -123,9 +125,12 @@ module Boto
 
         # Route keys with an N+1 group seen in the period, so the route list can flag them.
         def n_plus_one_keys(service, period)
+          recent_n_plus_ones(service, period).map { |entry| route_key(entry) }
+        end
+
+        def recent_n_plus_ones(service, period)
           since = @clock.now - period.seconds
-          recent = @store.n_plus_ones(service).select { |entry| Time.iso8601(entry["last_at"]) >= since }
-          recent.map { |entry| route_key(entry) }
+          @store.n_plus_ones(service).select { |entry| Time.iso8601(entry["last_at"]) >= since }
         end
 
         def service_names

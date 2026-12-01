@@ -150,8 +150,15 @@ module Boto
         def test_n_plus_ones_list_the_groups_of_the_service
           ingest("n_plus_ones" => [BatchFixture.n_plus_one])
 
-          groups = queries.n_plus_ones(service: "pedidos")["n_plus_ones"]
+          groups = queries.n_plus_ones(service: "pedidos", period: "1h")["n_plus_ones"]
           assert_equal [1, "GET", "/orders/:id"], [groups.size, groups.first["verb"], groups.first["route"]]
+        end
+
+        def test_n_plus_ones_keep_the_groups_seen_in_the_period
+          ingest("n_plus_ones" => [BatchFixture.n_plus_one("last_at" => "2026-12-01T13:30:00Z")])
+
+          assert_empty queries.n_plus_ones(service: "pedidos", period: "15m")["n_plus_ones"]
+          assert_equal 1, queries.n_plus_ones(service: "pedidos", period: "1h")["n_plus_ones"].size
         end
 
         def test_routes_flag_the_route_with_an_n_plus_one_in_the_period

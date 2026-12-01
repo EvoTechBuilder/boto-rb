@@ -56,6 +56,22 @@ module Boto
           assert_equal({ "n_plus_ones" => [] }, JSON.parse(response.body))
         end
 
+        def test_n_plus_ones_take_the_period
+          clock = StoreExamples::FakeClock.new(StoreExamples::NOW)
+          store = MemoryStore.new(clock: clock)
+          group = BatchFixture.n_plus_one("last_at" => "2026-12-01T13:30:00Z")
+          batch = BatchSchema.validate(BatchFixture.batch("n_plus_ones" => [group]))
+          store.ingest(batch, received_at: StoreExamples::NOW)
+          request = Rack::MockRequest.new(Api.new(queries: Queries.new(store: store, clock: clock)))
+
+          assert_empty groups_in(request, "15m")
+          assert_equal 1, groups_in(request, "1h").size
+        end
+
+        def groups_in(request, period)
+          JSON.parse(request.get("/services/pedidos/n_plus_ones.json?period=#{period}").body)["n_plus_ones"]
+        end
+
         def test_unknown_resources_and_bad_service_names_are_404
           assert_equal 404, @request.get("/nope.json").status
           assert_equal 404, @request.get("/services/Pedidos/routes.json").status

@@ -18,8 +18,10 @@
   var SPAN_CLASSES = { plugin: "span__bar--plugin", operation: "span__bar--op", sql: "span__bar--sql", http: "span__bar--http" };
   var REASONS = {
     error: ["erro", "badge--error"], slow: ["lento", "badge--slow"], sample: ["amostra", "badge--sample"],
-    all: ["todos", "badge--sample"], n_plus_one: ["N+1", "badge--n1"]
+    all: ["todos", "badge--sample"], n_plus_one: ["N+1", "badge--n1"],
+    parent: ["pai", "badge--parent"]
   };
+  var MIN_REPEATS = 2;
   var MESSAGES = {
     empty: "Ainda não chegou nenhum lote de serviço. Os lotes chegam dos projetos a cada poucos segundos.",
     loading: "Carregando…",
@@ -431,8 +433,9 @@
 
   function detailOf(traceId) {
     if (!traceId) return Promise.resolve(null);
-    return load(servicePath() + "/traces/" + encodeURIComponent(traceId) + ".json").then(traceDetail, function () {
-      return note(MESSAGES.traceMissing);
+    var trace = load(servicePath() + "/traces/" + encodeURIComponent(traceId) + ".json").catch(function () { return null; });
+    return Promise.all([trace, load(servicePath() + "/n_plus_ones.json")]).then(function (pair) {
+      return pair[0] ? traceDetail(pair[0], pair[1].n_plus_ones) : note(MESSAGES.traceMissing);
     });
   }
 
@@ -448,20 +451,41 @@
     }), null);
   }
 
-  function traceDetail(trace) {
+  function traceDetail(trace, groups) {
     var head = el("div", { className: "trace__head" }, [
       el("span", null, [verbBadge(trace.verb), " ", el("span", { className: "route-path" }, trace.route || trace.path),
         " · ", statusBadge(trace.status), " · ", el("strong", null, ms(trace.duration))]),
       el("span", { className: "muted" }, "trace " + shortId(trace.trace_id))
     ]);
-    return [el("div", { className: "trace" }, [head, traceLines(trace, 0)]), note(MESSAGES.sql)];
+    var repeats = repeatedQueries(trace, groups).map(repeatedQueryNote);
+    return [el("div", { className: "trace" }, [head, traceLines(trace, 0)])].concat(repeats, [note(MESSAGES.sql)]);
+  }
+
+  // The N+1 groups of this route that ran at least MIN_REPEATS times as sql spans of this trace.
+  function repeatedQueries(trace, groups) {
+    return groups.filter(function (group) {
+      return group.verb === trace.verb && group.route === trace.route;
+    }).map(function (group) {
+      return { sql: group.sql, times: countSql(trace, group.sql) };
+    }).filter(function (entry) { return entry.times >= MIN_REPEATS; });
+  }
+
+  function countSql(trace, sql) {
+    return trace.spans.filter(function (span) { return span.kind === "sql" && span.name === sql; }).length;
+  }
+
+  function repeatedQueryNote(entry) {
+    return el("div", { className: "n1-note" }, [
+      el("strong", null, "Possível N+1: "), el("span", { className: "sql" }, entry.sql),
+      " rodou " + entry.times + " vezes neste request."
+    ]);
   }
 
   // The waterfall of a trace. Under each http span, the trace of the service it called, one level deeper.
   // The children come from the server, already nested, so each level only looks at its own http spans.
   function traceLines(trace, depth) {
     var lines = [spanLine(requestName(trace, depth), "span__bar--request", 0, trace.duration, trace.duration, depth * INDENT)];
-    trace.spans.forEach(function (span) {
+    trace.spans.slice().sort(function (a, b) { return a.start - b.start; }).forEach(function (span) {
       lines.push(spanLine(span.name, SPAN_CLASSES[span.kind], span.start, span.duration, trace.duration, (depth + 1) * INDENT));
       trace.children.filter(function (child) { return child.parent_id === span.id; }).forEach(function (child) {
         lines.push(traceLines(child, depth + 1));
