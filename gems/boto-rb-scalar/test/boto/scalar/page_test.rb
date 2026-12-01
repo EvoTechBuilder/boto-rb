@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "json"
 
 class ScalarPageTest < Minitest::Test
   ASSETS_PATH = "/scalar/assets/1.85.0"
