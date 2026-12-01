@@ -20,10 +20,12 @@ module BenchScenarios
   CONCURRENTLY_FILE = "gems/boto-rb/lib/boto/concurrency.rb"
   IO_SCENARIOS = %w[io io_concurrently].freeze
   TELEMETRY_SCENARIO = "hello_telemetry"
+  TELEMETRY_PLUGINS_SCENARIO = "hello_telemetry_plugins"
   TELEMETRY_GEM_DIR = "gems/boto-rb-telemetry"
   FRAMEWORKS_BY_SCENARIO = {
     "hello" => FRAMEWORKS,
     TELEMETRY_SCENARIO => BOTO_ONLY,
+    TELEMETRY_PLUGINS_SCENARIO => BOTO_ONLY,
     "db" => FRAMEWORKS,
     "db_schema" => BOTO_ONLY,
     "db_auth" => BOTO_ONLY,
@@ -72,7 +74,7 @@ module BenchScenarios
     when REDIS_SCENARIO then redis_available?
     when DATA_SCENARIO then data_available?
     when CONCURRENTLY_SCENARIO then concurrently_available?
-    when TELEMETRY_SCENARIO then telemetry_available?
+    when TELEMETRY_SCENARIO, TELEMETRY_PLUGINS_SCENARIO then telemetry_available?
     else true
     end
   end
