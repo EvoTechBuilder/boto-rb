@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- The `:auth` that `authenticate` builds for an endpoint now gets the project's env, like the one in `config/plugins.rb`.
+
 ## [0.28.0] - 2026-12-01
 
 ### Added

@@ -302,7 +302,7 @@ module Boto
 
     def endpoint_auth(endpoint)
       strategy, options = endpoint.authentication
-      Configuration.new(env_name: @env_name).use(AUTH_PLUGIN, strategy: strategy, **options).plugin(AUTH_PLUGIN)
+      Configuration.new(env_name: @env_name, env: @env).use(AUTH_PLUGIN, strategy: strategy, **options).plugin(AUTH_PLUGIN)
     end
 
     def entry_for(endpoint, plugins, deprecation)

@@ -92,10 +92,18 @@ class Boto::AppPluginsForTest < Minitest::Test
     assert_equal [@global, auth, @guard, limit], app.plugins_for(AppPluginsForFakes::Shop::Secured)
   end
 
+  # A secret read from the project's variables (JWT_SECRET in .env) needs the endpoint's :auth to see them.
+  def test_endpoint_auth_gets_the_project_env
+    env = Boto::Env.new({ "JWT_SECRET" => "s3cret" })
+    app = build_app([@global, @guard], env: env)
+
+    assert_same env, app.auth_for(AppPluginsForFakes::Shop::Secured).env
+  end
+
   private
 
-  def build_app(plugins)
+  def build_app(plugins, env: nil)
     Boto::App.new(namespace: AppPluginsForFakes::Shop, plugins: plugins, env_name: "production",
-                  error_output: StringIO.new)
+                  error_output: StringIO.new, env: env)
   end
 end
