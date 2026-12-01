@@ -106,7 +106,7 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     use_database
     error = assert_raises(Boto::CLI::Error) { db(%w[migrate pedidos]).call }
 
-    assert_equal %(project "pedidos" has no :database (add app.use :database, url: ... to its config/app.rb)),
+    assert_equal %(project "pedidos" has no :database (create config/database.yml, or add plugin.use :database to its config/plugins.rb)),
                  error.message
   end
 

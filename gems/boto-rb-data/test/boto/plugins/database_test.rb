@@ -70,7 +70,7 @@ class DatabasePluginTest < Minitest::Test
 
     assert_includes plugin.inspect, MEMORY_URL
     refute_includes plugin.inspect, "other.db"
-    assert_equal "database: url: in config/app.rb is deprecated; move it to config/database.yml\n", warnings.string
+    assert_equal "database: url: in config/plugins.rb is deprecated; move it to config/database.yml\n", warnings.string
   end
 
   def test_pool_option_overrides_the_file_pool

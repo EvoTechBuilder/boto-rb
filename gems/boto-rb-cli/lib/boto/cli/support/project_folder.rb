@@ -8,8 +8,9 @@ module Boto
       MODELS_FOLDER = "models"
       # Zeitwerk loads the same relative path in any of these folders as one constant.
       CODE_FOLDERS = Boto::Project::CODE_DIRS
-      CONFIG_FILE = File.join("config", "app.rb")
-      AUTH_PLUGIN = /^\s*app\.use\s+:auth\b/
+      # config/plugins.rb, or config/app.rb in projects made before it.
+      CONFIG_FILES = [File.join("config", "plugins.rb"), File.join("config", "app.rb")].freeze
+      AUTH_PLUGIN = /^\s*(?:plugin|app)\.use\s+:auth\b/
 
       def initialize(dir)
         @dir = dir
@@ -20,8 +21,7 @@ module Boto
       def model?(name) = File.file?(File.join(@dir, MODELS_FOLDER, "#{name}.rb"))
 
       def auth_enabled?
-        path = File.join(@dir, CONFIG_FILE)
-        File.file?(path) && AUTH_PLUGIN.match?(File.read(path))
+        CONFIG_FILES.map { File.join(@dir, _1) }.any? { File.file?(_1) && AUTH_PLUGIN.match?(File.read(_1)) }
       end
 
       # The path, under the project, of a file in another code folder that would define the same constant.

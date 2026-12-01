@@ -95,7 +95,7 @@ module Boto
       project = @solution.project(name)
       mounts = mount_options(project, env_name)
       config = nil
-      # The configuration is read before the eager load: app.use :database requires boto-rb-data, whose
+      # The configuration is read before the eager load: plugin.use :database requires boto-rb-data, whose
       # Boto::Repository the project's repositories inherit from. Constants named in config files still autoload.
       namespace = load(name) { config = configuration(name, env_name: env_name) }
       context = ProjectContext.new(name: name, env_name: env_name, env: config.env)

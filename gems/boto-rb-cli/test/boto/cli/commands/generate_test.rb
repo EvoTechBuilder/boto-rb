@@ -672,7 +672,7 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
   end
 
   def test_endpoint_test_has_no_token_without_the_auth_plugin
-    File.write(File.join(@dir, "apps/catalogo/config/app.rb"), "Boto.configure do |app|\nend\n")
+    File.write(File.join(@dir, "apps/catalogo/config/plugins.rb"), "Boto::Plugin.configure do |plugin|\nend\n")
 
     generate(%w[endpoint catalogo ping get /ping])
 

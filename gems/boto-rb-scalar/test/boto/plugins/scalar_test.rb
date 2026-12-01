@@ -250,7 +250,7 @@ module Boto
 
       def test_without_openapi_fails_at_boot
         error = assert_raises(ArgumentError) { app(plugins: [scalar]) }
-        assert_match(/needs app\.use :openapi/, error.message)
+        assert_match(/needs plugin\.use :openapi/, error.message)
       end
 
       def test_bearer_document_fails_at_boot_with_a_suggestion

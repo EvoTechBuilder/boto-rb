@@ -16,7 +16,7 @@ module Boto
         DEFAULT_STEPS = 1
         STEPS_ONLY_FOR_ROLLBACK = "--steps only applies to rollback"
         LIBRARY_MESSAGE = %(boto db needs the boto-rb-data gem: add gem "boto-rb-data" to the Gemfile)
-        NO_DATABASE_MESSAGE = %(project "%s" has no :database (add app.use :database, url: ... to its config/app.rb))
+        NO_DATABASE_MESSAGE = %(project "%s" has no :database (create config/database.yml, or add plugin.use :database to its config/plugins.rb))
         NO_PROJECTS_MESSAGE = "no projects with :database"
         NO_MIGRATIONS_MESSAGE = "%s: no migrations"
         UP_TO_DATE_MESSAGE = "%s: up to date"

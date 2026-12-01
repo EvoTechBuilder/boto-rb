@@ -95,7 +95,7 @@ class RepositoryTest < Minitest::Test
 
     error = assert_raises(Boto::Database::MissingDatabaseError) { RepositoryTestShop::ItemRepository.find(1) }
 
-    assert_includes error.message, "add app.use :database"
+    assert_includes error.message, "add plugin.use :database"
   end
 
   def test_the_connection_is_read_on_each_call

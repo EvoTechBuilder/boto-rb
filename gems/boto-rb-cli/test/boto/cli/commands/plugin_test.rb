@@ -74,6 +74,7 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
     assert_includes template, %(t.folder "apps")
     assert_includes template, "t.http false"
     assert_includes files_of("boto-rb-gateway"), "lib/boto/templates/gateway/files/config/app.rb.erb"
+    assert_includes files_of("boto-rb-gateway"), "lib/boto/templates/gateway/files/config/plugins.rb.erb"
     assert_includes files_of("boto-rb-gateway"), "test/boto/templates/gateway_test.rb"
   end
 
@@ -88,9 +89,10 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
   def test_template_config_keeps_namespace_for_the_solution_to_render
     generate("boto-rb-gateway", "--template", "gateway")
 
-    config = read("boto-rb-gateway", "lib/boto/templates/gateway/files/config/app.rb.erb")
-    assert_includes config, "# Plugins for <%= namespace %>, for every environment."
-    assert_includes config, "Boto.configure do |app|"
+    plugins = read("boto-rb-gateway", "lib/boto/templates/gateway/files/config/plugins.rb.erb")
+    assert_includes plugins, "# Plugins for <%= namespace %>, in the order they run"
+    assert_includes plugins, "Boto::Plugin.configure do |plugin|"
+    assert_includes read("boto-rb-gateway", "lib/boto/templates/gateway/files/config/app.rb.erb"), "Boto.configure do |app|"
   end
 
   def test_plugin_and_template_together
@@ -123,7 +125,7 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
 
     generate("boto-rb-other", "--plugin", "gateway", "--template", "gateway", "--http")
     readme = read("boto-rb-other", "README.md")
-    assert_includes readme, "app.use :gateway"
+    assert_includes readme, "plugin.use :gateway"
     assert_includes readme, "boto add gateway <name>"
     assert_includes readme, "as an HTTP project"
   end

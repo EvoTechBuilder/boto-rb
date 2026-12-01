@@ -55,6 +55,11 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
       app.use :cors
     end
   RUBY
+  CORS_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :cors
+    end
+  RUBY
   HEALTH_APP = <<~RUBY
     Boto.configure do |app|
       app.use :health
@@ -97,7 +102,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
   LOCK
   OUT_OF_DATE_LINE = "Gemfile.projects is out of date with the projects' Gemfiles (run `boto bundle`):"
   UNDECLARED_CORS = <<~TEXT.chomp
-    apps/orders/config/app.rb uses :cors from "boto-rb-security", which apps/orders/Gemfile does not declare (nor its refs).
+    apps/orders/config/plugins.rb uses :cors from "boto-rb-security", which apps/orders/Gemfile does not declare (nor its refs).
     Add `gem "boto-rb-security"` to apps/orders/Gemfile and run `boto bundle`.
   TEXT
 
@@ -270,7 +275,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
       write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
-      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      write(cwd, "apps/orders/config/plugins.rb", CORS_PLUGINS)
       sync_projects_gemfile(cwd)
 
       status, out, err = check_result(cwd)
@@ -324,7 +329,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
       status, _out, err = check_result(cwd)
 
       assert_equal 1, status
-      assert_includes err, "apps/orders/config/app.rb could not be evaluated:"
+      assert_includes err, "apps/orders/config could not be evaluated:"
     end
   end
 
@@ -356,7 +361,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
   def test_gem_checks_do_not_run_without_project_or_root_gemfiles
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
-      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      write(cwd, "apps/orders/config/plugins.rb", CORS_PLUGINS)
 
       status, out, err = check_result(cwd)
 
@@ -366,7 +371,87 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  def test_app_use_warns_without_changing_the_status
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_equal "#{legacy_message(Boto::CLI::LegacyPluginConfig::USE_MESSAGE, "orders")}\n", err
+    end
+  end
+
+  def test_plugins_file_does_not_warn
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/config/plugins.rb", CORS_PLUGINS)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_empty err
+    end
+  end
+
+  def test_environment_file_warns_for_any_environment_on_disk
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/config/environments/staging.rb", "# no plugins\n")
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      message = Boto::CLI::LegacyPluginConfig::ENVIRONMENT_FILE_MESSAGE
+      assert_equal "#{legacy_message(message, "orders", env: "staging")}\n", err
+    end
+  end
+
+  def test_environment_folder_does_not_warn
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/config/environments/development/plugins.rb", CORS_PLUGINS)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_empty err
+    end
+  end
+
+  def test_legacy_warning_is_added_to_a_failing_check
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd, orders: ORDERS_VIOLATION_SOURCE)
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, ORDERS_PATH
+      assert_includes err, legacy_message(Boto::CLI::LegacyPluginConfig::USE_MESSAGE, "orders")
+    end
+  end
+
+  def test_legacy_warnings_follow_the_named_project
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      write(cwd, "libs/domain/config/app.rb", CORS_APP)
+
+      status, _out, err = check_result(cwd, ["billing"])
+
+      assert_equal 0, status
+      assert_empty err
+    end
+  end
+
   private
+
+  def legacy_message(template, project, env: nil)
+    format(template, { project: project, env: env }.compact)
+  end
 
   def write_gemfiles(cwd, gemfiles, root: ROOT_GEMFILE)
     write(cwd, "Gemfile", root)

@@ -3,7 +3,9 @@
 require "test_helper"
 require "erb"
 require "fileutils"
+require "open3"
 require "rack/mock"
+require "rbconfig"
 require "stringio"
 require "support/fake_template_gem"
 require "tmpdir"
@@ -43,31 +45,58 @@ class Boto::CLI::AddCommandTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call
 
-      app_config = read(dir, "apps/api/config/app.rb")
-      assert_includes app_config, "app.use :auth"
-      assert_includes app_config, "app.use :health"
+      plugins = read(dir, "apps/api/config/plugins.rb")
+      assert_includes plugins, "plugin.use :auth"
+      assert_includes plugins, "plugin.use :health"
+      refute_includes read(dir, "apps/api/config/app.rb"), "app.use"
       assert_includes read(dir, "apps/api/test/config/health_test.rb"), "/health/live"
     end
   end
 
-  def test_webapi_generates_one_config_file_per_environment
+  def test_webapi_generates_plugin_files_per_environment
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call
 
       %w[development test production].each do |env_name|
-        assert File.file?(File.join(dir, "apps/api/config/environments", "#{env_name}.rb")), env_name
+        assert File.file?(File.join(dir, "apps/api/config/environments", env_name, "plugins.rb")), env_name
+        refute File.exist?(File.join(dir, "apps/api/config/environments", "#{env_name}.rb")), env_name
       end
     end
   end
 
-  def test_webapi_app_config_reads_secrets_without_branches
+  def test_webapi_plugins_read_secrets_without_branches
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call
 
-      app_config = read(dir, "apps/api/config/app.rb")
-      assert_includes app_config, %(tokens: -> { app.env.fetch("API_TOKENS").split(",") })
-      refute_includes app_config, "default_tokens"
-      refute_match(/\bif\b/, app_config)
+      plugins = read(dir, "apps/api/config/plugins.rb")
+      assert_includes plugins, %(tokens: -> { plugin.env.fetch("API_TOKENS").split(",") })
+      refute_includes plugins, "default_tokens"
+      refute_match(/\bif\b/, plugins)
+    end
+  end
+
+  def test_webapi_generated_ruby_files_have_valid_syntax_and_frozen_literal
+    with_solution do |dir|
+      add_command(%w[webapi api], cwd: dir).call
+
+      files = Dir.glob(File.join(dir, "apps/api/**/*.rb"))
+      assert_operator files.size, :>, 5
+      files.each do |file|
+        out, status = Open3.capture2e(RbConfig.ruby, "-c", file)
+        assert status.success?, "#{file}: #{out}"
+        assert_equal "# frozen_string_literal: true", File.readlines(file, chomp: true).first, file
+      end
+    end
+  end
+
+  def test_generated_api_boots_without_deprecation_warnings
+    with_solution do |dir|
+      add_command(%w[webapi api], cwd: dir).call
+      warnings = StringIO.new
+
+      with_api_app(dir, env_name: "development", warn_output: warnings) { |_app| }
+
+      assert_empty warnings.string
     end
   end
 
@@ -478,9 +507,9 @@ class Boto::CLI::AddCommandTest < Minitest::Test
   end
 
   # Boots the generated api with an empty env, so the test never reads or writes the real ENV.
-  def with_api_app(dir, env_name:)
+  def with_api_app(dir, env_name:, warn_output: StringIO.new)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(dir, "Botofile")),
-                          root: dir, env: {}, warn_output: StringIO.new)
+                          root: dir, env: {}, warn_output: warn_output)
     yield boot.app("api", env_name: env_name)
   ensure
     boot&.shutdown

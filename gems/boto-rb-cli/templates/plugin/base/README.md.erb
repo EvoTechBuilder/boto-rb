@@ -15,11 +15,11 @@ Then run `bundle install`.
 
 ## Plugin
 
-Enable it in the project's `config/app.rb`:
+Enable it in the project's `config/plugins.rb`:
 
 ```ruby
-Boto.configure do |app|
-  app.use :<%= plugin %>
+Boto::Plugin.configure do |plugin|
+  plugin.use :<%= plugin %>
 end
 ```
 <% end -%>

@@ -12,7 +12,7 @@ module Boto
       attr_reader :entries
 
       def initialize(services:, prefixes: {})
-        prefixes = prefixes.transform_keys(&:to_s) # app.use :gateway, prefixes: { users: "/contas" } works too
+        prefixes = prefixes.transform_keys(&:to_s) # plugin.use :gateway, prefixes: { users: "/contas" } works too
         check_names!(services, prefixes)
         @entries = services.map { |name, app| [name, prefix_for(name, prefixes), app] }.freeze
         check_unique_prefixes!

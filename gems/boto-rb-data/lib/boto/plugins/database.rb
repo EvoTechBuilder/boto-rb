@@ -16,7 +16,7 @@ module Boto
       URL_MESSAGE = "database: url must be a non-empty String or a callable that returns one"
       POOL_MESSAGE = "database: pool must be a positive Integer"
       NO_SOURCE_MESSAGE = "database: needs url: or config/database.yml in the project"
-      DEPRECATED_URL_MESSAGE = "database: url: in config/app.rb is deprecated; move it to config/database.yml"
+      DEPRECATED_URL_MESSAGE = "database: url: in config/plugins.rb is deprecated; move it to config/database.yml"
       SUMMARY_KEYS = %i[adapter host port database].freeze
 
       # No #call: the plugin only has a lifecycle (connect, disconnect, health), so the core leaves it out of

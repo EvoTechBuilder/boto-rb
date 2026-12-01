@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-# Plugins for <%= name %>: the gateway serves each referenced HTTP service under its own prefix.
+# Settings for <%= name %>, for every environment. The plugins are in config/plugins.rb.
 Boto.configure do |app|
-  app.use :health
-  app.use :gateway
+  # No settings yet: the gateway needs none.
 end

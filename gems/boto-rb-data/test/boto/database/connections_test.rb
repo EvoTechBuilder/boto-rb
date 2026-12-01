@@ -34,7 +34,7 @@ class ConnectionsTest < Minitest::Test
       Boto::Database::Connections.for(CatalogoTestShop)
     end
 
-    assert_equal "#{CatalogoTestShop} has no database: add app.use :database, url: ... to its config/app.rb",
+    assert_equal "#{CatalogoTestShop} has no database: create config/database.yml, or add plugin.use :database to its config/plugins.rb",
                  error.message
   end
 end

@@ -16,7 +16,7 @@ module Boto
                               csrf].freeze
         OPTIONS = [
           Option.new(key: :plugin, flags: %w[--plugin], argument: "NAME",
-                     description: "Plugin to generate, used as app.use :NAME"),
+                     description: "Plugin to generate, used as plugin.use :NAME"),
           Option.new(key: :template, flags: %w[--template], argument: "NAME",
                      description: "Template to generate, used as boto add NAME"),
           Option.new(key: :http, flags: %w[--http], description: "The template is an HTTP project (needs --template)"),

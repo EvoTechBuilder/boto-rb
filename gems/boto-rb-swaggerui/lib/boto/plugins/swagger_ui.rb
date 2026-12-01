@@ -89,7 +89,7 @@ module Boto
         openapi = app.plugins.find { |plugin| plugin.class.plugin_name == OPENAPI_PLUGIN }
         return openapi if openapi
 
-        raise ArgumentError, "swagger_ui: needs app.use :openapi, because the page loads the document it names"
+        raise ArgumentError, "swagger_ui: needs plugin.use :openapi, because the page loads the document it names"
       end
 
       def check_guard!
@@ -97,7 +97,7 @@ module Boto
 
         raise ArgumentError, "swagger_ui: a browser cannot send #{@guard.strategy.challenge.inspect} credentials, " \
                              "so the page could not load the document; " \
-                             "use app.use :openapi, auth: false or app.use :auth, strategy: :basic"
+                             "use plugin.use :openapi, auth: false or plugin.use :auth, strategy: :basic"
       end
 
       def check_no_endpoint_on_path!(app)
