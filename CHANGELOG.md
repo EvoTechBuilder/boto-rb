@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-01
+
 ### Added
 
 - Authentication schemes in `Boto::Authentication` (`Bearer`, `Basic`, `ApiKey`, `Jwt` and `Signature`) to inherit from: a project subclass overrides `authenticate` and gets the data the scheme already extracted and validated (the token, `username, password`, the key, the verified JWT claims or the signed body). What it returns is the endpoint's `principal`, and `nil` answers 401. `strategy:` and the endpoint's `authenticate` take the subclass, and `strategy: :name` finds `Boto::Authentication::Name`. A new scheme inherits from `Boto::Authentication` itself.

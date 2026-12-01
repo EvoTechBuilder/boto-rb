@@ -426,7 +426,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 ## Roadmap
 
-Versão atual: 0.28.0 (0.29.0 em preparo, com a proposta 0039 no Unreleased). As propostas aprovadas ficam em `docs/proposals/` e os
+Versão atual: 0.29.0. As propostas aprovadas ficam em `docs/proposals/` e os
 planos em `docs/plans/`.
 
 - **Fase 0 (concluída)**: monorepo com as gems `boto-rb` (core) e
