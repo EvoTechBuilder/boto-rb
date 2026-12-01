@@ -42,6 +42,9 @@ module Boto
           Boto::Security::Secrets.equal?(given, expected) ? PRINCIPAL : nil
         end
 
+        # shortcut: moves to Boto::Authentication in task 2
+        def call(env) = authenticate(env)
+
         def challenge
           %(Signature header="#{@header}")
         end

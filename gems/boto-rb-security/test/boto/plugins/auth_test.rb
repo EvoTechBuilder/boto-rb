@@ -9,6 +9,10 @@ class Boto::Plugins::AuthTest < Minitest::Test
   PRINCIPAL_APP = ->(env) { [200, {}, [env[AUTH::PRINCIPAL_KEY].inspect]] }
   FORBIDDEN_APP = ->(_env) { raise "app must not run when auth fails" }
 
+  def teardown
+    Boto::Authentication.send(:remove_const, :Foo) if Boto::Authentication.const_defined?(:Foo, false)
+  end
+
   def test_scope_and_plugin_name
     assert_equal :endpoint, AUTH.scope
     assert_equal :auth, AUTH.plugin_name
@@ -26,9 +30,33 @@ class Boto::Plugins::AuthTest < Minitest::Test
   end
 
   def test_resolves_strategy_class_from_name
-    assert_instance_of AUTH::Basic, build(strategy: :basic, credentials: { "admin" => "s3cret" }).strategy
-    assert_instance_of AUTH::Bearer, build(strategy: :bearer, tokens: ["t"]).strategy
-    assert_instance_of AUTH::ApiKey, build(strategy: :api_key, keys: { "ci" => "k" }).strategy
+    basic = build(strategy: :basic, credentials: { "admin" => "s3cret" })
+
+    assert_instance_of Boto::Authentication::Basic, basic.strategy
+    assert_instance_of Boto::Authentication::Bearer, build(strategy: :bearer, tokens: ["t"]).strategy
+    assert_instance_of Boto::Authentication::ApiKey, build(strategy: :api_key, keys: { "ci" => "k" }).strategy
+  end
+
+  def test_resolves_strategy_class_that_inherits_authentication
+    plugin = build(strategy: Boto::Authentication::Bearer, tokens: ["t"])
+
+    assert_instance_of Boto::Authentication::Bearer, plugin.strategy
+  end
+
+  def test_symbol_resolves_a_new_authentication_subclass
+    Boto::Authentication.const_set(:Foo, Class.new(Boto::Authentication) { def authenticate(_env) = { foo: true } })
+
+    assert_instance_of Boto::Authentication::Foo, build(strategy: :foo).strategy
+  end
+
+  def test_class_that_does_not_inherit_authentication_raises
+    error = assert_raises(ArgumentError) { build(strategy: String) }
+
+    assert_equal "unknown auth strategy String", error.message
+  end
+
+  def test_legacy_jwt_and_signature_still_resolve_by_name
+    assert_instance_of AUTH::Signature, build(strategy: :signature, secret: "s3cret").strategy
   end
 
   def test_success_stores_principal_and_calls_app
@@ -54,7 +82,7 @@ class Boto::Plugins::AuthTest < Minitest::Test
   def test_exposes_strategy_object
     plugin = build(strategy: :bearer, tokens: ["t"])
 
-    assert_instance_of AUTH::Bearer, plugin.strategy
+    assert_instance_of Boto::Authentication::Bearer, plugin.strategy
     assert_equal 'Bearer realm="Boto"', plugin.strategy.challenge
   end
 
@@ -69,6 +97,34 @@ class Boto::Plugins::AuthTest < Minitest::Test
     plugin.define_singleton_method(:strategy) { strategy }
 
     assert_equal [401, 413], plugin.error_statuses
+  end
+
+  def test_deprecated_alias_resolves_to_the_authentication_scheme
+    AUTH.send(:reset_deprecated_aliases_warned)
+
+    capture_io { assert_same Boto::Authentication::Bearer, AUTH::Bearer }
+  end
+
+  def test_deprecated_alias_warns_once_per_name
+    AUTH.send(:reset_deprecated_aliases_warned)
+
+    _out, first = capture_io { AUTH::Bearer }
+    _out, second = capture_io { AUTH::Bearer }
+
+    assert_equal "Boto::Plugins::Auth::Bearer is deprecated; use Boto::Authentication::Bearer (removed in 1.0)\n", first
+    assert_empty second
+  end
+
+  def test_deprecated_alias_builds_a_working_strategy
+    _out, _err = capture_io do
+      plugin = build(strategy: AUTH::Bearer, tokens: ["t"])
+
+      assert_equal({ token_index: 0 }, plugin.strategy.call({ "HTTP_AUTHORIZATION" => "Bearer t" }))
+    end
+  end
+
+  def test_unknown_constant_still_raises_name_error
+    assert_raises(NameError) { AUTH::Nope }
   end
 
   private

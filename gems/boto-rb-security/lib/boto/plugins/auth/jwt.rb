@@ -31,6 +31,9 @@ module Boto
           nil
         end
 
+        # shortcut: moves to Boto::Authentication in task 2
+        def call(env) = authenticate(env)
+
         def challenge
           %(Bearer realm="#{@realm}")
         end

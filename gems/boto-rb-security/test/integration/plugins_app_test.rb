@@ -122,7 +122,7 @@ class PluginsAppTest < Minitest::Test
   end
 
   def test_auth_for_returns_the_endpoint_strategy
-    assert_instance_of Boto::Plugins::Auth::Bearer, @app.auth_for(PluginsAppShop::Me).strategy
+    assert_instance_of Boto::Authentication::Bearer, @app.auth_for(PluginsAppShop::Me).strategy
     assert_instance_of Boto::Plugins::Auth::Signature, @app.auth_for(PluginsAppShop::Webhook).strategy
   end
 

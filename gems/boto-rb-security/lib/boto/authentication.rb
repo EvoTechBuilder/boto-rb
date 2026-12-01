@@ -1,0 +1,41 @@
+# frozen_string_literal: true
+
+module Boto
+  # Base of the authentication schemes. #call reads the protocol (header, format) and hands the extracted
+  # data to #authenticate, the rule a project can override in a subclass.
+  class Authentication
+    AUTHORIZATION = "HTTP_AUTHORIZATION"
+    BEARER_PREFIX = "Bearer "
+
+    attr_reader :challenge, :security_scheme
+
+    def initialize(**options)
+      configure(**options)
+    end
+
+    # Base form: the scheme gets the whole env, so a subclass with its own protocol overrides #call instead.
+    def call(env) = authenticate(env)
+
+    def authenticate(_env)
+      raise NotImplementedError, "#{self.class} must implement #authenticate"
+    end
+
+    private
+
+    def configure = nil
+
+    def bearer_token(env)
+      header = env[AUTHORIZATION]
+      header.delete_prefix(BEARER_PREFIX) if header&.start_with?(BEARER_PREFIX)
+    end
+
+    def header(env, name) = env[rack_key(name)]
+
+    def rack_key(name) = "HTTP_#{name.upcase.tr("-", "_")}"
+
+    def secure_compare(given, expected) = Boto::Security::Secrets.equal?(given, expected)
+
+    # Options of the scheme's default #authenticate are only required while the subclass keeps it.
+    def default_authenticate?(scheme) = self.class.instance_method(:authenticate).owner == scheme
+  end
+end
