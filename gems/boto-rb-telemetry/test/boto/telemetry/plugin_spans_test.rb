@@ -112,15 +112,19 @@ class PluginSpansTest < Minitest::Test
     callable = wrapped(timed, app)
     env = {}
 
-    baseline = allocations_of { 1_000.times { app.call(env) } }
-    with_plugin = allocations_of { 1_000.times { callable.call(env) } }
+    bare = -> { 1_000.times { app.call(env) } }
+    wrapped_loop = -> { 1_000.times { callable.call(env) } }
+    3.times { allocations_of(&bare) + allocations_of(&wrapped_loop) } # YJIT compiles on the first runs and allocates
 
-    assert_operator with_plugin, :<=, baseline
+    assert_operator allocations_of(&wrapped_loop), :<=, allocations_of(&bare)
   end
 
   def allocations_of
+    GC.disable
     before = GC.stat(:total_allocated_objects)
     yield
     GC.stat(:total_allocated_objects) - before
+  ensure
+    GC.enable
   end
 end
