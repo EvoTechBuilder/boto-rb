@@ -9,7 +9,16 @@ module Boto
     class InvalidEnvironmentError < ArgumentError; end
 
     CONFIG_FILE = File.join("config", "app.rb")
+    PLUGINS_FILE = File.join("config", "plugins.rb")
     ENVIRONMENTS_DIR = File.join("config", "environments")
+    ENVIRONMENT_APP_FILE = "app.rb"
+    ENVIRONMENT_PLUGINS_FILE = "plugins.rb"
+    LEGACY_USE_KEY = :legacy_use
+    LEGACY_ENVIRONMENT_KEY = :legacy_environment
+    LEGACY_USE_WARNING = "[boto] %<name>s: app.use is deprecated; declare plugins in config/plugins.rb " \
+                         "(Boto::Plugin.configure)"
+    LEGACY_ENVIRONMENT_WARNING = "[boto] %<name>s: config/environments/%<env_name>s.rb is deprecated; " \
+                                 "move it to config/environments/%<env_name>s/app.rb and plugins.rb"
     ENV_NAME_KEY = "BOTO_ENV"
     DEFAULT_ENV_NAME = "production"
     # Keeps BOTO_ENV safe to use in a file path (no "../").
@@ -38,6 +47,7 @@ module Boto
       @apps_by_key = {}
       @checked = Set.new
       @skip_warned = false
+      @warned = Set.new
     end
 
     def checked_projects
@@ -61,12 +71,13 @@ module Boto
 
     # Builds the project's Configuration without loading its code or starting its plugins, so the CLI can
     # read plugin options (e.g. a database URL) before the tables exist.
-    # Auto plugins are applied after both config files, so an environment file can still remove one.
+    # Auto plugins are applied after all config files, so an environment file can still remove one.
     def configuration(name, env_name:)
       env_name = validate_environment_name(env_name)
       env = project_env(name, env_name)
       dir = project_dir(name)
       config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir)
+      warn_legacy_formats(name, config)
       AutoPlugins.apply(config, dir)
     end
 
@@ -198,9 +209,27 @@ module Boto
       File.join(@root, @solution.project(name).path)
     end
 
+    # In the order of Configuration::PHASES; each file is evaluated after the ones before it.
     def config_paths(name, env_name)
       dir = project_dir(name)
-      [File.join(dir, CONFIG_FILE), File.join(dir, ENVIRONMENTS_DIR, "#{env_name}.rb")]
+      env_dir = File.join(dir, ENVIRONMENTS_DIR, env_name)
+      [File.join(dir, CONFIG_FILE), File.join(dir, PLUGINS_FILE), File.join(dir, ENVIRONMENTS_DIR, "#{env_name}.rb"),
+       File.join(env_dir, ENVIRONMENT_APP_FILE), File.join(env_dir, ENVIRONMENT_PLUGINS_FILE)]
+    end
+
+    def warn_legacy_formats(name, config)
+      warn_once([name, LEGACY_USE_KEY], format(LEGACY_USE_WARNING, name: name)) if config.legacy_use?
+      return unless config.legacy_environment_file?
+
+      message = format(LEGACY_ENVIRONMENT_WARNING, name: name, env_name: config.env_name)
+      warn_once([name, LEGACY_ENVIRONMENT_KEY], message)
+    end
+
+    def warn_once(key, message)
+      return if @warned.include?(key)
+
+      @warned << key
+      @warn_output.puts(message)
     end
 
     # Precedence is port > process > project > solution. The process snapshot is taken before solution values reach ENV.

@@ -10,6 +10,11 @@ class Boto::BootConfigurationTest < Minitest::Test
   FIXTURE = File.expand_path("../../fixtures/environment", __dir__)
   RECORDER = "Boto::BootConfigurationTest::Recorder"
   RECORDER_OTHER = "Boto::BootConfigurationTest::Other"
+  BASE_PLUGINS_FILE = "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"base\" }"
+  APP_USE_WARNING = "[boto] orders: app.use is deprecated; declare plugins in config/plugins.rb " \
+                    "(Boto::Plugin.configure)"
+  ENVIRONMENT_WARNING = "[boto] orders: config/environments/development.rb is deprecated; " \
+                        "move it to config/environments/development/app.rb and plugins.rb"
 
   class Other < Boto::Plugin; end
 
@@ -41,7 +46,8 @@ class Boto::BootConfigurationTest < Minitest::Test
 
   def test_configuration_merges_app_and_environment_plugins
     write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{RECORDER}, label: \"base\", limit: 5 }")
-    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use #{RECORDER}, label: \"dev\" }")
+    write("apps/orders/config/environments/development.rb",
+          "Boto.configure { |app| app.use #{RECORDER}, label: \"dev\" }")
 
     plugin = recorder(build_boot.configuration("orders", env_name: "development"))
 
@@ -82,6 +88,46 @@ class Boto::BootConfigurationTest < Minitest::Test
     assert_empty boot.checked_projects
   end
 
+  def test_plugins_file_and_environment_plugins_file_are_applied_in_order
+    write("apps/orders/config/plugins.rb", BASE_PLUGINS_FILE)
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"dev\" }")
+
+    plugin = recorder(build_boot.configuration("orders", env_name: "development"))
+
+    assert_equal "dev", plugin.label
+  end
+
+  def test_app_use_warns_once_per_project
+    write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{RECORDER}, label: \"base\" }")
+    output = StringIO.new
+    boot = build_boot(warn_output: output)
+
+    boot.configuration("orders", env_name: "development")
+    boot.configuration("orders", env_name: "production")
+
+    assert_equal [APP_USE_WARNING], output.string.lines.map(&:chomp)
+  end
+
+  def test_legacy_environment_file_warns_with_the_environment_name
+    write("apps/orders/config/plugins.rb", BASE_PLUGINS_FILE)
+    write("apps/orders/config/environments/development.rb", "Boto.configure { |_app| }")
+    output = StringIO.new
+
+    build_boot(warn_output: output).configuration("orders", env_name: "development")
+
+    assert_equal [ENVIRONMENT_WARNING], output.string.lines.map(&:chomp)
+  end
+
+  def test_plugins_file_does_not_warn
+    write("apps/orders/config/plugins.rb", BASE_PLUGINS_FILE)
+    output = StringIO.new
+
+    build_boot(warn_output: output).configuration("orders", env_name: "development")
+
+    assert_empty output.string
+  end
+
   def test_app_runs_the_middlewares_of_config_app_and_the_middlewares_folder
     write("apps/orders/middlewares/stamp.rb", <<~RUBY)
       class Orders::Stamp < Boto::Middleware
@@ -110,9 +156,9 @@ class Boto::BootConfigurationTest < Minitest::Test
 
   def recorder(config) = config.plugin(:recorder)
 
-  def build_boot(env: {})
+  def build_boot(env: {}, warn_output: StringIO.new)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root,
-                                                                            env: env, warn_output: StringIO.new)
+                                                                            env: env, warn_output: warn_output)
     @boots << boot
     boot
   end

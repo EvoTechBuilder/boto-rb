@@ -21,6 +21,13 @@ module Boto
         underscore(name.split("::").last).to_sym
       end
 
+      # Called from config/plugins.rb and the environment plugins.rb. Yields the declarations of the project booting.
+      def configure
+        config = Configuration.capture
+        yield Declarations.new(config)
+        config
+      end
+
       private
 
       def underscore(camel_case)

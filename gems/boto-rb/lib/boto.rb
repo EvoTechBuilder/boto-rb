@@ -16,7 +16,7 @@ loader.ignore("#{__dir__}/boto/templates")
 loader.setup
 
 module Boto
-  # Called from config/app.rb. Yields the configuration of the project being booted and returns it.
+  # Called from the app.rb files of config/. Yields the configuration of the project being booted and returns it.
   def self.configure
     config = Configuration.capture
     yield config

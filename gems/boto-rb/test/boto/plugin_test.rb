@@ -77,5 +77,33 @@ module Boto
     def test_base_call_is_not_implemented
       assert_raises(NotImplementedError) { PluginTestPlugins::Hosts.new(env_name: "test").call({}, nil) }
     end
+
+    def test_configure_outside_boot_raises
+      assert_raises(Boto::Configuration::OutsideBootError) { Boto::Plugin.configure { |_plugin| } }
+    end
+
+    def test_configure_yields_the_env_of_the_project_being_booted_and_returns_its_config
+      config = Boto::Configuration.new(env_name: "development", env: { "GREETING" => "oi" })
+
+      returned = with_configuration(config) do
+        Boto::Plugin.configure do |plugin|
+          assert_equal ["development", "oi"], [plugin.env_name, plugin.env["GREETING"]]
+          plugin.use PluginTestPlugins::Hosts
+        end
+      end
+
+      assert_same config, returned
+      assert_kind_of PluginTestPlugins::Hosts, config.plugin(:hosts)
+    end
+
+    private
+
+    def with_configuration(config)
+      previous = Thread.current[Boto::Configuration::CURRENT_KEY]
+      Thread.current[Boto::Configuration::CURRENT_KEY] = config
+      yield
+    ensure
+      Thread.current[Boto::Configuration::CURRENT_KEY] = previous
+    end
   end
 end

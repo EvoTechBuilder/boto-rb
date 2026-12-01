@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "tmpdir"
+require "fileutils"
 
 module ConfigurationTestPlugins
   class Hosts < Boto::Plugin
@@ -198,7 +199,7 @@ module Boto
     def test_configure_outside_boot_raises
       error = assert_raises(Boto::Configuration::OutsideBootError) { Boto.configure { |_app| } }
 
-      assert_equal "Boto.configure must run while a project boots (config/app.rb)", error.message
+      assert_equal "config blocks must run while a project boots (config/app.rb, config/plugins.rb)", error.message
     end
 
     def test_load_restores_outer_configuration_after_success
@@ -239,7 +240,7 @@ module Boto
 
     def test_use_in_later_phase_merges_options_and_environment_wins
       with_phase(:app) { @config.use ConfigurationTestPlugins::Pooled, url: "general", pool: 10 }
-      with_phase(:environment) { @config.use ConfigurationTestPlugins::Pooled, url: "development" }
+      with_phase(:legacy_environment) { @config.use ConfigurationTestPlugins::Pooled, url: "development" }
 
       plugin = @config.plugin(:pooled)
 
@@ -248,17 +249,17 @@ module Boto
     end
 
     def test_use_in_later_phase_adds_new_plugin
-      with_phase(:environment) { @config.use ConfigurationTestPlugins::Hosts }
+      with_phase(:legacy_environment) { @config.use ConfigurationTestPlugins::Hosts }
 
       assert_kind_of ConfigurationTestPlugins::Hosts, @config.plugin(:hosts)
     end
 
     def test_duplicate_use_in_environment_phase_after_merge_is_rejected
       with_phase(:app) { @config.use ConfigurationTestPlugins::Pooled, url: "general" }
-      with_phase(:environment) { @config.use ConfigurationTestPlugins::Pooled, url: "development" }
+      with_phase(:legacy_environment) { @config.use ConfigurationTestPlugins::Pooled, url: "development" }
 
       error = assert_raises(ArgumentError) do
-        with_phase(:environment) { @config.use ConfigurationTestPlugins::Pooled, url: "again" }
+        with_phase(:legacy_environment) { @config.use ConfigurationTestPlugins::Pooled, url: "again" }
       end
 
       assert_equal "plugin :pooled already enabled", error.message
@@ -266,7 +267,7 @@ module Boto
 
     def test_duplicate_use_in_environment_phase_is_rejected
       error = assert_raises(ArgumentError) do
-        with_phase(:environment) do
+        with_phase(:legacy_environment) do
           @config.use ConfigurationTestPlugins::Hosts
           @config.use ConfigurationTestPlugins::Hosts
         end
@@ -290,7 +291,7 @@ module Boto
 
     def test_remove_then_use_in_later_phase_starts_fresh
       @config.use ConfigurationTestPlugins::Pooled, url: "general", pool: 10
-      with_phase(:environment) do
+      with_phase(:legacy_environment) do
         @config.remove(:pooled)
         @config.use ConfigurationTestPlugins::Pooled, url: "development"
       end
@@ -313,7 +314,7 @@ module Boto
 
     def test_overridden_option_lambda_is_not_called
       with_phase(:app) { @config.use ConfigurationTestPlugins::Resolving, value: -> { raise "general lambda ran" } }
-      with_phase(:environment) { @config.use ConfigurationTestPlugins::Resolving, value: -> { "development" } }
+      with_phase(:legacy_environment) { @config.use ConfigurationTestPlugins::Resolving, value: -> { "development" } }
 
       assert_equal "development", @config.plugin(:resolving).value
     end
@@ -322,7 +323,7 @@ module Boto
       @config.use ConfigurationTestPlugins::CustomThing
       @config.use ConfigurationTestPlugins::RateLimit
       @config.use ConfigurationTestPlugins::Other
-      with_phase(:environment) do
+      with_phase(:legacy_environment) do
         @config.use ConfigurationTestPlugins::Hosts
         @config.use ConfigurationTestPlugins::RateLimit
       end
@@ -425,15 +426,136 @@ module Boto
       end
     end
 
-    def test_load_rejects_more_than_two_files
+    def test_load_rejects_more_than_five_files
       error = assert_raises(ArgumentError) do
-        Boto::Configuration.load(%w[a.rb b.rb c.rb], env_name: "test")
+        Boto::Configuration.load(%w[a.rb b.rb c.rb d.rb e.rb f.rb], env_name: "test")
       end
 
-      assert_equal "expected at most 2 config files", error.message
+      assert_equal "expected at most 5 config files", error.message
+    end
+
+    def test_plugins_file_declares_plugins_and_environment_plugins_file_merges_them
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Hosts
+            plugin.use ConfigurationTestPlugins::Pooled, url: "general", pool: 4
+            plugin.use ConfigurationTestPlugins::Allowing, allow: %w[api.loja.com]
+          end
+        RUBY
+        write_config(dir, "environments/development/plugins.rb", <<~RUBY)
+          Boto::Plugin.configure { |plugin| plugin.use ConfigurationTestPlugins::Pooled, url: "development" }
+        RUBY
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        expected = [ConfigurationTestPlugins::Hosts, ConfigurationTestPlugins::Pooled,
+                    ConfigurationTestPlugins::Allowing]
+        assert_equal expected, config.plugins.map(&:class)
+        assert_equal ["development", 4], [config.plugin(:pooled).url, config.plugin(:pooled).pool]
+      end
+    end
+
+    def test_environment_plugins_file_adds_at_the_end_and_removes
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", HOSTS_PLUGINS_FILE)
+        write_config(dir, "environments/development/plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Other
+            plugin.remove :hosts
+          end
+        RUBY
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        assert_equal [ConfigurationTestPlugins::Other], config.plugins.map(&:class)
+      end
+    end
+
+    def test_only_plugins_file_loads_and_skips_the_missing_files
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", HOSTS_PLUGINS_FILE)
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        assert_kind_of ConfigurationTestPlugins::Hosts, config.plugin(:hosts)
+      end
+    end
+
+    def test_duplicate_plugin_in_the_same_plugins_file_is_rejected
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Hosts
+            plugin.use ConfigurationTestPlugins::Hosts
+          end
+        RUBY
+
+        error = assert_raises(ArgumentError) { Boto::Configuration.load(config_paths(dir), env_name: "development") }
+
+        assert_equal "plugin :hosts already enabled", error.message
+      end
+    end
+
+    def test_environment_app_file_overrides_the_app_file
+      Dir.mktmpdir do |dir|
+        write_config(dir, "app.rb", "Boto.configure { |app| app.uploads max_size: 1_000 }\n")
+        write_config(dir, "environments/development/app.rb", "Boto.configure { |app| app.uploads max_size: 2_000 }\n")
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        assert_equal 2_000, config.upload_max_size
+      end
+    end
+
+    def test_legacy_flags_report_the_old_forms
+      Dir.mktmpdir do |dir|
+        write_config(dir, "app.rb", "Boto.configure { |app| app.use ConfigurationTestPlugins::Hosts }\n")
+        write_config(dir, "environments/development.rb", "Boto.configure { |_app| }\n")
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        assert config.legacy_use?
+        assert config.legacy_environment_file?
+      end
+    end
+
+    def test_new_forms_do_not_report_legacy_flags
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", HOSTS_PLUGINS_FILE)
+        write_config(dir, "environments/development/app.rb", "Boto.configure { |_app| }\n")
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        refute config.legacy_use?
+        refute config.legacy_environment_file?
+      end
+    end
+
+    def test_use_outside_a_config_file_is_not_legacy
+      config = Boto::Configuration.new(env_name: "test")
+
+      config.use ConfigurationTestPlugins::Hosts
+
+      refute config.legacy_use?
     end
 
     private
+
+    HOSTS_PLUGINS_FILE = "Boto::Plugin.configure { |plugin| plugin.use ConfigurationTestPlugins::Hosts }\n"
+
+    # Relative to a project's config folder, in the order Configuration.load expects.
+    CONFIG_PATHS = ["app.rb", "plugins.rb", "environments/development.rb",
+                    "environments/development/app.rb", "environments/development/plugins.rb"].freeze
+
+    def config_paths(dir) = CONFIG_PATHS.map { File.join(dir, _1) }
+
+    def write_config(dir, relative_path, source)
+      path = File.join(dir, relative_path)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, source)
+      path
+    end
 
     def names(plugins)
       plugins.map { |plugin| plugin.class.plugin_name }

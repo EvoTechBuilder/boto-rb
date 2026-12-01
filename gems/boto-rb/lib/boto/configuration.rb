@@ -3,8 +3,8 @@
 require "rack/multipart"
 
 module Boto
-  # Plugins declared by config/app.rb and config/environments/<env>.rb. Declarations are kept until
-  # the first read of #plugins, which builds every plugin once with its final options.
+  # Plugins declared by the config files of a project (config/plugins.rb and the environment files). Declarations
+  # are kept until the first read of #plugins, which builds every plugin once with its final options.
   class Configuration
     class OutsideBootError < StandardError; end
 
@@ -12,10 +12,15 @@ module Boto
     Declaration = Struct.new(:klass, :options, :phase, keyword_init: true)
 
     CURRENT_KEY = :boto_configuration
-    OUTSIDE_BOOT_MESSAGE = "Boto.configure must run while a project boots (config/app.rb)"
+    OUTSIDE_BOOT_MESSAGE = "config blocks must run while a project boots (config/app.rb, config/plugins.rb)"
     APP_PHASE = :app
-    ENVIRONMENT_PHASE = :environment
-    PHASES = [APP_PHASE, ENVIRONMENT_PHASE].freeze
+    PLUGINS_PHASE = :plugins
+    # The single-file environment form (config/environments/<env>.rb), kept for old projects.
+    LEGACY_ENVIRONMENT_PHASE = :legacy_environment
+    ENVIRONMENT_APP_PHASE = :environment_app
+    ENVIRONMENT_PLUGINS_PHASE = :environment_plugins
+    PHASES = [APP_PHASE, PLUGINS_PHASE, LEGACY_ENVIRONMENT_PHASE,
+              ENVIRONMENT_APP_PHASE, ENVIRONMENT_PLUGINS_PHASE].freeze
     BUILT_MESSAGE = "configuration is already built"
     DEFAULT_UPLOAD_MAX_SIZE = 10 * 1024 * 1024
     UPLOAD_SIZE_MESSAGE = "uploads: max_size must be a positive Integer"
@@ -30,7 +35,7 @@ module Boto
 
     attr_reader :env_name, :env, :project_dir
 
-    # paths is one file or [config/app.rb, config/environments/<env>.rb]; missing files are skipped.
+    # paths lists the config files in PHASES order; missing files are skipped.
     def self.load(paths, env_name:, env: nil, project_dir: nil)
       paths = Array(paths)
       raise ArgumentError, "expected at most #{PHASES.size} config files" if paths.size > PHASES.size
@@ -40,6 +45,7 @@ module Boto
         next unless File.file?(path)
 
         config.with_phase(phase) { evaluate(path, config) }
+        config.mark_loaded(phase)
       end
       config
     end
@@ -69,14 +75,33 @@ module Boto
       @extra_types = {}
       @file_type_sets = {}
       @middlewares = []
-      @phase = APP_PHASE
+      @loaded_phases = []
+      @legacy_use = false
+      # nil outside a config file: the auto plugins are declared there, so they are not legacy declarations.
+      @phase = nil
     end
 
+    # The legacy form (app.use inside a config file). config/plugins.rb declares through Boto::Plugin.configure instead.
     def use(plugin_ref, **options)
+      declare_plugin(plugin_ref, **options)
+      @legacy_use = true unless @phase.nil?
+      self
+    end
+
+    def declare_plugin(plugin_ref, **options)
       ensure_not_built!
       declare(PluginLookup.resolve(plugin_ref), options)
       self
     end
+
+    # True when a config file declared a plugin with app.use; the boot warns about it.
+    def legacy_use? = @legacy_use
+
+    # True when config/environments/<env>.rb was loaded; the boot warns about it.
+    def legacy_environment_file? = @loaded_phases.include?(LEGACY_ENVIRONMENT_PHASE)
+
+    # Called by .load after a file ran, so the phases that loaded are known.
+    def mark_loaded(phase) = @loaded_phases << phase
 
     # Runs after the plugins, in declaration order: the first class is the outermost and sees the request first.
     def middleware(classes)
@@ -107,7 +132,7 @@ module Boto
       @api_versions.dup.freeze
     end
 
-    # Largest accepted upload in bytes. Later declarations (environments/*.rb) replace the earlier one.
+    # Largest accepted upload in bytes. Later declarations (the environment app.rb) replace the earlier one.
     def uploads(max_size:)
       ensure_not_built!
       raise ArgumentError, UPLOAD_SIZE_MESSAGE unless max_size.is_a?(Integer) && max_size.positive?
@@ -215,11 +240,14 @@ module Boto
     def declare(klass, options)
       name = klass.plugin_name
       existing = @declarations[name]
-      raise ArgumentError, "plugin :#{name} already enabled" if existing&.phase == @phase
+      raise ArgumentError, "plugin :#{name} already enabled" if existing&.phase == current_phase
 
       merged = existing ? existing.options.merge(options) : options
-      @declarations[name] = Declaration.new(klass: klass, options: merged, phase: @phase)
+      @declarations[name] = Declaration.new(klass: klass, options: merged, phase: current_phase)
     end
+
+    # Outside a config file (direct calls, auto plugins) declarations count as the app phase, as they always did.
+    def current_phase = @phase || APP_PHASE
 
     def build_plugins
       @declarations.values.map { |declaration| build(declaration) }.freeze
