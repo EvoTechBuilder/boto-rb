@@ -1,252 +1,237 @@
 # boto-rb-telemetry
 
-Telemetria para projetos Boto: um span OpenTelemetry por request e um por
-operation, métricas de HTTP e de operations, uma linha de log JSON por request
-no `stdout` e a máscara de parâmetros sensíveis. Tudo entra pelo plugin
-`:telemetry`; sem ele, nada muda.
+Boto's monitoring agent. In each process it collects metrics per route and per
+operation, grouped errors, traces of some requests and runtime data, and sends
+batches to the gateway (`boto-rb-gateway`), which stores them and shows
+everything in the Monitor tab of the `/_boto` panel. It does not use
+OpenTelemetry or protobuf. Everything goes through the `:telemetry` plugin;
+without it, nothing changes.
 
-## Instalação
+## Installation
 
-Adicione a gem ao Gemfile do projeto e rode `boto bundle`:
+Add the gem to the project's Gemfile and run `boto bundle`:
 
 ```ruby
 # apps/pedidos/Gemfile
 gem "boto-rb-telemetry"
 ```
 
-Cada instrumentação de `instrument:` (veja abaixo) precisa da própria gem
-`opentelemetry-instrumentation-<nome>` no Gemfile do projeto.
-
-A gem depende da `boto-rb` na mesma versão.
+The gem depends on `boto-rb` at the same version.
 
 ## Plugin
 
-Ative o plugin no `config/plugins.rb` do projeto:
+Enable the plugin in the project's `config/plugins.rb`:
 
 ```ruby
 Boto::Plugin.configure do |plugin|
   plugin.use :health
   plugin.use :telemetry
-  # ... os demais plugins
+  # ... the other plugins
 end
 ```
 
-Recomendado logo depois do `:health`: o `/health` não gera span nem linha de
-log, e o resto da execução fica dentro do span do request. Os plugins rodam na
-ordem das linhas.
+Recommended right after `:health`: `/health` then produces no log line and no
+trace. Plugins run in the order of the lines.
 
-## Opções
+## Options
 
-- `filter:`: nomes de parâmetros a mascarar, além dos padrões (veja
-  [Máscara](#máscara)). Padrão: `[]`.
-- `instrument:`: instrumentações oficiais do OpenTelemetry a ligar. Padrão: `[]`.
-- `log:`: `false` desliga a linha de log por request. Padrão: `true`.
-- `metrics:`: `false` desliga as métricas (veja [Métricas](#métricas)). Padrão:
-  `true`.
+- `filter:`: parameter names to mask in the query, in addition to the defaults
+  (see [Masking](#masking)). Default: `[]`.
+- `log:`: `false` turns off the JSON log line per request. Default: `true`.
+- `sample:`: fraction of requests that become traces, in addition to the ones
+  with errors and the slow ones. Between `0` and `1`. Default: `0.05`.
+- `slow:`: seconds. Requests that take this long or more always become traces.
+  Default: `0.5`.
 
 ```ruby
-plugin.use :telemetry,
-           filter: %w[cpf card_number],
-           instrument: %i[pg net_http],
-           log: true
+plugin.use :telemetry, filter: %w[cpf card_number], sample: 0.1, slow: 1
 ```
 
-### Instrumentações
+An unknown option fails at boot. The 0.26 options (`instrument:`, `metrics:`,
+`span_processor:` and `metric_reader:`) fail too, with the migration message
+(see [Migrating from 0.26](#migrating-from-026)).
 
-`instrument:` aceita `:pg`, `:mysql2`, `:trilogy`, `:net_http`, `:redis` e
-`:faraday`. Cada uma liga a instrumentação correspondente da
-`opentelemetry-ruby-contrib` (por exemplo, `:pg` liga
-`OpenTelemetry::Instrumentation::PG`), e o span de cada consulta ou chamada
-HTTP de saída passa a aparecer no trace sem código do Boto.
+## Environment variables
 
-Se a gem da instrumentação não estiver no Gemfile do projeto, o boot falha
-dizendo qual gem adicionar. Um símbolo fora da lista também falha no boot.
+Read from the environment and from the project's `.env` files:
 
-## Variáveis de ambiente
+- `BOTO_MONITOR_URL`: address of the gateway in production, such as
+  `http://borda:3000`. Without it, the agent sends nothing.
+- `BOTO_MONITOR_TOKEN`: token for sending. Required when `BOTO_MONITOR_URL` is
+  set (without it, boot fails). The gateway refuses batches without the same
+  token.
+- `BOTO_MONITOR_INTERVAL`: seconds between batches. Default: `10`. It does not
+  apply in development (see below).
 
-Lidas do ambiente e dos `.env` do projeto, como as demais variáveis do Boto:
+Where batches go, by environment:
 
-- `OTEL_EXPORTER_OTLP_ENDPOINT`: endpoint OTLP/HTTP para onde os spans vão. O
-  caminho `/v1/traces` é acrescentado, a não ser que o endpoint já o tenha.
-  **Sem ela, nada é exportado e nenhuma conexão é aberta.** Os logs continuam,
-  sem `trace_id` e `span_id`. No development isso é o normal.
-- `OTEL_EXPORTER_OTLP_HEADERS`: cabeçalhos do exportador, no formato
-  `chave=valor,chave2=valor2` (por exemplo, a autenticação do backend).
-- `OTEL_SERVICE_NAME`: nome do serviço no trace. Sem ele, vale o nome da pasta
-  do projeto.
-- `OTEL_METRIC_EXPORT_INTERVAL`: intervalo, em milissegundos, entre os envios
-  de métricas. Padrão: `60000`. Precisa ser um inteiro positivo, senão o boot
-  falha.
+| Environment | Batch destination | What happens without a gateway |
+|---|---|---|
+| development | the gateway of the same process, no HTTP, no token, every 2 s | the agent keeps collecting, but no batch is stored; `boto run` warns |
+| production with `BOTO_MONITOR_URL` | HTTP to `<url>/_boto/ingest`, with `Authorization: Bearer` and gzip | not applicable |
+| production without `BOTO_MONITOR_URL` | none | the agent does not collect; only the log, if on |
 
-As demais variáveis `OTEL_*` (como `OTEL_TRACES_SAMPLER`) são lidas pelo SDK do
-processo, sem opção própria no Boto.
+In production without `BOTO_MONITOR_URL` and with `log: false`, the request
+goes straight through, with no monitoring cost. `boto check` warns when a
+project uses `:telemetry` and production does not set the URL.
 
-No development, com vários projetos no mesmo processo, cada span leva o
-atributo `boto.project` com o nome do projeto ao qual ele pertence.
+## What is collected
 
-## Span do request
+| Data | How |
+|---|---|
+| Per route, verb and status: count, sum and duration histogram | counters preallocated at boot, one series per route |
+| Requests in flight | one counter |
+| Per operation and result (`success`, `failure` or `error`): count, sum and histogram | one series per class and result |
+| Errors that became `500` | grouped by class and by the first backtrace line inside the project, with count, first and last time, message, route, backtrace and the `trace_id` of one occurrence |
+| Traces | request, operation and SQL query spans (see [Traces](#traces)) |
+| Runtime | process CPU, memory, container limits, GC count and database pool usage (see [Runtime](#runtime)) |
 
-Um span do tipo `SERVER` por request:
+Requests with no matched route (404 and 405) go into a series with
+`route: null`. Unknown verbs go into `_OTHER`, so no client can create new
+series by inventing verbs.
 
-- **Nome**: método e rota casada, como `GET /users/:id`. A rota é a declarada no
-  endpoint, nunca o caminho com o id. Sem rota casada (um `404`, por exemplo), o
-  nome é só o método.
-- **Atributos**: `http.request.method`, `url.path`, `url.query` (só se houver
-  query string, já mascarada), `http.route` (só com rota casada),
-  `http.response.status_code` e `boto.project`.
-- **Contexto**: continua o trace de quem chamou, lendo o header `traceparent`
-  (W3C).
-- **Erro**: quando o request vira `500`, o span recebe o status de erro e a
-  exceção é registrada como evento. O status carrega a classe da exceção, não
-  a mensagem.
+The series are sums of integers and floats in a preallocated array. None of
+this allocates a hash per request.
 
-## Span das operations
+## Traces
 
-Cada `Boto::Operation.call` vira um span interno, filho do span do request:
+A trace holds the request and, inside it, spans for:
 
-- **Nome**: o nome da classe, como `Pedidos::Orders::Create`.
-- **`boto.operation.result`**: `success` ou `failure`.
-- **`boto.operation.failure`**: só em falha, com o código do erro da operation.
+- **operation**: each `Boto::Operation.call`, with the class name;
+- **sql**: each query of `boto-rb-data`, with the normalized SQL.
 
-## Linha de log
+Plugin spans are not included in this version.
 
-Uma linha JSON por request, no `stdout`:
+SQL goes out without values: string and number literals become `?`, `IN (...)`
+becomes `IN (?)`, and quoted identifiers stay as they are. SQL is cut at 2000
+characters.
+
+A request becomes a trace when:
+
+- it has an error (`500`): reason `error`;
+- it takes longer than `slow:`: reason `slow`;
+- it falls in the `sample:` draw: reason `sample`;
+- it happens in development: reason `all`, always.
+
+The agent reads the `traceparent` header (W3C) of the incoming request and
+continues the caller's trace. An invalid `traceparent` is ignored. A trace keeps
+up to 200 spans; the excess is dropped. A batch carries at most 100 traces; the
+excess is counted in `runtime.dropped`.
+
+A request that becomes a trace only because of an error or slowness, without
+having been drawn by the sampler, keeps only the request span, because the
+child spans were never built.
+
+## Errors
+
+The errors of a batch are grouped by class and by location (the first backtrace
+line inside the project). Each group keeps the count, the first and last time,
+the message (up to 500 characters), up to 30 backtrace lines, with paths
+relative to the project, and the `trace_id` of one occurrence.
+
+A batch carries at most 50 error groups; the excess is dropped and counted.
+
+## Runtime
+
+Read once per batch, never per request:
+
+- `cpu`: seconds of process CPU since the previous batch;
+- `memory` and `memory_source`: process memory. With a cgroup, it comes from
+  `memory.current` (`cgroup`); without one, from `/proc/self/statm` or `ps`
+  (`process`). The cgroup takes priority because it counts the pages copied on
+  fork only once;
+- `memory_limit` and `cpu_limit`: container limits (`memory.max` and
+  `cpu.max`), when they exist;
+- `gc_count`: GC runs since the previous batch;
+- `pool`: `size` and `in_use` of the database pool. `in_use` is `nil` with the
+  fiber pool, which does not expose the count; with no registered database,
+  `pool` is `nil`;
+- `dropped`: traces and errors the batch dropped because of the limits.
+
+## Batch
+
+A batch is JSON with gzip, sent by `POST` to `<url>/_boto/ingest`. Top-level
+keys: `version`, `service` (the project folder name), `instance` (the process
+hostname), `process` (the pid), `boto`, `started_at`, `from`, `to`, `routes`,
+`operations`, `in_flight`, `errors`, `traces` and `runtime`. Durations are in
+seconds, as floats. Histograms have 15 buckets: from 5 ms to 10 s, plus one
+above 10 s.
+
+`routes` and `operations` carry only what changed since the previous batch. The
+full format is in the [monitor plan](../../docs/plans/2026-11-30-boto-monitor.md).
+
+## Sending
+
+With `BOTO_MONITOR_URL`, one thread per process sends the batch every
+`BOTO_MONITOR_INTERVAL`, with a 2 s timeout. It starts in the plugin's `start`,
+after the fork of each worker, and the request never waits for the network.
+
+- A batch that fails (network error, timeout, a non-2xx response, including 429
+  and 503) is dropped, without retry. The next batch carries fresh data.
+- Each failure becomes one line on `stderr` with the reason, at most one per
+  minute.
+- The process `stop` sends the last batch, waiting up to 5 s.
+
+A failed send does not reach the panel in this version: the failure count lives
+in the process, but it is not included in the batch or sent to the gateway.
+
+## Log
+
+One JSON line per request, on `stdout`:
 
 ```json
 {"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"00f067aa0ba902b7"}
 ```
 
-- `time`: UTC, com milissegundos.
-- `level`: `info`, e `error` quando o status é `500` ou mais.
-- `project`, `method`, `route` (`null` sem rota casada), `path`, `status` e
-  `duration_ms`.
-- `query`: só se houver query string, já mascarada.
-- `trace_id` e `span_id`: só quando há span gravando (com o SDK configurado).
-  Com eles, a linha leva ao trace no backend.
+- `time`: UTC, with milliseconds.
+- `level`: `info`, and `error` when the status is `500` or more.
+- `route` is `null` with no matched route. `query` appears only when there is a
+  query string, already masked.
+- `trace_id` and `span_id` appear only when the request has a trace.
 
-O corpo do request e os headers nunca entram no log nem no span.
+The request body and headers never enter the log or the traces.
 
-## Máscara
+## Masking
 
-Parâmetros da query string cujo nome contém um destes termos têm o valor trocado
-por `[FILTERED]`, no log e nos spans:
+Query string parameters whose name contains one of these terms have their value
+replaced by `[FILTERED]`, in the log and in the traces:
 
 `password`, `passwd`, `secret`, `token`, `authorization`, `api_key`, `apikey`,
 `cookie`, `session`.
 
-A comparação ignora maiúsculas e trata `-` como `_`, e o nome também é decodificado
-antes de comparar. Assim `user_password` e `X-Api-Key` são mascarados. Os nomes
-extras de `filter:` se somam a esses. O nome do parâmetro continua no log; só o
-valor sai.
+The comparison ignores case and treats `-` as `_`, and the name is decoded before
+comparing. So `user_password` and `X-Api-Key` are masked. Extra names from
+`filter:` add to these. The parameter name stays in the log; only the value is
+removed.
 
-## Métricas
+## Migrating from 0.26
 
-O `:telemetry` exporta três métricas, pelo mesmo SDK e pelo mesmo endpoint OTLP
-dos traces (`<endpoint>/v1/metrics`):
+0.27 replaces OpenTelemetry with the agent built into Boto. What changes in a
+project:
 
-| Nome | Tipo | Unidade | Atributos |
-| --- | --- | --- | --- |
-| `http.server.request.duration` | histograma | `s` | `http.request.method`, `http.route` (só com rota casada), `http.response.status_code`, `error.type` (só nos 5xx), `boto.project` |
-| `http.server.active_requests` | contador reversível | `{request}` | `http.request.method`, `boto.project` |
-| `boto.operation.duration` | histograma | `s` | `boto.operation`, `boto.operation.result` (`success`, `failure` ou `error`), `boto.project` |
+- `instrument:`, `metrics:`, `span_processor:` and `metric_reader:` are gone.
+  With them, boot fails and says what changed. Remove the options:
 
-- Os histogramas usam os buckets da convenção semântica HTTP do OpenTelemetry:
-  de 5 ms a 10 s.
-- `error.type` leva a classe da exceção; um `5xx` sem exceção leva o próprio
-  status (`503`).
-- Nenhum atributo leva query string, path ou headers. O `http.route` é a rota
-  declarada no endpoint, como nos spans.
-- Com `metrics: false`, nada disso é registrado. Com `metrics: true` (o padrão)
-  e sem `OTEL_EXPORTER_OTLP_ENDPOINT`, nada é exportado e nenhuma conexão é aberta.
-- Os envios saem a cada `OTEL_METRIC_EXPORT_INTERVAL`. Ao parar o processo, o
-  `stop` exporta o que ainda falta.
+  ```ruby
+  # 0.26
+  plugin.use :telemetry, instrument: %i[pg], metrics: false, filter: %w[cpf]
 
-### `service.instance.id`
+  # 0.27
+  plugin.use :telemetry, filter: %w[cpf]
+  ```
 
-Cada processo leva o atributo de recurso `service.instance.id`, no formato
-`<host>-<pid>`, nos traces e nas métricas. Com `boto run --processes N` ou
-`boto deploy`, cada worker tem o próprio id, então o backend soma as instâncias
-em vez de um worker sobrescrever os outros.
+- Metrics are always collected. `metrics: false` no longer exists.
+- The `OTEL_*` variables are no longer read. For sending, use
+  `BOTO_MONITOR_URL` and `BOTO_MONITOR_TOKEN`.
+- The `opentelemetry-*` and `google-protobuf` gems are gone from this gem. If a
+  project's Gemfile declares them, remove those lines and run `boto bundle`.
+- There is no export to external tools (Jaeger, Grafana, Datadog, Prometheus).
+  The monitor belongs to Boto itself; an export can be proposed later, if asked
+  for.
 
-### Prometheus
+## Out of scope
 
-A gem não traz exportador Prometheus: não existe um exportador oficial para
-Ruby. O caminho é o OpenTelemetry Collector, que recebe o OTLP da aplicação e
-expõe as séries em `/metrics`. Um Collector mínimo:
-
-```yaml
-receivers:
-  otlp:
-    protocols:
-      http:
-        endpoint: 0.0.0.0:4318
-
-exporters:
-  prometheus:
-    endpoint: 0.0.0.0:8889
-    resource_to_telemetry_conversion:
-      enabled: true # sem isto, o service.instance.id não vira label
-
-service:
-  pipelines:
-    metrics:
-      receivers: [otlp]
-      exporters: [prometheus]
-```
-
-A aplicação aponta para o Collector com `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318`.
-No Prometheus, o histograma `http.server.request.duration` aparece como
-`http_server_request_duration_seconds`, com `http_route` e
-`service_instance_id` como labels.
-
-### Estabilidade
-
-As APIs de métricas do OpenTelemetry em Ruby estão na versão 0.x
-(`opentelemetry-metrics-api` 0.10, `opentelemetry-metrics-sdk` 0.22 e
-`opentelemetry-exporter-otlp-metrics` 0.15). Uma versão 0.x pode mudar a API
-entre versões menores, por isso as três estão travadas com `~>` no gemspec (o
-SDK em `~> 0.22.0`, porque a gem atualiza os pontos do histograma direto, sem
-passar pelo caminho completo do SDK). Atualize essas gems com cuidado e
-confira os testes de métricas.
-
-Um método HTTP fora da lista padrão (`GET`, `POST`, `QUERY` etc.) aparece
-como `_OTHER`, como manda a convenção: o cliente não consegue criar séries
-novas inventando métodos.
-
-## Custo por request
-
-Medido no cenário `hello_telemetry` do benchmark (o endpoint mais leve
-possível, com o SDK configurado e exportadores que descartam), com YJIT:
-
-| Configuração | Custo a mais por request |
-|---|---|
-| sem `OTEL_EXPORTER_OTLP_ENDPOINT` e `log: false` | nenhum: o request passa direto |
-| só o log | ~2 µs |
-| spans | ~3 µs |
-| spans e métricas | ~5 µs |
-| spans, métricas e log | ~8 µs |
-
-No hello, isso tira cerca de 28% das req/s; num endpoint que faz uma
-consulta ao banco, a fração é bem menor. Quase todo o custo restante está no
-SDK do OpenTelemetry (criação do span e o lock de cada registro de métrica).
-Para reduzir: `log: false` quando o backend já guarda os traces, e
-amostragem com `OTEL_TRACES_SAMPLER` (por exemplo
-`parentbased_traceidratio` com `OTEL_TRACES_SAMPLER_ARG=0.1`).
-
-## Processos
-
-Com `boto run --processes N` ou `boto deploy` fora de development, cada worker
-configura o SDK depois do fork, com o próprio pid, e leva o próprio
-`service.instance.id`. Ao parar, o `stop` (a drenagem do worker) exporta os
-spans e as métricas que ainda estão na fila.
-
-## Fora de escopo
-
-- **Views configuráveis e exportador Prometheus próprio**: as métricas têm
-  nomes e buckets fixos, e a exportação para Prometheus passa pelo Collector.
-- **Métricas de banco ou de runtime** (GC, memória): não são geradas pela gem.
-- **Sinal de logs do OpenTelemetry**: ainda não é estável em Ruby. A linha de
-  log do Boto é JSON no `stdout`, e muitos backends calculam métricas a partir
-  dos spans.
-- **Instrumentação própria do Sequel**: as instrumentações oficiais de
-  `instrument:` são a forma de cobrir os drivers.
+- HTTP calls between services (`traceparent` on outgoing calls): second
+  delivery.
+- Plugin spans: they need a hook in the core.
+- N+1 detection and alerts.

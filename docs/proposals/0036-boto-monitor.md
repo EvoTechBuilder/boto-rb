@@ -290,3 +290,21 @@ Complementa a Fase 2 (telemetria) e entra antes da Fase 3. Em duas entregas:
   não deve editar; as tabelas são da gem e mudam com ela.
 - **Exportador Prometheus (`/metrics`):** exige agregação entre workers e
   containers, que é o que o gateway já faz.
+
+## Desvios na implementação
+
+- **Spans de plugin** ficam para a segunda entrega: precisam de um gancho no
+  core em volta de cada plugin.
+- **Agente das operations** é achado por um registro do nome do projeto para
+  o agente, porque `Boto::Operation` não recebe o `env` do request.
+- **Pool do banco:** `in_use` sai `nil` com o pool de fila temporizada do
+  Sequel, que não expõe a contagem.
+- **Store do gateway em produção** abre no primeiro uso, não no `start`: o
+  `:database` é plugin de endpoint e inicia depois do `:gateway`. As
+  checagens de boot (`:auth`, `BOTO_MONITOR_TOKEN`, `:database`) continuam no
+  `attach`.
+- **Sem `db/monitor.sqlite3` próprio:** o `boto add` já gera o
+  `config/database.yml` de todo template HTTP; o monitor usa esse banco
+  (SQLite por padrão, `DATABASE_URL` em produção).
+- **CPU, GC e descartes** se somam dentro do minuto (os dois stores); a
+  memória fica com o último lote.

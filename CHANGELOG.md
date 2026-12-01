@@ -4,6 +4,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Monitor for the solution, without OpenTelemetry. The `:telemetry` plugin is now an agent that collects request metrics per route and status (count, sum and duration histogram), requests in flight, metrics per operation and result (`success`, `failure` or `error`), errors that became `500` grouped by class and location, traces (with operation and SQL spans, the SQL without values) and runtime (CPU, memory, container limits, GC and database pool). Traces are kept by `sample:` (default `0.05`), by error and by `slow:` (default `0.5` s); in development, all of them.
+- `BOTO_MONITOR_URL`, `BOTO_MONITOR_TOKEN` and `BOTO_MONITOR_INTERVAL`: the agent sends batches to the gateway over HTTP, with gzip and `Authorization: Bearer`. In development, the batch goes straight to the gateway of the same process.
+- `boto-rb-gateway` receives batches at `POST /_boto/ingest` (token checked in constant time; 413 above 1 MiB decompressed; 429 with 64 batches in progress).
+- `boto-rb-gateway` in production: does not mount services; stores the monitor in the project database (SQLite by default, Postgres through `config/database.yml`), with the `boto_monitor_*` tables applied automatically on first use (under an advisory lock on Postgres), and retention through `retention:` (default 7 days for metrics, 3 for traces and errors), purged every hour.
+- **Monitor** tab in the `/_boto` panel: a view of the solution and of each service (routes, errors, traces and runtime), with the data served as JSON by `GET /_boto/monitor/...`. In production, the panel sits behind the `:auth` of the gateway project.
+- The `gateway` template generates `config/environments/production/plugins.rb` with the panel's `:auth` (users in `PANEL_USERS`) and the `Dockerfile`.
+- `boto run` warns, in development, when `:telemetry` is used and the solution has no gateway.
+- `boto check` warns when a project uses `:telemetry` and production does not set `BOTO_MONITOR_URL`.
+- `Boto::Database::QueryHook` in `boto-rb-data`: `subscribe` and `unsubscribe` receive the SQL and the duration of each query. Without a subscriber, the query is not measured. `:database` turns the hook on by itself.
+
+### Changed
+
+- **BREAKING:** `:telemetry` no longer uses OpenTelemetry. The data goes to the gateway monitor, and there is no OTLP export anymore.
+- **BREAKING:** in production, `:gateway` no longer refuses to boot; it only receives batches and serves the panel. It does not route traffic; the ingress still does that. Boot fails without `:auth` in `config/plugins.rb`, without `BOTO_MONITOR_TOKEN` and without `:database`.
+- In development, `:telemetry` always collects, and the batch goes to the gateway of the same process every 2 s (`BOTO_MONITOR_INTERVAL` does not apply there).
+- The request log line carries `trace_id` and `span_id` only when the request has a trace.
+- Migration: replace `plugin.use :telemetry, instrument: ..., metrics: ...` with `plugin.use :telemetry, ...` keeping only `filter:`, `log:`, `sample:` or `slow:`; remove `OTEL_*` from the environment and the `.env`; and remove the `opentelemetry-*` gems from the project's Gemfile, if declared, then run `boto bundle`.
+
+### Removed
+
+- **BREAKING:** `instrument:`, `metrics:`, `span_processor:` and `metric_reader:` of `:telemetry`. Using them fails at boot with the migration message.
+- **BREAKING:** the `OTEL_*` variables are no longer read, and export to Jaeger, Grafana, Datadog or any OTLP backend is dropped in this version.
+- **BREAKING:** the `opentelemetry-*` and `google-protobuf` gems are removed from the `boto-rb-telemetry` dependencies.
+
+### Fixed
+
+- `boto g model` with a string field without size (`name:string`) wrote `max: ` with no value and the model failed to load.
+- `boto deploy prepare` of a gateway copied the services it references, so `boto deploy` refused a solution with several HTTP projects. The gateway now ships alone (its refs only route services in development), and `boto run` of a gateway without refs takes the `PORT` of the process.
+
 ## [0.26.1] - 2026-11-30
 
 ### Added

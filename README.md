@@ -852,11 +852,11 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | `:openapi` | [`boto-rb`](gems/boto-rb) | Serve o documento OpenAPI em qualquer ambiente: `path:` (`/openapi.json`), `title:` (o namespace do projeto), `description:`, `version:` (`"0.0.0"`) e `auth:` (`true`, protegido pelo `:auth` do projeto). |
 | `:swagger_ui` | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | [Swagger UI](https://swagger.io/tools/swagger-ui/) em `/docs` (`path:`), com os arquivos embutidos na gem, sem CDN. Precisa do `:openapi`. |
 | `:scalar` | [`boto-rb-scalar`](gems/boto-rb-scalar) | [Scalar](https://github.com/scalar/scalar) em `/scalar` (`path:`), alternativa ao Swagger UI, com os arquivos embutidos na gem e sem telemetria, proxy ou IA da Scalar. Precisa do `:openapi` e convive com o `:swagger_ui`. |
-| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Um span [OpenTelemetry](https://opentelemetry.io) por request e por operation, métricas de HTTP e de operations, uma linha de log JSON por request (com o `trace_id`) e máscara de parâmetros sensíveis. Exporta só com `OTEL_EXPORTER_OTLP_ENDPOINT`. Opções: `filter:`, `instrument:`, `log:` e `metrics:`. |
+| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Agente de monitoramento: métricas por rota e operation, erros agrupados, traces amostrados (com SQL) e runtime. Envia os lotes ao gateway (`BOTO_MONITOR_URL`) e, em development, ao gateway do mesmo processo. Também uma linha de log JSON por request e máscara de parâmetros sensíveis. Opções: `filter:`, `log:`, `sample:` e `slow:`. |
 | `:hosts` | [`boto-rb-security`](gems/boto-rb-security) | Só aceita os hosts de `allow:`, contra DNS rebinding. |
 | `:cors` | [`boto-rb-security`](gems/boto-rb-security) | [CORS](https://developer.mozilla.org/docs/Web/HTTP/CORS) com `origins:`, `methods:`, `headers:`, `expose:`, `credentials:` e `max_age:`. Responde o preflight. |
 | `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks). |
-| `:gateway` | [`boto-rb-gateway`](gems/boto-rb-gateway) | Monta os serviços das `refs` do projeto, cada um em `/<projeto>` (`prefixes:`), e serve o painel `/_boto` (`panel:`, ligado só em development). Só em development e test. |
+| `:gateway` | [`boto-rb-gateway`](gems/boto-rb-gateway) | Monta os serviços das `refs` do projeto, cada um em `/<projeto>` (`prefixes:`), e serve o painel `/_boto` com a aba Monitor (`panel:`). Em production, não monta os serviços: recebe os lotes do `:telemetry` (`/_boto/ingest`) e guarda o monitor (`retention:`). Não roteia tráfego em production. |
 | `:rate_limit` | [`boto-rb-security`](gems/boto-rb-security) | Limite por chave (`limit:` e `period:`), em memória. Com o [`boto-rb-redis`](gems/boto-rb-redis), a contagem é compartilhada entre processos. |
 
 ### Ordem de execução
@@ -958,9 +958,11 @@ end
 
 ### Telemetria
 
-Um span OpenTelemetry por request e por operation, métricas de HTTP e de
-operations (duração, requests em andamento), e uma linha de log JSON por request
-no `stdout`, com a máscara de parâmetros sensíveis. Vem na gem
+Um agente de monitoramento próprio, sem OpenTelemetry: métricas por rota e por
+operation (contagem, duração e status), erros agrupados, traces de alguns
+requests (com os spans das operations e das consultas SQL), runtime (CPU,
+memória, GC e pool do banco) e uma linha de log JSON por request no `stdout`,
+com a máscara de parâmetros sensíveis. Vem na gem
 [`boto-rb-telemetry`](gems/boto-rb-telemetry):
 
 ```ruby
@@ -970,29 +972,48 @@ gem "boto-rb-telemetry"
 # apps/pedidos/config/plugins.rb
 Boto::Plugin.configure do |plugin|
   plugin.use :health
-  plugin.use :telemetry              # span por request e operation, log JSON
+  plugin.use :telemetry              # agente do monitor e log JSON
   # ... os demais plugins
 end
 ```
 
-Para exportar os spans e as métricas, o ambiente (ou o `.env` do projeto) define
-`OTEL_EXPORTER_OTLP_ENDPOINT`. Sem ela, nada é exportado e nenhuma conexão é
-aberta, mas os logs continuam (sem `trace_id`). As métricas são
-`http.server.request.duration`, `http.server.active_requests` e
-`boto.operation.duration`, com `metrics: false` para desligar. Cada processo
-leva um `service.instance.id`. Para o Prometheus, as métricas passam por um
-OpenTelemetry Collector, já que a gem não traz exportador Prometheus. O
-exemplo de log abaixo mostra a linha com o `trace_id`:
+O agente envia os lotes ao gateway (a gem `boto-rb-gateway`), que guarda os
+dados e mostra tudo na aba Monitor do painel `/_boto`:
 
-```json
-{"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf9...","span_id":"00f0..."}
+- **Development:** o gateway da solution roda no mesmo processo. Sem a
+  variável de envio, nada é preciso; os dados ficam em memória, na última hora.
+- **Production:** o projeto gateway recebe os lotes em `/_boto/ingest` e guarda
+  no banco (SQLite por padrão, ou Postgres), com retenção configurável. O
+  serviço define `BOTO_MONITOR_URL` (o endereço do gateway) e
+  `BOTO_MONITOR_TOKEN` (o token que o gateway confere). Sem `BOTO_MONITOR_URL`,
+  o agente não coleta nada em production.
+
+```ruby
+# apps/borda/config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :health
+  plugin.use :gateway, retention: { metrics: 7, traces: 3 }   # dias
+end
+
+# apps/borda/config/environments/production/plugins.rb: o :auth do painel
+Boto::Plugin.configure do |plugin|
+  plugin.use :auth, strategy: :basic,
+                    credentials: -> { plugin.env.fetch("PANEL_USERS").split(",").to_h { _1.split(":", 2) } }
+end
 ```
 
-Com o `trace_id`, a linha leva ao trace no backend. Corpo e headers nunca entram
-no log nem nos spans, e os valores de parâmetros sensíveis da query saem como
-`[FILTERED]`. As opções (`filter:`, `instrument:`, `log:`), as variáveis
-`OTEL_*` e o que vai em cada span estão no
-[README da gem](gems/boto-rb-telemetry/README.md).
+O exemplo de log abaixo mostra a linha de um request com trace; o `trace_id`
+leva ao trace no painel:
+
+```json
+{"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"00f067aa0ba902b7"}
+```
+
+Corpo e headers nunca entram no log nem nos traces, e os valores de parâmetros
+sensíveis da query saem como `[FILTERED]`. As opções (`filter:`, `log:`,
+`sample:`, `slow:`), as variáveis `BOTO_MONITOR_*`, o formato do lote e a
+migração da 0.26 estão no [README da gem](gems/boto-rb-telemetry/README.md). O
+monitor e o painel estão no [README do gateway](gems/boto-rb-gateway/README.md).
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
@@ -1053,9 +1074,16 @@ Gateway borda on http://localhost:3000
 - **Painel `/_boto`:** lista os serviços com prefixo, porta, health (chamado
   no mesmo processo), rotas, links do OpenAPI e do Swagger e as variáveis da
   solution e de cada projeto, com senhas, tokens e chaves mascarados. Também
-  em JSON, em `/_boto/services.json`. Fica ligado só em development.
-- **Produção:** o gateway não sobe em `production` por enquanto. Lá, cada
-  serviço roda separado, atrás do ingress.
+  em JSON, em `/_boto/services.json`. Em development, o painel é livre; em
+  production, fica atrás do `:auth` do projeto gateway.
+- **Monitor:** a aba Monitor do painel mostra a solution e cada serviço (rotas,
+  erros, traces e runtime) a partir dos dados do `:telemetry`. Em development,
+  os dados ficam em memória; em production, o gateway recebe os lotes em
+  `/_boto/ingest` e os guarda no banco, com retenção. Veja o
+  [README do gateway](gems/boto-rb-gateway/README.md).
+- **Produção:** o gateway não monta os serviços em `production`: cada serviço
+  roda separado, atrás do ingress, e o gateway só recebe os lotes do monitor e
+  serve o painel.
 
 ```ruby
 # apps/borda/config/plugins.rb
@@ -1257,9 +1285,9 @@ Só entram templates das gems do bundle, e os nomes oficiais (`webapi`,
 | [`boto-rb-redis`](https://rubygems.org/gems/boto-rb-redis) | Store Redis do `:rate_limit`. |
 | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | Plugin `:swagger_ui`. |
 | [`boto-rb-scalar`](gems/boto-rb-scalar) | Plugin `:scalar`. |
-| [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Plugin `:telemetry`: spans OpenTelemetry por request e operation, métricas OTLP e log JSON por request. |
+| [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Plugin `:telemetry`: agente do monitor (métricas, erros, traces com SQL e runtime), envio ao gateway e log JSON por request. |
 | [`boto-rb-data`](gems/boto-rb-data) | `Boto::Repository`, plugin `:database` e migrations, sobre o Sequel. |
-| [`boto-rb-gateway`](gems/boto-rb-gateway) | Template `gateway`, plugin `:gateway` e o painel `/_boto`. |
+| [`boto-rb-gateway`](gems/boto-rb-gateway) | Template `gateway`, plugin `:gateway`, o painel `/_boto` e o monitor (guardado em memória em development e no banco em production). |
 
 O módulo Ruby é sempre `Boto`, e o executável é `boto`. As gems se chamam
 `boto-rb-*` porque o nome `boto` já existia no RubyGems.
