@@ -4,6 +4,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Authentication schemes in `Boto::Authentication` (`Bearer`, `Basic`, `ApiKey`, `Jwt` and `Signature`) to inherit from: a project subclass overrides `authenticate` and gets the data the scheme already extracted and validated (the token, `username, password`, the key, the verified JWT claims or the signed body). What it returns is the endpoint's `principal`, and `nil` answers 401. `strategy:` and the endpoint's `authenticate` take the subclass, and `strategy: :name` finds `Boto::Authentication::Name`. A new scheme inherits from `Boto::Authentication` itself.
+- `authorize { |principal, **params| ... }` in endpoints: runs after `:auth`, a false result answers 403. Asking for an unknown param, `skip :auth` or a project without `:auth` fail at boot.
+- `rate_limit limit:, period:, key:` in endpoints: a limit of its own, keyed by a param, a body field or a callable, on the store of the project's `:rate_limit` (or an in-memory one). It counts before `authorize`, stores the key as a digest and answers 429 with `Retry-After`.
+- `unauthorized` in endpoints, next to `not_found` and the others.
+- `Boto::Security::Password.hash` and `.verify`: scrypt from OpenSSL, with a random salt and the costs stored in the hash.
+- `Boto::Security::Token.issue` and `.random`, and `issue_token(claims, expires_in:)` on the `:auth` plugin, which signs with the project's `:jwt`.
+- `app.plugin(name)` returns the project's plugin instance, or `nil`.
+- `Boto::Security::Secrets.digest` is public.
+- `boto check` warns about each middleware file that still defines its class without `Middlewares`.
+
+### Changed
+
+- The middlewares folder (`middlewares/` or the one in `paths:`) loads under `<Project>::Middlewares`: `middlewares/request_id.rb` is `Pedidos::Middlewares::RequestId`. **Rename the class in each middleware file**; the boot fails with the fix otherwise, and `boto check` lists the files. References to the old name (`Pedidos::RequestId`, in `config/app.rb` or endpoints) keep working with a warning until 1.0.
+- `Boto::Plugins::Auth::Jwt` (and the other strategies) now take the extracted data in `authenticate` and read the request in `call(env)`. Code that subclassed them and overrode `authenticate(env)` must move to the new contract.
+
+### Deprecated
+
+- `Boto::Plugins::Auth::Basic`, `Bearer`, `ApiKey`, `Jwt` and `Signature`: use `Boto::Authentication::*`. Removed in 1.0.
+- Referencing a project middleware without `Middlewares` (`Pedidos::RequestId`). Removed in 1.0.
+
 ### Fixed
 
 - The `:auth` that `authenticate` builds for an endpoint now gets the project's env, like the one in `config/plugins.rb`.

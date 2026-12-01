@@ -63,6 +63,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Configurando plugins](#plugins)
   - [Plugins disponíveis](#plugins-disponíveis)
   - [Ordem de execução](#ordem-de-execução)
+  - [Autenticação](#autenticação)
   - [Middlewares](#middlewares)
   - [Configuração por ambiente](#configuração-por-ambiente)
   - [Variáveis e arquivos `.env`](#variáveis-e-arquivos-env)
@@ -259,6 +260,10 @@ end
   `models`, `repositories`, `schemas` e `migrations` aceitam uma pasta
   relativa ao projeto. A pasta declarada ocupa o lugar da padrão e é raiz:
   `domain/models/order.rb` vira `Pedidos::Order`.
+- **Middlewares:** a pasta de middlewares (a padrão ou a declarada) é a
+  exceção: carrega sob `Pedidos::Middlewares`. `middlewares/request_id.rb`
+  vira `Pedidos::Middlewares::RequestId`, e `middlewares/auth/user_token.rb`
+  vira `Pedidos::Middlewares::Auth::UserToken`.
 - **Pastas extras:** qualquer outra pasta do projeto com `.rb` é carregada sob o
   namespace do projeto, com o nome da pasta. `utils/money.rb` vira
   `Pedidos::Utils::Money`, e `domain/services/pricing.rb` vira
@@ -352,7 +357,9 @@ end
 | `returns Schema` / `returns [Schema]` | Serializa a saída. Sem `returns`, o retorno vira JSON direto, e `nil` vira `204`. |
 | `status 201` | Status de sucesso. |
 | `summary "..."` / `errors 404, 409` | Documentação no OpenAPI. |
-| `skip :plugin` / `authenticate :estratégia, ...` | Exceções aos [plugins](#plugins) do projeto. |
+| `skip :plugin` / `authenticate :estratégia, ...` | Exceções aos [plugins](#plugins) do projeto. `authenticate` também aceita uma [estratégia do projeto](#autenticação). |
+| `authorize { \|principal, id:\| ... }` | Regra de acesso depois do `:auth`: falso responde `403`. O bloco recebe o principal e os params que declarar. |
+| `rate_limit limit:, period:, key:` | Limite próprio do endpoint, por um param, um campo do body ou um bloco (ex.: tentativas de login por email). Passou, `429`. |
 | `middleware Classe, ...` | [Middleware](#middlewares) só deste endpoint. |
 
 Só os params declarados chegam ao `call`, já convertidos para o tipo.
@@ -764,7 +771,9 @@ As respostas de erro seguem o formato *Problem Details*
 | Param ou corpo inválido | `422`, com a lista de `errors` |
 | Rota inexistente | `404` |
 | Verbo não suportado | `405`, com o header `Allow` |
-| `not_found`, `bad_request`, `unprocessable` no endpoint | `404`, `400`, `422` |
+| `not_found`, `bad_request`, `unprocessable`, `unauthorized` no endpoint | `404`, `400`, `422`, `401` |
+| `authorize` que nega | `403` |
+| `rate_limit` do endpoint estourado | `429`, com `Retry-After` |
 | Exceção não tratada | `500`, com detalhes só em development |
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
@@ -900,7 +909,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Agente de monitoramento: métricas por rota e operation, erros agrupados, traces amostrados (com SQL, plugins e chamadas HTTP), N+1 e runtime. Envia os lotes ao gateway (`BOTO_MONITOR_URL`) e, em development, ao gateway do mesmo processo. Também uma linha de log JSON por request e máscara de parâmetros sensíveis. Opções: `filter:`, `log:`, `sample:`, `slow:`, `http:`, `propagate:` e `n_plus_one:`. |
 | `:hosts` | [`boto-rb-security`](gems/boto-rb-security) | Só aceita os hosts de `allow:`, contra DNS rebinding. |
 | `:cors` | [`boto-rb-security`](gems/boto-rb-security) | [CORS](https://developer.mozilla.org/docs/Web/HTTP/CORS) com `origins:`, `methods:`, `headers:`, `expose:`, `credentials:` e `max_age:`. Responde o preflight. |
-| `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks). |
+| `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks), ou uma [do projeto](#autenticação), herdando de uma delas. |
 | `:gateway` | [`boto-rb-gateway`](gems/boto-rb-gateway) | Monta os serviços das `refs` do projeto, cada um em `/<projeto>` (`prefixes:`), e serve o painel `/_boto` com a aba Monitor (`panel:`). Em production, não monta os serviços: recebe os lotes do `:telemetry` (`/_boto/ingest`) e guarda o monitor (`retention:`). Não roteia tráfego em production. |
 | `:rate_limit` | [`boto-rb-security`](gems/boto-rb-security) | Limite por chave (`limit:` e `period:`), em memória. Com o [`boto-rb-redis`](gems/boto-rb-redis), a contagem é compartilhada entre processos. |
 
@@ -926,6 +935,100 @@ A ordem vale dentro de cada grupo:
 No template `webapi`, a ordem resultante é `:health`, `:cors`, `:auth` e
 `:rate_limit`.
 
+### Autenticação
+
+O `:auth` não faz o login por você: ele entrega as peças, e o código de quem é
+o usuário, onde ele fica e o que ele pode fazer continua no projeto.
+
+**Estratégia do projeto.** Cada esquema é uma classe em `Boto::Authentication`
+(`Bearer`, `Basic`, `ApiKey`, `Jwt` e `Signature`). O esquema lê o header,
+valida o formato e a assinatura e compara em tempo constante. O projeto herda
+do esquema e escreve só a regra, em `authenticate`, que já recebe o dado
+extraído. O retorno vira o `principal` do endpoint, e `nil` responde `401`.
+
+```ruby
+# apps/pedidos/middlewares/auth/user_token.rb
+class Pedidos::Middlewares::Auth::UserToken < Boto::Authentication::Jwt
+  # O Jwt já conferiu assinatura, exp, iss e aud.
+  def authenticate(claims)
+    Pedidos::UserRepository.find(claims["sub"])   # usuário apagado: nil, 401
+  end
+end
+
+# apps/pedidos/config/plugins.rb
+plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
+                  algorithms: %w[HS256], secret: -> { plugin.env.fetch("JWT_SECRET") }
+```
+
+| Esquema | `authenticate` recebe | Sem sobrescrever |
+|---|---|---|
+| `Bearer` | o token | confere contra `tokens:` |
+| `Basic` | `username, password` | confere contra `credentials:` |
+| `ApiKey` | a chave do `header:` | confere contra `keys:` |
+| `Jwt` | as claims verificadas | devolve as claims |
+| `Signature` | o corpo assinado | devolve o principal padrão |
+
+- `strategy: :jwt` é o atalho de `Boto::Authentication::Jwt`. Uma subclasse
+  entra pelo nome da classe, também no `authenticate` do endpoint.
+- Ao sobrescrever `authenticate`, `tokens:`, `credentials:` e `keys:` deixam de
+  ser obrigatórios. Opções próprias vão no `configure` privado, chamando
+  `super` com as do esquema.
+- A pasta recomendada é `middlewares/auth/`. A estratégia não é um
+  `Boto::Middleware`: não entra no `app.middleware`, só no `strategy:` e no
+  `authenticate`.
+- Os nomes antigos (`Boto::Plugins::Auth::Jwt` e os outros) funcionam com
+  aviso até a 1.0.
+
+**Autorização.** `authorize` roda depois do `:auth`, com o principal e os
+params que o bloco pedir:
+
+```ruby
+class Pedidos::Orders::Destroy < Boto::Endpoint
+  delete "/orders/:id"
+  param :id, Integer
+  authorize { |user, id:| user.admin? || user.owns_order?(id) }   # falso: 403
+
+  def call(id:) = Pedidos::OrderRepository.delete(id)
+end
+```
+
+Um `authorize` com `skip :auth`, sem `:auth` no projeto ou pedindo um param que
+não existe faz o boot falhar.
+
+**Login.** As partes fáceis de errar vêm prontas:
+
+```ruby
+# apps/pedidos/endpoints/sessions/create.rb
+class Pedidos::Sessions::Create < Boto::Endpoint
+  post "/sessions"
+  skip :auth
+  rate_limit limit: 5, period: 60, key: :email
+  body Pedidos::LoginSchema
+
+  def call(body:)
+    user = Pedidos::UserRepository.find_by(:email, body.email)
+    unauthorized unless user && Boto::Security::Password.verify(body.password, user.password_hash)
+
+    { token: app.plugin(:auth).issue_token({ sub: user.id }, expires_in: 3600) }
+  end
+end
+```
+
+- `Boto::Security::Password.hash(senha)` e `.verify(senha, hash)`: scrypt do
+  OpenSSL, com sal aleatório e os custos gravados no hash. `verify` compara em
+  tempo constante e devolve `false` para um hash inválido. O hash custa ~50 ms
+  de CPU, então use `rate_limit` na rota de login.
+- `app.plugin(:auth).issue_token(claims, expires_in:)` assina com o mesmo `:jwt`
+  que verifica os requests, e acrescenta `iat`, `exp`, `iss` e `aud`. Com outra
+  estratégia, ou com um `:jwt` que só tem `public_key:`, é erro.
+  `Boto::Security::Token.issue(claims, expires_in:, algorithm:, secret:)` (ou
+  `private_key:`) serve sem o plugin.
+- `Boto::Security::Token.random` gera um token opaco, para quem guarda sessões
+  no banco.
+- `rate_limit` do endpoint usa o store do `:rate_limit` do projeto (memória ou
+  Redis), conta antes do `authorize` e grava a chave como digest, sem o email
+  em texto. O limite por IP do projeto continua valendo antes.
+
 ### Middlewares
 
 Para código próprio que roda em volta do request (request id, timing,
@@ -935,7 +1038,7 @@ tripla `[status, headers, body]`.
 
 ```ruby
 # apps/pedidos/middlewares/request_id.rb
-class Pedidos::RequestId < Boto::Middleware
+class Pedidos::Middlewares::RequestId < Boto::Middleware
   def call(env)
     id = env["HTTP_X_REQUEST_ID"] ||= SecureRandom.uuid
     status, headers, body = call_next(env)
@@ -947,13 +1050,13 @@ end
 ```ruby
 # apps/pedidos/config/app.rb
 Boto.configure do |app|
-  app.middleware [Pedidos::RequestId, Pedidos::Timing]
+  app.middleware [Pedidos::Middlewares::RequestId, Pedidos::Middlewares::Timing]
 end
 
 # apps/pedidos/endpoints/orders/create.rb
 class Pedidos::Orders::Create < Boto::Endpoint
   post "/orders"
-  middleware Pedidos::Audit, action: "create_order"
+  middleware Pedidos::Middlewares::Audit, action: "create_order"
   # ...
 end
 ```
@@ -975,6 +1078,10 @@ end
   um `Boto::Error`, que vira resposta JSON como em qualquer endpoint.
 - A mesma instância atende todos os requests: não guarde estado do request
   em variáveis de instância.
+- Os arquivos de `middlewares/` carregam sob `Pedidos::Middlewares` (0.29).
+  Referências ao nome antigo (`Pedidos::RequestId`) funcionam com aviso até a
+  1.0, mas a classe do arquivo precisa ter o nome novo; senão o boot falha e
+  diz a correção. O `boto check` aponta os arquivos antes de atualizar.
 
 ### OpenAPI e Swagger UI
 
