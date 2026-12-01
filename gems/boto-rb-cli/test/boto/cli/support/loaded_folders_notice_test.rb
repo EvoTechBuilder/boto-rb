@@ -24,6 +24,10 @@ class Boto::CLI::LoadedFoldersNoticeTest < Minitest::Test
     assert_empty warnings_for(%w[domain], paths: { models: "domain/models" })
   end
 
+  def test_an_empty_folder_does_not_warn
+    assert_empty warnings_for([], empty: %w[models], paths: { models: "domain/models" })
+  end
+
   def test_folder_holding_the_declared_migrations_does_not_warn
     assert_empty warnings_for(%w[infra/db/migrations], paths: { migrations: "infra/db/migrations" })
   end
@@ -42,13 +46,20 @@ class Boto::CLI::LoadedFoldersNoticeTest < Minitest::Test
 
   private
 
-  def warnings_for(folders, paths: {})
+  # Each folder gets a Ruby file; the ones in empty: stay as the templates leave them, with a .keep only.
+  def warnings_for(folders, paths: {}, empty: [])
     Dir.mktmpdir do |dir|
-      folders.each { FileUtils.mkdir_p(File.join(dir, _1)) }
+      folders.each { write_ruby_file(dir, _1) }
+      empty.each { FileUtils.mkdir_p(File.join(dir, _1)) }
       project = Boto::Project.new(name: PROJECT, template: :webapi, refs: [], line: 1, paths: paths)
       layout = Boto::ProjectLayout.new(project, dir: dir)
 
       Boto::CLI::LoadedFoldersNotice.new(project: project, layout: layout).warnings
     end
+  end
+
+  def write_ruby_file(dir, folder)
+    FileUtils.mkdir_p(File.join(dir, folder))
+    File.write(File.join(dir, folder, "code.rb"), "")
   end
 end

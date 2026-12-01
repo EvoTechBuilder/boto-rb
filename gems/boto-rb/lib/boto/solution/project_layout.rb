@@ -7,6 +7,7 @@ module Boto
     CODE_KINDS = (::Boto::Project::DEFAULT_PATHS.keys - %i[migrations]).freeze
     IGNORE_OPTION = :ignore
     RUBY_FILES = "*.rb"
+    RUBY_TREE = "**/*.rb"
     HIDDEN_PREFIX = "."
 
     def initialize(project, dir:)
@@ -31,6 +32,11 @@ module Boto
     def source_dirs
       excluded = ignored
       children_dirs.reject { |name| name.start_with?(HIDDEN_PREFIX) || excluded.include?(absolute(name)) }.sort
+    end
+
+    # True when the folder (relative to the project) holds Ruby files at any depth.
+    def ruby_files?(folder)
+      !Dir.glob(RUBY_TREE, base: absolute(folder)).empty?
     end
 
     private

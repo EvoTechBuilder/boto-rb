@@ -22,7 +22,8 @@ module Boto
       private
 
       def unlisted_folders
-        @layout.source_dirs - declared_folders
+        # An empty folder (the .keep the templates create) loads nothing, so it is not worth a warning.
+        (@layout.source_dirs - declared_folders).select { |folder| @layout.ruby_files?(folder) }
       end
 
       # A declared folder such as domain/models is loaded through its parent, so the parent is not unlisted.
