@@ -9,3 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends default-mysql-c
 # The ruby image installs gems as root in /usr/local/bundle; bin/setup runs bundle install as boto.
 RUN useradd --create-home --uid 1000 boto && chown -R boto:boto /usr/local/bundle
 USER boto
+# boto run listens on 127.0.0.1 by default, which only the container itself reaches; the editor forwards the
+# ports (forwardPorts in devcontainer.json) from outside, so the server listens on every interface here.
+ENV BOTO_HOST=0.0.0.0

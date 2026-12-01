@@ -161,6 +161,17 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     assert_equal %({"status":"ok"}), response.body
   end
 
+  def test_boto_host_sets_the_host_and_the_option_wins
+    assert_equal 0, run_command([], env: { "BOTO_HOST" => "0.0.0.0" })
+    assert_equal "0.0.0.0", @server.host
+
+    assert_equal 0, run_command(%w[--host 127.0.0.2], env: { "BOTO_HOST" => "0.0.0.0" })
+    assert_equal "127.0.0.2", @server.host
+
+    assert_equal 0, run_command([], env: { "BOTO_HOST" => "" })
+    assert_equal HOST, @server.host
+  end
+
   def test_port_and_host_options_are_passed_to_the_server
     assert_equal 0, run_command(%w[--port 4000 --host 0.0.0.0])
 

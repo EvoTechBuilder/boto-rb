@@ -88,6 +88,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `.env` do próprio projeto fixa a porta (`0` = livre); com um projeto
   `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço
   segue na própria porta. `PORT` sempre existe no `app.env` do projeto servido.
+  Escuta em `127.0.0.1`; `--host` ou `BOTO_HOST` trocam (o dev container usa
+  `0.0.0.0` e encaminha as portas 3000 a 3004).
   Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
   workers que dividem a porta; em development avisa quando o reactor fica
   bloqueado

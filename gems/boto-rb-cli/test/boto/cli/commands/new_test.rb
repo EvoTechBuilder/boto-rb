@@ -210,6 +210,18 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     end
   end
 
+  def test_dev_container_forwards_the_ports_of_boto_run_and_listens_on_every_interface
+    %w[sqlite postgres].each do |driver|
+      Dir.mktmpdir do |cwd|
+        new_command(["shop", "--dev-container", "--database", driver], cwd: cwd).call
+        devcontainer = JSON.parse(read_dev_container(cwd, "devcontainer.json"))
+
+        assert_equal [3000, 3001, 3002, 3003, 3004], devcontainer["forwardPorts"], driver
+        assert_includes read_dev_container(cwd, "Dockerfile"), "ENV BOTO_HOST=0.0.0.0"
+      end
+    end
+  end
+
   def test_sqlite_dev_container_installs_no_database_client
     Dir.mktmpdir do |cwd|
       new_command(["shop", "--dev-container"], cwd: cwd).call

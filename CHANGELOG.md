@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `BOTO_HOST`: the host `boto run` binds when `--host` is not given (default `127.0.0.1`).
+
+### Fixed
+
+- The dev container of `boto new --dev-container` did not expose the services: `boto run` listened on `127.0.0.1`, which only the container reaches, and `devcontainer.json` forwarded no port. The Dockerfile now sets `BOTO_HOST=0.0.0.0` and `devcontainer.json` forwards ports 3000 to 3004. Solutions created before can add both lines by hand.
+
 ## [0.26.0] - 2026-11-30
 
 ### Added

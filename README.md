@@ -127,9 +127,12 @@ bin/boto test                # roda os testes de todos os projetos
 Zed e GitHub Codespaces abrem como ambiente de desenvolvimento:
 
 - `Dockerfile`: imagem oficial `ruby` na versão da solution, usuário `boto`
-  (não `root`) e, com postgres ou mysql, o cliente do banco.
-- `devcontainer.json`: roda o `bin/setup` ao criar o container e sugere a
-  extensão Ruby LSP.
+  (não `root`), `BOTO_HOST=0.0.0.0` e, com postgres ou mysql, o cliente do
+  banco.
+- `devcontainer.json`: roda o `bin/setup` ao criar o container, sugere a
+  extensão Ruby LSP e encaminha as portas 3000 a 3004 (`forwardPorts`), as
+  que o `boto run` usa: o gateway ou o primeiro serviço na 3000, e os
+  seguintes na sequência. Com mais serviços, acrescente as portas na lista.
 - `compose.yaml` (só com `--database postgres` ou `mysql`): sobe o banco
   junto, na mesma rede do container, então o `localhost` das URLs padrão do
   `config/database.yml` já funciona. O banco aceita conexão sem senha e não
@@ -1103,6 +1106,9 @@ cd ../build/pedidos && bundle exec boto deploy
 - Em produção as variáveis vêm do ambiente: nenhum `.env` vai para a imagem.
 - Migrations não rodam no `boto deploy`: rode `boto db migrate` como etapa do
   seu pipeline.
+- **Host:** o `boto run` escuta em `127.0.0.1`; `--host` ou `BOTO_HOST`
+  trocam (o dev container usa `BOTO_HOST=0.0.0.0`, para as portas
+  encaminhadas alcançarem o servidor).
 - **Processos:** `--processes N` ou `BOTO_PROCESSES=N` fixa o número
   (`auto`, o padrão, usa a contagem de CPUs). Num container com limite de CPU
   o `auto` pode contar mais núcleos do que a cota: fixe `BOTO_PROCESSES` no

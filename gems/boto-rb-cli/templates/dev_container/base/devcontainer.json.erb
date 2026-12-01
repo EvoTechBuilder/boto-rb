@@ -7,6 +7,8 @@
   "service": "app",
   "workspaceFolder": "/workspaces/<%= name %>",
 <% end -%>
+  "forwardPorts": [3000, 3001, 3002, 3003, 3004],
+  "portsAttributes": { "3000": { "label": "boto run (gateway or first service)" } },
   "remoteUser": "boto",
   "postCreateCommand": "bin/setup",
   "customizations": { "vscode": { "extensions": ["Shopify.ruby-lsp"] } }

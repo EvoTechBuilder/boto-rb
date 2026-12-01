@@ -11,6 +11,8 @@ module Boto
         USAGE = "Usage: boto run [project] [--port N] [--host H]"
         POSITION = 7
         DEFAULT_PORT = 3000
+        # --host wins over it; the dev container sets it to 0.0.0.0, so its forwarded ports reach the server.
+        HOST_VARIABLE = "BOTO_HOST"
         DEFAULT_ENV = "development"
         ENV_VARIABLE = "BOTO_ENV"
         VALID_PORTS = (1..65_535)
@@ -30,7 +32,7 @@ module Boto
           Option.new(key: :port, flags: %w[--port], argument: "N", type: Integer,
                      description: "First port; each service gets the next one (default #{DEFAULT_PORT})"),
           Option.new(key: :host, flags: %w[--host], argument: "H",
-                     description: "Host to bind (default #{Boto::CLI::Server::DEFAULT_HOST})"),
+                     description: "Host to bind (default BOTO_HOST or #{Boto::CLI::Server::DEFAULT_HOST})"),
           Option.new(key: :shutdown_timeout, flags: %w[--shutdown-timeout], argument: "N", type: Float,
                      description: "Seconds to wait for requests in flight on shutdown (default #{DEFAULT_SHUTDOWN_TIMEOUT})"),
           Option.new(key: :drain_delay, flags: %w[--drain-delay], argument: "N", type: Float,
@@ -94,8 +96,13 @@ module Boto
         end
 
         def default_options
-          { port: nil, host: Boto::CLI::Server::DEFAULT_HOST,
+          { port: nil, host: default_host,
             shutdown_timeout: DEFAULT_SHUTDOWN_TIMEOUT, drain_delay: DEFAULT_DRAIN_DELAY, processes: nil, reload: true }
+        end
+
+        def default_host
+          host = env[HOST_VARIABLE]
+          host.nil? || host.empty? ? Boto::CLI::Server::DEFAULT_HOST : host
         end
 
         # Reload is a development convenience; other environments always boot the solution once.
