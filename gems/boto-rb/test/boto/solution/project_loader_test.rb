@@ -8,6 +8,7 @@ class Boto::ProjectLoaderTest < Minitest::Test
   FIXTURE = File.expand_path("../../fixtures/shop", __dir__)
   PEDIDOS = 'project "pedidos", template: :webapi'
   DOMAIN_MODELS = 'project "pedidos", template: :webapi, paths: { models: "domain/models" }'
+  MIDDLEWARES_INFRA = 'project "pedidos", template: :webapi, paths: { middlewares: "infra/http" }'
   IGNORING_LEGACY = 'project "pedidos", template: :webapi, paths: { ignore: ["legacy"] }'
 
   def setup
@@ -44,15 +45,70 @@ class Boto::ProjectLoaderTest < Minitest::Test
     end
   end
 
-  def test_setup_loads_middlewares_directory_under_the_namespace
+  def test_setup_loads_middlewares_directory_under_the_middlewares_namespace
     Dir.mktmpdir do |root|
       path = File.join(root, "apps/catalogo/middlewares/request_id.rb")
       FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, "class Catalogo::RequestId\n  def self.ok = true\nend\n")
+      File.write(path, "class Catalogo::Middlewares::RequestId\n  def self.ok = true\nend\n")
       project = Boto::Botofile.parse("solution \"shop\"\nproject \"catalogo\", template: :webapi\n").project("catalogo")
       @loader = Boto::ProjectLoader.new(project, root: root).setup
 
-      assert Catalogo::RequestId.ok
+      assert Catalogo::Middlewares::RequestId.ok
+    end
+  end
+
+  def test_setup_loads_nested_middlewares_under_the_middlewares_namespace
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/middlewares/auth/user_token.rb", "class Pedidos::Middlewares::Auth::UserToken\n  def self.ok = true\nend\n")
+      @loader = load_project(root)
+
+      assert Pedidos::Middlewares::Auth::UserToken.ok
+    end
+  end
+
+  def test_setup_loads_declared_middlewares_folder_under_the_middlewares_namespace
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/infra/http/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
+      @loader = load_project(root, MIDDLEWARES_INFRA)
+
+      assert Pedidos::Middlewares::RequestId.ok
+    end
+  end
+
+  def test_legacy_middleware_name_resolves_and_warns_once
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
+      @loader = load_project(root)
+
+      _out, err = capture_io do
+        assert_same Pedidos::Middlewares::RequestId, Pedidos::RequestId
+        assert_same Pedidos::Middlewares::RequestId, Pedidos::RequestId
+      end
+
+      assert_equal 1, err.scan("Pedidos::RequestId is deprecated").size
+      assert_includes err, "use Pedidos::Middlewares::RequestId"
+    end
+  end
+
+  def test_unknown_constant_still_raises_name_error
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId; end\n")
+      @loader = load_project(root)
+
+      assert_raises(NameError) { Pedidos::Nothing }
+    end
+  end
+
+  def test_project_constant_with_the_legacy_name_wins_without_warning
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/models/request_id.rb", "class Pedidos::RequestId\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId; end\n")
+      @loader = load_project(root)
+
+      out, err = capture_io { assert Pedidos::RequestId.ok }
+
+      assert_empty err
+      assert_empty out
     end
   end
 
@@ -151,6 +207,21 @@ class Boto::ProjectLoaderTest < Minitest::Test
 
       @loader = load_project(root, DOMAIN_MODELS).eager_load
       assert Pedidos::Order.ok
+    end
+  end
+
+  def test_unload_and_reload_reach_a_changed_middleware
+    Dir.mktmpdir do |root|
+      path = "apps/pedidos/middlewares/request_id.rb"
+      write_file(root, path, "class Pedidos::Middlewares::RequestId\n  def self.version = 1\nend\n")
+      @loader = load_project(root).eager_load
+      assert_equal 1, Pedidos::Middlewares::RequestId.version
+
+      @loader.unload
+      write_file(root, path, "class Pedidos::Middlewares::RequestId\n  def self.version = 2\nend\n")
+      @loader = load_project(root).eager_load
+
+      assert_equal 2, Pedidos::Middlewares::RequestId.version
     end
   end
 

@@ -130,14 +130,14 @@ class Boto::BootConfigurationTest < Minitest::Test
 
   def test_app_runs_the_middlewares_of_config_app_and_the_middlewares_folder
     write("apps/orders/middlewares/stamp.rb", <<~RUBY)
-      class Orders::Stamp < Boto::Middleware
+      class Orders::Middlewares::Stamp < Boto::Middleware
         def call(env)
           status, headers, body = call_next(env)
           [status, headers.merge("x-stamp" => "1"), body]
         end
       end
     RUBY
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.middleware [Orders::Stamp] }")
+    write("apps/orders/config/app.rb", "Boto.configure { |app| app.middleware [Orders::Middlewares::Stamp] }")
 
     response = Rack::MockRequest.new(build_boot.app("orders", env_name: "test")).get("/missing")
 

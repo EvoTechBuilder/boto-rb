@@ -8,6 +8,8 @@ module Boto
   class ProjectLoader
     ESCAPE_MESSAGE = %(project "%<project>s": %<folder>s resolves outside the project folder (symbolic link?))
     ESCAPE_FIX = "Fix: replace the link with the real folder inside the project"
+    # The middlewares folder loads under this module of the project, so its files are `Project::Middlewares::X`.
+    MIDDLEWARES_NAMESPACE = :Middlewares
 
     attr_reader :namespace
 
@@ -30,6 +32,7 @@ module Boto
       verify_roots_inside_project
       @loader.ignore(*@layout.ignored)
       push_dirs
+      @namespace.extend(LegacyMiddlewareAliases)
       @loader.setup
       @set_up = true
       self
@@ -50,16 +53,23 @@ module Boto
 
     private
 
-    def resolve_namespace(name)
-      return Object.const_get(name, false) if Object.const_defined?(name, false)
+    def resolve_namespace(name, parent: Object)
+      return parent.const_get(name, false) if parent.const_defined?(name, false)
 
-      Object.const_set(name, Module.new)
+      parent.const_set(name, Module.new)
     end
 
     # The project folder maps its folders to namespaces; the code roots nested in it are skipped there by Zeitwerk.
     def push_dirs
       @loader.push_dir(@project_dir, namespace: namespace) if File.directory?(@project_dir)
-      @layout.roots.each { |dir| @loader.push_dir(dir, namespace: namespace) }
+      @layout.roots.each { |dir| @loader.push_dir(dir, namespace: root_namespace(dir)) }
+    end
+
+    # The kind of the folder decides its namespace: only the middlewares folder gets a module of its own.
+    def root_namespace(dir)
+      return namespace unless dir == @layout.middlewares_root
+
+      resolve_namespace(MIDDLEWARES_NAMESPACE, parent: namespace)
     end
 
     def verify_roots_inside_project

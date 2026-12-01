@@ -23,6 +23,8 @@ module Boto
       CODE_KINDS.map { |kind| absolute(folder(kind)) }.select { |path| File.directory?(path) }
     end
 
+    def middlewares_root = absolute(folder(:middlewares))
+
     # Migrations define no constant, so a declared migrations folder outside db/ must not be loaded as code.
     def ignored
       reserved_paths + ignore_paths + root_ruby_files + [absolute(folder(:migrations))]
