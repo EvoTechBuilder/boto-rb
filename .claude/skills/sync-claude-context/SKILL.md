@@ -27,7 +27,7 @@ Percorra cada seção e ajuste só o que o plano mudou:
   (solution, projeto e repositório do Boto): comandos, arquivos e pastas
   novos ou removidos.
 - **Core do framework** e **Segurança**: DSL, ciclo do request, ordem dos
-  plugins (deve bater com `Boto::Plugin::ORDER`).
+  plugins (grupos global e de endpoint; não há ordem fixa).
 - **Roadmap**: versão atual, o que saiu de "Faltam" e entrou em "feito",
   fase em andamento.
 - **Convenções** e **Como o Claude trabalha**: regras novas que o plano

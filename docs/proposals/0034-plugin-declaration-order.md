@@ -1,6 +1,6 @@
 # 0034: `config/plugins.rb`, plugins na ordem de declaração e ambientes em pastas
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 

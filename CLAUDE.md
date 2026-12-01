@@ -95,7 +95,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
-  declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2`)
+  declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
+  `app.use`, `config/environments/<env>.rb` e ordem de plugins diferente da
+  anterior à 0034)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos) e `boto deploy` (sobe o
@@ -140,8 +142,9 @@ apps/pedidos/
 ├── Dockerfile           # build a partir da raiz; do usuário depois de gerado
 ├── bin/                 # boto e console, já com BOTO_PROJECT=pedidos
 ├── config/
-│   ├── app.rb           # plugins (todos os ambientes)
-│   ├── environments/    # development.rb, test.rb, production.rb: mesclam com o app.rb
+│   ├── app.rb           # Boto.configure: api_version, middleware, uploads (todos os ambientes)
+│   ├── plugins.rb       # Boto::Plugin.configure: plugins, na ordem em que rodam
+│   ├── environments/    # <env>/app.rb e <env>/plugins.rb: mudam opções ou removem
 │   └── database.yml     # banco por ambiente (ERB com o env do projeto); liga o :database
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
 ├── endpoints/           # um endpoint por classe
@@ -245,13 +248,21 @@ Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
   o namespace, sempre sob o namespace do projeto
   (`apps/pedidos/endpoints/users/show.rb` -> `Pedidos::Users::Show`).
 - **Plugins no nível do projeto**, nunca dentro dos endpoints. Núcleo mínimo;
-  telemetria, auth, CORS etc. são plugins.
+  telemetria, auth, CORS etc. são plugins, declarados em `config/plugins.rb`
+  na ordem em que rodam (proposta 0034); `app.use` e
+  `config/environments/<env>.rb` ainda funcionam com aviso e saem na 1.0.
   ```ruby
-  # apps/pedidos/config/app.rb
-  Boto.configure do |app|
-    app.use :telemetry
-    app.use :auth, strategy: :jwt
-    app.use :cors, origins: %w[https://painel.loja.com]
+  # apps/pedidos/config/plugins.rb
+  Boto::Plugin.configure do |plugin|
+    plugin.use :health
+    plugin.use :cors, origins: %w[https://painel.loja.com]
+    plugin.use :auth, strategy: :jwt
+  end
+
+  # apps/pedidos/config/environments/development/plugins.rb
+  Boto::Plugin.configure do |plugin|
+    plugin.use :auth, strategy: :bearer, tokens: %w[dev-token] # mescla e mantém a posição
+    plugin.remove :rate_limit
   end
   ```
 - Um endpoint pode abrir mão de um plugin do projeto quando necessário
@@ -271,14 +282,14 @@ Ainda não existem: `gems/boto-rb-telemetry/` (OpenTelemetry) e `examples/`
   (`app.call` no plugin, `call_next` no middleware) sempre recebe a tripla.
 - Endpoints são testados chamando `call` direto, sem subir servidor.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
-  development. `app.use :openapi` (core) serve o documento em qualquer
+  development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
-  por padrão. `app.use :swagger_ui` (gem `boto-rb-swaggerui`) serve a UI em
+  por padrão. `plugin.use :swagger_ui` (gem `boto-rb-swaggerui`) serve a UI em
   `/docs`, com os arquivos embutidos na gem, sem CDN.
 
 ## Segurança
 
-Cada proteção é um **plugin ligado no projeto** (`config/app.rb`); endpoints
+Cada proteção é um **plugin ligado no projeto** (`config/plugins.rb`); endpoints
 só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 - **Padrões por template:**
@@ -309,13 +320,13 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - `force_ssl` -> respeita `X-Forwarded-Proto` (TLS termina no ingress).
 - **Exemplo:**
   ```ruby
-  # apps/admin/config/app.rb
-  Boto.configure do |app|
-    app.use :sessions, store: :cookie
-    app.use :csrf
-    app.use :secure_headers
-    app.use :auth, strategy: :basic,
-            credentials: -> { Boto.credentials.admin }
+  # apps/admin/config/plugins.rb
+  Boto::Plugin.configure do |plugin|
+    plugin.use :sessions, store: :cookie
+    plugin.use :csrf
+    plugin.use :secure_headers
+    plugin.use :auth, strategy: :basic,
+               credentials: -> { Boto.credentials.admin }
   end
 
   # apps/admin/endpoints/webhooks/pagamento.rb
@@ -329,19 +340,20 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     end
   end
   ```
-- **Implementação:** cada plugin é um middleware Rack inserido numa ordem fixa
-  (`Boto::Plugin::ORDER`): health -> hosts -> cors -> secure_headers ->
-  sessions -> csrf -> openapi -> swagger_ui -> scalar -> auth -> rate_limit.
-  Plugin fora da lista (como o `:gateway`) entra no fim.
+- **Implementação:** cada plugin é um middleware Rack, na ordem das linhas do
+  `config/plugins.rb`, dentro de cada grupo (não há ordem fixa no core). O
+  `plugin.use` de um ambiente mescla opções e mantém a posição; plugin só do
+  ambiente entra no fim; `authenticate` no endpoint fica na posição do
+  `:auth`. O template recomenda `:health` antes de `:hosts`.
   - **Plugins globais** (health, hosts, cors, os de sessão/CSRF e os de
     documentação: openapi, swagger_ui, scalar) rodam antes do roteamento,
     então também valem para 404, 405 e preflight.
   - **Plugins de endpoint** (auth, rate_limit) rodam depois do roteamento e
     podem ser pulados com `skip`.
-  - **CORS antes do auth:** o preflight não leva credenciais, então o `cors`
-    precisa vir antes do `auth`.
+  - **CORS antes do auth:** o preflight não leva credenciais; como o `cors` é
+    global e o `auth` é de endpoint, isso vale em qualquer ordem de linhas.
   - **Onde ficam:** o core guarda só a base (`Boto::Plugin`,
-    `Boto.configure`). Os plugins de segurança vivem na gem `boto-rb-security`.
+    `Boto.configure`, `Boto::Plugin.configure`). Os plugins de segurança vivem na gem `boto-rb-security`.
 - **Nunca escrever primitivas de criptografia próprias:** usar OpenSSL,
   `Rack::Utils.secure_compare` e, onde fizer sentido, reaproveitar código
   auditado como o `rack-protection`.
@@ -395,7 +407,9 @@ planos em `docs/plans/`.
 ## Convenções
 
 - Testes com Minitest. Matriz da CI: Ruby 3.4, 4.0 e `ruby-head` (este último
-  não bloqueante), cada uma com YJIT ligado e desligado.
+  não bloqueante), cada uma com YJIT ligado e desligado. A CI só dispara com
+  mudança em `gems/`, `benchmarks/`, Gemfiles, `Rakefile`, `.ruby-version` ou
+  no próprio `ci.yml`; tag `v*` sempre roda.
 - Benchmark no CI falha em caso de regressão de performance.
 - Versionamento semântico e CHANGELOG desde o início.
 - Antes de implementar algo grande, propor estrutura e API pública para revisão.

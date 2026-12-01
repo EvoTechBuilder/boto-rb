@@ -5,19 +5,19 @@ paths:
   - "gems/boto-rb/lib/boto/plugin.rb"
   - "gems/boto-rb/lib/boto/plugin/**/*.rb"
   - "**/config/app.rb"
+  - "**/config/plugins.rb"
   - "**/credentials/**"
 ---
 
 # Plugins de segurança
 
-- Toda proteção é um middleware Rack ligado no projeto (`config/app.rb`). O
-  endpoint só declara exceções (`skip`) ou exigências (`authenticate`).
-- A ordem é fixa (`Boto::Plugin::ORDER`): health -> hosts -> cors ->
-  secure_headers -> sessions -> csrf -> openapi -> swagger_ui -> scalar ->
-  auth -> rate_limit. Os globais (health, hosts, cors, os de sessão/CSRF e os
-  de documentação) rodam antes do roteamento. Os de endpoint (auth e rate_limit)
-  rodam depois e aceitam `skip`. Um plugin novo precisa de posição definida
-  nessa lista.
+- Toda proteção é um middleware Rack ligado no projeto (`config/plugins.rb`).
+  O endpoint só declara exceções (`skip`) ou exigências (`authenticate`).
+- Não há ordem fixa no core: os plugins rodam na ordem das linhas, dentro de
+  cada grupo. Os globais (`scope :global`: health, hosts, cors, os de
+  sessão/CSRF e os de documentação) rodam antes do roteamento; os de endpoint
+  (auth e rate_limit) rodam depois e aceitam `skip`. Uma proteção que precisa
+  rodar antes do roteamento (como o CORS, antes do auth) tem de ser global.
 - Nunca escreva primitiva de criptografia própria. Use OpenSSL (AES-256-GCM
   para cookies e credentials) e `Rack::Utils.secure_compare` para comparar
   segredos. Quando fizer sentido, reaproveite `rack-protection`.

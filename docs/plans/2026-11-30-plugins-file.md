@@ -1,6 +1,6 @@
 # Plano: `config/plugins.rb` e ordem de declaração
 
-Status: aprovado
+Status: concluído (2026-11-30)
 
 Proposta aprovada: [0034](../proposals/0034-plugin-declaration-order.md).
 
