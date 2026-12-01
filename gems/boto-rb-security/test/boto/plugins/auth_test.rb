@@ -3,6 +3,7 @@
 require "test_helper"
 require "rack/mock"
 require "json"
+require "jwt"
 
 class Boto::Plugins::AuthTest < Minitest::Test
   AUTH = Boto::Plugins::Auth
@@ -55,8 +56,9 @@ class Boto::Plugins::AuthTest < Minitest::Test
     assert_equal "unknown auth strategy String", error.message
   end
 
-  def test_legacy_jwt_and_signature_still_resolve_by_name
-    assert_instance_of AUTH::Signature, build(strategy: :signature, secret: "s3cret").strategy
+  def test_jwt_and_signature_resolve_by_name
+    assert_instance_of Boto::Authentication::Jwt, build(strategy: :jwt, algorithms: ["HS256"], secret: "s3cret").strategy
+    assert_instance_of Boto::Authentication::Signature, build(strategy: :signature, secret: "s3cret").strategy
   end
 
   def test_success_stores_principal_and_calls_app
@@ -77,6 +79,36 @@ class Boto::Plugins::AuthTest < Minitest::Test
     assert_equal 'Basic realm="Boto"', headers["www-authenticate"]
     assert_equal "application/problem+json", headers["content-type"]
     assert_equal({ "type" => "about:blank", "title" => "Unauthorized", "status" => 401 }, JSON.parse(body.join))
+  end
+
+  def test_jwt_subclass_return_value_becomes_the_principal
+    strategy = Class.new(Boto::Authentication::Jwt) { def authenticate(claims) = { user: claims["sub"] } }
+    status, _headers, body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
+      jwt_env(valid_claims), PRINCIPAL_APP
+    )
+
+    assert_equal 200, status
+    assert_equal({ user: "user-1" }.inspect, body.first)
+  end
+
+  def test_jwt_subclass_returning_nil_answers_401
+    strategy = Class.new(Boto::Authentication::Jwt) { def authenticate(_claims) = nil }
+    status, _headers, _body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
+      jwt_env(valid_claims), FORBIDDEN_APP
+    )
+
+    assert_equal 401, status
+  end
+
+  def test_expired_jwt_answers_401_without_calling_the_subclass
+    calls = []
+    strategy = Class.new(Boto::Authentication::Jwt) { define_method(:authenticate) { |claims| calls << claims } }
+    status, _headers, _body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
+      jwt_env(valid_claims("exp" => Time.now.to_i - 10)), FORBIDDEN_APP
+    )
+
+    assert_equal 401, status
+    assert_empty calls
   end
 
   def test_exposes_strategy_object
@@ -123,6 +155,18 @@ class Boto::Plugins::AuthTest < Minitest::Test
     end
   end
 
+  def test_deprecated_jwt_and_signature_aliases_warn_once_and_resolve
+    AUTH.send(:reset_deprecated_aliases_warned)
+
+    { Jwt: Boto::Authentication::Jwt, Signature: Boto::Authentication::Signature }.each do |name, scheme|
+      _out, first = capture_io { assert_same scheme, AUTH.const_get(name) }
+      _out, second = capture_io { AUTH.const_get(name) }
+
+      assert_equal "Boto::Plugins::Auth::#{name} is deprecated; use Boto::Authentication::#{name} (removed in 1.0)\n", first
+      assert_empty second
+    end
+  end
+
   def test_unknown_constant_still_raises_name_error
     assert_raises(NameError) { AUTH::Nope }
   end
@@ -135,5 +179,13 @@ class Boto::Plugins::AuthTest < Minitest::Test
 
   def env_with(header)
     Rack::MockRequest.env_for("/", "HTTP_AUTHORIZATION" => header)
+  end
+
+  def valid_claims(**extra)
+    { "sub" => "user-1", "exp" => Time.now.to_i + 60 }.merge(extra.transform_keys(&:to_s))
+  end
+
+  def jwt_env(claims, secret: "s3cret")
+    env_with("Bearer #{JWT.encode(claims, secret, "HS256")}")
   end
 end

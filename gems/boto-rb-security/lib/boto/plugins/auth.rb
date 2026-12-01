@@ -8,9 +8,7 @@ module Boto
 
       STRATEGY_FORMAT = /\A[a-z][a-z0-9_]*\z/
       PRINCIPAL_KEY = "boto.principal"
-      DEPRECATED_ALIASES = %i[Bearer Basic ApiKey].freeze
-      # shortcut: Jwt and Signature move to Boto::Authentication in task 2, when this list goes away
-      LEGACY_STRATEGIES = %w[jwt signature].freeze
+      DEPRECATED_ALIASES = %i[Bearer Basic ApiKey Jwt Signature].freeze
 
       class << self
         # Old names kept for projects that still write Boto::Plugins::Auth::Bearer; removed in 1.0.
@@ -76,9 +74,7 @@ module Boto
         return unless STRATEGY_FORMAT.match?(name.to_s)
 
         const_name = name.to_s.split("_").map(&:capitalize).join
-        return authentication_subclass(Boto::Authentication.const_get(const_name, false)) if defined_scheme?(const_name)
-
-        legacy_strategy(name, const_name)
+        authentication_subclass(Boto::Authentication.const_get(const_name, false)) if defined_scheme?(const_name)
       end
 
       def defined_scheme?(const_name)
@@ -87,11 +83,6 @@ module Boto
 
       def authentication_subclass(klass)
         klass if klass.is_a?(Class) && klass < Boto::Authentication
-      end
-
-      # shortcut: removed with LEGACY_STRATEGIES in task 2
-      def legacy_strategy(name, const_name)
-        self.class.const_get(const_name, false) if LEGACY_STRATEGIES.include?(name.to_s)
       end
     end
   end

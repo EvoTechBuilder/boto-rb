@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require "jwt"
+require "openssl"
+
+module Boto
+  class Authentication
+    # Bearer JWT scheme: the token must pass signature, exp, iss and aud before #authenticate gets the claims.
+    class Jwt < Authentication
+      NONE_ALGORITHM = "none"
+      REQUIRED_CLAIMS = ["exp"].freeze
+      DEFAULT_REALM = "Boto"
+      SECURITY_SCHEME = { "type" => "http", "scheme" => "bearer", "bearerFormat" => "JWT" }.freeze
+
+      def call(env)
+        claims = verified_claims(env)
+        authenticate(claims) if claims
+      end
+
+      # Default principal: the verified claims with symbol keys, frozen.
+      def authenticate(claims) = claims.transform_keys(&:to_sym).freeze
+
+      private
+
+      attr_reader :key, :issuer, :audience
+
+      def configure(algorithms:, secret: nil, public_key: nil, issuer: nil, audience: nil, leeway: 0, realm: DEFAULT_REALM)
+        @algorithms = validate_algorithms(algorithms)
+        @key = load_key(secret, public_key)
+        @issuer = Boto::Security::Secrets.frozen_copy(issuer)
+        @audience = Boto::Security::Secrets.frozen_copy(audience)
+        @decode_options = build_decode_options(validate_leeway(leeway))
+        @challenge = %(Bearer realm="#{Boto::Security::Secrets.frozen_copy(realm)}").freeze
+        @security_scheme = SECURITY_SCHEME
+      end
+
+      def algorithm = @algorithms.first
+
+      # Rescues only the protocol failures: an error raised by #authenticate must not turn into a 401.
+      def verified_claims(env)
+        token = bearer_token(env)
+        return unless token
+
+        payload, _header = JWT.decode(token, @key, true, @decode_options)
+        payload
+      rescue JWT::DecodeError
+        nil
+      end
+
+      def validate_algorithms(algorithms)
+        unless algorithms.is_a?(Array) && !algorithms.empty? && algorithms.all?(String)
+          raise ArgumentError, "algorithms deve ser um Array não vazio de Strings"
+        end
+        raise ArgumentError, "o algoritmo 'none' não é aceito" if algorithms.any? { _1.casecmp?(NONE_ALGORITHM) }
+
+        Boto::Security::Secrets.frozen_copy(algorithms)
+      end
+
+      def load_key(secret, public_key)
+        raise ArgumentError, "informe secret ou public_key, exatamente um" if secret.nil? == public_key.nil?
+
+        secret ? frozen_secret(secret) : parse_public_key(Boto::Security::Secrets.resolve(public_key))
+      end
+
+      def frozen_secret(secret)
+        Boto::Security::Secrets.frozen_copy(Boto::Security::Secrets.resolve(secret))
+      end
+
+      def parse_public_key(key)
+        key.is_a?(String) ? OpenSSL::PKey.read(key) : key
+      end
+
+      def validate_leeway(leeway)
+        raise ArgumentError, "leeway deve ser um Integer >= 0" unless leeway.is_a?(Integer) && leeway >= 0
+
+        leeway
+      end
+
+      def build_decode_options(leeway)
+        {
+          algorithms: @algorithms,
+          leeway: leeway,
+          iss: @issuer,
+          verify_iss: !@issuer.nil?,
+          aud: @audience,
+          verify_aud: !@audience.nil?,
+          required_claims: REQUIRED_CLAIMS
+        }.freeze
+      end
+    end
+  end
+end

@@ -4,7 +4,7 @@ require "test_helper"
 require "jwt"
 require "rack/mock"
 
-class Boto::Plugins::Auth::JwtTest < Minitest::Test
+class Boto::Authentication::JwtTest < Minitest::Test
   SECRET = "s3cret-for-tests"
   ISSUER = "boto-issuer"
   AUDIENCE = "boto-api"
@@ -14,7 +14,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
   end
 
   def strategy(**options)
-    Boto::Plugins::Auth::Jwt.new(**{ algorithms: ["HS256"], secret: SECRET }.merge(options))
+    Boto::Authentication::Jwt.new(**{ algorithms: ["HS256"], secret: SECRET }.merge(options))
   end
 
   def env_with(authorization)
@@ -34,7 +34,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
   end
 
   def test_valid_hs256_token_returns_frozen_symbol_claims
-    principal = strategy.authenticate(bearer(hs256(valid_claims(role: "admin"))))
+    principal = strategy.call(bearer(hs256(valid_claims(role: "admin"))))
 
     assert_equal "user-1", principal[:sub]
     assert_equal "admin", principal[:role]
@@ -45,19 +45,19 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
   def test_wrong_signature_is_rejected
     token = hs256(valid_claims, secret: "other-secret")
 
-    assert_nil strategy.authenticate(bearer(token))
+    assert_nil strategy.call(bearer(token))
   end
 
   def test_expired_token_is_rejected
     token = hs256(valid_claims("exp" => Time.now.to_i - 10))
 
-    assert_nil strategy.authenticate(bearer(token))
+    assert_nil strategy.call(bearer(token))
   end
 
   def test_token_without_exp_is_rejected
     token = hs256({ "sub" => "user-1" })
 
-    assert_nil strategy.authenticate(bearer(token))
+    assert_nil strategy.call(bearer(token))
   end
 
   def test_alg_outside_allowlist_is_rejected_for_rs256_token
@@ -65,7 +65,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
     token = JWT.encode(valid_claims, key, "RS256")
     verifier = strategy(algorithms: ["HS256"], secret: SECRET)
 
-    assert_nil verifier.authenticate(bearer(token))
+    assert_nil verifier.call(bearer(token))
   end
 
   def test_alg_outside_allowlist_is_rejected_for_hs256_token
@@ -73,46 +73,46 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
     verifier = strategy(algorithms: ["RS256"], secret: nil, public_key: key.public_key.to_pem)
     token = hs256(valid_claims)
 
-    assert_nil verifier.authenticate(bearer(token))
+    assert_nil verifier.call(bearer(token))
   end
 
   def test_none_algorithm_token_is_rejected
     token = JWT.encode(valid_claims, nil, "none")
 
-    assert_nil strategy.authenticate(bearer(token))
+    assert_nil strategy.call(bearer(token))
   end
 
   def test_wrong_issuer_is_rejected_when_configured
     verifier = strategy(issuer: ISSUER)
 
-    assert_nil verifier.authenticate(bearer(hs256(valid_claims(iss: "other"))))
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims(iss: ISSUER))))
+    assert_nil verifier.call(bearer(hs256(valid_claims(iss: "other"))))
+    refute_nil verifier.call(bearer(hs256(valid_claims(iss: ISSUER))))
   end
 
   def test_wrong_audience_is_rejected_when_configured
     verifier = strategy(audience: AUDIENCE)
 
-    assert_nil verifier.authenticate(bearer(hs256(valid_claims(aud: "other"))))
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims(aud: AUDIENCE))))
+    assert_nil verifier.call(bearer(hs256(valid_claims(aud: "other"))))
+    refute_nil verifier.call(bearer(hs256(valid_claims(aud: AUDIENCE))))
   end
 
   def test_issuer_and_audience_are_not_checked_when_unset
-    assert strategy.authenticate(bearer(hs256(valid_claims(iss: "anything", aud: "anything"))))
+    assert strategy.call(bearer(hs256(valid_claims(iss: "anything", aud: "anything"))))
   end
 
   def test_leeway_accepts_recently_expired_token
     token = hs256(valid_claims("exp" => Time.now.to_i - 5))
 
-    assert_nil strategy(leeway: 0).authenticate(bearer(token))
-    refute_nil strategy(leeway: 10).authenticate(bearer(token))
+    assert_nil strategy(leeway: 0).call(bearer(token))
+    refute_nil strategy(leeway: 10).call(bearer(token))
   end
 
   def test_missing_header_is_rejected
-    assert_nil strategy.authenticate(Rack::MockRequest.env_for("/"))
+    assert_nil strategy.call(Rack::MockRequest.env_for("/"))
   end
 
   def test_basic_scheme_is_rejected
-    assert_nil strategy.authenticate(env_with("Basic dXNlcjpwYXNz"))
+    assert_nil strategy.call(env_with("Basic dXNlcjpwYXNz"))
   end
 
   def test_none_in_algorithms_raises
@@ -143,7 +143,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
   def test_secret_lambda_is_resolved
     verifier = strategy(secret: -> { SECRET })
 
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims)))
+    refute_nil verifier.call(bearer(hs256(valid_claims)))
   end
 
   def test_rs256_with_public_key_pem_string
@@ -151,7 +151,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
     verifier = strategy(algorithms: ["RS256"], secret: nil, public_key: key.public_key.to_pem)
     token = JWT.encode(valid_claims, key, "RS256")
 
-    principal = verifier.authenticate(bearer(token))
+    principal = verifier.call(bearer(token))
     assert_equal "user-1", principal[:sub]
   end
 
@@ -170,7 +170,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
     algorithms[0].replace("RS256")
     algorithms << "ES256"
 
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims)))
+    refute_nil verifier.call(bearer(hs256(valid_claims)))
   end
 
   def test_mutating_secret_after_build_does_not_change_verification
@@ -179,7 +179,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
 
     secret.replace("changed")
 
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims)))
+    refute_nil verifier.call(bearer(hs256(valid_claims)))
   end
 
   def test_secret_from_lambda_is_copied_and_frozen
@@ -188,7 +188,7 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
 
     secret.replace("changed")
 
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims)))
+    refute_nil verifier.call(bearer(hs256(valid_claims)))
     assert_predicate verifier.instance_variable_get(:@key), :frozen?
   end
 
@@ -198,8 +198,8 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
 
     issuer.replace("other")
 
-    refute_nil verifier.authenticate(bearer(hs256(valid_claims(iss: ISSUER))))
-    assert_nil verifier.authenticate(bearer(hs256(valid_claims(iss: "other"))))
+    refute_nil verifier.call(bearer(hs256(valid_claims(iss: ISSUER))))
+    assert_nil verifier.call(bearer(hs256(valid_claims(iss: "other"))))
   end
 
   def test_challenge_uses_realm
@@ -212,5 +212,54 @@ class Boto::Plugins::Auth::JwtTest < Minitest::Test
       { "type" => "http", "scheme" => "bearer", "bearerFormat" => "JWT" },
       strategy.security_scheme
     )
+  end
+
+  # Records the claims it gets, so a test can tell whether #authenticate ran at all.
+  class RecordingJwt < Boto::Authentication::Jwt
+    attr_reader :received
+
+    def authenticate(claims)
+      @received = claims
+      { user: claims["sub"] }.freeze
+    end
+  end
+
+  def recording
+    RecordingJwt.new(algorithms: ["HS256"], secret: SECRET)
+  end
+
+  def test_subclass_gets_verified_claims_with_string_keys
+    verifier = recording
+
+    assert_equal({ user: "user-1" }, verifier.call(bearer(hs256(valid_claims))))
+    assert_equal "user-1", verifier.received["sub"]
+  end
+
+  def test_subclass_is_not_called_for_wrong_signature
+    verifier = recording
+
+    assert_nil verifier.call(bearer(hs256(valid_claims, secret: "other-secret")))
+    assert_nil verifier.received
+  end
+
+  def test_subclass_is_not_called_for_expired_token
+    verifier = recording
+
+    assert_nil verifier.call(bearer(hs256(valid_claims("exp" => Time.now.to_i - 10))))
+    assert_nil verifier.received
+  end
+
+  def test_subclass_is_not_called_without_token
+    verifier = recording
+
+    assert_nil verifier.call(Rack::MockRequest.env_for("/"))
+    assert_nil verifier.received
+  end
+
+  def test_subclass_returning_nil_rejects_the_token
+    rejecting = Class.new(Boto::Authentication::Jwt) { def authenticate(_claims) = nil }
+    verifier = rejecting.new(algorithms: ["HS256"], secret: SECRET)
+
+    assert_nil verifier.call(bearer(hs256(valid_claims)))
   end
 end

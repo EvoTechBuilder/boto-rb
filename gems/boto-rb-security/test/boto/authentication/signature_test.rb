@@ -3,13 +3,13 @@
 require "test_helper"
 require "rack/mock"
 
-class Boto::Plugins::Auth::SignatureTest < Minitest::Test
+class Boto::Authentication::SignatureTest < Minitest::Test
   SECRET = "webhook-secret"
   BODY = '{"event":"order.created"}'
   NOW = 1_700_000_000
 
   def strategy(**options)
-    Boto::Plugins::Auth::Signature.new(**{ secret: SECRET }.merge(options))
+    Boto::Authentication::Signature.new(**{ secret: SECRET }.merge(options))
   end
 
   def env_for(body: BODY, headers: {})
@@ -27,48 +27,48 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
   def test_valid_signature_returns_principal
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
 
-    assert_equal({ signed: true }, strategy.authenticate(env))
+    assert_equal({ signed: true }, strategy.call(env))
   end
 
   def test_valid_signature_with_prefix
     env = env_for(headers: { "HTTP_X_SIGNATURE" => "sha256=#{hmac(BODY)}" })
 
-    assert_equal({ signed: true }, strategy(prefix: "sha256=").authenticate(env))
+    assert_equal({ signed: true }, strategy(prefix: "sha256=").call(env))
   end
 
   def test_prefix_is_required_when_configured
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
 
-    assert_nil strategy(prefix: "sha256=").authenticate(env)
+    assert_nil strategy(prefix: "sha256=").call(env)
   end
 
   def test_altered_body_is_rejected
     env = env_for(body: '{"event":"order.deleted"}', headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
 
-    assert_nil strategy.authenticate(env)
+    assert_nil strategy.call(env)
   end
 
   def test_missing_header_is_rejected
-    assert_nil strategy.authenticate(env_for)
+    assert_nil strategy.call(env_for)
   end
 
   def test_custom_header_name_is_read
     env = env_for(headers: { "HTTP_X_HUB_SIGNATURE" => hmac(BODY) })
 
-    assert_equal({ signed: true }, strategy(header: "X-Hub-Signature").authenticate(env))
+    assert_equal({ signed: true }, strategy(header: "X-Hub-Signature").call(env))
   end
 
   def test_sha512_signature
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY, algorithm: "sha512") })
 
-    assert_equal({ signed: true }, strategy(algorithm: "sha512").authenticate(env))
-    assert_nil strategy(algorithm: "sha256").authenticate(env)
+    assert_equal({ signed: true }, strategy(algorithm: "sha512").call(env))
+    assert_nil strategy(algorithm: "sha256").call(env)
   end
 
   def test_body_remains_readable_after_authentication
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
 
-    strategy.authenticate(env)
+    strategy.call(env)
 
     assert_equal BODY, env["rack.input"].read
   end
@@ -77,7 +77,7 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     body = "x" * 1_000
     env = env_for(body: body, headers: { "HTTP_X_SIGNATURE" => hmac(body) })
 
-    assert_equal({ signed: true }, strategy.authenticate(env))
+    assert_equal({ signed: true }, strategy.call(env))
   end
 
   def test_body_above_default_limit_raises_payload_too_large
@@ -85,14 +85,14 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     env = env_for(body: body, headers: { "HTTP_X_SIGNATURE" => hmac(body) })
     env.delete("CONTENT_LENGTH")
 
-    assert_raises(Boto::Error::PayloadTooLarge) { strategy.authenticate(env) }
+    assert_raises(Boto::Error::PayloadTooLarge) { strategy.call(env) }
   end
 
   def test_body_remains_readable_when_input_cannot_rewind
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
     env["rack.input"] = NonRewindableInput.new(BODY)
 
-    assert_equal({ signed: true }, strategy.authenticate(env))
+    assert_equal({ signed: true }, strategy.call(env))
     assert_equal BODY, env["rack.input"].read
   end
 
@@ -109,26 +109,26 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     message = "#{NOW - 30}.#{BODY}"
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(message), "HTTP_X_TIMESTAMP" => (NOW - 30).to_s })
 
-    assert_equal({ signed: true }, strategy(tolerance: 300, clock: fake_clock(NOW)).authenticate(env))
+    assert_equal({ signed: true }, strategy(tolerance: 300, clock: fake_clock(NOW)).call(env))
   end
 
   def test_tolerance_rejects_timestamp_outside_window
     message = "#{NOW - 600}.#{BODY}"
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(message), "HTTP_X_TIMESTAMP" => (NOW - 600).to_s })
 
-    assert_nil strategy(tolerance: 300, clock: fake_clock(NOW)).authenticate(env)
+    assert_nil strategy(tolerance: 300, clock: fake_clock(NOW)).call(env)
   end
 
   def test_tolerance_rejects_missing_timestamp
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
 
-    assert_nil strategy(tolerance: 300, clock: fake_clock(NOW)).authenticate(env)
+    assert_nil strategy(tolerance: 300, clock: fake_clock(NOW)).call(env)
   end
 
   def test_tolerance_rejects_signature_over_body_only
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY), "HTTP_X_TIMESTAMP" => NOW.to_s })
 
-    assert_nil strategy(tolerance: 300, clock: fake_clock(NOW)).authenticate(env)
+    assert_nil strategy(tolerance: 300, clock: fake_clock(NOW)).call(env)
   end
 
   def test_custom_timestamp_header_is_read
@@ -136,7 +136,7 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(message), "HTTP_X_SENT_AT" => NOW.to_s })
 
     assert_equal({ signed: true },
-                 strategy(tolerance: 300, timestamp_header: "X-Sent-At", clock: fake_clock(NOW)).authenticate(env))
+                 strategy(tolerance: 300, timestamp_header: "X-Sent-At", clock: fake_clock(NOW)).call(env))
   end
 
   def test_invalid_algorithm_raises
@@ -151,7 +151,7 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
   def test_secret_lambda_is_resolved
     env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
 
-    assert_equal({ signed: true }, strategy(secret: -> { SECRET }).authenticate(env))
+    assert_equal({ signed: true }, strategy(secret: -> { SECRET }).call(env))
   end
 
   def test_invalid_tolerance_raises
@@ -164,7 +164,7 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     verifier = strategy(secret: secret)
     secret.replace("changed")
 
-    assert_equal({ signed: true }, verifier.authenticate(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))
+    assert_equal({ signed: true }, verifier.call(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))
   end
 
   def test_secret_from_lambda_is_copied_and_frozen
@@ -172,7 +172,7 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     verifier = strategy(secret: -> { secret })
     secret.replace("changed")
 
-    assert_equal({ signed: true }, verifier.authenticate(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))
+    assert_equal({ signed: true }, verifier.call(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))
     assert_predicate verifier.instance_variable_get(:@secret), :frozen?
   end
 
@@ -185,7 +185,7 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
     prefix.replace("sha512=")
 
     env = env_for(headers: { "HTTP_X_HUB_SIGNATURE" => "sha256=#{hmac(BODY)}" })
-    assert_equal({ signed: true }, verifier.authenticate(env))
+    assert_equal({ signed: true }, verifier.call(env))
     assert_equal 'Signature header="X-Hub-Signature"', verifier.challenge
   end
 
@@ -202,6 +202,32 @@ class Boto::Plugins::Auth::SignatureTest < Minitest::Test
   end
 
   def test_error_statuses_include_payload_too_large
-    assert_equal [413], Boto::Plugins::Auth::Signature.new(secret: "s3cret").error_statuses
+    assert_equal [413], Boto::Authentication::Signature.new(secret: "s3cret").error_statuses
+  end
+
+  # Records the body it gets, so a test can tell what #authenticate receives.
+  class RecordingSignature < Boto::Authentication::Signature
+    attr_reader :received
+
+    def authenticate(body)
+      @received = body
+      { body: body }.freeze
+    end
+  end
+
+  def test_subclass_receives_the_verified_body
+    verifier = RecordingSignature.new(secret: SECRET)
+    env = env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
+
+    assert_equal({ body: BODY }, verifier.call(env))
+    assert_equal BODY, verifier.received
+  end
+
+  def test_subclass_is_not_called_for_altered_body
+    verifier = RecordingSignature.new(secret: SECRET)
+    env = env_for(body: '{"event":"order.deleted"}', headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })
+
+    assert_nil verifier.call(env)
+    assert_nil verifier.received
   end
 end
