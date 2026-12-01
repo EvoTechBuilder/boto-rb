@@ -8,12 +8,26 @@ class TraceContextTest < Minitest::Test
   TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
   PARENT_ID = "00f067aa0ba902b7"
 
-  def test_parses_a_valid_traceparent
-    assert_equal [TRACE_ID, PARENT_ID], TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID}-01")
+  def test_parses_a_valid_traceparent_with_its_sampled_flag
+    assert_equal [TRACE_ID, PARENT_ID, true], TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID}-01")
   end
 
-  def test_accepts_any_flags_byte
-    assert_equal [TRACE_ID, PARENT_ID], TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID}-00")
+  def test_an_unsampled_flag_parses_as_not_sampled
+    assert_equal [TRACE_ID, PARENT_ID, false], TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID}-00")
+  end
+
+  def test_the_sampled_bit_is_the_lowest_flag_bit
+    assert_equal [TRACE_ID, PARENT_ID, true], TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID}-03")
+    assert_equal [TRACE_ID, PARENT_ID, false], TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID}-02")
+  end
+
+  def test_format_writes_the_header_with_the_sampled_flag
+    assert_equal "00-#{TRACE_ID}-#{PARENT_ID}-01", TraceContext.format(TRACE_ID, PARENT_ID, true)
+    assert_equal "00-#{TRACE_ID}-#{PARENT_ID}-00", TraceContext.format(TRACE_ID, PARENT_ID, false)
+  end
+
+  def test_format_output_parses_back
+    assert_equal [TRACE_ID, PARENT_ID, true], TraceContext.parse(TraceContext.format(TRACE_ID, PARENT_ID, true))
   end
 
   def test_rejects_other_versions

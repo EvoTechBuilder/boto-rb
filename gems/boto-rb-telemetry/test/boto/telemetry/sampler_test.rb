@@ -95,6 +95,37 @@ class SamplerTest < Minitest::Test
     assert_raises(ArgumentError) { build(slow: nil) }
   end
 
+  def test_a_sampled_parent_starts_the_trace_without_drawing
+    random = Object.new
+    def random.rand = raise("a sampled parent must not draw")
+    sampler = build(sample: 0, random:)
+
+    assert sampler.start_trace?(parent_sampled: true)
+  end
+
+  def test_an_unsampled_parent_follows_the_local_draw
+    refute build(sample: 0).start_trace?(parent_sampled: false)
+  end
+
+  def test_a_sampled_parent_keeps_the_trace_with_reason_parent
+    sampler = build(sample: 0)
+
+    assert_equal "parent", sampler.keep?(status: 200, duration: 0.01, error: false, sampled: true,
+                                         parent_sampled: true)
+  end
+
+  def test_error_and_slow_win_over_parent
+    sampler = build(sample: 0, slow: 0.1)
+
+    assert_equal "error", sampler.keep?(status: 500, duration: 0.01, error: false, sampled: true, parent_sampled: true)
+    assert_equal "slow", sampler.keep?(status: 200, duration: 1, error: false, sampled: true, parent_sampled: true)
+  end
+
+  def test_parent_wins_over_sample_when_both_apply
+    assert_equal "parent", build(sample: 1).keep?(status: 200, duration: 0.01, error: false, sampled: true,
+                                                  parent_sampled: true)
+  end
+
   private
 
   def build(sample: 0.1, slow: 1.0, all: false, random: FixedRandom.new(0.0))

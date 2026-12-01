@@ -13,10 +13,12 @@ module Boto
       TRACEPARENT_KEY = "HTTP_TRACEPARENT"
       INTERNAL_ERROR = 500
 
-      def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:)
+      # outbound is the HTTP policy of the project (see HttpSpans); nil means the outgoing calls are not traced.
+      def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil)
         @service = service
         @sampler = sampler
         @delivery = delivery
+        @outbound = outbound
         @collector = Collector.new(routes:)
         @errors = Errors.new(project_dir:, clock: Batch::WALL_CLOCK)
         @traces = TraceBuffer.new
@@ -30,6 +32,7 @@ module Boto
         OperationTracing.install
         OperationTracing.register(@service, self)
         SqlSpans.retain
+        HttpSpans.install if @outbound
         @delivery.start { build_batch }
       end
 
@@ -83,7 +86,8 @@ module Boto
         error = failure || env[ERROR_KEY]
         route = env[ROUTE_KEY]
         @collector.record_request(env[METHOD_KEY], route, status, duration)
-        reason = @sampler.keep?(status:, duration:, error: !error.nil?, sampled: !trace.nil?)
+        reason = @sampler.keep?(status:, duration:, error: !error.nil?, sampled: !trace.nil?,
+                                parent_sampled: trace&.parent_sampled || false)
         return unless reason
 
         trace ||= new_trace(env, Time.now - duration)
@@ -93,15 +97,18 @@ module Boto
       end
 
       def start_trace(env)
-        return nil unless @sampler.start_trace?
+        context = TraceContext.parse(env[TRACEPARENT_KEY])
+        return nil unless @sampler.start_trace?(parent_sampled: context&.last || false)
 
-        env[TRACE_KEY] = new_trace(env, Time.now)
+        env[TRACE_KEY] = new_trace(env, Time.now, context)
       end
 
-      def new_trace(env, started_at)
-        trace_id, parent_id = TraceContext.parse(env[TRACEPARENT_KEY]) || [TraceContext.new_trace_id, nil]
+      # A caller that sampled its request asks for this one to be kept too, so the chain of services stays whole; the
+      # header is parsed once, at the start, and the trace keeps the flag for the end of the request.
+      def new_trace(env, started_at, context = TraceContext.parse(env[TRACEPARENT_KEY]))
+        trace_id, parent_id, parent_sampled = context || [TraceContext.new_trace_id, nil, false]
         Trace.new(trace_id:, parent_id:, verb: env[METHOD_KEY], path: env[PATH_KEY],
-                  started_at:, clock: Current::CLOCK)
+                  started_at:, clock: Current::CLOCK, outbound: @outbound, parent_sampled:)
       end
     end
   end

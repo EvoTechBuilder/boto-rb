@@ -4,6 +4,8 @@ module Boto
   module Telemetry
     # Checks the :telemetry plugin options when the plugin is built, so a wrong type fails at boot.
     module Options
+      PROPAGATIONS = [HttpSpans::ALL, HttpSpans::NONE].freeze
+
       module_function
 
       def list(name, value)
@@ -16,6 +18,12 @@ module Boto
         return value if [true, false].include?(value)
 
         raise ArgumentError, "telemetry: #{name} must be true or false, got #{value.inspect}"
+      end
+
+      def propagation(name, value)
+        return value if PROPAGATIONS.include?(value) || value.is_a?(Array)
+
+        raise ArgumentError, "telemetry: #{name} must be :all, :none or an Array of hosts, got #{value.inspect}"
       end
     end
   end

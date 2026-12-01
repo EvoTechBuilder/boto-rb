@@ -4,6 +4,7 @@ require "test_helper"
 require "support/telemetry_test_support"
 require "json"
 require "stringio"
+require "net/http"
 
 # A project with one endpoint that answers and one that raises, served through a real Boto::App.
 module TelemetryFakes
@@ -186,5 +187,28 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal 1, routes_row(batch, route: "/explode", status: 500)[:count]
     assert_equal 1, routes_row(batch, route: nil, status: 404)[:count]
     assert_equal ["RuntimeError"], batch[:errors].map { |group| group[:class] }
+  end
+
+  def test_http_must_be_true_or_false
+    error = assert_raises(ArgumentError) { plugin(http: "yes") }
+
+    assert_equal 'telemetry: http must be true or false, got "yes"', error.message
+  end
+
+  def test_propagate_accepts_all_none_or_a_list_of_hosts
+    assert started(propagate: :none, log: false, transport: ->(_batch) {})
+    assert started(propagate: %w[catalogo], log: false, transport: ->(_batch) {})
+  end
+
+  def test_propagate_rejects_other_values
+    error = assert_raises(ArgumentError) { plugin(propagate: :some) }
+
+    assert_equal "telemetry: propagate must be :all, :none or an Array of hosts, got :some", error.message
+  end
+
+  def test_http_true_by_default_installs_the_outgoing_spans_when_started
+    collecting
+
+    assert_includes Net::HTTP.ancestors, Boto::Telemetry::HttpSpans::NetHttp
   end
 end

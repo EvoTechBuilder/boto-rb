@@ -2,11 +2,14 @@
 
 require "test_helper"
 require "support/telemetry_test_support"
+require "support/local_http_server"
+require "net/http"
 
 class AgentTest < Minitest::Test
   include TelemetryTestSupport
 
   PARENT_HEADER = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  TRACEPARENT_KEY = "HTTP_TRACEPARENT"
   BOOM = -> { raise "boom" }
   SLOW_SECONDS = 0.001
 
@@ -27,6 +30,51 @@ class AgentTest < Minitest::Test
 
   def serve(agent, app, env = request_env)
     agent.request(env, app)
+  end
+
+  def test_a_sampled_parent_keeps_the_trace_with_reason_parent_even_without_a_draw
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    serve(agent, answering, request_env(headers: { TRACEPARENT_KEY => PARENT_HEADER }))
+    agent.flush
+
+    trace = delivery.last[:traces].first
+    assert_equal "parent", trace[:reason]
+    assert_equal "00f067aa0ba902b7", trace[:parent_id]
+    assert_equal "4bf92f3577b34da6a3ce929d0e0e4736", trace[:trace_id]
+  end
+
+  def test_an_unsampled_parent_follows_the_local_sample
+    delivery = ManualDelivery.new
+    agent = started(delivery:)
+    serve(agent, answering, request_env(headers: { TRACEPARENT_KEY => PARENT_HEADER.sub("-01", "-00") }))
+    agent.flush
+
+    assert_empty delivery.last[:traces]
+  end
+
+  def test_outbound_calls_of_a_traced_request_become_http_spans_in_its_trace
+    LocalHttpServer.open do |server|
+      delivery = ManualDelivery.new
+      agent = started(delivery:, sample: 1, outbound: :all)
+      call = lambda do |_env|
+        Net::HTTP.get_response(URI("http://127.0.0.1:#{server.port}/orders/7"))
+        [200, {}, ["ok"]]
+      end
+      serve(agent, call)
+      agent.flush
+
+      span = delivery.last[:traces].first[:spans].first
+      assert_equal "http", span[:kind]
+      assert_match(/\AGET 127\.0\.0\.1:\d+\/orders\/:id 200\z/, span[:name])
+      assert server.requests.last.headers.key?("traceparent")
+    end
+  end
+
+  def test_outbound_policy_installs_the_http_spans_at_start
+    started(outbound: :all)
+
+    assert_includes Net::HTTP.ancestors, Boto::Telemetry::HttpSpans::NetHttp
   end
 
   def test_counts_each_route_and_status_in_its_own_series

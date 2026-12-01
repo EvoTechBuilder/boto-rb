@@ -57,10 +57,11 @@ module Boto
 
       # transport: and output: are for tests and the benchmark. transport receives each batch (a Hash) instead of the
       # gateway; output receives the request log lines.
-      def configure(filter: [], log: true, sample: DEFAULT_SAMPLE, slow: DEFAULT_SLOW, transport: nil,
-                    output: $stdout, **options)
+      def configure(filter: [], log: true, sample: DEFAULT_SAMPLE, slow: DEFAULT_SLOW, http: true, propagate: :all,
+                    transport: nil, output: $stdout, **options)
         reject_options(options)
         @log = boolean(:log, log)
+        @outbound = outbound_policy(http, propagate)
         @output = output
         masking = Boto::Telemetry::Filter.new(extra: list(:filter, filter))
         @request_log = Boto::Telemetry::RequestLog.new(filter: masking)
@@ -71,6 +72,12 @@ module Boto
         @title = nil
         @started = false
         @recording = false
+      end
+
+      # nil when http is off: the agent then leaves the outgoing calls alone.
+      def outbound_policy(http, propagate)
+        policy = propagation(:propagate, propagate)
+        boolean(:http, http) ? policy : nil
       end
 
       def reject_options(options)
@@ -90,7 +97,7 @@ module Boto
         # Without a project dir (a benchmark, a bare console) the errors are grouped against the working directory.
         AGENT.new(
           service: @project, routes: @routes, sampler: @sampler, delivery:, project_dir: project_dir.to_s,
-          boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(@title)
+          boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(@title), outbound: @outbound
         )
       end
 

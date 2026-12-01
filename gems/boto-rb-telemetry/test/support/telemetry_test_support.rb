@@ -24,10 +24,10 @@ module TelemetryTestSupport
   end
 
   def build_agent(routes: [["GET", "/users/:id"]], sample: 0, slow: 60, all: false, delivery: ManualDelivery.new,
-                  service: "pedidos")
+                  service: "pedidos", outbound: nil)
     sampler = Boto::Telemetry::Sampler.new(sample:, slow:, all:)
     Boto::Telemetry::Agent.new(service:, routes:, sampler:, delivery:, project_dir: "/apps/#{service}",
-                               boto_version: "0.27.0", pool: -> { nil })
+                               boto_version: "0.27.0", pool: -> { nil }, outbound:)
   end
 
   def request_env(path = "/users/42", method: "GET", headers: {})
