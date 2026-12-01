@@ -118,7 +118,8 @@ module Boto
       def implicit_error_codes
         [
           (UNPROCESSABLE if validated?), (NOT_FOUND unless path_param_names.empty?),
-          (UNAUTHORIZED if @auth), (UNSUPPORTED_MEDIA_TYPE if @form_files), *body_error_codes
+          (UNAUTHORIZED if @auth), (FORBIDDEN if @endpoint.authorization),
+          (UNSUPPORTED_MEDIA_TYPE if @form_files), *body_error_codes
         ].compact
       end
 

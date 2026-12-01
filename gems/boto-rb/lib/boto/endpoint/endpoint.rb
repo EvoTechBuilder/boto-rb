@@ -25,6 +25,13 @@ module Boto
     NO_MIDDLEWARES = [].freeze
     MIDDLEWARE_MESSAGE = "middleware %<klass>s is not a Boto::Middleware subclass"
     MIDDLEWARE_DUPLICATE_MESSAGE = "middleware %<klass>s already declared"
+    AUTHORIZE_BLOCK_MESSAGE = "authorize needs a block"
+    AUTHORIZE_DUPLICATE_MESSAGE = "authorize already declared"
+    AUTHORIZE_SKIP_MESSAGE = "skip :auth conflicts with authorize"
+    AUTHORIZE_UNKNOWN_MESSAGE = "authorize asks for unknown params: %<keys>s"
+    KEYWORD_TYPES = %i[key keyreq].freeze
+    # authorize_keys for a block with **rest: the guard passes every argument.
+    ALL_KEYWORDS = :all
 
     class << self
       def get(path)
@@ -151,9 +158,21 @@ module Boto
 
       attr_reader :authentication
 
+      # The block receives the principal first, then the keywords it declares (see authorize_keys).
+      def authorize(&block)
+        raise ArgumentError, AUTHORIZE_BLOCK_MESSAGE unless block
+        raise ArgumentError, AUTHORIZE_DUPLICATE_MESSAGE if @authorization
+
+        @authorization = block
+      end
+
+      attr_reader :authorization, :authorization_keys
+
       def compile!
         ensure_no_body_conflict!
         ensure_no_auth_skip_conflict!
+        ensure_no_authorize_skip_conflict!
+        compile_authorization_keys
         params.freeze
         body_schema&.compile!
         return_schema&.compile!
@@ -208,6 +227,34 @@ module Boto
         raise ArgumentError, "skip :auth conflicts with authenticate"
       end
 
+      def ensure_no_authorize_skip_conflict!
+        return unless @authorization && skipped_plugins.include?(:auth)
+
+        raise ArgumentError, AUTHORIZE_SKIP_MESSAGE
+      end
+
+      def compile_authorization_keys
+        return unless @authorization
+
+        @authorization_keys = keyword_names(@authorization)
+        ensure_known_authorization_keys!
+      end
+
+      # A typo in the block would otherwise answer 500 on every request.
+      def ensure_known_authorization_keys!
+        return if @authorization_keys == ALL_KEYWORDS
+
+        known = params.names + (body_schema ? [:body] : [])
+        unknown = @authorization_keys - known
+        raise ArgumentError, format(AUTHORIZE_UNKNOWN_MESSAGE, keys: unknown.join(", ")) unless unknown.empty?
+      end
+
+      def keyword_names(block)
+        return ALL_KEYWORDS if block.parameters.any? { |type, _name| type == :keyrest }
+
+        block.parameters.filter_map { |type, name| name if KEYWORD_TYPES.include?(type) }.freeze
+      end
+
       def define_route(verb, path)
         raise RouteError, "route already defined: #{route.join(" ")}" if route
         raise ArgumentError, "path must start with /: #{path.inspect}" unless path.is_a?(String) && path.start_with?("/")
@@ -250,6 +297,10 @@ module Boto
 
     def unprocessable(errors, detail = nil)
       raise Boto::Error::Unprocessable.new(errors, detail)
+    end
+
+    def unauthorized(detail = nil)
+      raise Boto::Error::Unauthorized.new(nil, detail)
     end
   end
 end

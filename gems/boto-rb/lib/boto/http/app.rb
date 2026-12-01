@@ -11,8 +11,23 @@ module Boto
 
     Entry = Data.define(
       :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler,
-      :deprecation, :form_files, :route
+      :deprecation, :form_files, :route, :guard
     )
+
+    # The endpoint's authorize block with the keywords it declared; check! runs before every call.
+    AuthorizationGuard = Data.define(:block, :keys) do
+      def check!(env, args)
+        principal = env[Endpoint::PRINCIPAL_KEY]
+        raise Boto::Error::Unauthorized.new unless principal
+        raise Boto::Error::Forbidden.new unless block.call(principal, **keyword_args(args))
+      end
+
+      private
+
+      def keyword_args(args)
+        keys == Endpoint::ALL_KEYWORDS ? args : args.slice(*keys)
+      end
+    end
 
     JSON_HEADERS_TYPE = "application/json"
     NO_CONTENT = 204
@@ -41,6 +56,7 @@ module Boto
     ROUTE_KEY = "boto.route"
     GLOBAL_SCOPE = :global
     AUTH_PLUGIN = :auth
+    AUTHORIZE_AUTH_MESSAGE = "authorize needs the :auth plugin"
     OPENAPI_PLUGIN = :openapi
     NO_VERSION_NAMES = "none"
     VERSION_LIST_SEPARATOR = ", "
@@ -312,11 +328,20 @@ module Boto
         needs_input: needs_query || !endpoint.body_schema.nil?, needs_query: needs_query,
         body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
         returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
-        form_files: form_files_for(endpoint), route: route_for(endpoint).last.freeze
+        form_files: form_files_for(endpoint), route: route_for(endpoint).last.freeze,
+        guard: authorization_guard_for(endpoint, plugins)
       )
       return base if plugins.empty? && endpoint.middlewares.empty?
 
       base.with(handler: endpoint_stack(endpoint, plugins, base))
+    end
+
+    # Built at boot; endpoints without authorize get nil and pay one nil test per request.
+    def authorization_guard_for(endpoint, plugins)
+      return nil unless endpoint.authorization
+      raise ArgumentError, AUTHORIZE_AUTH_MESSAGE unless plugin_named?(plugins, AUTH_PLUGIN)
+
+      AuthorizationGuard.new(block: endpoint.authorization, keys: endpoint.authorization_keys)
     end
 
     # Every layer answers the errors raised inside it, so the one outside always gets a Rack triple back.
@@ -428,6 +453,7 @@ module Boto
       return run_multipart(entry, path_params, env) if entry.form_files
 
       args = entry.body_schema ? body_args(entry, path_params, env) : plain_args(entry, path_params, env)
+      entry.guard&.check!(env, args)
       success_response(entry, entry.endpoint.new(env).call(**args))
     end
 
@@ -435,6 +461,7 @@ module Boto
     def run_multipart(entry, path_params, env)
       files, tempfiles = MultipartBody.parse(env, max_size: @upload_max_size, extra_types: @file_types.extra_types)
       args = body_args(entry, path_params, env, files)
+      entry.guard&.check!(env, args)
       success_response(entry, entry.endpoint.new(env).call(**args))
     ensure
       MultipartBody.cleanup(tempfiles) if tempfiles

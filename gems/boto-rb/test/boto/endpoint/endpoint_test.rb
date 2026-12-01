@@ -341,5 +341,71 @@ module Boto
 
       assert_equal [1, 2], endpoint.new.call
     end
+
+    def test_authorize_without_block_raises_argument_error
+      error = assert_raises(ArgumentError) { Class.new(Boto::Endpoint) { authorize } }
+      assert_equal "authorize needs a block", error.message
+    end
+
+    def test_second_authorize_raises_argument_error
+      error = assert_raises(ArgumentError) do
+        Class.new(Boto::Endpoint) do
+          authorize { true }
+          authorize { false }
+        end
+      end
+      assert_equal "authorize already declared", error.message
+    end
+
+    def test_authorization_defaults_to_nil
+      endpoint = Class.new(Boto::Endpoint).compile!
+      assert_nil endpoint.authorization
+      assert_nil endpoint.authorization_keys
+    end
+
+    def test_authorization_keys_are_the_keywords_the_block_declares
+      endpoint = Class.new(Boto::Endpoint) do
+        param :id, Integer
+        param :page, Integer
+        authorize { |user, id:, page:| user && id && page }
+      end.compile!
+
+      assert_equal %i[id page], endpoint.authorization_keys
+      assert_predicate endpoint.authorization_keys, :frozen?
+    end
+
+    def test_compile_rejects_authorize_keywords_that_are_not_params
+      endpoint = Class.new(Boto::Endpoint) do
+        param :id, Integer
+        authorize { |user, idd:| user && idd }
+      end
+
+      error = assert_raises(ArgumentError) { endpoint.compile! }
+      assert_equal "authorize asks for unknown params: idd", error.message
+    end
+
+    def test_authorization_without_keywords_has_no_keys
+      endpoint = Class.new(Boto::Endpoint) { authorize { |user| user.admin? } }.compile!
+      assert_equal [], endpoint.authorization_keys
+    end
+
+    def test_authorization_with_keyrest_takes_every_argument
+      endpoint = Class.new(Boto::Endpoint) { authorize { |_user, **params| params } }.compile!
+      assert_equal Boto::Endpoint::ALL_KEYWORDS, endpoint.authorization_keys
+    end
+
+    def test_compile_rejects_skip_auth_with_authorize
+      endpoint = Class.new(Boto::Endpoint) do
+        skip :auth
+        authorize { true }
+      end
+      error = assert_raises(ArgumentError) { endpoint.compile! }
+      assert_equal "skip :auth conflicts with authorize", error.message
+    end
+
+    def test_unauthorized_raises_unauthorized
+      error = assert_raises(Boto::Error::Unauthorized) { Class.new(Boto::Endpoint) { def call = unauthorized("expired") }.new.call }
+      assert_equal "expired", error.detail
+    end
   end
 end
