@@ -10,8 +10,7 @@ class RequestMetricsTest < Minitest::Test
   def setup
     @sink = MetricsSink.new
     @provider = OpenTelemetry::SDK::Metrics::MeterProvider.new
-    @provider.add_metric_reader(@sink)
-    Boto::Telemetry::DurationBuckets.add_views(@provider)
+    @provider.add_metric_reader(Boto::Telemetry::Aggregations.prefer(@sink))
     @metrics = Boto::Telemetry::RequestMetrics.new(project: "pedidos", meter_provider: @provider)
   end
 
@@ -69,6 +68,29 @@ class RequestMetricsTest < Minitest::Test
     @metrics.finished(env, 200, 0.01)
 
     assert_equal BOUNDARIES, duration_point.explicit_bounds
+  end
+
+  # The first record goes through the SDK; the next ones through the direct update of SecondsHistogram.
+  def test_repeated_records_add_up_in_count_sum_buckets_min_and_max
+    [0.003, 0.02, 0.02, 3.0, 12.0].each { |seconds| @metrics.finished(env(route: "/users/:id"), 200, seconds) }
+
+    point = duration_point
+    assert_equal 5, point.count
+    assert_in_delta 15.043, point.sum
+    assert_equal 0.003, point.min
+    assert_equal 12.0, point.max
+    expected = Array.new(BOUNDARIES.size + 1, 0)
+    expected[0] = 1   # <= 0.005
+    expected[2] = 2   # <= 0.025
+    expected[11] = 1  # <= 5 (above 2.5)
+    expected[14] = 1  # > 10
+    assert_equal expected, point.bucket_counts
+  end
+
+  def test_unknown_method_is_recorded_as_other
+    @metrics.finished(env.merge("REQUEST_METHOD" => "BREW"), 405, 0.001)
+
+    assert_equal "_OTHER", duration_point.attributes["http.request.method"]
   end
 
   def test_track_counts_the_request_while_the_app_runs

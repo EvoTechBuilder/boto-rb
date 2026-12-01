@@ -151,6 +151,16 @@ class TelemetryPluginTest < Minitest::Test
     end
   end
 
+  def test_without_exporter_and_log_requests_and_operations_pass_through
+    telemetry = started(span_processor: nil, log: false)
+    response = [204, {}, []]
+
+    assert_same response, telemetry.call({ "REQUEST_METHOD" => "GET" }, ->(_env) { response })
+    refute Boto::Telemetry::OperationTracing.active?
+    assert_empty @exporter.finished_spans
+    assert_empty @output.string
+  end
+
   def test_log_false_writes_nothing
     request(started(log: false))
 

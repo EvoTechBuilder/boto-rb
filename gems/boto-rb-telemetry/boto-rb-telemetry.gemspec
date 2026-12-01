@@ -21,6 +21,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "opentelemetry-sdk", "~> 1.13"
   spec.add_dependency "opentelemetry-exporter-otlp", "~> 0.37"
   spec.add_dependency "opentelemetry-metrics-api", "~> 0.10"
-  spec.add_dependency "opentelemetry-metrics-sdk", "~> 0.22"
+  spec.add_dependency "opentelemetry-metrics-sdk", "~> 0.22.0"
   spec.add_dependency "opentelemetry-exporter-otlp-metrics", "~> 0.15"
 end

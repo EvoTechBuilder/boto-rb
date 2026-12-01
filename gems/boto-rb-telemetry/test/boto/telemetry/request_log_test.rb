@@ -3,7 +3,8 @@
 require "test_helper"
 
 class RequestLogTest < Minitest::Test
-  TIME = Time.utc(2026, 12, 1, 12, 0, 0, 123_456)
+  # Wall clock in milliseconds since the epoch, as the plugin passes it.
+  TIME = (Time.utc(2026, 12, 1, 12, 0, 0).to_i * 1000) + 123
 
   def setup
     @log = Boto::Telemetry::RequestLog.new(filter: Boto::Telemetry::Filter.new)
@@ -20,7 +21,8 @@ class RequestLogTest < Minitest::Test
   def test_builds_valid_single_line_json
     output = line
 
-    refute_includes output, "\n"
+    assert output.end_with?("}\n")
+    assert_equal 1, output.count("\n")
     assert_equal "pedidos", JSON.parse(output)["project"]
   end
 
@@ -59,6 +61,22 @@ class RequestLogTest < Minitest::Test
   def test_rounds_duration_to_one_decimal_as_float
     assert_equal 12.4, JSON.parse(line(duration: 0.0124))["duration_ms"]
     assert_equal 12.0, JSON.parse(line(duration: 0.012))["duration_ms"]
+  end
+
+  def test_escapes_quotes_backslashes_and_control_characters_from_the_client
+    path = %(/a"b\\c\nd\u0001)
+    entry = JSON.parse(line(path: path, route: nil))
+
+    assert_equal path, entry["path"]
+    assert_equal 1, line(path: path).count("\n")
+  end
+
+  def test_reuses_the_formatted_second_and_still_moves_to_the_next_one
+    first = JSON.parse(line(time: TIME))["time"]
+    later = JSON.parse(line(time: TIME + 1_500))["time"]
+
+    assert_equal "2026-12-01T12:00:00.123Z", first
+    assert_equal "2026-12-01T12:00:01.623Z", later
   end
 
   def test_omits_trace_and_span_when_nil

@@ -18,16 +18,17 @@ module Boto
       PROJECT_ATTRIBUTE = "boto.project"
       SERVER_ERROR = 500
       KIND = :server
-      NO_IDS = { trace_id: nil, span_id: nil }.freeze
+      # The propagators read these Rack keys; without any of them there is no incoming context to extract.
+      PROPAGATION_KEYS = %w[HTTP_TRACEPARENT HTTP_BAGGAGE].freeze
 
       def initialize(filter:, project:)
         @filter = filter
         @project = project
+        @names = {}
       end
 
       def start(env, tracer)
-        parent = OpenTelemetry.propagation.extract(env, getter: OpenTelemetry::Common::Propagation.rack_env_getter)
-        tracer.start_span(env[METHOD_KEY], with_parent: parent, kind: KIND, attributes: attributes(env))
+        tracer.start_span(env[METHOD_KEY], with_parent: parent_context(env), kind: KIND, attributes: attributes(env))
       end
 
       def record(span, env, status)
@@ -38,14 +39,20 @@ module Boto
       end
 
       # Hex ids for the log line; nil when the span is not recording (no SDK configured).
-      def ids(span)
-        context = span.context
-        return NO_IDS unless context.valid?
-
-        { trace_id: context.hex_trace_id, span_id: context.hex_span_id }
+      # The span context for the log line; nil when there is no span or it is not recording (no SDK configured).
+      def valid_context(span)
+        context = span&.context
+        context if context&.valid?
       end
 
       private
+
+      # nil starts the span under the current context, which is what an extract without headers would give.
+      def parent_context(env)
+        return unless PROPAGATION_KEYS.any? { |key| env.key?(key) }
+
+        OpenTelemetry.propagation.extract(env, getter: OpenTelemetry::Common::Propagation.rack_env_getter)
+      end
 
       def attributes(env)
         query = @filter.query(env[QUERY_KEY])
@@ -55,7 +62,7 @@ module Boto
       end
 
       def name_after_route(span, method, route)
-        span.name = "#{method} #{route}"
+        span.name = (@names[method] ||= {})[route] ||= "#{method} #{route}".freeze
         span.set_attribute(HTTP_ROUTE, route)
       end
 

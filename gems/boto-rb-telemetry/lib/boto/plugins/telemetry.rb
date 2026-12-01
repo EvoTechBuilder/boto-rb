@@ -19,10 +19,12 @@ module Boto
       CLOCK = Process::CLOCK_MONOTONIC
 
       def call(env, app)
+        return app.call(env) unless @recording
+
         started = monotonic_now
-        span = @spans.start(env, tracer)
-        response = measure(env) { OpenTelemetry::Trace.with_span(span) { app.call(env) } }
-        @spans.record(span, env, response[STATUS_INDEX])
+        span = @spans.start(env, @tracer) if @tracer
+        response = measure(env) { span ? OpenTelemetry::Trace.with_span(span) { app.call(env) } : app.call(env) }
+        @spans.record(span, env, response[STATUS_INDEX]) if span
         write_log(env, span, response[STATUS_INDEX], started) if @log
         response
       ensure
@@ -33,8 +35,14 @@ module Boto
         return if @started
 
         sdk.start(Process.pid) { configure_sdk }
-        Boto::Telemetry::OperationTracing.install(metrics: @metrics)
-        @request_metrics = Boto::Telemetry::RequestMetrics.new(project: project_name) if @metrics
+        exporting = sdk.configured?
+        metrics = @metrics && exporting && sdk_meter_provider?
+        Boto::Telemetry::OperationTracing.install(metrics: metrics, tracing: exporting)
+        # Looked up once: the provider's #tracer takes a lock and builds a key on every call.
+        @tracer = exporting ? OpenTelemetry.tracer_provider.tracer(TRACER_NAME) : nil
+        @request_metrics = metrics ? Boto::Telemetry::RequestMetrics.new(project: project_name) : nil
+        # Without an exporter and without the log there is nothing to record: requests go straight through.
+        @recording = !@tracer.nil? || @log
         @started = true
       end
 
@@ -60,7 +68,9 @@ module Boto
         @metric_reader = metric_reader
         @spans = Boto::Telemetry::RequestSpan.new(filter: @filter, project: project_name)
         @request_log = Boto::Telemetry::RequestLog.new(filter: @filter)
+        @project = project_name
         @started = false
+        @recording = log
       end
 
       def configure_sdk
@@ -68,6 +78,7 @@ module Boto
         return false unless processor
 
         reader = metric_reader
+        Boto::Telemetry::Aggregations.prefer(reader) if reader
         OpenTelemetry::SDK.configure do |config|
           config.service_name = env[SERVICE_NAME] || project_name
           config.resource = Boto::Telemetry::Instance.resource
@@ -76,7 +87,6 @@ module Boto
           config.add_metric_reader(reader || OpenTelemetry::SDK::Metrics::Export::MetricReader.new)
           @instrumentations.each { |name| config.use(name) }
         end
-        Boto::Telemetry::DurationBuckets.add_views(OpenTelemetry.meter_provider) if reader
         # The SDK installs its meter provider even without a reader; without metrics the API's no-op one goes back in.
         OpenTelemetry.meter_provider = OpenTelemetry::Internal::ProxyMeterProvider.new unless reader
         true
@@ -97,16 +107,18 @@ module Boto
       end
 
       def write_log(env, span, status, started)
-        @output.puts(@request_log.line(
-                       project: project_name, method: env[METHOD_KEY], path: env[PATH_KEY], query: env[QUERY_KEY],
-                       route: env[ROUTE_KEY], status: status, duration: monotonic_now - started,
-                       time: Time.now.utc, **@spans.ids(span)
-                     ))
+        context = @spans.valid_context(span)
+        @output.write(@request_log.line(
+                        project: @project, method: env[METHOD_KEY], path: env[PATH_KEY], query: env[QUERY_KEY],
+                        route: env[ROUTE_KEY], status: status, duration: monotonic_now - started,
+                        time: Process.clock_gettime(Process::CLOCK_REALTIME, :millisecond),
+                        trace_id: context&.hex_trace_id, span_id: context&.hex_span_id
+                      ))
         # A piped stdout (a container's) is buffered: without the flush the lines only show up at exit.
         @output.flush
       end
 
-      def tracer = OpenTelemetry.tracer_provider.tracer(TRACER_NAME)
+      def sdk_meter_provider? = OpenTelemetry.meter_provider.is_a?(OpenTelemetry::SDK::Metrics::MeterProvider)
 
       def sdk = Boto::Telemetry::Sdk::SHARED
 

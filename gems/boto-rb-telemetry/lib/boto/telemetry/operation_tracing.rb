@@ -20,11 +20,18 @@ module Boto
 
       # Idempotent: the plugin calls it on every start, and the histogram is created again each time, so it
       # belongs to the meter provider configured by then. Without metrics the duration is not recorded.
-      def self.install(metrics: true)
+      def self.install(metrics: true, tracing: true)
         singleton = Boto::Operation.singleton_class
         singleton.prepend(self) unless singleton.include?(self)
         @duration = metrics ? create_duration : nil
+        @attributes = {}
+        # Looked up once: the provider's #tracer takes a lock and builds a key on every call.
+        @tracer = tracing ? OpenTelemetry.tracer_provider.tracer(Boto::Plugins::Telemetry::TRACER_NAME) : nil
+        @active = !@tracer.nil? || !@duration.nil?
       end
+
+      # False when nothing is exported: the operation then runs without a span or a measurement.
+      def self.active? = @active
 
       def self.trace(operation)
         started = clock
@@ -55,10 +62,18 @@ module Boto
       def self.record_duration(operation, outcome, started)
         return unless @duration
 
-        attributes = { OPERATION_KEY => span_name(operation), RESULT_KEY => outcome }
-        project = project_name(operation)
-        attributes[PROJECT_KEY] = project if project
-        @duration.record(clock - started, attributes: attributes)
+        @duration.record(clock - started, attributes: duration_attributes(operation, outcome))
+      end
+
+      # Built once per operation class and outcome: a call allocates no attribute hash.
+      def self.duration_attributes(operation, outcome)
+        by_outcome = (@attributes ||= {})[operation] ||= {}
+        by_outcome[outcome] ||= begin
+          attributes = { OPERATION_KEY => span_name(operation), RESULT_KEY => outcome }
+          project = project_name(operation)
+          attributes[PROJECT_KEY] = project if project
+          attributes
+        end
       end
 
       # nil when the operation's namespace is not a booted project (for example, in a console without it).
@@ -70,14 +85,17 @@ module Boto
 
       def self.create_duration
         OpenTelemetry.meter_provider.meter(RequestMetrics::METER_NAME)
-                     .create_histogram(DURATION_NAME, unit: "s", description: "Duration of Boto operations.")
+                     .create_histogram(DURATION_NAME, unit: "s", description: "Duration of Boto operations.",
+                                                      exemplar_reservoir: RequestMetrics.no_exemplars)
       end
 
-      def self.tracer = OpenTelemetry.tracer_provider.tracer(Boto::Plugins::Telemetry::TRACER_NAME)
+      def self.tracer = @tracer || OpenTelemetry.tracer_provider.tracer(Boto::Plugins::Telemetry::TRACER_NAME)
 
       def self.clock = Process.clock_gettime(CLOCK)
 
       def call(...)
+        return super unless OperationTracing.active?
+
         OperationTracing.trace(self) { super }
       end
     end

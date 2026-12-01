@@ -204,8 +204,34 @@ No Prometheus, o histograma `http.server.request.duration` aparece como
 As APIs de métricas do OpenTelemetry em Ruby estão na versão 0.x
 (`opentelemetry-metrics-api` 0.10, `opentelemetry-metrics-sdk` 0.22 e
 `opentelemetry-exporter-otlp-metrics` 0.15). Uma versão 0.x pode mudar a API
-entre versões menores, por isso as três estão travadas com `~>` no gemspec.
-Atualize essas gems com cuidado e confira os testes de métricas.
+entre versões menores, por isso as três estão travadas com `~>` no gemspec (o
+SDK em `~> 0.22.0`, porque a gem atualiza os pontos do histograma direto, sem
+passar pelo caminho completo do SDK). Atualize essas gems com cuidado e
+confira os testes de métricas.
+
+Um método HTTP fora da lista padrão (`GET`, `POST`, `QUERY` etc.) aparece
+como `_OTHER`, como manda a convenção: o cliente não consegue criar séries
+novas inventando métodos.
+
+## Custo por request
+
+Medido no cenário `hello_telemetry` do benchmark (o endpoint mais leve
+possível, com o SDK configurado e exportadores que descartam), com YJIT:
+
+| Configuração | Custo a mais por request |
+|---|---|
+| sem `OTEL_EXPORTER_OTLP_ENDPOINT` e `log: false` | nenhum: o request passa direto |
+| só o log | ~2 µs |
+| spans | ~3 µs |
+| spans e métricas | ~5 µs |
+| spans, métricas e log | ~8 µs |
+
+No hello, isso tira cerca de 28% das req/s; num endpoint que faz uma
+consulta ao banco, a fração é bem menor. Quase todo o custo restante está no
+SDK do OpenTelemetry (criação do span e o lock de cada registro de métrica).
+Para reduzir: `log: false` quando o backend já guarda os traces, e
+amostragem com `OTEL_TRACES_SAMPLER` (por exemplo
+`parentbased_traceidratio` com `OTEL_TRACES_SAMPLER_ARG=0.1`).
 
 ## Processos
 

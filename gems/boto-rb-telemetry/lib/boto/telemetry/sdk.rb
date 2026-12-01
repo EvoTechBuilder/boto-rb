@@ -19,6 +19,9 @@ module Boto
         @users += 1
       end
 
+      # True once a start of this pid configured the SDK (an exporter was found).
+      def configured? = @configured
+
       # The last stop of the pid runs the block (the shutdown), and only if the SDK was configured.
       def stop(pid)
         return unless pid == @pid && @users.positive?
