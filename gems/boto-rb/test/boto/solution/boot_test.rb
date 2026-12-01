@@ -345,3 +345,29 @@ class Boto::BootFailureTest < Minitest::Test
     object.singleton_class.remove_method(name)
   end
 end
+
+class Boto::BootProjectFoldersTest < Minitest::Test
+  DECLARATION = %(solution "shop"\nproject "pedidos", template: :webapi, paths: { models: "domain/models" }\n)
+
+  def test_app_serves_endpoints_that_use_a_declared_folder_as_root
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/domain/models/order.rb", "class Pedidos::Order\n  def self.label = \"pedido\"\nend\n")
+      write_file(root, "apps/pedidos/endpoints/label.rb", "class Pedidos::Label < Boto::Endpoint\n  get \"/label\"\n  def call = { label: Pedidos::Order.label }\nend\n")
+      boot = Boto::Boot.new(Boto::Botofile.parse(DECLARATION), root: root, env: {}, warn_output: StringIO.new)
+
+      begin
+        assert_equal '{"label":"pedido"}', Rack::MockRequest.new(boot.app("pedidos")).get("/label").body
+      ensure
+        boot.shutdown
+      end
+    end
+  end
+
+  private
+
+  def write_file(root, relative, body)
+    path = File.join(root, relative)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, body)
+  end
+end
