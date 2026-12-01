@@ -120,7 +120,10 @@ module Boto
       def test_monitor_n_plus_ones_json_is_answered_through_the_panel
         app = gateway_app
         now = Time.now
-        batch = recent_batch(now).merge("n_plus_ones" => [Monitor::BatchFixture.n_plus_one])
+        # Stamped from now: the panel answers only the last period, so a fixed time would pass for an hour only.
+        n_plus_one = Monitor::BatchFixture.n_plus_one("first_at" => (now - 50).utc.iso8601,
+                                                       "last_at" => (now - 5).utc.iso8601)
+        batch = recent_batch(now).merge("n_plus_ones" => [n_plus_one])
         Boto::Telemetry::InProcess.deliver(batch, received_at: now)
 
         response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/n_plus_ones.json")
