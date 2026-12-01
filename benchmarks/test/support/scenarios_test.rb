@@ -34,7 +34,7 @@ class BenchScenariosTest < Minitest::Test
       with_data do
         without_concurrently do
           assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
-          assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry db]
+          assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry hello_telemetry_plugins db]
           assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
         end
       end
@@ -137,6 +137,12 @@ class BenchScenariosTest < Minitest::Test
       refute_includes BenchScenarios.combinations, ["boto", "hello_telemetry"]
     end
   end
+
+def test_hello_telemetry_plugins_follows_the_telemetry_gem_folder
+  with_telemetry { assert_equal ["boto"], BenchScenarios.frameworks_for("hello_telemetry_plugins") }
+  without_telemetry { assert_empty BenchScenarios.frameworks_for("hello_telemetry_plugins") }
+  assert File.exist?(BenchScenarios.app_path("boto", "hello_telemetry_plugins"))
+end
 
   def test_hello_telemetry_counts_allocations_and_uses_hello_path
     assert BenchScenarios.measures_allocations?("hello_telemetry")
