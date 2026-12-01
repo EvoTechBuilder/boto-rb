@@ -1,0 +1,107 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "json"
+
+class BatchTest < Minitest::Test
+  Batch = Boto::Telemetry::Batch
+  Collector = Boto::Telemetry::Collector
+  Errors = Boto::Telemetry::Errors
+  Runtime = Boto::Telemetry::Runtime
+  Trace = Boto::Telemetry::Trace
+  TraceBuffer = Boto::Telemetry::TraceBuffer
+
+  STARTED = Time.utc(2026, 12, 1, 12, 0, 0)
+  KEYS = %w[version service instance process boto started_at from to routes operations in_flight errors traces
+            runtime].freeze
+
+  def test_builds_the_batch_with_every_source
+    collector = Collector.new(routes: [%w[GET /orders/:id]])
+    collector.record_request("GET", "/orders/:id", 200, 0.02)
+    collector.record_operation("Pedidos::Orders::Create", "success", 0.5)
+    errors = Errors.new(project_dir: "/app", clock: -> { STARTED })
+    errors.record(raised(RuntimeError, "boom"), verb: "POST", route: "/orders", trace_id: "4bf9")
+    traces = TraceBuffer.new
+    traces.push(finished_trace.to_h)
+
+    batch = parsed(build_batch(collector:, errors:, traces:).build)
+
+    assert_equal KEYS, batch.keys
+    assert_equal [1, "pedidos", "pedidos-1", 4211, "0.27.0"], batch.values_at("version", "service", "instance", "process", "boto")
+    assert_equal ["2026-12-01T12:00:00Z", "2026-12-01T12:00:00Z", "2026-12-01T12:00:10Z"],
+                 batch.values_at("started_at", "from", "to")
+    assert_equal %w[GET /orders/:id 200 1], batch["routes"].first.values_at("verb", "route", "status", "count").map(&:to_s)
+    assert_equal "Pedidos::Orders::Create", batch["operations"].first["name"]
+    assert_equal 0, batch["in_flight"]
+    assert_equal ["RuntimeError", "4bf9"], batch["errors"].first.values_at("class", "trace_id")
+    assert_equal({ "kind" => "sql", "name" => "SELECT ?", "start" => 0.25, "duration" => 0.5 },
+                 batch["traces"].first["spans"].first)
+    # The first Runtime read only stores the base of the CPU and GC deltas, so both are zero here.
+    assert_equal [0.0, 0, { "size" => 20, "in_use" => 8 }], batch["runtime"].values_at("cpu", "gc_count", "pool")
+  end
+
+  def test_from_is_the_to_of_the_previous_batch
+    times = [STARTED + 10, STARTED + 20]
+    batch = build_batch(clock: -> { times.shift })
+
+    first = parsed(batch.build)
+    second = parsed(batch.build)
+
+    assert_equal first["to"], second["from"]
+    assert_equal "2026-12-01T12:00:20Z", second["to"]
+  end
+
+  def test_dropped_counts_traces_and_errors_since_the_last_batch
+    errors = Errors.new(project_dir: "/app", clock: -> { STARTED }, limit: 1)
+    errors.record(raised(RuntimeError, "a"), verb: "GET", route: nil, trace_id: nil)
+    errors.record(raised(KeyError, "b"), verb: "GET", route: nil, trace_id: nil)
+    traces = TraceBuffer.new(limit: 1)
+    2.times { traces.push(finished_trace.to_h) }
+    batch = build_batch(errors:, traces:)
+
+    assert_equal 2, parsed(batch.build)["runtime"]["dropped"]
+    assert_equal 0, parsed(batch.build)["runtime"]["dropped"]
+  end
+
+  def test_json_round_trip_keeps_the_keys
+    batch = JSON.parse(JSON.generate(build_batch.build))
+
+    assert_equal KEYS, batch.keys
+    assert_equal 1, batch["version"]
+  end
+
+  private
+
+  def build_batch(collector: Collector.new(routes: []), traces: TraceBuffer.new,
+                  errors: Errors.new(project_dir: "/app", clock: -> { STARTED }), clock: -> { STARTED + 10 })
+    Batch.new(
+      service: "pedidos", instance: "pedidos-1", process: 4211, boto_version: "0.27.0", started_at: STARTED,
+      collector:, traces:, errors:, runtime: runtime, clock:
+    )
+  end
+
+  def runtime
+    Runtime.new(
+      cgroup_root: "/nonexistent", proc_root: "/nonexistent", ps: ->(_pid) { nil }, cpu_clock: -> { 1.5 },
+      gc: -> { 7 }, pool: -> { { size: 20, in_use: 8 } }
+    )
+  end
+
+  def finished_trace
+    trace = Trace.new(trace_id: "4bf9", parent_id: nil, verb: "POST", path: "/orders", started_at: STARTED,
+                      clock: -> { 0.0 })
+    trace.add_span("sql", "SELECT ?", 0.25, 0.75)
+    trace.finish(route: "/orders", status: 201, duration: 0.5, reason: "slow")
+    trace
+  end
+
+  def raised(klass, message)
+    raise klass, message
+  rescue StandardError => error
+    error
+  end
+
+  def parsed(batch)
+    JSON.parse(JSON.generate(batch))
+  end
+end

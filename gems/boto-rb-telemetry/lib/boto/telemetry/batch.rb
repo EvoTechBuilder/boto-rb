@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require "json"
+require "socket"
+require "time"
+
+module Boto
+  module Telemetry
+    # Builds one batch in the format of the monitor plan, from what the process collected since the last build.
+    # `from` is the `to` of the previous batch, so consecutive batches cover the time without gaps.
+    class Batch
+      FORMAT_VERSION = 1
+      WALL_CLOCK = -> { Time.now }
+
+      def initialize(service:, process:, boto_version:, started_at:, collector:, traces:, errors:, runtime:,
+                     instance: Socket.gethostname, clock: WALL_CLOCK)
+        @service = service
+        @instance = instance
+        @process = process
+        @boto_version = boto_version
+        @started_at = started_at
+        @collector = collector
+        @traces = traces
+        @errors = errors
+        @runtime = runtime
+        @clock = clock
+        @from = started_at
+      end
+
+      def build
+        to = @clock.call
+        # Read the counts before the drains, which reset them.
+        dropped = @traces.take_dropped + @errors.dropped
+        series = @collector.drain
+        batch = header(to).merge(series).merge(
+          errors: @errors.drain, traces: @traces.drain, runtime: @runtime.read.merge(dropped:)
+        )
+        @from = to
+        batch
+      end
+
+      private
+
+      def header(to)
+        {
+          version: FORMAT_VERSION, service: @service, instance: @instance, process: @process,
+          boto: @boto_version, started_at: iso(@started_at), from: iso(@from), to: iso(to)
+        }
+      end
+
+      def iso(time)
+        time.getutc.iso8601
+      end
+    end
+  end
+end

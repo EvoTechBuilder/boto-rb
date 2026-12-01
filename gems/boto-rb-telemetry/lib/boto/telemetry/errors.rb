@@ -19,6 +19,8 @@ module Boto
         @limit = limit
         @groups = {}
         @dropped = 0
+        # Requests record from the reactor while the sender thread drains; errors are rare, so a lock is cheap here.
+        @lock = Thread::Mutex.new
       end
 
       def record(error, verb:, route:, trace_id:)
@@ -26,6 +28,22 @@ module Boto
         location = location_of(backtrace)
         key = "#{error.class.name}@#{location}"
         now = timestamp
+        @lock.synchronize { add(key, error, location, backtrace, verb:, route:, trace_id:, now:) }
+      end
+
+      # Returns the groups in batch format and starts the next batch empty.
+      def drain
+        @lock.synchronize do
+          groups = @groups.values
+          @groups = {}
+          @dropped = 0
+          groups
+        end
+      end
+
+      private
+
+      def add(key, error, location, backtrace, verb:, route:, trace_id:, now:)
         group = @groups[key] || open_group(key, error, location, backtrace, verb:, route:, now:)
         return @dropped += 1 if group.nil?
 
@@ -33,16 +51,6 @@ module Boto
         group[:last_at] = now
         group[:trace_id] = trace_id
       end
-
-      # Returns the groups in batch format and starts the next batch empty.
-      def drain
-        groups = @groups.values
-        @groups = {}
-        @dropped = 0
-        groups
-      end
-
-      private
 
       def open_group(key, error, location, backtrace, verb:, route:, now:)
         return nil if @groups.size >= @limit
