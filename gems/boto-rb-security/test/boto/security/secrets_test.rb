@@ -49,4 +49,12 @@ class Boto::Security::SecretsTest < Minitest::Test
     refute Boto::Security::Secrets.equal?(nil, "token")
     refute Boto::Security::Secrets.equal?("token", nil)
   end
+
+  def test_digest_is_public_and_returns_32_bytes
+    digest = Boto::Security::Secrets.digest("ana@example.com")
+
+    assert_equal 32, digest.bytesize
+    assert_equal digest, Boto::Security::Secrets.digest("ana@example.com")
+    refute_equal digest, Boto::Security::Secrets.digest("bia@example.com")
+  end
 end

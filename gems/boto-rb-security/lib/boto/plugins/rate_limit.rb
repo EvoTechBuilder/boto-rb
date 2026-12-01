@@ -42,7 +42,23 @@ module Boto
         { HEALTH_CHECK_NAME => -> { @store.healthy? } }
       end
 
+      # Built at boot by the core for an endpoint's own limit; shares this plugin's store.
+      def endpoint_limiter(limit:, period:, scope:)
+        EndpointLimiter.new(
+          store: @store,
+          limit: positive_integer!(limit, :limit),
+          period: positive_integer!(period, :period),
+          scope: non_empty_string!(scope, :scope)
+        )
+      end
+
       private
+
+      def non_empty_string!(value, name)
+        return value if value.is_a?(String) && !value.empty?
+
+        raise ArgumentError, "#{name} must be a non-empty String, got #{value.inspect}"
+      end
 
       def store_error_statuses
         @store.respond_to?(:error_statuses) ? @store.error_statuses : []

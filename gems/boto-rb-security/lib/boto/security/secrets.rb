@@ -29,10 +29,10 @@ module Boto
         end
       end
 
+      # Raw 32-byte SHA-256; callers that need text form convert it (unpack1("H*")).
       def self.digest(value)
         OpenSSL::Digest::SHA256.digest(value.to_s)
       end
-      private_class_method :digest
     end
   end
 end
