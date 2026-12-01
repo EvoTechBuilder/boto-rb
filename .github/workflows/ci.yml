@@ -3,9 +3,28 @@ name: CI
 on:
   push:
     branches: [main]
-    # A version tag runs the tests, then publishes to RubyGems in parallel with the benchmark.
+    # GitHub does not apply paths: to tag pushes, so a version tag always runs the tests,
+    # then publishes to RubyGems in parallel with the benchmark.
     tags: ["v*"]
+    # Files outside gems/ change test or benchmark results (Gemfile, lock, Rakefile, Ruby version, CI itself, benchmarks).
+    paths:
+      - "gems/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Rakefile"
+      - ".ruby-version"
+      - ".github/workflows/ci.yml"
+      - "benchmarks/**"
   pull_request:
+    # Same list as push: changes outside it cannot change test or benchmark results.
+    paths:
+      - "gems/**"
+      - "Gemfile"
+      - "Gemfile.lock"
+      - "Rakefile"
+      - ".ruby-version"
+      - ".github/workflows/ci.yml"
+      - "benchmarks/**"
 
 permissions:
   contents: read
