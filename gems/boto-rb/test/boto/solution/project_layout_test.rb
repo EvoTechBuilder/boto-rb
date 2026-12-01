@@ -30,6 +30,12 @@ class Boto::ProjectLayoutTest < Minitest::Test
     assert_equal "schemas", layout.folder(:schemas)
   end
 
+  def test_a_migrations_folder_outside_db_is_ignored_as_code
+    layout = Boto::ProjectLayout.new(project(paths: { migrations: "infra/db/migrations" }), dir: "/app")
+
+    assert_includes layout.ignored, "/app/infra/db/migrations"
+  end
+
   def test_roots_list_existing_code_folders_as_absolute_paths
     with_project_dir("endpoints", "models", "db/migrations") do |dir|
       layout = Boto::ProjectLayout.new(project, dir: dir)

@@ -117,28 +117,52 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     dir
   end
 
-  def test_code_glob_watches_repositories_with_the_other_code_folders
-    Dir.mktmpdir do |dir|
-      %w[repositories/thing_repository.rb endpoints/show.rb config/app.rb test/show_test.rb].each do |path|
-        FileUtils.mkdir_p(File.join(dir, File.dirname(path)))
-        File.write(File.join(dir, path), "")
-      end
-
-      matches = Dir.glob(Boto::CLI::Commands::Run::CODE_GLOB, base: dir).sort
-
-      assert_equal %w[config/app.rb endpoints/show.rb repositories/thing_repository.rb], matches
-    end
+  def test_development_reload_watches_extra_top_level_folders
+    assert_includes reload_output("utils/label.rb", "class #{FOLDERS_NAMESPACE}::Utils::Label; end\n"),
+                    "(1 file changed)"
   end
 
-  def test_code_glob_watches_middlewares
-    Dir.mktmpdir do |dir|
-      FileUtils.mkdir_p(File.join(dir, "middlewares"))
-      File.write(File.join(dir, "middlewares/request_id.rb"), "")
+  def test_development_reload_watches_the_declared_models_folder
+    assert_includes reload_output("domain/models/order.rb", "class #{FOLDERS_NAMESPACE}::Order; end\n"),
+                    "(1 file changed)"
+  end
 
-      matches = Dir.glob(Boto::CLI::Commands::Run::CODE_GLOB, base: dir).sort
+  def test_development_reload_ignores_reserved_folders
+    refute_includes reload_output("scripts/seed.rb", "puts 1\n"), "Reloaded"
+  end
 
-      assert_equal %w[middlewares/request_id.rb], matches
+  FOLDERS_NAMESPACE = Boto::Project.namespace_for(RELOAD_API)
+  FOLDERS_PATHS_BOTOFILE = <<~BOTOFILE
+    solution "#{SOLUTION_NAME}"
+    project "#{RELOAD_API}", template: :webapi, paths: { models: "domain/models" }
+  BOTOFILE
+
+  # Each folder exists at boot: the watcher's patterns come from the folders that exist when the run starts.
+  def reload_output(relative_path, source)
+    out = StringIO.new
+    err = StringIO.new
+    Dir.mktmpdir do |root|
+      dir = self.class.create_solution(root, [["webapi", RELOAD_API]])
+      project_dir = File.join(dir, "apps", RELOAD_API)
+      File.write(File.join(dir, "Botofile"), FOLDERS_PATHS_BOTOFILE)
+      write_ping(dir, ping_source(1))
+      %w[utils domain/models scripts].each { |folder| write_file(project_dir, "#{folder}/.keep", "") }
+      script = lambda do |apps_by_port|
+        ping_version(apps_by_port.fetch(3000))
+        write_file(project_dir, relative_path, source)
+        ping_version(apps_by_port.fetch(3000))
+      end
+      factory = ->(apps_by_port, host:, **) { ScriptedServer.new(apps_by_port, host: host, script: script) }
+
+      Boto::CLI::Commands::Run.new([], out: out, err: err, cwd: dir, server_factory: factory, env: {}).call
     end
+    out.string + err.string
+  end
+
+  def write_file(dir, relative_path, content)
+    path = File.join(dir, relative_path)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, content)
   end
 
   def test_serves_servable_projects_in_order_on_consecutive_ports

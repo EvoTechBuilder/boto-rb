@@ -10,8 +10,6 @@ module Boto
     }.freeze
     # Never loaded as code.
     RESERVED_DIRS = %w[config db test bin tmp log vendor public node_modules script scripts].freeze
-    # shortcut: alias of the default code folders for the tools not on ProjectLayout yet, remove once none read it.
-    CODE_DIRS = DEFAULT_PATHS.except(:migrations).values.freeze
     LEGACY_HTTP_DIR = "services"
     PATH_SEPARATOR = "/"
     WORD_SEPARATOR = "_"

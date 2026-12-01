@@ -22,8 +22,9 @@ module Boto
       CODE_KINDS.map { |kind| absolute(folder(kind)) }.select { |path| File.directory?(path) }
     end
 
+    # Migrations define no constant, so a declared migrations folder outside db/ must not be loaded as code.
     def ignored
-      reserved_paths + ignore_paths + root_ruby_files
+      reserved_paths + ignore_paths + root_ruby_files + [absolute(folder(:migrations))]
     end
 
     # Top-level folders loaded as namespaces or as the parent of a root.

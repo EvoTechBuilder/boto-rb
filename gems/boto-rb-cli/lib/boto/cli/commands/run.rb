@@ -26,7 +26,8 @@ module Boto
         RUNNING_RELOAD_MESSAGE = "Boto running (Ctrl-C to stop, reload on)"
         GEMFILE = "Gemfile"
         GEMFILE_LOCK = "Gemfile.lock"
-        CODE_GLOB = "{#{(Boto::Project::CODE_DIRS + %w[config]).join(",")}}/**/*.rb"
+        CONFIG_FOLDER = "config"
+        RUBY_TREE = "**/*.rb"
         ENV_FILES_GLOB = ".env*"
         PORT_VARIABLE = "PORT"
         OPTIONS = [
@@ -256,8 +257,16 @@ module Boto
         def code_patterns(plan)
           plan.projects.flat_map do |project|
             dir = File.join(cwd, project.path)
-            [File.join(dir, CODE_GLOB), File.join(dir, ENV_FILES_GLOB)]
+            [*code_globs(project, dir), File.join(dir, CONFIG_FOLDER, RUBY_TREE), File.join(dir, ENV_FILES_GLOB)]
           end
+        end
+
+        # The loaded top-level folders, plus the folder of each kind even before it exists, so a schemas/ created
+        # while boto run is up is watched. An ignore: nested under a loaded folder is still watched (at most a reload).
+        def code_globs(project, dir)
+          layout = Boto::ProjectLayout.new(project, dir: dir)
+          folders = layout.source_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(_1) }
+          folders.uniq.map { File.join(dir, _1, RUBY_TREE) }
         end
 
         def manifest_watchers

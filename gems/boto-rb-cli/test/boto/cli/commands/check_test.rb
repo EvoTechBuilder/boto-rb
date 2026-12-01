@@ -490,6 +490,32 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  LOADED_UTILS_MESSAGE = "orders: utils/ is loaded as Orders::Utils (0.28); add it to paths ignore: if it is not code"
+
+  def test_loaded_folder_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/utils/money.rb", "class Orders::Utils::Money; end\n")
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_equal "#{LOADED_UTILS_MESSAGE}\n", err
+    end
+  end
+
+  def test_loaded_folder_warning_follows_the_named_project
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/utils/money.rb", "class Orders::Utils::Money; end\n")
+
+      _status, _out, err = check_result(cwd, ["billing"])
+
+      assert_empty err
+    end
+  end
+
   def write_telemetry_orders(cwd)
     write_solution(cwd)
     write_gemfiles(cwd, { "apps/orders" => TELEMETRY_GEMFILE })

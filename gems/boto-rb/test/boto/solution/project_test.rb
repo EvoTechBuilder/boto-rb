@@ -122,9 +122,4 @@ class Boto::ProjectTest < Minitest::Test
     assert_equal "db/migrations", Boto::Project::DEFAULT_PATHS[:migrations]
     assert_equal "models", Boto::Project::DEFAULT_PATHS[:models]
   end
-
-  def test_code_dirs_alias_keeps_default_code_folders_without_migrations
-    assert_equal %w[endpoints middlewares operations models repositories schemas], Boto::Project::CODE_DIRS
-    assert_predicate Boto::Project::CODE_DIRS, :frozen?
-  end
 end

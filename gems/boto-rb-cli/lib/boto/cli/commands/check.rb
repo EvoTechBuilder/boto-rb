@@ -16,6 +16,7 @@ module Boto
           warn_blocking_gems
           warn_legacy_plugin_config(plan, names)
           warn_monitor_url(plan, names)
+          warn_loaded_folders(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -64,6 +65,17 @@ module Boto
 
         def warn_monitor_url(plan, names)
           http_projects(plan, names).flat_map { monitor_url_warnings(plan, _1) }.each { err.puts _1 }
+        end
+
+        def warn_loaded_folders(plan, names)
+          plan.projects.select { names.nil? || names.include?(_1.name) }
+              .flat_map { loaded_folder_warnings(_1) }
+              .each { err.puts _1 }
+        end
+
+        def loaded_folder_warnings(project)
+          layout = Boto::ProjectLayout.new(project, dir: File.join(cwd, project.path))
+          LoadedFoldersNotice.new(project: project, layout: layout).warnings
         end
 
         def monitor_url_warnings(plan, project)
