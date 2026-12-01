@@ -28,6 +28,21 @@ module Boto
         dropped.reverse_each.reduce(source) { |text, node| remove_statement(text, node) }
       end
 
+      # Removes the refs: option of one project, with the comma before it.
+      def self.drop_refs(source, project:)
+        call = find_project_call(parse(source), project)
+        option = refs_option(call)
+        return source unless option
+
+        cut(source, previous_end(call, option), option.location.end_offset)
+      end
+
+      # refs: is never the first argument: the project name always comes before it.
+      def self.previous_end(call, option)
+        nodes = call.arguments.arguments[0...-1] + call.arguments.arguments.last.elements
+        nodes[nodes.index(option) - 1].location.end_offset
+      end
+
       def self.parse(source)
         result = Prism.parse(source)
         raise Error, SYNTAX_ERROR_MESSAGE if result.failure?

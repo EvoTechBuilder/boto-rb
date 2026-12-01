@@ -79,6 +79,21 @@ class Boto::CLI::DeployBundleTest < Minitest::Test
     end
   end
 
+  def test_gateway_ships_alone_without_the_services_it_routes
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      write(root, "Botofile", BOTOFILE + %(project "borda", template: :gateway, refs: %w[pedidos clientes] # dev\n))
+      write(root, "apps/borda/config/plugins.rb", "x")
+
+      result = copy(root, out, "borda")
+
+      assert_equal %w[borda], result[:projects]
+      refute_path_exists File.join(out, "apps/pedidos")
+      assert_equal %(solution "loja"\nproject "borda", template: :gateway # dev\n), File.read(File.join(out, "Botofile"))
+    end
+  end
+
   def test_copies_gem_folder_declared_with_path_inside_the_solution
     Dir.mktmpdir do |base|
       root, out = paths(base)

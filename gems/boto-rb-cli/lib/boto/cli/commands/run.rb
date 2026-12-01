@@ -167,11 +167,11 @@ module Boto
           PortPlan.new(entries: entries, base_port: base_port, host: options[:host], free_port: free_port).call
         end
 
-        # Only the project's own .env files count, except for a lone named service: a PORT from the process or the
-        # root .env would otherwise hit every project.
+        # Only the project's own .env files count, except for a lone named project (a service, or a gateway deployed
+        # without its refs): a PORT from the process or the root .env would otherwise hit every project.
         def port_entry(project, options, env_name, solo:)
           gateway = Boto::Templates.mounts_refs?(project.template)
-          declared = (solo && !gateway && service_port(options)) || env_port(project, env_name)
+          declared = (solo && service_port(options)) || env_port(project, env_name)
           PortPlan::Entry.new(name: project.name, refs: project.refs, declared_port: declared, gateway: gateway)
         end
 

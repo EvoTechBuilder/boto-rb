@@ -16,6 +16,7 @@ module Boto
       ENV_FILE_PREFIX = ".env."
       PARENT_DIR = ".."
       PATH_SOURCE = :path
+      GATEWAY_TEMPLATE = :gateway
 
       def initialize(root:, solution:, project_name:, out:)
         @root = root
@@ -38,7 +39,10 @@ module Boto
 
       private
 
-      def closure = [*@solution.dependencies_of(@project_name), @project_name]
+      # A gateway's refs only route services in development; in production it only monitors, so it ships alone.
+      def closure = gateway? ? [@project_name] : [*@solution.dependencies_of(@project_name), @project_name]
+
+      def gateway? = @solution.project(@project_name).template == GATEWAY_TEMPLATE
 
       def copy_project(name)
         copy_tree(@solution.project(name).path)
@@ -99,7 +103,9 @@ module Boto
 
       def write_botofile(names)
         source = File.read(File.join(@root, BOTOFILE_NAME))
-        File.write(File.join(@out, BOTOFILE_NAME), BotofileEditor.keep_projects(source, names))
+        kept = BotofileEditor.keep_projects(source, names)
+        kept = BotofileEditor.drop_refs(kept, project: @project_name) if gateway?
+        File.write(File.join(@out, BOTOFILE_NAME), kept)
       end
     end
   end

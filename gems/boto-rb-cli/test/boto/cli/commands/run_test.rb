@@ -637,6 +637,17 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     end
   end
 
+  # As deployed: boto deploy prepare drops the gateway's refs, and the container hands it PORT.
+  def test_gateway_without_refs_takes_the_process_port
+    with_template_gems({ GATEWAY_TEMPLATE => true }, mounts_refs: [GATEWAY_TEMPLATE]) do
+      with_solution([[GATEWAY_TEMPLATE, GATEWAY]]) do |dir|
+        assert_equal 0, run_command([GATEWAY], cwd: dir, env: { "PORT" => "8080" })
+
+        assert_equal [8080], @server.apps_by_port.keys
+      end
+    end
+  end
+
   def test_non_numeric_drain_delay_raises
     error = assert_raises(Boto::CLI::Error) { run_command(%w[--drain-delay soon]) }
     assert_includes error.message, "soon"

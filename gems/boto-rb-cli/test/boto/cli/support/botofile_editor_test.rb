@@ -80,6 +80,14 @@ class Boto::CLI::BotofileEditorTest < Minitest::Test
     assert_equal "refs must be a literal array", error.message
   end
 
+  def test_drop_refs_removes_the_option_and_its_comma
+    expected = SOURCE.sub(", refs: %w[domain]", "").sub(%(, refs: ["domain"]), "")
+    result = %w[orders billing].reduce(SOURCE) { |text, name| Boto::CLI::BotofileEditor.drop_refs(text, project: name) }
+
+    assert_equal expected, result
+    assert_equal SOURCE, Boto::CLI::BotofileEditor.drop_refs(SOURCE, project: "api")
+  end
+
   def test_keep_projects_removes_other_projects_with_their_line
     source = %(solution "shop"\nproject "domain", template: :library\nproject "api", template: :webapi\n)
     assert_equal %(solution "shop"\nproject "domain", template: :library\n),
