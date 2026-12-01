@@ -28,7 +28,7 @@ PATH
       opentelemetry-exporter-otlp (~> 0.37)
       opentelemetry-exporter-otlp-metrics (~> 0.15)
       opentelemetry-metrics-api (~> 0.10)
-      opentelemetry-metrics-sdk (~> 0.22)
+      opentelemetry-metrics-sdk (~> 0.22.0)
       opentelemetry-sdk (~> 1.13)
 
 PATH
