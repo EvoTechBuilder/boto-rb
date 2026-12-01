@@ -153,6 +153,33 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     refute_includes out.string, LIBRARY
   end
 
+  def test_telemetry_without_a_gateway_warns_once_in_development
+    with_solution([["webapi", "telemetered"]]) do |dir|
+      write_telemetry(dir, "telemetered")
+      err = StringIO.new
+
+      run_command([], cwd: dir, err: err)
+
+      assert_equal 1, err.string.scan(Boto::CLI::TelemetryGatewayWarning::MESSAGE).size
+    end
+  end
+
+  def test_no_telemetry_warning_without_telemetry
+    with_solution([["webapi", "plain"]]) do |dir|
+      err = StringIO.new
+
+      run_command([], cwd: dir, err: err)
+
+      refute_includes err.string, "[boto] telemetry"
+    end
+  end
+
+  # Appends to the template's plugins.rb, which keeps the :auth the development file merges into.
+  def write_telemetry(dir, project)
+    path = File.join(dir, "apps", project, "config", "plugins.rb")
+    File.write(path, "Boto::Plugin.configure do |plugin|\n  plugin.use :telemetry\nend\n", mode: "a")
+  end
+
   def test_each_port_answers_the_health_check
     run_command([])
 
@@ -642,13 +669,13 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     template_gem&.cleanup
   end
 
-  def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, server_class: FakeServer, env: {},
-                  free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL)
+  def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, err: StringIO.new, server_class: FakeServer,
+                  env: {}, free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL)
     factory = lambda do |apps_by_port, host:, monitor: nil|
       @monitor = monitor
       @server = server_class.new(apps_by_port, host: host)
     end
-    Boto::CLI::Commands::Run.new(argv, out: out, err: StringIO.new, cwd: cwd, server_factory: factory, env: env,
+    Boto::CLI::Commands::Run.new(argv, out: out, err: err, cwd: cwd, server_factory: factory, env: env,
                                        free_port: free_port, worker_pool_factory: worker_pool_factory).call
   end
 

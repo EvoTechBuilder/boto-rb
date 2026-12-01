@@ -447,6 +447,56 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  TELEMETRY_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :telemetry
+    end
+  RUBY
+  TELEMETRY_GEMFILE = <<~RUBY
+    source "https://rubygems.org"
+    gem "boto-rb-telemetry"
+  RUBY
+  MONITOR_URL_WARNING = "[boto] orders: uses :telemetry but production has no BOTO_MONITOR_URL"
+
+  def test_telemetry_without_monitor_url_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_telemetry_orders(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_includes err, MONITOR_URL_WARNING
+    end
+  end
+
+  def test_telemetry_with_monitor_url_in_production_does_not_warn
+    Dir.mktmpdir do |cwd|
+      write_telemetry_orders(cwd)
+      write(cwd, "apps/orders/.env.production", "BOTO_MONITOR_URL=http://gateway:3000\n")
+
+      _status, _out, err = check_result(cwd)
+
+      refute_includes err, MONITOR_URL_WARNING
+    end
+  end
+
+  def test_project_without_telemetry_does_not_warn_about_monitor_url
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+
+      _status, _out, err = check_result(cwd)
+
+      refute_includes err, "BOTO_MONITOR_URL"
+    end
+  end
+
+  def write_telemetry_orders(cwd)
+    write_solution(cwd)
+    write_gemfiles(cwd, { "apps/orders" => TELEMETRY_GEMFILE })
+    write(cwd, "apps/orders/config/plugins.rb", TELEMETRY_PLUGINS)
+    sync_projects_gemfile(cwd)
+  end
+
   private
 
   def legacy_message(template, project, env: nil)

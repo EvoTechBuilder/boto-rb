@@ -64,6 +64,17 @@ class Boto::CLI::AddCommandTest < Minitest::Test
     end
   end
 
+  def test_gateway_generates_the_dockerfile_and_the_production_auth
+    with_solution do |dir|
+      out = StringIO.new
+      assert_equal 0, add_command(%w[gateway borda], cwd: dir, out: out).call
+
+      assert_includes out.string, "create apps/borda/Dockerfile"
+      assert_includes read(dir, "apps/borda/config/environments/production/plugins.rb"),
+                      "plugin.use :auth, strategy: :basic"
+    end
+  end
+
   def test_webapi_plugins_read_secrets_without_branches
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call

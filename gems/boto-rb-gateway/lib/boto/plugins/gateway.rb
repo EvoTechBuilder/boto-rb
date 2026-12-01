@@ -1,46 +1,76 @@
 # frozen_string_literal: true
 
+require "monitor"
 require "rack/urlmap"
 
 module Boto
   module Plugins
     # Mounts the referenced HTTP services under their prefixes in this process, so one port serves the solution.
     # Runs before routing: a path no prefix claims falls through to the gateway's own endpoints.
+    # It also runs the monitor: POST /_boto/ingest receives the agents' batches. In production it does not route
+    # the services (the ingress does that), it only receives and shows; the panel then sits behind the :auth.
     class Gateway < Boto::Plugin
       scope :global
 
-      PRODUCTION = "production"
-      NOT_IN_PRODUCTION = "gateway runs in development and test only for now; in production, route with your ingress"
       CASCADE_HEADER = "x-cascade"
       CASCADE_PASS = "pass"
       BOOLEANS = [true, false].freeze
+      PANEL_ENVS = %w[development production].freeze
+      INGEST_PATH = "/_boto/ingest"
+      OPEN = ->(env, app) { app.call(env) }
 
-      attr_reader :app, :mounts
+      # monitor_store is opened on first use: global plugins start before endpoint ones, so the :database
+      # connection is not open yet at start. retention exists only in production, once the store is open.
+      attr_reader :app, :mounts, :retention
 
       def attach(app)
-        raise ArgumentError, NOT_IN_PRODUCTION if env_name == PRODUCTION
-
         @app = app
-        @mounts = Boto::Gateway::Mounts.new(services: app.services, prefixes: @prefixes)
-        @router = Rack::URLMap.new(@mounts.apps_by_prefix)
+        @namespace = Object.const_get(app.title)
+        @setup.check!(app.plugins.map { |plugin| plugin.class.plugin_name })
+        @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::Gateway::MonitorSetup::AUTH_PLUGIN }
+        @mounts = Boto::Gateway::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes)
+        @router = production? ? nil : Rack::URLMap.new(@mounts.apps_by_prefix)
         @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name) if panel?
       end
 
-      # Panel defaults to development only; an explicit true or false wins.
+      # Panel is on in development and production; test keeps it off. An explicit true or false wins.
       def panel?
-        @panel.nil? ? development? : @panel
+        @panel.nil? ? PANEL_ENVS.include?(env_name) : @panel
+      end
+
+      def monitor_store
+        @lock.synchronize { @monitor_store ||= build_monitor_store }
+      end
+
+      def start
+        start_in_process if development?
+      end
+
+      def stop
+        @retention&.stop
+        Boto::Telemetry::InProcess.unregister(@receiver) if @receiver
       end
 
       def call(env, app)
-        return @panel.call(env) if panel_request?(env)
+        return ingest_app.call(env) if ingest_request?(env)
+        return panel_guard.call(env, @panel) if panel_request?(env)
+        return app.call(env) unless @router
 
         response = @router.call(env)
-        return response unless cascade?(response)
-
-        app.call(env)
+        cascade?(response) ? app.call(env) : response
       end
 
       private
+
+      def production? = @setup.production?
+
+      def mounted_services(app) = production? ? {} : app.services
+
+      # Production mounts nothing, so there is no prefix to honor; a prefix would name a service that is not there.
+      def mounted_prefixes = production? ? {} : @prefixes
+
+      # Production never serves the panel without the :auth of the project; development leaves it open.
+      def panel_guard = production? ? @auth : OPEN
 
       # Checked before the URLMap so a service can never claim the panel namespace.
       def panel_request?(env)
@@ -50,9 +80,41 @@ module Boto
         path == Boto::Gateway::Panel::PATH || path.start_with?("#{Boto::Gateway::Panel::PATH}/")
       end
 
-      def configure(prefixes: {}, panel: nil)
+      def ingest_request?(env) = env["PATH_INFO"] == INGEST_PATH
+
+      def ingest_app
+        @lock.synchronize do
+          @ingest ||= Boto::Gateway::Monitor::Ingest.new(store: monitor_store, token: @setup.token)
+        end
+      end
+
+      def build_monitor_store
+        store = @setup.store(namespace: @namespace)
+        start_retention(store) if production?
+        store
+      end
+
+      def start_retention(store)
+        days = @retention_days
+        @retention = Boto::Gateway::Monitor::Retention.new(store: store, metrics_days: days[:metrics],
+                                                           traces_days: days[:traces]).start
+      end
+
+      # The agent hands batches over in this process when the telemetry gem is loaded; without it, nothing is sent.
+      def start_in_process
+        return unless defined?(Boto::Telemetry::InProcess)
+
+        @receiver = Boto::Gateway::InProcessReceiver.new(store: monitor_store)
+        Boto::Telemetry::InProcess.register(@receiver)
+      end
+
+      def configure(prefixes: {}, panel: nil, retention: nil)
         @prefixes = validate_prefixes(prefixes)
         @panel = validate_panel(panel)
+        @setup = Boto::Gateway::MonitorSetup.new(env_name: env_name, env: env)
+        @retention_days = @setup.retention_days(retention)
+        # Reentrant: the ingest app opens the store through the same lock. ::Monitor, not the gem's Monitor module.
+        @lock = ::Monitor.new
       end
 
       def validate_prefixes(prefixes)

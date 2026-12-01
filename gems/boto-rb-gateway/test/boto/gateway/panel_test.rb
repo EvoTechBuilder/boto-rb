@@ -8,6 +8,8 @@ require_relative "../../support/panel_fakes"
 module Boto
   module Gateway
     class PanelTest < Minitest::Test
+      def teardown = PanelFakes.stop_started
+
       def test_html_page_is_served_with_no_store
         response = mock.get("/_boto")
 

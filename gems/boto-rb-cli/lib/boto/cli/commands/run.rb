@@ -2,6 +2,7 @@
 
 require "optparse"
 require "socket"
+require "stringio"
 
 module Boto
   module CLI
@@ -66,6 +67,7 @@ module Boto
           options = parse_options
           plan = solution
           env_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
+          warn_without_gateway(plan) if env_name == DEFAULT_ENV
           assignment = assign_ports(select_projects(plan, options), options, env_name)
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
@@ -103,6 +105,12 @@ module Boto
         def default_host
           host = env[HOST_VARIABLE]
           host.nil? || host.empty? ? Boto::CLI::Server::DEFAULT_HOST : host
+        end
+
+        def warn_without_gateway(plan)
+          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
+          configuration_for = ->(name) { boot.configuration(name, env_name: DEFAULT_ENV) }
+          TelemetryGatewayWarning.new(plan: plan, configuration_for: configuration_for).warnings.each { err.puts _1 }
         end
 
         # Reload is a development convenience; other environments always boot the solution once.

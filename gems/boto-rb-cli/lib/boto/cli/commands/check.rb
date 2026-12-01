@@ -15,6 +15,7 @@ module Boto
           names = requested_names(plan)
           warn_blocking_gems
           warn_legacy_plugin_config(plan, names)
+          warn_monitor_url(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -59,6 +60,14 @@ module Boto
 
         def warn_legacy_plugin_config(plan, names)
           http_projects(plan, names).flat_map { legacy_plugin_warnings(plan, _1) }.each { err.puts _1 }
+        end
+
+        def warn_monitor_url(plan, names)
+          http_projects(plan, names).flat_map { monitor_url_warnings(plan, _1) }.each { err.puts _1 }
+        end
+
+        def monitor_url_warnings(plan, project)
+          MonitorUrlWarning.new(project: project.name, configuration: configuration_for(plan, project.name)).warnings
         end
 
         def http_projects(plan, names)

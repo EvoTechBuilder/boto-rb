@@ -2,8 +2,13 @@
 
 require "test_helper"
 require "rack/mock"
+require "json"
+require "sequel"
+require "boto/database"
+require "boto/telemetry/in_process"
+require_relative "../gateway/monitor/batch_fixture"
 
-# An endpoint of the gateway's own, to show that unclaimed paths reach the gateway.
+# Stand-ins for the :auth and :database plugins, plus an endpoint of the gateway's own.
 module GatewayPluginFakes
   module Gate
     class Own < Boto::Endpoint
@@ -11,16 +16,44 @@ module GatewayPluginFakes
       def call = { own: true }
     end
   end
+
+  # Only its name matters to the gateway: it passes the request on when the header is set.
+  class Guard < Boto::Plugin
+    scope :endpoint
+
+    def self.plugin_name = :auth
+
+    def call(env, app)
+      env["HTTP_X_PANEL"] ? app.call(env) : [401, {}, ["unauthorized"]]
+    end
+  end
+
+  class Store < Boto::Plugin
+    scope :global
+
+    def self.plugin_name = :database
+  end
 end
 
 module Boto
   module Plugins
     class GatewayTest < Minitest::Test
-      FakeApp = Struct.new(:services)
+      FakeApp = Struct.new(:services, :plugins, :title)
       GATEWAY = ->(env) { [200, {}, ["gateway #{env["PATH_INFO"]}"]] }
+      TITLE = "GatewayPluginFakes::Gate"
+      NAMESPACE = GatewayPluginFakes::Gate
+      TOKEN = "monitor-token"
+      TOKEN_ENV = Boto::Env.new({ Boto::Gateway::MonitorSetup::TOKEN_VARIABLE => TOKEN })
 
       def setup
         @services = { "catalogo" => echo("catalogo") }
+        @plugins = []
+        @started = []
+      end
+
+      def teardown
+        @started.each(&:stop)
+        Boto::Database::Connections.unregister(NAMESPACE)
       end
 
       def test_default_prefix_routes_to_the_service
@@ -59,15 +92,9 @@ module Boto
         assert_equal before, env
       end
 
-      def test_production_refuses_to_attach
-        error = assert_raises(ArgumentError) { attached(env_name: "production") }
-
-        assert_equal "gateway runs in development and test only for now; in production, route with your ingress",
-                     error.message
-      end
-
-      def test_panel_defaults_to_development_only
+      def test_panel_defaults_to_development_and_production
         assert plugin(env_name: "development").panel?
+        assert plugin(env_name: "production").panel?
         refute plugin(env_name: "test").panel?
       end
 
@@ -94,6 +121,12 @@ module Boto
         assert_match(/\Agateway: prefix of "catalogo" cannot be "\/"/, error.message)
       end
 
+      def test_rejects_retention_that_is_not_positive_integers
+        [{ metrics: 0 }, { traces: "3" }, { days: 2 }, "7"].each do |retention|
+          assert_raises(ArgumentError) { plugin(retention:) }
+        end
+      end
+
       def test_app_with_gateway_plugin_routes_services_and_its_own_endpoints
         app = Boto::App.new(namespace: GatewayPluginFakes::Gate, plugins: [plugin], env_name: "test",
                             services: @services)
@@ -104,18 +137,152 @@ module Boto
         assert_equal 200, request.get("/own").status
       end
 
+      def test_production_needs_the_auth_plugin
+        error = assert_raises(ArgumentError) { production(plugins: [database]) }
+
+        assert_equal Boto::Gateway::MonitorSetup::AUTH_MESSAGE, error.message
+      end
+
+      def test_production_needs_the_monitor_token
+        error = assert_raises(ArgumentError) { production(env: Boto::Env.new({})) }
+
+        assert_equal Boto::Gateway::MonitorSetup::TOKEN_MESSAGE, error.message
+      end
+
+      def test_production_needs_the_database_plugin
+        error = assert_raises(ArgumentError) { production(plugins: [auth]) }
+
+        assert_equal Boto::Gateway::MonitorSetup::DATABASE_MESSAGE, error.message
+      end
+
+      def test_production_store_waits_for_the_database_to_be_open
+        gateway = production
+
+        gateway.start
+        assert_raises(Boto::Database::MissingDatabaseError) { gateway.monitor_store }
+      end
+
+      def test_production_serves_no_services_but_the_panel_and_the_ingest
+        app = production_app
+        request = Rack::MockRequest.new(app)
+
+        assert_equal 404, request.get("/catalogo/products").status
+        assert_equal 401, request.get("/_boto").status
+        assert_equal 200, request.get("/_boto", "HTTP_X_PANEL" => "1").status
+      end
+
+      def test_production_ingest_with_the_token_stores_the_batch
+        app = production_app
+        response = Rack::MockRequest.new(app).post("/_boto/ingest", input: JSON.generate(batch),
+                                                                    "HTTP_AUTHORIZATION" => "Bearer #{TOKEN}")
+
+        assert_equal 202, response.status
+        assert_equal ["pedidos"], gateway_of(app).monitor_store.services
+      end
+
+      def test_production_ingest_refuses_a_wrong_token
+        response = Rack::MockRequest.new(production_app).post("/_boto/ingest", input: JSON.generate(batch),
+                                                                               "HTTP_AUTHORIZATION" => "Bearer nope")
+
+        assert_equal 401, response.status
+      end
+
+      def test_production_opens_the_store_and_starts_the_retention_on_first_use
+        gateway = production_started(retention: { metrics: 2 })
+
+        assert_nil gateway.retention
+        assert_instance_of Boto::Gateway::Monitor::SqlStore, gateway.monitor_store
+        refute_nil gateway.retention
+        gateway.stop
+      end
+
+      def test_development_uses_the_memory_store
+        gateway = started(env_name: "development")
+
+        assert_instance_of Boto::Gateway::Monitor::MemoryStore, gateway.monitor_store
+      end
+
+      def test_development_registers_the_in_process_receiver_until_stop
+        gateway = started(env_name: "development")
+
+        refute_nil Boto::Telemetry::InProcess.receiver
+
+        gateway.stop
+        assert_nil Boto::Telemetry::InProcess.receiver
+      end
+
+      def test_development_receives_batches_handed_over_in_process
+        gateway = started(env_name: "development")
+
+        Boto::Telemetry::InProcess.deliver(batch, received_at: Time.now)
+
+        assert_equal ["pedidos"], gateway.monitor_store.services
+      end
+
+      def test_test_env_keeps_the_memory_store_and_no_in_process_receiver
+        gateway = started(env_name: "test")
+
+        assert_instance_of Boto::Gateway::Monitor::MemoryStore, gateway.monitor_store
+        assert_nil Boto::Telemetry::InProcess.receiver
+      end
+
       private
 
       def echo(name)
         ->(env) { [200, {}, ["#{name}|#{env["SCRIPT_NAME"]}|#{env["PATH_INFO"]}"]] }
       end
 
+      def batch = Boto::Gateway::Monitor::BatchFixture.batch
+
+      def auth = GatewayPluginFakes::Guard.new(env_name: "production")
+
+      def database = GatewayPluginFakes::Store.new(env_name: "production")
+
       def plugin(env_name: "test", **options)
         Boto::Plugins::Gateway.new(env_name: env_name, **options)
       end
 
       def attached(env_name: "test", **options)
-        plugin(env_name: env_name, **options).tap { |gateway| gateway.attach(FakeApp.new(@services)) }
+        plugin(env_name: env_name, **options).tap { |gateway| gateway.attach(fake_app) }
+      end
+
+      def fake_app(plugins: @plugins)
+        FakeApp.new(@services, plugins, TITLE)
+      end
+
+      def production(plugins: [auth, database], env: TOKEN_ENV, **options)
+        plugin(env_name: "production", env: env, **options).tap { |gateway| gateway.attach(fake_app(plugins:)) }
+      end
+
+      def production_started(**options)
+        register_database
+        production(**options).tap { |gateway| start(gateway) }
+      end
+
+      def started(env_name:)
+        attached(env_name: env_name).tap { |gateway| start(gateway) }
+      end
+
+      def start(gateway)
+        gateway.start
+        @started << gateway
+      end
+
+      # The production app is a real Boto::App, so the boot checks and the request stack run as they do in a project.
+      def production_app
+        register_database
+        gateway = Boto::Plugins::Gateway.new(env_name: "production", env: TOKEN_ENV)
+        app = Boto::App.new(namespace: NAMESPACE, plugins: [auth, database, gateway], env_name: "production",
+                            services: @services, env: TOKEN_ENV)
+        app.start
+        @started << app
+        app
+      end
+
+      def gateway_of(app) = app.plugins.find { _1.is_a?(Boto::Plugins::Gateway) }
+
+      def register_database
+        Boto::Database::Connections.register(NAMESPACE, Sequel.sqlite)
       end
 
       def call_path(path, gateway = attached)

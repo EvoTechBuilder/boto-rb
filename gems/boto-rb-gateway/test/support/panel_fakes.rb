@@ -4,6 +4,8 @@ require "boto/gateway"
 
 # Real Boto::App instances for the panel tests: two services and a gateway that mounts them.
 module PanelFakes
+  STARTED_APPS = []
+
   module Gateway
   end
 
@@ -76,9 +78,16 @@ module PanelFakes
     started(Boto::App.new(namespace: Pedidos, env_name: "development", port: port, env: env))
   end
 
+  # A started gateway joins the in-process monitor, so every app started here must be stopped by its test.
   def started(app)
     app.start
+    STARTED_APPS << app
     app
+  end
+
+  def stop_started
+    STARTED_APPS.reverse_each(&:stop)
+    STARTED_APPS.clear
   end
 
   def gateway_app(services:, plugins: [Boto::Plugins::Gateway.new(env_name: "development")])

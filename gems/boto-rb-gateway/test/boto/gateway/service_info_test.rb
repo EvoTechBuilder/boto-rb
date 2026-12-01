@@ -17,6 +17,8 @@ end
 module Boto
   module Gateway
     class ServiceInfoTest < Minitest::Test
+      def teardown = PanelFakes.stop_started
+
       def test_routes_show_the_version_prefix
         app = Boto::App.new(namespace: PanelVersions, env_name: "test", error_output: StringIO.new)
         routes = ServiceInfo.build("catalogo", "/catalogo", app, []).routes.map { |route| [route.verb, route.path] }
