@@ -5,6 +5,8 @@ require "support/telemetry_test_support"
 require "json"
 require "stringio"
 require "net/http"
+require "boto/database"
+require "sequel"
 
 # A project with one endpoint that answers and one that raises, served through a real Boto::App.
 module TelemetryFakes
@@ -52,6 +54,7 @@ class TelemetryPluginTest < Minitest::Test
 
   def teardown
     @plugins.each(&:stop)
+    @database&.disconnect
   end
 
   def plugin(env: {}, env_name: "production", **options)
@@ -243,5 +246,31 @@ class TelemetryPluginTest < Minitest::Test
 
     spans = batches.last[:traces].first[:spans].select { |span| span[:kind] == "plugin" }
     assert_equal [":audit", ":auth"], spans.map { |span| span[:name] }.sort
+  end
+
+  def test_n_plus_one_is_false_or_an_integer_of_two_or_more
+    assert plugin(n_plus_one: false)
+    assert plugin(n_plus_one: 2)
+
+    [1, true, "5"].each do |value|
+      error = assert_raises(ArgumentError) { plugin(n_plus_one: value) }
+      assert_includes error.message, "n_plus_one must be false or an Integer of 2 or more"
+    end
+  end
+
+  def test_the_n_plus_one_threshold_reaches_the_agent
+    @database = Sequel.sqlite.tap do |db|
+      db.extend(Boto::Database::QueryHook::DatabaseExtension)
+      db.create_table(:users) { primary_key :id }
+    end
+    telemetry = collecting(n_plus_one: 2)
+    telemetry.call(request_env, lambda { |env|
+      env["boto.route"] = "/users/:id"
+      2.times { |id| @database[:users].where(id:).first }
+      [200, {}, ["ok"]]
+    })
+    telemetry.agent.flush
+
+    assert_equal [2], batches.last[:n_plus_ones].map { |group| group[:max_repeats] }
   end
 end

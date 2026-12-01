@@ -12,18 +12,24 @@ module Boto
       TRACE_KEY = "boto.trace"
       TRACEPARENT_KEY = "HTTP_TRACEPARENT"
       INTERNAL_ERROR = 500
+      N_PLUS_ONE_REASON = "n_plus_one"
 
       # outbound is the HTTP policy of the project (see HttpSpans); nil means the outgoing calls are not traced.
-      def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil)
+      # n_plus_one is the repeats of one statement that make a request an N+1 (false turns the count off).
+      def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil,
+                     n_plus_one: NPlusOnes::DEFAULT_THRESHOLD)
         @service = service
         @sampler = sampler
         @delivery = delivery
         @outbound = outbound
+        @n_plus_one = n_plus_one
         @collector = Collector.new(routes:)
         @errors = Errors.new(project_dir:, clock: Batch::WALL_CLOCK)
+        @n_plus_ones = NPlusOnes.new(clock: Batch::WALL_CLOCK)
         @traces = TraceBuffer.new
         @batch = Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
-                           collector: @collector, traces: @traces, errors: @errors, runtime: Runtime.new(pool:))
+                           collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
+                           runtime: Runtime.new(pool:))
         @built = false
         @skip_last_batch = false
       end
@@ -59,12 +65,14 @@ module Boto
         @collector.request_started
         trace = start_trace(env)
         previous = Current.set(trace)
+        counting = QueryCounter.start(env) if @n_plus_one
         started = Current::CLOCK.call
         response = app.call(env)
       rescue StandardError => failure
         raise
       ensure
-        finish(env, response, failure, trace, started)
+        queries = QueryCounter.finish(env, counting) if @n_plus_one
+        finish(env, response, failure, trace, started, queries)
         Current.set(previous)
         @collector.request_finished
       end
@@ -80,20 +88,44 @@ module Boto
 
       # Counts the request, and keeps its trace when the sampler says so. An error or a slow request gets a trace
       # here even when it was not drawn at the start, with the request span only.
-      def finish(env, response, failure, trace, started)
+      def finish(env, response, failure, trace, started, queries)
         duration = Current::CLOCK.call - started
         status = response ? response[0] : INTERNAL_ERROR
         error = failure || env[ERROR_KEY]
         route = env[ROUTE_KEY]
         @collector.record_request(env[METHOD_KEY], route, status, duration)
-        reason = @sampler.keep?(status:, duration:, error: !error.nil?, sampled: !trace.nil?,
-                                parent_sampled: trace&.parent_sampled || false)
+        repeated = repeated?(queries)
+        reason = reason_for(trace, status:, duration:, error:, repeated:)
         return unless reason
 
         trace ||= new_trace(env, Time.now - duration)
         @errors.record(error, verb: env[METHOD_KEY], route:, trace_id: trace.trace_id) if error
+        record_n_plus_ones(env, queries, trace.trace_id) if repeated
         trace.finish(route:, status:, duration:, reason:)
         @traces.push(trace.to_h)
+      end
+
+      # The sampler's reason wins, except a plain sample: a request with an N+1 is kept as one, so its trace says why.
+      def reason_for(trace, status:, duration:, error:, repeated:)
+        reason = @sampler.keep?(status:, duration:, error: !error.nil?, sampled: !trace.nil?,
+                                parent_sampled: trace&.parent_sampled || false)
+        return reason unless repeated && (reason.nil? || reason == Sampler::REASON_SAMPLE)
+
+        N_PLUS_ONE_REASON
+      end
+
+      def repeated?(queries)
+        return false unless queries
+
+        queries.each_value.any? { |count| count >= @n_plus_one }
+      end
+
+      def record_n_plus_ones(env, queries, trace_id)
+        queries.each do |shape, count|
+          next if count < @n_plus_one
+
+          @n_plus_ones.record(verb: env[METHOD_KEY], route: env[ROUTE_KEY], sql: shape, repeats: count, trace_id:)
+        end
       end
 
       def start_trace(env)

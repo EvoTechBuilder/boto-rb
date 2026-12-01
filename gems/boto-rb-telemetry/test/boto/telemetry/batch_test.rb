@@ -7,13 +7,14 @@ class BatchTest < Minitest::Test
   Batch = Boto::Telemetry::Batch
   Collector = Boto::Telemetry::Collector
   Errors = Boto::Telemetry::Errors
+  NPlusOnes = Boto::Telemetry::NPlusOnes
   Runtime = Boto::Telemetry::Runtime
   Trace = Boto::Telemetry::Trace
   TraceBuffer = Boto::Telemetry::TraceBuffer
 
   STARTED = Time.utc(2026, 12, 1, 12, 0, 0)
-  KEYS = %w[version service instance process boto started_at from to routes operations in_flight errors traces
-            runtime].freeze
+  KEYS = %w[version service instance process boto started_at from to routes operations in_flight errors n_plus_ones
+            traces runtime].freeze
 
   def test_builds_the_batch_with_every_source
     collector = Collector.new(routes: [%w[GET /orders/:id]])
@@ -21,10 +22,12 @@ class BatchTest < Minitest::Test
     collector.record_operation("Pedidos::Orders::Create", "success", 0.5)
     errors = Errors.new(project_dir: "/app", clock: -> { STARTED })
     errors.record(raised(RuntimeError, "boom"), verb: "POST", route: "/orders", trace_id: "4bf9")
+    groups = NPlusOnes.new(clock: -> { STARTED })
+    3.times { groups.record(verb: "GET", route: "/orders/:id", sql: "SELECT ?", repeats: 6, trace_id: "4bf9") }
     traces = TraceBuffer.new
     traces.push(finished_trace.to_h)
 
-    batch = parsed(build_batch(collector:, errors:, traces:).build)
+    batch = parsed(build_batch(collector:, errors:, n_plus_ones: groups, traces:).build)
 
     assert_equal KEYS, batch.keys
     assert_equal [1, "pedidos", "pedidos-1", 4211, "0.27.0"], batch.values_at("version", "service", "instance", "process", "boto")
@@ -34,6 +37,7 @@ class BatchTest < Minitest::Test
     assert_equal "Pedidos::Orders::Create", batch["operations"].first["name"]
     assert_equal 0, batch["in_flight"]
     assert_equal ["RuntimeError", "4bf9"], batch["errors"].first.values_at("class", "trace_id")
+    assert_equal ["GET /orders/:id|SELECT ?", 3], batch["n_plus_ones"].first.values_at("fingerprint", "count")
     assert_equal({ "kind" => "sql", "name" => "SELECT ?", "start" => 0.25, "duration" => 0.5 },
                  batch["traces"].first["spans"].first)
     # The first Runtime read only stores the base of the CPU and GC deltas, so both are zero here.
@@ -51,15 +55,17 @@ class BatchTest < Minitest::Test
     assert_equal "2026-12-01T12:00:20Z", second["to"]
   end
 
-  def test_dropped_counts_traces_and_errors_since_the_last_batch
+  def test_dropped_counts_traces_errors_and_groups_since_the_last_batch
     errors = Errors.new(project_dir: "/app", clock: -> { STARTED }, limit: 1)
     errors.record(raised(RuntimeError, "a"), verb: "GET", route: nil, trace_id: nil)
     errors.record(raised(KeyError, "b"), verb: "GET", route: nil, trace_id: nil)
+    groups = NPlusOnes.new(clock: -> { STARTED }, limit: 1)
+    2.times { |i| groups.record(verb: "GET", route: "/x", sql: "SELECT #{i}", repeats: 5, trace_id: nil) }
     traces = TraceBuffer.new(limit: 1)
     2.times { traces.push(finished_trace.to_h) }
-    batch = build_batch(errors:, traces:)
+    batch = build_batch(errors:, n_plus_ones: groups, traces:)
 
-    assert_equal 2, parsed(batch.build)["runtime"]["dropped"]
+    assert_equal 3, parsed(batch.build)["runtime"]["dropped"]
     assert_equal 0, parsed(batch.build)["runtime"]["dropped"]
   end
 
@@ -73,10 +79,11 @@ class BatchTest < Minitest::Test
   private
 
   def build_batch(collector: Collector.new(routes: []), traces: TraceBuffer.new,
-                  errors: Errors.new(project_dir: "/app", clock: -> { STARTED }), clock: -> { STARTED + 10 })
+                  errors: Errors.new(project_dir: "/app", clock: -> { STARTED }),
+                  n_plus_ones: NPlusOnes.new(clock: -> { STARTED }), clock: -> { STARTED + 10 })
     Batch.new(
       service: "pedidos", instance: "pedidos-1", process: 4211, boto_version: "0.27.0", started_at: STARTED,
-      collector:, traces:, errors:, runtime: runtime, clock:
+      collector:, traces:, errors:, n_plus_ones:, runtime: runtime, clock:
     )
   end
 

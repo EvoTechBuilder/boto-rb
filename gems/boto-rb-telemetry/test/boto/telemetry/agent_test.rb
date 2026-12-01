@@ -4,6 +4,8 @@ require "test_helper"
 require "support/telemetry_test_support"
 require "support/local_http_server"
 require "net/http"
+require "boto/database"
+require "sequel"
 
 class AgentTest < Minitest::Test
   include TelemetryTestSupport
@@ -19,6 +21,7 @@ class AgentTest < Minitest::Test
 
   def teardown
     @agents.each(&:stop)
+    @database&.disconnect
   end
 
   def started(**options)
@@ -254,5 +257,98 @@ class AgentTest < Minitest::Test
     serve(agent, answering, env)
 
     refute env.key?(Boto::Telemetry::Agent::TRACE_KEY)
+  end
+
+  def database
+    @database ||= Sequel.sqlite.tap do |db|
+      db.extend(Boto::Database::QueryHook::DatabaseExtension)
+      db.create_table(:users) { primary_key :id }
+      db[:users].where(id: 0).first # the first statement of a Sequel database reads the schema
+    end
+  end
+
+  # Runs the same statement `times` times with different values, as an N+1 does.
+  def querying(times, error: nil)
+    users = database[:users] # built here, outside the request, so its schema reads are not counted in it
+    lambda do |env|
+      env["boto.route"] = "/users/:id"
+      env["boto.error"] = error if error
+      times.times { |id| users.where(id:).first }
+      [200, {}, ["ok"]]
+    end
+  end
+
+  def test_a_statement_repeated_past_the_threshold_makes_a_group_and_keeps_its_trace
+    delivery = ManualDelivery.new
+    agent = started(delivery:, n_plus_one: 5)
+    serve(agent, querying(5))
+    agent.flush
+
+    group = delivery.last[:n_plus_ones].first
+    trace = delivery.last[:traces].first
+    assert_equal 1, delivery.last[:n_plus_ones].size
+    assert_equal ["GET", "/users/:id", 1, 5], group.values_at(:verb, :route, :count, :max_repeats)
+    assert_equal "n_plus_one", trace[:reason]
+    assert_equal group[:trace_id], trace[:trace_id]
+  end
+
+  def test_the_trace_kept_for_an_n_plus_one_without_a_draw_has_only_the_request_span
+    delivery = ManualDelivery.new
+    agent = started(delivery:, n_plus_one: 5)
+    serve(agent, querying(5))
+    agent.flush
+
+    assert_empty delivery.last[:traces].first[:spans]
+  end
+
+  def test_a_statement_below_the_threshold_records_nothing
+    delivery = ManualDelivery.new
+    agent = started(delivery:, n_plus_one: 5)
+    serve(agent, querying(4))
+    agent.flush
+
+    assert_empty delivery.last[:n_plus_ones]
+    assert_empty delivery.last[:traces]
+  end
+
+  def test_n_plus_one_false_does_not_count
+    delivery = ManualDelivery.new
+    agent = started(delivery:, n_plus_one: false)
+    serve(agent, querying(10))
+    agent.flush
+
+    assert_empty delivery.last[:n_plus_ones]
+    assert_empty delivery.last[:traces]
+  end
+
+  def test_a_sampled_request_with_an_n_plus_one_gets_the_reason_n_plus_one_and_its_sql_spans
+    delivery = ManualDelivery.new
+    agent = started(delivery:, sample: 1, n_plus_one: 5)
+    serve(agent, querying(5))
+    agent.flush
+
+    trace = delivery.last[:traces].first
+    assert_equal "n_plus_one", trace[:reason]
+    assert_equal 5, trace[:spans].count { |span| span[:kind] == "sql" }
+  end
+
+  def test_an_error_keeps_its_reason_over_the_n_plus_one
+    delivery = ManualDelivery.new
+    agent = started(delivery:, n_plus_one: 5)
+    serve(agent, querying(5, error: RuntimeError.new("boom")))
+    agent.flush
+
+    assert_equal "error", delivery.last[:traces].first[:reason]
+    assert_equal 1, delivery.last[:n_plus_ones].size
+  end
+
+  def test_a_request_without_statements_allocates_nothing_for_the_count
+    agent = started(sample: 0, n_plus_one: 5)
+    env = request_env
+    response = [200, {}, []].freeze
+    app = ->(_env) { response }
+    3.times { serve(agent, app, env) } # the first requests allocate a little on their own
+    # A per-request allocation would count thousands here; a handful come from the measurement itself.
+    assert_operator allocations_during { 1000.times { serve(agent, app, env) } }, :<, 10
   end
 end

@@ -30,16 +30,24 @@ module Boto
           end
         end
 
-        # Runs on the query's fiber: the trace is the one of the request that issued the statement.
+        # Runs on the query's fiber: the trace is the one of the request that issued the statement, and the count is
+        # the request's. Both use the same normalized shape, so it is computed once.
         def record(sql, seconds)
           trace = Current.trace
-          return unless trace
+          counting = QueryCounter.running?
+          return unless trace || counting
 
-          finished = Current::CLOCK.call
-          trace.add_span(KIND, Sql.normalize(sql), finished - seconds, finished)
+          shape = Sql.normalize(sql)
+          QueryCounter.count(shape) if counting
+          add_span(trace, shape, seconds) if trace
         end
 
         private
+
+        def add_span(trace, shape, seconds)
+          finished = Current::CLOCK.call
+          trace.add_span(KIND, shape, finished - seconds, finished)
+        end
 
         def drop
           Boto::Database::QueryHook.unsubscribe(@subscription)

@@ -61,9 +61,11 @@ module Boto
       # transport: and output: are for tests and the benchmark. transport receives each batch (a Hash) instead of the
       # gateway; output receives the request log lines.
       def configure(filter: [], log: true, sample: DEFAULT_SAMPLE, slow: DEFAULT_SLOW, http: true, propagate: :all,
-                    transport: nil, output: $stdout, **options)
+                    n_plus_one: Boto::Telemetry::NPlusOnes::DEFAULT_THRESHOLD, transport: nil, output: $stdout,
+                    **options)
         reject_options(options)
         @log = boolean(:log, log)
+        @n_plus_one = threshold(:n_plus_one, n_plus_one)
         @outbound = outbound_policy(http, propagate)
         @output = output
         masking = Boto::Telemetry::Filter.new(extra: list(:filter, filter))
@@ -100,7 +102,8 @@ module Boto
         # Without a project dir (a benchmark, a bare console) the errors are grouped against the working directory.
         AGENT.new(
           service: @project, routes: @routes, sampler: @sampler, delivery:, project_dir: project_dir.to_s,
-          boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(@title), outbound: @outbound
+          boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(@title), outbound: @outbound,
+          n_plus_one: @n_plus_one
         )
       end
 

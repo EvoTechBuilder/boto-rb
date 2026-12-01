@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/telemetry_test_support"
 
 class CollectorTest < Minitest::Test
+  include TelemetryTestSupport
+
   ROUTES = [["GET", "/orders/:id"], ["POST", "/orders"]].freeze
 
   def setup
@@ -118,14 +121,4 @@ class CollectorTest < Minitest::Test
     assert_equal 0, allocated
   end
 
-  private
-
-  def allocations_during
-    GC.disable
-    before = GC.stat(:total_allocated_objects)
-    yield
-    GC.stat(:total_allocated_objects) - before
-  ensure
-    GC.enable
-  end
 end

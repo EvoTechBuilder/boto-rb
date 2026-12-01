@@ -12,8 +12,8 @@ module Boto
       FORMAT_VERSION = 1
       WALL_CLOCK = -> { Time.now }
 
-      def initialize(service:, process:, boto_version:, started_at:, collector:, traces:, errors:, runtime:,
-                     instance: Socket.gethostname, clock: WALL_CLOCK)
+      def initialize(service:, process:, boto_version:, started_at:, collector:, traces:, errors:, n_plus_ones:,
+                     runtime:, instance: Socket.gethostname, clock: WALL_CLOCK)
         @service = service
         @instance = instance
         @process = process
@@ -22,6 +22,7 @@ module Boto
         @collector = collector
         @traces = traces
         @errors = errors
+        @n_plus_ones = n_plus_ones
         @runtime = runtime
         @clock = clock
         @from = started_at
@@ -30,10 +31,11 @@ module Boto
       def build
         to = @clock.call
         # Read the counts before the drains, which reset them.
-        dropped = @traces.take_dropped + @errors.dropped
+        dropped = @traces.take_dropped + @errors.dropped + @n_plus_ones.dropped
         series = @collector.drain
         batch = header(to).merge(series).merge(
-          errors: @errors.drain, traces: @traces.drain, runtime: @runtime.read.merge(dropped:)
+          errors: @errors.drain, n_plus_ones: @n_plus_ones.drain, traces: @traces.drain,
+          runtime: @runtime.read.merge(dropped:)
         )
         @from = to
         batch
