@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto add gateway` now writes `gem "boto-rb-gateway"` in the project's Gemfile, so a deployed gateway loads `:gateway`; a template from any gem adds that gem. A gateway made before needs the line by hand, and `boto check` points at it.
+- A production worker that exits within 10 s of starting is replaced after a delay that starts at 0.5 s and doubles up to 30 s, and after 10 such exits in a row `boto deploy` and `boto run --processes` stop with status 1 instead of forking in a loop.
+
 ## [0.29.0] - 2026-12-01
 
 ### Added

@@ -91,7 +91,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   Escuta em `127.0.0.1`; `--host` ou `BOTO_HOST` trocam (o dev container usa
   `0.0.0.0` e encaminha as portas 3000 a 3004).
   Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
-  workers que dividem a porta; em development avisa quando o reactor fica
+  workers que dividem a porta (um worker que cai logo volta com espera
+  crescente; 10 quedas seguidas param o pool); em development avisa quando o reactor fica
   bloqueado e quando há `:telemetry` sem projeto gateway
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
