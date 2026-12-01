@@ -9,11 +9,12 @@ module Boto
       PROJECTS_NOTE = "Run boto bundle to install the project's gems."
       ROOT_NOTE = "Run bundle install to install the database gems."
 
-      def initialize(root:, project:, http:, driver:)
+      def initialize(root:, project:, http:, driver:, template_gem: nil)
         @root = root
         @project = project
         @http = http
         @driver = driver
+        @template_gem = template_gem
         @legacy = !ProjectsGemfile.enabled?(root)
       end
 
@@ -28,7 +29,7 @@ module Boto
       def write_project_gemfile
         return [] if @legacy
 
-        gems = ProjectGems.new(http: @http, driver: @driver).lines
+        gems = ProjectGems.new(http: @http, driver: @driver, template_gem: @template_gem).lines
         Generator.new(Generator.official_dir(PROJECT_TEMPLATE)).generate(project_dir, gems: gems, name: @project.name)
       end
 

@@ -75,6 +75,23 @@ class Boto::CLI::AddCommandTest < Minitest::Test
     end
   end
 
+  # :gateway lives in boto-rb-gateway; without the gem in the project's Gemfile the deployed gateway does not boot.
+  def test_gateway_project_gemfile_declares_the_template_gem
+    with_solution do |dir|
+      add_command(%w[gateway borda], cwd: dir).call
+
+      assert_includes read(dir, "apps/borda/Gemfile"), 'gem "boto-rb-gateway"'
+    end
+  end
+
+  def test_official_template_does_not_declare_a_template_gem
+    with_solution do |dir|
+      add_command(%w[webapi api], cwd: dir).call
+
+      refute_includes read(dir, "apps/api/Gemfile"), 'gem "boto-rb"'
+    end
+  end
+
   def test_webapi_plugins_read_secrets_without_branches
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call

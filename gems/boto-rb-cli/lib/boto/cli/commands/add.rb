@@ -28,8 +28,8 @@ module Boto
           parsed = Boto::Botofile.parse(source, path: botofile_path)
           driver = parsed.project(project.name).database
           database = database_setup(template, project, parsed, driver)
-          gemfiles = ProjectGemfileSetup.new(root: cwd, project: project,
-                                             http: Boto::Templates.http?(template.name), driver: driver)
+          gemfiles = ProjectGemfileSetup.new(root: cwd, project: project, http: Boto::Templates.http?(template.name),
+                                             driver: driver, template_gem: template_gem(template))
           missing = gemfiles.missing_root_gems(database)
           files = generate(template, project, driver) + gemfiles.write_project_gemfile
           files += database.generate(project_dir(project)) if database
@@ -43,6 +43,13 @@ module Boto
         end
 
         private
+
+        # A template from a gem (boto-rb-gateway, or a third party's) is declared in the project's Gemfile; the official
+        # ones come with boto-rb, and one loaded from a folder has no gem to declare.
+        def template_gem(template)
+          source = template.source
+          source unless source == Boto::Template::OFFICIAL_SOURCE || source.include?(File::SEPARATOR)
+        end
 
         def project_from_arguments
           values = {}

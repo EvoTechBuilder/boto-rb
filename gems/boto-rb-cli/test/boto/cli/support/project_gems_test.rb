@@ -9,6 +9,17 @@ class Boto::CLI::ProjectGemsTest < Minitest::Test
     assert_equal ['gem "boto-rb-security"', 'gem "boto-rb-data"', %(gem "pg", "~> 1.5")], lines
   end
 
+  def test_template_from_a_gem_comes_first
+    lines = Boto::CLI::ProjectGems.new(http: true, driver: :sqlite, template_gem: "boto-rb-gateway").lines
+
+    assert_equal 'gem "boto-rb-gateway"', lines.first
+  end
+
+  def test_library_template_from_a_gem_gets_only_that_gem
+    assert_equal ['gem "boto-template-shared"'],
+                 Boto::CLI::ProjectGems.new(http: false, driver: :sqlite, template_gem: "boto-template-shared").lines
+  end
+
   def test_library_gets_no_gems
     assert_empty Boto::CLI::ProjectGems.new(http: false, driver: :sqlite).lines
   end

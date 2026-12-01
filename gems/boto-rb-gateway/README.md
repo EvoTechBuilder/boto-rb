@@ -8,16 +8,15 @@ the `/_boto` panel.
 
 ## Installation
 
-```ruby
-# Gemfile of the solution
-gem "boto-rb-gateway"
-```
-
 ```bash
-bundle install
 boto add gateway borda --refs catalogo,users
+boto bundle
 boto run
 ```
+
+`boto add gateway` writes `gem "boto-rb-gateway"` in the project's Gemfile
+(`apps/borda/Gemfile`), and `boto bundle` installs it. A gateway made before
+0.29 needs that line added by hand; `boto check` points at it.
 
 ## Plugin
 
