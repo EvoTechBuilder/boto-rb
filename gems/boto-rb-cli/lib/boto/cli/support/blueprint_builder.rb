@@ -16,9 +16,11 @@ module Boto
       TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
 
       # gemfile and project_gemfile tell whether a model can have its repository and migration.
-      def initialize(project:, folder:, gemfile:, project_gemfile:, clock: Time)
+      # layout tells where each kind of file goes; folder checks what is already there.
+      def initialize(project:, folder:, layout:, gemfile:, project_gemfile:, clock: Time)
         @project = project
         @folder = folder
+        @layout = layout
         @gemfile = gemfile
         @project_gemfile = project_gemfile
         @clock = clock
@@ -32,10 +34,10 @@ module Boto
         ensure_no_model_options!(kind, options)
         ensure_no_fields!(kind, args)
         return repository(name, options) if kind == REPOSITORY_KIND
-        return MigrationBlueprint.new(name: name, clock: @clock) if kind == MIGRATION_KIND
+        return MigrationBlueprint.new(name: name, clock: @clock, layout: @layout) if kind == MIGRATION_KIND
         return model(name, args, options) if kind == MODEL_KIND
 
-        Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace)
+        Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace, layout: @layout)
       end
 
       private
@@ -65,12 +67,12 @@ module Boto
       end
 
       def repository(name, options)
-        RepositoryBlueprint.new(name: name, namespace: namespace, table: options[:table])
+        RepositoryBlueprint.new(name: name, namespace: namespace, layout: @layout, table: options[:table])
       end
 
       def model(name, args, options)
-        ModelBuilder.new(project: @project, folder: @folder, gemfile: @gemfile, project_gemfile: @project_gemfile,
-                         fields: method(:fields), clock: @clock)
+        ModelBuilder.new(project: @project, folder: @folder, layout: @layout, gemfile: @gemfile,
+                         project_gemfile: @project_gemfile, fields: method(:fields), clock: @clock)
                     .build(name, args, options)
       end
 
@@ -89,7 +91,7 @@ module Boto
 
       def endpoint(name, args, options)
         ensure_http!
-        EndpointBuilder.new(project: @project, folder: @folder, fields: method(:fields))
+        EndpointBuilder.new(project: @project, folder: @folder, layout: @layout, fields: method(:fields))
                        .build(name, args, options)
       end
 

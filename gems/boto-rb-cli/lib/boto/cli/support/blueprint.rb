@@ -13,23 +13,24 @@ module Boto
       TEST_DIR = "test"
       TEST_SUFFIX = "_test"
       TEST_CLASS_SUFFIX = "Test"
-      # The dispatch by kind: the folder of the files under the project, and the suffix of the names (nil for none).
+      # The dispatch by kind: the layout kind of its folder, and the suffix of the names (nil for none).
       # flat_message: the kind's names are single words, so a folder in the name is refused with this message.
       KINDS = {
-        "schema" => { folder: "schemas", suffix: "schema" },
-        "model" => { folder: "models", suffix: nil },
-        "endpoint" => { folder: "endpoints", suffix: nil },
+        "schema" => { layout: :schemas, suffix: "schema" },
+        "model" => { layout: :models, suffix: nil },
+        "endpoint" => { layout: :endpoints, suffix: nil },
         "operation" => {
-          folder: "operations", suffix: nil,
+          layout: :operations, suffix: nil,
           flat_message: "operation names are verbs without folders, e.g. create_product"
         }
       }.freeze
 
       attr_reader :kind, :item, :fields
 
-      def initialize(kind, name:, fields:, namespace:)
+      def initialize(kind, name:, fields:, namespace:, layout:)
         @kind = kind
         @settings = KINDS.fetch(kind)
+        @layout = layout
         @item = named(name, namespace)
         @fields = fields
       end
@@ -53,7 +54,7 @@ module Boto
         suffix ? constant_name.with_suffix(suffix) : constant_name
       end
 
-      def folder = @settings.fetch(:folder)
+      def folder = @layout.folder(@settings.fetch(:layout))
 
       def source_file
         GeneratedFile.new(path: File.join(folder, "#{item.relative_path}.rb"), content: render(SOURCE_TEMPLATE))

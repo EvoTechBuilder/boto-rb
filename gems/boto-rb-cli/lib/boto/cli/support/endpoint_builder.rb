@@ -8,9 +8,10 @@ module Boto
               "[--body NAME] [--returns NAME] [--no-body] [--no-returns]"
 
       # fields: a callable that parses the param:type specs into fields, checking them against the project.
-      def initialize(project:, folder:, fields:)
+      def initialize(project:, folder:, layout:, fields:)
         @project = project
         @folder = folder
+        @layout = layout
         @fields = fields
         @notices = []
       end
@@ -59,8 +60,8 @@ module Boto
 
       def build_endpoint(name, route, specs, body:, returns:)
         EndpointBlueprint.new(name: name, namespace: namespace, route: route, fields: @fields.call(specs),
-                              body: body, returns: returns, auth: @folder.auth_enabled?, notices: @notices,
-                              id_type: id_type(name))
+                              body: body, returns: returns, auth: @folder.auth_enabled?, layout: @layout,
+                              notices: @notices, id_type: id_type(name))
       end
 
       # A resource whose model has uuid ids gets uuid ids too: products/show -> models/product.rb.

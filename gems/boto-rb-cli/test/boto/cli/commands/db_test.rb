@@ -16,6 +16,7 @@ class Boto::CLI::DbCommandTest < Minitest::Test
   CREATE_PRODUCTS = "create_table(:products) { primary_key :id }"
   CREATE_PRICES = "create_table(:prices) { primary_key :id }"
   DB_FILE = "db.sqlite3"
+  DECLARED_MIGRATIONS = File.join("infra", "db", "migrations")
 
   def setup
     @root = Dir.mktmpdir
@@ -264,7 +265,36 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     assert_equal "#{DATABASE_PROJECT}: no migrations\n", @out.string
   end
 
+  def test_migrate_reads_the_declared_migrations_folder
+    declare_paths(migrations: DECLARED_MIGRATIONS)
+    use_database
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS, folder: DECLARED_MIGRATIONS)
+
+    assert_equal 0, db(%w[migrate]).call
+    assert_equal "#{DATABASE_PROJECT}: migrated #{FIRST_MIGRATION}\n", @out.string
+    assert_equal [:products], tables
+  end
+
+  def test_status_reads_the_declared_migrations_folder
+    declare_paths(migrations: DECLARED_MIGRATIONS)
+    use_database
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS, folder: DECLARED_MIGRATIONS)
+
+    db(%w[status]).call
+    assert_equal "#{DATABASE_PROJECT}  down  #{FIRST_MIGRATION}\n", @out.string
+  end
+
   private
+
+  # Rewrites the Botofile so that DATABASE_PROJECT declares the given paths, as `paths:` in the project line.
+  def declare_paths(paths)
+    File.write(File.join(@dir, "Botofile"), <<~BOTOFILE)
+      solution "shop"
+
+      project "#{DATABASE_PROJECT}", template: :webapi, paths: #{paths.inspect}
+      project "#{PLAIN_PROJECT}", template: :webapi
+    BOTOFILE
+  end
 
   def db(argv, env: {}, require_library: -> {})
     Boto::CLI::Commands::Db.new(argv, out: @out, err: @err, cwd: @dir, env: env, require_library: require_library)
@@ -304,8 +334,8 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     File.write(path, text)
   end
 
-  def write_migration(name, body)
-    dir = File.join(@dir, "apps", DATABASE_PROJECT, "db", "migrations")
+  def write_migration(name, body, folder: File.join("db", "migrations"))
+    dir = File.join(@dir, "apps", DATABASE_PROJECT, folder)
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, name), <<~RUBY)
       # frozen_string_literal: true

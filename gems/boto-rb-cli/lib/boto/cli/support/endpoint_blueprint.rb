@@ -22,7 +22,7 @@ module Boto
 
       # notices: messages about what was left out, printed with the summary.
       # id_type: the type of a bare :id param, uuid when the resource's model has uuid ids.
-      def initialize(name:, namespace:, route:, fields:, body:, returns:, auth:, notices: [],
+      def initialize(name:, namespace:, route:, fields:, body:, returns:, auth:, layout:, notices: [],
                      id_type: INTEGER_PARAM_TYPE)
         @namespace = namespace
         @route = route
@@ -32,7 +32,7 @@ module Boto
         @notices = notices
         @id_type = id_type
         @api_version = EndpointConvention.api_version(name)
-        super(KIND, name: name, fields: path_params(fields), namespace: namespace)
+        super(KIND, name: name, fields: path_params(fields), namespace: namespace, layout: layout)
         @body_source = body && schema_constant(body)
         @returns_source = returns && returns_constant(returns)
       end

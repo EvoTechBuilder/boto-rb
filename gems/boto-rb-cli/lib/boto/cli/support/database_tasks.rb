@@ -8,7 +8,6 @@ module Boto
     class DatabaseTasks
       LIBRARY = "boto/database"
       PLUGIN = :database
-      MIGRATIONS_DIR = File.join("db", "migrations")
 
       def initialize(plan, boot:, root:, env_name:)
         @plan = plan
@@ -44,7 +43,9 @@ module Boto
       end
 
       def migrations_dir(name)
-        File.join(@root, @plan.project(name).path, MIGRATIONS_DIR)
+        project = @plan.project(name)
+        dir = File.join(@root, project.path)
+        File.join(dir, Boto::ProjectLayout.new(project, dir: dir).folder(:migrations))
       end
     end
   end

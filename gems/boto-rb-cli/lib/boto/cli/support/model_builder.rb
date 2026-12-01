@@ -6,9 +6,10 @@ module Boto
     class ModelBuilder
       # fields: a callable that parses the field specs into fields, checking them against the project.
       # gemfile: the solution's root Gemfile (older solutions keep the gems there); project_gemfile: the project's own.
-      def initialize(project:, folder:, gemfile:, project_gemfile:, fields:, clock:)
+      def initialize(project:, folder:, layout:, gemfile:, project_gemfile:, fields:, clock:)
         @project = project
         @folder = folder
+        @layout = layout
         @gemfile = gemfile
         @project_gemfile = project_gemfile
         @fields = fields
@@ -21,7 +22,7 @@ module Boto
         ModelBlueprint.new(name: name, namespace: @project.namespace_name, fields: fields, ids: @project.ids,
                            database: database_gem?, skip_repository: options[:skip_repository],
                            skip_migration: options[:skip_migration], no_id: options[:no_id],
-                           no_timestamps: options[:no_timestamps], clock: @clock)
+                           no_timestamps: options[:no_timestamps], layout: @layout, clock: @clock)
       end
 
       private

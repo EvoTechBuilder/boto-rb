@@ -5,7 +5,7 @@ module Boto
     # Turns `boto generate repository <project> <entity>` into the repository file and its test.
     class RepositoryBlueprint
       SUFFIX = "repository"
-      FOLDER = "repositories"
+      LAYOUT_KIND = :repositories
       TEST_DIR = "test"
       TEST_SUFFIX = "_test"
       TEST_CLASS_SUFFIX = "Test"
@@ -20,9 +20,10 @@ module Boto
 
       attr_reader :table
 
-      def initialize(name:, namespace:, table: nil)
+      def initialize(name:, namespace:, layout:, table: nil)
         raise Error, NAME_MESSAGE if name.end_with?("_#{SUFFIX}")
 
+        @folder = layout.folder(LAYOUT_KIND)
         @entity = ConstantName.new(name, namespace: namespace)
         @repository = ConstantName.new("#{name}_#{SUFFIX}", namespace: namespace)
         @table = table || default_table(name)
@@ -45,11 +46,11 @@ module Boto
       end
 
       def source_file
-        GeneratedFile.new(path: File.join(FOLDER, "#{@repository.relative_path}.rb"), content: render("file.rb.erb"))
+        GeneratedFile.new(path: File.join(@folder, "#{@repository.relative_path}.rb"), content: render("file.rb.erb"))
       end
 
       def test_file
-        path = File.join(TEST_DIR, FOLDER, "#{@repository.relative_path}#{TEST_SUFFIX}.rb")
+        path = File.join(TEST_DIR, @folder, "#{@repository.relative_path}#{TEST_SUFFIX}.rb")
         GeneratedFile.new(path: path, content: render("test.rb.erb"))
       end
 

@@ -6,7 +6,7 @@ module Boto
     # With a table, the file creates it with the given columns, as `boto generate model` does.
     class MigrationBlueprint
       KIND = "migration"
-      FOLDER = File.join("db", "migrations")
+      LAYOUT_KIND = :migrations
       SOURCE_TEMPLATE = "file.rb.erb"
       TABLE_TEMPLATE = "create_table.rb.erb"
       # Plain snake_case only: a "/" would put the timestamp in a folder name.
@@ -15,10 +15,11 @@ module Boto
       # Sorting by file name is sorting by time, which is what Sequel's TimestampMigrator relies on.
       TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 
-      def initialize(name:, clock:, table: nil, columns: [], id: true, timestamps: true, primary_key: [])
+      def initialize(name:, clock:, layout:, table: nil, columns: [], id: true, timestamps: true, primary_key: [])
         raise Error, format(NAME_MESSAGE, name) unless NAME_PATTERN.match?(name)
 
         @name = name
+        @folder = layout.folder(LAYOUT_KIND)
         @clock = clock
         @table = table
         @columns = columns
@@ -31,7 +32,7 @@ module Boto
       def constant = nil
 
       def files(with_test: false)
-        [GeneratedFile.new(path: File.join(FOLDER, "#{timestamp}_#{@name}.rb"), content: render)]
+        [GeneratedFile.new(path: File.join(@folder, "#{timestamp}_#{@name}.rb"), content: render)]
       end
 
       private

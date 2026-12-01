@@ -64,9 +64,26 @@ class Boto::CLI::ProjectFolderTest < Minitest::Test
     assert_nil folder.clashing_path(file("test/operations/create_product_test.rb"))
   end
 
+  def test_clash_follows_the_declared_folders
+    write("domain/models/create_product.rb")
+
+    declared = folder(paths: { models: "domain/models" })
+    assert_equal "domain/models/create_product.rb", declared.clashing_path(file("operations/create_product.rb"))
+    assert_nil folder.clashing_path(file("operations/create_product.rb"))
+  end
+
+  def test_schema_is_found_in_the_declared_folder
+    write("contracts/product_schema.rb")
+
+    assert folder(paths: { schemas: "contracts" }).schema?("product_schema")
+  end
+
   private
 
-  def folder = Boto::CLI::ProjectFolder.new(@dir)
+  def folder(paths: {})
+    project = Boto::Project.new(name: "pedidos", template: :webapi, refs: [], line: 1, paths: paths)
+    Boto::CLI::ProjectFolder.new(@dir, layout: Boto::ProjectLayout.new(project, dir: @dir))
+  end
 
   def file(path) = Boto::CLI::GeneratedFile.new(path: path, content: "")
 

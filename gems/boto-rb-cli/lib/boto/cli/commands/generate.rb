@@ -108,11 +108,15 @@ module Boto
         end
 
         def build_blueprint(project, kind, name, args, options)
-          folder = ProjectFolder.new(project_dir(project))
-          BlueprintBuilder.new(project: project, folder: folder, gemfile: GemfileEditor.new(cwd),
-                               project_gemfile: project_gemfile(project), clock: @clock)
+          BlueprintBuilder.new(project: project, folder: project_folder(project), layout: project_layout(project),
+                               gemfile: GemfileEditor.new(cwd), project_gemfile: project_gemfile(project),
+                               clock: @clock)
                           .build(kind, name, args, options)
         end
+
+        def project_layout(project) = Boto::ProjectLayout.new(project, dir: project_dir(project))
+
+        def project_folder(project) = ProjectFolder.new(project_dir(project), layout: project_layout(project))
 
         def project_gemfile(project)
           ProjectGemfile.new(File.join(project.path, ProjectsGemfile::PROJECT_GEMFILE), root: cwd)
@@ -136,7 +140,7 @@ module Boto
 
         # Runs even with --force: --force replaces only this command's own file, never a file in another folder.
         def ensure_no_clash!(project, files, constant)
-          folder = ProjectFolder.new(project_dir(project))
+          folder = project_folder(project)
           files.each do |file|
             clash = folder.clashing_path(file)
             raise Error, "#{constant} already exists in #{File.join(project.path, clash)}" if clash

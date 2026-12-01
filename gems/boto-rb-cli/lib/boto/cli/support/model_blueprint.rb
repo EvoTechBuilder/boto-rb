@@ -9,9 +9,9 @@ module Boto
       SKIPPED_DATABASE = "skip repository and migration: boto-rb-data is not in the Gemfile " \
                          '(add gem "boto-rb-data" and run bundle install)'
 
-      def initialize(name:, namespace:, fields:, ids:, database:, skip_repository: false, skip_migration: false,
-                     no_id: false, no_timestamps: false, clock: Time)
-        super(KIND, name: name, fields: fields, namespace: namespace)
+      def initialize(name:, namespace:, fields:, ids:, database:, layout:, skip_repository: false,
+                     skip_migration: false, no_id: false, no_timestamps: false, clock: Time)
+        super(KIND, name: name, fields: fields, namespace: namespace, layout: layout)
         @namespace = namespace
         @ids = ids
         @database = database
@@ -21,8 +21,8 @@ module Boto
         @no_timestamps = no_timestamps
         @model_fields = fields.map { ModelField.new(_1) }
         @test_data = ModelTestData.new(@model_fields, ids: ids)
-        @repository = RepositoryBlueprint.new(name: name, namespace: namespace)
-        @migration = MigrationBlueprint.new(name: "create_#{table}", clock: clock, table: table,
+        @repository = RepositoryBlueprint.new(name: name, namespace: namespace, layout: layout)
+        @migration = MigrationBlueprint.new(name: "create_#{table}", clock: clock, layout: layout, table: table,
                                             columns: @model_fields.map(&:column), id: !no_id,
                                             timestamps: !no_timestamps, primary_key: composite_key)
       end
