@@ -32,6 +32,10 @@ module Boto
     KEYWORD_TYPES = %i[key keyreq].freeze
     # authorize_keys for a block with **rest: the guard passes every argument.
     ALL_KEYWORDS = :all
+    RATE_LIMIT_DUPLICATE_MESSAGE = "rate_limit already declared"
+    RATE_LIMIT_KEY_MESSAGE = "rate_limit key must be a Symbol or respond to call"
+    RATE_LIMIT_UNKNOWN_MESSAGE = "rate_limit asks for unknown key: %<key>s"
+    RateLimitRule = Data.define(:limit, :period, :key)
 
     class << self
       def get(path)
@@ -168,11 +172,22 @@ module Boto
 
       attr_reader :authorization, :authorization_keys
 
+      # key: a param or body field name (read per request), or a callable that receives the args.
+      def rate_limit(limit:, period:, key:)
+        raise ArgumentError, RATE_LIMIT_DUPLICATE_MESSAGE if @rate_limit_rule
+        raise ArgumentError, RATE_LIMIT_KEY_MESSAGE unless key.is_a?(Symbol) || key.respond_to?(:call)
+
+        @rate_limit_rule = RateLimitRule.new(limit:, period:, key:)
+      end
+
+      attr_reader :rate_limit_rule
+
       def compile!
         ensure_no_body_conflict!
         ensure_no_auth_skip_conflict!
         ensure_no_authorize_skip_conflict!
         compile_authorization_keys
+        compile_rate_limit_key
         params.freeze
         body_schema&.compile!
         return_schema&.compile!
@@ -247,6 +262,18 @@ module Boto
         known = params.names + (body_schema ? [:body] : [])
         unknown = @authorization_keys - known
         raise ArgumentError, format(AUTHORIZE_UNKNOWN_MESSAGE, keys: unknown.join(", ")) unless unknown.empty?
+      end
+
+      # Same reason as ensure_known_authorization_keys!: a typo would answer 500 on every request.
+      def compile_rate_limit_key
+        key = @rate_limit_rule&.key
+        return unless key.is_a?(Symbol) && !rate_limit_key_known?(key)
+
+        raise ArgumentError, format(RATE_LIMIT_UNKNOWN_MESSAGE, key: key)
+      end
+
+      def rate_limit_key_known?(key)
+        params.names.include?(key) || body_schema&.fields&.any? { |field| field.name == key }
       end
 
       def keyword_names(block)

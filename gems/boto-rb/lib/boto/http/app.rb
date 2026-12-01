@@ -14,15 +14,21 @@ module Boto
       :deprecation, :form_files, :route, :guard
     )
 
-    # The endpoint's authorize block with the keywords it declared; check! runs before every call.
-    AuthorizationGuard = Data.define(:block, :keys) do
+    # check! runs before every call: the limiter first, so a call that authorize denies still counts,
+    # then the authorize block with the keywords it declared.
+    Guard = Data.define(:limiter, :key_reader, :block, :keys) do
       def check!(env, args)
+        limiter.check!(key_reader.call(args)) if limiter
+        authorize!(env, args) if block
+      end
+
+      private
+
+      def authorize!(env, args)
         principal = env[Endpoint::PRINCIPAL_KEY]
         raise Boto::Error::Unauthorized.new unless principal
         raise Boto::Error::Forbidden.new unless block.call(principal, **keyword_args(args))
       end
-
-      private
 
       def keyword_args(args)
         keys == Endpoint::ALL_KEYWORDS ? args : args.slice(*keys)
@@ -56,6 +62,7 @@ module Boto
     ROUTE_KEY = "boto.route"
     GLOBAL_SCOPE = :global
     AUTH_PLUGIN = :auth
+    RATE_LIMIT_PLUGIN = :rate_limit
     AUTHORIZE_AUTH_MESSAGE = "authorize needs the :auth plugin"
     OPENAPI_PLUGIN = :openapi
     NO_VERSION_NAMES = "none"
@@ -329,19 +336,51 @@ module Boto
         body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
         returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
         form_files: form_files_for(endpoint), route: route_for(endpoint).last.freeze,
-        guard: authorization_guard_for(endpoint, plugins)
+        guard: guard_for(endpoint, plugins)
       )
       return base if plugins.empty? && endpoint.middlewares.empty?
 
       base.with(handler: endpoint_stack(endpoint, plugins, base))
     end
 
-    # Built at boot; endpoints without authorize get nil and pay one nil test per request.
-    def authorization_guard_for(endpoint, plugins)
-      return nil unless endpoint.authorization
-      raise ArgumentError, AUTHORIZE_AUTH_MESSAGE unless plugin_named?(plugins, AUTH_PLUGIN)
+    # Built at boot; endpoints with neither rate_limit nor authorize get nil and pay one nil test per request.
+    def guard_for(endpoint, plugins)
+      return nil unless endpoint.authorization || endpoint.rate_limit_rule
+      raise ArgumentError, AUTHORIZE_AUTH_MESSAGE if endpoint.authorization && !plugin_named?(plugins, AUTH_PLUGIN)
 
-      AuthorizationGuard.new(block: endpoint.authorization, keys: endpoint.authorization_keys)
+      Guard.new(
+        limiter: rate_limiter_for(endpoint), key_reader: key_reader_for(endpoint),
+        block: endpoint.authorization, keys: endpoint.authorization_keys
+      )
+    end
+
+    def rate_limiter_for(endpoint)
+      rule = endpoint.rate_limit_rule
+      return nil unless rule
+
+      rate_limit_plugin(rule).endpoint_limiter(limit: rule.limit, period: rule.period, scope: endpoint.name)
+    end
+
+    # The project's :rate_limit shares its store; without one, the endpoint gets a plugin with a store of its own.
+    def rate_limit_plugin(rule)
+      @endpoint_plugins.find { |plugin| plugin.class.plugin_name == RATE_LIMIT_PLUGIN } || standalone_rate_limit(rule)
+    end
+
+    def standalone_rate_limit(rule)
+      Configuration.new(env_name: @env_name, env: @env)
+                   .use(RATE_LIMIT_PLUGIN, limit: rule.limit, period: rule.period)
+                   .plugin(RATE_LIMIT_PLUGIN)
+    end
+
+    # Resolved at boot, so a request only calls a lambda. A nil or empty key reaches the limiter as "", one shared counter.
+    def key_reader_for(endpoint)
+      rule = endpoint.rate_limit_rule
+      return nil unless rule
+      return rule.key if rule.key.respond_to?(:call)
+      return ->(args) { args[rule.key] } if endpoint.params.names.include?(rule.key)
+
+      reader = endpoint.body_schema.instance_method(rule.key)
+      ->(args) { reader.bind_call(args[:body]) }
     end
 
     # Every layer answers the errors raised inside it, so the one outside always gets a Rack triple back.

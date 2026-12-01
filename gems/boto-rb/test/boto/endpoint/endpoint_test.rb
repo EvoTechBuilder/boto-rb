@@ -407,5 +407,62 @@ module Boto
       error = assert_raises(Boto::Error::Unauthorized) { Class.new(Boto::Endpoint) { def call = unauthorized("expired") }.new.call }
       assert_equal "expired", error.detail
     end
+
+    def test_rate_limit_stores_the_rule
+      endpoint = Class.new(Boto::Endpoint) { rate_limit limit: 5, period: 60, key: :id }
+      rule = endpoint.rate_limit_rule
+
+      assert_equal [5, 60, :id], [rule.limit, rule.period, rule.key]
+    end
+
+    def test_rate_limit_without_declaration_is_nil
+      assert_nil Class.new(Boto::Endpoint).rate_limit_rule
+    end
+
+    def test_second_rate_limit_raises_argument_error
+      error = assert_raises(ArgumentError) do
+        Class.new(Boto::Endpoint) do
+          rate_limit limit: 1, period: 60, key: :id
+          rate_limit limit: 2, period: 60, key: :id
+        end
+      end
+      assert_equal "rate_limit already declared", error.message
+    end
+
+    def test_rate_limit_key_must_be_symbol_or_callable
+      error = assert_raises(ArgumentError) { Class.new(Boto::Endpoint) { rate_limit limit: 1, period: 60, key: "id" } }
+      assert_equal "rate_limit key must be a Symbol or respond to call", error.message
+    end
+
+    def test_rate_limit_callable_key_is_accepted
+      endpoint = Class.new(Boto::Endpoint) { rate_limit limit: 1, period: 60, key: ->(_args) { "all" } }
+
+      assert_equal "all", endpoint.compile!.rate_limit_rule.key.call({})
+    end
+
+    def test_compile_rejects_rate_limit_symbol_that_is_not_a_param_or_body_field
+      error = assert_raises(ArgumentError) do
+        Class.new(Boto::Endpoint) do
+          body EndpointTestSchemas::UserSchema
+          rate_limit limit: 1, period: 60, key: :mail
+        end.compile!
+      end
+      assert_equal "rate_limit asks for unknown key: mail", error.message
+    end
+
+    def test_compile_accepts_rate_limit_symbol_of_a_param_or_body_field
+      param_key = Class.new(Boto::Endpoint) do
+        get "/users/:id"
+        param :id, Integer
+        rate_limit limit: 1, period: 60, key: :id
+      end
+      body_key = Class.new(Boto::Endpoint) do
+        body EndpointTestSchemas::UserSchema
+        rate_limit limit: 1, period: 60, key: :name
+      end
+
+      assert_same param_key, param_key.compile!
+      assert_same body_key, body_key.compile!
+    end
   end
 end

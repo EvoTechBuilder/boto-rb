@@ -119,6 +119,7 @@ module Boto
         [
           (UNPROCESSABLE if validated?), (NOT_FOUND unless path_param_names.empty?),
           (UNAUTHORIZED if @auth), (FORBIDDEN if @endpoint.authorization),
+          (TOO_MANY_REQUESTS if @endpoint.rate_limit_rule),
           (UNSUPPORTED_MEDIA_TYPE if @form_files), *body_error_codes
         ].compact
       end
