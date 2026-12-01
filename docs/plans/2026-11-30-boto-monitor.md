@@ -1,6 +1,6 @@
 # Plano: monitoramento próprio do Boto
 
-Status: aprovado
+Status: concluído
 
 Proposta aprovada: [0036](../proposals/0036-boto-monitor.md). Design:
 [gateway-monitor.html](../design/gateway-monitor.html).

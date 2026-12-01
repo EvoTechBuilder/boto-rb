@@ -92,17 +92,18 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `0.0.0.0` e encaminha as portas 3000 a 3004).
   Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
   workers que dividem a porta; em development avisa quando o reactor fica
-  bloqueado
+  bloqueado e quando há `:telemetry` sem projeto gateway
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
-  `app.use`, `config/environments/<env>.rb` e ordem de plugins diferente da
-  anterior à 0034)
+  `app.use`, `config/environments/<env>.rb`, ordem de plugins diferente da
+  anterior à 0034 e `:telemetry` sem `BOTO_MONITOR_URL` em produção)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
-  refs, Botofile só com ele, gems só desses grupos) e `boto deploy` (sobe o
+  refs, Botofile só com ele, gems só desses grupos; um gateway vai sozinho,
+  sem as refs) e `boto deploy` (sobe o
   único projeto HTTP em produção: `0.0.0.0`, `PORT` do ambiente, sem reload,
   um processo por núcleo por padrão, proposta 0031)
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
@@ -185,8 +186,8 @@ boto/
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
-│   ├── boto-rb-telemetry/ # plugin :telemetry (OpenTelemetry: spans, métricas e log JSON)
-│   └── boto-rb-gateway/  # template gateway, plugin :gateway e painel /_boto (dev)
+│   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
+│   └── boto-rb-gateway/  # template gateway, plugin :gateway, painel /_boto e monitor
 ├── benchmarks/          # Boto x Roda x Sinatra
 └── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
 ```
@@ -283,18 +284,20 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   resposta própria; resto -> 500 logado uma vez). Quem chama o próximo
   (`app.call` no plugin, `call_next` no middleware) sempre recebe a tripla.
 - Endpoints são testados chamando `call` direto, sem subir servidor.
-- **Telemetria**: `plugin.use :telemetry` (gem `boto-rb-telemetry`), de
-  preferência logo depois do `:health`. Span por request (nome pela rota,
-  `env["boto.route"]`; erro do 500 por `env["boto.error"]`), span por
-  operation e uma linha JSON de log por request com `trace_id`. Exporta por
-  OTLP só com `OTEL_EXPORTER_OTLP_ENDPOINT`; `instrument:` liga as
-  instrumentações oficiais. O SDK é configurado uma vez por processo (cada
-  worker do fork configura o seu, com `service.instance.id` próprio).
-  Métricas (proposta 0035, `metrics: true` por padrão):
-  `http.server.request.duration`, `http.server.active_requests` e
-  `boto.operation.duration`, por OTLP a cada `OTEL_METRIC_EXPORT_INTERVAL`;
-  Prometheus via OpenTelemetry Collector. As gems de métricas do
-  OpenTelemetry estão em 0.x e ficam travadas.
+- **Telemetria e monitor** (proposta 0036, sem OpenTelemetry): `plugin.use
+  :telemetry` (gem `boto-rb-telemetry`), de preferência logo depois do
+  `:health`, é um agente que mede requests por rota e status, operations,
+  erros agrupados por classe e linha, traces amostrados (com spans de SQL
+  pelo `Boto::Database::QueryHook`) e runtime (CPU, memória, GC, pool), com
+  séries pré-alocadas (sem alocar por request) e uma linha JSON de log por
+  request. Opções: `filter:`, `log:`, `sample:`, `slow:`. Manda um lote por
+  worker a cada intervalo ao gateway (`BOTO_MONITOR_URL` e
+  `BOTO_MONITOR_TOKEN`); em development entrega no mesmo processo. O gateway
+  recebe em `POST /_boto/ingest` e mostra na aba Monitor do `/_boto`: em
+  development guarda em memória; em produção não roteia (o ingress roteia),
+  guarda no banco do projeto (`boto-rb-data`, SQLite ou Postgres, tabelas
+  `boto_monitor_*` aplicadas sozinhas), tem `retention:` e o painel fica
+  atrás do `:auth` do projeto (o boot falha sem ele ou sem o token).
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
@@ -329,7 +332,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - Headers de segurança (CSP, HSTS, X-Frame-Options) -> `:secure_headers`.
   - Host authorization (DNS rebinding) -> `:hosts`.
   - `rate_limit` -> `:rate_limit` (memória ou Redis).
-  - `filter_parameters` -> o `:telemetry` mascara na query (log e span)
+  - `filter_parameters` -> o `:telemetry` mascara na query (log e trace)
     nomes com password, secret, token, authorization, api_key, cookie e
     session (`filter:` acrescenta); corpo e headers nunca entram.
   - `force_ssl` -> respeita `X-Forwarded-Proto` (TLS termina no ingress).
@@ -396,8 +399,8 @@ planos em `docs/plans/`.
   (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
   `bin/`, `BOTO_PROJECT`, `boto console` e async por padrão (`concurrently`,
   workers por fork, `:health` em fibers), `config/plugins.rb` com a ordem
-  de declaração (proposta 0034) e telemetria com métricas
-  (`boto-rb-telemetry`, propostas 0033 e 0035).
+  de declaração (proposta 0034) e monitoramento próprio (agente no
+  `:telemetry` e monitor no gateway, proposta 0036).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
