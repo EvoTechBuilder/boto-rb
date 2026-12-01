@@ -11,7 +11,7 @@ module Boto
 
     Entry = Data.define(
       :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler,
-      :deprecation, :form_files
+      :deprecation, :form_files, :route
     )
 
     JSON_HEADERS_TYPE = "application/json"
@@ -38,6 +38,7 @@ module Boto
     NO_DOCUMENTS = [].freeze
     NO_MIDDLEWARES = [].freeze
     PATH_PARAMS_KEY = "boto.path_params"
+    ROUTE_KEY = "boto.route"
     GLOBAL_SCOPE = :global
     AUTH_PLUGIN = :auth
     OPENAPI_PLUGIN = :openapi
@@ -185,7 +186,7 @@ module Boto
       e.to_response
     # NotImplementedError is a ScriptError, so it is named here: an endpoint still to be written answers 500.
     rescue StandardError, NotImplementedError => e
-      internal_error_response(e)
+      internal_error_response(ErrorBoundary.remember(env, e))
     end
 
     def discover(namespace)
@@ -310,7 +311,7 @@ module Boto
         needs_input: needs_query || !endpoint.body_schema.nil?, needs_query: needs_query,
         body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
         returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
-        form_files: form_files_for(endpoint)
+        form_files: form_files_for(endpoint), route: route_for(endpoint).last.freeze
       )
       return base if plugins.empty? && endpoint.middlewares.empty?
 
@@ -333,7 +334,7 @@ module Boto
       lambda do |env|
         run(entry, env[PATH_PARAMS_KEY], env)
       rescue StandardError, NotImplementedError => e
-        error_response(e)
+        error_response(ErrorBoundary.remember(env, e))
       end
     end
 
@@ -358,7 +359,7 @@ module Boto
     rescue Boto::Error => e
       e.to_response
     rescue StandardError => e
-      internal_error_response(e)
+      internal_error_response(ErrorBoundary.remember(env, e))
     end
 
     def respond(match, env)
@@ -369,6 +370,7 @@ module Boto
     end
 
     def run_matched(entry, match, env)
+      env[ROUTE_KEY] = entry.route
       return run(entry, match.params, env) unless entry.handler
 
       env[PATH_PARAMS_KEY] = match.params

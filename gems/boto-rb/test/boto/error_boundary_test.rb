@@ -25,4 +25,25 @@ class Boto::ErrorBoundaryTest < Minitest::Test
 
     assert_equal [500, {}, ["todo"]], Boto::ErrorBoundary.wrap(app, ON_ERROR).call({})
   end
+
+  def test_wrap_records_the_standard_error_in_env
+    env = {}
+    Boto::ErrorBoundary.wrap(->(_env) { raise "boom" }, ON_ERROR).call(env)
+
+    assert_equal "boom", env[Boto::ErrorBoundary::ERROR_KEY].message
+  end
+
+  def test_wrap_does_not_record_a_boto_error_in_env
+    env = {}
+    app = ->(_env) { raise Boto::Error::Forbidden, "denied" }
+    Boto::ErrorBoundary.wrap(app, ON_ERROR).call(env)
+
+    refute env.key?(Boto::ErrorBoundary::ERROR_KEY)
+  end
+
+  def test_remember_returns_the_error_it_was_given
+    error = RuntimeError.new("boom")
+
+    assert_same error, Boto::ErrorBoundary.remember({}, error)
+  end
 end
