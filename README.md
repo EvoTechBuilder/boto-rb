@@ -66,6 +66,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Configuração por ambiente](#configuração-por-ambiente)
   - [Variáveis e arquivos `.env`](#variáveis-e-arquivos-env)
   - [OpenAPI e Swagger UI](#openapi-e-swagger-ui)
+  - [Telemetria](#telemetria)
 - **Operação**
   - [Rodando a solution](#rodando-a-solution)
   - [Gateway e painel `/_boto`](#gateway-e-painel-_boto)
@@ -848,6 +849,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | `:openapi` | [`boto-rb`](gems/boto-rb) | Serve o documento OpenAPI em qualquer ambiente: `path:` (`/openapi.json`), `title:` (o namespace do projeto), `description:`, `version:` (`"0.0.0"`) e `auth:` (`true`, protegido pelo `:auth` do projeto). |
 | `:swagger_ui` | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | [Swagger UI](https://swagger.io/tools/swagger-ui/) em `/docs` (`path:`), com os arquivos embutidos na gem, sem CDN. Precisa do `:openapi`. |
 | `:scalar` | [`boto-rb-scalar`](gems/boto-rb-scalar) | [Scalar](https://github.com/scalar/scalar) em `/scalar` (`path:`), alternativa ao Swagger UI, com os arquivos embutidos na gem e sem telemetria, proxy ou IA da Scalar. Precisa do `:openapi` e convive com o `:swagger_ui`. |
+| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Um span [OpenTelemetry](https://opentelemetry.io) por request e por operation, uma linha de log JSON por request (com o `trace_id`) e máscara de parâmetros sensíveis. Exporta só com `OTEL_EXPORTER_OTLP_ENDPOINT`. Opções: `filter:`, `instrument:` e `log:`. |
 | `:hosts` | [`boto-rb-security`](gems/boto-rb-security) | Só aceita os hosts de `allow:`, contra DNS rebinding. |
 | `:cors` | [`boto-rb-security`](gems/boto-rb-security) | [CORS](https://developer.mozilla.org/docs/Web/HTTP/CORS) com `origins:`, `methods:`, `headers:`, `expose:`, `credentials:` e `max_age:`. Responde o preflight. |
 | `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks). |
@@ -861,7 +863,7 @@ redeclarar um plugin mantém a posição dele (veja a configuração por ambient
 A ordem vale dentro de cada grupo:
 
 - **Plugins globais** (`:health`, `:hosts`, `:cors`, `:secure_headers`,
-  `:sessions`, `:csrf`, `:openapi`, `:swagger_ui`, `:scalar`, `:gateway`)
+  `:sessions`, `:csrf`, `:openapi`, `:swagger_ui`, `:scalar`, `:telemetry`, `:gateway`)
   rodam antes do roteamento e valem também para `404`, `405` e preflight.
 - **Plugins de endpoint** (`:auth` e `:rate_limit`) rodam depois do roteamento
   e aceitam `skip`. Ficam sempre depois dos globais, mesmo que a linha esteja
@@ -948,6 +950,40 @@ end
 > O navegador não envia bearer token nem API key sozinho. Por isso o
 > `:swagger_ui` só aceita um documento público ou protegido por `:basic`, e o
 > boot explica isso quando a configuração não serve.
+
+<p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
+
+### Telemetria
+
+Um span OpenTelemetry por request e por operation, e uma linha de log JSON por
+request no `stdout`, com a máscara de parâmetros sensíveis. Vem na gem
+[`boto-rb-telemetry`](gems/boto-rb-telemetry):
+
+```ruby
+# apps/pedidos/Gemfile
+gem "boto-rb-telemetry"
+
+# apps/pedidos/config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :health
+  plugin.use :telemetry              # span por request e operation, log JSON
+  # ... os demais plugins
+end
+```
+
+Para exportar os spans, o ambiente (ou o `.env` do projeto) define
+`OTEL_EXPORTER_OTLP_ENDPOINT`. Sem ela, nada é exportado e nenhuma conexão é
+aberta, mas os logs continuam (sem `trace_id`):
+
+```json
+{"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf9...","span_id":"00f0..."}
+```
+
+Com o `trace_id`, a linha leva ao trace no backend. Corpo e headers nunca entram
+no log nem nos spans, e os valores de parâmetros sensíveis da query saem como
+`[FILTERED]`. As opções (`filter:`, `instrument:`, `log:`), as variáveis
+`OTEL_*` e o que vai em cada span estão no
+[README da gem](gems/boto-rb-telemetry/README.md).
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
@@ -1209,6 +1245,7 @@ Só entram templates das gems do bundle, e os nomes oficiais (`webapi`,
 | [`boto-rb-redis`](https://rubygems.org/gems/boto-rb-redis) | Store Redis do `:rate_limit`. |
 | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | Plugin `:swagger_ui`. |
 | [`boto-rb-scalar`](gems/boto-rb-scalar) | Plugin `:scalar`. |
+| [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Plugin `:telemetry`: spans OpenTelemetry por request e operation e log JSON por request. |
 | [`boto-rb-data`](gems/boto-rb-data) | `Boto::Repository`, plugin `:database` e migrations, sobre o Sequel. |
 | [`boto-rb-gateway`](gems/boto-rb-gateway) | Template `gateway`, plugin `:gateway` e o painel `/_boto`. |
 

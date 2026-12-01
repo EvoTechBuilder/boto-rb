@@ -43,6 +43,13 @@ class BenchAppsTest < Minitest::Test
     end
   end
 
+  def test_boto_hello_telemetry_returns_json
+    status, type, text = get("boto", "hello_telemetry", "/")
+    assert_equal 200, status
+    assert_match %r{application/json}, type
+    assert_equal({ "hello" => "world" }, JSON.parse(text))
+  end
+
   def test_boto_db_auth_with_token_returns_user
     status, _type, text = get("boto", "db_auth", BenchScenarios::DB_LOAD_PATH)
     assert_equal 200, status

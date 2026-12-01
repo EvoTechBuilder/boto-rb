@@ -21,6 +21,10 @@ module ScenarioStubs
 
   def without_concurrently(&block) = with_availability(:concurrently_available?, false, &block)
 
+  def with_telemetry(&block) = with_availability(:telemetry_available?, true, &block)
+
+  def without_telemetry(&block) = with_availability(:telemetry_available?, false, &block)
+
   private
 
   def with_availability(name, available)

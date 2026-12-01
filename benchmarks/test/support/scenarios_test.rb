@@ -34,7 +34,7 @@ class BenchScenariosTest < Minitest::Test
       with_data do
         without_concurrently do
           assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
-          assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello db]
+          assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry db]
           assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
         end
       end
@@ -92,16 +92,18 @@ class BenchScenariosTest < Minitest::Test
     without_redis do
       with_data do
         without_concurrently do
-          combinations = BenchScenarios.combinations
-          assert_includes combinations, ["boto", "db_schema"]
-          assert_includes combinations, ["boto", "db_auth"]
-          assert_includes combinations, ["boto", "db_repository"]
-          assert_includes combinations, ["boto", "io"]
-          refute_includes combinations, ["roda", "db_schema"]
-          refute_includes combinations, ["sinatra", "db_auth"]
-          refute_includes combinations, ["roda", "db_repository"]
-          refute_includes combinations, ["roda", "io"]
-          assert_equal 10, combinations.size
+          without_telemetry do
+            combinations = BenchScenarios.combinations
+            assert_includes combinations, ["boto", "db_schema"]
+            assert_includes combinations, ["boto", "db_auth"]
+            assert_includes combinations, ["boto", "db_repository"]
+            assert_includes combinations, ["boto", "io"]
+            refute_includes combinations, ["roda", "db_schema"]
+            refute_includes combinations, ["sinatra", "db_auth"]
+            refute_includes combinations, ["roda", "db_repository"]
+            refute_includes combinations, ["roda", "io"]
+            assert_equal 10, combinations.size
+          end
         end
       end
     end
@@ -112,11 +114,44 @@ class BenchScenariosTest < Minitest::Test
     with_redis do
       with_data do
         without_concurrently do
-          assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
-          assert_equal 11, BenchScenarios.combinations.size
+          without_telemetry do
+            assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
+            assert_equal 11, BenchScenarios.combinations.size
+          end
         end
       end
     end
+  end
+
+  def test_hello_telemetry_runs_only_on_boto
+    with_telemetry do
+      assert_equal ["boto"], BenchScenarios.frameworks_for("hello_telemetry")
+      assert_includes BenchScenarios.scenarios_for("boto"), "hello_telemetry"
+      refute_includes BenchScenarios.scenarios_for("roda"), "hello_telemetry"
+    end
+  end
+
+  def test_hello_telemetry_is_left_out_without_gem_folder
+    without_telemetry do
+      assert_empty BenchScenarios.frameworks_for("hello_telemetry")
+      refute_includes BenchScenarios.combinations, ["boto", "hello_telemetry"]
+    end
+  end
+
+  def test_hello_telemetry_counts_allocations_and_uses_hello_path
+    assert BenchScenarios.measures_allocations?("hello_telemetry")
+    assert_equal "/", BenchScenarios.load_path("hello_telemetry")
+    assert File.exist?(BenchScenarios.app_path("boto", "hello_telemetry"))
+  end
+
+  def test_telemetry_skip_notice_names_the_missing_folder
+    without_telemetry do
+      assert_equal "hello_telemetry skipped: gems/boto-rb-telemetry not found", BenchScenarios.telemetry_skip_notice
+    end
+  end
+
+  def test_telemetry_skip_notice_is_nil_with_the_folder
+    with_telemetry { assert_nil BenchScenarios.telemetry_skip_notice }
   end
 
   def test_db_schema_is_a_db_scenario_with_the_same_paths
@@ -151,8 +186,11 @@ class BenchScenariosTest < Minitest::Test
     with_redis do
       with_data do
         without_concurrently do
-          assert_equal ["boto"], BenchScenarios.frameworks_for("db_auth_redis")
-          assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io], BenchScenarios.scenarios_for("boto")
+          without_telemetry do
+            assert_equal ["boto"], BenchScenarios.frameworks_for("db_auth_redis")
+            assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io],
+                         BenchScenarios.scenarios_for("boto")
+          end
         end
       end
     end
@@ -194,12 +232,14 @@ class BenchScenariosTest < Minitest::Test
     without_redis do
       with_data do
         without_concurrently do
-          matrix = BenchScenarios.matrix { |framework, scenario| "#{framework}/#{scenario}" }
-          assert_equal({ "hello" => "boto/hello", "db" => "boto/db", "db_schema" => "boto/db_schema",
-                         "db_auth" => "boto/db_auth", "db_repository" => "boto/db_repository", "io" => "boto/io" },
-                       matrix["boto"])
-          assert_equal({ "hello" => "roda/hello", "db" => "roda/db" }, matrix["roda"])
-          assert_equal BenchScenarios::FRAMEWORKS, matrix.keys
+          without_telemetry do
+            matrix = BenchScenarios.matrix { |framework, scenario| "#{framework}/#{scenario}" }
+            assert_equal({ "hello" => "boto/hello", "db" => "boto/db", "db_schema" => "boto/db_schema",
+                           "db_auth" => "boto/db_auth", "db_repository" => "boto/db_repository", "io" => "boto/io" },
+                         matrix["boto"])
+            assert_equal({ "hello" => "roda/hello", "db" => "roda/db" }, matrix["roda"])
+            assert_equal BenchScenarios::FRAMEWORKS, matrix.keys
+          end
         end
       end
     end
