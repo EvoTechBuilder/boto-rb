@@ -53,6 +53,9 @@ module Boto
         @agent = nil
       end
 
+      # Called by the app for each plugin of its chains: the plugins inside this one get a span per request.
+      def wrap_plugin(plugin, app) = Boto::Telemetry::PluginSpans.wrap(plugin, app)
+
       private
 
       # transport: and output: are for tests and the benchmark. transport receives each batch (a Hash) instead of the

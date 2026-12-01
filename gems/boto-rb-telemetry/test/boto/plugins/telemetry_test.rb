@@ -20,6 +20,23 @@ module TelemetryFakes
       def call = raise("boom")
     end
   end
+
+  # Plugins named after the ones of a real project: the scope decides whether they wrap the routes or the endpoint.
+  class Health < Boto::Plugin
+    scope :global
+
+    def call(env, app) = app.call(env)
+  end
+
+  class Audit < Boto::Plugin
+    scope :global
+
+    def call(env, app) = app.call(env)
+  end
+
+  class Auth < Boto::Plugin
+    def call(env, app) = app.call(env)
+  end
 end
 
 class TelemetryPluginTest < Minitest::Test
@@ -210,5 +227,21 @@ class TelemetryPluginTest < Minitest::Test
     collecting
 
     assert_includes Net::HTTP.ancestors, Boto::Telemetry::HttpSpans::NetHttp
+  end
+
+  # The plugins declared after the telemetry (and the endpoint's auth) get a span; the one before it does not.
+  def test_plugins_inside_the_telemetry_get_a_plugin_span_and_the_ones_before_do_not
+    telemetry = plugin(sample: 1, log: false, transport: ->(batch) { batches << batch })
+    app = Boto::App.new(namespace: TelemetryFakes::Pedidos, env_name: "production", error_output: StringIO.new,
+                        plugins: [TelemetryFakes::Health.new(env_name: "production"), telemetry,
+                                  TelemetryFakes::Audit.new(env_name: "production"),
+                                  TelemetryFakes::Auth.new(env_name: "production")])
+    app.start
+
+    Rack::MockRequest.new(app).get("/orders/42")
+    telemetry.agent.flush
+
+    spans = batches.last[:traces].first[:spans].select { |span| span[:kind] == "plugin" }
+    assert_equal [":audit", ":auth"], spans.map { |span| span[:name] }.sort
   end
 end
