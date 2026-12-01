@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-01
+
 ### Added
 
 - Monitor for the solution, without OpenTelemetry. The `:telemetry` plugin is now an agent that collects request metrics per route and status (count, sum and duration histogram), requests in flight, metrics per operation and result (`success`, `failure` or `error`), errors that became `500` grouped by class and location, traces (with operation and SQL spans, the SQL without values) and runtime (CPU, memory, container limits, GC and database pool). Traces are kept by `sample:` (default `0.05`), by error and by `slow:` (default `0.5` s); in development, all of them.
