@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require "json"
+
+module Boto
+  module Gateway
+    module Monitor
+      class SqlStore
+        # Turns database rows into the hashes the Store interface returns, the same shape MemoryStore gives.
+        module Rows
+          RUNTIME_COLUMNS = %w[cpu memory memory_limit cpu_limit memory_source gc_count dropped].freeze
+          TRACE_COLUMNS = %i[trace_id parent_id verb route path status duration reason].freeze
+
+          module_function
+
+          def iso(time)
+            time.getutc.iso8601
+          end
+
+          def series(row)
+            labels = BatchSchema::SERIES_LABELS.fetch(row[:kind]).to_h { |label| [label, row[label.to_sym]] }
+            { "minute" => row[:minute], "kind" => row[:kind] }.merge(
+              labels, "count" => row[:count], "sum" => row[:sum], "buckets" => JSON.parse(row[:buckets])
+            )
+          end
+
+          def error(row)
+            {
+              "fingerprint" => row[:fingerprint], "class" => row[:class_name], "message" => row[:message],
+              "location" => row[:location], "verb" => row[:verb], "route" => row[:route], "count" => row[:count],
+              "first_at" => iso(row[:first_at]), "last_at" => iso(row[:last_at]),
+              "backtrace" => JSON.parse(row[:backtrace]), "trace_id" => row[:trace_id]
+            }
+          end
+
+          def trace(row)
+            row.slice(*TRACE_COLUMNS).transform_keys(&:to_s).merge(
+              "started_at" => iso(row[:started_at]), "spans" => JSON.parse(row[:spans])
+            )
+          end
+
+          def instance(row, runtime)
+            { "instance" => row[:instance], "last_seen" => row[:last_seen_at], "process" => row[:process],
+              "in_flight" => row[:in_flight], "runtime" => runtime }
+          end
+
+          def runtime(row)
+            pool = pool_of(row)
+            RUNTIME_COLUMNS.to_h { |column| [column, row[column.to_sym]] }.merge("pool" => pool)
+          end
+
+          def pool_of(row)
+            return nil if row[:pool_size].nil? && row[:pool_in_use].nil?
+
+            { "size" => row[:pool_size], "in_use" => row[:pool_in_use] }
+          end
+        end
+      end
+    end
+  end
+end

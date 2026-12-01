@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
 
-  spec.files = Dir["lib/**/*"].select { |path| File.file?(path) } + ["LICENSE", "README.md"]
+  spec.files = (Dir["lib/**/*"] + Dir["db/**/*.rb"]).select { |path| File.file?(path) } + ["LICENSE", "README.md"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "boto-rb", "= #{Boto::Gateway::VERSION}"

@@ -103,6 +103,96 @@ module Boto
           assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("started_at" => "x")]))
         end
 
+        def test_boto_version_and_start_are_kept
+          result = BatchSchema.validate(BatchFixture.batch)
+
+          assert_equal "0.27.0", result["boto"]
+          assert_equal "2026-12-01T12:00:00Z", result["started_at"]
+          assert_invalid(BatchFixture.batch("boto" => ""))
+          assert_invalid(BatchFixture.batch("started_at" => "ontem"))
+        end
+
+        def test_service_and_instance_have_length_limits
+          assert_invalid(BatchFixture.batch("service" => "a" * 129))
+          assert_invalid(BatchFixture.batch("instance" => "i" * 129))
+          assert_invalid(BatchFixture.batch("boto" => "v" * 33))
+        end
+
+        def test_route_labels_have_limits_and_status_range
+          assert_invalid(batch_with_route("verb" => "V" * 17))
+          assert_invalid(batch_with_route("route" => "/" * 513))
+          assert_invalid(batch_with_route("status" => 99))
+          assert_invalid(batch_with_route("status" => "200"))
+          assert BatchSchema.validate(batch_with_route("route" => "/" * 512, "status" => 599))
+        end
+
+        def test_operation_labels_have_limits
+          assert_invalid(BatchFixture.batch("operations" => [BatchFixture.operation("name" => "N" * 513)]))
+          assert_invalid(BatchFixture.batch("operations" => [BatchFixture.operation("result" => "R" * 65)]))
+        end
+
+        def test_error_text_fields_have_limits
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("fingerprint" => "f" * 601)]))
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("message" => "m" * 1001)]))
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("class" => "C" * 257)]))
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("location" => "l" * 513)]))
+          assert BatchSchema.validate(BatchFixture.batch("errors" => [BatchFixture.error("message" => "m" * 1000)]))
+        end
+
+        def test_error_trace_id_is_32_hex_or_null
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("trace_id" => "xyz")]))
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("trace_id" => "a" * 31)]))
+          assert BatchSchema.validate(BatchFixture.batch("errors" => [BatchFixture.error("trace_id" => nil)]))
+        end
+
+        def test_error_backtrace_is_a_list_of_up_to_50_lines_of_512
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("backtrace" => "x")]))
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("backtrace" => ["x"] * 51)]))
+          assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("backtrace" => ["x" * 513])]))
+          assert BatchSchema.validate(BatchFixture.batch("errors" => [BatchFixture.error("backtrace" => ["x" * 512] * 50)]))
+        end
+
+        def test_trace_ids_are_hex_of_the_standard_length
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("trace_id" => "g" * 32)]))
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("trace_id" => "a" * 31)]))
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("parent_id" => "b" * 17)]))
+          assert BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace("parent_id" => nil)]))
+        end
+
+        def test_trace_reason_is_one_of_the_known_ones
+          %w[sample error slow all].each do |reason|
+            assert BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace("reason" => reason)]))
+          end
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("reason" => "random")]))
+        end
+
+        def test_trace_status_is_an_http_status_or_null
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("status" => 99)]))
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("status" => 600)]))
+          assert BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace("status" => nil)]))
+        end
+
+        def test_trace_text_fields_have_limits
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("verb" => "V" * 17)]))
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("path" => "/" * 513)]))
+          assert BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace("path" => "/" * 512)]))
+        end
+
+        def test_spans_are_capped_at_200_and_checked
+          span = BatchFixture.trace["spans"].first
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("spans" => [span] * 201)]))
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("spans" => ["x"])]))
+          assert_invalid(span_change("kind" => "http"))
+          assert_invalid(span_change("name" => "n" * 2001))
+          assert_invalid(span_change("start" => -1))
+          assert_invalid(span_change("duration" => "0.1"))
+          assert BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace("spans" => [span] * 200)]))
+        end
+
+        def test_memory_source_has_a_limit
+          assert_invalid(BatchFixture.batch("runtime" => BatchFixture.runtime("memory_source" => "s" * 65)))
+        end
+
         def test_runtime_must_be_an_object_with_numbers_or_null
           assert_invalid(BatchFixture.batch("runtime" => nil))
           assert_invalid(BatchFixture.batch("runtime" => BatchFixture.runtime("cpu" => "6.8")))
@@ -119,6 +209,11 @@ module Boto
         end
 
         private
+
+        def span_change(changes)
+          span = BatchFixture.trace["spans"].first.merge(changes)
+          BatchFixture.batch("traces" => [BatchFixture.trace("spans" => [span])])
+        end
 
         def batch_with_route(changes)
           BatchFixture.batch("routes" => [BatchFixture.route(changes)])
