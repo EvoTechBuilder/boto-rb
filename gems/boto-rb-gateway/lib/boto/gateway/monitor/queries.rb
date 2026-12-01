@@ -47,7 +47,10 @@ module Boto
         def routes(service:, period:)
           period = Period.parse(period)
           groups = route_rows(service, period).group_by { |row| route_key(row) }
-          entries = groups.map { |key, rows| route_entry(key, rows, period) }
+          flagged = n_plus_one_keys(service, period)
+          entries = groups.map do |key, rows|
+            route_entry(key, rows, period).merge("n_plus_one" => flagged.include?(key))
+          end
           { "routes" => entries.sort_by { |entry| [entry["route"].nil? ? 1 : 0, -entry["requests"]] } }
         end
 
@@ -65,12 +68,19 @@ module Boto
           { "errors" => kept.sort_by { |error| -Time.iso8601(error["last_at"]).to_i } }
         end
 
+        def n_plus_ones(service:)
+          { "n_plus_ones" => @store.n_plus_ones(service).sort_by { |entry| -Time.iso8601(entry["last_at"]).to_i } }
+        end
+
         def traces(service:, limit: DEFAULT_TRACE_LIMIT)
           { "traces" => @store.traces(service, limit: limit).map { |trace| trace.except("spans") } }
         end
 
         def trace(service:, trace_id:)
-          @store.trace(service, trace_id)
+          found = @store.trace(service, trace_id)
+          return unless found
+
+          TraceTree.new(store: @store).call(found.merge("service" => service))
         end
 
         def runtime(service:)
@@ -109,6 +119,13 @@ module Boto
             "requests_per_minute" => point["count"] * SECONDS_PER_MINUTE / period.seconds.to_f,
             "spark" => Points.spark(rows, @clock.now)
           )
+        end
+
+        # Route keys with an N+1 group seen in the period, so the route list can flag them.
+        def n_plus_one_keys(service, period)
+          since = @clock.now - period.seconds
+          recent = @store.n_plus_ones(service).select { |entry| Time.iso8601(entry["last_at"]) >= since }
+          recent.map { |entry| route_key(entry) }
         end
 
         def service_names

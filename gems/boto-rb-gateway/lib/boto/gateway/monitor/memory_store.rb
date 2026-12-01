@@ -25,6 +25,7 @@ module Boto
           @runtime_rows = {}
           @traces = {}
           @errors = {}
+          @n_plus_ones = {}
           @instances = {}
         end
 
@@ -37,6 +38,7 @@ module Boto
             add_runtime(service, minute, batch)
             @traces[service] = (@traces.fetch(service, []) + batch["traces"]).last(@max_traces)
             add_errors(service, batch["errors"])
+            add_n_plus_ones(service, batch["n_plus_ones"])
             record_instance(service, batch, received_at)
           end
           nil
@@ -70,6 +72,18 @@ module Boto
 
         def errors(service)
           read { @errors.fetch(service, {}).values }
+        end
+
+        def n_plus_ones(service)
+          read { @n_plus_ones.fetch(service, {}).values }
+        end
+
+        def traces_by_id(trace_id)
+          read do
+            @traces.flat_map do |service, traces|
+              traces.select { |trace| trace["trace_id"] == trace_id }.map { |trace| trace.merge("service" => service) }
+            end
+          end
         end
 
         def traces(service, limit:)
@@ -151,6 +165,22 @@ module Boto
           error.merge("count" => previous["count"] + error["count"], "first_at" => previous["first_at"])
         end
 
+        # One group per fingerprint: the count adds up, the biggest max_repeats wins, and first_at stays.
+        def add_n_plus_ones(service, n_plus_ones)
+          known = (@n_plus_ones[service] ||= {})
+          n_plus_ones.each do |entry|
+            previous = known[entry["fingerprint"]]
+            known[entry["fingerprint"]] = previous ? merge_n_plus_one(previous, entry) : entry
+          end
+        end
+
+        def merge_n_plus_one(previous, entry)
+          entry.merge(
+            "count" => previous["count"] + entry["count"],
+            "max_repeats" => [previous["max_repeats"], entry["max_repeats"]].max, "first_at" => previous["first_at"]
+          )
+        end
+
         def record_instance(service, batch, received_at)
           instances = (@instances[service] ||= {})
           instances[batch["instance"]] = {
@@ -166,6 +196,7 @@ module Boto
           @runtime_rows.delete_if { |(_name, minute, _instance, _process), _row| minute < cutoff.to_i }
           @traces.transform_values! { |traces| traces.reject { |trace| stale?(trace["started_at"], cutoff) } }
           @errors.each_value { |known| known.delete_if { |_fingerprint, error| stale?(error["last_at"], cutoff) } }
+          @n_plus_ones.each_value { |known| known.delete_if { |_fingerprint, entry| stale?(entry["last_at"], cutoff) } }
           @instances.each_value { |instances| instances.delete_if { |_name, info| info["last_seen"] < cutoff } }
           @instances.delete_if { |_service, instances| instances.empty? }
         end

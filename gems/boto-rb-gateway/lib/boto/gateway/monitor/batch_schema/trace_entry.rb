@@ -31,6 +31,7 @@ module Boto
           def self.span(item)
             data = stringify(item, "span").slice(*SPAN_KEYS)
             data.merge(
+              "id" => optional_hex(data["id"], "span id", length: PARENT_ID_LENGTH),
               "kind" => one_of(data["kind"], "span kind", SPAN_KINDS),
               "name" => text(data["name"], "span name", max: MAX_SPAN_NAME_LENGTH),
               "start" => number(data["start"], "span start"),

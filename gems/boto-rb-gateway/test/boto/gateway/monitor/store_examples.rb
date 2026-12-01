@@ -120,6 +120,40 @@ module Boto
           assert_nil @store.trace("pedidos", hex_id(8))
         end
 
+        def test_repeated_n_plus_one_sums_count_keeps_the_biggest_repeats_and_first_at
+          ingest("n_plus_ones" => [BatchFixture.n_plus_one("count" => 2, "max_repeats" => 40)])
+          ingest("instance" => "pedidos-2", "n_plus_ones" => [BatchFixture.n_plus_one(
+            "count" => 3, "max_repeats" => 12, "first_at" => "2026-12-01T14:00:06Z",
+            "last_at" => "2026-12-01T14:00:09Z", "trace_id" => hex_id(9)
+          )])
+
+          groups = @store.n_plus_ones("pedidos")
+          assert_equal 1, groups.size
+          assert_equal [5, 40], [groups.first["count"], groups.first["max_repeats"]]
+          assert_equal "2026-12-01T13:50:00Z", groups.first["first_at"]
+          assert_equal "2026-12-01T14:00:09Z", groups.first["last_at"]
+          assert_equal hex_id(9), groups.first["trace_id"]
+        end
+
+        def test_n_plus_ones_are_kept_per_service
+          ingest("n_plus_ones" => [BatchFixture.n_plus_one])
+
+          fingerprints = @store.n_plus_ones("pedidos").map { |group| group["fingerprint"] }
+          assert_equal [BatchFixture.n_plus_one["fingerprint"]], fingerprints
+          assert_empty @store.n_plus_ones("catalogo")
+        end
+
+        def test_traces_by_id_finds_the_trace_in_every_service
+          ingest("traces" => [BatchFixture.trace("trace_id" => hex_id(5))])
+          ingest("service" => "catalogo", "instance" => "catalogo-1",
+                 "traces" => [BatchFixture.trace("trace_id" => hex_id(5), "parent_id" => "b7ad6b7169203331")])
+
+          found = @store.traces_by_id(hex_id(5))
+          assert_equal %w[catalogo pedidos], found.map { |trace| trace["service"] }.sort
+          assert_equal "b7ad6b7169203331", found.find { |trace| trace["service"] == "catalogo" }["parent_id"]
+          assert_empty @store.traces_by_id(hex_id(6))
+        end
+
         private
 
         def runtime_series

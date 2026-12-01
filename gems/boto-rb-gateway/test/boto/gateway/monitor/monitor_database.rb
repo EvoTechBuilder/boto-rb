@@ -2,8 +2,8 @@
 
 # Helpers for the Postgres runs: they only happen when BOTO_MONITOR_TEST_POSTGRES_URL is set.
 module MonitorDatabase
-  TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_traces
-              boto_monitor_runtime boto_monitor_schema_migrations].freeze
+  TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_n_plus_ones
+              boto_monitor_traces boto_monitor_runtime boto_monitor_schema_migrations].freeze
 
   module_function
 

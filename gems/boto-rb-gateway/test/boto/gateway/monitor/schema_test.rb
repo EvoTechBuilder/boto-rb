@@ -8,8 +8,8 @@ module Boto
   module Gateway
     module Monitor
       class SchemaTest < Minitest::Test
-        TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_traces
-                    boto_monitor_runtime].freeze
+        TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_n_plus_ones
+                    boto_monitor_traces boto_monitor_runtime].freeze
 
         def setup
           @database = Sequel.sqlite
@@ -63,7 +63,7 @@ module Boto
           threads = Array.new(2) { Thread.new { Schema.apply(@database) } }
           threads.each(&:value)
 
-          assert_equal 5, @database[Schema::CONTROL_TABLE].count
+          assert_equal 6, @database[Schema::CONTROL_TABLE].count
         end
       end
     end

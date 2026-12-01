@@ -38,7 +38,7 @@ module Boto
           trace = @store.traces("pedidos", limit: 1).first
 
           assert_equal BatchFixture.trace["parent_id"], trace["parent_id"]
-          assert_equal BatchFixture.trace["spans"], trace["spans"]
+          assert_equal BatchFixture.trace["spans"].map { |span| span.merge("id" => nil) }, trace["spans"]
           assert_equal "2026-12-01T14:00:03Z", trace["started_at"]
         end
 
@@ -57,6 +57,16 @@ module Boto
           assert_raises(Sequel::DatabaseError) { ingest }
           assert_empty series
           assert_empty @store.services
+        end
+
+        def test_purge_drops_the_n_plus_ones_older_than_the_traces_cut_off
+          ingest("n_plus_ones" => [BatchFixture.n_plus_one, BatchFixture.n_plus_one(
+            "fingerprint" => "recent", "last_at" => "2026-12-01T14:05:00Z"
+          )])
+
+          @store.purge(before_metrics: MINUTE_START, before_traces: MINUTE_START + 180)
+
+          assert_equal ["recent"], @store.n_plus_ones("pedidos").map { |group| group["fingerprint"] }
         end
 
         def test_purge_drops_only_what_is_older_than_each_cut_off

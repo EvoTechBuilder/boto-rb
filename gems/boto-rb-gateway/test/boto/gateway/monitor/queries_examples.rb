@@ -12,6 +12,8 @@ module Boto
         NOW = StoreExamples::NOW
         ISO_NOW = "2026-12-01T14:00:10Z"
         PEDIDOS_GET_COUNT = 120
+        TRACE_ID = BatchFixture.trace["trace_id"]
+        CALL_ID = "b7ad6b7169203331"
 
         def test_solution_sums_instances_and_services
           seed
@@ -145,6 +147,48 @@ module Boto
           assert_nil queries.trace(service: "pedidos", trace_id: "f" * 32)
         end
 
+        def test_n_plus_ones_list_the_groups_of_the_service
+          ingest("n_plus_ones" => [BatchFixture.n_plus_one])
+
+          groups = queries.n_plus_ones(service: "pedidos")["n_plus_ones"]
+          assert_equal [1, "GET", "/orders/:id"], [groups.size, groups.first["verb"], groups.first["route"]]
+        end
+
+        def test_routes_flag_the_route_with_an_n_plus_one_in_the_period
+          post = BatchFixture.route("verb" => "POST", "route" => "/orders", "count" => 10)
+          ingest("routes" => [BatchFixture.route, post],
+                 "n_plus_ones" => [BatchFixture.n_plus_one])
+
+          routes = queries.routes(service: "pedidos", period: "1h")["routes"]
+          assert_equal [["GET", "/orders/:id", true], ["POST", "/orders", false]],
+                       routes.map { |route| [route["verb"], route["route"], route["n_plus_one"]] }
+        end
+
+        def test_an_n_plus_one_flags_the_route_only_inside_the_period
+          ingest("n_plus_ones" => [BatchFixture.n_plus_one("last_at" => "2026-12-01T13:30:00Z")])
+
+          assert_equal [false], n_plus_one_flags("15m")
+          assert_equal [true], n_plus_one_flags("1h")
+        end
+
+        def test_a_trace_has_the_traces_of_the_services_its_http_spans_called
+          ingest("traces" => [BatchFixture.trace("trace_id" => TRACE_ID, "spans" => [http_span(CALL_ID)])])
+          ingest("service" => "catalogo", "instance" => "catalogo-1",
+                 "traces" => [BatchFixture.trace("trace_id" => TRACE_ID, "parent_id" => CALL_ID)])
+
+          trace = queries.trace(service: "pedidos", trace_id: TRACE_ID)
+          assert_equal ["pedidos", ["catalogo"]], [trace["service"], trace["children"].map { |child| child["service"] }]
+          assert_empty trace["children"].first["children"]
+        end
+
+        def test_children_stop_at_five_levels
+          (0..6).each { |number| ingest_chain_link(number) }
+
+          trace = queries.trace(service: "svc0", trace_id: TRACE_ID)
+          assert_equal 5, chain_depth(trace)
+          assert_equal "svc5", deepest_service(trace)
+        end
+
         def test_an_invalid_period_is_an_argument_error
           assert_raises(ArgumentError) { queries.solution(period: "2h") }
         end
@@ -153,6 +197,35 @@ module Boto
 
         def queries
           Queries.new(store: @store, clock: @clock)
+        end
+
+        def n_plus_one_flags(period)
+          queries.routes(service: "pedidos", period: period)["routes"].map { |route| route["n_plus_one"] }
+        end
+
+        # Service svcN calls svcN+1 through the http span CALL_IDS[N]; each service has one trace of the same id.
+        def ingest_chain_link(number)
+          parent = number.zero? ? BatchFixture.trace["parent_id"] : call_id(number - 1)
+          ingest("service" => "svc#{number}", "instance" => "svc#{number}-1",
+                 "traces" => [BatchFixture.trace("trace_id" => TRACE_ID, "parent_id" => parent,
+                                                 "spans" => [http_span(call_id(number))])])
+        end
+
+        def call_id(number)
+          format("%016x", number + 1)
+        end
+
+        def http_span(id)
+          { "kind" => "http", "name" => "GET catalogo:3000/products/:id 200", "start" => 0.02, "duration" => 0.031,
+            "id" => id }
+        end
+
+        def chain_depth(node)
+          node["children"].empty? ? 0 : 1 + chain_depth(node["children"].first)
+        end
+
+        def deepest_service(node)
+          node["children"].empty? ? node["service"] : deepest_service(node["children"].first)
         end
 
         def service_card(name)

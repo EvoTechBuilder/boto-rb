@@ -10,6 +10,7 @@ module Boto
         module Rows
           RUNTIME_COLUMNS = %w[cpu memory memory_limit cpu_limit memory_source gc_count dropped].freeze
           TRACE_COLUMNS = %i[trace_id parent_id verb route path status duration reason].freeze
+          N_PLUS_ONE_COLUMNS = %i[fingerprint verb route sql count max_repeats trace_id].freeze
 
           module_function
 
@@ -31,6 +32,12 @@ module Boto
               "first_at" => iso(row[:first_at]), "last_at" => iso(row[:last_at]),
               "backtrace" => JSON.parse(row[:backtrace]), "trace_id" => row[:trace_id]
             }
+          end
+
+          def n_plus_one(row)
+            row.slice(*N_PLUS_ONE_COLUMNS).transform_keys(&:to_s).merge(
+              "first_at" => iso(row[:first_at]), "last_at" => iso(row[:last_at])
+            )
           end
 
           def trace(row)

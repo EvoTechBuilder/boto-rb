@@ -20,6 +20,7 @@ module Boto
           %r{\A/services/(?<service>#{SERVICE})/routes\.json\z} => :routes,
           %r{\A/services/(?<service>#{SERVICE})/charts\.json\z} => :charts,
           %r{\A/services/(?<service>#{SERVICE})/errors\.json\z} => :errors,
+          %r{\A/services/(?<service>#{SERVICE})/n_plus_ones\.json\z} => :n_plus_ones,
           %r{\A/services/(?<service>#{SERVICE})/traces\.json\z} => :traces,
           %r{\A/services/(?<service>#{SERVICE})/traces/(?<trace_id>#{TRACE_ID})\.json\z} => :trace,
           %r{\A/services/(?<service>#{SERVICE})/runtime\.json\z} => :runtime

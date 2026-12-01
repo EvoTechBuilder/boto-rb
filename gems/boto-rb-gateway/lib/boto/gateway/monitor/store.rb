@@ -48,6 +48,16 @@ module Boto
           raise NotImplementedError
         end
 
+        # N+1 groups of the service, one per fingerprint, with "count", "max_repeats", "first_at", "last_at" and "sql".
+        def n_plus_ones(service)
+          raise NotImplementedError
+        end
+
+        # The kept traces with this id in every service (with their spans), each with its "service".
+        def traces_by_id(trace_id)
+          raise NotImplementedError
+        end
+
         # Last runtime of each instance of the service, as { instance => runtime }.
         def runtime(service)
           raise NotImplementedError

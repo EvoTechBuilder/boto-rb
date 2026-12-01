@@ -97,6 +97,47 @@ module Boto
           assert_invalid(BatchFixture.batch("errors" => [BatchFixture.error("last_at" => "ontem")]))
         end
 
+        def test_a_batch_without_n_plus_ones_is_valid_and_gets_none
+          batch = BatchFixture.batch
+          batch.delete("n_plus_ones")
+
+          assert_equal [], BatchSchema.validate(batch)["n_plus_ones"]
+          assert_equal [], BatchSchema.validate(BatchFixture.batch("n_plus_ones" => nil))["n_plus_ones"]
+        end
+
+        def test_n_plus_ones_are_capped_at_50
+          assert_invalid(BatchFixture.batch("n_plus_ones" => Array.new(51) { BatchFixture.n_plus_one }))
+          batch = BatchFixture.batch("n_plus_ones" => Array.new(50) { BatchFixture.n_plus_one })
+          assert_equal 50, BatchSchema.validate(batch)["n_plus_ones"].size
+        end
+
+        def test_n_plus_one_needs_a_fingerprint_a_sql_and_counts
+          assert_invalid(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one("fingerprint" => nil)]))
+          assert_invalid(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one("sql" => "")]))
+          assert_invalid(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one("max_repeats" => -1)]))
+          assert_invalid(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one("count" => "3")]))
+        end
+
+        def test_n_plus_one_sql_and_fingerprint_have_limits
+          assert_invalid(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one("sql" => "s" * 1001)]))
+          assert_invalid(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one("fingerprint" => "f" * 1531)]))
+          assert BatchSchema.validate(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one(
+            "sql" => "s" * 1000, "fingerprint" => "f" * 1530
+          )]))
+        end
+
+        def test_span_id_is_16_hex_and_the_new_reasons_are_accepted
+          assert_invalid(span_change("id" => "xyz"))
+          span = BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace(
+            "spans" => [BatchFixture.trace["spans"].first.merge("kind" => "http", "id" => "b7ad6b7169203331")]
+          )]))["traces"].first["spans"].first
+          assert_equal "b7ad6b7169203331", span["id"]
+          %w[parent n_plus_one].each do |reason|
+            assert BatchSchema.validate(BatchFixture.batch("traces" => [BatchFixture.trace("reason" => reason)]))
+          end
+          assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("reason" => "x")]))
+        end
+
         def test_trace_needs_an_id_a_duration_and_a_start
           assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("trace_id" => nil)]))
           assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("duration" => "0.6")]))
@@ -182,7 +223,7 @@ module Boto
           span = BatchFixture.trace["spans"].first
           assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("spans" => [span] * 201)]))
           assert_invalid(BatchFixture.batch("traces" => [BatchFixture.trace("spans" => ["x"])]))
-          assert_invalid(span_change("kind" => "http"))
+          assert_invalid(span_change("kind" => "grpc"))
           assert_invalid(span_change("name" => "n" * 2001))
           assert_invalid(span_change("start" => -1))
           assert_invalid(span_change("duration" => "0.1"))

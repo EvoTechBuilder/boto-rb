@@ -49,6 +49,13 @@ module Boto
           assert_equal 404, @request.get("/services/pedidos/traces/not-a-hex-id.json").status
         end
 
+        def test_n_plus_ones_come_as_json
+          response = @request.get("/services/pedidos/n_plus_ones.json")
+
+          assert_equal 200, response.status
+          assert_equal({ "n_plus_ones" => [] }, JSON.parse(response.body))
+        end
+
         def test_unknown_resources_and_bad_service_names_are_404
           assert_equal 404, @request.get("/nope.json").status
           assert_equal 404, @request.get("/services/Pedidos/routes.json").status

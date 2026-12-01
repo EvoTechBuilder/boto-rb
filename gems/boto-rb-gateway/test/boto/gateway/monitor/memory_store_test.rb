@@ -15,6 +15,15 @@ module Boto
           @store = MemoryStore.new(clock: @clock)
         end
 
+        def test_n_plus_ones_older_than_the_window_are_dropped
+          store = MemoryStore.new(window: 60, clock: @clock)
+          store.ingest(BatchSchema.validate(BatchFixture.batch("n_plus_ones" => [BatchFixture.n_plus_one])),
+                       received_at: NOW)
+
+          @clock.now = NOW + 3600
+          assert_empty store.n_plus_ones("pedidos")
+        end
+
         def test_errors_are_capped_dropping_the_oldest
           store = MemoryStore.new(max_errors: 2, clock: @clock)
           ["a", "b", "c"].each { |name| store.ingest(batch_with_error(name), received_at: NOW) }

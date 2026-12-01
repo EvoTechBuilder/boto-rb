@@ -28,6 +28,7 @@ module Boto
             minute = minute_of(batch["to"])
             SeriesWriter.new(@database).write(service, minute, batch)
             ErrorWriter.new(@database).write(service, batch["errors"])
+            NPlusOneWriter.new(@database).write(service, batch["n_plus_ones"])
             batch["traces"].each { |trace| insert_trace(service, trace, received_at) }
             InstanceWriter.new(@database).write(batch, minute, received_at)
           end
@@ -59,6 +60,15 @@ module Boto
           @database[:boto_monitor_errors].where(service: service).order(:id).all.map { |row| Rows.error(row) }
         end
 
+        def n_plus_ones(service)
+          @database[:boto_monitor_n_plus_ones].where(service: service).order(:id).all.map { |row| Rows.n_plus_one(row) }
+        end
+
+        def traces_by_id(trace_id)
+          rows = @database[:boto_monitor_traces].where(trace_id: trace_id).order(:id).all
+          rows.map { |row| Rows.trace(row).merge("service" => row[:service]) }
+        end
+
         def trace(service, trace_id)
           row = @database[:boto_monitor_traces].where(service: service, trace_id: trace_id).first
           row && Rows.trace(row)
@@ -73,14 +83,15 @@ module Boto
           latest_runtime_rows(service).to_h { |row| [row[:instance], Rows.runtime(row)] }
         end
 
-        # Deletes what is older than the given cut-offs. Series and runtime use the metrics one; traces and errors
-        # use the traces one, and errors count by last_at.
+        # Deletes what is older than the given cut-offs. Series and runtime use the metrics one; traces, errors and
+        # N+1 groups use the traces one, and errors and N+1 groups count by last_at.
         def purge(before_metrics:, before_traces:)
           @database[:boto_monitor_series].where(Sequel[:minute] < before_metrics).delete
           @database[:boto_monitor_runtime].where(Sequel[:minute] < before_metrics).delete
           @database[:boto_monitor_instances].where(Sequel[:last_seen_at] < before_metrics).delete
           @database[:boto_monitor_traces].where(Sequel[:received_at] < before_traces).delete
           @database[:boto_monitor_errors].where(Sequel[:last_at] < before_traces).delete
+          @database[:boto_monitor_n_plus_ones].where(Sequel[:last_at] < before_traces).delete
           nil
         end
 

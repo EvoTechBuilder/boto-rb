@@ -19,6 +19,7 @@ module Boto
             "operations" => [operation],
             "in_flight" => 3,
             "errors" => [error],
+            "n_plus_ones" => [],
             "traces" => [trace],
             "runtime" => runtime
           }.merge(overrides)
@@ -40,6 +41,13 @@ module Boto
             "location" => "operations/orders/create.rb:18", "verb" => "POST", "route" => "/orders", "count" => 4,
             "first_at" => "2026-12-01T13:50:00Z", "last_at" => "2026-12-01T14:00:05Z",
             "backtrace" => ["operations/orders/create.rb:18"],
+            "trace_id" => "4bf92f3577b34da6a3ce929d0e0e4736" }.merge(changes)
+        end
+
+        def self.n_plus_one(changes = {})
+          { "fingerprint" => "GET /orders/:id|SELECT * FROM products WHERE id = ?", "verb" => "GET",
+            "route" => "/orders/:id", "sql" => "SELECT * FROM products WHERE id = ?", "count" => 1,
+            "max_repeats" => 40, "first_at" => "2026-12-01T13:50:00Z", "last_at" => "2026-12-01T14:00:05Z",
             "trace_id" => "4bf92f3577b34da6a3ce929d0e0e4736" }.merge(changes)
         end
 
