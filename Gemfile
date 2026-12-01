@@ -10,6 +10,7 @@ gemspec path: "gems/boto-rb-swaggerui"
 gemspec path: "gems/boto-rb-data"
 gemspec path: "gems/boto-rb-gateway"
 gemspec path: "gems/boto-rb-scalar"
+gemspec path: "gems/boto-rb-telemetry"
 
 gem "rake", "~> 13.0"
 gem "minitest", "~> 6.0"
