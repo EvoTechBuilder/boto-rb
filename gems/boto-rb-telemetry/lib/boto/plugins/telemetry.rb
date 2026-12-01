@@ -30,6 +30,7 @@ module Boto
         return if @started
 
         sdk.start(Process.pid) { configure_sdk }
+        Boto::Telemetry::OperationTracing.install
         @started = true
       end
 
