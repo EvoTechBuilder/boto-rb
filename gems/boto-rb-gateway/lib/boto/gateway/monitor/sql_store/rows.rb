@@ -40,8 +40,14 @@ module Boto
           end
 
           def instance(row, runtime)
-            { "instance" => row[:instance], "last_seen" => row[:last_seen_at], "process" => row[:process],
+            { "instance" => row[:instance], "started_at" => row[:started_at], "last_seen" => row[:last_seen_at],
+              "process" => row[:process],
               "in_flight" => row[:in_flight], "runtime" => runtime }
+          end
+
+          def runtime_series(row)
+            { "minute" => row[:minute], "instance" => row[:instance], "process" => row[:process],
+              "in_flight" => row[:in_flight] }.merge(runtime(row))
           end
 
           def runtime(row)

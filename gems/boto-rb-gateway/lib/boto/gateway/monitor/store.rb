@@ -16,7 +16,7 @@ module Boto
           raise NotImplementedError
         end
 
-        # Hashes with "instance", "last_seen", "process", "in_flight" and "runtime" for each instance of the service.
+        # Hashes with "instance", "started_at", "last_seen", "process", "in_flight" and "runtime" for each instance.
         def instances(service)
           raise NotImplementedError
         end
@@ -27,6 +27,12 @@ module Boto
           raise NotImplementedError
         end
 
+        # One row per process and minute in [from, to): "minute", "instance", "process", "in_flight" and the
+        # runtime fields (cpu, memory, memory_limit, cpu_limit, memory_source, gc_count, dropped, pool).
+        def runtime_series(service:, from:, to:)
+          raise NotImplementedError
+        end
+
         # Errors of the service, one per fingerprint, with "count", "first_at" and "last_at".
         def errors(service)
           raise NotImplementedError
@@ -34,6 +40,11 @@ module Boto
 
         # The last `limit` traces of the service, newest first.
         def traces(service, limit:)
+          raise NotImplementedError
+        end
+
+        # The kept trace with this id (with its spans), or nil.
+        def trace(service, trace_id)
           raise NotImplementedError
         end
 

@@ -71,14 +71,14 @@ module Boto
         end
 
         def test_runtime_is_kept_per_instance
-          ingest("instance" => "pedidos-1", "runtime" => BatchFixture.runtime("cpu" => 1.5))
-          ingest("instance" => "pedidos-2", "runtime" => BatchFixture.runtime("cpu" => 2.5))
-          ingest("instance" => "pedidos-1", "runtime" => BatchFixture.runtime("cpu" => 3.0))
+          ingest("instance" => "pedidos-1", "runtime" => BatchFixture.runtime("memory" => 100))
+          ingest("instance" => "pedidos-2", "runtime" => BatchFixture.runtime("memory" => 250))
+          ingest("instance" => "pedidos-1", "runtime" => BatchFixture.runtime("memory" => 300))
 
           runtime = @store.runtime("pedidos")
           assert_equal %w[pedidos-1 pedidos-2], runtime.keys
-          assert_equal 3.0, runtime["pedidos-1"]["cpu"]
-          assert_equal 2.5, runtime["pedidos-2"]["cpu"]
+          assert_equal 300, runtime["pedidos-1"]["memory"]
+          assert_equal 250, runtime["pedidos-2"]["memory"]
         end
 
         def test_instances_and_services_follow_the_last_batch
@@ -89,9 +89,42 @@ module Boto
           assert_equal %w[pedidos-1 pedidos-2], @store.instances("pedidos").map { |info| info["instance"] }
           assert_equal 9, @store.instances("pedidos").last["in_flight"]
           assert_equal NOW, @store.instances("pedidos").first["last_seen"]
+          assert_equal Time.utc(2026, 12, 1, 12), @store.instances("pedidos").first["started_at"]
+        end
+
+        def test_runtime_series_keeps_one_row_per_process_and_minute
+          ingest("instance" => "pedidos-1", "process" => 1)
+          ingest("instance" => "pedidos-1", "process" => 2)
+          ingest("instance" => "pedidos-1", "process" => 1, "runtime" => BatchFixture.runtime("cpu" => 9.0))
+
+          rows = runtime_series
+          assert_equal [1, 2], rows.map { |row| row["process"] }.sort
+          assert_in_delta 6.8 + 9.0, rows.find { |row| row["process"] == 1 }["cpu"]
+          assert_equal MINUTE_START, rows.first["minute"]
+        end
+
+        def test_runtime_sums_cpu_gc_and_dropped_of_a_minute_and_keeps_the_last_memory
+          ingest("runtime" => BatchFixture.runtime("cpu" => 1.5, "gc_count" => 10, "dropped" => 1, "memory" => 100))
+          ingest("runtime" => BatchFixture.runtime("cpu" => 2.0, "gc_count" => 31, "dropped" => 2, "memory" => 200))
+
+          row = runtime_series.first
+          assert_in_delta 3.5, row["cpu"]
+          assert_equal [41, 3, 200], [row["gc_count"], row["dropped"], row["memory"]]
+        end
+
+        def test_trace_is_found_by_its_id
+          ingest("traces" => [BatchFixture.trace("trace_id" => hex_id(7))])
+
+          assert_equal hex_id(7), @store.trace("pedidos", hex_id(7))["trace_id"]
+          assert_equal 2, @store.trace("pedidos", hex_id(7))["spans"].size
+          assert_nil @store.trace("pedidos", hex_id(8))
         end
 
         private
+
+        def runtime_series
+          @store.runtime_series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 60)
+        end
 
         def ingest(changes = {})
           @store.ingest(BatchSchema.validate(BatchFixture.batch(changes)), received_at: NOW)

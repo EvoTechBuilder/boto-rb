@@ -44,6 +44,8 @@ module Boto
         SPAN_KEYS = %w[kind name start duration].freeze
         RUNTIME_KEYS = %w[cpu memory memory_limit cpu_limit gc_count dropped].freeze
         POOL_KEYS = %w[size in_use].freeze
+        # Runtime fields the agent sends as deltas of the batch interval: the rows of a minute add them up.
+        SUMMED_RUNTIME = %w[cpu gc_count dropped].freeze
 
         class << self
           def validate(batch)

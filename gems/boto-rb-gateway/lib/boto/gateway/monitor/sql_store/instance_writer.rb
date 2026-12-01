@@ -17,7 +17,7 @@ module Boto
             process_key = { service: service, instance: batch["instance"], process: batch["process"] }
             upsert(:boto_monitor_instances, process_key, instance_values(batch, received_at),
                    started_at: Time.iso8601(batch["started_at"]))
-            upsert(:boto_monitor_runtime, process_key.merge(minute: minute), runtime_values(batch))
+            upsert_runtime(process_key.merge(minute: minute), runtime_values(batch))
           end
 
           private
@@ -26,6 +26,22 @@ module Boto
           def upsert(table, key, values, on_insert = {})
             dataset = @database[table].where(key)
             dataset.insert(key.merge(on_insert, values)) if dataset.update(values).zero?
+          end
+
+          # Summed fields add to the stored value (a NULL counts as 0); the others take the new batch's value.
+          def upsert_runtime(key, values)
+            dataset = @database[:boto_monitor_runtime].where(key)
+            dataset.insert(key.merge(values)) if dataset.update(accumulate(values)).zero?
+          end
+
+          def accumulate(values)
+            values.each_with_object({}) do |(column, value), changes|
+              if !BatchSchema::SUMMED_RUNTIME.include?(column.to_s)
+                changes[column] = value
+              elsif !value.nil?
+                changes[column] = Sequel.function(:coalesce, column, 0) + value
+              end
+            end
           end
 
           def instance_values(batch, received_at)

@@ -45,8 +45,19 @@ module Boto
           rows.map { |row| Rows.series(row) }
         end
 
+        def runtime_series(service:, from:, to:)
+          rows = @database[:boto_monitor_runtime].where(service: service).where(Sequel[:minute] >= from)
+                                                 .where(Sequel[:minute] < to).order(:minute, :id).all
+          rows.map { |row| Rows.runtime_series(row) }
+        end
+
         def errors(service)
           @database[:boto_monitor_errors].where(service: service).order(:id).all.map { |row| Rows.error(row) }
+        end
+
+        def trace(service, trace_id)
+          row = @database[:boto_monitor_traces].where(service: service, trace_id: trace_id).first
+          row && Rows.trace(row)
         end
 
         def traces(service, limit:)
