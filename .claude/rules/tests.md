@@ -21,5 +21,8 @@ paths:
   um executor injetável (`process_runner:`, `server_factory:`, `repl:`) e o
   ambiente por `env:`; nos testes use dublês. Nunca rode `bundle install` de
   verdade num teste.
+- O `test_helper.rb` de cada gem começa com `require "bundler/setup"`: sem
+  ele, um `rake` sem `bundle exec` testa contra a `boto-rb` instalada no
+  sistema, e não contra o código do repositório.
 - A suíte precisa passar com YJIT ligado e desligado
   (`RUBY_YJIT_ENABLE=1` e sem a variável).

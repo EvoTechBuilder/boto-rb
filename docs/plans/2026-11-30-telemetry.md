@@ -22,8 +22,9 @@ configurado pelas variáveis `OTEL_*`.
 - Sem `instrument: %i[pg]` no E2E: a gem da instrumentação não está no
   bundle do repositório; o caminho é coberto pelo teste do erro de gem
   ausente.
-- Observação: dois testes de integração falharam uma vez com o span sem a
-  rota e não reproduziram em ~90 rodadas; acompanhar na CI.
+- A falha intermitente dos dois testes de integração (span sem a rota) foi
+  explicada no plano das métricas: `rake test` sem `bundle exec` carregava a
+  `boto-rb` instalada no sistema.
 
 ## Fora de escopo
 

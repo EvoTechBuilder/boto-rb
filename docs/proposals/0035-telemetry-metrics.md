@@ -1,6 +1,6 @@
 # 0035: métricas no `:telemetry`
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 
@@ -36,7 +36,8 @@ Métricas, nos nomes da convenção semântica HTTP do OpenTelemetry:
 - `http.route` é a rota declarada (`/users/:id`), nunca o caminho; 404 sai
   sem `http.route`. Assim a cardinalidade fica limitada ao número de rotas.
 - Os limites dos buckets do histograma de duração são os da convenção
-  (0,005 s a 10 s).
+  (0,005 s a 10 s). Ficam numa view do SDK, porque o SDK 0.22 ainda ignora
+  o `advice` do instrumento (revisto na implementação).
 - Exportação OTLP a cada 60 s (`OTEL_METRIC_EXPORT_INTERVAL`, em ms), para
   `OTEL_EXPORTER_OTLP_ENDPOINT` + `/v1/metrics`, com os mesmos
   `OTEL_EXPORTER_OTLP_HEADERS`. O `stop` (drain) exporta o que falta.

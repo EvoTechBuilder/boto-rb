@@ -1,6 +1,6 @@
 # Plano: métricas no `:telemetry`
 
-Status: aprovado
+Status: concluído (2026-11-30)
 
 Proposta aprovada: [0035](../proposals/0035-telemetry-metrics.md).
 
@@ -10,6 +10,21 @@ O `:telemetry` exporta por OTLP `http.server.request.duration`,
 `http.server.active_requests` e `boto.operation.duration`, com
 `metrics: true` por padrão, uma configuração por processo e
 `service.instance.id` por worker.
+
+## Resultado
+
+- E2E: OpenTelemetry Collector 0.111 em Docker (receiver OTLP, exporter
+  Prometheus), `boto run --processes 2` em production com
+  `OTEL_METRIC_EXPORT_INTERVAL=3000`: 20 requests aparecem divididos entre
+  os dois workers (17 + 3), cada um com o seu `service_instance_id`; o 404
+  sem `http_route`; `boto_operation_duration_seconds` por operation; os
+  buckets da convenção.
+- Os buckets entram por view (o SDK 0.22 ignora o `advice`).
+- A falha intermitente dos testes de integração (span sem a rota) era o
+  `rake test` sem `bundle exec` carregando a `boto-rb` 0.23 instalada no
+  sistema. Todo `test_helper.rb` passou a fazer `require "bundler/setup"`.
+  No caminho, um teste do Scalar que falhava conforme a ordem (faltava
+  `require "json"`) foi corrigido.
 
 ## Fora de escopo
 

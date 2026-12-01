@@ -183,7 +183,7 @@ boto/
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
-│   ├── boto-rb-telemetry/ # plugin :telemetry (OpenTelemetry: spans e log JSON por request)
+│   ├── boto-rb-telemetry/ # plugin :telemetry (OpenTelemetry: spans, métricas e log JSON)
 │   └── boto-rb-gateway/  # template gateway, plugin :gateway e painel /_boto (dev)
 ├── benchmarks/          # Boto x Roda x Sinatra
 └── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
@@ -287,7 +287,12 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   operation e uma linha JSON de log por request com `trace_id`. Exporta por
   OTLP só com `OTEL_EXPORTER_OTLP_ENDPOINT`; `instrument:` liga as
   instrumentações oficiais. O SDK é configurado uma vez por processo (cada
-  worker do fork configura o seu). Métricas ficam de fora.
+  worker do fork configura o seu, com `service.instance.id` próprio).
+  Métricas (proposta 0035, `metrics: true` por padrão):
+  `http.server.request.duration`, `http.server.active_requests` e
+  `boto.operation.duration`, por OTLP a cada `OTEL_METRIC_EXPORT_INTERVAL`;
+  Prometheus via OpenTelemetry Collector. As gems de métricas do
+  OpenTelemetry estão em 0.x e ficam travadas.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
@@ -389,8 +394,8 @@ planos em `docs/plans/`.
   (`boto bundle`), deploy por serviço (`boto deploy`, Dockerfile do webapi),
   `bin/`, `BOTO_PROJECT`, `boto console` e async por padrão (`concurrently`,
   workers por fork, `:health` em fibers), `config/plugins.rb` com a ordem
-  de declaração (proposta 0034) e telemetria (`boto-rb-telemetry`, proposta
-  0033).
+  de declaração (proposta 0034) e telemetria com métricas
+  (`boto-rb-telemetry`, propostas 0033 e 0035).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
