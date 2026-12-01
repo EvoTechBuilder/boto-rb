@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "stringio"
+
 module Boto
   module CLI
     module Commands
@@ -12,6 +14,7 @@ module Boto
           plan = solution
           names = requested_names(plan)
           warn_blocking_gems
+          warn_legacy_plugin_config(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -52,6 +55,29 @@ module Boto
 
         def warn_blocking_gems
           BlockingGems.new(root: cwd).warnings.each { err.puts _1 }
+        end
+
+        def warn_legacy_plugin_config(plan, names)
+          http_projects(plan, names).flat_map { legacy_plugin_warnings(plan, _1) }.each { err.puts _1 }
+        end
+
+        def http_projects(plan, names)
+          plan.projects.select do |project|
+            Boto::Templates.http?(project.template) && (names.nil? || names.include?(project.name))
+          end
+        end
+
+        def legacy_plugin_warnings(plan, project)
+          LegacyPluginConfig.new(project: project.name, dir: File.join(cwd, project.path),
+                                 configuration: configuration_for(plan, project.name)).warnings
+        end
+
+        # Boot's own warnings go to a silent buffer: LegacyPluginConfig gives the messages here instead.
+        def configuration_for(plan, name)
+          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
+          boot.configuration(name, env_name: GemCheck::PRODUCTION)
+        rescue StandardError
+          nil # GemCheck already reports a config that cannot be evaluated
         end
 
         def report_problems(problems)
