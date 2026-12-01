@@ -21,7 +21,7 @@ module Boto
       def call(env, app)
         started = monotonic_now
         span = @spans.start(env, tracer)
-        response = OpenTelemetry::Trace.with_span(span) { app.call(env) }
+        response = measure(env) { OpenTelemetry::Trace.with_span(span) { app.call(env) } }
         @spans.record(span, env, response[STATUS_INDEX])
         write_log(env, span, response[STATUS_INDEX], started) if @log
         response
@@ -33,7 +33,8 @@ module Boto
         return if @started
 
         sdk.start(Process.pid) { configure_sdk }
-        Boto::Telemetry::OperationTracing.install
+        Boto::Telemetry::OperationTracing.install(metrics: @metrics)
+        @request_metrics = Boto::Telemetry::RequestMetrics.new(project: project_name) if @metrics
         @started = true
       end
 
@@ -75,6 +76,7 @@ module Boto
           config.add_metric_reader(reader || OpenTelemetry::SDK::Metrics::Export::MetricReader.new)
           @instrumentations.each { |name| config.use(name) }
         end
+        Boto::Telemetry::DurationBuckets.add_views(OpenTelemetry.meter_provider) if reader
         # The SDK installs its meter provider even without a reader; without metrics the API's no-op one goes back in.
         OpenTelemetry.meter_provider = OpenTelemetry::Internal::ProxyMeterProvider.new unless reader
         true
@@ -85,6 +87,13 @@ module Boto
         return unless @metrics
 
         @metric_reader || Boto::Telemetry::Otlp.metric_reader(env)
+      end
+
+      # Without metrics the block runs as it is: no request is counted.
+      def measure(env, &)
+        return yield unless @request_metrics
+
+        @request_metrics.track(env, &)
       end
 
       def write_log(env, span, status, started)

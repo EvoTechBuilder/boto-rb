@@ -141,21 +141,6 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal 1, output.flushes
   end
 
-  # Keeps the metrics for the test to read, and counts the shutdowns that the SDK sends.
-  class MetricsSink < OpenTelemetry::SDK::Metrics::Export::InMemoryMetricPullExporter
-    attr_reader :shutdowns
-
-    def initialize
-      super
-      @shutdowns = 0
-    end
-
-    def shutdown(timeout: nil)
-      @shutdowns += 1
-      super()
-    end
-  end
-
   # Records flushes, so the test proves each line leaves the buffer before the next request.
   class FlushCounter < StringIO
     attr_reader :flushes
