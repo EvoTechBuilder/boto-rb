@@ -4,6 +4,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `:telemetry` option `http:` (default `true`): outgoing calls made with `Net::HTTP`, and with `Async::HTTP` when its gem is loaded before the agent starts, become `http` spans named `GET host:port/path status`. The query and the userinfo stay out of the name, and numeric or UUID segments become `:id`.
+- `:telemetry` option `propagate:` (`:all`, `:none` or an Array of hosts; default `:all`): sends the `traceparent` header on the outgoing calls to those hosts. The trace of the called service then hangs under the `http` span in the monitor, and a sampled incoming `traceparent` keeps the trace with reason `parent`.
+- `:telemetry` option `n_plus_one:` (Integer of 2 or more, or `false`; default `5`): a statement that repeats this many times in one request is an N+1. The monitor groups them by route and statement, and the panel shows an N+1 tab and a badge on the routes. The trace of the request is kept with reason `n_plus_one`.
+- `plugin` spans in the traces: each plugin that runs inside a traced request, with its own time (the time of the plugins it calls is taken out).
+- `wrap_plugin(plugin, app)` in the core: a plugin can wrap the other plugins of the app, without global state. The `:telemetry` plugin uses it for the `plugin` spans.
+- `boto-rb-gateway`: N+1 tab in each service's Monitor view, the distributed trace (the `children` of a trace), `GET /_boto/monitor/services/:service/n_plus_ones.json` and the `boto_monitor_n_plus_ones` table, applied on first use like the others.
+- `paths:` in the Botofile, as a keyword or a `paths` block in `project`: moves the code folders of a project (`endpoints`, `middlewares`, `operations`, `models`, `repositories`, `schemas` and `migrations`), and `ignore:` lists the folders that are not code. `boto g`, `boto db` and `boto run` follow the declared folders.
+- Free folders: each folder of a project with `.rb` files is loaded under the project's namespace, so `utils/money.rb` is `Pedidos::Utils::Money`. The reserved folders (`config`, `db`, `test`, `bin`, `tmp`, `log`, `vendor`, `public`, `node_modules`, `script` and `scripts`) and the `.rb` files at the project root are never loaded. `boto run` reloads the extra folders in development.
+- `boto check` warns about each extra folder that is loaded as a namespace, and suggests `paths ignore:` when it is not code.
+
+### Changed
+
+- Extra folders are now loaded. A folder of a project that is not one of the default ones is loaded as code at boot. Before updating, run `boto check`: a folder that is not code, or a `.rb` file that does not define the constant its path implies, fails the boot. Fix it by adding the folder to `paths ignore:` in the Botofile.
+- Outgoing calls of a traced request send the `traceparent` header to every host by default (`propagate: :all`). Use `propagate: :none` or a list of hosts to change that.
+- Requests with an N+1 are kept as traces by default, with reason `n_plus_one`, even when the sampler did not draw them.
+
+### Fixed
+
+- Code in folders such as `utils/` was never loaded: the boot passed and the request that used the constant failed with a 500 `NameError`. These folders now load.
+
 ## [0.27.0] - 2026-12-01
 
 ### Added

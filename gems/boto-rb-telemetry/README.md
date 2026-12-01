@@ -42,9 +42,18 @@ trace. Plugins run in the order of the lines.
   with errors and the slow ones. Between `0` and `1`. Default: `0.05`.
 - `slow:`: seconds. Requests that take this long or more always become traces.
   Default: `0.5`.
+- `http:`: `true` records the outgoing HTTP calls as `http` spans and sends the
+  `traceparent` header on them. `false` turns both off. Default: `true`.
+- `propagate:`: where the `traceparent` header goes: `:all`, `:none`, or an
+  Array of hosts, such as `%w[catalogo]`. Only the host is compared, without
+  the port. Default: `:all`.
+- `n_plus_one:`: how many times the same statement must repeat in one request
+  to count as N+1. An Integer of 2 or more, or `false` to turn the detection
+  off. Default: `5`.
 
 ```ruby
-plugin.use :telemetry, filter: %w[cpf card_number], sample: 0.1, slow: 1
+plugin.use :telemetry, filter: %w[cpf card_number], sample: 0.1, slow: 1,
+                       n_plus_one: 10, propagate: %w[catalogo]
 ```
 
 An unknown option fails at boot. The 0.26 options (`instrument:`, `metrics:`,
@@ -98,9 +107,21 @@ this allocates a hash per request.
 A trace holds the request and, inside it, spans for:
 
 - **operation**: each `Boto::Operation.call`, with the class name;
-- **sql**: each query of `boto-rb-data`, with the normalized SQL.
+- **sql**: each query of `boto-rb-data`, with the normalized SQL;
+- **plugin**: each plugin that runs inside the request, with its own time (the
+  time of the plugins it calls is taken out). The endpoint plugins (`:auth`,
+  `:rate_limit`) always get one, because they run inside the request. Global
+  plugins get one only when they are declared after `:telemetry`: the ones
+  before it run before the request has a trace;
+- **http**: each outgoing call made with `Net::HTTP`, or with `Async::HTTP`
+  when the `async-http` gem is loaded before the agent starts. The name is
+  `GET host:port/path 200`. The query and the userinfo stay out of it, and
+  numeric and UUID segments become `:id`.
 
-Plugin spans are not included in this version.
+Outgoing calls to a host allowed by `propagate:` send a `traceparent` header
+whose parent is the `http` span. When the called service is also a solution
+service, its trace hangs under that span in the panel. Its trace is kept too,
+with reason `parent`, when the caller sampled its request.
 
 SQL goes out without values: string and number literals become `?`, `IN (...)`
 becomes `IN (?)`, and quoted identifiers stay as they are. SQL is cut at 2000
@@ -108,19 +129,37 @@ characters.
 
 A request becomes a trace when:
 
+- it happens in development: reason `all`, always;
 - it has an error (`500`): reason `error`;
 - it takes longer than `slow:`: reason `slow`;
+- the caller sent a `traceparent` with the sampled flag: reason `parent`;
 - it falls in the `sample:` draw: reason `sample`;
-- it happens in development: reason `all`, always.
+- it has an N+1 (see [N+1](#n1)): reason `n_plus_one`, unless the reason is
+  one of the first four above. An N+1 replaces only `sample` or no reason.
 
 The agent reads the `traceparent` header (W3C) of the incoming request and
 continues the caller's trace. An invalid `traceparent` is ignored. A trace keeps
 up to 200 spans; the excess is dropped. A batch carries at most 100 traces; the
 excess is counted in `runtime.dropped`.
 
-A request that becomes a trace only because of an error or slowness, without
-having been drawn by the sampler, keeps only the request span, because the
-child spans were never built.
+A request that becomes a trace only because of an error, slowness or an N+1,
+without having been drawn by the sampler, keeps only the request span, because
+the child spans were never built.
+
+## N+1
+
+The agent counts the statements of each request by their shape (the normalized
+SQL of [Traces](#traces)). When one shape repeats `n_plus_one:` times or more in
+a request, that is an N+1. The agent groups the N+1 by route and shape and
+keeps, for each group: how many requests had it, the most repeats seen in one
+request, and the trace of the last one.
+
+The statements counted are the ones of `boto-rb-data`, so the project needs
+`:database` for the detection to see any SQL. A request without SQL pays
+nothing: the counter starts at the first statement.
+
+A batch carries at most 50 N+1 groups; the excess is dropped and counted in
+`runtime.dropped`.
 
 ## Errors
 
@@ -146,16 +185,18 @@ Read once per batch, never per request:
 - `pool`: `size` and `in_use` of the database pool. `in_use` is `nil` with the
   fiber pool, which does not expose the count; with no registered database,
   `pool` is `nil`;
-- `dropped`: traces and errors the batch dropped because of the limits.
+- `dropped`: traces, errors and N+1 groups the batch dropped because of the
+  limits.
 
 ## Batch
 
 A batch is JSON with gzip, sent by `POST` to `<url>/_boto/ingest`. Top-level
 keys: `version`, `service` (the project folder name), `instance` (the process
 hostname), `process` (the pid), `boto`, `started_at`, `from`, `to`, `routes`,
-`operations`, `in_flight`, `errors`, `traces` and `runtime`. Durations are in
-seconds, as floats. Histograms have 15 buckets: from 5 ms to 10 s, plus one
-above 10 s.
+`operations`, `in_flight`, `errors`, `n_plus_ones`, `traces` and `runtime`.
+Durations are in seconds, as floats. Histograms have 15 buckets: from 5 ms to
+10 s, plus one above 10 s. An `http` span carries an `id`, the parent id sent in
+the `traceparent` header; the gateway uses it to link the traces of the services.
 
 `routes` and `operations` carry only what changed since the previous batch. The
 full format is in the [monitor plan](../../docs/plans/2026-11-30-boto-monitor.md).
@@ -231,6 +272,4 @@ project:
 
 ## Out of scope
 
-- Plugin spans, HTTP calls between services (`traceparent` on outgoing calls)
-  and N+1 detection: next release.
 - Alerts: v2 (after 1.0).

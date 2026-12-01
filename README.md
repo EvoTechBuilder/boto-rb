@@ -48,6 +48,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Botofile](#botofile)
   - [Estrutura de pastas](#estrutura-de-pastas)
   - [Namespaces e isolamento](#namespaces-e-isolamento)
+  - [Organizando o projeto](#organizando-o-projeto)
   - [Gems de cada projeto](#gems-de-cada-projeto)
 - **Construindo uma API**
   - [Endpoints](#endpoints)
@@ -234,6 +235,50 @@ Cada projeto tem um namespace derivado do nome. O
 Isso evita colisões quando a solution roda num processo só e reforça o
 isolamento: `pedidos` usa `Dominio::` porque referencia `dominio`. O
 `boto check` aponta o uso do namespace de um projeto sem a referência.
+
+### Organizando o projeto
+
+As pastas padrão são as que o `boto add` cria: `endpoints/`, `middlewares/`,
+`operations/`, `models/`, `repositories/`, `schemas/` e `db/migrations/`. Para
+outra arquitetura, declare as pastas no `Botofile`, com `paths:` ou com o bloco
+`paths` do projeto:
+
+```ruby
+# Botofile
+project "pedidos", template: :webapi,
+        paths: { models: "domain/models", repositories: "infra/repositories",
+                 endpoints: "http/endpoints", migrations: "infra/db/migrations" }
+
+# ou no bloco, como o generators
+project "pedidos", template: :webapi do
+  paths models: "domain/models", ignore: %w[scripts]
+end
+```
+
+- **Pastas declaradas:** as chaves `endpoints`, `middlewares`, `operations`,
+  `models`, `repositories`, `schemas` e `migrations` aceitam uma pasta
+  relativa ao projeto. A pasta declarada ocupa o lugar da padrão e é raiz:
+  `domain/models/order.rb` vira `Pedidos::Order`.
+- **Pastas extras:** qualquer outra pasta do projeto com `.rb` é carregada sob o
+  namespace do projeto, com o nome da pasta. `utils/money.rb` vira
+  `Pedidos::Utils::Money`, e `domain/services/pricing.rb` vira
+  `Pedidos::Domain::Services::Pricing`.
+- **Nunca carregadas:** as pastas reservadas (`config`, `db`, `test`, `bin`,
+  `tmp`, `log`, `vendor`, `public`, `node_modules`, `script` e `scripts`), as
+  que começam com ponto, os `.rb` soltos na raiz do projeto e as de `ignore:`.
+  `ignore:` lista pastas que não são código, como scripts.
+- **Caminhos:** `paths:` fica dentro do projeto. Caminho com `..`, absoluto ou
+  vazio é recusado pelo `Botofile`, com a linha do erro. Um link simbólico para
+  fora do projeto também faz o boot falhar.
+
+Uma pasta extra com `.rb` que não define a constante do seu caminho faz o boot
+falhar. A correção é mover o arquivo ou pôr a pasta em `ignore:`. Use
+`boto check` para ver quais pastas extras estão sendo carregadas.
+
+As ferramentas seguem o `paths:`: `boto g` grava no caminho declarado, `boto db`
+lê a pasta de migrations, o reload do `boto run` vigia as pastas carregadas e o
+`boto check` confere o isolamento nelas. `boto add` continua criando a estrutura
+padrão.
 
 ### Gems de cada projeto
 
@@ -852,7 +897,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | `:openapi` | [`boto-rb`](gems/boto-rb) | Serve o documento OpenAPI em qualquer ambiente: `path:` (`/openapi.json`), `title:` (o namespace do projeto), `description:`, `version:` (`"0.0.0"`) e `auth:` (`true`, protegido pelo `:auth` do projeto). |
 | `:swagger_ui` | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | [Swagger UI](https://swagger.io/tools/swagger-ui/) em `/docs` (`path:`), com os arquivos embutidos na gem, sem CDN. Precisa do `:openapi`. |
 | `:scalar` | [`boto-rb-scalar`](gems/boto-rb-scalar) | [Scalar](https://github.com/scalar/scalar) em `/scalar` (`path:`), alternativa ao Swagger UI, com os arquivos embutidos na gem e sem telemetria, proxy ou IA da Scalar. Precisa do `:openapi` e convive com o `:swagger_ui`. |
-| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Agente de monitoramento: métricas por rota e operation, erros agrupados, traces amostrados (com SQL) e runtime. Envia os lotes ao gateway (`BOTO_MONITOR_URL`) e, em development, ao gateway do mesmo processo. Também uma linha de log JSON por request e máscara de parâmetros sensíveis. Opções: `filter:`, `log:`, `sample:` e `slow:`. |
+| `:telemetry` | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | Agente de monitoramento: métricas por rota e operation, erros agrupados, traces amostrados (com SQL, plugins e chamadas HTTP), N+1 e runtime. Envia os lotes ao gateway (`BOTO_MONITOR_URL`) e, em development, ao gateway do mesmo processo. Também uma linha de log JSON por request e máscara de parâmetros sensíveis. Opções: `filter:`, `log:`, `sample:`, `slow:`, `http:`, `propagate:` e `n_plus_one:`. |
 | `:hosts` | [`boto-rb-security`](gems/boto-rb-security) | Só aceita os hosts de `allow:`, contra DNS rebinding. |
 | `:cors` | [`boto-rb-security`](gems/boto-rb-security) | [CORS](https://developer.mozilla.org/docs/Web/HTTP/CORS) com `origins:`, `methods:`, `headers:`, `expose:`, `credentials:` e `max_age:`. Responde o preflight. |
 | `:auth` | [`boto-rb-security`](gems/boto-rb-security) | Estratégias `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature` (webhooks). |
@@ -960,9 +1005,10 @@ end
 
 Um agente de monitoramento próprio, sem OpenTelemetry: métricas por rota e por
 operation (contagem, duração e status), erros agrupados, traces de alguns
-requests (com os spans das operations e das consultas SQL), runtime (CPU,
-memória, GC e pool do banco) e uma linha de log JSON por request no `stdout`,
-com a máscara de parâmetros sensíveis. Vem na gem
+requests (com os spans de plugins, operations, consultas SQL e chamadas HTTP
+para outros serviços), detecção de N+1 (a mesma consulta repetida no request),
+runtime (CPU, memória, GC e pool do banco) e uma linha de log JSON por request
+no `stdout`, com a máscara de parâmetros sensíveis. Vem na gem
 [`boto-rb-telemetry`](gems/boto-rb-telemetry):
 
 ```ruby
@@ -1010,10 +1056,18 @@ leva ao trace no painel:
 ```
 
 Corpo e headers nunca entram no log nem nos traces, e os valores de parâmetros
-sensíveis da query saem como `[FILTERED]`. As opções (`filter:`, `log:`,
-`sample:`, `slow:`), as variáveis `BOTO_MONITOR_*`, o formato do lote e a
-migração da 0.26 estão no [README da gem](gems/boto-rb-telemetry/README.md). O
-monitor e o painel estão no [README do gateway](gems/boto-rb-gateway/README.md).
+sensíveis da query saem como `[FILTERED]`.
+
+Os traces ligam os serviços: quando um request de `pedidos` chama `catalogo` por
+HTTP (`Net::HTTP`), o header `traceparent` leva o trace adiante, e o painel mostra
+o trace de `catalogo` abaixo do span da chamada. A opção `propagate:` escolhe
+para quais hosts o header vai. O N+1 aparece na aba N+1 do serviço e como selo
+nas rotas.
+
+As opções (`filter:`, `log:`, `sample:`, `slow:`, `http:`, `propagate:` e
+`n_plus_one:`), as variáveis `BOTO_MONITOR_*`, o formato do lote e a migração da
+0.26 estão no [README da gem](gems/boto-rb-telemetry/README.md). O monitor e o
+painel estão no [README do gateway](gems/boto-rb-gateway/README.md).
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
@@ -1077,7 +1131,7 @@ Gateway borda on http://localhost:3000
   em JSON, em `/_boto/services.json`. Em development, o painel é livre; em
   production, fica atrás do `:auth` do projeto gateway.
 - **Monitor:** a aba Monitor do painel mostra a solution e cada serviço (rotas,
-  erros, traces e runtime) a partir dos dados do `:telemetry`. Em development,
+  erros, N+1, traces e runtime) a partir dos dados do `:telemetry`. Em development,
   os dados ficam em memória; em production, o gateway recebe os lotes em
   `/_boto/ingest` e os guarda no banco, com retenção. Veja o
   [README do gateway](gems/boto-rb-gateway/README.md).

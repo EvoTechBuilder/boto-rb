@@ -79,7 +79,7 @@ Boot fails in production if any of these is missing:
 
 The monitor stores data in the gateway project's database, through
 `boto-rb-data`. The tables are `boto_monitor_*` (instances, series per minute,
-errors, traces and runtime). They ship with the gem and are applied
+errors, N+1 groups, traces and runtime). They ship with the gem and are applied
 automatically on the monitor's first use (the first batch received or the first
 panel query), with no `boto db migrate`. Their control table is
 `boto_monitor_schema_migrations`, separate from the project's own.
@@ -96,7 +96,7 @@ past its window:
 
 - per-minute series and runtime: `retention: { metrics: }`;
 - traces and errors: `retention: { traces: }`. An error counts by the last time
-  it happened.
+  it happened. The N+1 groups follow the traces window, by their last time too.
 
 ### Panel
 
@@ -104,7 +104,25 @@ The panel has two tabs:
 
 - **Services**: the list of services the panel already showed.
 - **Monitor**: the view of the solution and of each service (routes, errors,
-  traces and runtime), for the selected period.
+  N+1, traces and runtime), for the selected period.
+
+### N+1 and distributed traces
+
+- **N+1 tab**: each service's Monitor view has an N+1 tab, next to Errors. It
+  has one row per route and statement: how many requests had the repetition,
+  the most repeats seen in one request, the last time, and a link to the trace
+  of the last request.
+- **Route badge**: a route with an N+1 in the selected period shows an "N+1"
+  badge.
+- **Distributed trace**: when a span of a trace is an outgoing HTTP call to
+  another service of the solution, the trace of that service hangs below the
+  span, and so on down the chain. The walk stops after 5 levels, so a call loop
+  (A calls B, B calls A) ends.
+
+The data is served as JSON by `GET /_boto/monitor/services/<service>/n_plus_ones.json`,
+with the same `period` parameter as the other queries. The trace endpoint,
+`GET /_boto/monitor/services/<service>/traces/<trace_id>.json`, now returns the
+`children` of the trace.
 
 ### Template
 

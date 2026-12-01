@@ -194,3 +194,15 @@ Fase 2 (organização da solution), antes da Fase 3. Versão 0.28.0, junto com a
   depois, se for pedido.
 - **`paths:` no nível da solution:** cada projeto pode ter uma arquitetura;
   fica para depois, se for pedido.
+
+## Desvios na implementação
+
+- **"Nunca dentro de outro projeto"** não tem checagem própria: sai de graça
+  das outras regras. O `paths:` só aceita caminho relativo sem `..`, `.` ou
+  segmento vazio, e o loader recusa qualquer pasta carregada (raiz ou extra)
+  cujo caminho real saia do projeto (link simbólico).
+- **Pastas que começam com ponto** (`.git`, `.cache`) nunca são carregadas.
+- **Uma pasta de `migrations` declarada fora de `db/`** fica entre as ignoradas
+  do loader: migrations não definem constante.
+- **O reload** vigia também a pasta de cada tipo antes de ela existir (uma
+  `schemas/` criada com o `boto run` no ar).
