@@ -7,6 +7,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `boto new --dev-container`: generates `.devcontainer/` with the official `ruby` image of the solution, a non-root `boto` user and `bin/setup` on create; with `--database postgres` or `mysql`, a `compose.yaml` runs the database next to it (development only: no password, no published port).
+- `config/plugins.rb` declares the plugins with `Boto::Plugin.configure do |plugin|`: `plugin.use` (options are merged when a plugin is redeclared in an environment), `plugin.remove`, `plugin.env` and `plugin.env_name`. The order of the lines is the order of execution.
+- `config/environments/<env>/app.rb` and `config/environments/<env>/plugins.rb`, optional, loaded after the global files, for the settings and plugins of one environment.
+- `boto check` warns (without failing) about `app.use`, about `config/environments/<env>.rb`, and about a plugin order that differs from the one before this change.
+
+### Changed
+
+- Plugins run in declaration order within the global group and within the endpoint group. The global plugins still run before routing and the endpoint plugins (`:auth`, `:rate_limit`) still run after it and accept `skip`. The fixed order (`health → hosts → cors → ...`) is gone.
+- The `webapi`, `gateway` and `boto plugin new` templates generate `config/plugins.rb` and `config/environments/<env>/plugins.rb`; `config/app.rb` keeps the project settings (`api_version`, `middleware`, `uploads`).
+- Migration: move each `app.use` from `config/app.rb` to `config/plugins.rb` as `plugin.use`; move `config/environments/<env>.rb` to the folder `config/environments/<env>/`; then run `boto check` and review the plugin order it reports, since plugins now run in the order of the lines.
+
+### Deprecated
+
+- `app.use` in `Boto.configure` (in `config/app.rb` or in an environment file) and the `config/environments/<env>.rb` file still work and warn at boot. Both are removed in 1.0.
+
+### Removed
+
+- `Boto::Plugin::ORDER` and `Boto::Plugin.order_index`: a plugin from another gem that read them must stop reading them.
 
 ### Fixed
 

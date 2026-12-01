@@ -17,12 +17,13 @@ Then run `bundle install`.
 
 ## Plugin
 
-Enable it in the project's `config/app.rb`, after `:openapi`:
+Enable it in the project's `config/plugins.rb`, declared after `:openapi`
+(the plugins of a group run in the order of their lines):
 
 ```ruby
-Boto.configure do |app|
-  app.use :openapi, auth: false
-  app.use :scalar                      # GET /scalar
+Boto::Plugin.configure do |plugin|
+  plugin.use :openapi, auth: false
+  plugin.use :scalar                   # GET /scalar
 end
 ```
 
@@ -32,7 +33,7 @@ Options:
   with `/` and not end with `/`.
 
 ```ruby
-app.use :scalar, path: "/reference"
+plugin.use :scalar, path: "/reference"
 ```
 
 ## Rules
@@ -41,7 +42,7 @@ Boot fails with a message when:
 
 - `:openapi` is not enabled (the page needs the document it names);
 - the document is protected by bearer or API key. A browser cannot send those
-  credentials, so use `app.use :openapi, auth: false` or `app.use :auth, strategy: :basic`;
+  credentials, so use `plugin.use :openapi, auth: false` or `plugin.use :auth, strategy: :basic`;
 - an endpoint uses `GET` on the same path.
 
 The UI respects `SCRIPT_NAME`, so links work behind the gateway

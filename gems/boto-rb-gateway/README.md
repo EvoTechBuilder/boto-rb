@@ -20,10 +20,10 @@ boto run
 ## Plugin
 
 ```ruby
-# apps/borda/config/app.rb
-Boto.configure do |app|
-  app.use :health
-  app.use :gateway, prefixes: { "users" => "/contas" }, panel: true
+# apps/borda/config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :health
+  plugin.use :gateway, prefixes: { "users" => "/contas" }, panel: true
 end
 ```
 

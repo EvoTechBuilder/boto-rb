@@ -202,7 +202,10 @@ loja/
 │   └── pedidos/
 │       ├── Gemfile           # gems deste projeto
 │       ├── Dockerfile        # imagem deste serviço (veja Deploy)
-│       ├── config/app.rb     # plugins do projeto
+│       ├── config/
+│       │   ├── app.rb           # ajustes do projeto (api_version, middleware, uploads...)
+│       │   ├── plugins.rb       # plugins do projeto, na ordem em que rodam
+│       │   └── environments/    # <env>/app.rb e <env>/plugins.rb, por ambiente
 │       ├── endpoints/        # um endpoint por classe
 │       ├── middlewares/      # middlewares próprios do projeto
 │       ├── schemas/          # contratos de entrada e saída
@@ -549,7 +552,7 @@ production:
 
 - **O plugin `:database` liga sozinho** quando o projeto tem
   `config/database.yml`: conecta no boot, confere as tabelas e entra no
-  `/health/ready`. Não há `app.use :database` no `config/app.rb`.
+  `/health/ready`. Não há `plugin.use :database` no `config/plugins.rb`.
 - **O ERB lê o `env` do projeto** (`.env` e processo). Senhas ficam fora do
   arquivo, e só o ambiente lido precisa das variáveis dele.
 - **SQLite relativo à pasta do projeto:** `sqlite://db/development.sqlite3` fica
@@ -719,21 +722,30 @@ As respostas de erro seguem o formato *Problem Details*
 
 ## Plugins
 
-Recursos transversais são plugins ligados no projeto, em `config/app.rb`, e
-nunca dentro dos endpoints. O núcleo é mínimo, e o `app.use :nome` acha o
+Recursos transversais são plugins ligados no projeto, em `config/plugins.rb`, e
+nunca dentro dos endpoints. O núcleo é mínimo, e o `plugin.use :nome` acha o
 plugin de qualquer gem do Gemfile, sem `require` manual.
 
 ```ruby
-# apps/pedidos/config/app.rb
-Boto.configure do |app|
-  app.use :health
-  app.use :hosts, allow: %w[api.loja.com]
-  app.use :cors, origins: %w[https://painel.loja.com]
-  app.use :auth, strategy: :bearer, tokens: -> { ENV.fetch("API_TOKENS").split(",") }
-  app.use :rate_limit, limit: 300, period: 60
-  app.use :openapi, title: "Pedidos API", description: "Pedidos e pagamentos da Loja.", version: "1.4.0"
+# apps/pedidos/config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :health
+  plugin.use :hosts, allow: %w[api.loja.com]
+  plugin.use :cors, origins: %w[https://painel.loja.com]
+  plugin.use :auth, strategy: :bearer, tokens: -> { plugin.env.fetch("API_TOKENS").split(",") }
+  plugin.use :rate_limit, limit: 300, period: 60
+  plugin.use :openapi, title: "Pedidos API", description: "Pedidos e pagamentos da Loja.", version: "1.4.0"
 end
 ```
+
+Dentro do bloco, `plugin.use` declara um plugin, `plugin.remove` tira um (só
+faz sentido nos ambientes), `plugin.env` é o `Boto::Env` do projeto e
+`plugin.env_name` diz o ambiente (`"development"`, `"production"`...).
+
+> [!NOTE]
+> O formato antigo, `app.use :nome` dentro de `Boto.configure`, ainda funciona
+> nesta versão e avisa no boot. Ele sai na 1.0: mova cada linha para
+> `config/plugins.rb` como `plugin.use`.
 
 Um endpoint pode abrir mão de um plugin de endpoint (`skip :auth`,
 `skip :rate_limit`) ou trocar a autenticação do projeto pela sua
@@ -749,38 +761,54 @@ end
 ```
 
 > [!NOTE]
-> Segredos entram como lambdas (`-> { app.env.fetch(...) }`), lidas uma vez no
+> Segredos entram como lambdas (`-> { plugin.env.fetch(...) }`), lidas uma vez no
 > boot. Opções inválidas e segredos ausentes fazem o boot falhar com uma
 > mensagem clara, não o primeiro request.
 
 ### Configuração por ambiente
 
-O `config/app.rb` vale para todos os ambientes, e o
-`config/environments/<BOTO_ENV>.rb` ajusta o que muda. Um `app.use` no arquivo
-do ambiente mescla as opções com o geral, e `app.remove` tira um plugin:
+Os plugins são declarados em `config/plugins.rb`, que vale para todos os
+ambientes. O que muda por ambiente fica na pasta `config/environments/<env>/`
+(`<env>` é o `BOTO_ENV`), com dois arquivos opcionais:
+
+- `app.rb`: os ajustes do `config/app.rb` (`api_version`, `middleware`,
+  `uploads`...), mesclados com os gerais;
+- `plugins.rb`: as mudanças nos plugins.
+
+A ordem de carga é: `config/app.rb`, `config/plugins.rb`,
+`config/environments/<env>/app.rb` e `config/environments/<env>/plugins.rb`.
 
 ```ruby
-# config/app.rb
-Boto.configure do |app|
-  app.use :auth, strategy: :bearer, tokens: -> { app.env.fetch("API_TOKENS").split(",") }
-  app.use :rate_limit, limit: 300, period: 60
+# config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :hosts, allow: %w[api.loja.com]
+  plugin.use :auth, strategy: :bearer, tokens: -> { plugin.env.fetch("API_TOKENS").split(",") }
+  plugin.use :rate_limit, limit: 300, period: 60
 end
 
-# config/environments/development.rb
-Boto.configure do |app|
-  app.use :auth, tokens: %w[dev-token]   # só troca os tokens; strategy continua :bearer
-  app.use :swagger_ui                    # plugin só do dev
+# config/environments/development/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.remove :hosts                         # em development, aceita qualquer host
+  plugin.use :auth, tokens: %w[dev-token]      # só troca os tokens; strategy continua :bearer
 end
 
-# config/environments/test.rb
-Boto.configure do |app|
-  app.use :auth, tokens: %w[test-token]
-  app.remove :rate_limit
+# config/environments/production/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :rate_limit, limit: 100, period: 60   # só muda a opção; a posição não muda
 end
 ```
 
-Os plugins são criados no fim, já com as opções finais. Por isso a lambda de
-produção do `app.rb` nem roda em development quando o ambiente a substitui.
+- **Posição:** redeclarar um plugin no `plugins.rb` do ambiente mescla as
+  opções e mantém a posição dele. Um plugin que só existe no ambiente entra
+  depois dos outros. `plugin.remove :nome` tira um plugin.
+- **Padrão recomendado:** declare todos os plugins em `config/plugins.rb` e,
+  nos ambientes, só mude opções ou remova. Assim a ordem fica em um lugar só.
+- **Lambdas:** os plugins são criados no fim do boot, já com as opções finais.
+  Quando o ambiente redeclara uma opção, a lambda geral dela não roda nesse
+  ambiente.
+
+O arquivo `config/environments/<env>.rb` (sem pasta) ainda carrega nesta
+versão, com aviso no boot. Ele sai na 1.0: mova para `config/environments/<env>/`.
 
 ### Variáveis e arquivos `.env`
 
@@ -797,9 +825,12 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 - **`.env` de cada projeto (`apps/<projeto>/`):** ficam só no `app.env`
   daquele projeto. Assim `catalogo` e `pedidos` podem ter cada um o seu
   `DATABASE_URL`, mesmo no mesmo `boto run`.
-- **`app.env` em qualquer lugar do projeto:**
+- **`app.env` em qualquer lugar do projeto** (nos blocos de `config/plugins.rb`,
+  o `plugin.env`, que é o mesmo `Boto::Env`):
   ```ruby
-  app.use :cors, origins: app.env.fetch("CORS_ORIGINS", "").split(",")      # config
+  Boto::Plugin.configure do |plugin|
+    plugin.use :cors, origins: plugin.env.fetch("CORS_ORIGINS", "").split(",")
+  end
   def call = { url: app.env.fetch("FRONTEND_URL") }              # endpoint ou operation
   Catalogo.app.env.fetch("FRONTEND_URL")                         # qualquer código do projeto
   ```
@@ -825,18 +856,25 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 
 ### Ordem de execução
 
-A ordem é fixa, não importa a ordem das linhas no `config/app.rb`:
+Os plugins rodam na ordem das linhas em `config/plugins.rb`. Num ambiente,
+redeclarar um plugin mantém a posição dele (veja a configuração por ambiente).
+A ordem vale dentro de cada grupo:
 
-```
-health → hosts → cors → secure_headers → sessions → csrf → openapi → swagger_ui → scalar → auth → rate_limit
-```
-
-- **Plugins globais** rodam antes do roteamento e valem também para `404`,
-  `405` e preflight.
+- **Plugins globais** (`:health`, `:hosts`, `:cors`, `:secure_headers`,
+  `:sessions`, `:csrf`, `:openapi`, `:swagger_ui`, `:scalar`, `:gateway`)
+  rodam antes do roteamento e valem também para `404`, `405` e preflight.
 - **Plugins de endpoint** (`:auth` e `:rate_limit`) rodam depois do roteamento
-  e aceitam `skip`.
-- Por isso o CORS responde o preflight antes do `:auth`, e os probes de health
-  não exigem credencial.
+  e aceitam `skip`. Ficam sempre depois dos globais, mesmo que a linha esteja
+  antes.
+- Por isso o CORS responde o preflight antes do `:auth`, em qualquer ordem de
+  linhas, e os probes de `:health` não exigem credencial.
+- O `authenticate` de um endpoint entra na posição do `:auth` do projeto. Se o
+  projeto não tem `:auth`, entra antes dos outros plugins de endpoint.
+- Recomendação: declare `:health` antes de `:hosts`. O probe do Kubernetes
+  chama pelo IP, e um `:hosts` antes dele poderia recusá-lo.
+
+No template `webapi`, a ordem resultante é `:health`, `:cors`, `:auth` e
+`:rate_limit`.
 
 ### Middlewares
 
@@ -872,7 +910,7 @@ end
 
 - `app.middleware` recebe um array e roda os middlewares na ordem dele: o
   primeiro vê o request primeiro e a resposta por último. Uma nova chamada em
-  `config/environments/<env>.rb` acrescenta no fim.
+  `config/environments/<env>/app.rb` acrescenta no fim.
 - Os do projeto rodam depois dos plugins globais e antes do roteamento, então
   valem também para `404` e `405`. Os do endpoint rodam depois do `:auth` e do
   `:rate_limit`, e enxergam `env["boto.path_params"]` e `env["boto.principal"]`.
@@ -894,13 +932,16 @@ end
 |---|---|
 | **Development** | O `boto run` serve o documento em `GET /openapi.json`, sem configuração. |
 | **Arquivo** | `boto openapi pedidos -o openapi.json --api-version 1.4.0` |
-| **Produção, pelo serviço** | `app.use :openapi` e, para a UI, `app.use :swagger_ui` |
+| **Produção, pelo serviço** | `plugin.use :openapi` e, para a UI, `plugin.use :swagger_ui` |
 
 ```ruby
 # Gemfile: gem "boto-rb-swaggerui"
-app.use :openapi, auth: false   # ou proteja com app.use :auth, strategy: :basic
-app.use :swagger_ui             # GET /docs
-app.use :scalar                 # GET /scalar (gem boto-rb-scalar); os dois podem conviver
+# config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :openapi, auth: false   # ou proteja com plugin.use :auth, strategy: :basic
+  plugin.use :swagger_ui             # GET /docs
+  plugin.use :scalar                 # GET /scalar (gem boto-rb-scalar); os dois podem conviver
+end
 ```
 
 > [!IMPORTANT]
@@ -972,10 +1013,10 @@ Gateway borda on http://localhost:3000
   serviço roda separado, atrás do ingress.
 
 ```ruby
-# apps/borda/config/app.rb
-Boto.configure do |app|
-  app.use :health
-  app.use :gateway, prefixes: { "users" => "/contas" }
+# apps/borda/config/plugins.rb
+Boto::Plugin.configure do |plugin|
+  plugin.use :health
+  plugin.use :gateway, prefixes: { "users" => "/contas" }
 end
 ```
 
@@ -1124,7 +1165,7 @@ cada projeto define.
 
 ## Estendendo o Boto
 
-Plugins (`app.use`) e templates de projeto (`boto add`) podem vir de gems. O
+Plugins (`plugin.use`) e templates de projeto (`boto add`) podem vir de gems. O
 `boto plugin new` gera o esqueleto:
 
 ```bash
@@ -1151,7 +1192,7 @@ end
 
 Com a gem no Gemfile da solution, nada mais precisa ser configurado:
 
-- **`app.use :auditoria`** encontra o plugin;
+- **`plugin.use :auditoria`** encontra o plugin;
 - **`boto templates list`** mostra o template `painel`;
 - **`boto add painel admin --refs catalogo`** gera o projeto.
 
