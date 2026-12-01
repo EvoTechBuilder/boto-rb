@@ -68,6 +68,7 @@ module Boto
       @title = namespace.name.freeze
       @on_error = method(:error_response)
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
+      @plugin_wrapper = plugins.find { |plugin| plugin.respond_to?(:wrap_plugin) }
       @auth_by_endpoint = {}
       @plugins_by_endpoint = {}
       @versions_by_endpoint = {}
@@ -321,13 +322,13 @@ module Boto
     # Every layer answers the errors raised inside it, so the one outside always gets a Rack triple back.
     def build_handler(middlewares)
       inner = Boto::Middleware.chain(middlewares, method(:dispatch), on_error: @on_error)
-      Boto::Plugin::Stack.build(@global_plugins, inner, on_error: @on_error)
+      Boto::Plugin::Stack.build(@global_plugins, inner, on_error: @on_error, wrapper: @plugin_wrapper)
     end
 
     # The endpoint plugins wrap its middlewares, which wrap the endpoint run.
     def endpoint_stack(endpoint, plugins, entry)
       inner = Boto::Middleware.chain(endpoint.middlewares, endpoint_handler(entry), on_error: @on_error)
-      Boto::Plugin::Stack.build(plugins, inner, on_error: @on_error)
+      Boto::Plugin::Stack.build(plugins, inner, on_error: @on_error, wrapper: @plugin_wrapper)
     end
 
     def endpoint_handler(entry)

@@ -100,6 +100,65 @@ module Boto
         assert_raises(Boto::Error::Forbidden) { app.call({}) }
       end
 
+      # Wraps every other plugin of the stack, and records the plugins it saw at boot.
+      class Watcher < Boto::Plugin
+        def call(env, app) = app.call(env)
+
+        def wrap_plugin(plugin, app)
+          watched << plugin
+          lambda do |env|
+            env[:trail] << :watched
+            plugin.call(env, app)
+          end
+        end
+
+        def watched = @watched ||= []
+      end
+
+      def test_wrapper_builds_each_plugin_in_order
+        watcher = Watcher.new(env_name: "test")
+        env = { trail: [] }
+        inner = lambda do |inner_env|
+          inner_env[:trail] << :inner
+          [200, {}, ["ok"]]
+        end
+        app = Boto::Plugin::Stack.build([recorder(:first), recorder(:second)], inner, wrapper: watcher)
+
+        assert_equal 200, app.call(env).first
+        assert_equal %i[watched first watched second inner], env[:trail]
+        assert_equal 2, watcher.watched.size
+      end
+
+      def test_wrapper_does_not_wrap_itself
+        watcher = Watcher.new(env_name: "test")
+        env = { trail: [] }
+        inner = ->(inner_env) { inner_env[:trail] << :inner }
+        app = Boto::Plugin::Stack.build([watcher, recorder(:only)], inner, wrapper: watcher)
+
+        app.call(env)
+
+        assert_equal 1, watcher.watched.size
+        assert_equal %i[watched only inner], env[:trail]
+      end
+
+      def test_without_wrapper_the_stack_is_the_same_as_before
+        env = { trail: [] }
+        inner = ->(inner_env) { inner_env[:trail] << :inner }
+        app = Boto::Plugin::Stack.build([recorder(:first)], inner, wrapper: nil)
+
+        app.call(env)
+
+        assert_equal %i[first inner], env[:trail]
+      end
+
+      def test_error_of_a_wrapped_plugin_is_answered_by_the_error_boundary
+        watcher = Watcher.new(env_name: "test")
+        app = Boto::Plugin::Stack.build([Raiser.new(env_name: "test")], ->(_env) { flunk },
+                                        on_error: ON_ERROR, wrapper: watcher)
+
+        assert_equal [403, {}, ["no"]], app.call({ trail: [] })
+      end
+
       private
 
       def recorder(label)

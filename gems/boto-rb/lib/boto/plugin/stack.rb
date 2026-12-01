@@ -6,15 +6,21 @@ module Boto
     # Lifecycle-only plugins (no #call of their own, e.g. :database) are left out, so they cost nothing per request.
     module Stack
       # With on_error, the app each plugin calls answers its errors (see Boto::ErrorBoundary); without it, they go up.
-      def self.build(plugins, inner, on_error: nil)
+      # With wrapper, each plugin runs through wrapper.wrap_plugin(plugin, app): an observer without global state.
+      def self.build(plugins, inner, on_error: nil, wrapper: nil)
         active = plugins.select(&:handles_requests?)
         return inner if active.empty?
 
         bounded = ErrorBoundary.wrap(inner, on_error)
-        active.reverse.reduce(bounded) { |app, plugin| ErrorBoundary.wrap(wrap(plugin, app), on_error) }
+        active.reverse.reduce(bounded) do |app, plugin|
+          ErrorBoundary.wrap(wrap(plugin, app, wrapper), on_error)
+        end
       end
 
-      def self.wrap(plugin, app)
+      # The wrapper itself runs plain: wrapping it would make it observe its own call.
+      def self.wrap(plugin, app, wrapper)
+        return wrapper.wrap_plugin(plugin, app) if wrapper && !plugin.equal?(wrapper)
+
         ->(env) { plugin.call(env, app) }
       end
       private_class_method :wrap

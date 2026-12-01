@@ -77,6 +77,23 @@ module AppPluginsFakes
     end
   end
 
+  # Observes the plugins it wraps: records each one at boot, and each call in the trail.
+  class Watcher < Boto::Plugin
+    scope :global
+
+    def call(env, app) = app.call(env)
+
+    def wrap_plugin(plugin, app)
+      watched << plugin
+      lambda do |env|
+        Trail.record(env, "watch:#{plugin.class.name.split("::").last}")
+        plugin.call(env, app)
+      end
+    end
+
+    def watched = @watched ||= []
+  end
+
   module Shop
     class Show < Boto::Endpoint
       get "/users/:id"
@@ -149,6 +166,27 @@ module Boto
 
     def json(body)
       JSON.parse(body)
+    end
+
+    def test_wrapper_plugin_wraps_global_plugins_but_not_itself
+      res = get(app(plugins: [AppPluginsFakes::Watcher, AppPluginsFakes::GlobalTag]), "/users/7")
+      assert_equal ["watch:GlobalTag", "global_tag"], json(res.body)["trail"]
+    end
+
+    def test_wrapper_plugin_wraps_endpoint_plugins
+      res = get(app(plugins: [AppPluginsFakes::Watcher, AppPluginsFakes::Tag]), "/users/7")
+      assert_equal ["watch:Tag", "tag"], json(res.body)["trail"]
+    end
+
+    def test_wrapper_plugin_skip_still_applies_to_the_skipped_endpoint
+      watcher = AppPluginsFakes::Watcher.new(env_name: "production")
+      tag = AppPluginsFakes::Tag.new(env_name: "production")
+      application = Boto::App.new(namespace: AppPluginsFakes::Skips, plugins: [watcher, tag],
+                                  env_name: "production", error_output: @error_output)
+
+      assert_equal "1", get(application, "/plain").headers["x-tag"]
+      assert_nil get(application, "/skipping").headers["x-tag"]
+      assert_equal [tag], watcher.watched
     end
 
     def test_global_plugin_wraps_matched_routes
