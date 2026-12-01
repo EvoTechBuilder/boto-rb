@@ -12,7 +12,11 @@ paths:
 # Plugins de segurança
 
 - Toda proteção é um middleware Rack ligado no projeto (`config/plugins.rb`).
-  O endpoint só declara exceções (`skip`) ou exigências (`authenticate`).
+  O endpoint só declara exceções (`skip`) ou exigências (`authenticate`,
+  `authorize`, `rate_limit`).
+- Esquema de autenticação novo é uma classe em `Boto::Authentication`:
+  `call(env)` lê e valida o protocolo; `authenticate(dado)` é a regra que o
+  projeto sobrescreve. Nada de credencial crua fora do esquema.
 - Não há ordem fixa no core: os plugins rodam na ordem das linhas, dentro de
   cada grupo. Os globais (`scope :global`: health, hosts, cors, os de
   sessão/CSRF e os de documentação) rodam antes do roteamento; os de endpoint

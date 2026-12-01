@@ -100,7 +100,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
   `app.use`, `config/environments/<env>.rb`, ordem de plugins diferente da
   anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` em produção e pastas
-  extras que passam a ser carregadas, proposta 0038)
+  extras que passam a ser carregadas, proposta 0038, e middlewares ainda com o
+  nome sem `Middlewares`, proposta 0039)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway vai sozinho,
@@ -180,7 +181,9 @@ isolamento: um projeto só enxerga o namespace dos projetos que referencia
 A estrutura acima é a padrão (o `boto add` a cria), não a única:
 
 - **Pastas padrão e as de `paths:`** são raiz do namespace (`models/order.rb`
-  -> `Pedidos::Order`). O Botofile declara o `paths:`, por exemplo
+  -> `Pedidos::Order`), exceto a de middlewares, que carrega sob
+  `Pedidos::Middlewares` (proposta 0039; o nome antigo resolve com aviso até
+  a 1.0, mas o arquivo precisa definir o nome novo). O Botofile declara o `paths:`, por exemplo
   `project "pedidos", template: :webapi, paths: { models: "domain/models" }`,
   com as chaves `endpoints`, `middlewares`, `operations`, `models`,
   `repositories`, `schemas`, `migrations` e `ignore`.
@@ -288,7 +291,8 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
 - Um endpoint pode abrir mão de um plugin do projeto quando necessário
   (ex.: `skip :auth` em health check ou login).
 - **Middlewares do projeto**: código próprio em volta do request, fora do
-  formato de plugin. Subclasse de `Boto::Middleware` em `middlewares/`, com
+  formato de plugin. Subclasse de `Boto::Middleware` em `middlewares/`
+  (`Pedidos::Middlewares::RequestId`), com
   `call(env)` que segue com `call_next(env)` (`next` é palavra reservada) e
   devolve a tripla Rack; `request(env)` dá um `Rack::Request`; opções no
   `configure` privado, validadas no boot. `app.middleware [A, B]` (só Array,
@@ -399,13 +403,30 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     global e o `auth` é de endpoint, isso vale em qualquer ordem de linhas.
   - **Onde ficam:** o core guarda só a base (`Boto::Plugin`,
     `Boto.configure`, `Boto::Plugin.configure`). Os plugins de segurança vivem na gem `boto-rb-security`.
+- **Peças de autenticação (proposta 0039):** o plugin não faz o login, dá
+  as peças.
+  - **Esquemas em `Boto::Authentication`** (`Bearer`, `Basic`, `ApiKey`,
+    `Jwt`, `Signature`): `call(env)` lê e valida o protocolo e chama
+    `authenticate(dado)`, que o projeto sobrescreve numa subclasse (pasta
+    recomendada `middlewares/auth/`); o retorno é o `principal`, `nil` é 401.
+    `strategy:`/`authenticate` aceitam o símbolo (atalho do nome da classe) ou
+    a subclasse; uma estratégia por endpoint. `Boto::Plugins::Auth::*` são
+    aliases depreciados até a 1.0.
+  - **No endpoint:** `authorize { |principal, id:| }` (403, montado no boot
+    num `Guard` do `Entry`), `rate_limit limit:, period:, key:` (store do
+    `:rate_limit` do projeto, chave em digest, conta antes do `authorize`,
+    429) e `unauthorized`.
+  - **Login:** `Boto::Security::Password` (scrypt do OpenSSL, custos no
+    hash), `app.plugin(:auth).issue_token(claims, expires_in:)` (assina com o
+    `:jwt` do projeto), `Boto::Security::Token.issue`/`.random`.
+    `app.plugin(name)` vem do `ProjectContext`.
 - **Nunca escrever primitivas de criptografia próprias:** usar OpenSSL,
   `Rack::Utils.secure_compare` e, onde fizer sentido, reaproveitar código
   auditado como o `rack-protection`.
 
 ## Roadmap
 
-Versão atual: 0.28.0. As propostas aprovadas ficam em `docs/proposals/` e os
+Versão atual: 0.28.0 (0.29.0 em preparo, com a proposta 0039 no Unreleased). As propostas aprovadas ficam em `docs/proposals/` e os
 planos em `docs/plans/`.
 
 - **Fase 0 (concluída)**: monorepo com as gems `boto-rb` (core) e
@@ -428,7 +449,8 @@ planos em `docs/plans/`.
   workers por fork, `:health` em fibers), `config/plugins.rb` com a ordem
   de declaração (proposta 0034) e monitoramento próprio (agente no
   `:telemetry` e monitor no gateway, propostas 0036 e 0037) e pastas livres
-  no projeto (`paths:`, proposta 0038).
+  no projeto (`paths:`, proposta 0038) e peças de autenticação (esquemas para
+  herdar, `authorize`, `rate_limit` no endpoint, senha e token, proposta 0039).
 - **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
   do cliente TypeScript; depois template `web` (Hotwire), com os plugins
   `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão

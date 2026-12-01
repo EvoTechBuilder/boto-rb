@@ -1,6 +1,6 @@
 # Plano: peças para montar a autenticação da API
 
-Status: **aprovado**
+Status: **concluído**
 
 Proposta aprovada: [0039](../proposals/0039-auth-building-blocks.md). Versão
 alvo: 0.29.0.
