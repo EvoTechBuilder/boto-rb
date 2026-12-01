@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+module Boto
+  module Gateway
+    module Monitor
+      # Interface of the monitor stores. MemoryStore follows it, and the SQL store will too.
+      # #ingest only receives batches already checked by BatchSchema.
+      module Store
+        # Stores a validated batch. received_at is the Time the gateway got it.
+        def ingest(batch, received_at:)
+          raise NotImplementedError
+        end
+
+        # Names of the services with an instance in the window.
+        def services
+          raise NotImplementedError
+        end
+
+        # Hashes with "instance", "last_seen", "process", "in_flight" and "runtime" for each instance of the service.
+        def instances(service)
+          raise NotImplementedError
+        end
+
+        # Per-minute rows in [from, to): "minute", "kind" ("routes" or "operations"), the labels of the kind,
+        # and "count", "sum" and "buckets" summed across the instances.
+        def series(service:, from:, to:)
+          raise NotImplementedError
+        end
+
+        # Errors of the service, one per fingerprint, with "count", "first_at" and "last_at".
+        def errors(service)
+          raise NotImplementedError
+        end
+
+        # The last `limit` traces of the service, newest first.
+        def traces(service, limit:)
+          raise NotImplementedError
+        end
+
+        # Last runtime of each instance of the service, as { instance => runtime }.
+        def runtime(service)
+          raise NotImplementedError
+        end
+      end
+    end
+  end
+end

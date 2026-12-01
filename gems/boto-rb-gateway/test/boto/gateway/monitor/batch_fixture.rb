@@ -1,0 +1,67 @@
+# frozen_string_literal: true
+
+module Boto
+  module Gateway
+    module Monitor
+      # A batch in the format of the plan. Every call builds new objects, so a test can change its copy freely.
+      module BatchFixture
+        def self.batch(overrides = {})
+          {
+            "version" => 1,
+            "service" => "pedidos",
+            "instance" => "pedidos-7c9f-1",
+            "process" => 4211,
+            "boto" => "0.27.0",
+            "started_at" => "2026-12-01T12:00:00Z",
+            "from" => "2026-12-01T14:00:00Z",
+            "to" => "2026-12-01T14:00:10Z",
+            "routes" => [route],
+            "operations" => [operation],
+            "in_flight" => 3,
+            "errors" => [error],
+            "traces" => [trace],
+            "runtime" => runtime
+          }.merge(overrides)
+        end
+
+        def self.route(changes = {})
+          { "verb" => "GET", "route" => "/orders/:id", "status" => 200, "count" => 120, "sum" => 1.82,
+            "buckets" => buckets }.merge(changes)
+        end
+
+        def self.operation(changes = {})
+          { "name" => "Pedidos::Orders::Create", "result" => "success", "count" => 30, "sum" => 2.1,
+            "buckets" => buckets }.merge(changes)
+        end
+
+        def self.error(changes = {})
+          { "fingerprint" => "Sequel::DatabaseConnectionError@operations/orders/create.rb:18",
+            "class" => "Sequel::DatabaseConnectionError", "message" => "connection refused",
+            "location" => "operations/orders/create.rb:18", "verb" => "POST", "route" => "/orders", "count" => 4,
+            "first_at" => "2026-12-01T13:50:00Z", "last_at" => "2026-12-01T14:00:05Z",
+            "backtrace" => ["operations/orders/create.rb:18"],
+            "trace_id" => "4bf92f3577b34da6a3ce929d0e0e4736" }.merge(changes)
+        end
+
+        def self.trace(changes = {})
+          { "trace_id" => "4bf92f3577b34da6a3ce929d0e0e4736", "parent_id" => "00f067aa0ba902b7", "verb" => "POST",
+            "route" => "/orders", "path" => "/orders", "status" => 201, "started_at" => "2026-12-01T14:00:03Z",
+            "duration" => 0.612, "reason" => "slow",
+            "spans" => [{ "kind" => "plugin", "name" => ":auth", "start" => 0.001, "duration" => 0.004 },
+                        { "kind" => "sql", "name" => "SELECT * FROM products WHERE id = ?", "start" => 0.03,
+                          "duration" => 0.014 }] }.merge(changes)
+        end
+
+        def self.runtime(changes = {})
+          { "cpu" => 6.8, "memory" => 431_000_000, "memory_limit" => 1_073_741_824, "cpu_limit" => 1.0,
+            "memory_source" => "cgroup", "gc_count" => 41, "pool" => { "size" => 20, "in_use" => 8 },
+            "dropped" => 0 }.merge(changes)
+        end
+
+        def self.buckets
+          [10, 40, 50, 15, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+        end
+      end
+    end
+  end
+end
