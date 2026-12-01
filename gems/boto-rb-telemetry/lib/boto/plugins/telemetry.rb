@@ -74,6 +74,8 @@ module Boto
                        route: env[ROUTE_KEY], status: status, duration: monotonic_now - started,
                        time: Time.now.utc, **@spans.ids(span)
                      ))
+        # A piped stdout (a container's) is buffered: without the flush the lines only show up at exit.
+        @output.flush
       end
 
       def tracer = OpenTelemetry.tracer_provider.tracer(TRACER_NAME)

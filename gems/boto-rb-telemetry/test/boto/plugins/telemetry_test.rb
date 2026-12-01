@@ -134,6 +134,23 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal "pedidos", entry["project"]
   end
 
+  def test_log_line_is_flushed_right_away
+    output = FlushCounter.new
+    request(started(output: output))
+
+    assert_equal 1, output.flushes
+  end
+
+  # Records flushes, so the test proves each line leaves the buffer before the next request.
+  class FlushCounter < StringIO
+    attr_reader :flushes
+
+    def flush
+      @flushes = (@flushes || 0) + 1
+      super
+    end
+  end
+
   def test_log_false_writes_nothing
     request(started(log: false))
 
