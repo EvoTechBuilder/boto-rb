@@ -1,17 +1,24 @@
 # frozen_string_literal: true
 
 module Boto
-  class Project < Data.define(:name, :template, :refs, :line, :generators, :ids, :database)
+  class Project < Data.define(:name, :template, :refs, :line, :generators, :ids, :database, :paths)
     BUNDLE_GROUP_PREFIX = "boto_project_"
-    # Code folders loaded under the project namespace; every tool reads this list.
-    CODE_DIRS = %w[endpoints middlewares operations models repositories schemas].freeze
+    # Folder of each kind, relative to the project; `paths:` in the Botofile replaces them.
+    DEFAULT_PATHS = {
+      endpoints: "endpoints", middlewares: "middlewares", operations: "operations", models: "models",
+      repositories: "repositories", schemas: "schemas", migrations: "db/migrations"
+    }.freeze
+    # Never loaded as code.
+    RESERVED_DIRS = %w[config db test bin tmp log vendor public node_modules script scripts].freeze
+    # shortcut: alias of the default code folders for the tools not on ProjectLayout yet, remove once none read it.
+    CODE_DIRS = DEFAULT_PATHS.except(:migrations).values.freeze
     LEGACY_HTTP_DIR = "services"
     PATH_SEPARATOR = "/"
     WORD_SEPARATOR = "_"
 
-    def initialize(name:, template:, refs:, line:, generators: {}, ids: nil, database: nil)
+    def initialize(name:, template:, refs:, line:, generators: {}, ids: nil, database: nil, paths: {})
       super(name: name, template: template, refs: refs, line: line, generators: generators.dup.freeze,
-            ids: ids, database: database)
+            ids: ids, database: database, paths: paths.dup.freeze)
     end
 
     def self.namespace_for(name)

@@ -97,4 +97,34 @@ class Boto::ProjectTest < Minitest::Test
     assert_equal [:uuid_v4, :sqlite], [inherited.ids, inherited.database]
     assert_equal :sqlite, project.database
   end
+
+  def test_paths_default_to_empty_frozen_hash
+    assert_equal({}, build("domain").paths)
+    assert_predicate build("domain").paths, :frozen?
+  end
+
+  def test_paths_are_kept_frozen_copy
+    options = { models: "domain/models" }
+    project = Boto::Project.new(name: "domain", template: :library, refs: [], line: 1, paths: options)
+
+    assert_equal({ models: "domain/models" }, project.paths)
+    assert_predicate project.paths, :frozen?
+    refute_predicate options, :frozen?
+  end
+
+  def test_inherit_keeps_declared_paths
+    project = Boto::Project.new(name: "domain", template: :library, refs: [], line: 1, paths: { models: "domain/models" })
+
+    assert_equal({ models: "domain/models" }, project.inherit(ids: :uuid_v7).paths)
+  end
+
+  def test_default_paths_map_each_kind_to_its_folder
+    assert_equal "db/migrations", Boto::Project::DEFAULT_PATHS[:migrations]
+    assert_equal "models", Boto::Project::DEFAULT_PATHS[:models]
+  end
+
+  def test_code_dirs_alias_keeps_default_code_folders_without_migrations
+    assert_equal %w[endpoints middlewares operations models repositories schemas], Boto::Project::CODE_DIRS
+    assert_predicate Boto::Project::CODE_DIRS, :frozen?
+  end
 end

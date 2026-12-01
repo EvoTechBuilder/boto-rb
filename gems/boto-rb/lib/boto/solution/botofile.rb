@@ -63,12 +63,12 @@ module Boto
         nil
       end
 
-      def project(name, template:, refs: [], generators: nil, &block)
+      def project(name, template:, refs: [], generators: nil, paths: nil, &block)
         line = ::Kernel.caller_locations(1, 1).first.lineno
         name = frozen_string(name)
         refs = normalize_refs(refs)
         check_project(name, template, refs, line)
-        settings = project_settings(generators, block, line)
+        settings = project_settings(generators: generators, paths: paths, block: block, line: line)
         @projects << ::Boto::Project.new(name: name, template: template, refs: refs, line: line, **settings)
         nil
       end
@@ -99,10 +99,11 @@ module Boto
         ::Kernel.Array(refs).map { |ref| frozen_string(ref) }.freeze
       end
 
-      # The `generators:` keyword and a `do ... end` block both feed the same settings, so declaring both is a duplicate.
-      def project_settings(generators, block, line)
+      # The keywords and a `do ... end` block both feed the same settings, so declaring both is a duplicate.
+      def project_settings(generators:, paths:, block:, line:)
         settings = ::Boto::Botofile::Settings.new(@path)
         settings.declare_generators(generators, line) unless generators.nil?
+        settings.declare_paths(paths, line) unless paths.nil?
         ::Boto::Botofile::ProjectOptions.new(settings).instance_eval(&block) if block
         settings.to_h
       end

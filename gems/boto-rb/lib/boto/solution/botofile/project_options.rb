@@ -20,6 +20,10 @@ module Boto
         @settings.declare_generators({ tests: tests }, current_line)
       end
 
+      def paths(**options)
+        @settings.declare_paths(options, current_line)
+      end
+
       def method_missing(name, *)
         @settings.invalid!(%(unknown project option "#{name}"), current_line)
       end

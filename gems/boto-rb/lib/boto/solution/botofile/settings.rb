@@ -5,6 +5,13 @@ module Boto
     # Options declared in one scope (the solution or a project block), each at most once.
     class Settings
       VALUE_OPTIONS = { ids: IDS, database: DATABASES }.freeze
+      IGNORE_OPTION = :ignore
+      PATH_OPTIONS = (::Boto::Project::DEFAULT_PATHS.keys + [IGNORE_OPTION]).freeze
+      MIGRATIONS_OPTION = :migrations
+      # Migrations are the one code-free kind allowed under a reserved folder (db/).
+      MIGRATIONS_ROOT = "db"
+      # "." would make the project folder itself a root; ".." and "" (a//b) point elsewhere.
+      INVALID_SEGMENTS = ["..", ".", ""].freeze
 
       def initialize(path)
         @path = path
@@ -25,6 +32,13 @@ module Boto
         nil
       end
 
+      def declare_paths(options, line)
+        invalid!("paths declared twice", line) if @values.key?(:paths)
+        invalid!("paths must be a Hash", line) unless ::Hash === options
+        @values[:paths] = normalize_paths(options, line)
+        nil
+      end
+
       def to_h
         @values.dup.freeze
       end
@@ -34,6 +48,61 @@ module Boto
       end
 
       private
+
+      def normalize_paths(options, line)
+        options.each { |option, value| check_path(option, value, line) }
+        check_distinct_folders(options, line)
+        options.to_h { |option, value| [option, frozen_path(value)] }.freeze
+      end
+
+      def check_path(option, value, line)
+        invalid!(%(unknown paths option "#{option}"), line) unless PATH_OPTIONS.include?(option)
+        return check_ignore(value, line) if option == IGNORE_OPTION
+
+        invalid!("paths #{option}: must be a String", line) unless ::String === value
+        check_folder(option, value, line)
+      end
+
+      def check_ignore(value, line)
+        invalid!("paths ignore: must be a list of folders", line) unless ::Array === value && value.all?(::String)
+        value.each { |folder| check_relative(IGNORE_OPTION, folder, line) }
+      end
+
+      def check_folder(option, folder, line)
+        check_relative(option, folder, line)
+        invalid!(%(paths #{option}: "#{folder}" is a reserved folder), line) if reserved?(option, folder)
+      end
+
+      def check_relative(option, folder, line)
+        segments = folder.split(::Boto::Project::PATH_SEPARATOR)
+        absolute = folder.start_with?(::Boto::Project::PATH_SEPARATOR)
+        return if !segments.empty? && !absolute && (segments & INVALID_SEGMENTS).empty?
+
+        invalid!(%(paths #{option}: "#{folder}" must be a relative folder inside the project), line)
+      end
+
+      def reserved?(option, folder)
+        first = folder.split(::Boto::Project::PATH_SEPARATOR).first
+        return false if option == MIGRATIONS_OPTION && first == MIGRATIONS_ROOT
+
+        ::Boto::Project::RESERVED_DIRS.include?(first)
+      end
+
+      # Two kinds on one folder would load the same namespace twice; defaults count, so models: "schemas" clashes.
+      def check_distinct_folders(options, line)
+        roots = ::Boto::Project::DEFAULT_PATHS.merge(options.except(IGNORE_OPTION))
+        clash = roots.group_by { |_option, folder| folder }.values.find { |pairs| pairs.size > 1 }
+        return unless clash
+
+        names = clash.map(&:first).join(" and ")
+        invalid!(%(paths #{names} use the same folder "#{clash.first.last}"), line)
+      end
+
+      def frozen_path(value)
+        return value.map { |folder| folder.dup.freeze }.freeze if ::Array === value
+
+        value.dup.freeze
+      end
 
       def normalize_generators(options, line)
         invalid!("generators must be a Hash", line) unless ::Hash === options
