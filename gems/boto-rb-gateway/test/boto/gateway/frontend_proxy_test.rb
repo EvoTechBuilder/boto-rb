@@ -1,0 +1,164 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "json"
+require "socket"
+require "rack/mock_request"
+
+module Boto
+  module Gateway
+    class FrontendProxyTest < Minitest::Test
+      # Answers every request with the method, target, headers and body it received, as JSON.
+      class EchoServer
+        RESPONSE_HEADERS = "Connection: close\r\nKeep-Alive: timeout=5\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n"
+
+        def initialize
+          @server = TCPServer.new("127.0.0.1", 0)
+          @thread = Thread.new { serve }
+        end
+
+        def url = "http://127.0.0.1:#{@server.addr[1]}"
+
+        def close
+          @server.close
+          @thread.join
+        end
+
+        private
+
+        def serve
+          loop { handle(@server.accept) }
+        rescue IOError
+          nil
+        end
+
+        def handle(client)
+          payload = JSON.generate(read_request(client))
+          client.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" \
+                       "Content-Length: #{payload.bytesize}\r\n#{RESPONSE_HEADERS}\r\n#{payload}")
+        ensure
+          client.close
+        end
+
+        def read_request(client)
+          method, target, = client.gets.split(" ")
+          headers = read_headers(client)
+          { "method" => method, "target" => target, "headers" => headers,
+            "body" => client.read(headers["content-length"].to_i) }
+        end
+
+        def read_headers(client)
+          headers = {}
+          while (line = client.gets) && line != "\r\n"
+            name, value = line.chomp.split(": ", 2)
+            headers[name.downcase] = value
+          end
+          headers
+        end
+      end
+
+      def test_forwards_the_whole_path_and_query
+        with_echo_server do |url|
+          env = Rack::MockRequest.env_for("/painel/src/App.tsx?v=2")
+          env["SCRIPT_NAME"] = "/painel"
+          env["PATH_INFO"] = "/src/App.tsx"
+
+          echoed = echo_from(url, env)
+
+          assert_equal "/painel/src/App.tsx?v=2", echoed["target"]
+        end
+      end
+
+      def test_forwards_the_method_and_the_body
+        with_echo_server do |url|
+          env = Rack::MockRequest.env_for("/painel/api", method: "POST", input: '{"a":1}',
+                                                         "CONTENT_TYPE" => "application/json")
+
+          echoed = echo_from(url, env)
+
+          assert_equal "POST", echoed["method"]
+          assert_equal '{"a":1}', echoed["body"]
+          assert_equal "application/json", echoed["headers"]["content-type"]
+        end
+      end
+
+      def test_forwards_request_headers_but_not_hop_by_hop_or_host
+        with_echo_server do |url|
+          env = Rack::MockRequest.env_for("/painel/x", "HTTP_X_TRACE" => "abc", "HTTP_HOST" => "ignored.example",
+                                                       "HTTP_CONNECTION" => "keep-alive",
+                                                       "HTTP_KEEP_ALIVE" => "timeout=9",
+                                                       "HTTP_PROXY_AUTHORIZATION" => "secret",
+                                                       "HTTP_TE" => "trailers", "HTTP_UPGRADE" => "h2c")
+
+          headers = echo_from(url, env)["headers"]
+
+          assert_equal "abc", headers["x-trace"]
+          refute_equal "ignored.example", headers["host"]
+          refute_equal "keep-alive", headers["connection"]
+          %w[keep-alive proxy-authorization te upgrade].each { |name| refute headers.key?(name), name }
+        end
+      end
+
+      def test_response_drops_hop_by_hop_headers_and_keeps_repeated_ones
+        with_echo_server do |url|
+          response = call_proxy(url, Rack::MockRequest.env_for("/painel/x"))
+
+          refute response[1].key?("connection")
+          refute response[1].key?("keep-alive")
+          assert_equal "a=1\nb=2", response[1]["set-cookie"]
+        end
+      end
+
+      def test_responds_with_the_upstream_status_and_body
+        with_echo_server do |url|
+          status, headers, body = call_proxy(url, Rack::MockRequest.env_for("/painel/x"))
+
+          assert_equal 200, status
+          assert_equal "application/json", headers["content-type"]
+          assert_equal "GET", JSON.parse(read_body(body))["method"]
+          assert_equal read_body(body).bytesize.to_s, headers["content-length"]
+        end
+      end
+
+      def test_unavailable_frontend_gives_502_json
+        url = closed_url
+        status, headers, body = FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/x"))
+
+        assert_equal 502, status
+        assert_equal "application/json", headers["content-type"]
+        assert_equal({ "error" => "frontend unavailable", "url" => url }, JSON.parse(read_body(body)))
+      end
+
+      private
+
+      def with_echo_server
+        server = EchoServer.new
+        yield server.url
+      ensure
+        server&.close
+      end
+
+      def echo_from(url, env)
+        JSON.parse(read_body(call_proxy(url, env)[2]))
+      end
+
+      def call_proxy(url, env)
+        FrontendProxy.new(url).call(env)
+      end
+
+      def read_body(body)
+        text = +""
+        body.each { |chunk| text << chunk }
+        text
+      end
+
+      # A port that was just free: nothing listens there, so the connection is refused.
+      def closed_url
+        server = TCPServer.new("127.0.0.1", 0)
+        port = server.addr[1]
+        server.close
+        "http://127.0.0.1:#{port}"
+      end
+    end
+  end
+end

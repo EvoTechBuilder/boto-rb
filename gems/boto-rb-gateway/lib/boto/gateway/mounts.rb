@@ -8,13 +8,14 @@ module Boto
       RESERVED_PREFIX = "/_boto"
       ERROR_PREFIX = "gateway: "
 
-      # [service name, prefix, app] for every service, in the order the app received them.
+      # [name, prefix, app] for every service, then every frontend (mounted at /<name> by FrontendProxy).
       attr_reader :entries
 
-      def initialize(services:, prefixes: {})
+      def initialize(services:, prefixes: {}, frontends: {})
         prefixes = prefixes.transform_keys(&:to_s) # plugin.use :gateway, prefixes: { users: "/contas" } works too
-        check_names!(services, prefixes)
-        @entries = services.map { |name, app| [name, prefix_for(name, prefixes), app] }.freeze
+        frontends = frontends.transform_keys(&:to_s)
+        check_names!(services, prefixes, frontends)
+        @entries = (service_entries(services, prefixes) + frontend_entries(frontends)).freeze
         check_unique_prefixes!
       end
 
@@ -25,11 +26,28 @@ module Boto
 
       private
 
-      def check_names!(services, prefixes)
+      def service_entries(services, prefixes)
+        services.map { |name, app| [name, prefix_for(name, prefixes), app] }
+      end
+
+      def frontend_entries(frontends)
+        frontends.map { |name, url| [name, prefix_for(name, {}), FrontendProxy.new(url)] }
+      end
+
+      def check_names!(services, prefixes, frontends)
+        check_no_frontend_prefix!(prefixes, frontends)
         unknown = prefixes.keys - services.keys
         return if unknown.empty?
 
         raise ArgumentError, "#{ERROR_PREFIX}prefixes names #{unknown.map(&:inspect).join(", ")}, which is not a ref"
+      end
+
+      def check_no_frontend_prefix!(prefixes, frontends)
+        names = prefixes.keys & frontends.keys
+        return if names.empty?
+
+        raise ArgumentError, "#{ERROR_PREFIX}prefixes names #{names.map(&:inspect).join(", ")}, " \
+                             "which is a frontend: it always mounts at its name"
       end
 
       def prefix_for(name, prefixes)

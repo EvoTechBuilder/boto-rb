@@ -8,6 +8,7 @@ module Boto
       CATALOGO = ->(_env) { [200, {}, []] }
       PEDIDOS = ->(_env) { [200, {}, []] }
       SERVICES = { "catalogo" => CATALOGO, "pedidos" => PEDIDOS }.freeze
+      VITE_URL = "http://127.0.0.1:54124"
 
       def test_default_prefix_is_the_service_name
         mounts = Mounts.new(services: SERVICES)
@@ -58,19 +59,46 @@ module Boto
         assert_invalid(prefixes: { "estoque" => "/estoque" }, message: "prefixes names \"estoque\", which is not a ref")
       end
 
-      private
+      def test_frontends_mount_at_their_name_with_a_frontend_proxy
+        mounts = Mounts.new(services: SERVICES, frontends: { "painel" => VITE_URL })
 
-      def assert_invalid(message:, services: SERVICES, prefixes: {})
-        error = assert_raises(ArgumentError) { Mounts.new(services: services, prefixes: prefixes) }
+        assert_equal "painel", mounts.entries.last[0]
+        assert_equal "/painel", mounts.entries.last[1]
+        assert_kind_of FrontendProxy, mounts.apps_by_prefix["/painel"]
+      end
 
-        assert_includes error.message, message
-        assert error.message.start_with?("gateway: ")
+      def test_frontends_default_to_none
+        assert_equal 2, Mounts.new(services: SERVICES).entries.size
+      end
+
+      def test_prefix_cannot_name_a_frontend
+        assert_invalid(frontends: { "painel" => VITE_URL }, prefixes: { "painel" => "/loja" },
+                       message: "prefixes names \"painel\", which is a frontend: it always mounts at its name")
+      end
+
+      def test_frontend_name_cannot_use_the_panel_namespace
+        assert_invalid(frontends: { "_boto" => VITE_URL }, message: "prefix of \"_boto\" cannot start with \"/_boto\"")
+      end
+
+      def test_frontend_prefix_cannot_repeat_a_service_prefix
+        assert_invalid(frontends: { "catalogo" => VITE_URL }, message: "is used by another service")
       end
 
       def test_prefixes_accept_symbol_keys
         mounts = Mounts.new(services: SERVICES, prefixes: { catalogo: "/loja" })
 
         assert_equal "/loja", mounts.entries.first[1]
+      end
+
+      private
+
+      def assert_invalid(message:, services: SERVICES, prefixes: {}, frontends: {})
+        error = assert_raises(ArgumentError) do
+          Mounts.new(services: services, prefixes: prefixes, frontends: frontends)
+        end
+
+        assert_includes error.message, message
+        assert error.message.start_with?("gateway: ")
       end
     end
   end
