@@ -30,6 +30,7 @@ module Boto
     UNLOAD_WARNING = "Boto: failed to unload project %<name>s (%<error>s): %<message>s"
     NOT_HTTP_REF_MESSAGE = "%<template>s %<name>s: ref %<ref>s is not an HTTP project"
     PORT_KEY = "PORT"
+    FRONTEND_HOST = "127.0.0.1"
     RUN_SOURCE = "boto run"
     NO_LAYER = {}.freeze
 
@@ -108,24 +109,37 @@ module Boto
       app
     end
 
-    # Only gateway templates get services; the other apps are built exactly as before.
+    # Only gateway templates get services and frontends; the other apps are built exactly as before.
     def mount_options(project, env_name)
       return {} unless Templates.mounts_refs?(project.template)
 
-      { services: mount_refs(project, env_name) }
+      project.refs.each { |ref| check_ref!(project, ref) }
+      { services: mount_refs(project, env_name), frontends: frontend_urls(project) }
     end
 
     def mount_refs(project, env_name)
-      project.refs.each { |ref| check_http_ref!(project, ref) }
-      project.refs.to_h { |ref| [ref, app(ref, env_name: env_name)] }
+      project.refs.select { http_ref?(_1) }.to_h { |ref| [ref, app(ref, env_name: env_name)] }
     end
 
-    def check_http_ref!(project, ref)
-      return if Templates.http?(@solution.project(ref).template)
+    # A frontend without a port was not started by `boto run`, so it is left out instead of failing the boot.
+    def frontend_urls(project)
+      project.refs.select { frontend_ref?(_1) && @ports[_1] }.to_h { |ref| [ref, frontend_url(ref)] }
+    end
+
+    def frontend_url(ref) = "http://#{FRONTEND_HOST}:#{@ports.fetch(ref)}"
+
+    def check_ref!(project, ref)
+      return if http_ref?(ref) || frontend_ref?(ref)
 
       message = format(NOT_HTTP_REF_MESSAGE, template: project.template, name: project.name, ref: ref.inspect)
       raise App::BootError, message
     end
+
+    def http_ref?(ref) = Templates.http?(template_of(ref))
+
+    def frontend_ref?(ref) = Templates.frontend?(template_of(ref))
+
+    def template_of(ref) = @solution.project(ref).template
 
     def load_loaders(names, created)
       loaders = names.map { loader_for(_1) }

@@ -70,16 +70,17 @@ module Boto
     VERSION_MISSING_MESSAGE = "api_version :%<name>s has no endpoints (found: %<found>s)"
     VERSION_PREFIX_MESSAGE = "route %<path>s already starts with %<prefix>s; the folder adds it, declare %<rest>s"
 
-    attr_reader :endpoints, :title, :services, :port, :env
+    attr_reader :endpoints, :title, :services, :frontends, :port, :env
 
     # middlewares: the [klass, options] of the project middlewares, run after the global plugins.
     # services: the apps of the referenced HTTP projects, by project name, when this app is a gateway.
+    # frontends: the base URL of the referenced frontends running under `boto run`, by project name.
     # port: the port the project runs on under `boto run`, nil otherwise. env: the project's Boto::Env.
     # api_versions: the options of each `app.api_version` declaration, by version name.
     # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
     def initialize(namespace:, plugins: [], middlewares: NO_MIDDLEWARES,
                    env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
-                   services: EMPTY, port: nil, env: nil, api_versions: EMPTY,
+                   services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT)
       @env_name = env_name
       @port = port
@@ -88,6 +89,7 @@ module Boto
       @upload_max_size = upload_max_size
       @file_types = file_types
       @services = services.dup.freeze
+      @frontends = frontends.dup.freeze
       @title = namespace.name.freeze
       @on_error = method(:error_response)
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
