@@ -1,0 +1,108 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Pedidos", "version": "1" },
+  "paths": {
+    "/users": {
+      "get": {
+        "operationId": "UsersIndex",
+        "parameters": [
+          { "name": "page", "in": "query", "required": false, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/UserSchema" } } } } }
+        }
+      },
+      "post": {
+        "operationId": "UsersCreate",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserFilterSchema" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserSchema" } } } }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "operationId": "UsersShow",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserSchema" } } } }
+        }
+      }
+    },
+    "/users/search": {
+      "query": {
+        "operationId": "UsersSearch",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserFilterSchema" } } }
+        },
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/UserSchema" } } } } }
+        }
+      }
+    },
+    "/avatars": {
+      "post": {
+        "operationId": "AvatarsCreate",
+        "requestBody": {
+          "required": true,
+          "content": { "multipart/form-data": { "schema": { "$ref": "#/components/schemas/AvatarUploadSchema" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserSchema" } } } }
+        }
+      }
+    },
+    "/v2/users/{id}": {
+      "delete": {
+        "operationId": "V2UsersDestroy",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "204": { "description": "No Content" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AvatarUploadSchema": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string", "format": "binary" },
+          "caption": { "type": "string" }
+        },
+        "required": ["file"]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" }
+        },
+        "required": ["type", "title", "status"]
+      },
+      "UserFilterSchema": {
+        "type": "object",
+        "properties": { "name": { "type": "string" } }
+      },
+      "UserSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["id", "name"]
+      }
+    }
+  }
+}

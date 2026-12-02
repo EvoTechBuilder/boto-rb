@@ -94,6 +94,9 @@ module Boto
       def property_name(key)
         PLAIN_PROPERTY.match?(key) ? key : JSON.generate(key)
       end
+
+      # TypeScriptClient reuses these for the types of params, bodies and responses.
+      public :expression, :identifier
     end
   end
 end
