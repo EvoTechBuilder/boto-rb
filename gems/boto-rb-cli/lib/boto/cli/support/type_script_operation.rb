@@ -22,7 +22,12 @@ module Boto
 
       # The operationId in lowerCamelCase: UsersShow -> usersShow.
       def name
-        @operation.fetch("operationId").sub(/\A[A-Z]/, &:downcase)
+        operation_id.sub(/\A[A-Z]/, &:downcase)
+      end
+
+      # The operationId as the document has it: the key the server checks in operations.json.
+      def operation_id
+        @operation.fetch("operationId")
       end
 
       def source
@@ -49,7 +54,7 @@ module Boto
       end
 
       def call_arguments
-        ["\"#{@verb.upcase}\"", path_literal, *request_options].join(", ")
+        ["\"#{operation_id}\"", "\"#{@verb.upcase}\"", path_literal, *request_options].join(", ")
       end
 
       def path_literal
