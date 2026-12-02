@@ -75,7 +75,7 @@ module Boto
           process_env = env.to_h.dup.freeze
           options = parse_options
           plan = solution
-          env_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
+          env_name = environment_name
           warn_without_gateway(plan) if env_name == DEFAULT_ENV
           projects = select_projects(plan, options)
           assignment = assign_ports(projects, options, env_name)
@@ -184,12 +184,21 @@ module Boto
 
         # Served by a Ruby process, one Boot app per port.
         def ruby_app?(project)
-          Boto::Templates.http?(project.template)
+          Boto::Templates.http?(project.template) || site_app?(project)
         end
 
         def frontend?(project)
-          Boto::Templates.frontend?(project.template)
+          Boto::Templates.frontend?(project.template) && !site_app?(project)
         end
+
+        # A spa with config/plugins.rb is an app outside development; in development Vite serves it, as before.
+        def site_app?(project)
+          !development? && FrontendApp.with_app?(project, root: cwd)
+        end
+
+        def environment_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
+
+        def development? = environment_name == DEFAULT_ENV
 
         def frontend_names(plan, ports)
           plan.projects.filter_map { |project| project.name if ports.key?(project.name) && frontend?(project) }

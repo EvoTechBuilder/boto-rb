@@ -30,6 +30,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   DEPLOY_HOST = Boto::CLI::Commands::Deploy::DEPLOY_HOST
   BOOT_ENV = { "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }.freeze
   STAGING_DATABASE = "staging:\n  url: \"sqlite://db/staging.sqlite3\"\n"
+  HEALTH_PLUGINS = "Boto::Plugin.configure do |plugin|\n  plugin.use :health\nend\n"
 
   # Like the server in run_test.rb: records what the run hands to it, never serves.
   class FakeServer
@@ -256,6 +257,36 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_deploy_frontend_without_plugins_is_served_as_files
+    Dir.mktmpdir do |base|
+      root = create_frontend_solution(base)
+
+      serve(root)
+      assert_instance_of Boto::StaticSite, @server.apps_by_port.values.first
+    end
+  end
+
+  def test_deploy_frontend_with_plugins_runs_as_an_app
+    Dir.mktmpdir do |base|
+      root = create_frontend_solution(base, plugins: true)
+
+      assert_equal 0, serve(root)
+      assert_equal [3000], @server.apps_by_port.keys
+      app = @server.apps_by_port.values.first
+      assert_equal "<html>painel</html>", Rack::MockRequest.new(app).get("/").body
+      assert_equal 200, Rack::MockRequest.new(app).get("/health/live").status
+    end
+  end
+
+  def test_deploy_frontend_with_plugins_without_dist_raises
+    Dir.mktmpdir do |base|
+      root = create_frontend_solution(base, dist: false, plugins: true)
+
+      error = assert_raises(Boto::App::BootError) { serve(root) }
+      assert_includes error.message, "dist directory not found"
+    end
+  end
+
   def test_deploy_frontend_without_dist_raises
     Dir.mktmpdir do |base|
       root = create_frontend_solution(base, dist: false)
@@ -335,10 +366,11 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   end
 
   # A spa solution by hand: no generator, so the test does not depend on the template's files.
-  def create_frontend_solution(base, dist: true)
+  def create_frontend_solution(base, dist: true, plugins: false)
     root = File.join(base, "loja")
     write(root, "Botofile", %(solution "loja"\nproject "painel", template: :spa\n))
     write(root, "apps/painel/dist/index.html", "<html>painel</html>") if dist
+    write(root, "apps/painel/config/plugins.rb", HEALTH_PLUGINS) if plugins
     root
   end
 

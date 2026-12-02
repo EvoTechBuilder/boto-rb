@@ -52,7 +52,7 @@ module Boto
         def serve(args)
           options = parse_serve(args)
           project = service_project(solution)
-          return serve_frontend(project, options) if Boto::Templates.frontend?(project.template)
+          return serve_frontend(project, options) if static_frontend?(project)
 
           Run.new(run_argv(project.name, options), out: out, err: err, cwd: cwd,
                                                     server_factory: server_factory,
@@ -81,7 +81,12 @@ module Boto
           Boto::Templates.http?(project.template) || Boto::Templates.frontend?(project.template)
         end
 
-        # A frontend has no Boto boot: its dist/ is served as it is, by the same server and workers as a service.
+        # A spa with config/plugins.rb runs through Run like an HTTP service; the spa of 0040 has no Boto boot.
+        def static_frontend?(project)
+          Boto::Templates.frontend?(project.template) && !FrontendApp.with_app?(project, root: cwd)
+        end
+
+        # The dist/ is served as it is, by the same server and workers as a service.
         def serve_frontend(project, options)
           service = frontend_loop(project, options)
           count = ProcessCount.resolve(option: processes(options), env: env, reloading: false,

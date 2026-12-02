@@ -48,17 +48,57 @@ class Boto::CLI::DeployPreparationTest < Minitest::Test
     end
   end
 
+  def test_prepare_frontend_with_gemfile_installs_its_group
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      write(root, "apps/painel/Gemfile", %(gem "boto-rb-telemetry"\n))
+      calls = []
+
+      assert_equal 0, prepare(root, out, client_calls: [], runner: recording(calls))
+
+      assert_equal [%w[bundle install]], calls.map(&:first)
+      assert_equal %(BUNDLE_WITHOUT: "development:test:boto_project_pedidos"), without_line(out)
+      assert_path_exists File.join(out, "apps/painel/Gemfile")
+    end
+  end
+
+  def test_prepare_frontend_without_gemfile_leaves_no_group_out
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      calls = []
+
+      assert_equal 0, prepare(root, out, client_calls: [], runner: recording(calls))
+
+      assert_equal [%w[bundle install]], calls.map(&:first)
+      refute_includes without_line(out), "boto_project_painel"
+      refute_path_exists File.join(out, "apps/painel/Gemfile")
+    end
+  end
+
   private
 
-  def prepare(root, out, client_calls:)
+  def prepare(root, out, client_calls:, runner: SUCCEEDING_RUNNER)
     argv = ["painel", "--out", out]
     solution = Boto::Botofile.load(File.join(root, "Botofile"))
     factory = lambda do |root:, solution:, err:|
       FakeClientSync.new(client_calls, root: root, solution: solution, err: err)
     end
     Boto::CLI::DeployPreparation.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
-                                           load_solution: -> { solution }, process_runner: SUCCEEDING_RUNNER,
+                                           load_solution: -> { solution }, process_runner: runner,
                                            client_sync_factory: factory).call
+  end
+
+  def recording(calls)
+    lambda do |command, chdir:, env:|
+      calls << [command, chdir, env]
+      true
+    end
+  end
+
+  def without_line(out)
+    File.read(File.join(out, ".bundle/config")).lines.find { _1.start_with?("BUNDLE_WITHOUT") }.strip
   end
 
   def paths(base)

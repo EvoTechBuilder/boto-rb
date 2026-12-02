@@ -842,6 +842,30 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     end
   end
 
+  def test_frontend_with_plugins_runs_as_an_app_outside_development
+    with_frontend_solution(plugins: true) do |dir|
+      write_port(dir, PAINEL, 4201)
+      err = StringIO.new
+      production = { "BOTO_ENV" => "production", "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }
+
+      assert_equal 0, run_with_fakes([PAINEL, "--no-reload"], cwd: dir, err: err, env: production)
+
+      assert_empty @vites
+      assert_equal [4201], @server.apps_by_port.keys
+      assert_equal "<html>painel</html>", Rack::MockRequest.new(@server.apps_by_port.fetch(4201)).get("/").body
+      refute_includes err.string, "frontends need development"
+    end
+  end
+
+  def test_frontend_with_plugins_stays_on_vite_in_development
+    with_frontend_solution(plugins: true) do |dir|
+      assert_equal 0, run_with_fakes([PAINEL, "--no-reload"], cwd: dir)
+
+      assert_equal [4101], @server.apps_by_port.keys
+      assert_equal 1, @vites.size
+    end
+  end
+
   def test_frontend_runs_with_the_reloader_in_development
     with_frontend_solution(gateway: true) do |dir|
       assert_equal 0, run_with_fakes([GATEWAY], cwd: dir, free_port: free_ports(6001))
@@ -926,22 +950,26 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   end
 
   # A webapi (PEDIDOS, on PORT 4101) and a spa that refs it; with gateway, a gateway mounts both.
-  def with_frontend_solution(gateway: false, refs: true)
+  def with_frontend_solution(gateway: false, refs: true, plugins: false)
     with_template_gems({ GATEWAY_TEMPLATE => true }, mounts_refs: [GATEWAY_TEMPLATE]) do
       with_solution([["webapi", PEDIDOS]]) do |dir|
         write_port(dir, PEDIDOS, 4101)
-        add_spa(dir, refs: refs)
+        add_spa(dir, refs: refs, plugins: plugins)
         add_gateway(dir) if gateway
         yield dir
       end
     end
   end
 
-  # Declared by hand: `boto add spa` is a task of its own.
-  def add_spa(dir, refs: true)
+  # Declared by hand: `boto add spa` is a task of its own. With plugins, the spa is an app that serves its dist/.
+  def add_spa(dir, refs: true, plugins: false)
     FileUtils.mkdir_p(File.join(dir, "apps", PAINEL))
     refs_option = refs ? %(, refs: %w[#{PEDIDOS}]) : ""
     File.write(File.join(dir, "Botofile"), %(\nproject "#{PAINEL}", template: :spa#{refs_option}\n), mode: "a")
+    return unless plugins
+
+    write_file(File.join(dir, "apps", PAINEL), "config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use :health }\n")
+    write_file(File.join(dir, "apps", PAINEL), "dist/index.html", "<html>painel</html>")
   end
 
   def add_gateway(dir)
