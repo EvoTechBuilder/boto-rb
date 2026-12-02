@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "fileutils"
 require "sequel"
+require "tmpdir"
 require_relative "monitor_database"
 
 module Boto
@@ -10,6 +12,9 @@ module Boto
       class SchemaTest < Minitest::Test
         TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_n_plus_ones
                     boto_monitor_traces boto_monitor_runtime].freeze
+        # The migrations that existed before the browser data (up to the n+1 groups).
+        MIGRATIONS_BEFORE_BROWSER_DATA = 6
+        OLD_ERROR_TIME = Time.utc(2026, 12, 1, 14)
 
         def setup
           @database = Sequel.sqlite
@@ -39,10 +44,30 @@ module Boto
           assert_equal migration_files, @database[Schema::CONTROL_TABLE].select_map(:filename).sort
         end
 
+        def test_an_old_database_gets_the_browser_columns_and_keeps_its_rows
+          Dir.mktmpdir do |dir|
+            migration_files.first(MIGRATIONS_BEFORE_BROWSER_DATA).each do |file|
+              FileUtils.cp(File.join(Schema::MIGRATIONS_DIR, file), dir)
+            end
+            Schema.apply(@database, migrations_dir: dir)
+            insert_old_error
+            Schema.apply(@database)
+          end
+
+          error = SqlStore.new(database: @database).errors("pedidos").first
+          assert_equal ["old", "server"], [error["fingerprint"], error["source"]]
+          assert_includes @database.schema(:boto_monitor_series).map(&:first), :metric
+        end
+
         private
 
         def migration_files
           Dir.glob("*.rb", base: Schema::MIGRATIONS_DIR).sort
+        end
+
+        def insert_old_error
+          @database[:boto_monitor_errors].insert(service: "pedidos", fingerprint: "old", count: 2,
+                                                 first_at: OLD_ERROR_TIME, last_at: OLD_ERROR_TIME, backtrace: "[]")
         end
       end
 
@@ -63,7 +88,7 @@ module Boto
           threads = Array.new(2) { Thread.new { Schema.apply(@database) } }
           threads.each(&:value)
 
-          assert_equal 6, @database[Schema::CONTROL_TABLE].count
+          assert_equal Dir.glob("*.rb", base: Schema::MIGRATIONS_DIR).size, @database[Schema::CONTROL_TABLE].count
         end
       end
     end

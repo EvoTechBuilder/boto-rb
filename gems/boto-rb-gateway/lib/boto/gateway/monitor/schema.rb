@@ -14,19 +14,20 @@ module Boto
         # "boto" in ASCII: a fixed key for the Postgres advisory lock, unlikely to clash with an app's own lock.
         ADVISORY_LOCK_KEY = 1_651_996_272
 
-        def self.apply(database)
-          new(database).apply
+        def self.apply(database, migrations_dir: MIGRATIONS_DIR)
+          new(database, migrations_dir: migrations_dir).apply
         end
 
-        def initialize(database)
+        def initialize(database, migrations_dir: MIGRATIONS_DIR)
           @database = database
+          @migrations_dir = migrations_dir
         end
 
         def apply
           with_lock do
             pending = pending_names
-            Migration::Plan.new(@database, MIGRATIONS_DIR, ids: IDS).check_migrate!(pending)
-            Migration::TimestampMigrator.new(@database, MIGRATIONS_DIR, { table: CONTROL_TABLE }, ids: IDS).run
+            Migration::Plan.new(@database, @migrations_dir, ids: IDS).check_migrate!(pending)
+            Migration::TimestampMigrator.new(@database, @migrations_dir, { table: CONTROL_TABLE }, ids: IDS).run
           end
           nil
         end
@@ -55,7 +56,7 @@ module Boto
         end
 
         def file_names
-          Dir.glob("*.rb", base: MIGRATIONS_DIR).sort
+          Dir.glob("*.rb", base: @migrations_dir).sort
         end
       end
     end

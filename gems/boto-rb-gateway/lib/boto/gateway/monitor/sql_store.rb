@@ -27,7 +27,8 @@ module Boto
             service = batch["service"]
             minute = minute_of(batch["to"])
             SeriesWriter.new(@database).write(service, minute, batch)
-            ErrorWriter.new(@database).write(service, batch["errors"])
+            writer = ErrorWriter.new(@database)
+            BatchSchema::ERROR_SOURCES.each { |key, source| writer.write(service, batch[key], source) }
             NPlusOneWriter.new(@database).write(service, batch["n_plus_ones"])
             batch["traces"].each { |trace| insert_trace(service, trace, received_at) }
             InstanceWriter.new(@database).write(batch, minute, received_at)
@@ -56,8 +57,9 @@ module Boto
           rows.map { |row| Rows.runtime_series(row) }
         end
 
-        def errors(service)
-          @database[:boto_monitor_errors].where(service: service).order(:id).all.map { |row| Rows.error(row) }
+        def errors(service, source: DEFAULT_ERROR_SOURCE)
+          rows = @database[:boto_monitor_errors].where(service: service, source: source).order(:id).all
+          rows.map { |row| Rows.error(row) }
         end
 
         def n_plus_ones(service)

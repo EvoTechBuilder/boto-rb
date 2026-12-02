@@ -13,8 +13,9 @@ module Boto
           end
 
           def write(service, minute, batch)
-            BatchSchema::SERIES_LABELS.each do |kind, labels|
-              batch[kind].each { |entry| add(service, minute, kind, labels, entry) }
+            BatchSchema::SERIES_KINDS.each do |key, kind|
+              labels = BatchSchema::SERIES_LABELS.fetch(kind)
+              batch[key].each { |entry| add(service, minute, kind, labels, entry) }
             end
           end
 

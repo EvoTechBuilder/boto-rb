@@ -154,6 +154,59 @@ module Boto
           assert_empty @store.traces_by_id(hex_id(6))
         end
 
+        def test_pages_are_kept_by_route_and_metric_and_summed_within_the_minute
+          ingest("pages" => [BatchFixture.page, BatchFixture.page("metric" => "INP", "count" => 5)])
+          ingest("instance" => "pedidos-2", "pages" => [BatchFixture.page("count" => 20)])
+
+          pages = series.select { |row| row["kind"] == "page" }
+          lcp = pages.find { |row| row["metric"] == "LCP" }
+          assert_equal 2, pages.size
+          assert_equal ["/pedidos/:id", 100], [lcp["route"], lcp["count"]]
+          assert_equal 5, pages.find { |row| row["metric"] == "INP" }["count"]
+        end
+
+        def test_browser_calls_are_kept_by_ref_operation_and_status
+          ingest("browser_calls" => [BatchFixture.browser_call, BatchFixture.browser_call("status" => 500, "count" => 2)])
+
+          calls = series.select { |row| row["kind"] == "browser_call" }.sort_by { |row| row["status"] }
+          assert_equal [[200, 12], [500, 2]], calls.map { |row| [row["status"], row["count"]] }
+          assert_equal %w[pedidos ordersShow], [calls.first["ref"], calls.first["operation"]]
+        end
+
+        def test_browser_errors_are_kept_apart_from_the_server_errors
+          ingest("browser_errors" => [BatchFixture.browser_error])
+
+          server = @store.errors("pedidos")
+          browser = @store.errors("pedidos", source: "browser")
+          assert_equal [BatchFixture.error["fingerprint"]], server.map { |error| error["fingerprint"] }
+          assert_equal ["server"], server.map { |error| error["source"] }
+          refute server.first.key?("browsers")
+          assert_equal ["TypeError@app/orders.js:12"], browser.map { |error| error["fingerprint"] }
+          assert_equal ["/pedidos/:id", { "Chrome 131" => 2, "Safari 18" => 1 }],
+                       [browser.first["route"], browser.first["browsers"]]
+        end
+
+        def test_server_and_browser_errors_with_the_same_fingerprint_are_kept_apart
+          ingest("browser_errors" => [BatchFixture.browser_error("fingerprint" => BatchFixture.error["fingerprint"])])
+
+          assert_equal [4, 3], [@store.errors("pedidos").first["count"],
+                                @store.errors("pedidos", source: "browser").first["count"]]
+        end
+
+        def test_browsers_of_a_browser_error_are_summed_across_batches
+          ingest("browser_errors" => [BatchFixture.browser_error])
+          ingest("instance" => "pedidos-2", "browser_errors" => [BatchFixture.browser_error(
+            "count" => 4, "last_at" => "2026-12-01T14:00:09Z",
+            "browsers" => { "Chrome 131" => 3, "Firefox 130" => 1 }
+          )])
+
+          errors = @store.errors("pedidos", source: "browser")
+          assert_equal 1, errors.size
+          assert_equal 7, errors.first["count"]
+          assert_equal({ "Chrome 131" => 5, "Safari 18" => 1, "Firefox 130" => 1 }, errors.first["browsers"])
+          assert_equal "2026-12-01T13:50:00Z", errors.first["first_at"]
+        end
+
         private
 
         def runtime_series

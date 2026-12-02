@@ -50,6 +50,18 @@ module Boto
           assert_empty @store.services
         end
 
+        def test_browser_data_leaves_the_window_like_the_rest
+          store = MemoryStore.new(window: 60, clock: @clock)
+          store.ingest(BatchSchema.validate(BatchFixture.batch(
+            "pages" => [BatchFixture.page], "browser_calls" => [BatchFixture.browser_call],
+            "browser_errors" => [BatchFixture.browser_error]
+          )), received_at: NOW)
+
+          @clock.now = NOW + 3600
+          assert_empty store.errors("pedidos", source: "browser")
+          assert_empty store.series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600)
+        end
+
         def test_concurrent_ingest_loses_nothing
           threads = Array.new(4) do |index|
             Thread.new do
@@ -64,7 +76,7 @@ module Boto
         private
 
         def batch_with_error(fingerprint)
-          BatchFixture.batch("errors" => [BatchFixture.error("fingerprint" => fingerprint)])
+          BatchSchema.validate(BatchFixture.batch("errors" => [BatchFixture.error("fingerprint" => fingerprint)]))
         end
       end
     end

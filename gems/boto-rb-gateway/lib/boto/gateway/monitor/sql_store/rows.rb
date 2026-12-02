@@ -25,13 +25,15 @@ module Boto
             )
           end
 
+          # Only browser errors have "browsers", as in MemoryStore.
           def error(row)
-            {
+            entry = {
               "fingerprint" => row[:fingerprint], "class" => row[:class_name], "message" => row[:message],
               "location" => row[:location], "verb" => row[:verb], "route" => row[:route], "count" => row[:count],
               "first_at" => iso(row[:first_at]), "last_at" => iso(row[:last_at]),
-              "backtrace" => JSON.parse(row[:backtrace]), "trace_id" => row[:trace_id]
+              "backtrace" => JSON.parse(row[:backtrace]), "trace_id" => row[:trace_id], "source" => row[:source]
             }
+            row[:browsers] ? entry.merge("browsers" => JSON.parse(row[:browsers])) : entry
           end
 
           def n_plus_one(row)

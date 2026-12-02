@@ -37,7 +37,7 @@ module Boto
             add_series(service, minute, batch)
             add_runtime(service, minute, batch)
             @traces[service] = (@traces.fetch(service, []) + batch["traces"]).last(@max_traces)
-            add_errors(service, batch["errors"])
+            BatchSchema::ERROR_SOURCES.each { |key, source| add_errors(service, batch[key], source) }
             add_n_plus_ones(service, batch["n_plus_ones"])
             record_instance(service, batch, received_at)
           end
@@ -70,8 +70,8 @@ module Boto
           end
         end
 
-        def errors(service)
-          read { @errors.fetch(service, {}).values }
+        def errors(service, source: DEFAULT_ERROR_SOURCE)
+          read { @errors.fetch(service, {}).values.select { |error| error["source"] == source } }
         end
 
         def n_plus_ones(service)
@@ -108,8 +108,9 @@ module Boto
         end
 
         def add_series(service, minute, batch)
-          BatchSchema::SERIES_LABELS.each do |kind, labels|
-            batch[kind].each { |entry| merge_point(service, minute, kind, entry, labels) }
+          BatchSchema::SERIES_KINDS.each do |key, kind|
+            labels = BatchSchema::SERIES_LABELS.fetch(kind)
+            batch[key].each { |entry| merge_point(service, minute, kind, entry, labels) }
           end
         end
 
@@ -149,20 +150,29 @@ module Boto
           old + new
         end
 
-        # Errors are keyed by fingerprint; delete and set moves the updated one to the end, so the cap drops the oldest.
-        def add_errors(service, errors)
+        # Errors are keyed by source and fingerprint; delete and set moves the updated one to the end, so the cap
+        # drops the oldest.
+        def add_errors(service, errors, source)
           known = @errors.fetch(service, {})
-          errors.each { |error| remember_error(known, error) }
+          errors.each { |error| remember_error(known, error.merge("source" => source)) }
           @errors[service] = known.to_a.last(@max_errors).to_h
         end
 
         def remember_error(known, error)
-          previous = known.delete(error["fingerprint"])
-          known[error["fingerprint"]] = previous ? merge_error(previous, error) : error
+          key = [error["source"], error["fingerprint"]]
+          previous = known.delete(key)
+          known[key] = previous ? merge_error(previous, error) : error
         end
 
         def merge_error(previous, error)
-          error.merge("count" => previous["count"] + error["count"], "first_at" => previous["first_at"])
+          merged = error.merge("count" => previous["count"] + error["count"], "first_at" => previous["first_at"])
+          return merged unless error.key?("browsers")
+
+          merged.merge("browsers" => sum_browsers(previous["browsers"], error["browsers"]))
+        end
+
+        def sum_browsers(previous, incoming)
+          previous.merge(incoming) { |_browser, old, new| old + new }
         end
 
         # One group per fingerprint: the count adds up, the biggest max_repeats wins, and first_at stays.

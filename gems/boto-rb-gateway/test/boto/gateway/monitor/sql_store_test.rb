@@ -69,6 +69,24 @@ module Boto
           assert_equal ["recent"], @store.n_plus_ones("pedidos").map { |group| group["fingerprint"] }
         end
 
+        def test_purge_drops_the_browser_series_and_errors_like_the_others
+          ingest("pages" => [BatchFixture.page], "browser_calls" => [BatchFixture.browser_call],
+                 "browser_errors" => [BatchFixture.browser_error])
+          recent = BatchFixture.batch(
+            "from" => "2026-12-01T14:05:00Z", "to" => "2026-12-01T14:05:10Z", "errors" => [], "traces" => [],
+            "pages" => [BatchFixture.page("count" => 9)],
+            "browser_errors" => [BatchFixture.browser_error("fingerprint" => "recent", "last_at" => "2026-12-01T14:05:05Z")]
+          )
+          @store.ingest(BatchSchema.validate(recent), received_at: Time.utc(2026, 12, 1, 14, 5, 10))
+
+          @store.purge(before_metrics: MINUTE_START + 180, before_traces: MINUTE_START + 180)
+
+          later = @store.series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600)
+          assert_equal [9], later.select { |row| row["kind"] == "page" }.map { |row| row["count"] }
+          assert_empty later.select { |row| row["kind"] == "browser_call" }
+          assert_equal ["recent"], @store.errors("pedidos", source: "browser").map { |error| error["fingerprint"] }
+        end
+
         def test_purge_drops_only_what_is_older_than_each_cut_off
           ingest
           later = BatchFixture.batch(

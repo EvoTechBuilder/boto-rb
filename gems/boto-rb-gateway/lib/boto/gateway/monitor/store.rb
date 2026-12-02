@@ -6,6 +6,8 @@ module Boto
       # Interface of the monitor stores. MemoryStore follows it, and the SQL store will too.
       # #ingest only receives batches already checked by BatchSchema.
       module Store
+        DEFAULT_ERROR_SOURCE = "server"
+
         # Stores a validated batch. received_at is the Time the gateway got it.
         def ingest(batch, received_at:)
           raise NotImplementedError
@@ -21,8 +23,8 @@ module Boto
           raise NotImplementedError
         end
 
-        # Per-minute rows in [from, to): "minute", "kind" ("routes" or "operations"), the labels of the kind,
-        # and "count", "sum" and "buckets" summed across the instances.
+        # Per-minute rows in [from, to): "minute", "kind" ("routes", "operations", "page" or "browser_call"), the
+        # labels of the kind, and "count", "sum" and "buckets" summed across the instances.
         def series(service:, from:, to:)
           raise NotImplementedError
         end
@@ -33,8 +35,9 @@ module Boto
           raise NotImplementedError
         end
 
-        # Errors of the service, one per fingerprint, with "count", "first_at" and "last_at".
-        def errors(service)
+        # Errors of the service and source, one per fingerprint, with "count", "first_at" and "last_at". Browser
+        # errors also carry "browsers", the count per browser.
+        def errors(service, source: DEFAULT_ERROR_SOURCE)
           raise NotImplementedError
         end
 
