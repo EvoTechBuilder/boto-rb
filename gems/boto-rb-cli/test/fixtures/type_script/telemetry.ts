@@ -115,7 +115,16 @@ function flush(): void {
 
 function currentRoute(): string {
   if (declaredRoute !== undefined) return declaredRoute;
-  return location.pathname.split("/").map(normalizeSegment).join("/");
+  return pagePath().split("/").map(normalizeSegment).join("/");
+}
+
+// The path inside the app: Vite's base ("/painel/" behind the gateway) is not part of the route.
+function pagePath(): string {
+  const base = import.meta.env.BASE_URL ?? "/";
+  const path = location.pathname;
+  if (path === base.slice(0, -1)) return "/";
+  if (base !== "/" && path.startsWith(base)) return "/" + path.slice(base.length);
+  return path;
 }
 
 function normalizeSegment(segment: string): string {

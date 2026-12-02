@@ -8,6 +8,8 @@ class TypeScriptTelemetryTest < Minitest::Test
   FIXTURES = File.expand_path("../../../fixtures/type_script", __dir__)
   GOLDEN = File.join(FIXTURES, "telemetry.ts")
   VITALS_DECLARATION = File.join(FIXTURES, "web-vitals.d.ts")
+  # What vite/client gives a spa: the agent reads import.meta.env.BASE_URL.
+  ENV_TYPES = "interface ImportMeta { readonly env: Record<string, string | undefined>; }\n"
   TSC_OPTIONS = %w[--noEmit --strict --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom].freeze
 
   def test_source_matches_golden
@@ -33,13 +35,18 @@ class TypeScriptTelemetryTest < Minitest::Test
     assert_includes source, "export function traceHeaders(): { headers: Record<string, string>; trace?: TraceRef }"
   end
 
+  def test_the_route_leaves_out_the_vite_base
+    assert_includes Boto::CLI::TypeScriptTelemetry.new.source, "const base = import.meta.env.BASE_URL ?? \"/\";"
+  end
+
   def test_tsc_accepts_the_golden_under_strict_mode
     skip "npx tsc indisponível (sem Node ou sem tsc instalado)" unless tsc_available?
 
     Dir.mktmpdir do |dir|
       FileUtils.cp([GOLDEN, VITALS_DECLARATION], dir)
+      File.write(File.join(dir, "env.d.ts"), ENV_TYPES)
 
-      assert system("npx", "--no-install", "tsc", *TSC_OPTIONS, "telemetry.ts", "web-vitals.d.ts",
+      assert system("npx", "--no-install", "tsc", *TSC_OPTIONS, "telemetry.ts", "web-vitals.d.ts", "env.d.ts",
                     chdir: dir, out: File::NULL, err: File::NULL)
     end
   end
