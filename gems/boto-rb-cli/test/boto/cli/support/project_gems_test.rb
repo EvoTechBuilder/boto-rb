@@ -20,6 +20,10 @@ class Boto::CLI::ProjectGemsTest < Minitest::Test
                  Boto::CLI::ProjectGems.new(http: false, driver: :sqlite, template_gem: "boto-template-shared").lines
   end
 
+  def test_frontend_gets_the_telemetry_gem_and_nothing_else
+    assert_equal ['gem "boto-rb-telemetry"'], Boto::CLI::ProjectGems.new(http: false, driver: :sqlite, frontend: true).lines
+  end
+
   def test_library_gets_no_gems
     assert_empty Boto::CLI::ProjectGems.new(http: false, driver: :sqlite).lines
   end

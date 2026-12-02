@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require "erb"
+require "fileutils"
+
 module Boto
   module CLI
     # Writes the gems of a new project. In a solution with Gemfile.projects they go to the project's own Gemfile
@@ -25,11 +28,13 @@ module Boto
         GemfileEditor.new(@root).missing(database.gems)
       end
 
-      # Returns the files created in the project folder. A frontend gets no Gemfile, and its bin/ comes from its own template.
+      # Returns the files created in the project folder. An older solution gets no Gemfile for the project.
       def write_project_gemfile
-        return [] if @legacy || frontend?
+        return [] if @legacy
 
-        gems = ProjectGems.new(http: @http, driver: @driver, template_gem: @template_gem).lines
+        gems = ProjectGems.new(http: @http, driver: @driver, template_gem: @template_gem, frontend: frontend?).lines
+        return write_frontend_gemfile(gems) if frontend?
+
         Generator.new(Generator.official_dir(PROJECT_TEMPLATE)).generate(project_dir, gems: gems, name: @project.name)
       end
 
@@ -51,6 +56,18 @@ module Boto
       end
 
       private
+
+      # The project template's bin/ would overwrite the frontend's own, so a frontend gets only the Gemfile rendered.
+      def write_frontend_gemfile(gems)
+        FileUtils.mkdir_p(project_dir)
+        File.write(File.join(project_dir, "Gemfile"), render_project_gemfile(gems))
+        ["Gemfile"]
+      end
+
+      def render_project_gemfile(gems)
+        source = File.read(File.join(Generator.official_dir(PROJECT_TEMPLATE), "Gemfile.erb"))
+        ERB.new(source, trim_mode: Generator::ERB_TRIM_MODE).result_with_hash(gems: gems, name: @project.name)
+      end
 
       def project_dir = File.join(@root, @project.path)
 

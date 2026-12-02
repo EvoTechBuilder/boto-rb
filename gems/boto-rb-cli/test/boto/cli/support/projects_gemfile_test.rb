@@ -5,6 +5,7 @@ require "fileutils"
 require "tmpdir"
 
 class Boto::CLI::ProjectsGemfileTest < Minitest::Test
+  TELEMETRY_LINE = /^gem "boto-rb-telemetry", "~> [\d.]+", group: \[:boto_project_painel\]$/
   ROOT_GEMFILE = <<~GEMFILE
     source "https://rubygems.org"
     gem "boto-rb"
@@ -29,6 +30,17 @@ class Boto::CLI::ProjectsGemfileTest < Minitest::Test
       %(gem "money", "~> 6.19", group: [:boto_project_dominio, :boto_project_pedidos]),
       %(gem "stripe", group: [:boto_project_dominio])
     ], lines
+  end
+
+  def test_a_project_gets_a_group_only_when_it_has_a_gemfile
+    write("apps/painel/Gemfile", %(gem "boto-rb-telemetry"\n))
+    gemfile = Boto::CLI::ProjectsGemfile.new(root: @root, projects: [project("painel", :spa), dominio])
+
+    assert_match TELEMETRY_LINE, gemfile.expected
+
+    FileUtils.rm(File.join(@root, "apps/painel/Gemfile"))
+    refute_includes Boto::CLI::ProjectsGemfile.new(root: @root, projects: [project("painel", :spa)]).expected,
+                    "boto_project_painel"
   end
 
   def test_current_is_nil_without_the_file

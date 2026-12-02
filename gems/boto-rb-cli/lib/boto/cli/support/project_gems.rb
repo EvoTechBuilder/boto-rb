@@ -7,18 +7,21 @@ module Boto
     class ProjectGems
       SECURITY_LINE = %(gem "boto-rb-security")
       DATA_LINE = %(gem "#{DatabaseGems::DATA_GEM}")
+      TELEMETRY_LINE = %(gem "boto-rb-telemetry")
 
       # template_gem: the gem that ships the template (boto-rb-gateway), nil for the official ones.
-      def initialize(http:, driver:, template_gem: nil)
+      # frontend: the spa's config/plugins.rb turns on :telemetry, which lives in its gem.
+      def initialize(http:, driver:, template_gem: nil, frontend: false)
         @http = http
         @driver = driver
         @template_gem = template_gem
+        @frontend = frontend
       end
 
       # Only HTTP templates use the security plugins and the database, so a library gets no gems. A template that
       # comes from a gem needs that gem too: its plugins (like :gateway) live there.
       def lines
-        [*template_line, *http_lines]
+        [*template_line, *http_lines, *frontend_lines]
       end
 
       private
@@ -30,6 +33,8 @@ module Boto
 
         [SECURITY_LINE, DATA_LINE, DatabaseGems.driver_declaration(@driver)]
       end
+
+      def frontend_lines = @frontend ? [TELEMETRY_LINE] : []
     end
   end
 end
