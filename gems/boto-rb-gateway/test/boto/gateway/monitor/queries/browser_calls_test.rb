@@ -41,6 +41,14 @@ module Boto
             assert_in_delta expected, call["service_p95"], 1e-9
           end
 
+          def test_service_p95_leaves_the_head_requests_out
+            routes = [route_row, route_row("verb" => "HEAD", "buckets" => [0] * 14 + [50])]
+
+            call = BrowserCalls.new([call_row], routes_by_ref: { "pedidos" => routes }).call.first
+
+            assert_in_delta Percentile.from_buckets(BatchFixture.buckets, 0.95), call["service_p95"], 1e-9
+          end
+
           def test_service_p95_is_null_without_route_series_of_the_operation
             other_operation = [route_row("operation" => "productsList")]
 

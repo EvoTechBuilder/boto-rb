@@ -34,9 +34,9 @@
   // The texts of the ⓘ tips, as the approved design writes them.
   var INFO = {
     views: { label: "Visualizações", title: "Visualizações", text: "quantas vezes uma página do spa foi carregada por segundo no período, estimado a partir das sessões amostradas. Abaixo, o total do período." },
-    LCP: { label: "LCP p75", title: "Largest Contentful Paint", text: "tempo até o maior elemento visível da página (uma imagem ou um bloco de texto) aparecer. Mede quando a página parece carregada. O p75 quer dizer que 75% das visualizações foram mais rápidas que esse valor.", limits: "Bom até 2,5 s · ruim acima de 4 s" },
-    INP: { label: "INP p75", title: "Interaction to Next Paint", text: "quanto a página demora para mostrar a resposta a um clique, toque ou tecla, pela interação mais lenta de cada visita. Mede se a página parece travada. O p75 quer dizer que 75% das visualizações responderam mais rápido.", limits: "Bom até 200 ms · ruim acima de 500 ms" },
-    CLS: { label: "CLS p75", title: "Cumulative Layout Shift", text: "quanto o conteúdo pula de lugar sem o visitante pedir, como um botão que desce quando uma imagem carrega. Não tem unidade: quanto menor, mais estável. O p75 quer dizer que 75% das visualizações ficaram abaixo desse valor.", limits: "Bom até 0,1 · ruim acima de 0,25" },
+    LCP: { label: "LCP p75", title: "Largest Contentful Paint", text: "tempo até o maior elemento visível da página (uma imagem ou um bloco de texto) aparecer. Mede quando a página parece carregada. O p75 quer dizer que 75% das visualizações foram mais rápidas que esse valor. É uma estimativa feita a partir de faixas de valores: serve para o selo, não como medida exata.", limits: "Bom até 2,5 s · ruim acima de 4 s" },
+    INP: { label: "INP p75", title: "Interaction to Next Paint", text: "quanto a página demora para mostrar a resposta a um clique, toque ou tecla, pela interação mais lenta de cada visita. Mede se a página parece travada. O p75 quer dizer que 75% das visualizações responderam mais rápido. É uma estimativa feita a partir de faixas de valores: serve para o selo, não como medida exata.", limits: "Bom até 200 ms · ruim acima de 500 ms" },
+    CLS: { label: "CLS p75", title: "Cumulative Layout Shift", text: "quanto o conteúdo pula de lugar sem o visitante pedir, como um botão que desce quando uma imagem carrega. Não tem unidade: quanto menor, mais estável. O p75 quer dizer que 75% das visualizações ficaram abaixo desse valor. É uma estimativa feita a partir de faixas de valores: serve para o selo, não como medida exata.", limits: "Bom até 0,1 · ruim acima de 0,25" },
     errors: { label: "Erros de JS", title: "Erros de JS", text: "parte das visualizações que teve pelo menos um erro de JavaScript não tratado (uma exceção ou uma promessa rejeitada). Os erros, agrupados, ficam na aba Erros de JS." }
   };
   var REASONS = {
@@ -754,6 +754,13 @@
     });
   }
 
+  // Without a value, the service has not sent this operationId yet: it runs a Boto older than the spa's.
+  function serviceP95Cell(seconds) {
+    var td = cell(ms(seconds), "num");
+    if (seconds == null) td.title = "Sem dados do serviço para esta operação no período. O serviço precisa rodar a mesma versão do Boto que o spa, que grava o operationId nas rotas.";
+    return td;
+  }
+
   function callRow(call) {
     return row([
       cell(call.ref),
@@ -762,7 +769,7 @@
       cell(ms(call.p50), "num"),
       cell(ms(call.p95), "num"),
       cell(ms(call.p99), "num"),
-      cell(ms(call.service_p95), "num"),
+      serviceP95Cell(call.service_p95),
       cell(latencySplit(call.p95, call.service_p95)),
       cell(percent(call.error_rate), errorClass(call.error_rate, "num"))
     ]);
