@@ -1,6 +1,6 @@
 # 0041: métricas do frontend (spa) no monitor
 
-Status: aprovada
+Status: implementada
 
 Depende da [0040](0040-spa-template.md) (template spa) e estende a
 [0036](0036-boto-monitor.md) e a [0037](0037-monitor-plugins-http-n-plus-one.md)

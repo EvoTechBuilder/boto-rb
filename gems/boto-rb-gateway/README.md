@@ -137,7 +137,10 @@ with the same `period` parameter as the other queries. The trace endpoint,
 In production, the gateway needs `PANEL_USERS` and `BOTO_MONITOR_TOKEN` in its
 environment. The recommendation is to keep the gateway on the internal network:
 the services reach the ingest, and only people who use the monitor need to reach
-the panel.
+the panel. Do not publish `/_boto/ingest` on a public ingress: point
+`BOTO_MONITOR_URL` at the gateway's internal address. The browser telemetry of a
+spa never goes there directly: the browser posts to the spa's own server
+(`<base>_boto/rum`), which aggregates and ships to the ingest with the token.
 
 ## Panel
 

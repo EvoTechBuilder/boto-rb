@@ -14,8 +14,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `t.frontend true` in `Boto::Template.define` and `Boto::Templates.frontend?`.
 - The gateway (`boto-rb-gateway`) mounts its spa refs at `/<name>` in development, proxied to Vite, and answers `GET /` with `{"status":"up","panel":"<url>/_boto"}` in every environment (no `panel` when the panel is off). The panel lists a spa with `vite`.
 - `Boto::App` takes `frontends:` (the Vite URL of each spa ref of a gateway).
+- Browser telemetry for spa projects (proposal 0041): `plugin.use :telemetry, browser: { sample:, trace_sample:, routes: }` in the spa's `config/plugins.rb`. The generated `src/api/boto/telemetry.ts` (`startTelemetry()`, `setRoute()`) sends Web Vitals (LCP, INP, CLS, FCP, TTFB), JavaScript errors and the latency of each generated-client call to `POST <base>_boto/rum` on the spa's own server, which checks the origin, size and rate, masks tokens, e-mails and long numbers, aggregates and ships to the gateway with the monitor token. The generated client sends `traceparent`, so a sampled trace goes from the page to the SQL. The only new npm dependency is `web-vitals`.
+- The monitor panel shows a spa with its own tabs: Pages (Web Vitals p75 with good, needs improvement and poor ratings, and an info tooltip on each card), JS errors, APIs seen from the browser next to the service p95, Traces and Runtime.
+- A new spa gets `config/plugins.rb` (`:health` and `:telemetry`) and, in a solution with `Gemfile.projects`, its own `Gemfile` and group. With `config/plugins.rb` the spa boots as a `Boto::App` with no endpoints whose plugins run in front of its `dist/`, and `boto deploy` serves it like any service. A spa made before keeps working as files, without telemetry.
+- `Boto::App.new(fallback:)`: a Rack app that answers the paths no route claims (405 stays 405).
+- `Boto::StaticSite` (moved from the CLI to the core) takes `meta:`, injected into `index.html` at boot, and never serves `*.map`.
+- `Boto::ClientIp` (the client IP rule of `:rate_limit`, with `trusted_proxies:`), and `:rate_limit` exposes it as `client_ip`.
+- `Boto::OpenAPI.operation_id(endpoint)`, and the `:telemetry` route series carry the `operation` of their endpoint.
+- `boto run` listening beyond loopback in development generates a `BOTO_MONITOR_TOKEN` when none is set, so the gateway ingest is not open to the network.
+
+### Changed
+
+- `boto check` also checks the plugin gems of a spa with `config/plugins.rb`, and the Botofile refuses a project named `boto` (it would clash with `src/api/boto/`).
+- In production, do not publish `/_boto/ingest` on the ingress: point `BOTO_MONITOR_URL` at the gateway's internal address, so a leaked token is not enough to write from outside.
 
 ### Fixed
+
+- The CLI reports a boot error (such as a spa without `dist/`) as `boto: <message>`, without a backtrace.
 
 - `boto add gateway` now writes `gem "boto-rb-gateway"` in the project's Gemfile, so a deployed gateway loads `:gateway`; a template from any gem adds that gem. A gateway made before needs the line by hand, and `boto check` points at it.
 - A production worker that exits within 10 s of starting is replaced after a delay that starts at 0.5 s and doubles up to 30 s, and after 10 such exits in a row `boto deploy` and `boto run --processes` stop with status 1 instead of forking in a loop.

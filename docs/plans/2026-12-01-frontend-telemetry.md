@@ -1,6 +1,6 @@
 # Plano: telemetria do frontend (spa)
 
-Status: em execução
+Status: concluído (2026-12-02)
 
 Proposta aprovada: [0041](../proposals/0041-frontend-telemetry.md). Design
 aprovado do painel:
@@ -119,28 +119,29 @@ Comandos de teste, a partir da raiz:
 
 ### 4. `Boot` monta o app de um spa
 
-- **Objetivo:** para um projeto frontend com `Gemfile` e `config/` (spa da
-  0041), o `Boot#app` monta um `App` sem endpoints, com os plugins do
+- **Objetivo:** para um projeto frontend com `config/plugins.rb` (spa da
+  0041; o critério não é o `Gemfile`, porque numa solution antiga o spa
+  novo não tem `Gemfile`), o `Boot#app` monta um `App` sem endpoints, com os plugins do
   `config/plugins.rb` e `fallback: Boto::StaticSite.new(dist, meta:)`. A
   `meta` vem do plugin `:telemetry` quando ele tem `browser:`
   (`app.plugin(:telemetry)&.browser_meta(base:)`; até a task 8 existir,
   `nil`). Sem `dist/`, o boot falha com a mensagem do `StaticSite`. Um spa da
-  0040 (sem `Gemfile`) não passa por aqui.
+  0040 (sem `config/plugins.rb`) não passa por aqui.
 - **Arquivos:** `gems/boto-rb/lib/boto/solution/boot.rb` e os testes.
 - **Testes:** spa com `dist/` responde o `index.html`; `:health` do
-  `config/plugins.rb` responde antes; sem `dist/`, erro; spa sem `Gemfile`
-  não é montado.
+  `config/plugins.rb` responde antes; sem `dist/`, erro; spa sem
+  `config/plugins.rb` não é montado.
 - **Dependências:** 2, 3.
 - **Comando:** `cd gems/boto-rb && bundle exec rake test`.
 
 ### 5. `boto deploy` serve o spa pelo `Boot`
 
-- **Objetivo:** um spa com `Gemfile` é deployado como um projeto HTTP (o
+- **Objetivo:** um spa com `config/plugins.rb` é deployado como um projeto HTTP (o
   `Run` com o app do `Boot`), e o `serve_frontend` do `deploy.rb` fica só
-  para o spa da 0040 (sem `Gemfile`). O `DeployPreparation` faz o
+  para o spa da 0040 (sem `config/plugins.rb`). O `DeployPreparation` faz o
   `bundle install` do grupo do spa quando ele tem `Gemfile`.
 - **Arquivos:** `gems/boto-rb-cli/lib/boto/cli/commands/deploy.rb`,
-  `support/deploy_preparation.rb`, `commands/run.rb` (o spa com `Gemfile`
+  `support/deploy_preparation.rb`, `commands/run.rb` (o spa com `config/plugins.rb`
   é um projeto Ruby servível fora de development) e os testes.
 - **Testes:** spa novo no deploy passa pelo `Run` e responde o
   `index.html`; spa antigo segue no `serve_frontend`; `prepare` instala o
