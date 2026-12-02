@@ -175,12 +175,42 @@ module Boto
         end
       end
 
-      # Net::HTTP decodes gzip only when the client did not ask for it, so the compressed bytes arrive as they are.
-      def test_compressed_html_is_left_alone
+      # The browser asks for gzip, but with the meta the proxy leaves Accept-Encoding to Net::HTTP, which decodes it.
+      def test_html_the_browser_asked_compressed_still_gets_the_meta
+        env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip, br")
+        with_canned_server(body: Zlib.gzip(HTML), content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
+          _status, headers, body = FrontendProxy.new(url, meta: META).call(env)
+
+          assert_includes read_body(body), "#{META_TAG}</head>"
+          refute headers.key?("content-encoding")
+        end
+      end
+
+      def test_compressed_html_without_meta_passes_as_it_is
         gzipped = Zlib.gzip(HTML)
         env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip")
         with_canned_server(body: gzipped, content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
-          assert_equal gzipped, read_body(FrontendProxy.new(url, meta: META).call(env)[2]).b
+          assert_equal gzipped, read_body(FrontendProxy.new(url).call(env)[2]).b
+        end
+      end
+
+      def test_with_the_meta_revalidation_headers_are_not_forwarded
+        env = Rack::MockRequest.env_for("/painel/", "HTTP_IF_NONE_MATCH" => 'W/"1"', "HTTP_ACCEPT_ENCODING" => "br")
+        with_echo_server do |url|
+          headers = JSON.parse(read_body(FrontendProxy.new(url, meta: META).call(env)[2]))["headers"]
+
+          refute headers.key?("if-none-match")
+          refute_equal "br", headers["accept-encoding"]
+        end
+      end
+
+      def test_html_with_the_meta_drops_the_etag_of_the_original
+        with_canned_server(body: HTML, content_type: "text/html", headers: ['ETag: W/"23b-abc"']) do |url|
+          with_meta = FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/"))[1]
+          without = FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[1]
+
+          refute with_meta.key?("etag")
+          assert without.key?("etag")
         end
       end
 
