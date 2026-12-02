@@ -31,6 +31,9 @@ module Boto
 
     # BasicObject keeps the Botofile's visible surface down to `solution` and `project`.
     class DSL < BasicObject
+      FRONTEND_NOT_HTTP = %(%s "%s" can only reference HTTP projects, "%s" is %s).freeze
+      FRONTEND_GATEWAY = %(%s "%s" cannot reference the gateway "%s": reference its services).freeze
+
       def initialize(path)
         @path = path
         @solution_name = nil
@@ -136,7 +139,27 @@ module Boto
         @projects.each do |project|
           unknown = project.refs.find { |ref| !names.include?(ref) }
           invalid!(%(unknown reference "#{unknown}"), project.line) if unknown
+          check_frontend_refs(project) if ::Boto::Templates.frontend?(project.template)
         end
+      end
+
+      # Runs after every project is declared, so a reference declared below the frontend is checked too.
+      def check_frontend_refs(project)
+        project.refs.each do |ref|
+          target = @projects.find { |other| other.name == ref }
+          check_frontend_ref(project, target)
+        end
+      end
+
+      # A frontend only consumes HTTP APIs; the gateway only routes to its services, so it is refused too.
+      def check_frontend_ref(project, target)
+        unless ::Boto::Templates.http?(target.template)
+          message = ::Kernel.format(FRONTEND_NOT_HTTP, project.template, project.name, target.name, target.template)
+          invalid!(message, project.line)
+        end
+        return unless ::Boto::Templates.mounts_refs?(target.template)
+
+        invalid!(::Kernel.format(FRONTEND_GATEWAY, project.template, project.name, target.name), project.line)
       end
     end
     private_constant :DSL
