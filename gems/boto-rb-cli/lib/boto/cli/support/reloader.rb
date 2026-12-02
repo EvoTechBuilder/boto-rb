@@ -22,13 +22,17 @@ module Boto
       PROBLEM_TITLE = "Reload failed"
       PROBLEM_ABOUT = "about:blank"
       CONTENT_TYPE = "content-type"
+      AFTER_RELOAD_FAILED = "After reload failed: %s: %s"
 
       # process_env is the snapshot taken before any .env was read, so every rebuilt Boot sees the same process values.
+      # after_reload receives the reloaded solution, and only after a reload that succeeded.
       def initialize(root:, ports:, env_name:, out:, err:, load_solution:, watcher:,
-                     manifest_watchers: {}, clock: MONOTONIC_CLOCK, env: ENV, process_env: nil)
+                     manifest_watchers: {}, clock: MONOTONIC_CLOCK, env: ENV, process_env: nil,
+                     after_reload: ->(_solution) {})
         @root, @ports, @env_name = root, ports, env_name
         @env = env
         @process_env = process_env
+        @after_reload = after_reload
         @out, @err, @load_solution, @watcher = out, err, load_solution, watcher
         @manifest_watchers, @clock = manifest_watchers, clock
         @mutex = Thread::Mutex.new
@@ -113,8 +117,16 @@ module Boto
         build
         @error_app = nil
         report_reloaded(changes, ((@clock.call - started) * MILLISECONDS).round)
+        run_after_reload
       rescue StandardError, ScriptError => e
         fail_reload(e)
+      end
+
+      # Outside the reload's rescue: a failing callback is only a warning, the reload stays in effect.
+      def run_after_reload
+        @after_reload.call(@solution)
+      rescue StandardError => error
+        @err.puts format(AFTER_RELOAD_FAILED, error.class, error.message)
       end
 
       # Assigns @boot before the apps are built, so a partial boot is still shut down by the next #shutdown.

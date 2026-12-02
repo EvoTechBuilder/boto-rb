@@ -79,7 +79,8 @@ module Boto
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
           runtime = if reloading
-                      build_reloader(plan, assignment.ports, env_name, process_env)
+                      regenerate = ->(fresh) { regenerate_clients(fresh, assignment, options, env_name) }
+                      build_reloader(plan, assignment.ports, env_name, process_env, after_reload: regenerate)
                     else
                       Boto::Boot.new(plan, root: cwd, env: env, ports: assignment.ports)
                     end
@@ -237,9 +238,21 @@ module Boto
           frontends&.stop
         end
 
-        def frontend_runner(plan, assignment, options, env_name)
+        # After a reload the clients are written from the reloaded solution (its own sync), again with a warning on failure.
+        def regenerate_clients(solution, assignment, options, env_name)
+          names = frontend_names(solution, assignment.ports).select { |name| refs_declared?(solution, name) }
+          frontend_runner(solution, assignment, options, env_name, names: names).prepare
+        end
+
+        # A frontend whose API was removed from the Botofile has nothing to generate its client from.
+        def refs_declared?(solution, name)
+          declared = solution.projects.map(&:name)
+          solution.project(name).refs.all? { |ref| declared.include?(ref) }
+        end
+
+        def frontend_runner(plan, assignment, options, env_name, names: frontend_names(plan, assignment.ports))
           FrontendRunner.new(
-            plan: plan, names: frontend_names(plan, assignment.ports), ports: assignment.ports,
+            plan: plan, names: names, ports: assignment.ports,
             gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
             enabled: frontends_allowed?(options, env_name),
             client_sync: client_sync_factory.call(root: cwd, solution: plan, err: err), vite_factory: vite_factory
@@ -296,12 +309,12 @@ module Boto
           ports.to_h { |name, port| [port, runtime.app(name, env_name: env_name)] }
         end
 
-        def build_reloader(plan, ports, env_name, process_env)
+        def build_reloader(plan, ports, env_name, process_env, after_reload:)
           Boto::CLI::Reloader.new(
             root: cwd, ports: ports, env_name: env_name, out: out, err: err,
             load_solution: -> { solution },
             watcher: Boto::CLI::FileWatcher.new(code_patterns(plan)),
-            manifest_watchers: manifest_watchers, env: env, process_env: process_env
+            manifest_watchers: manifest_watchers, env: env, process_env: process_env, after_reload: after_reload
           )
         end
 

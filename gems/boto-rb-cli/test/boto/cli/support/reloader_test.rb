@@ -208,6 +208,38 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     refute_includes @out.string, "Reloaded"
   end
 
+  def test_after_reload_gets_the_reloaded_solution_once
+    reloaded = []
+    build_reloader(after_reload: ->(solution) { reloaded << solution })
+    assert_empty reloaded
+
+    write_ping(ping_source(2))
+    @watcher.touch
+    ping_version
+
+    assert_equal [[API]], reloaded.map { |solution| solution.projects.map(&:name) }
+  end
+
+  def test_after_reload_is_not_called_when_the_reload_fails
+    reloaded = []
+    build_reloader(after_reload: ->(solution) { reloaded << solution })
+    write_ping("class Api::Ping < Boto::Endpoint\n  def call = { v: 1\nend\n")
+    @watcher.touch
+
+    assert_equal 500, get_ping.status
+    assert_empty reloaded
+  end
+
+  def test_failing_after_reload_warns_and_the_reload_stays
+    build_reloader(after_reload: ->(_solution) { raise "boom" })
+    write_ping(ping_source(2))
+    @watcher.touch
+
+    assert_equal 2, ping_version
+    assert_includes @err.string, "After reload failed: RuntimeError: boom"
+    assert_includes @out.string, "Reloaded"
+  end
+
   private
 
   # Solution .env values are written to the real ENV at boot, so the key is restored after the test.
@@ -250,12 +282,12 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     dir
   end
 
-  def build_reloader(manifest_watchers: {}, process_env: {}, ports: { API => PORT })
+  def build_reloader(manifest_watchers: {}, process_env: {}, ports: { API => PORT }, after_reload: ->(_solution) {})
     @reloader = Boto::CLI::Reloader.new(
       root: @dir, ports: ports, env_name: ENV_NAME, out: @out, err: @err,
       load_solution: -> { Boto::Botofile.load(File.join(@dir, BOTOFILE_NAME)) },
       watcher: @watcher, manifest_watchers: manifest_watchers, clock: ZERO_CLOCK,
-      process_env: process_env
+      process_env: process_env, after_reload: after_reload
     )
   end
 

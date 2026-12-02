@@ -473,6 +473,24 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     assert_equal [1, 2], responses
   end
 
+  def test_development_reload_rewrites_the_client_of_a_frontend
+    events = []
+    with_frontend_solution do |dir|
+      env_file = File.join(dir, "apps", PEDIDOS, ".env")
+      script = lambda do |apps_by_port|
+        touch_future(env_file)
+        Rack::MockRequest.new(apps_by_port.fetch(4101)).get("/")
+      end
+      factory = ->(apps_by_port, host:, **) { ScriptedServer.new(apps_by_port, host: host, script: script) }
+
+      Boto::CLI::Commands::Run.new([PAINEL], out: StringIO.new, err: StringIO.new, cwd: dir, server_factory: factory,
+                                             env: {}, client_sync_factory: ->(**) { FakeClientSync.new(events) },
+                                             vite_factory: ->(**options) { FakeVite.new(events, options) }).call
+    end
+
+    assert_equal [[:client, PAINEL], [:spawn, PAINEL], [:client, PAINEL], [:stop, PAINEL]], events
+  end
+
   def test_second_signal_during_the_drain_fails_and_marks_the_drain_interrupted
     out = StringIO.new
 
