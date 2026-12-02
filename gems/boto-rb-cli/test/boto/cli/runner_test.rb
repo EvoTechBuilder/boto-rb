@@ -120,6 +120,18 @@ class Boto::CLI::RunnerTest < Minitest::Test
     assert_includes @err.string, "Fix: boto ref orders billing"
   end
 
+  def test_boot_error_is_reported_without_backtrace
+    File.write(File.join(@cwd, "Botofile"), %(solution "shop"\nproject "painel", template: :spa\n))
+    FileUtils.mkdir_p(File.join(@cwd, "apps/painel/config"))
+    File.write(File.join(@cwd, "apps/painel/config/plugins.rb"), "Boto::Plugin.configure { |plugin| }\n")
+
+    status = runner.run(%w[deploy])
+
+    assert_equal 1, status
+    assert_includes @err.string, "boto: "
+    assert_includes @err.string, "dist directory not found"
+  end
+
   private
 
   def runner
