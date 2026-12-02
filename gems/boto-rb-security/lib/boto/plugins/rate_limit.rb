@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "ipaddr"
-
 module Boto
   module Plugins
     # Limits how many requests a client key may make per fixed window. The default key is the
@@ -68,7 +66,7 @@ module Boto
         @limit = positive_integer!(limit, :limit)
         @period = positive_integer!(period, :period)
         @key = callable_key!(key)
-        @trusted_proxies = parse_proxies(trusted_proxies)
+        @client_ip = Boto::ClientIp.new(trusted_proxies: trusted_proxies)
         @store = build_store(store, clock, max_keys)
       end
 
@@ -92,12 +90,6 @@ module Boto
         raise ArgumentError, "key must be nil or a callable, got #{key.inspect}"
       end
 
-      def parse_proxies(entries)
-        raise ArgumentError, "trusted_proxies must be an Array" unless entries.is_a?(Array)
-
-        entries.map { |entry| IPAddr.new(entry) }
-      end
-
       def too_many_requests(reset_in)
         Boto::Error::TooManyRequests.new(reset_in).to_response
       end
@@ -111,31 +103,7 @@ module Boto
       end
 
       def client_key(env)
-        @key ? @key.call(env) : client_ip(env)
-      end
-
-      def client_ip(env)
-        remote = env["REMOTE_ADDR"]
-        forwarded = env["HTTP_X_FORWARDED_FOR"]
-        return remote unless forwarded && trusted?(remote)
-
-        forwarded_client(forwarded.split(",").map(&:strip), remote)
-      end
-
-      # The rightmost hop that is not a trusted proxy is the client; falls back to the leftmost hop.
-      def forwarded_client(hops, remote)
-        hops.reverse.find { |hop| !trusted?(hop) } || hops.first || remote
-      end
-
-      def trusted?(address)
-        ip = parse_ip(address)
-        !ip.nil? && @trusted_proxies.any? { |proxy| proxy.include?(ip) }
-      end
-
-      def parse_ip(address)
-        IPAddr.new(address.to_s)
-      rescue IPAddr::Error
-        nil
+        @key ? @key.call(env) : @client_ip.call(env)
       end
     end
   end
