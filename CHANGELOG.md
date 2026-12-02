@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The `spa` template: `boto add spa painel --refs pedidos` creates a React frontend with Vite and TypeScript (`package.json`, `vite.config.ts`, `src/`, `bin/` and a `Dockerfile` that builds it with Node and serves it with `boto deploy`). It has no Gemfile and no group in `Gemfile.projects`. A spa references only HTTP projects: a library or a gateway is refused by the Botofile.
+- `boto client [project] [--check]` writes a typed TypeScript client for each API a spa references in `src/api/<ref>/` (`types.ts` and `client.ts`, from the OpenAPI document, with no npm dependency). `--check` exits 1 and lists the stale files.
+- `boto run` starts the Vite dev server of each spa it serves, writes its client first and again after each reload, and stops Vite on shutdown. With a gateway, the spa answers at `http://host:3000/<name>/` with HMR; its API calls go to `/<ref>` through the Vite proxy. Run `npm install` in the spa first.
+- `boto deploy` serves the `dist/` of a lone spa (SPA fallback to `index.html`, immutable cache for `/assets/`), and `boto deploy prepare` writes a fresh `src/api/` into the reduced solution, so a contract change breaks the image build.
+- `boto check` fails when the client of a spa is stale (`boto client <project>` fixes it) and warns about a `GET /` endpoint in a gateway project.
+- `t.frontend true` in `Boto::Template.define` and `Boto::Templates.frontend?`.
+- The gateway (`boto-rb-gateway`) mounts its spa refs at `/<name>` in development, proxied to Vite, and answers `GET /` with `{"status":"up","panel":"<url>/_boto"}` in every environment (no `panel` when the panel is off). The panel lists a spa with `vite`.
+- `Boto::App` takes `frontends:` (the Vite URL of each spa ref of a gateway).
+
 ### Fixed
 
 - `boto add gateway` now writes `gem "boto-rb-gateway"` in the project's Gemfile, so a deployed gateway loads `:gateway`; a template from any gem adds that gem. A gateway made before needs the line by hand, and `boto check` points at it.

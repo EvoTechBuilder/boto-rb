@@ -1,6 +1,6 @@
 # 0039: peças para montar a autenticação da API
 
-Status: **aprovada**
+Status: **implementada**
 
 ## Problema
 

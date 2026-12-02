@@ -1,6 +1,6 @@
 # 0036: monitoramento próprio do Boto (agente no `:telemetry`, monitor no gateway)
 
-Status: **aprovada**
+Status: **implementada**
 
 Design aprovado do painel: [docs/design/gateway-monitor.html](../design/gateway-monitor.html).
 
