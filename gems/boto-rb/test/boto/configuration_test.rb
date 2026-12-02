@@ -85,6 +85,13 @@ module Boto
       assert_equal "test", plugin.env_name
     end
 
+    def test_options_of_returns_the_declared_options_without_building
+      @config.use ConfigurationTestPlugins::Allowing, allow: %w[api.loja.com]
+
+      assert_equal({ allow: %w[api.loja.com] }, @config.options_of(:allowing))
+      assert_nil @config.options_of(:missing)
+    end
+
     def test_use_returns_self
       assert_same @config, @config.use(ConfigurationTestPlugins::Hosts)
     end

@@ -95,7 +95,7 @@ module Boto
         end
 
         def warn_monitor_url(plan, names)
-          http_projects(plan, names).flat_map { monitor_url_warnings(plan, _1) }.each { err.puts _1 }
+          monitored_projects(plan, names).flat_map { monitor_url_warnings(plan, _1) }.each { err.puts _1 }
         end
 
         def warn_loaded_folders(plan, names)
@@ -136,7 +136,15 @@ module Boto
         end
 
         def monitor_url_warnings(plan, project)
-          MonitorUrlWarning.new(project: project.name, configuration: configuration_for(plan, project.name)).warnings
+          configuration = configuration_for(plan, project.name)
+          MonitorUrlWarning.new(project: project.name, configuration:).warnings +
+            BrowserSampleWarning.new(project: project.name, configuration:).warnings
+        end
+
+        # The projects that can run :telemetry: the HTTP ones and the spas with a config/plugins.rb.
+        def monitored_projects(plan, names)
+          http_projects(plan, names) +
+            selected_projects(plan, names).select { FrontendApp.with_app?(_1, root: cwd) }
         end
 
         def http_projects(plan, names)

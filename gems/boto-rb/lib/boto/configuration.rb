@@ -175,6 +175,9 @@ module Boto
 
     def declared?(name) = @declarations.key?(name.to_sym)
 
+    # The options a plugin was declared with, merged across the files; nil when it is not declared. Nothing is built.
+    def options_of(name) = @declarations[name.to_sym]&.options
+
     def remove(name)
       ensure_not_built!
       removed = @declarations.delete(name.to_sym)
