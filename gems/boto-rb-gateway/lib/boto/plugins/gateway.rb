@@ -28,10 +28,12 @@ module Boto
         @namespace = Object.const_get(app.title)
         @setup.check!(app.plugins.map { |plugin| plugin.class.plugin_name })
         @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::Gateway::MonitorSetup::AUTH_PLUGIN }
-        @mounts = Boto::Gateway::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes)
+        @mounts = Boto::Gateway::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes,
+                                            frontends: app.frontends)
         @router = production? ? nil : Rack::URLMap.new(@mounts.apps_by_prefix)
         @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name,
                                           monitor_api: -> { monitor_api }, retention: @retention_days) if panel?
+        @home = Boto::Gateway::Home.new(panel: panel?)
       end
 
       # Panel is on in development and production; test keeps it off. An explicit true or false wins.
@@ -61,6 +63,7 @@ module Boto
       end
 
       def call(env, app)
+        return @home.call(env) if Boto::Gateway::Home.request?(env)
         return ingest_app.call(env) if ingest_request?(env)
         return panel_guard.call(env, @panel) if panel_request?(env)
         return app.call(env) unless @router

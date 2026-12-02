@@ -153,6 +153,17 @@ module Boto
         assert_equal 0, solution["requests"]
       end
 
+      def test_frontend_is_listed_as_vite_without_routes_and_not_counted_as_service
+        request = Rack::MockRequest.new(gateway_app(frontends: { "painel" => "http://127.0.0.1:1" }))
+        frontend = JSON.parse(request.get("/_boto/services.json").body)["services"].last
+        html = request.get("/_boto").body
+
+        assert_equal ["painel", "frontend", "/painel", []],
+                     [frontend["name"], frontend["kind"], frontend["prefix"], frontend["routes"]]
+        assert_includes html, "<span class=\"muted\">vite</span>"
+        assert_includes html, "<div class=\"stat__value\">2</div>"
+      end
+
       def test_monitor_root_without_a_resource_is_not_found
         assert_equal 404, mock.get("/_boto/monitor").status
       end
@@ -185,9 +196,10 @@ module Boto
         Rack::MockRequest.new(gateway_app(plugin: plugin, namespace: namespace))
       end
 
-      def gateway_app(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway)
+      def gateway_app(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway,
+                      frontends: {})
         services = { "catalogo" => PanelFakes.catalogo_app, "pedidos" => PanelFakes.pedidos_app }
-        PanelFakes.gateway_app(services: services, plugins: [plugin], namespace: namespace)
+        PanelFakes.gateway_app(services: services, plugins: [plugin], namespace: namespace, frontends: frontends)
       end
 
       def panel(monitor_api:)

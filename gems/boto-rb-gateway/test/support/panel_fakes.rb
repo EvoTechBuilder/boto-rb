@@ -94,9 +94,10 @@ module PanelFakes
     STARTED_APPS.clear
   end
 
-  def gateway_app(services:, plugins: [Boto::Plugins::Gateway.new(env_name: "development")], namespace: Gateway)
+  def gateway_app(services:, plugins: [Boto::Plugins::Gateway.new(env_name: "development")], namespace: Gateway,
+                  frontends: {})
     started(Boto::App.new(namespace: namespace, plugins: plugins, env_name: "development", env: gateway_env,
-                          services: services))
+                          services: services, frontends: frontends))
   end
 
   def default_services

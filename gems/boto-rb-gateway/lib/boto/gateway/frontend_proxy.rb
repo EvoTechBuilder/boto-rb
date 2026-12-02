@@ -12,6 +12,8 @@ module Boto
       READ_TIMEOUT = 30
       UNAVAILABLE_STATUS = 502
       UNAVAILABLE_MESSAGE = "frontend unavailable"
+      REDIRECT_STATUS = 308
+      ROOT_PATH = "/"
       HOP_BY_HOP = %w[
         connection keep-alive proxy-authenticate proxy-authorization proxy-connection te trailer transfer-encoding upgrade
       ].freeze
@@ -25,12 +27,19 @@ module Boto
       end
 
       def call(env)
+        return slash_redirect(env) if env["PATH_INFO"].to_s.empty?
+
         rack_response(forward(env))
       rescue *UNAVAILABLE_ERRORS
         unavailable_response
       end
 
       private
+
+      # Vite's base is "/<name>/": without the slash, its relative asset links would resolve outside the frontend.
+      def slash_redirect(env)
+        [REDIRECT_STATUS, { "location" => request_path(env.merge("PATH_INFO" => ROOT_PATH)) }, []]
+      end
 
       def forward(env)
         Net::HTTP.start(@uri.host, @uri.port, open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|

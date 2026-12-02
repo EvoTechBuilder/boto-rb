@@ -3,7 +3,8 @@
 module Boto
   module Gateway
     # What the panel shows of one service. Route paths have no prefix; the prefix is added to the links.
-    ServiceInfo = Data.define(:name, :prefix, :port, :random_port, :health, :routes, :openapi, :swagger, :scalar, :env)
+    ServiceInfo = Data.define(:name, :prefix, :kind, :port, :random_port, :health, :routes, :openapi, :swagger,
+                              :scalar, :env)
 
     class ServiceInfo
       Route = Data.define(:verb, :path, :endpoint)
@@ -12,10 +13,25 @@ module Boto
       OPENAPI_PLUGIN = :openapi
       SWAGGER_PLUGIN = :swagger_ui
       SCALAR_PLUGIN = :scalar
+      SERVICE = :service
+      FRONTEND = :frontend
+
+      # A frontend has no app of its own in the gateway: it is a FrontendProxy, shown as "vite" with no routes.
+      def self.for_entry(name, prefix, mounted, solution_keys, host: nil)
+        return frontend(name, prefix) if mounted.is_a?(FrontendProxy)
+
+        build(name, prefix, mounted, solution_keys, host: host)
+      end
+
+      def self.frontend(name, prefix)
+        new(name: name, prefix: prefix, kind: FRONTEND, port: nil, random_port: false,
+            health: Health::Result.new(status: Health::NONE, detail: nil), routes: [], openapi: nil,
+            swagger: nil, scalar: nil, env: [])
+      end
 
       # host: the panel request's host, so a service with :hosts accepts the probe as it accepts the panel.
       def self.build(name, prefix, app, solution_keys, host: nil)
-        new(name: name, prefix: prefix, port: app.port, random_port: random_port?(app),
+        new(name: name, prefix: prefix, kind: SERVICE, port: app.port, random_port: random_port?(app),
             health: Health.check(app, host: host), routes: routes_of(app),
             openapi: "#{prefix}#{openapi_path(app)}", swagger: doc_link(app, prefix, SWAGGER_PLUGIN),
             scalar: doc_link(app, prefix, SCALAR_PLUGIN),
@@ -47,6 +63,8 @@ module Boto
       def self.plugin_named(app, name)
         app.plugins.find { |plugin| plugin.class.plugin_name == name }
       end
+
+      def frontend? = kind == FRONTEND
 
       def ready? = health.status == Health::READY
 

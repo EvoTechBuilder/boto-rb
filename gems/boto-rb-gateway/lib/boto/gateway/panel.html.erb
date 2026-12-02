@@ -30,7 +30,7 @@
 <main class="panel">
   <div id="services-view" class="panel-view" hidden>
   <section class="summary" aria-label="Summary">
-    <div class="stat"><div class="stat__label">Services</div><div class="stat__value"><%= page.services.size %></div></div>
+    <div class="stat"><div class="stat__label">Services</div><div class="stat__value"><%= page.service_count %></div></div>
     <div class="stat"><div class="stat__label">Ready</div><div class="stat__value stat__value--ready"><%= page.ready_count %></div></div>
     <div class="stat"><div class="stat__label">Not ready</div><div class="stat__value stat__value--failing"><%= page.failing_count %></div></div>
     <div class="stat"><div class="stat__label">Routes</div><div class="stat__value"><%= page.route_count %></div></div>
@@ -68,6 +68,17 @@
     </div>
 
     <% page.services.each_with_index do |service, index| %>
+    <% if service.frontend? %>
+    <article class="service">
+      <div class="service__head">
+        <div class="service__identity">
+          <h2 class="service__name"><%= h(service.name) %></h2>
+          <code class="prefix"><%= h(service.prefix) %></code>
+        </div>
+        <div class="service__status"><span class="muted">vite</span></div>
+      </div>
+    </article>
+    <% else %>
     <article class="service">
       <div class="service__head">
         <div class="service__identity">
@@ -132,6 +143,7 @@
         </div>
       </details>
     </article>
+    <% end %>
     <% end %>
   </section>
   </div>

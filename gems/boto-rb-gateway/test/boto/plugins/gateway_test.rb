@@ -3,6 +3,7 @@
 require "test_helper"
 require "rack/mock"
 require "json"
+require "socket"
 require "sequel"
 require "boto/database"
 require "boto/telemetry/in_process"
@@ -38,7 +39,7 @@ end
 module Boto
   module Plugins
     class GatewayTest < Minitest::Test
-      FakeApp = Struct.new(:services, :plugins, :title)
+      FakeApp = Struct.new(:services, :plugins, :title, :frontends)
       GATEWAY = ->(env) { [200, {}, ["gateway #{env["PATH_INFO"]}"]] }
       TITLE = "GatewayPluginFakes::Gate"
       NAMESPACE = GatewayPluginFakes::Gate
@@ -135,6 +136,55 @@ module Boto
 
         assert_equal "catalogo|/catalogo|/products/1", request.get("/catalogo/products/1").body
         assert_equal 200, request.get("/own").status
+      end
+
+      def test_root_answers_the_status_and_the_panel_in_development
+        response = JSON.parse(attached(env_name: "development").call(env_for("/"), GATEWAY)[2].first)
+
+        assert_equal({ "status" => "up", "panel" => "http://example.org/_boto" }, response)
+      end
+
+      def test_root_answers_in_production_with_the_panel
+        response = Rack::MockRequest.new(production_app).get("/")
+
+        assert_equal 200, response.status
+        assert_equal "http://example.org/_boto", JSON.parse(response.body)["panel"]
+      end
+
+      def test_root_has_no_panel_key_when_the_panel_is_off
+        response = JSON.parse(attached(env_name: "test").call(env_for("/"), GATEWAY)[2].first)
+
+        assert_equal({ "status" => "up" }, response)
+      end
+
+      def test_root_panel_link_uses_the_forwarded_https_scheme
+        env = env_for("/", "HTTP_X_FORWARDED_PROTO" => "https", "HTTP_HOST" => "example.org")
+        response = JSON.parse(attached(env_name: "development").call(env, GATEWAY)[2].first)
+
+        assert_equal "https://example.org/_boto", response["panel"]
+      end
+
+      def test_post_root_and_other_paths_keep_the_normal_path
+        gateway = attached(env_name: "development")
+
+        assert_equal "gateway /", gateway.call(env_for("/", method: "POST"), GATEWAY)[2].first
+        assert_equal "gateway /x", call_path("/x", gateway)
+      end
+
+      def test_frontend_is_mounted_under_its_name_and_proxied
+        gateway = attached_with_frontends("painel" => closed_url)
+        status, _headers, body = gateway.call(env_for("/painel/x"), GATEWAY)
+
+        assert_equal 502, status
+        assert_equal "frontend unavailable", JSON.parse(body.first)["error"]
+      end
+
+      def test_frontend_without_slash_redirects_keeping_the_query
+        gateway = attached_with_frontends("painel" => closed_url)
+        status, headers, _body = gateway.call(env_for("/painel?v=2"), GATEWAY)
+
+        assert_equal 308, status
+        assert_equal "/painel/?v=2", headers["location"]
       end
 
       def test_production_needs_the_auth_plugin
@@ -257,8 +307,8 @@ module Boto
         plugin(env_name: env_name, **options).tap { |gateway| gateway.attach(fake_app) }
       end
 
-      def fake_app(plugins: @plugins)
-        FakeApp.new(@services, plugins, TITLE)
+      def fake_app(plugins: @plugins, frontends: {})
+        FakeApp.new(@services, plugins, TITLE, frontends)
       end
 
       def production(plugins: [auth, database], env: TOKEN_ENV, **options)
@@ -297,8 +347,22 @@ module Boto
       end
 
       def call_path(path, gateway = attached)
-        response = gateway.call(Rack::MockRequest.env_for(path), GATEWAY)
+        response = gateway.call(env_for(path), GATEWAY)
         response[2].first
+      end
+
+      def env_for(path, headers = {}) = Rack::MockRequest.env_for(path, headers)
+
+      def attached_with_frontends(frontends)
+        plugin.tap { |gateway| gateway.attach(fake_app(frontends: frontends)) }
+      end
+
+      # A port that was just free: nothing listens there, so the proxy answers 502 without leaving the machine.
+      def closed_url
+        server = TCPServer.new("127.0.0.1", 0)
+        port = server.addr[1]
+        server.close
+        "http://127.0.0.1:#{port}"
       end
     end
   end

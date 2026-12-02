@@ -120,6 +120,17 @@ module Boto
         end
       end
 
+      def test_bare_prefix_redirects_to_the_slash_keeping_the_query_without_forwarding
+        env = Rack::MockRequest.env_for("/painel?v=2")
+        env["SCRIPT_NAME"] = "/painel"
+        env["PATH_INFO"] = ""
+
+        status, headers, _body = FrontendProxy.new("http://127.0.0.1:1").call(env)
+
+        assert_equal 308, status
+        assert_equal "/painel/?v=2", headers["location"]
+      end
+
       def test_unavailable_frontend_gives_502_json
         url = closed_url
         status, headers, body = FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/x"))

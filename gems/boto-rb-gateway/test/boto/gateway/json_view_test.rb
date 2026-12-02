@@ -7,7 +7,7 @@ require_relative "../../support/panel_fakes"
 module Boto
   module Gateway
     class JsonViewTest < Minitest::Test
-      SERVICE_KEYS = %w[name prefix port health routes openapi swagger scalar env].freeze
+      SERVICE_KEYS = %w[name prefix kind port health routes openapi swagger scalar env].freeze
 
       def test_top_level_shape
         data = parsed(PanelFakes.page)

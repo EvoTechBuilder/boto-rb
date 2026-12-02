@@ -18,10 +18,10 @@ module Boto
       end
 
       def service_hash(service, page)
-        { name: service.name, prefix: service.prefix, port: service.port,
+        { name: service.name, prefix: service.prefix, kind: service.kind.to_s, port: service.port,
           health: { status: service.health.status.to_s, detail: service.health.detail },
           routes: service.routes.map { |route| route_hash(route) },
-          openapi: page.link(service.openapi), swagger: service.swagger && page.link(service.swagger),
+          openapi: service.openapi && page.link(service.openapi), swagger: service.swagger && page.link(service.swagger),
           scalar: service.scalar && page.link(service.scalar),
           env: service.env.map { |row| row_hash(row) } }
       end

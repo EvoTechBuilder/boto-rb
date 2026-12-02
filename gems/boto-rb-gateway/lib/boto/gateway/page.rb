@@ -9,7 +9,9 @@ module Boto
         solution_keys = EnvRows.solution_keys(gateway_app.env)
         new(gateway: project_name(gateway_app.title), env_name: env_name, host: host, base: base,
             solution_env: EnvRows.solution(gateway_app.env), retention: retention,
-            services: mounts.entries.map { |name, prefix, app| ServiceInfo.build(name, prefix, app, solution_keys, host: host) })
+            services: mounts.entries.map do |name, prefix, app|
+              ServiceInfo.for_entry(name, prefix, app, solution_keys, host: host)
+            end)
       end
 
       # The namespace is the project name in CamelCase (Borda, LojaBorda); the panel shows the project name.
@@ -20,6 +22,9 @@ module Boto
       def link(path) = "#{base}#{path}"
 
       def production? = env_name == MonitorSetup::PRODUCTION
+
+      # Frontends are listed but are not services: the summary counts only the backends.
+      def service_count = services.count { |service| !service.frontend? }
 
       def ready_count = services.count(&:ready?)
 
