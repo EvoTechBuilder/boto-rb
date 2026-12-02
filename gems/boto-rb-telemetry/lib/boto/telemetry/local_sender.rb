@@ -6,12 +6,15 @@ module Boto
     # test sink. Like Sender, it runs one background thread (started after the fork) and stop sends the last batch.
     class LocalSender
       STOP_TIMEOUT = 5
+      FAILED_MESSAGE = "boto telemetry: a batch was not delivered (%<error>s: %<message>s)"
 
       attr_reader :thread
 
-      def initialize(interval:, transport:)
+      def initialize(interval:, transport:, err: $stderr)
         @interval = interval
         @transport = transport
+        @err = err
+        @last_failure = nil
         @wakeup = Thread::Queue.new
         @lock = Thread::Mutex.new
         @stopping = false
@@ -39,12 +42,21 @@ module Boto
           batch = @build_batch.call
           @transport.call(batch) if batch
         end
-      rescue StandardError
+      rescue StandardError => error
         # The loop must keep running; the next batch carries the data, so a failed one is not retried.
-        nil
+        report(error)
       end
 
       private
+
+      # A batch the receiver refuses (an invalid one, say) would otherwise vanish; each distinct failure is told once.
+      def report(error)
+        failure = [error.class, error.message]
+        return if failure == @last_failure
+
+        @last_failure = failure
+        @err.puts format(FAILED_MESSAGE, error: error.class, message: error.message)
+      end
 
       def run
         until @stopping

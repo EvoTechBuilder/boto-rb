@@ -16,8 +16,8 @@ class LocalSenderTest < Minitest::Test
     @senders.each(&:stop)
   end
 
-  def sender(interval: LONG_INTERVAL, transport: ->(batch) { @received << batch })
-    Boto::Telemetry::LocalSender.new(interval:, transport:).tap { |built| @senders << built }
+  def sender(interval: LONG_INTERVAL, transport: ->(batch) { @received << batch }, err: StringIO.new)
+    Boto::Telemetry::LocalSender.new(interval:, transport:, err:).tap { |built| @senders << built }
   end
 
   def test_flush_hands_the_built_batch_to_the_transport
@@ -46,6 +46,15 @@ class LocalSenderTest < Minitest::Test
     built = sender(transport: ->(_batch) { raise "gateway down" }).start { :batch }
 
     assert_nil built.flush
+  end
+
+  def test_a_failed_batch_is_reported_once_per_distinct_failure
+    err = StringIO.new
+    built = sender(transport: ->(_batch) { raise ArgumentError, "page sum must be a number" }, err:).start { :batch }
+
+    2.times { built.flush }
+
+    assert_equal "boto telemetry: a batch was not delivered (ArgumentError: page sum must be a number)\n", err.string
   end
 
   def test_stop_before_start_is_a_no_op
