@@ -49,6 +49,21 @@ class Boto::CLI::PortPlanTest < Minitest::Test
     assert_equal %w[users], result.random
   end
 
+  def test_frontend_ref_of_a_gateway_gets_a_free_port
+    entries = [entry("borda", gateway: true, refs: %w[pedidos painel]), entry("pedidos"), entry("painel")]
+    result = plan(entries, free: free_ports(6001, 6002))
+
+    assert_equal({ "borda" => 3000, "pedidos" => 6001, "painel" => 6002 }, result.ports)
+    assert_equal %w[pedidos painel], result.random
+  end
+
+  def test_frontend_without_a_gateway_takes_the_sequence
+    result = plan([entry("pedidos"), entry("painel")])
+
+    assert_equal({ "pedidos" => 3000, "painel" => 3001 }, result.ports)
+    assert_empty result.random
+  end
+
   def test_invalid_port_raises
     ["abc", "", "-1", "70000", "4101 "].each do |value|
       error = assert_raises(Boto::CLI::Error) { plan([entry("catalogo", port: value)]) }

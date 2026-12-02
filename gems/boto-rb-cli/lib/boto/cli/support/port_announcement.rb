@@ -8,13 +8,17 @@ module Boto
       PANEL_NAME = "panel"
       PANEL_PATH = "/_boto"
       RANDOM_TAG = " (random)"
+      VITE_TAG = "(vite)"
+      VITE_TARGET = "(vite %<url>s)"
       # Services are mounted at /<name>. The CLI does not read the gateway's `prefixes:`, so that path is fixed here.
       COLUMN_GAPS = [2, 3].freeze
 
-      def initialize(result, host:, development:)
+      # frontends: names of the projects that run Vite, so the announcement marks them.
+      def initialize(result, host:, development:, frontends: [])
         @result = result
         @host = host
         @development = development
+        @frontends = frontends
       end
 
       def lines
@@ -25,10 +29,15 @@ module Boto
 
       private
 
-      attr_reader :result, :host, :development
+      attr_reader :result, :host, :development, :frontends
 
       def project_lines
-        result.ports.map { |name, port| "  #{name}  #{url(port)}" }
+        result.ports.map { |name, port| project_line(name, port) }
+      end
+
+      def project_line(name, port)
+        line = "  #{name}  #{url(port)}"
+        frontend?(name) ? "#{line} #{VITE_TAG}" : line
       end
 
       def gateway_block(name, refs)
@@ -39,8 +48,18 @@ module Boto
       end
 
       def service_row(gateway_port, ref)
-        tag = result.random.include?(ref) ? RANDOM_TAG : ""
-        [ref, url(gateway_port, "/#{ref}"), "#{url(result.ports.fetch(ref))}#{tag}"]
+        [ref, url(gateway_port, "/#{ref}"), target(ref)]
+      end
+
+      def target(ref)
+        address = url(result.ports.fetch(ref))
+        return format(VITE_TARGET, url: address) if frontend?(ref)
+
+        "#{address}#{result.random.include?(ref) ? RANDOM_TAG : ""}"
+      end
+
+      def frontend?(name)
+        frontends.include?(name)
       end
 
       # The last cell of a row is not padded, so rows with fewer cells end without trailing spaces.

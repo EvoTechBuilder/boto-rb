@@ -12,6 +12,14 @@ class Boto::CLI::PortAnnouncementTest < Minitest::Test
   PLAIN_RESULT = Boto::CLI::PortPlan::Result.new(
     ports: { "catalogo" => 4101, "users" => 3000 }, random: [], gateways: {}
   )
+  FRONTEND_GATEWAY_RESULT = Boto::CLI::PortPlan::Result.new(
+    ports: { "catalogo" => 4101, "painel" => 6002, "borda" => 3000 },
+    random: %w[painel],
+    gateways: { "borda" => %w[catalogo painel] }
+  )
+  PLAIN_FRONTEND_RESULT = Boto::CLI::PortPlan::Result.new(
+    ports: { "catalogo" => 4101, "painel" => 3000 }, random: [], gateways: {}
+  )
 
   def test_gateway_block_lists_services_and_panel_in_development
     expected = [
@@ -37,9 +45,26 @@ class Boto::CLI::PortAnnouncementTest < Minitest::Test
     assert_equal expected, lines(PLAIN_RESULT, development: true)
   end
 
+  def test_frontend_in_the_gateway_block_shows_its_path_and_vite_url
+    expected = [
+      "Gateway borda on http://localhost:3000",
+      "  catalogo  http://localhost:3000/catalogo   http://localhost:4101",
+      "  painel    http://localhost:3000/painel     (vite http://localhost:6002)",
+      "  panel     http://localhost:3000/_boto"
+    ]
+
+    assert_equal expected, lines(FRONTEND_GATEWAY_RESULT, development: true, frontends: %w[painel])
+  end
+
+  def test_frontend_without_gateways_ends_with_vite
+    expected = ["  catalogo  http://localhost:4101", "  painel  http://localhost:3000 (vite)"]
+
+    assert_equal expected, lines(PLAIN_FRONTEND_RESULT, development: true, frontends: %w[painel])
+  end
+
   private
 
-  def lines(result, development:)
-    Boto::CLI::PortAnnouncement.new(result, host: HOST, development: development).lines
+  def lines(result, development:, frontends: [])
+    Boto::CLI::PortAnnouncement.new(result, host: HOST, development: development, frontends: frontends).lines
   end
 end
