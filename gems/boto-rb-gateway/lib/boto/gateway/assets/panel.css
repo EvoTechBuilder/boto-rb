@@ -710,6 +710,8 @@ h1, h2 { margin: 0; }
 .vital--warn { background: #ffedd5; color: #9a3412; }
 .vital--poor { background: #fee2e2; color: #b42318; }
 
+/* A card with an ⓘ puts it at the other end of its label, as in the approved design */
+.stat__label:has(> .info) { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .info { position: relative; display: inline-flex; }
 .info__btn { font: inherit; font-size: 11px; font-weight: 700; width: 16px; height: 16px; border-radius: 50%; border: 1px solid #a1a1aa; background: #fff; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; cursor: help; }
 .info__btn:hover,
