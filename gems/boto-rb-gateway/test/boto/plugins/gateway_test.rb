@@ -7,7 +7,9 @@ require "socket"
 require "sequel"
 require "boto/database"
 require "boto/telemetry/in_process"
+require "cgi/escape"
 require_relative "../gateway/monitor/batch_fixture"
+require_relative "../../support/canned_server"
 
 # Stand-ins for the :auth and :database plugins, plus an endpoint of the gateway's own.
 module GatewayPluginFakes
@@ -45,15 +47,19 @@ module Boto
       NAMESPACE = GatewayPluginFakes::Gate
       TOKEN = "monitor-token"
       TOKEN_ENV = Boto::Env.new({ Boto::Gateway::MonitorSetup::TOKEN_VARIABLE => TOKEN })
+      HTML = "<!doctype html><html><head><title>painel</title></head><body></body></html>"
+      RUM_BODY = JSON.generate(v: 1, route: "/pedidos/:id", browser: "Chrome 131", events: [{ t: "view" }])
 
       def setup
         @services = { "catalogo" => echo("catalogo") }
         @plugins = []
         @started = []
+        @servers = []
       end
 
       def teardown
         @started.each(&:stop)
+        @servers.each(&:close)
         Boto::Database::Connections.unregister(NAMESPACE)
       end
 
@@ -287,7 +293,60 @@ module Boto
         assert_nil Boto::Telemetry::InProcess.receiver
       end
 
+      def test_development_takes_the_beacon_of_a_frontend_before_its_proxy
+        vite = vite_server
+        gateway = dev_with_frontends("painel" => vite.url)
+        start(gateway)
+
+        assert_equal 204, gateway.call(rum_env, GATEWAY)[0]
+        assert_empty vite.requests
+        gateway.browsers.fetch("painel").flush
+        pages = Boto::Gateway::Monitor::Queries.new(store: gateway.monitor_store).pages(service: "painel", period: "1h")
+        assert_equal [1, "/pedidos/:id"], [pages["routes"].first["views"], pages["routes"].first["route"]]
+      end
+
+      def test_development_puts_the_browser_meta_in_the_frontend_html
+        gateway = dev_with_frontends("painel" => vite_server(html: true).url)
+        html = gateway.call(env_for("/painel/"), GATEWAY)[2].first
+        meta = JSON.generate(endpoint: "/painel/_boto/rum", sample: 1.0, traceSample: 0.01)
+
+        tag = %(<meta name="boto-telemetry" content="#{CGI.escapeHTML(meta)}">)
+
+        assert_includes html, "<title>painel</title>#{tag}</head>"
+      end
+
+      def test_without_the_telemetry_gem_the_beacon_and_the_html_reach_the_frontend
+        vite = vite_server(html: true)
+        gateway = dev_with_frontends("painel" => vite.url) do |plugin|
+          plugin.define_singleton_method(:telemetry?) { false }
+        end
+
+        assert_empty gateway.browsers
+        assert_equal 200, gateway.call(rum_env, GATEWAY)[0]
+        assert_equal [%w[POST /painel/_boto/rum]], vite.requests
+        assert_equal HTML, gateway.call(env_for("/painel/"), GATEWAY)[2].first
+      end
+
       private
+
+      # The block sees the plugin before attach, so a test can change its checks for this one instance.
+      def dev_with_frontends(frontends)
+        plugin(env_name: "development").tap do |gateway|
+          yield gateway if block_given?
+          gateway.attach(fake_app(frontends:))
+        end
+      end
+
+      def vite_server(html: false)
+        server = html ? CannedServer.new(body: HTML, content_type: "text/html") : CannedServer.new
+        @servers << server
+        server
+      end
+
+      def rum_env
+        env_for("/painel/_boto/rum", method: "POST", input: RUM_BODY, "CONTENT_TYPE" => "text/plain",
+                                     "HTTP_SEC_FETCH_SITE" => "same-origin")
+      end
 
       def echo(name)
         ->(env) { [200, {}, ["#{name}|#{env["SCRIPT_NAME"]}|#{env["PATH_INFO"]}"]] }

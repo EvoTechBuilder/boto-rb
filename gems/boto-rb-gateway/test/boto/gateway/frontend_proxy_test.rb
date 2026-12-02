@@ -1,13 +1,20 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "cgi/escape"
 require "json"
 require "socket"
+require "zlib"
 require "rack/mock_request"
+require_relative "../../support/canned_server"
 
 module Boto
   module Gateway
     class FrontendProxyTest < Minitest::Test
+      HTML = "<!doctype html><html><head><title>x</title></head><body></body></html>"
+      META = '{"endpoint":"/painel/_boto/rum","sample":1.0,"traceSample":0.01}'
+      META_TAG = %(<meta name="boto-telemetry" content="#{CGI.escapeHTML(META)}">)
+
       # Answers every request with the method, target, headers and body it received, as JSON.
       class EchoServer
         RESPONSE_HEADERS = "Connection: close\r\nKeep-Alive: timeout=5\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\n"
@@ -140,7 +147,51 @@ module Boto
         assert_equal({ "error" => "frontend unavailable", "url" => url }, JSON.parse(read_body(body)))
       end
 
+      def test_html_gets_the_meta_before_head_end_with_the_length_recomputed
+        with_canned_server(body: HTML, content_type: "text/html") do |url|
+          status, headers, body = FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/"))
+          text = read_body(body)
+
+          assert_equal 200, status
+          assert_includes text, "<title>x</title>#{META_TAG}</head>"
+          assert_includes text, "content=\"{&quot;endpoint&quot;:"
+          assert_equal text.bytesize.to_s, headers["content-length"]
+        end
+      end
+
+      def test_html_without_meta_is_left_alone
+        with_canned_server(body: HTML, content_type: "text/html") do |url|
+          assert_equal HTML, read_body(FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[2])
+        end
+      end
+
+      def test_scripts_and_styles_are_never_touched
+        %w[application/javascript text/css].each do |type|
+          with_canned_server(body: HTML, content_type: type) do |url|
+            response = FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/src/a.js"))
+
+            assert_equal HTML, read_body(response[2]), type
+          end
+        end
+      end
+
+      # Net::HTTP decodes gzip only when the client did not ask for it, so the compressed bytes arrive as they are.
+      def test_compressed_html_is_left_alone
+        gzipped = Zlib.gzip(HTML)
+        env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip")
+        with_canned_server(body: gzipped, content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
+          assert_equal gzipped, read_body(FrontendProxy.new(url, meta: META).call(env)[2]).b
+        end
+      end
+
       private
+
+      def with_canned_server(**options)
+        server = CannedServer.new(**options)
+        yield server.url
+      ensure
+        server&.close
+      end
 
       def with_echo_server
         server = EchoServer.new

@@ -21,16 +21,18 @@ module Boto
 
       # monitor_store is opened on first use: global plugins start before endpoint ones, so the :database
       # connection is not open yet at start. retention exists only in production, once the store is open.
-      attr_reader :app, :mounts, :retention
+      attr_reader :app, :mounts, :retention, :browsers
 
       def attach(app)
         @app = app
         @namespace = Object.const_get(app.title)
         @setup.check!(app.plugins.map { |plugin| plugin.class.plugin_name })
         @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::Gateway::MonitorSetup::AUTH_PLUGIN }
+        @frontends = app.frontends.transform_keys(&:to_s)
         @mounts = Boto::Gateway::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes,
                                             frontends: app.frontends)
-        @router = production? ? nil : Rack::URLMap.new(@mounts.apps_by_prefix)
+        attach_browsers
+        @router = production? ? nil : Rack::URLMap.new(router_apps)
         @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name,
                                           monitor_api: -> { monitor_api }, retention: @retention_days) if panel?
         @home = Boto::Gateway::Home.new(panel: panel?)
@@ -55,10 +57,12 @@ module Boto
 
       def start
         start_in_process if development?
+        @browsers.each_value(&:start)
       end
 
       def stop
         @retention&.stop
+        @browsers.each_value(&:stop)
         Boto::Telemetry::InProcess.unregister(@receiver) if @receiver
       end
 
@@ -66,6 +70,7 @@ module Boto
         return @home.call(env) if Boto::Gateway::Home.request?(env)
         return ingest_app.call(env) if ingest_request?(env)
         return panel_guard.call(env, @panel) if panel_request?(env)
+        return @rum_paths[env["PATH_INFO"]].call(env) if @rum_paths.key?(env["PATH_INFO"])
         return app.call(env) unless @router
 
         response = @router.call(env)
@@ -93,6 +98,29 @@ module Boto
       end
 
       def ingest_request?(env) = env["PATH_INFO"] == INGEST_PATH
+
+      # Development only, and only with the telemetry gem: each frontend gets its browser side and its beacon path.
+      def attach_browsers
+        @browsers = development? && telemetry? ? browser_telemetries : {}
+        @rum_paths = @browsers.to_h { |name, browser| [browser.rum_path, browser.receiver] }
+      end
+
+      def telemetry? = Boto::Gateway::BrowserTelemetry.available?
+
+      def browser_telemetries
+        @frontends.keys.to_h do |name|
+          operations = project_dir && Boto::Gateway::BrowserTelemetry.operations_path(project_dir.to_s, name)
+          [name, Boto::Gateway::BrowserTelemetry.new(name: name, operations_path: operations)]
+        end
+      end
+
+      # A frontend with a browser side gets its own proxy, which puts the <meta> in its HTML; the rest keep the mounts'.
+      def router_apps
+        @mounts.entries.to_h do |name, prefix, proxy|
+          browser = @browsers[name]
+          [prefix, browser ? Boto::Gateway::FrontendProxy.new(@frontends.fetch(name), meta: browser.meta) : proxy]
+        end
+      end
 
       def ingest_app
         @lock.synchronize do
@@ -127,6 +155,8 @@ module Boto
         @retention_days = @setup.retention_days(retention)
         # Reentrant: the ingest app opens the store through the same lock. ::Monitor, not the gem's Monitor module.
         @lock = ::Monitor.new
+        @browsers = {}
+        @rum_paths = {}
       end
 
       def validate_prefixes(prefixes)

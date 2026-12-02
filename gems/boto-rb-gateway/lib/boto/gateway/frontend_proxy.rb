@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "cgi/escape"
 require "json"
 require "net/http"
 require "uri"
@@ -7,6 +8,7 @@ require "uri"
 module Boto
   module Gateway
     # Forwards a request to the Vite dev server of a frontend, path and query included, for development only.
+    # With meta: (the content of the browser telemetry <meta>), the HTML the dev server sends gets that <meta>.
     class FrontendProxy
       OPEN_TIMEOUT = 2
       READ_TIMEOUT = 30
@@ -14,6 +16,9 @@ module Boto
       UNAVAILABLE_MESSAGE = "frontend unavailable"
       REDIRECT_STATUS = 308
       ROOT_PATH = "/"
+      HTML_TYPE = "text/html"
+      HEAD_END = %r{</head>}i
+      META_NAME = "boto-telemetry"
       HOP_BY_HOP = %w[
         connection keep-alive proxy-authenticate proxy-authorization proxy-connection te trailer transfer-encoding upgrade
       ].freeze
@@ -21,9 +26,10 @@ module Boto
       CONTENT_ENV_KEYS = %w[CONTENT_TYPE CONTENT_LENGTH].freeze
       UNAVAILABLE_ERRORS = [SystemCallError, SocketError, Timeout::Error, EOFError].freeze
 
-      def initialize(url)
+      def initialize(url, meta: nil)
         @url = url
         @uri = URI(url)
+        @meta_tag = meta && meta_tag(meta)
       end
 
       def call(env)
@@ -76,10 +82,22 @@ module Boto
       end
 
       def rack_response(response)
-        body = response.body
+        body = page_body(response)
         headers = response_headers(response)
         headers["content-length"] = body.bytesize.to_s if body
         [response.code.to_i, headers, [body.to_s]]
+      end
+
+      # Only uncompressed HTML takes the tag: a compressed body is not text (Vite's dev server sends HTML uncompressed).
+      def page_body(response)
+        body = response.body
+        return body unless @meta_tag && body && response.content_type == HTML_TYPE && !response.key?("content-encoding")
+
+        body.sub(HEAD_END) { |head_end| "#{@meta_tag}#{head_end}" }
+      end
+
+      def meta_tag(content)
+        %(<meta name="#{META_NAME}" content="#{CGI.escapeHTML(content)}">).b
       end
 
       # Content-Length is dropped: Net::HTTP may have decoded the body, so the length is recomputed above.
