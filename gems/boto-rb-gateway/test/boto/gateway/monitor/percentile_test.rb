@@ -31,6 +31,13 @@ module Boto
           assert_equal 10.0, Percentile.from_buckets(data, 0.99)
         end
 
+        def test_the_bounds_can_be_given_and_the_overflow_answers_their_last
+          bounds = (1..14).map(&:to_f)
+
+          assert_in_delta 1.5, Percentile.from_buckets(buckets(1 => 100), 0.5, bounds: bounds), 1e-9
+          assert_equal 14.0, Percentile.from_buckets(buckets(14 => 7), 0.5, bounds: bounds)
+        end
+
         private
 
         def buckets(counts = {})

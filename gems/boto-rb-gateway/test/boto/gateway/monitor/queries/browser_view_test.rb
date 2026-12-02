@@ -17,7 +17,7 @@ module Boto
             routes = view_of([view, lcp])["routes"]
 
             assert_equal [["/pedidos/:id", 60]], routes.map { |route| [route["route"], route["views"]] }
-            assert_in_delta 22.0, routes.first["vitals"]["LCP"]["p75"], 1e-9
+            assert_in_delta 280.0, routes.first["vitals"]["LCP"]["p75"], 1e-9
             assert_equal "good", routes.first["vitals"]["LCP"]["rating"]
             assert_nil routes.first["vitals"]["INP"]["p75"]
           end
@@ -48,11 +48,19 @@ module Boto
             assert_nil view_of([])["summary"]["error_rate"]
           end
 
-          def test_cls_is_read_back_from_its_scaled_buckets
+          def test_cls_is_read_from_its_raw_buckets
             rows = [page_row("/a", "views", 10), page_row("/a", "CLS", 80, buckets: [0] * 3 + [80] + [0] * 11)]
 
-            # All 80 values sit in the 0.025..0.05 bucket: the p75 is 0.025 + 0.75 * 0.025, then divided by 1000.
-            assert_in_delta 0.04375 / 1000, view_of(rows)["routes"].first["vitals"]["CLS"]["p75"], 1e-12
+            # All 80 values sit in the 0.025..0.05 bucket: the p75 is 0.025 + 0.75 * 0.025, not divided.
+            assert_in_delta 0.04375, view_of(rows)["routes"].first["vitals"]["CLS"]["p75"], 1e-12
+          end
+
+          def test_a_single_inp_of_140_ms_is_good_and_a_single_cls_of_014_needs_improvement
+            rows = [page_row("/a", "INP", 1, buckets: bucket_at(1)), page_row("/a", "CLS", 1, buckets: bucket_at(6))]
+            vitals = view_of(rows)["routes"].first["vitals"]
+
+            assert_equal "good", vitals["INP"]["rating"]
+            assert_equal "needs_improvement", vitals["CLS"]["rating"]
           end
 
           def test_charts_have_one_point_per_step_with_the_views_and_the_vitals
@@ -63,11 +71,16 @@ module Boto
             assert_equal 60, charts["views"].size
             point = charts["views"].find { |item| item["at"] == "2026-12-01T14:00:00Z" }
             assert_in_delta 1.0, point["per_second"], 1e-9
-            assert_in_delta 22.0, charts["lcp"].find { |item| item["at"] == "2026-12-01T14:00:00Z" }["p75"], 1e-9
+            assert_in_delta 280.0, charts["lcp"].find { |item| item["at"] == "2026-12-01T14:00:00Z" }["p75"], 1e-9
             assert_nil charts["inp"].first["p75"]
           end
 
           private
+
+          # Buckets with one value at `index`.
+          def bucket_at(index)
+            Array.new(BatchSchema::BUCKET_COUNT, 0).tap { |buckets| buckets[index] = 1 }
+          end
 
           def view_of(rows, errors: [])
             from, to = PERIOD.window(NOW)

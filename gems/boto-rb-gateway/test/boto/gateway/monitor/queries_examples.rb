@@ -203,7 +203,7 @@ module Boto
           page = queries.pages(service: "painel", period: "1h")
           route = page["routes"].first
           assert_equal [60, "/pedidos/:id", "good"], [route["views"], route["route"], route["vitals"]["LCP"]["rating"]]
-          assert_in_delta 22.0, route["vitals"]["LCP"]["p75"], 1e-9
+          assert_in_delta 280.0, route["vitals"]["LCP"]["p75"], 1e-9
           assert_in_delta 0.05, page["summary"]["error_rate"], 1e-9
           assert_equal 60, page["charts"]["views"].size
         end

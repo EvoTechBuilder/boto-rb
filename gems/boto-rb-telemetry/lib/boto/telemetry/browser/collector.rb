@@ -6,16 +6,17 @@ module Boto
       # Keeps what the browsers post, as series of one worker: the pages by route (views and the Web Vitals), the calls
       # to the APIs by ref, operation and status, and the JS errors grouped. Drain hands the batch over and starts over.
       #
-      # Units: vitals and calls are recorded in seconds into the same 15 buckets as the route series (the ms are
-      # divided by 1000); the CLS is recorded as it is, since its thresholds are 0.1 and 0.25, and its sum goes out
-      # times 1000 as an Integer. The sum of the calls goes out in ms.
+      # Units: timings are recorded in seconds (the ms are divided by 1000) and the CLS as it is, its score. The
+      # buckets and the sum of each vital go out in those units. The sum of the calls goes out in ms.
       class Collector
         VITALS = %w[LCP INP CLS FCP TTFB].freeze
         CLS = "CLS"
         VIEWS = "views"
         OTHER_ROUTE = "(other)"
         MS = 1000.0
-        CLS_SCALE = 1000
+        # The timings' buckets hold every official limit (LCP 2.5 and 4 s, INP 200 and 500 ms, FCP 1.8 and 3 s, TTFB
+        # 0.8 and 1.8 s), so the p75 of a page does not cross one by interpolation. The gateway keeps the same list.
+        VITAL_BOUNDS = [0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 1.5, 1.8, 2.5, 3.0, 4.0, 5.0, 7.5, 10].freeze
         EMPTY_BUCKETS = Array.new(Histogram::BOUNDARIES.size + 1, 0).freeze
 
         Page = Struct.new(:views, :vitals)
@@ -79,7 +80,11 @@ module Boto
         end
 
         def page_for(label)
-          @pages[label] ||= Page.new(0, VITALS.to_h { |metric| [metric, Histogram.new] })
+          @pages[label] ||= Page.new(0, VITALS.to_h { |metric| [metric, vital_histogram(metric)] })
+        end
+
+        def vital_histogram(metric)
+          Histogram.new(metric == CLS ? Histogram::BOUNDARIES : VITAL_BOUNDS)
         end
 
         def record_vital(page, vital)
@@ -102,15 +107,11 @@ module Boto
         def page_row(route, metric, histogram)
           return if histogram.empty?
 
-          { route:, metric:, count: histogram.count, sum: vital_sum(metric, histogram.sum), buckets: histogram.buckets.dup }
+          { route:, metric:, count: histogram.count, sum: histogram.sum, buckets: histogram.buckets.dup }
         end
 
         def views_row(route, views)
           { route:, metric: VIEWS, count: views, sum: 0, buckets: EMPTY_BUCKETS.dup }
-        end
-
-        def vital_sum(metric, sum)
-          metric == CLS ? (sum * CLS_SCALE).round : sum
         end
 
         def call_rows

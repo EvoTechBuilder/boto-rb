@@ -38,17 +38,29 @@ class BrowserCollectorTest < Minitest::Test
 
     assert_equal 1, row[:count]
     assert_in_delta 1.82, row[:sum]
-    assert_equal 1, row[:buckets][10] # 1 s < 1.82 s <= 2.5 s
+    assert_equal 1, row[:buckets][8] # 1.8 s < 1.82 s <= 2.5 s, a bound of the timings
   end
 
-  def test_cls_buckets_use_the_score_and_the_sum_goes_out_times_1000
+  def test_cls_buckets_use_the_score_and_the_sum_goes_out_as_it_is
     @collector.record(page("/pedidos", [vital("CLS", 0.1), vital("CLS", 0.3)]))
 
     row = rows_for("CLS").first
 
-    assert_equal [2, 400], [row[:count], row[:sum]]
-    assert_kind_of Integer, row[:sum]
+    assert_equal 2, row[:count]
+    assert_in_delta 0.4, row[:sum], 1e-9
     assert_equal [1, 1], [row[:buckets][5], row[:buckets][7]] # 0.1 at its own bound; 0.3 in (0.25, 0.5]
+  end
+
+  def test_timings_use_the_vital_bounds_so_each_official_limit_is_a_bound
+    @collector.record(page("/pedidos", [vital("INP", 140), vital("LCP", 4100)]))
+
+    rows = @collector.drain[:pages]
+    inp = rows.find { |row| row[:metric] == "INP" }
+    lcp = rows.find { |row| row[:metric] == "LCP" }
+
+    assert_equal BUCKETS, inp[:buckets].size
+    assert_equal 1, inp[:buckets][1] # 0.1 s < 0.14 s <= 0.2 s
+    assert_equal 1, lcp[:buckets][11] # 4.0 s < 4.1 s <= 5.0 s
   end
 
   def test_routes_past_the_limit_go_to_other

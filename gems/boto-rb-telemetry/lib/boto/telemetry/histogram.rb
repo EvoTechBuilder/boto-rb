@@ -8,10 +8,12 @@ module Boto
 
       attr_reader :count, :sum, :buckets
 
-      def initialize
+      # boundaries: the upper limits of the buckets, ascending; one more bucket holds everything above the last.
+      def initialize(boundaries = BOUNDARIES)
+        @boundaries = boundaries
         @count = 0
         @sum = 0.0
-        @buckets = Array.new(BOUNDARIES.size + 1, 0)
+        @buckets = Array.new(boundaries.size + 1, 0)
       end
 
       def record(seconds)
@@ -49,7 +51,7 @@ module Boto
 
       # The last bucket takes everything above the highest boundary.
       def bucket_index(seconds)
-        BOUNDARIES.bsearch_index { |limit| limit >= seconds } || BOUNDARIES.size
+        @boundaries.bsearch_index { |limit| limit >= seconds } || @boundaries.size
       end
     end
   end

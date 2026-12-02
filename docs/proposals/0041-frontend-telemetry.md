@@ -181,8 +181,10 @@ endpoints:
 - `browser/receiver.rb`: o `POST <base>_boto/rum` com as validações de
   segurança abaixo.
 - `browser/collector.rb`:
-  - histogramas com os mesmos 15 buckets (o CLS multiplicado por 1000 para
-    caber em inteiros);
+  - histogramas de 15 buckets: os vitals de tempo (LCP, INP, FCP e TTFB) com
+    fronteiras próprias que contêm todos os limites oficiais (0,2; 0,5; 0,8;
+    1,8; 2,5; 3; 4 s…), para o selo nunca cruzar um limite pela interpolação;
+    o CLS cru e as chamadas com as fronteiras das rotas;
   - séries `pages` (route, metric) e `browser_calls` (ref, operation,
     status);
   - erros agrupados por fingerprint (classe + mensagem normalizada +

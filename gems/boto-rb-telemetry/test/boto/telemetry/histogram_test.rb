@@ -26,6 +26,13 @@ class HistogramTest < Minitest::Test
     assert_equal 1, @histogram.buckets[14]
   end
 
+  def test_the_boundaries_can_be_given_and_the_buckets_follow_them
+    histogram = Boto::Telemetry::Histogram.new([0.1, 0.2])
+    [0.1, 0.15, 0.3].each { |seconds| histogram.record(seconds) }
+
+    assert_equal [1, 1, 1], histogram.buckets
+  end
+
   def test_tiny_and_zero_durations_go_to_the_first_bucket
     @histogram.record(0)
     @histogram.record(0.001)
