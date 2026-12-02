@@ -50,6 +50,9 @@ module Boto
         )
       end
 
+      # The client IP rule of this project (its trusted_proxies), shared with other limits such as :telemetry's.
+      attr_reader :client_ip
+
       private
 
       def non_empty_string!(value, name)

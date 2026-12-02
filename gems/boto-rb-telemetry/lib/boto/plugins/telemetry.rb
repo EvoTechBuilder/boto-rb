@@ -138,8 +138,14 @@ module Boto
 
         Boto::Telemetry::Browser::Receiver.new(
           collector: @agent.browser, operations: @operations, filter: @filter, limiter: rum_limiter,
-          client_ip: Boto::ClientIp.new
+          client_ip: rum_client_ip
         )
+      end
+
+      # The IP rule of the project's :rate_limit, so X-Forwarded-For counts only from its trusted proxies.
+      def rum_client_ip
+        rule = @rate_limit.client_ip if @rate_limit.respond_to?(:client_ip)
+        rule || Boto::ClientIp.new
       end
 
       # The store of the project's :rate_limit when there is one, so the counts sit with the others; else in memory.

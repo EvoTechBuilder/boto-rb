@@ -85,8 +85,8 @@ module Boto
           def error_event(data)
             JsError.new(
               kind: text(data["kind"], MAX_KIND_LENGTH, "kind"),
-              message: @scrubber.call(text(data["message"], MAX_MESSAGE_LENGTH, "message", min: 0)),
-              source: text(data["source"], MAX_SOURCE_LENGTH, "source", min: 0),
+              message: @scrubber.call(text(data["message"] || "", MAX_MESSAGE_LENGTH, "message", min: 0)),
+              source: text(data["source"] || "", MAX_SOURCE_LENGTH, "source", min: 0),
               stack: stack(data["stack"]),
               unhandled: data["unhandled"] == true
             )

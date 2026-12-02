@@ -184,6 +184,15 @@ class PayloadTest < Minitest::Test
     assert_nil event.stack
   end
 
+  def test_error_without_message_or_source_is_kept_with_empty_text
+    data = error
+    data.delete("message")
+    data.delete("source")
+    event = parse([data]).events.first
+
+    assert_equal ["", ""], [event.message, event.source]
+  end
+
   def test_route_keeps_only_the_path
     payload = parse_with(route: "/pedidos/:id?tab=items#top")
 
