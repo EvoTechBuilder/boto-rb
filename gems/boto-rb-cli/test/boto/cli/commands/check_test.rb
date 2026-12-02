@@ -582,6 +582,21 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  def test_plugin_gem_missing_from_a_spa_with_plugins_fails
+    Dir.mktmpdir do |cwd|
+      write_spa_solution(cwd)
+      write_client(cwd)
+      write_gemfiles(cwd, { "apps/painel" => EMPTY_GEMFILE })
+      write(cwd, "apps/painel/config/plugins.rb", CORS_PLUGINS)
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd, ["painel"])
+
+      assert_equal 1, status
+      assert_includes err, %(apps/painel/config/plugins.rb uses :cors from "boto-rb-security")
+    end
+  end
+
   def test_stale_spa_client_is_not_checked_for_another_project
     Dir.mktmpdir do |cwd|
       write_spa_solution(cwd)

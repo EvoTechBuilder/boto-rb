@@ -40,8 +40,13 @@ module Boto
         def problems(plan, names)
           gems = GemCheck.new(plan, root: cwd)
           checked = ruby_projects(plan, names).map(&:name)
-          isolation_problems(plan, checked) + gems.gemfile_problems + gems.plugin_problems(checked) +
-            client_problems(plan, names)
+          isolation_problems(plan, checked) + gems.gemfile_problems +
+            gems.plugin_problems(checked + site_apps(plan, names)) + client_problems(plan, names)
+        end
+
+        # A spa with config/plugins.rb runs plugins too, so their gems are checked like any project's.
+        def site_apps(plan, names)
+          selected_projects(plan, names).select { FrontendApp.with_app?(_1, root: cwd) }.map(&:name)
         end
 
         # Frontends have no Ruby code, so the isolation, folder and middleware rules skip them.
