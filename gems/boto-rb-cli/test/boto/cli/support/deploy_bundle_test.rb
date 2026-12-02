@@ -37,14 +37,16 @@ class Boto::CLI::DeployBundleTest < Minitest::Test
       root, out = paths(base)
       write_solution(root)
       %w[apps/pedidos/test/order_test.rb apps/pedidos/.env apps/pedidos/.env.example
-         apps/pedidos/config/.env.production apps/pedidos/tmp/cache apps/pedidos/log/dev.log].each do |file|
+         apps/pedidos/config/.env.production apps/pedidos/tmp/cache apps/pedidos/log/dev.log
+         apps/pedidos/node_modules/vite/index.js apps/pedidos/dist/index.html].each do |file|
         write(root, file, "x")
       end
 
       copy(root, out, "pedidos")
 
       assert_path_exists File.join(out, "apps/pedidos/config/app.rb")
-      %w[test/order_test.rb .env .env.example config/.env.production tmp/cache log/dev.log].each do |file|
+      %w[test/order_test.rb .env .env.example config/.env.production tmp/cache log/dev.log node_modules/vite/index.js
+         dist/index.html].each do |file|
         refute_path_exists File.join(out, "apps/pedidos", file)
       end
     end
@@ -91,6 +93,22 @@ class Boto::CLI::DeployBundleTest < Minitest::Test
       assert_equal %w[borda], result[:projects]
       refute_path_exists File.join(out, "apps/pedidos")
       assert_equal %(solution "loja"\nproject "borda", template: :gateway # dev\n), File.read(File.join(out, "Botofile"))
+    end
+  end
+
+  def test_frontend_ships_alone_without_the_refs_it_consumes
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      write(root, "Botofile", BOTOFILE + %(project "painel", template: :spa, refs: %w[pedidos] # front\n))
+      write(root, "apps/painel/src/main.tsx", "x")
+
+      result = copy(root, out, "painel")
+
+      assert_equal %w[painel], result[:projects]
+      refute_path_exists File.join(out, "apps/pedidos")
+      assert_path_exists File.join(out, "apps/painel/src/main.tsx")
+      assert_equal %(solution "loja"\nproject "painel", template: :spa # front\n), File.read(File.join(out, "Botofile"))
     end
   end
 

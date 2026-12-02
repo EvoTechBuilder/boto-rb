@@ -11,7 +11,8 @@ module Boto
       PROJECT_GEMFILE = "Gemfile"
       ROOT_FILES = %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].freeze
       CREDENTIALS_DIR = "config/credentials"
-      EXCLUDED_DIRS = %w[test tmp log].freeze
+      # node_modules and dist of a spa are rebuilt in the image (npm ci, npm run build).
+      EXCLUDED_DIRS = %w[test tmp log node_modules dist].freeze
       ENV_FILE = ".env"
       ENV_FILE_PREFIX = ".env."
       PARENT_DIR = ".."
@@ -39,10 +40,17 @@ module Boto
 
       private
 
-      # A gateway's refs only route services in development; in production it only monitors, so it ships alone.
-      def closure = gateway? ? [@project_name] : [*@solution.dependencies_of(@project_name), @project_name]
+      # A gateway's refs only route services in development; in production it only monitors. A frontend reads its
+      # APIs from the src/api/ it was built with. Both ship alone.
+      def closure = ships_alone? ? [@project_name] : [*@solution.dependencies_of(@project_name), @project_name]
 
-      def gateway? = @solution.project(@project_name).template == GATEWAY_TEMPLATE
+      def ships_alone? = gateway? || frontend?
+
+      def template = @solution.project(@project_name).template
+
+      def gateway? = template == GATEWAY_TEMPLATE
+
+      def frontend? = Boto::Templates.frontend?(template)
 
       def copy_project(name)
         copy_tree(@solution.project(name).path)
@@ -104,7 +112,7 @@ module Boto
       def write_botofile(names)
         source = File.read(File.join(@root, BOTOFILE_NAME))
         kept = BotofileEditor.keep_projects(source, names)
-        kept = BotofileEditor.drop_refs(kept, project: @project_name) if gateway?
+        kept = BotofileEditor.drop_refs(kept, project: @project_name) if ships_alone?
         File.write(File.join(@out, BOTOFILE_NAME), kept)
       end
     end

@@ -133,7 +133,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       write_solution(root)
 
       error = assert_raises(Boto::CLI::Error) { deploy(["prepare", "dominio", "--out", out], root).call }
-      assert_equal %(project "dominio" (library) cannot be deployed: only HTTP projects run as a service),
+      assert_equal %(project "dominio" (library) cannot be deployed: only HTTP and frontend projects run as a service),
                    error.message
     end
   end
@@ -220,7 +220,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       root = create_solution(base, [["webapi", "pedidos"], ["library", "dominio"], ["webapi", "clientes"]])
 
       error = assert_raises(Boto::CLI::Error) { serve(root) }
-      assert_equal "this solution has 2 HTTP projects (pedidos, clientes); " \
+      assert_equal "this solution has 2 services (pedidos, clientes); " \
                    "build the image with `boto deploy prepare <project>`", error.message
     end
   end
@@ -232,6 +232,36 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       error = assert_raises(Boto::CLI::Error) { serve(root) }
       assert_equal "no service to deploy in this solution: build it with `boto deploy prepare <project>`",
                    error.message
+    end
+  end
+
+  def test_deploy_serves_the_dist_of_a_lone_frontend
+    Dir.mktmpdir do |base|
+      root = create_frontend_solution(base)
+
+      assert_equal 0, serve(root)
+      assert_equal [3000], @server.apps_by_port.keys
+      response = Rack::MockRequest.new(@server.apps_by_port.values.first).get("/orders")
+      assert_equal 200, response.status
+      assert_equal "<html>painel</html>", response.body
+    end
+  end
+
+  def test_deploy_frontend_takes_the_process_port
+    Dir.mktmpdir do |base|
+      root = create_frontend_solution(base)
+
+      serve(root, env: { "PORT" => "4567" })
+      assert_equal [4567], @server.apps_by_port.keys
+    end
+  end
+
+  def test_deploy_frontend_without_dist_raises
+    Dir.mktmpdir do |base|
+      root = create_frontend_solution(base, dist: false)
+
+      error = assert_raises(Boto::CLI::Error) { serve(root) }
+      assert_includes error.message, "dist directory not found"
     end
   end
 
@@ -302,6 +332,14 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     Boto::CLI::Commands::Deploy.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
                                           server_factory: factory, worker_pool_factory: InlineWorkerPool.factory,
                                           env: BOOT_ENV.merge(env)).call
+  end
+
+  # A spa solution by hand: no generator, so the test does not depend on the template's files.
+  def create_frontend_solution(base, dist: true)
+    root = File.join(base, "loja")
+    write(root, "Botofile", %(solution "loja"\nproject "painel", template: :spa\n))
+    write(root, "apps/painel/dist/index.html", "<html>painel</html>") if dist
+    root
   end
 
   def assert_serve_usage_error(argv, root)

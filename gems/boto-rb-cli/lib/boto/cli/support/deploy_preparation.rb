@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "bundler"
+require "fileutils"
 require "optparse"
 
 module Boto
@@ -22,9 +23,13 @@ module Boto
       DEFAULT_PROCESS_RUNNER = lambda do |command, chdir:, env:|
         Bundler.with_unbundled_env { system(env, *command, chdir: chdir) }
       end
+      # Built on the original solution, so the OpenAPI documents come from its refs, not from the copy.
+      DEFAULT_CLIENT_SYNC = lambda do |root:, solution:, err:|
+        FrontendClientSync.new(root: root, solution: solution, err: err)
+      end
 
       def initialize(argv, out:, err:, cwd:, load_solution:, process_runner: DEFAULT_PROCESS_RUNNER,
-                     default_project: nil)
+                     default_project: nil, client_sync_factory: DEFAULT_CLIENT_SYNC)
         @argv = argv
         @out = out
         @err = err
@@ -32,6 +37,7 @@ module Boto
         @load_solution = load_solution
         @process_runner = process_runner
         @default_project = default_project
+        @client_sync_factory = client_sync_factory
       end
 
       def call
@@ -42,6 +48,7 @@ module Boto
         out_dir = File.expand_path(out_option, root)
         check_out(out_dir)
         result = DeployBundle.new(root: root, solution: plan, project_name: project.name, out: out_dir).copy
+        write_client(plan, project, out_dir) if Boto::Templates.frontend?(project.template)
         BundleConfig.new(without: without_groups(plan, result[:skipped])).write(out_dir)
         return fail_install(out_dir) unless install(out_dir)
 
@@ -51,7 +58,13 @@ module Boto
 
       private
 
-      attr_reader :argv, :out, :err, :cwd, :load_solution, :process_runner, :default_project
+      attr_reader :argv, :out, :err, :cwd, :load_solution, :process_runner, :default_project, :client_sync_factory
+
+      # The copy brings the project's src/api/ as it was last committed; the fresh one replaces it whole.
+      def write_client(plan, project, out_dir)
+        FileUtils.rm_rf(File.join(out_dir, project.path, FrontendClientSync::API_DIR))
+        client_sync_factory.call(root: root, solution: plan, err: err).write(project.name, dir: out_dir)
+      end
 
       # The argument wins over BOTO_PROJECT (passed in as default_project); neither means usage.
       def resolve_project_name(explicit_name)
@@ -80,10 +93,10 @@ module Boto
 
       def deployable_project(plan, name, explicit:)
         project = named_project(plan, name, explicit: explicit)
-        return project if Boto::Templates.http?(project.template)
+        return project if Boto::Templates.http?(project.template) || Boto::Templates.frontend?(project.template)
 
         raise Error, %(project "#{name}" (#{project.template}) cannot be deployed: ) +
-                     "only HTTP projects run as a service"
+                     "only HTTP and frontend projects run as a service"
       end
 
       def named_project(plan, name, explicit:)
