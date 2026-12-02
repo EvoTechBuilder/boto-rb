@@ -230,6 +230,20 @@ class PayloadTest < Minitest::Test
     assert_equal "Samsung Internet 25", parse_with(browser: "Samsung Internet 25.0").browser
   end
 
+  def test_browser_comes_from_the_user_agent_the_agent_sends
+    {
+      "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.86 Safari/537.36" => "Chrome 131",
+      "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36 Edg/131.0.2903.70" => "Edge 131",
+      "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36 OPR/115.0.0.0" => "Opera 115",
+      "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 SamsungBrowser/26.0 Chrome/122.0 Mobile Safari/537.36" =>
+        "Samsung Internet 26",
+      "Mozilla/5.0 (Macintosh; rv:133.0) Gecko/20100101 Firefox/133.0" => "Firefox 133",
+      "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15" => "Safari 18",
+      "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1" =>
+        "Safari 17"
+    }.each { |agent, expected| assert_equal expected, parse_with(browser: agent).browser, agent }
+  end
+
   def test_unknown_or_missing_browser_becomes_other
     assert_equal "Other", parse_with(browser: "Lynx 2.9").browser
     assert_equal "Other", parse_with(browser: "Chrome1310").browser

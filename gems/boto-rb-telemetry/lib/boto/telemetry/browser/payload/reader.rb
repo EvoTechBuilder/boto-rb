@@ -40,10 +40,20 @@ module Boto
           end
 
           def browser(value)
-            match = value.is_a?(String) && BROWSER_PATTERN.match(value)
-            return OTHER_BROWSER unless match
+            return OTHER_BROWSER unless value.is_a?(String)
 
-            "#{match[1]} #{match[2].to_i}"
+            match = BROWSER_PATTERN.match(value)
+            return "#{match[1]} #{match[2].to_i}" if match
+
+            from_user_agent(value)
+          end
+
+          def from_user_agent(agent)
+            USER_AGENT_PATTERNS.each do |family, pattern|
+              match = pattern.match(agent)
+              return "#{family} #{match[1].to_i}" if match
+            end
+            OTHER_BROWSER
           end
 
           def events(value)

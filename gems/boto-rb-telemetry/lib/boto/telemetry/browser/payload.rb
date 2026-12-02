@@ -34,6 +34,16 @@ module Boto
         SPAN_ID_PATTERN = /\A\h{16}\z/
         ROUTE_CUT = /[?#]/
         BROWSER_PATTERN = /\A(Chrome|Edge|Firefox|Safari|Opera|Samsung Internet) (\d{1,4})\b/
+        # The agent sends navigator.userAgent: only the family and the major version are kept. Order matters, since
+        # Edge, Opera and Samsung Internet also carry "Chrome/", and Chrome carries "Safari/".
+        USER_AGENT_PATTERNS = [
+          ["Edge", %r{\bEdg(?:e|A|iOS)?/(\d{1,4})}],
+          ["Opera", %r{\b(?:OPR|Opera)/(\d{1,4})}],
+          ["Samsung Internet", %r{\bSamsungBrowser/(\d{1,4})}],
+          ["Firefox", %r{\b(?:Firefox|FxiOS)/(\d{1,4})}],
+          ["Chrome", %r{\b(?:Chrome|CriOS)/(\d{1,4})}],
+          ["Safari", %r{\bVersion/(\d{1,4})[.\d]* (?:Mobile/\S+ )?Safari/}]
+        ].freeze
         OTHER_BROWSER = "Other"
 
         def self.parse(body, operations:, filter:)
