@@ -105,8 +105,10 @@ module Boto
 
         # Raises when dist/ is missing, before anything listens.
         def frontend_apps(project)
-          site = StaticSite.new(File.join(cwd, project.path, DIST_DIR), base: SITE_BASE)
+          site = Boto::StaticSite.new(File.join(cwd, project.path, DIST_DIR), base: SITE_BASE)
           { frontend_port(project) => site }
+        rescue Boto::App::BootError => error
+          raise Error, error.message
         end
 
         def frontend_port(project)
