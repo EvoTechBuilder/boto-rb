@@ -48,11 +48,15 @@ Escolhidos no `boto add <template>`:
 
 - **web**: páginas renderizadas no servidor, estilo Rails/Hotwire. Views em ERB
   ou Phlex, Turbo e Stimulus configurados, assets via importmap (sem Node).
-- **spa**: frontend React ou Vue com Vite (`--framework react|vue`). `boto run`
-  sobe Vite + APIs com proxy (sem CORS no dev). Em produção, gera estáticos
-  servidos pelo Boto ou por CDN. Quando referencia uma API, o Boto gera um
-  **cliente TypeScript tipado a partir do OpenAPI** dessa API: mudança de
-  contrato quebra o build do frontend.
+- **spa** (proposta 0040): frontend React com Vite e TypeScript, sem Gemfile
+  e sem grupo no `Gemfile.projects` (`Boto::Templates.frontend?`, `t.frontend
+  true`). Só referencia projetos HTTP (nunca library nem gateway). `boto run`
+  sobe o Vite com proxy para as APIs (sem CORS no dev); com gateway, o spa
+  responde em `/<nome>/` com HMR. Em produção, `boto deploy` serve o `dist/`
+  (`Boto::CLI::StaticSite`). Para cada API referenciada, o Boto gera um
+  **cliente TypeScript tipado a partir do OpenAPI** em `src/api/<ref>/`
+  (`Boto::CLI::FrontendClientSync`, a única peça que escreve ou compara essa
+  pasta): mudança de contrato quebra o build do frontend. Vue fica de fora.
 - **webapi**: API REST com rotas, schemas, OpenAPI gerado e erros JSON, com
   Dockerfile para deploy.
 - **microservice** (planejado para a v2): serviço chamado por outros
@@ -71,7 +75,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `.dockerignore`; `--dev-container` gera `.devcontainer/` com a imagem
   `ruby` e, com postgres ou mysql, um `compose.yaml` com o banco)
 - `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`,
-  `bin/` e, no webapi, `Dockerfile` do projeto)
+  `bin/` e, no webapi e no spa, `Dockerfile` do projeto; o spa não tem
+  `Gemfile`, ganha o cliente dos refs e pede `npm install`)
 - `boto bundle [args do bundler]`: regenera o `Gemfile.projects` (junta os
   Gemfiles dos projetos, recusa conflitos com arquivo e linha) e roda
   `bundle` (padrão `install`)
@@ -87,13 +92,20 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto run [projeto]` (sem argumento, sobe a solution inteira). `PORT` no
   `.env` do próprio projeto fixa a porta (`0` = livre); com um projeto
   `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço
-  segue na própria porta. `PORT` sempre existe no `app.env` do projeto servido.
+  segue na própria porta (o `GET /` do gateway responde, em todo ambiente,
+  `{"status":"up","panel":"<url>/_boto"}`). `PORT` sempre existe no `app.env` do projeto servido.
   Escuta em `127.0.0.1`; `--host` ou `BOTO_HOST` trocam (o dev container usa
   `0.0.0.0` e encaminha as portas 3000 a 3004).
   Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
   workers que dividem a porta (um worker que cai logo volta com espera
   crescente; 10 quedas seguidas param o pool); em development avisa quando o reactor fica
-  bloqueado e quando há `:telemetry` sem projeto gateway
+  bloqueado e quando há `:telemetry` sem projeto gateway. Um spa servido
+  ganha um Vite (`npm run dev`, só em development com um processo), com
+  `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env; o cliente é escrito
+  antes e de novo depois de cada reload, a partir dos apps já carregados
+- `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
+  (sem projeto, o `BOTO_PROJECT` ou todos); `--check` sai com 1 e lista os
+  arquivos desatualizados
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
@@ -102,13 +114,14 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `app.use`, `config/environments/<env>.rb`, ordem de plugins diferente da
   anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` em produção e pastas
   extras que passam a ser carregadas, proposta 0038, e middlewares ainda com o
-  nome sem `Middlewares`, proposta 0039)
+  nome sem `Middlewares`, proposta 0039; falha com o cliente de um spa
+  desatualizado e avisa sobre endpoint `GET /` num gateway)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
-  refs, Botofile só com ele, gems só desses grupos; um gateway vai sozinho,
-  sem as refs) e `boto deploy` (sobe o
-  único projeto HTTP em produção: `0.0.0.0`, `PORT` do ambiente, sem reload,
-  um processo por núcleo por padrão, proposta 0031)
+  refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
+  sozinho, sem as refs, e o spa leva o `src/api/` fresco) e `boto deploy`
+  (sobe o único projeto HTTP ou spa em produção: `0.0.0.0`, `PORT` do
+  ambiente, sem reload, um processo por núcleo por padrão, proposta 0031)
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
   `generate`, `console` e `deploy prepare`; o explícito vence (proposta 0030)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
@@ -168,8 +181,10 @@ apps/pedidos/
 - **library**: só `schemas/`, `operations/` e `models/`.
 - **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
   (controllers Stimulus e CSS).
-- **spa**: estrutura padrão do Vite; `src/api/` contém o cliente TypeScript
-  gerado (nunca editado à mão).
+- **spa**: `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`,
+  `src/` (com `src/api/<ref>/`, o cliente gerado, nunca editado à mão),
+  `bin/` e `Dockerfile` (estágio Node com `npm ci` e `npm run build`); sem
+  `Gemfile` e sem pastas Ruby.
 
 ### Regra de namespace
 Todo projeto tem **namespace próprio derivado do nome** (`pedidos` ->
@@ -452,10 +467,11 @@ planos em `docs/plans/`.
   `:telemetry` e monitor no gateway, propostas 0036 e 0037) e pastas livres
   no projeto (`paths:`, proposta 0038) e peças de autenticação (esquemas para
   herdar, `authorize`, `rate_limit` no endpoint, senha e token, proposta 0039).
-- **Fase 3**: template `spa` (primeiro, pois reaproveita o OpenAPI) com geração
-  do cliente TypeScript; depois template `web` (Hotwire), com os plugins
-  `:sessions`, `:csrf` e `:secure_headers`. Os dois templates já estão
-  registrados, mas ainda sem conteúdo.
+- **Fase 3 (em andamento)**: template `spa` entregue (React com Vite,
+  `boto client`, Vite no `boto run`, estáticos no `boto deploy`, proposta
+  0040); falta a telemetria do frontend (proposta 0041, em revisão) e o
+  template `web` (Hotwire), com os plugins `:sessions`, `:csrf` e
+  `:secure_headers` (já registrado, mas ainda sem conteúdo).
 - **Fase 4**: site de docs, exemplos e beta num serviço real da Evo antes do
   lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
