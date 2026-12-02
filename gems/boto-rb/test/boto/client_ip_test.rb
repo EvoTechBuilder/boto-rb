@@ -8,6 +8,17 @@ class Boto::ClientIpTest < Minitest::Test
 
   def client_ip(trusted_proxies: ["10.0.0.0/8"]) = Boto::ClientIp.new(trusted_proxies: trusted_proxies)
 
+  def test_private_networks_are_the_loopback_private_and_link_local_ranges
+    assert(%w[127.0.0.1 10.4.0.1 172.20.1.1 192.168.0.9 ::1 fd00::1].all? { Boto::ClientIp.private?(_1) })
+    refute(%w[203.0.113.7 172.32.0.1 2001:db8::1 nonsense].any? { Boto::ClientIp.private?(_1) })
+  end
+
+  def test_trusting_the_private_networks_reads_the_client_behind_an_internal_proxy
+    env = { "REMOTE_ADDR" => PROXY, "HTTP_X_FORWARDED_FOR" => "198.51.100.1, #{CLIENT}" }
+
+    assert_equal CLIENT, client_ip(trusted_proxies: Boto::ClientIp::PRIVATE_NETWORKS).call(env)
+  end
+
   def test_returns_remote_address_without_forwarded_header
     assert_equal CLIENT, client_ip.call("REMOTE_ADDR" => CLIENT)
   end

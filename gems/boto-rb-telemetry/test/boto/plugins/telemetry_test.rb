@@ -388,6 +388,17 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal ["203.0.113.7"], rate_limit.checked
   end
 
+  def test_without_rate_limit_the_rum_limit_keys_by_the_visitor_behind_a_private_proxy
+    telemetry = plugin(browser: {}, transport: ->(batch) { batches << batch })
+    telemetry.start
+    statuses = Array.new(61) do |index|
+      env = rum_env.merge("REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "203.0.113.#{index}")
+      telemetry.call(env, answering(200)).first
+    end
+
+    assert_equal [204], statuses.uniq
+  end
+
   # Stands in for the :rate_limit plugin: the telemetry uses its endpoint_limiter and its client IP rule.
   module FakeRateLimit
     LIMITS = { limit: 60, period: 60, scope: "rum" }.freeze

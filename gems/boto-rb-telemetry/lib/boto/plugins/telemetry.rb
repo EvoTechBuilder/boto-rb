@@ -142,10 +142,12 @@ module Boto
         )
       end
 
-      # The IP rule of the project's :rate_limit, so X-Forwarded-For counts only from its trusted proxies.
+      # The IP rule of the project's :rate_limit, so X-Forwarded-For counts only from its trusted proxies. Without
+      # one, the private networks are trusted: an ingress inside the network forwards the visitor, and a visitor that
+      # reaches the server straight from outside cannot pick its IP.
       def rum_client_ip
         rule = @rate_limit.client_ip if @rate_limit.respond_to?(:client_ip)
-        rule || Boto::ClientIp.new
+        rule || Boto::ClientIp.new(trusted_proxies: Boto::ClientIp::PRIVATE_NETWORKS)
       end
 
       # The store of the project's :rate_limit when there is one, so the counts sit with the others; else in memory.
