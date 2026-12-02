@@ -42,6 +42,13 @@ module Boto
           assert_equal 30, operation["count"]
         end
 
+        def test_route_series_keep_their_operation
+          ingest("routes" => [BatchFixture.route("operation" => "PedidosShow")])
+
+          route = series.find { |row| row["kind"] == "routes" }
+          assert_equal "PedidosShow", route["operation"]
+        end
+
         def test_series_range_excludes_the_end
           ingest
 

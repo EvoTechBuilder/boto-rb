@@ -54,6 +54,11 @@ module Boto
     SNAKE_JOIN = '\1_\2'
     JSON_EXTENSION = ".json"
 
+    # The name of an endpoint without its project namespace: Pedidos::Users::Show -> "UsersShow".
+    def self.operation_id(endpoint)
+      endpoint.name.split(NAMESPACE_SEPARATOR).drop(1).join
+    end
+
     # api_version: the name of a version (:v2) to describe alone; nil for the complete document.
     def self.generate(app, title:, version:, description: nil, api_version: nil)
       scope = VersionScope.new(app, api_version)

@@ -17,7 +17,7 @@ class BatchTest < Minitest::Test
             traces runtime].freeze
 
   def test_builds_the_batch_with_every_source
-    collector = Collector.new(routes: [%w[GET /orders/:id]])
+    collector = Collector.new(routes: [%w[GET /orders/:id OrdersShow]])
     collector.record_request("GET", "/orders/:id", 200, 0.02)
     collector.record_operation("Pedidos::Orders::Create", "success", 0.5)
     errors = Errors.new(project_dir: "/app", clock: -> { STARTED })
@@ -34,6 +34,7 @@ class BatchTest < Minitest::Test
     assert_equal ["2026-12-01T12:00:00Z", "2026-12-01T12:00:00Z", "2026-12-01T12:00:10Z"],
                  batch.values_at("started_at", "from", "to")
     assert_equal %w[GET /orders/:id 200 1], batch["routes"].first.values_at("verb", "route", "status", "count").map(&:to_s)
+    assert_equal "OrdersShow", batch["routes"].first["operation"]
     assert_equal "Pedidos::Orders::Create", batch["operations"].first["name"]
     assert_equal 0, batch["in_flight"]
     assert_equal ["RuntimeError", "4bf9"], batch["errors"].first.values_at("class", "trace_id")

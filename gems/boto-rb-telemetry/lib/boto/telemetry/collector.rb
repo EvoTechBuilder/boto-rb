@@ -20,20 +20,22 @@ module Boto
 
       def initialize(routes:)
         @requests = {}
+        @route_operations = {}
         @request_series = []
         @operations = {}
         @operation_series = []
         @in_flight = 0
         @drain_lock = Thread::Mutex.new
         (KNOWN_METHODS + [OTHER_METHOD]).each { |verb| @requests[verb] = { nil => {} } }
-        routes.each { |verb, route| add_route(verb, route) }
+        routes.each { |verb, route, operation| add_route(verb, route, operation) }
       end
 
       def record_request(verb, route, status, seconds)
         verb = known_verb(verb)
         route = nil unless @requests[verb].key?(route)
         statuses = @requests[verb][route]
-        series = statuses[status] ||= new_series(@request_series, { verb:, route:, status: })
+        series = statuses[status] ||= new_series(@request_series,
+                                                 { verb:, route:, status:, operation: @route_operations[[verb, route]] })
         series.histogram.record(seconds)
       end
 
@@ -63,10 +65,14 @@ module Boto
 
       private
 
-      # The core answers HEAD from the GET endpoint, so each GET route also gets a HEAD series.
-      def add_route(verb, route)
+      # The core answers HEAD from the GET endpoint, so each GET route also gets a HEAD series, with the same operation.
+      def add_route(verb, route, operation)
         @requests[known_verb(verb)][route] ||= {}
-        @requests[HEAD][route] ||= {} if verb == GET
+        @route_operations[[known_verb(verb), route]] = operation
+        return unless verb == GET
+
+        @requests[HEAD][route] ||= {}
+        @route_operations[[HEAD, route]] = operation
       end
 
       def known_verb(verb)

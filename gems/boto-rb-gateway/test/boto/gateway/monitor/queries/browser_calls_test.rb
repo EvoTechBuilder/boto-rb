@@ -31,10 +31,22 @@ module Boto
             assert_in_delta 5 / 20.0, BrowserCalls.new(rows).call.first["error_rate"], 1e-9
           end
 
-          def test_the_service_p95_stays_null_until_an_operation_id_reaches_the_series
-            call = BrowserCalls.new([call_row]).call.first
+          def test_service_p95_is_the_p95_of_the_route_series_of_the_same_operation
+            routes = [route_row("status" => 200), route_row("status" => 500),
+                      route_row("operation" => "productsList", "buckets" => [0] * 14 + [1])]
 
-            assert_nil call["service_p95"]
+            call = BrowserCalls.new([call_row], routes_by_ref: { "pedidos" => routes }).call.first
+
+            expected = Percentile.from_buckets(BatchFixture.buckets.map { |bucket| bucket * 2 }, 0.95)
+            assert_in_delta expected, call["service_p95"], 1e-9
+          end
+
+          def test_service_p95_is_null_without_route_series_of_the_operation
+            other_operation = [route_row("operation" => "productsList")]
+
+            assert_nil BrowserCalls.new([call_row]).call.first["service_p95"]
+            assert_nil BrowserCalls.new([call_row], routes_by_ref: { "pedidos" => other_operation }).call.first["service_p95"]
+            assert_nil BrowserCalls.new([call_row], routes_by_ref: { "outro" => [route_row] }).call.first["service_p95"]
           end
 
           private
@@ -42,6 +54,12 @@ module Boto
           def call_row(changes = {})
             { "minute" => Time.utc(2026, 12, 1, 14), "kind" => "browser_call", "ref" => "pedidos",
               "operation" => "ordersShow", "status" => 200, "count" => 12, "sum" => 1840,
+              "buckets" => BatchFixture.buckets }.merge(changes)
+          end
+
+          def route_row(changes = {})
+            { "minute" => Time.utc(2026, 12, 1, 14), "kind" => "routes", "verb" => "GET", "route" => "/orders/:id",
+              "operation" => "ordersShow", "status" => 200, "count" => 12, "sum" => 1.8,
               "buckets" => BatchFixture.buckets }.merge(changes)
           end
         end

@@ -76,6 +76,15 @@ module Boto
           assert_invalid(batch_with_route("verb" => ["GET"]))
         end
 
+        def test_route_series_may_carry_an_operation_and_old_batches_have_none
+          assert_nil BatchSchema.validate(BatchFixture.batch)["routes"].first["operation"]
+
+          valid = BatchSchema.validate(batch_with_route("operation" => "PedidosShow"))
+          assert_equal "PedidosShow", valid["routes"].first["operation"]
+          assert_invalid(batch_with_route("operation" => "x" * 257))
+          assert_invalid(batch_with_route("operation" => ["PedidosShow"]))
+        end
+
         def test_routes_and_operations_must_be_lists
           assert_invalid(BatchFixture.batch("routes" => nil))
           assert_invalid(BatchFixture.batch("operations" => {}))

@@ -273,6 +273,11 @@ class OpenAPITest < Minitest::Test
     refute_includes operation("/users", "get"), "summary"
   end
 
+  def test_operation_id_is_public_and_matches_the_document
+    assert_equal "UsersShow", Boto::OpenAPI.operation_id(OpenAPITestShop::Users::Show)
+    assert_equal operation("/users/{id}", "get")["operationId"], Boto::OpenAPI.operation_id(OpenAPITestShop::Users::Show)
+  end
+
   def test_path_param_is_required_integer
     expected = [{ "name" => "id", "in" => "path", "required" => true, "schema" => { "type" => "integer" } }]
 

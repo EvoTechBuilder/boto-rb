@@ -24,6 +24,7 @@ module Boto
         MAX_VERB_LENGTH = 16
         MAX_PATH_LENGTH = 512
         MAX_RESULT_LENGTH = 64
+        MAX_OPERATION_LENGTH = 256
         MAX_MESSAGE_LENGTH = 1000
         MAX_CLASS_LENGTH = 256
         MAX_FINGERPRINT_LENGTH = 600
@@ -45,7 +46,7 @@ module Boto
         PAGE_METRICS = %w[LCP INP CLS FCP TTFB views].freeze
         BUCKET_COUNT = 15
         SERIES_LABELS = {
-          "routes" => %w[verb route status], "operations" => %w[name result],
+          "routes" => %w[verb route status operation], "operations" => %w[name result],
           "page" => %w[route metric], "browser_call" => %w[ref operation status]
         }.freeze
         # Batch key to the kind its entries are stored under in the series.
@@ -54,7 +55,8 @@ module Boto
         # Batch key to the source its errors are stored under.
         ERROR_SOURCES = { "errors" => "server", "browser_errors" => "browser" }.freeze
         LABEL_LIMITS = {
-          "verb" => MAX_VERB_LENGTH, "route" => MAX_PATH_LENGTH, "name" => MAX_PATH_LENGTH, "result" => MAX_RESULT_LENGTH
+          "verb" => MAX_VERB_LENGTH, "route" => MAX_PATH_LENGTH, "name" => MAX_PATH_LENGTH, "result" => MAX_RESULT_LENGTH,
+          "operation" => MAX_OPERATION_LENGTH
         }.freeze
         ERROR_KEYS = %w[fingerprint class message location verb route count first_at last_at backtrace trace_id].freeze
         N_PLUS_ONE_KEYS = %w[fingerprint verb route sql count max_repeats first_at last_at trace_id].freeze

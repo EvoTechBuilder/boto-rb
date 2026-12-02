@@ -18,6 +18,16 @@ class CollectorTest < Minitest::Test
     assert_equal [["HEAD", "/orders/:id"]], @collector.drain[:routes].map { [_1[:verb], _1[:route]] }
   end
 
+  def test_route_series_carry_the_operation_of_their_endpoint
+    collector = Boto::Telemetry::Collector.new(routes: [["GET", "/orders/:id", "OrdersShow"], ["POST", "/orders", "OrdersCreate"]])
+    collector.record_request("GET", "/orders/:id", 200, 0.01)
+    collector.record_request("HEAD", "/orders/:id", 200, 0.01)
+    collector.record_request("POST", "/orders", 201, 0.3)
+    collector.record_request("GET", "/nowhere", 404, 0.01)
+
+    assert_equal ["OrdersShow", "OrdersShow", "OrdersCreate", nil], collector.drain[:routes].map { _1[:operation] }
+  end
+
   def test_drain_on_a_fresh_collector_is_empty
     assert_equal({ routes: [], operations: [], in_flight: 0 }, @collector.drain)
   end
@@ -49,7 +59,7 @@ class CollectorTest < Minitest::Test
   def test_no_route_series_exists_for_verbs_without_declared_routes
     @collector.record_request("DELETE", nil, 405, 0.001)
 
-    assert_equal [{ verb: "DELETE", route: nil, status: 405, count: 1, sum: 0.001,
+    assert_equal [{ verb: "DELETE", route: nil, status: 405, operation: nil, count: 1, sum: 0.001,
                     buckets: Array.new(15, 0).tap { |b| b[0] = 1 } }],
                  @collector.drain[:routes]
   end
@@ -64,7 +74,7 @@ class CollectorTest < Minitest::Test
     collector = Boto::Telemetry::Collector.new(routes: [["PROPFIND", "/files"]])
     collector.record_request("PROPFIND", "/files", 207, 0.001)
 
-    assert_equal [{ verb: "_OTHER", route: "/files", status: 207, count: 1, sum: 0.001,
+    assert_equal [{ verb: "_OTHER", route: "/files", status: 207, operation: nil, count: 1, sum: 0.001,
                     buckets: Array.new(15, 0).tap { |b| b[0] = 1 } }],
                  collector.drain[:routes]
   end

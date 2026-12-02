@@ -17,7 +17,7 @@ module Boto
       end
 
       def to_h
-        operation = { "operationId" => operation_id }
+        operation = { "operationId" => OpenAPI.operation_id(@endpoint) }
         operation["summary"] = @endpoint.summary_text if @endpoint.summary_text
         operation["deprecated"] = true if @deprecated
         operation["parameters"] = parameters unless definitions.empty?
@@ -34,10 +34,6 @@ module Boto
         return [] unless @auth
 
         [{ OpenAPI.scheme_name(@auth.strategy) => [] }]
-      end
-
-      def operation_id
-        @endpoint.name.split(NAMESPACE_SEPARATOR).drop(1).join
       end
 
       def definitions

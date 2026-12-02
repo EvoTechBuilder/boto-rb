@@ -75,13 +75,17 @@ class TelemetryPluginTest < Minitest::Test
   end
 
   # Routes come from the app at attach, as App#start hands them over; this one declares the route the tests use.
+  # An endpoint as the app hands it over: its name gives the operationId, its route the verb and path.
+  FakeEndpoint = Struct.new(:name, :route)
+  USERS_SHOW = FakeEndpoint.new("Pedidos::Users::Show", ["GET", "/users/:id"]).freeze
+
   RoutesApp = Struct.new(:endpoints, :title) do
-    def route_for(endpoint) = endpoint
+    def route_for(endpoint) = endpoint.route
   end
 
   def collecting(**options)
     plugin(log: false, transport: ->(batch) { batches << batch }, **options).tap do |built|
-      built.attach(RoutesApp.new([["GET", "/users/:id"]], "Pedidos"))
+      built.attach(RoutesApp.new([USERS_SHOW], "Pedidos"))
       built.start
     end
   end
@@ -207,6 +211,7 @@ class TelemetryPluginTest < Minitest::Test
     batch = batches.last
     assert_equal 1, routes_row(batch, route: "/orders/:id", status: 200)[:count]
     assert_equal 1, routes_row(batch, route: "/explode", status: 500)[:count]
+    assert_equal "PedidosShow", routes_row(batch, route: "/orders/:id", status: 200)[:operation]
     assert_equal 1, routes_row(batch, route: nil, status: 404)[:count]
     assert_equal ["RuntimeError"], batch[:errors].map { |group| group[:class] }
   end
@@ -418,6 +423,6 @@ class TelemetryPluginTest < Minitest::Test
   def built_with_project(dir, **options)
     Boto::Plugins::Telemetry.new(env_name: "production", project_dir: dir, env: Boto::Env.new({}),
                                  output: @output, transport: ->(batch) { batches << batch }, log: false, **options)
-      .tap { |built| @plugins << built; built.attach(RoutesApp.new([["GET", "/users/:id"]], "Pedidos")) }
+      .tap { |built| @plugins << built; built.attach(RoutesApp.new([USERS_SHOW], "Pedidos")) }
   end
 end

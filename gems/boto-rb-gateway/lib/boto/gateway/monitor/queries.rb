@@ -84,7 +84,9 @@ module Boto
 
         def browser_calls(service:, period:)
           period = Period.parse(period)
-          { "browser_calls" => BrowserCalls.new(browser_series(service, period, "browser_call")).call }
+          rows = browser_series(service, period, "browser_call")
+          routes_by_ref = rows.map { |row| row["ref"] }.uniq.to_h { |ref| [ref, route_rows(ref, period)] }
+          { "browser_calls" => BrowserCalls.new(rows, routes_by_ref:).call }
         end
 
         def n_plus_ones(service:, period:)
