@@ -26,6 +26,15 @@ module Boto
             }
           end
 
+          def bucket_starts
+            (bucket_of(@from)...@to).step(@step).to_a
+          end
+
+          def bucket_of(time)
+            seconds = time.to_i
+            seconds - (seconds % @step)
+          end
+
           private
 
           def requests_point(start, point)
@@ -45,15 +54,6 @@ module Boto
           def average(minutes, key)
             values = minutes.filter_map { |totals| totals[key] }
             values.empty? ? nil : values.sum / values.size.to_f
-          end
-
-          def bucket_starts
-            (bucket_of(@from)...@to).step(@step).to_a
-          end
-
-          def bucket_of(time)
-            seconds = time.to_i
-            seconds - (seconds % @step)
           end
 
           def at(start)

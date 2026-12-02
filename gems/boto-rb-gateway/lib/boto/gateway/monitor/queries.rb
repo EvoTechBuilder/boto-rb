@@ -13,6 +13,7 @@ module Boto
       class Queries
         DEFAULT_STALE_AFTER = 120
         DEFAULT_TRACE_LIMIT = 50
+        BROWSER_ERROR_SOURCE = "browser"
         # Seconds before the current minute read for the current state (latest minute and gc rates).
         CURRENT_LOOKBACK = 120
         SECONDS_PER_MINUTE = 60
@@ -63,9 +64,27 @@ module Boto
 
         def errors(service:, period:)
           period = Period.parse(period)
-          since = @clock.now - period.seconds
-          kept = @store.errors(service).select { |error| Time.iso8601(error["last_at"]) >= since }
-          { "errors" => kept.sort_by { |error| -Time.iso8601(error["last_at"]).to_i } }
+          { "errors" => recent_errors(service, period, Store::DEFAULT_ERROR_SOURCE) }
+        end
+
+        def browser_errors(service:, period:)
+          period = Period.parse(period)
+          errors = recent_errors(service, period, BROWSER_ERROR_SOURCE).map do |error|
+            error.merge("browsers" => by_count(error["browsers"]))
+          end
+          { "errors" => errors }
+        end
+
+        def pages(service:, period:)
+          period = Period.parse(period)
+          from, to = period.window(@clock.now)
+          BrowserView.new(period: period, from: from, to: to, rows: browser_series(service, period, "page"),
+                          errors: recent_errors(service, period, BROWSER_ERROR_SOURCE)).call
+        end
+
+        def browser_calls(service:, period:)
+          period = Period.parse(period)
+          { "browser_calls" => BrowserCalls.new(browser_series(service, period, "browser_call")).call }
         end
 
         def n_plus_ones(service:, period:)
@@ -102,7 +121,7 @@ module Boto
           live = live_instances(name)
           current = RuntimeView.totals(RuntimeView.current(live_runtime(name, live), current_minute))
           Points.summary(Points.total(rows), period.seconds).merge(
-            "name" => name, "health" => nil, "instances" => live.size,
+            "name" => name, "kind" => kind_of(name, period), "health" => nil, "instances" => live.size,
             "spark" => Points.spark(rows, @clock.now).map { |count| count / SECONDS_PER_MINUTE.to_f },
             "cpu" => current["cores"], "cpu_limit" => current["cpu_limit"],
             "memory" => current["memory"], "memory_limit" => current["memory_limit"]
@@ -137,9 +156,28 @@ module Boto
           @store.services.sort
         end
 
+        # A service with browser pages in the period is a spa; the gateway does not know the template of a service here.
+        def kind_of(name, period)
+          browser_series(name, period, "page").empty? ? "service" : "spa"
+        end
+
+        def recent_errors(service, period, source)
+          since = @clock.now - period.seconds
+          kept = @store.errors(service, source: source).select { |error| Time.iso8601(error["last_at"]) >= since }
+          kept.sort_by { |error| -Time.iso8601(error["last_at"]).to_i }
+        end
+
+        def by_count(browsers)
+          browsers.sort_by { |browser, count| [-count, browser] }.to_h
+        end
+
         def route_rows(service, period)
+          browser_series(service, period, "routes")
+        end
+
+        def browser_series(service, period, kind)
           from, to = period.window(@clock.now)
-          @store.series(service: service, from: from, to: to).select { |row| row["kind"] == "routes" }
+          @store.series(service: service, from: from, to: to).select { |row| row["kind"] == kind }
         end
 
         def runtime_rows(service, from, to)

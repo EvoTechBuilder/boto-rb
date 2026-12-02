@@ -40,6 +40,16 @@ module Boto
           ].each { |path| assert_equal 200, @request.get(path).status, path }
         end
 
+        def test_the_browser_resources_answer_json_for_a_spa
+          { "pages" => "summary", "browser_errors" => "errors", "browser_calls" => "browser_calls" }.each do |name, key|
+            response = @request.get("/services/painel/#{name}.json?period=1h")
+
+            assert_equal 200, response.status, name
+            assert_equal "application/json", response.headers["content-type"], name
+            assert_includes JSON.parse(response.body), key, name
+          end
+        end
+
         def test_a_trace_comes_by_id_and_an_unknown_one_is_404
           response = @request.get("/services/pedidos/traces/#{TRACE_ID}.json")
 

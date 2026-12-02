@@ -8,6 +8,8 @@ module Boto
         # own children, and the walk stops at MAX_DEPTH levels, so a call loop (A -> B -> A) ends.
         class TraceTree
           MAX_DEPTH = 5
+          # A browser trace calls through its fetch spans; a service trace through its http spans.
+          CALL_KINDS = %w[http fetch].freeze
 
           def initialize(store:)
             @store = store
@@ -36,7 +38,7 @@ module Boto
           end
 
           def http_span_ids(trace)
-            trace["spans"].filter_map { |span| span["id"] if span["kind"] == "http" }
+            trace["spans"].filter_map { |span| span["id"] if CALL_KINDS.include?(span["kind"]) }
           end
         end
       end

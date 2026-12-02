@@ -196,6 +196,54 @@ module Boto
           assert_equal "svc5", deepest_service(trace)
         end
 
+        def test_pages_sum_the_views_and_the_vitals_of_each_route
+          ingest_browser("pages" => [BatchFixture.page("metric" => "views", "count" => 60), BatchFixture.page],
+                         "browser_errors" => [BatchFixture.browser_error])
+
+          page = queries.pages(service: "painel", period: "1h")
+          route = page["routes"].first
+          assert_equal [60, "/pedidos/:id", "good"], [route["views"], route["route"], route["vitals"]["LCP"]["rating"]]
+          assert_in_delta 22.0, route["vitals"]["LCP"]["p75"], 1e-9
+          assert_in_delta 0.05, page["summary"]["error_rate"], 1e-9
+          assert_equal 60, page["charts"]["views"].size
+        end
+
+        def test_browser_errors_list_the_js_errors_with_their_browsers_by_count
+          ingest_browser("browser_errors" => [BatchFixture.browser_error("browsers" => { "Safari 18" => 1,
+                                                                                          "Chrome 131" => 2 })])
+
+          errors = queries.browser_errors(service: "painel", period: "1h")["errors"]
+          assert_equal 1, errors.size
+          assert_equal ["Chrome 131", "Safari 18"], errors.first["browsers"].keys
+          assert_equal "/pedidos/:id", errors.first["route"]
+        end
+
+        def test_browser_calls_have_the_calls_the_failures_and_no_service_p95_yet
+          ingest_browser("browser_calls" => [BatchFixture.browser_call,
+                                             BatchFixture.browser_call("status" => 500, "count" => 3)])
+
+          call = queries.browser_calls(service: "painel", period: "1h")["browser_calls"].first
+          assert_equal [15, "pedidos", "ordersShow"], [call["calls"], call["ref"], call["operation"]]
+          assert_in_delta 0.2, call["error_rate"], 1e-9
+          assert_nil call["service_p95"]
+        end
+
+        def test_a_service_with_browser_pages_is_a_spa
+          ingest_browser("pages" => [BatchFixture.page])
+          ingest
+
+          assert_equal %w[spa service], [service_card("painel")["kind"], service_card("pedidos")["kind"]]
+        end
+
+        def test_a_browser_trace_has_the_service_trace_under_its_fetch_span
+          ingest_browser("traces" => [BatchFixture.trace("trace_id" => TRACE_ID, "parent_id" => nil,
+                                                         "spans" => [browser_span, fetch_span])])
+          ingest("traces" => [BatchFixture.trace("trace_id" => TRACE_ID, "parent_id" => CALL_ID)])
+
+          trace = queries.trace(service: "painel", trace_id: TRACE_ID)
+          assert_equal ["pedidos"], trace["children"].map { |child| child["service"] }
+        end
+
         def test_an_invalid_period_is_an_argument_error
           assert_raises(ArgumentError) { queries.solution(period: "2h") }
         end
@@ -220,6 +268,19 @@ module Boto
 
         def call_id(number)
           format("%016x", number + 1)
+        end
+
+        def ingest_browser(changes = {})
+          ingest({ "service" => "painel", "instance" => "painel-1" }.merge(changes))
+        end
+
+        def browser_span
+          { "kind" => "browser", "name" => "/pedidos/:id", "start" => 0.0, "duration" => 1.2 }
+        end
+
+        def fetch_span
+          { "kind" => "fetch", "name" => "GET pedidos/orders/:id 200", "start" => 0.01, "duration" => 0.5,
+            "id" => CALL_ID }
         end
 
         def http_span(id)
