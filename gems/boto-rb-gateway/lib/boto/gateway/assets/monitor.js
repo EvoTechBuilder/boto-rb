@@ -15,7 +15,30 @@
   var SPARK = { width: 90, height: 22 };
   var COLORS = { total: "#cc342d", errors: "#b42318", p50: "#71717a", p95: "#1e40af", p99: "#cc342d", usage: "#1e40af", limit: "#cc342d" };
   var SUB_TABS = [["routes", "Rotas"], ["errors", "Erros"], ["n_plus_one", "N+1"], ["traces", "Traces"], ["runtime", "Runtime"]];
-  var SPAN_CLASSES = { plugin: "span__bar--plugin", operation: "span__bar--op", sql: "span__bar--sql", http: "span__bar--http" };
+  var SPA_SUB_TABS = [["pages", "Páginas"], ["js_errors", "Erros de JS"], ["apis", "APIs"], ["traces", "Traces"], ["runtime", "Runtime"]];
+  var SPA_DEFAULT_SUB = "pages";
+  var SPAN_CLASSES = {
+    plugin: "span__bar--plugin", operation: "span__bar--op", sql: "span__bar--sql", http: "span__bar--http",
+    browser: "span__bar--browser", fetch: "span__bar--http"
+  };
+  var MS_PER_SECOND = 1000;
+  var VITAL_LIMITS = { LCP: 2500, INP: 200 };
+  var VITAL_GOOD = { LCP: "2,5 s", INP: "200 ms", CLS: "0,1" };
+  var VITAL_CLASSES = { good: "vital--good", needs_improvement: "vital--warn", poor: "vital--poor" };
+  var VITAL_TONES = { needs_improvement: "warn", poor: "failing" };
+  var RATING_TEXT = { good: "bom", needs_improvement: "precisa melhorar", poor: "ruim" };
+  var PAGE_VITALS = ["LCP", "INP", "CLS", "FCP", "TTFB"];
+  var PAGE_HEADERS = [["Página"], ["Visualizações", true]].concat(PAGE_VITALS.map(function (name) { return [name, true]; }));
+  var API_HEADERS = [["API"], ["Operação"], ["Chamadas", true], ["Navegador p50", true], ["Navegador p95", true],
+    ["Navegador p99", true], ["Serviço p95", true], ["Onde vai o p95"], ["Erros", true]];
+  // The texts of the ⓘ tips, as the approved design writes them.
+  var INFO = {
+    views: { label: "Visualizações", title: "Visualizações", text: "quantas vezes uma página do spa foi carregada por segundo no período, estimado a partir das sessões amostradas. Abaixo, o total do período." },
+    LCP: { label: "LCP p75", title: "Largest Contentful Paint", text: "tempo até o maior elemento visível da página (uma imagem ou um bloco de texto) aparecer. Mede quando a página parece carregada. O p75 quer dizer que 75% das visualizações foram mais rápidas que esse valor.", limits: "Bom até 2,5 s · ruim acima de 4 s" },
+    INP: { label: "INP p75", title: "Interaction to Next Paint", text: "quanto a página demora para mostrar a resposta a um clique, toque ou tecla, pela interação mais lenta de cada visita. Mede se a página parece travada. O p75 quer dizer que 75% das visualizações responderam mais rápido.", limits: "Bom até 200 ms · ruim acima de 500 ms" },
+    CLS: { label: "CLS p75", title: "Cumulative Layout Shift", text: "quanto o conteúdo pula de lugar sem o visitante pedir, como um botão que desce quando uma imagem carrega. Não tem unidade: quanto menor, mais estável. O p75 quer dizer que 75% das visualizações ficaram abaixo desse valor.", limits: "Bom até 0,1 · ruim acima de 0,25" },
+    errors: { label: "Erros de JS", title: "Erros de JS", text: "parte das visualizações que teve pelo menos um erro de JavaScript não tratado (uma exceção ou uma promessa rejeitada). Os erros, agrupados, ficam na aba Erros de JS." }
+  };
   var REASONS = {
     error: ["erro", "badge--error"], slow: ["lento", "badge--slow"], sample: ["amostra", "badge--sample"],
     all: ["todos", "badge--sample"], n_plus_one: ["N+1", "badge--n1"],
@@ -35,6 +58,11 @@
     noData: "Sem dados neste período.",
     runtime: "Uma linha por instância (a soma dos workers do fork). Uma instância que para de enviar some depois de 2 minutos sem lote.",
     sql: "O SQL aparece com os valores trocados por ?: nenhum dado do usuário sai do serviço.",
+    spaColumns: "No spa, as colunas são do servidor que entrega o dist/ (o StaticSite). O que o visitante sente, Web Vitals, erros de JS e chamadas às APIs, fica na visão dele.",
+    noJsErrors: "Nenhum erro de JavaScript neste período.",
+    jsErrors: "Agrupados por mensagem e arquivo:linha. A mensagem passa pelo filter: do :telemetry (token, senha, e-mail e números longos mascarados). Só a família e a versão maior do navegador são guardadas.",
+    noCalls: "Nenhuma chamada de API vista pelo navegador neste período.",
+    calls: "Por ref e operationId do cliente gerado; só entram as operações do operations.json que o servidor conhece.",
     failed: "Não foi possível ler o monitor"
   };
   var SERVICE_HEADERS = [["Serviço"], ["Instâncias", true], ["Requests"], ["req/s", true], ["p50", true], ["p95", true], ["p99", true], ["Erros", true], ["CPU"], ["Memória"]];
@@ -146,7 +174,9 @@
 
   function shortId(traceId) { return traceId.slice(0, 8) + "…" + traceId.slice(-4); }
 
+  // A trace that starts in the browser has no verb: it begins at the page, not at a request.
   function verbBadge(verb) {
+    if (!verb) return null;
     return el("span", { className: "verb verb--" + verb.toLowerCase() }, verb);
   }
 
@@ -237,10 +267,11 @@
     drawAll(content);
   }
 
-  function stat(label, value, unit, delta, failing) {
+  // tone: "failing" (red), "warn" (amber) or nothing.
+  function stat(label, value, unit, delta, tone) {
     return el("div", { className: "stat" }, [
       el("div", { className: "stat__label" }, label),
-      el("div", { className: "stat__value" + (failing ? " stat__value--failing" : "") }, [value, unit ? el("small", null, unit) : null]),
+      el("div", { className: "stat__value" + (tone ? " stat__value--" + tone : "") }, [value, unit ? el("small", null, unit) : null]),
       el("div", { className: "stat__delta" }, delta)
     ]);
   }
@@ -251,19 +282,22 @@
     return el("section", { className: "summary", "aria-label": "Resumo" }, [
       stat("Requests", fmt(solution.requests_per_second, 1), "req/s", fmt(solution.requests, 0) + " requests no período"),
       stat("Latência p95", msValue(solution.latency.p95), "ms", "p50 " + ms(solution.latency.p50) + " · p99 " + ms(solution.latency.p99)),
-      stat("Erros (5xx)", rate == null ? "—" : fmt(rate * 100, 1), "%", "sobre os requests do período", rate > 0),
+      stat("Erros (5xx)", rate == null ? "—" : fmt(rate * 100, 1), "%", "sobre os requests do período", rate > 0 ? "failing" : null),
       stat("Em andamento", fmt(solution.in_flight, 0), null, "soma das instâncias, agora")
     ]);
   }
 
   function servicesCard(services) {
-    return card("Serviços", "clique num serviço para ver as rotas, os erros, os traces e o runtime",
-      grid(SERVICE_HEADERS, services.map(serviceRow), "compact"));
+    var hasSpa = services.some(isSpa);
+    return card("Serviços", "clique num serviço para ver as rotas, os erros, os traces e o runtime", [
+      grid(SERVICE_HEADERS, services.map(serviceRow), "compact"),
+      hasSpa ? el("p", { className: "callout" }, MESSAGES.spaColumns) : null
+    ]);
   }
 
   function serviceRow(service) {
     return row([
-      cell(el("strong", null, service.name)),
+      cell([el("strong", null, service.name), kindBadge(service)]),
       cell(service.instances, "num"),
       cell(spark(service.spark)),
       cell(fmt(service.requests_per_second, 1), "num"),
@@ -281,13 +315,10 @@
   function openService(name, sub) {
     if (name !== state.service) state.traceId = null;
     state.service = name;
-    state.sub = sub || DEFAULT_SUB;
+    state.sub = sub || null;
     $("#view-title", root).textContent = "Solution · " + name;
-    var requests = [load("/services.json"), load(servicePath(name) + "/errors.json"), load(servicePath(name) + "/n_plus_ones.json")];
-    show(Promise.all(requests), function (results) {
-      renderService(results[0].services.find(function (entry) { return entry.name === name; }), {
-        errors: results[1].errors.length, n_plus_one: results[2].n_plus_ones.length
-      });
+    show(loadService(name), function (loaded) {
+      renderService(loaded.service, loaded.counts, loaded.pages);
     });
   }
 
@@ -296,33 +327,62 @@
     openService(state.service, "traces");
   }
 
-  function renderService(service, counts) {
+  // Fetches what the header and the sub tabs need. A spa adds its pages summary and its JS error count.
+  function loadService(name) {
+    var path = servicePath(name);
+    return Promise.all([load("/services.json"), load(path + "/errors.json"), load(path + "/n_plus_ones.json")]).then(function (results) {
+      var service = results[0].services.find(function (entry) { return entry.name === name; });
+      var loaded = {
+        service: service, pages: null,
+        counts: { errors: results[1].errors.length, n_plus_one: results[2].n_plus_ones.length }
+      };
+      return service && isSpa(service) ? loadSpaHead(path, loaded) : loaded;
+    });
+  }
+
+  function loadSpaHead(path, loaded) {
+    return Promise.all([load(path + "/pages.json"), load(path + "/browser_errors.json")]).then(function (pair) {
+      loaded.pages = pair[0].summary;
+      loaded.counts.js_errors = pair[1].errors.length;
+      return loaded;
+    });
+  }
+
+  // pages: the summary of a spa's pages, null for the other kinds.
+  function renderService(service, counts, pages) {
     if (!service) return fill(content, note(MESSAGES.noService));
-    fill(content, [el("div", { className: "card" }, [serviceHead(service), subTabs(counts), el("div", { className: "pane" })])]);
+    state.sub = state.sub || (isSpa(service) ? SPA_DEFAULT_SUB : DEFAULT_SUB);
+    fill(content, [el("div", { className: "card" }, [serviceHead(service, pages), subTabs(service, counts), el("div", { className: "pane" })])]);
     return showSub(state.sub);
   }
 
-  function serviceHead(service) {
-    var summaryText = [
+  function serviceHead(service, pages) {
+    var summaryText = isSpa(service) ? spaSummaryText(pages) : serverSummaryText(service);
+    var kind = isSpa(service) ? "spa · " : "";
+    return el("div", { className: "service-head" }, [
+      el("div", { className: "service-head__identity" }, [
+        el("a", { href: "#", className: "back", onclick: function (event) { event.preventDefault(); openSolution(); } }, "← Solution"),
+        el("h2", { className: "service-head__name" }, service.name),
+        el("span", { className: "muted" }, kind + plural(service.instances, "instância"))
+      ]),
+      el("div", { className: "muted" }, summaryText)
+    ]);
+  }
+
+  function serverSummaryText(service) {
+    return [
       fmt(service.requests_per_second, 1) + " req/s",
       "p95 " + ms(service.latency.p95),
       "erros " + percent(service.error_rate),
       "CPU " + usageText(service.cpu, service.cpu_limit, cpuValue),
       "memória " + usageText(service.memory, service.memory_limit, memory)
     ].join(" · ");
-    return el("div", { className: "service-head" }, [
-      el("div", { className: "service-head__identity" }, [
-        el("a", { href: "#", className: "back", onclick: function (event) { event.preventDefault(); openSolution(); } }, "← Solution"),
-        el("h2", { className: "service-head__name" }, service.name),
-        el("span", { className: "muted" }, plural(service.instances, "instância"))
-      ]),
-      el("div", { className: "muted" }, summaryText)
-    ]);
   }
 
-  // counts: the number shown next to a sub tab's name, when it has any (errors and N+1).
-  function subTabs(counts) {
-    return el("div", { className: "subtabs", role: "tablist" }, SUB_TABS.map(function (tab) {
+  // counts: the number shown next to a sub tab's name, when it has any (errors, N+1 and a spa's JS errors).
+  function subTabs(service, counts) {
+    var tabs = isSpa(service) ? SPA_SUB_TABS : SUB_TABS;
+    return el("div", { className: "subtabs", role: "tablist" }, tabs.map(function (tab) {
       var label = [tab[1]];
       if (counts[tab[0]]) label.push(el("span", { className: "count" }, String(counts[tab[0]])));
       return el("button", {
@@ -350,7 +410,10 @@
     errors: errorsPane,
     n_plus_one: nPlusOnePane,
     traces: tracesPane,
-    runtime: runtimePane
+    runtime: runtimePane,
+    pages: pagesPane,
+    js_errors: jsErrorsPane,
+    apis: apisPane
   };
 
   function routesPane() {
@@ -409,9 +472,13 @@
           " · última ", ago(error.last_at), " ", traceLink(error.trace_id)
         ])
       ]),
-      el("div", { className: "error-count" }, [fmt(error.count, 0), el("small", null, error.count === 1 ? "ocorrência" : "ocorrências")]),
+      occurrences(error.count),
       error.backtrace.length ? el("pre", { className: "backtrace" }, error.backtrace.join("\n")) : null
     ]);
+  }
+
+  function occurrences(count) {
+    return el("div", { className: "error-count" }, [fmt(count, 0), el("small", null, count === 1 ? "ocorrência" : "ocorrências")]);
   }
 
   function routeOf(error) {
@@ -494,9 +561,10 @@
     return lines;
   }
 
+  // A called service's request gets its name as a tag, as the design shows.
   function requestName(trace, depth) {
     var request = trace.verb + " " + (trace.route || trace.path);
-    return depth === 0 ? request : trace.service + " · " + request;
+    return depth === 0 ? request : [el("span", { className: "span__svc" }, trace.service), request];
   }
 
   function spanLine(name, barClass, start, duration, total, indent) {
@@ -538,6 +606,202 @@
   }
 
   // ---------- Charts ----------
+
+  // ---------- Spa (frontend telemetry) ----------
+
+  function isSpa(service) { return service.kind === "spa"; }
+
+  function kindBadge(service) {
+    return isSpa(service) ? el("span", { className: "badge badge--spa" }, "spa") : null;
+  }
+
+  // The number and its unit, as the stat cards show a time: "1,9 s" or "140 ms".
+  function timeParts(milliseconds) {
+    return milliseconds >= MS_PER_SECOND ? [fmt(milliseconds / MS_PER_SECOND, 1), "s"] : [fmt(milliseconds, 0), "ms"];
+  }
+
+  // CLS has no unit; the other vitals are times. Missing data is "—".
+  function vitalParts(name, metric) {
+    if (!metric || metric.p75 == null) return ["—", null];
+    return name === "CLS" ? [fmt(metric.p75, 2), null] : timeParts(metric.p75);
+  }
+
+  function vitalText(name, metric) {
+    return vitalParts(name, metric).filter(Boolean).join(" ");
+  }
+
+  function vitalBadge(name, metric) {
+    if (!metric || metric.p75 == null) return el("span", { className: "muted" }, "—");
+    return el("span", { className: "vital " + (VITAL_CLASSES[metric.rating] || "") }, vitalText(name, metric));
+  }
+
+  // The rating says where the p75 stands; the good limit is the one the tip gives.
+  function vitalDelta(name, metric) {
+    var rating = RATING_TEXT[metric && metric.rating];
+    return rating ? rating + " · limite " + VITAL_GOOD[name] : "sem dados";
+  }
+
+  // The ⓘ button and its tooltip. CSS shows the tip on hover and on focus; aria-describedby links them.
+  function info(key) {
+    var entry = INFO[key];
+    var id = "tip-" + key.toLowerCase();
+    return el("span", { className: "info" }, [
+      el("button", { type: "button", className: "info__btn", "aria-label": "O que é " + entry.label, "aria-describedby": id }, "i"),
+      el("span", { className: "info__tip", role: "tooltip", id: id }, [
+        el("strong", null, entry.title), ": " + entry.text,
+        entry.limits ? el("span", { className: "limits" }, entry.limits) : null
+      ])
+    ]);
+  }
+
+  function labelWithInfo(key) { return [INFO[key].label, " ", info(key)]; }
+
+  function vitalStat(name, metric) {
+    var parts = vitalParts(name, metric);
+    return stat(labelWithInfo(name), parts[0], parts[1], vitalDelta(name, metric), metric && VITAL_TONES[metric.rating]);
+  }
+
+  function pagesSummary(summary) {
+    var rate = summary.error_rate;
+    return el("section", { className: "summary", "aria-label": "Resumo das páginas" }, [
+      stat(labelWithInfo("views"), fmt(summary.views_per_second, 1), "/s", fmt(summary.views, 0) + " no período"),
+      vitalStat("LCP", summary.vitals.LCP),
+      vitalStat("INP", summary.vitals.INP),
+      vitalStat("CLS", summary.vitals.CLS),
+      stat(labelWithInfo("errors"), percent(rate), null, "das visualizações", rate > 0 ? "failing" : null)
+    ]);
+  }
+
+  function pagesPane() {
+    return load(servicePath() + "/pages.json").then(function (data) {
+      return [pagesSummary(data.summary), pagesCharts(data.charts), vitalsLegend(),
+        data.routes.length ? grid(PAGE_HEADERS, data.routes.map(pageRow), null) : note(MESSAGES.noRequests)];
+    });
+  }
+
+  function pageRow(route) {
+    return row([cell(route.route, "route-path"), cell(fmt(route.views, 0), "num")].concat(
+      PAGE_VITALS.map(function (name) { return cell(vitalBadge(name, route.vitals[name]), "num"); })));
+  }
+
+  function pagesCharts(charts) {
+    return chartsRow([viewsChart(charts), vitalChart("LCP", charts.lcp, charts.step), vitalChart("INP", charts.inp, charts.step)]);
+  }
+
+  function viewsChart(charts) {
+    return chartConfig({
+      title: "Visualizações", step: charts.step, times: column(charts.views, "at"),
+      series: [line("visualizações", COLORS.total, column(charts.views, "per_second"), { fill: "#fdf2f1" })],
+      format: function (value) { return fmt(value, 1) + " /s"; },
+      tick: function (value) { return fmt(value, 1); }
+    });
+  }
+
+  // The p75 of a vital over time, with its good limit drawn as the dashed line.
+  function vitalChart(name, rows, step) {
+    return chartConfig({
+      title: name + " p75", step: step, times: column(rows, "at"),
+      series: [line("p75", COLORS.p95, column(rows, "p75"))],
+      limit: VITAL_LIMITS[name],
+      format: function (value) { return timeParts(value).join(" "); },
+      tick: function (value) { return fmt(value, 0); }
+    });
+  }
+
+  function vitalsLegend() {
+    return el("div", { className: "legend", "aria-label": "Legenda dos selos" }, [
+      el("span", null, "Selos pelos limites oficiais dos Web Vitals:"),
+      Object.keys(RATING_TEXT).map(function (rating) {
+        return el("span", null, el("span", { className: "vital " + VITAL_CLASSES[rating] }, RATING_TEXT[rating]));
+      })
+    ]);
+  }
+
+  function jsErrorsPane() {
+    return load(servicePath() + "/browser_errors.json").then(function (data) {
+      return data.errors.length ? [data.errors.map(browserErrorRow), note(MESSAGES.jsErrors)] : note(MESSAGES.noJsErrors);
+    });
+  }
+
+  function browserErrorRow(error) {
+    return el("div", { className: "error-row" }, [
+      el("div", null, [
+        el("span", { className: "error-class" }, error.class),
+        el("div", { className: "error-msg" }, error.message),
+        el("div", { className: "error-meta" }, [
+          error.location || "—", " · página ", el("span", { className: "route-path" }, error.route || "—"),
+          " · primeira vez ", ago(error.first_at), " · última ", ago(error.last_at)
+        ]),
+        browsersChips(error.browsers)
+      ]),
+      occurrences(error.count),
+      error.backtrace.length ? el("pre", { className: "backtrace" }, error.backtrace.join("\n")) : null
+    ]);
+  }
+
+  // Browser family and major version, with how many errors each had: "Chrome 131 · 24".
+  function browsersChips(browsers) {
+    return el("div", { className: "chips", "aria-label": "Navegadores" }, Object.keys(browsers).map(function (name) {
+      return el("span", { className: "chip" }, name + " · " + fmt(browsers[name], 0));
+    }));
+  }
+
+  function apisPane() {
+    return load(servicePath() + "/browser_calls.json").then(function (data) {
+      return data.browser_calls.length
+        ? [splitLegend(), grid(API_HEADERS, data.browser_calls.map(callRow), null), note(MESSAGES.calls)]
+        : note(MESSAGES.noCalls);
+    });
+  }
+
+  function callRow(call) {
+    return row([
+      cell(call.ref),
+      cell(call.operation, "route-path"),
+      cell(fmt(call.calls, 0), "num"),
+      cell(ms(call.p50), "num"),
+      cell(ms(call.p95), "num"),
+      cell(ms(call.p99), "num"),
+      cell(ms(call.service_p95), "num"),
+      cell(latencySplit(call.p95, call.service_p95)),
+      cell(percent(call.error_rate), errorClass(call.error_rate, "num"))
+    ]);
+  }
+
+  // The browser's p95, split into the service's share and the rest (network, ingress, queue).
+  // Without the service's number, the bar is only the browser's time.
+  function latencySplit(total, service) {
+    if (total == null) return "—";
+    if (service == null) {
+      return el("span", { className: "split", role: "img", "aria-label": ms(total) + " no navegador" },
+        el("i", { className: "browser", style: "width:100%" }));
+    }
+    var local = Math.min(service, total);
+    var network = total - local;
+    return [el("span", { className: "split", role: "img", "aria-label": ms(local) + " no serviço, " + ms(network) + " de rede" }, [
+      el("i", { className: "svc", style: "width:" + share(local, total) }),
+      el("i", { className: "net", style: "width:" + share(network, total) })
+    ]), el("span", { className: "muted" }, "+" + ms(network))];
+  }
+
+  function splitLegend() {
+    return el("div", { className: "legend", "aria-label": "Legenda da barra" }, [
+      el("span", null, "p95 no navegador, dividido em"),
+      el("span", null, [el("i", { className: "svc" }), "tempo no serviço (p95 do :telemetry)"]),
+      el("span", null, [el("i", { className: "net" }), "rede, ingress e fila"])
+    ]);
+  }
+
+  function spaSummaryText(pages) {
+    return [
+      fmt(pages.views_per_second, 1) + " visualizações/s",
+      "LCP p75 " + vitalText("LCP", pages.vitals.LCP),
+      "INP p75 " + vitalText("INP", pages.vitals.INP),
+      "erros de JS em " + percent(pages.error_rate) + " das visualizações"
+    ].join(" · ");
+  }
+
+  // ---------- Chart helpers ----------
 
   function column(rows, key) { return rows.map(function (item) { return item[key]; }); }
 

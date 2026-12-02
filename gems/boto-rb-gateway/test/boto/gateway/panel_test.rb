@@ -143,6 +143,25 @@ module Boto
         assert_includes stylesheet, ".badge--n1"
       end
 
+      def test_stylesheet_has_the_spa_classes_of_the_design
+        stylesheet = mock.get("/_boto/panel.css").body
+
+        selectors = %w[.vital--good .vital--warn .vital--poor .info__btn .info__tip .legend .chip .split
+                       .split\ .svc .split\ .net .span__bar--browser .span__svc .badge--spa .callout .stat__value--warn]
+        selectors.each do |selector|
+          assert_includes stylesheet, selector
+        end
+      end
+
+      def test_monitor_script_reads_the_spa_views_and_labels_the_tips
+        script = mock.get("/_boto/monitor.js").body
+
+        %w[pages.json browser_errors.json browser_calls.json aria-describedby role:].each do |text|
+          assert_includes script, text
+        end
+        assert_includes script, "\"tooltip\""
+      end
+
       def test_monitor_without_data_answers_empty_lists
         request = Rack::MockRequest.new(gateway_app)
 
