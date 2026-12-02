@@ -33,6 +33,9 @@ module Boto
     FRONTEND_HOST = "127.0.0.1"
     RUN_SOURCE = "boto run"
     NO_LAYER = {}.freeze
+    SITE_DIST_DIR = "dist"
+    SITE_BASE = "/"
+    TELEMETRY_PLUGIN = :telemetry
 
     # process_env: the variables set before any .env was read. A process that boots again (the dev reload) passes
     # the snapshot it took first, so solution values a previous boot wrote to ENV do not count as process values.
@@ -101,9 +104,10 @@ module Boto
       namespace = load(name) { config = configuration(name, env_name: env_name) }
       context = ProjectContext.new(name: name, env_name: env_name, env: config.env, plugins: config.plugins)
       namespace.extend(ProjectApp::Namespace).bind_app(context)
-      app = App.new(**app_options, **mounts, env_name: env_name, namespace: namespace, plugins: config.plugins,
-                    middlewares: config.middlewares, port: @ports[name], env: config.env, api_versions: config.api_versions,
-                    upload_max_size: config.upload_max_size, file_types: config.file_type_registry)
+      app = App.new(**app_options, **mounts, **site_options(project, context), env_name: env_name, namespace: namespace,
+                    plugins: config.plugins, middlewares: config.middlewares, port: @ports[name], env: config.env,
+                    api_versions: config.api_versions, upload_max_size: config.upload_max_size,
+                    file_types: config.file_type_registry)
       app.start
       load_order(name).each { compile_models(_1) }
       app
@@ -115,6 +119,24 @@ module Boto
 
       project.refs.each { |ref| check_ref!(project, ref) }
       { services: mount_refs(project, env_name), frontends: frontend_urls(project) }
+    end
+
+    # A frontend with config/plugins.rb (spa of proposal 0041) is an app without endpoints: its dist/ answers the
+    # paths no route claims. The check is the file, not the Gemfile, because older solutions have a spa without one.
+    def site_options(project, context)
+      return {} unless site?(project)
+
+      dist = File.join(project_dir(project.name), SITE_DIST_DIR)
+      { fallback: StaticSite.new(dist, base: SITE_BASE, meta: site_meta(context)) }
+    end
+
+    def site?(project)
+      Templates.frontend?(project.template) && File.file?(File.join(project_dir(project.name), PLUGINS_FILE))
+    end
+
+    def site_meta(context)
+      telemetry = context.plugin(TELEMETRY_PLUGIN)
+      telemetry.browser_meta(base: SITE_BASE) if telemetry.respond_to?(:browser_meta)
     end
 
     def mount_refs(project, env_name)
