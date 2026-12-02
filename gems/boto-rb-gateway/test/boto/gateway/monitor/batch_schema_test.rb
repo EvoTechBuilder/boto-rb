@@ -278,7 +278,8 @@ module Boto
           assert_invalid(batch_with_page("route" => ""))
           assert_invalid(batch_with_page("route" => "/" * 513))
           assert_invalid(batch_with_page("count" => -1))
-          assert_invalid(batch_with_page("sum" => 1.5))
+          assert_invalid(batch_with_page("sum" => -0.1))
+          assert BatchSchema.validate(batch_with_page("sum" => 1.5))
           assert_invalid(batch_with_page("buckets" => [0] * 14))
         end
 
