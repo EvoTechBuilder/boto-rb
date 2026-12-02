@@ -9,6 +9,14 @@ module Boto
         SUMMARY = "Check that projects only use the projects they reference"
         USAGE = "Usage: boto check [project]"
         POSITION = 6
+        # The routes do not depend on production secrets, so the gateway's app boots as in development (as in openapi).
+        ROUTES_ENV_NAME = "development"
+
+        # document_for: the OpenAPI source of the spa client check; nil uses the real boot (tests inject one).
+        def initialize(argv, document_for: nil, **options)
+          super(argv, **options)
+          @document_for = document_for
+        end
 
         def call
           plan = solution
@@ -18,6 +26,7 @@ module Boto
           warn_monitor_url(plan, names)
           warn_loaded_folders(plan, names)
           warn_middleware_names(plan, names)
+          warn_gateway_root(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -30,8 +39,24 @@ module Boto
 
         def problems(plan, names)
           gems = GemCheck.new(plan, root: cwd)
-          checked = names || plan.projects.map(&:name)
-          isolation_problems(plan, names) + gems.gemfile_problems + gems.plugin_problems(checked)
+          checked = ruby_projects(plan, names).map(&:name)
+          isolation_problems(plan, checked) + gems.gemfile_problems + gems.plugin_problems(checked) +
+            client_problems(plan, names)
+        end
+
+        # Frontends have no Ruby code, so the isolation, folder and middleware rules skip them.
+        def ruby_projects(plan, names)
+          selected_projects(plan, names).reject { Boto::Templates.frontend?(_1.template) }
+        end
+
+        def selected_projects(plan, names)
+          plan.projects.select { names.nil? || names.include?(_1.name) }
+        end
+
+        def client_problems(plan, names)
+          sync = FrontendClientSync.new(root: cwd, solution: plan, err: err, document_for: @document_for)
+          selected_projects(plan, names).select { Boto::Templates.frontend?(_1.template) }
+                                        .flat_map { StaleClientCheck.new(project: _1, sync: sync).problems }
         end
 
         def isolation_problems(plan, names)
@@ -69,15 +94,28 @@ module Boto
         end
 
         def warn_loaded_folders(plan, names)
-          plan.projects.select { names.nil? || names.include?(_1.name) }
-              .flat_map { loaded_folder_warnings(_1) }
-              .each { err.puts _1 }
+          ruby_projects(plan, names).flat_map { loaded_folder_warnings(_1) }.each { err.puts _1 }
         end
 
         def warn_middleware_names(plan, names)
-          plan.projects.select { names.nil? || names.include?(_1.name) }
-              .flat_map { middleware_name_warnings(_1) }
-              .each { err.puts _1 }
+          ruby_projects(plan, names).flat_map { middleware_name_warnings(_1) }.each { err.puts _1 }
+        end
+
+        def warn_gateway_root(plan, names)
+          selected_projects(plan, names).select { Boto::Templates.mounts_refs?(_1.template) }
+                                        .flat_map { gateway_root_warnings(plan, _1) }
+                                        .each { err.puts _1 }
+        end
+
+        # Boots the gateway to read its routes. A project that does not boot is reported by the boot itself.
+        def gateway_root_warnings(plan, project)
+          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
+          endpoints = boot.app(project.name, env_name: ROUTES_ENV_NAME).endpoints
+          GatewayRootWarning.new(project: project.name, endpoints: endpoints).warnings
+        rescue StandardError
+          []
+        ensure
+          boot&.shutdown
         end
 
         def loaded_folder_warnings(project)

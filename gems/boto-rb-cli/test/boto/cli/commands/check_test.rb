@@ -530,6 +530,79 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     end
   end
 
+  SPA_BOTOFILE = "#{BOTOFILE}project \"painel\", template: :spa, refs: [\"billing\"]\n"
+  GATEWAY_BOTOFILE = "#{BOTOFILE}project \"gateway\", template: :gateway, refs: [\"billing\"]\n"
+  CLIENT_PATH = "apps/painel/src/api/billing/client.ts"
+  EMPTY_DOCUMENT = { "openapi" => "3.1.0", "paths" => {} }.freeze
+  ROOT_ENDPOINT = <<~RUBY
+    class Gateway::Root < Boto::Endpoint
+      get "/"
+
+      def call = {}
+    end
+  RUBY
+  GATEWAY_ROOT_MESSAGE = format(Boto::CLI::GatewayRootWarning::MESSAGE, project: "gateway")
+
+  def test_fresh_spa_client_passes_and_the_ruby_checks_skip_it
+    Dir.mktmpdir do |cwd|
+      write_spa_solution(cwd)
+      write_client(cwd)
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 4 projects\n", out
+      assert_empty err
+    end
+  end
+
+  def test_stale_spa_client_fails_with_its_files_and_the_fix
+    Dir.mktmpdir do |cwd|
+      write_spa_solution(cwd)
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_empty out
+      assert_includes err, "#{CLIENT_PATH}\n"
+      assert_includes err, "Fix: boto client painel"
+    end
+  end
+
+  def test_spa_is_checked_when_named
+    Dir.mktmpdir do |cwd|
+      write_spa_solution(cwd)
+      write_client(cwd)
+
+      status, out, err = check_result(cwd, ["painel"])
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 1 project\n", out
+      assert_empty err
+    end
+  end
+
+  def test_stale_spa_client_is_not_checked_for_another_project
+    Dir.mktmpdir do |cwd|
+      write_spa_solution(cwd)
+
+      assert_equal 0, check_result(cwd, ["billing"]).first
+    end
+  end
+
+  def test_gateway_endpoint_on_root_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "Botofile", GATEWAY_BOTOFILE)
+      write(cwd, "apps/gateway/endpoints/root.rb", ROOT_ENDPOINT)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_includes err, GATEWAY_ROOT_MESSAGE
+    end
+  end
+
   def write_telemetry_orders(cwd)
     write_solution(cwd)
     write_gemfiles(cwd, { "apps/orders" => TELEMETRY_GEMFILE })
@@ -567,13 +640,26 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
     write(cwd, ORDERS_PATH, orders)
   end
 
+  def write_spa_solution(cwd)
+    write_solution(cwd)
+    write(cwd, "Botofile", SPA_BOTOFILE)
+  end
+
+  # The client of painel, written as `boto client` would, so the check finds it fresh.
+  def write_client(cwd)
+    plan = Boto::Botofile.load(File.join(cwd, "Botofile"))
+    Boto::CLI::FrontendClientSync.new(root: cwd, solution: plan, err: StringIO.new,
+                                      document_for: ->(_ref) { EMPTY_DOCUMENT }).write("painel")
+  end
+
   def write(cwd, relative_path, content)
     path = File.join(cwd, relative_path)
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, content)
   end
 
-  def check_command(argv, cwd:, out: StringIO.new, err: StringIO.new, env: {})
-    Boto::CLI::Commands::Check.new(argv, out: out, err: err, cwd: cwd, env: env)
+  def check_command(argv, cwd:, out: StringIO.new, err: StringIO.new, env: {},
+                    document_for: ->(_ref) { EMPTY_DOCUMENT })
+    Boto::CLI::Commands::Check.new(argv, out: out, err: err, cwd: cwd, env: env, document_for: document_for)
   end
 end
