@@ -14,6 +14,7 @@ module Boto
         Call = Data.define(:ref, :op, :status, :ms, :trace)
         Trace = Data.define(:id, :span, :start)
         JsError = Data.define(:kind, :message, :source, :stack, :unhandled)
+        View = Data.define
 
         VERSION = 1
         MAX_BYTES = 64 * 1024

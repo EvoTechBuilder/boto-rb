@@ -5,6 +5,9 @@ module Boto
     # The monitor of one project in one process: counts each request into its series, keeps the traces the sampler
     # asks for, groups the errors and hands the batches to a delivery. The plugin builds it at start, after the fork.
     class Agent
+      # nil unless the project has browser: on. The RUM receiver records into it.
+      attr_reader :browser
+
       METHOD_KEY = "REQUEST_METHOD"
       PATH_KEY = "PATH_INFO"
       ROUTE_KEY = "boto.route"
@@ -16,8 +19,9 @@ module Boto
 
       # outbound is the HTTP policy of the project (see HttpSpans); nil means the outgoing calls are not traced.
       # n_plus_one is the repeats of one statement that make a request an N+1 (false turns the count off).
+      # browser_routes is the route limit of the browser series; nil leaves the browser side off (see Browser::Collector).
       def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil,
-                     n_plus_one: NPlusOnes::DEFAULT_THRESHOLD)
+                     n_plus_one: NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil)
         @service = service
         @sampler = sampler
         @delivery = delivery
@@ -27,9 +31,10 @@ module Boto
         @errors = Errors.new(project_dir:, clock: Batch::WALL_CLOCK)
         @n_plus_ones = NPlusOnes.new(clock: Batch::WALL_CLOCK)
         @traces = TraceBuffer.new
+        @browser = Browser::Collector.new(routes: browser_routes, traces: @traces) if browser_routes
         @batch = Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
                            collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
-                           runtime: Runtime.new(pool:))
+                           runtime: Runtime.new(pool:), browser: @browser)
         @built = false
         @skip_last_batch = false
       end

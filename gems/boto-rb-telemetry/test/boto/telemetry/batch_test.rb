@@ -108,6 +108,29 @@ class BatchTest < Minitest::Test
     error
   end
 
+  def test_browser_keys_come_only_with_a_browser_collector_and_its_refusals_are_dropped
+    browser = Boto::Telemetry::Browser::Collector.new(routes: 5, traces: TraceBuffer.new, clock: -> { STARTED })
+    browser.record(Boto::Telemetry::Browser::Payload.new(route: "/a", browser: "Chrome 131", events: [Boto::Telemetry::Browser::Payload::View.new]))
+    browser.count_dropped
+
+    with = batch_with(browser:)
+    without = batch_with
+
+    assert_equal [{ route: "/a", metric: "views", count: 1, sum: 0, buckets: Array.new(15, 0) }], with[:pages]
+    assert_equal [[], []], [with[:browser_calls], with[:browser_errors]]
+    assert_equal 1, with[:runtime][:dropped]
+    refute_includes without.keys, :pages
+    refute_includes without.keys, :browser_calls
+  end
+
+  def batch_with(browser: nil)
+    Batch.new(service: "painel", process: 1, boto_version: "0.27.0", started_at: STARTED,
+              collector: Collector.new(routes: []), traces: TraceBuffer.new,
+              errors: Errors.new(project_dir: "/app", clock: -> { STARTED }),
+              n_plus_ones: NPlusOnes.new(clock: -> { STARTED }), runtime: Runtime.new(pool: -> { nil }),
+              browser:, instance: "host", clock: -> { STARTED + 10 }).build
+  end
+
   def parsed(batch)
     JSON.parse(JSON.generate(batch))
   end

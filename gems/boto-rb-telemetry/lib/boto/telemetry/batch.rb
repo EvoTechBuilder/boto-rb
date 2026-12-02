@@ -12,8 +12,9 @@ module Boto
       FORMAT_VERSION = 1
       WALL_CLOCK = -> { Time.now }
 
+      # browser is the Browser::Collector of a project with browser: on; without it the batch has no browser keys.
       def initialize(service:, process:, boto_version:, started_at:, collector:, traces:, errors:, n_plus_ones:,
-                     runtime:, instance: Socket.gethostname, clock: WALL_CLOCK)
+                     runtime:, browser: nil, instance: Socket.gethostname, clock: WALL_CLOCK)
         @service = service
         @instance = instance
         @process = process
@@ -24,6 +25,7 @@ module Boto
         @errors = errors
         @n_plus_ones = n_plus_ones
         @runtime = runtime
+        @browser = browser
         @clock = clock
         @from = started_at
       end
@@ -31,17 +33,22 @@ module Boto
       def build
         to = @clock.call
         # Read the counts before the drains, which reset them.
-        dropped = @traces.take_dropped + @errors.dropped + @n_plus_ones.dropped
+        dropped = @traces.take_dropped + @errors.dropped + @n_plus_ones.dropped + browser_dropped
         series = @collector.drain
         batch = header(to).merge(series).merge(
           errors: @errors.drain, n_plus_ones: @n_plus_ones.drain, traces: @traces.drain,
           runtime: @runtime.read.merge(dropped:)
         )
+        batch = batch.merge(@browser.drain) if @browser
         @from = to
         batch
       end
 
       private
+
+      def browser_dropped
+        @browser ? @browser.take_dropped : 0
+      end
 
       def header(to)
         {

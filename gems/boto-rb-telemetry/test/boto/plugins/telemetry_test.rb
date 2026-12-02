@@ -4,6 +4,8 @@ require "test_helper"
 require "support/telemetry_test_support"
 require "json"
 require "stringio"
+require "fileutils"
+require "tmpdir"
 require "net/http"
 require "boto/database"
 require "sequel"
@@ -272,5 +274,137 @@ class TelemetryPluginTest < Minitest::Test
     telemetry.agent.flush
 
     assert_equal [2], batches.last[:n_plus_ones].map { |group| group[:max_repeats] }
+  end
+
+  RUM_BODY = JSON.generate(v: 1, route: "/pedidos/:id", browser: "Chrome 131",
+                           events: [{ t: "view" }, { t: "vital", name: "LCP", value: 1820 }])
+
+  def rum_env(body = RUM_BODY, path: "/_boto/rum")
+    request_env(path, method: "POST", headers: { "CONTENT_TYPE" => "text/plain", "HTTP_SEC_FETCH_SITE" => "same-origin",
+                                                 "REMOTE_ADDR" => "127.0.0.1" })
+      .merge("rack.input" => StringIO.new(body), "CONTENT_LENGTH" => body.bytesize.to_s)
+  end
+
+  def test_browser_meta_carries_the_endpoint_and_the_samples_of_the_environment
+    development = plugin(env_name: "development", browser: {})
+    production = plugin(browser: {})
+
+    assert_equal({ "endpoint" => "/_boto/rum", "sample" => 1.0, "traceSample" => 0.01 },
+                 JSON.parse(development.browser_meta(base: "/")))
+    assert_equal({ "endpoint" => "/painel/_boto/rum", "sample" => 0.1, "traceSample" => 0.01 },
+                 JSON.parse(production.browser_meta(base: "/painel/")))
+  end
+
+  def test_browser_meta_is_nil_without_browser
+    assert_nil plugin.browser_meta(base: "/")
+  end
+
+  def test_invalid_browser_options_fail_at_boot
+    assert_raises(ArgumentError) { plugin(browser: { sample: 2 }) }
+  end
+
+  def test_post_to_the_rum_path_is_recorded_and_answered_with_204
+    telemetry = collecting(browser: { sample: 1.0 })
+
+    status, = telemetry.call(rum_env, answering(200))
+    telemetry.agent.flush
+
+    assert_equal 204, status
+    assert_equal [{ route: "/pedidos/:id", metric: "views", count: 1, sum: 0, buckets: Array.new(15, 0) }],
+                 batches.last[:pages].select { |row| row[:metric] == "views" }
+    assert_equal ["LCP"], batches.last[:pages].map { |row| row[:metric] }.reject { |metric| metric == "views" }
+  end
+
+  def test_the_rum_path_goes_to_the_app_without_browser
+    telemetry = collecting
+
+    status, = telemetry.call(rum_env, answering(404))
+
+    assert_equal 404, status
+  end
+
+  def test_the_rum_path_goes_to_the_app_without_a_monitor_to_ship_to
+    telemetry = plugin(browser: {}, log: false)
+    telemetry.start
+
+    status, = telemetry.call(rum_env, answering(404))
+
+    assert_equal 404, status
+  end
+
+  def test_other_paths_and_the_request_log_are_unchanged_with_browser
+    telemetry = collecting(browser: {})
+
+    status, = telemetry.call(request_env("/users/42"), answering(200))
+    telemetry.agent.flush
+
+    assert_equal 200, status
+    assert_equal 1, routes_row(batches.last, route: "/users/:id", status: 200)[:count]
+  end
+
+  def test_calls_are_kept_only_when_the_operation_is_in_the_operations_file
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "dist", ".boto"))
+      File.write(File.join(dir, "dist", ".boto", "operations.json"), JSON.generate(["pedidos.ordersShow"]))
+      telemetry = built_with_project(dir, browser: {})
+      telemetry.start
+      body = JSON.generate(v: 1, route: "/", browser: "Chrome 131",
+                           events: [{ t: "call", ref: "pedidos", op: "ordersShow", status: 200, ms: 5 },
+                                    { t: "call", ref: "pedidos", op: "ordersDelete", status: 200, ms: 5 }])
+
+      telemetry.call(rum_env(body), answering(200))
+      telemetry.agent.flush
+
+      assert_equal [["pedidos", "ordersShow"]], batches.last[:browser_calls].map { |row| [row[:ref], row[:operation]] }
+    end
+  end
+
+  def test_the_rum_limit_uses_the_endpoint_limiter_of_the_rate_limit_plugin_when_there_is_one
+    rate_limit = FakeRateLimit::RateLimit.new(env_name: "production")
+    telemetry = plugin(browser: {}, transport: ->(batch) { batches << batch })
+    telemetry.attach(PluginsApp.new([], "Pedidos", [rate_limit]))
+    telemetry.start
+
+    telemetry.call(rum_env, answering(200))
+
+    assert_equal [FakeRateLimit::LIMITS], rate_limit.requested
+    assert_equal [FakeRateLimit::KEY], rate_limit.checked
+  end
+
+  # Stands in for the :rate_limit plugin: the telemetry only uses its endpoint_limiter.
+  module FakeRateLimit
+    LIMITS = { limit: 60, period: 60, scope: "rum" }.freeze
+    KEY = "127.0.0.1"
+
+    class RateLimit < Boto::Plugin
+      attr_reader :requested, :checked
+
+      def initialize(env_name:)
+        super
+        @requested = []
+        @checked = []
+      end
+
+      def endpoint_limiter(**limits)
+        @requested << limits
+        Limiter.new(@checked)
+      end
+
+      class Limiter
+        def initialize(checked) = @checked = checked
+
+        def check!(key) = @checked << key
+      end
+    end
+  end
+
+  PluginsApp = Struct.new(:endpoints, :title, :plugins) do
+    def route_for(endpoint) = endpoint
+  end
+
+  def built_with_project(dir, **options)
+    Boto::Plugins::Telemetry.new(env_name: "production", project_dir: dir, env: Boto::Env.new({}),
+                                 output: @output, transport: ->(batch) { batches << batch }, log: false, **options)
+      .tap { |built| @plugins << built; built.attach(RoutesApp.new([["GET", "/users/:id"]], "Pedidos")) }
   end
 end

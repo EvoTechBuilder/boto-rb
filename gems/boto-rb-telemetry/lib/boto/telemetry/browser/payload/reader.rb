@@ -60,6 +60,7 @@ module Boto
             when "vital" then vital_event(data)
             when "call" then call_event(data)
             when "error" then error_event(data)
+            when "view" then View.new
             else raise Invalid, "unknown event type"
             end
           rescue Invalid

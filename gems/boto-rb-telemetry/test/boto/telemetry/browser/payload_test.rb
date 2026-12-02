@@ -78,6 +78,12 @@ class PayloadTest < Minitest::Test
     assert_empty parse([vital("FID", 10)]).events
   end
 
+  def test_view_event_is_kept_without_fields
+    events = parse([{ "t" => "view" }, { "t" => "view", "extra" => 1 }]).events
+
+    assert_equal [Payload::View.new, Payload::View.new], events
+  end
+
   def test_call_with_known_operation_is_kept
     event = parse([call]).events.first
 
