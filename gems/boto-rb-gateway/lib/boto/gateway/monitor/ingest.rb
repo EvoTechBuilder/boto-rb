@@ -10,6 +10,8 @@ module Boto
     module Monitor
       # Rack app for POST /_boto/ingest. Checks the token, the size and the shape of a batch before the store gets it.
       # token: nil turns authentication off; that is only meant for development, in the same process.
+      # public: false refuses (403) a batch forwarded for a public address: the ingest belongs on the internal network,
+      # and the one token of the solution must not travel through a public ingress.
       class Ingest
         class TooLarge < StandardError; end
 
@@ -19,9 +21,14 @@ module Boto
         JSON_TYPE = "application/json"
         BEARER_SCHEME = "Bearer"
         CHALLENGE = 'Bearer realm="boto-monitor"'
+        FORWARDED_FOR = /for="?\[?([^\]";,\s]+)/i
+        PUBLIC_MESSAGE = "ingest reached through a public proxy; keep it on the internal network " \
+                         "(or set public_ingest: true on :gateway)"
 
-        def initialize(store:, token:, max_bytes: DEFAULT_MAX_BYTES, queue_limit: DEFAULT_QUEUE_LIMIT, clock: Time)
+        def initialize(store:, token:, max_bytes: DEFAULT_MAX_BYTES, queue_limit: DEFAULT_QUEUE_LIMIT, clock: Time,
+                       public: false)
           @store = store
+          @public = public
           @token = token
           @max_bytes = max_bytes
           @queue_limit = queue_limit
@@ -31,6 +38,7 @@ module Boto
         end
 
         def call(env)
+          return error(403, PUBLIC_MESSAGE) unless @public || internal?(env)
           return error(401, "unauthorized", "www-authenticate" => CHALLENGE) unless authorized?(env)
           return error(405, "method not allowed", "allow" => "POST") unless env["REQUEST_METHOD"] == "POST"
 
@@ -44,6 +52,13 @@ module Boto
 
           scheme, credential = env["HTTP_AUTHORIZATION"].to_s.split(" ", 2)
           scheme == BEARER_SCHEME && !credential.nil? && Rack::Utils.secure_compare(credential, @token)
+        end
+
+        # Every address a proxy forwarded for (X-Forwarded-For and Forwarded) is private; true without either header.
+        def internal?(env)
+          forwarded = env["HTTP_X_FORWARDED_FOR"].to_s.split(",")
+          forwarded += env["HTTP_FORWARDED"].to_s.scan(FORWARDED_FOR).flatten
+          forwarded.all? { |address| Boto::ClientIp.private?(address) }
         end
 
         def receive(env)

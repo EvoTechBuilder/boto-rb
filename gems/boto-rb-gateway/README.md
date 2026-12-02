@@ -36,6 +36,8 @@ end
 - `retention:` how many days to keep in production, as `{ metrics:, traces: }`.
   Default: 7 days for metrics and 3 for traces and errors. It only applies in
   production.
+- `public_ingest:` `true` accepts batches forwarded for a public address. The
+  default, `false`, keeps `/_boto/ingest` to the internal network.
 
 ## Development
 
@@ -59,6 +61,8 @@ the gateway does two things:
   - `400`: invalid JSON or gzip, or a batch outside the format;
   - `401`: token missing or wrong;
   - `405`: a method other than `POST`;
+  - `403`: the batch came through a proxy that forwarded a public address
+    (`X-Forwarded-For` or `Forwarded`); see `public_ingest:` below;
   - `413`: batch larger than 1 MiB after decompression;
   - `429`: 64 batches already being processed; the agent drops the batch.
 - `GET /_boto` shows the panel, and `GET /_boto/monitor/...` returns its data as

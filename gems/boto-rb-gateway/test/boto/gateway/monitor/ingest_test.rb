@@ -20,6 +20,27 @@ module Boto
           @app = Ingest.new(store: @store, token: TOKEN, max_bytes: MAX_BYTES, clock: Struct.new(:now).new(NOW))
         end
 
+        def test_a_batch_forwarded_for_a_public_address_is_forbidden
+          [{ "HTTP_X_FORWARDED_FOR" => "10.0.0.2, 203.0.113.7" }, { "HTTP_FORWARDED" => 'for="[2001:db8::1]:443"' }]
+            .each do |headers|
+              response = post(JSON.generate(BatchFixture.batch), auth.merge(headers))
+
+              assert_equal 403, response.status
+              assert_match(/public proxy/, JSON.parse(response.body)["error"])
+            end
+          assert_empty @store.services
+        end
+
+        def test_a_batch_forwarded_inside_the_network_or_with_public_on_is_accepted
+          assert_equal 202, post(JSON.generate(BatchFixture.batch), auth.merge("HTTP_X_FORWARDED_FOR" => "10.0.0.2, 192.168.1.4")).status
+
+          app = Ingest.new(store: @store, token: TOKEN, clock: Struct.new(:now).new(NOW), public: true)
+          response = Rack::MockRequest.new(app).post(PATH, input: JSON.generate(BatchFixture.batch),
+                                                           **auth.merge("HTTP_X_FORWARDED_FOR" => "203.0.113.7"))
+
+          assert_equal 202, response.status
+        end
+
         def test_missing_authorization_is_unauthorized
           response = post(valid_json)
 

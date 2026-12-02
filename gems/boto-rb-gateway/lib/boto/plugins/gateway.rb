@@ -124,7 +124,7 @@ module Boto
 
       def ingest_app
         @lock.synchronize do
-          @ingest ||= Boto::Gateway::Monitor::Ingest.new(store: monitor_store, token: @setup.token)
+          @ingest ||= Boto::Gateway::Monitor::Ingest.new(store: monitor_store, token: @setup.token, public: @public_ingest)
         end
       end
 
@@ -148,8 +148,10 @@ module Boto
         Boto::Telemetry::InProcess.register(@receiver)
       end
 
-      def configure(prefixes: {}, panel: nil, retention: nil)
+      # public_ingest: true lets a batch come through a public proxy (see Monitor::Ingest).
+      def configure(prefixes: {}, panel: nil, retention: nil, public_ingest: false)
         @prefixes = validate_prefixes(prefixes)
+        @public_ingest = validate_public_ingest(public_ingest)
         @panel = validate_panel(panel)
         @setup = Boto::Gateway::MonitorSetup.new(env_name: env_name, env: env)
         @retention_days = @setup.retention_days(retention)
@@ -163,6 +165,12 @@ module Boto
         return prefixes if prefixes.is_a?(Hash)
 
         raise ArgumentError, "gateway: prefixes must be a Hash of service name to prefix, got #{prefixes.inspect}"
+      end
+
+      def validate_public_ingest(value)
+        return value if BOOLEANS.include?(value)
+
+        raise ArgumentError, "gateway: public_ingest must be true or false, got #{value.inspect}"
       end
 
       def validate_panel(panel)

@@ -122,6 +122,12 @@ module Boto
         assert_equal "gateway: panel must be true, false or nil, got \"yes\"", error.message
       end
 
+      def test_rejects_public_ingest_that_is_not_a_boolean
+        error = assert_raises(ArgumentError) { plugin(public_ingest: nil) }
+
+        assert_equal "gateway: public_ingest must be true or false, got nil", error.message
+      end
+
       def test_invalid_prefix_fails_at_attach
         error = assert_raises(ArgumentError) { attached(prefixes: { "catalogo" => "/" }) }
 
