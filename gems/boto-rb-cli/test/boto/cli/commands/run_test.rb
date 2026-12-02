@@ -22,6 +22,8 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   DEV_TOKEN = "dev-token"
   GATEWAY = "borda"
   CATALOG = "catalogo"
+  PEDIDOS = "pedidos"
+  PAINEL = "painel"
   USERS = "users"
   GATEWAY_TEMPLATE = "gateway_api"
   SERVICE_TEMPLATE = "service_api"
@@ -93,6 +95,38 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     end
 
     def run = @script.call(apps_by_port)
+  end
+
+  # Stands in for ViteProcess: records its start and stop in the events, and fails to start when asked.
+  class FakeVite
+    attr_reader :options
+
+    def initialize(events, options, error: nil)
+      @events = events
+      @options = options
+      @error = error
+    end
+
+    def start
+      raise @error if @error
+
+      @events << [:spawn, File.basename(@options.fetch(:dir))]
+    end
+
+    def stop = @events << [:stop, File.basename(@options.fetch(:dir))]
+  end
+
+  # Stands in for FrontendClientSync: records the frontends it writes, and fails when asked.
+  class FakeClientSync
+    def initialize(events, error: nil)
+      @events = events
+      @error = error
+    end
+
+    def write(name)
+      @events << [:client, name]
+      raise @error if @error
+    end
   end
 
   class TermServer < SignalingServer
@@ -672,6 +706,116 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     end
   end
 
+  def test_gateway_runs_its_spa_with_the_base_path_hmr_port_and_proxy
+    with_frontend_solution(gateway: true) do |dir|
+      assert_equal 0, run_with_fakes([GATEWAY, "--no-reload"], cwd: dir, free_port: free_ports(6001))
+
+      assert_equal 1, @vites.size
+      vite = @vites.first
+      assert_equal File.join(dir, "apps", PAINEL), vite.options[:dir]
+      assert_equal 6001, vite.options[:port]
+      assert_equal({ "BOTO_BASE_PATH" => "/painel/", "BOTO_HMR_PORT" => "6001",
+                     "BOTO_PROXY" => %({"/pedidos":"http://127.0.0.1:4101"}) }, vite.options[:env])
+      assert_equal [3000, 4101], @server.apps_by_port.keys.sort
+    end
+  end
+
+  def test_named_frontend_runs_its_apis_and_serves_at_the_root
+    with_frontend_solution do |dir|
+      assert_equal 0, run_with_fakes([PAINEL, "--no-reload"], cwd: dir)
+
+      assert_equal [4101], @server.apps_by_port.keys
+      assert_equal 1, @vites.size
+      assert_equal({ "BOTO_BASE_PATH" => "/", "BOTO_PROXY" => %({"/pedidos":"http://127.0.0.1:4101"}) },
+                   @vites.first.options[:env])
+    end
+  end
+
+  def test_frontend_client_is_written_before_vite_starts_and_stops_on_shutdown
+    with_frontend_solution do |dir|
+      run_with_fakes([PAINEL, "--no-reload"], cwd: dir)
+
+      assert_equal [[:client, PAINEL], [:spawn, PAINEL], [:stop, PAINEL]], @events
+    end
+  end
+
+  def test_frontend_that_fails_to_start_warns_and_the_apis_keep_running
+    with_frontend_solution do |dir|
+      err = StringIO.new
+      start_error = Boto::CLI::Error.new("npm was not found")
+
+      assert_equal 0, run_with_fakes([PAINEL, "--no-reload"], cwd: dir, err: err, start_error: start_error)
+
+      assert_includes err.string, "boto run: painel did not start (npm was not found)"
+      assert_equal [4101], @server.apps_by_port.keys
+    end
+  end
+
+  def test_frontend_client_that_fails_to_generate_warns_and_vite_still_starts
+    with_frontend_solution do |dir|
+      err = StringIO.new
+
+      run_with_fakes([PAINEL, "--no-reload"], cwd: dir, err: err, client_error: RuntimeError.new("boom"))
+
+      assert_includes err.string, "client of painel was not generated (boom)"
+      assert_equal 1, @vites.size
+    end
+  end
+
+  def test_frontends_do_not_start_outside_development
+    with_frontend_solution do |dir|
+      err = StringIO.new
+      production = { "BOTO_ENV" => "production", "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }
+
+      run_with_fakes([PAINEL, "--no-reload"], cwd: dir, err: err, env: production)
+
+      assert_empty @vites
+      assert_empty @events
+      assert_includes err.string, "painel not started: frontends need development and a single process"
+    end
+  end
+
+  def test_frontends_do_not_start_with_several_processes
+    with_frontend_solution do |dir|
+      err = StringIO.new
+      pools = []
+
+      run_with_fakes([PAINEL, "--no-reload", "--processes", "2"], cwd: dir, err: err,
+                     worker_pool_factory: InlineWorkerPool.factory(pools))
+
+      assert_empty @vites
+      assert_includes err.string, "painel not started: frontends need development and a single process"
+    end
+  end
+
+  def test_frontend_runs_with_the_reloader_in_development
+    with_frontend_solution(gateway: true) do |dir|
+      assert_equal 0, run_with_fakes([GATEWAY], cwd: dir, free_port: free_ports(6001))
+
+      assert_equal [3000, 4101], @server.apps_by_port.keys.sort
+      assert_equal 1, @vites.size
+    end
+  end
+
+  def test_frontend_without_refs_asks_for_an_api_or_npm_run_dev
+    with_frontend_solution(refs: false) do |dir|
+      error = assert_raises(Boto::CLI::Error) { run_with_fakes([PAINEL], cwd: dir) }
+
+      assert_includes error.message, "painel has no API to serve"
+      assert_includes error.message, "npm run dev"
+    end
+  end
+
+  def test_solution_with_only_a_frontend_has_no_servable_projects
+    with_solution([]) do |dir|
+      add_spa(dir, refs: false)
+
+      error = assert_raises(Boto::CLI::Error) { run_with_fakes([], cwd: dir) }
+
+      assert_includes error.message, "no servable projects"
+    end
+  end
+
   def test_non_numeric_drain_delay_raises
     error = assert_raises(Boto::CLI::Error) { run_command(%w[--drain-delay soon]) }
     assert_includes error.message, "soon"
@@ -705,13 +849,51 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   end
 
   def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, err: StringIO.new, server_class: FakeServer,
-                  env: {}, free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL)
+                  env: {}, free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL, **factories)
     factory = lambda do |apps_by_port, host:, monitor: nil|
       @monitor = monitor
       @server = server_class.new(apps_by_port, host: host)
     end
     Boto::CLI::Commands::Run.new(argv, out: out, err: err, cwd: cwd, server_factory: factory, env: env,
-                                       free_port: free_port, worker_pool_factory: worker_pool_factory).call
+                                       free_port: free_port, worker_pool_factory: worker_pool_factory, **factories).call
+  end
+
+  # The frontends get fakes: @events keeps the order of the client writes, the spawns and the stops.
+  def run_with_fakes(argv, cwd:, err: StringIO.new, env: {}, free_port: NO_FREE_PORT, start_error: nil,
+                     client_error: nil, worker_pool_factory: NO_WORKER_POOL)
+    @events = []
+    @vites = []
+    vite_factory = lambda do |**options|
+      FakeVite.new(@events, options, error: start_error).tap { |vite| @vites << vite }
+    end
+    run_command(argv, cwd: cwd, err: err, env: env, free_port: free_port, worker_pool_factory: worker_pool_factory,
+                      client_sync_factory: ->(**) { FakeClientSync.new(@events, error: client_error) },
+                      vite_factory: vite_factory)
+  end
+
+  # A webapi (PEDIDOS, on PORT 4101) and a spa that refs it; with gateway, a gateway mounts both.
+  def with_frontend_solution(gateway: false, refs: true)
+    with_template_gems({ GATEWAY_TEMPLATE => true }, mounts_refs: [GATEWAY_TEMPLATE]) do
+      with_solution([["webapi", PEDIDOS]]) do |dir|
+        write_port(dir, PEDIDOS, 4101)
+        add_spa(dir, refs: refs)
+        add_gateway(dir) if gateway
+        yield dir
+      end
+    end
+  end
+
+  # Declared by hand: `boto add spa` is a task of its own.
+  def add_spa(dir, refs: true)
+    FileUtils.mkdir_p(File.join(dir, "apps", PAINEL))
+    refs_option = refs ? %(, refs: %w[#{PEDIDOS}]) : ""
+    File.write(File.join(dir, "Botofile"), %(\nproject "#{PAINEL}", template: :spa#{refs_option}\n), mode: "a")
+  end
+
+  def add_gateway(dir)
+    Boto::CLI::Commands::Add.new([GATEWAY_TEMPLATE, GATEWAY], cwd: dir, out: StringIO.new, err: StringIO.new).call
+    refer(dir, GATEWAY, PEDIDOS)
+    refer(dir, GATEWAY, PAINEL)
   end
 
   def free_ports(*ports) = ->(_host) { ports.shift }

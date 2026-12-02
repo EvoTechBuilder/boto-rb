@@ -12,6 +12,9 @@ class Boto::CLI::ReloaderTest < Minitest::Test
   BOTOFILE_NAME = "Botofile"
   API = "api"
   PORT = 3000
+  SPA = "painel"
+  SPA_PORT = 3001
+  SPA_PROJECT = %(project "#{SPA}", template: :spa\n)
   ENV_NAME = "development"
   AUTH = { "HTTP_AUTHORIZATION" => "Bearer dev-token" }.freeze
   EXTRA_PROJECT = %(project "extra", template: :webapi\n)
@@ -75,6 +78,15 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     build_reloader
 
     assert_equal PORT, @reloader.current(PORT).port
+  end
+
+  def test_a_frontend_port_gets_no_ruby_app
+    File.write(File.join(@dir, BOTOFILE_NAME), SPA_PROJECT, mode: "a")
+    FileUtils.mkdir_p(File.join(@dir, "apps", SPA))
+    build_reloader(ports: { API => PORT, SPA => SPA_PORT })
+
+    assert_equal PORT, @reloader.current(PORT).port
+    assert_raises(KeyError) { @reloader.current(SPA_PORT) }
   end
 
   def test_changed_endpoint_is_served_after_reload
@@ -238,9 +250,9 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     dir
   end
 
-  def build_reloader(manifest_watchers: {}, process_env: {})
+  def build_reloader(manifest_watchers: {}, process_env: {}, ports: { API => PORT })
     @reloader = Boto::CLI::Reloader.new(
-      root: @dir, ports: { API => PORT }, env_name: ENV_NAME, out: @out, err: @err,
+      root: @dir, ports: ports, env_name: ENV_NAME, out: @out, err: @err,
       load_solution: -> { Boto::Botofile.load(File.join(@dir, BOTOFILE_NAME)) },
       watcher: @watcher, manifest_watchers: manifest_watchers, clock: ZERO_CLOCK,
       process_env: process_env

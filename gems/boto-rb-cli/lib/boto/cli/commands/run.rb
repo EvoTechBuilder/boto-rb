@@ -49,6 +49,9 @@ module Boto
           Boto::CLI::Server.new(apps_by_port, host:, monitor:)
         end
         DEFAULT_WORKER_POOL_FACTORY = ->(count:, timeout:, err:) { Boto::CLI::WorkerPool.new(count:, timeout:, err:) }
+        DEFAULT_CLIENT_SYNC_FACTORY = ->(root:, solution:, err:) { FrontendClientSync.new(root:, solution:, err:) }
+        DEFAULT_VITE_FACTORY = ->(**options) { ViteProcess.new(**options) }
+        NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
         # Time the supervisor allows the workers beyond their drain, before it kills them.
         EXIT_MARGIN = 5
         PROCESSES_MESSAGE = "%d processes"
@@ -56,11 +59,14 @@ module Boto
         DEFAULT_FREE_PORT = ->(host) { TCPServer.open(host, 0) { |server| server.addr[1] } }
 
         def initialize(argv, out:, err:, cwd:, server_factory: DEFAULT_SERVER_FACTORY, env: ENV,
-                       free_port: DEFAULT_FREE_PORT, worker_pool_factory: DEFAULT_WORKER_POOL_FACTORY)
+                       free_port: DEFAULT_FREE_PORT, worker_pool_factory: DEFAULT_WORKER_POOL_FACTORY,
+                       client_sync_factory: DEFAULT_CLIENT_SYNC_FACTORY, vite_factory: DEFAULT_VITE_FACTORY)
           super(argv, out: out, err: err, cwd: cwd, env: env)
           @server_factory = server_factory
           @free_port = free_port
           @worker_pool_factory = worker_pool_factory
+          @client_sync_factory = client_sync_factory
+          @vite_factory = vite_factory
         end
 
         def call
@@ -77,7 +83,7 @@ module Boto
                     else
                       Boto::Boot.new(plan, root: cwd, env: env, ports: assignment.ports)
                     end
-          serve(runtime, assignment, options, env_name: env_name, reloading: reloading)
+          serve(plan, runtime, assignment, options, env_name: env_name, reloading: reloading)
         ensure
           # Releases the Zeitwerk loaders so the same solution can be booted again in this process.
           runtime&.shutdown
@@ -85,7 +91,7 @@ module Boto
 
         private
 
-        attr_reader :server_factory, :free_port, :worker_pool_factory
+        attr_reader :server_factory, :free_port, :worker_pool_factory, :client_sync_factory, :vite_factory
 
         def parse_options
           options = default_options
@@ -135,18 +141,21 @@ module Boto
           return named_projects(plan, options[:project], explicit: options[:project_explicit]) if options[:project]
 
           servable = plan.topological_order.select { |project| servable?(project) }
-          raise Error, "no servable projects (#{http_template_names.join(", ")})" if servable.empty?
+          raise Error, "no servable projects (#{http_template_names.join(", ")})" if servable.none? { ruby_app?(_1) }
 
           servable
         end
 
-        # A gateway runs together with the refs it mounts; any other project runs alone.
+        # A gateway runs with the refs it mounts, a frontend with the APIs it refs; any other project runs alone.
         def named_projects(plan, name, explicit:)
           project = named_project(plan, name, explicit: explicit)
-          return [project] unless Boto::Templates.mounts_refs?(project.template)
+          return [project] unless Boto::Templates.mounts_refs?(project.template) || frontend?(project)
 
           names = [project.name, *project.refs]
-          plan.topological_order.select { |candidate| names.include?(candidate.name) }
+          selected = plan.topological_order.select { |candidate| names.include?(candidate.name) }
+          return selected if selected.any? { ruby_app?(_1) }
+
+          raise Error, format(NO_API_MESSAGE, name: project.name, path: project.path)
         end
 
         def named_project(plan, name, explicit:)
@@ -158,7 +167,25 @@ module Boto
         end
 
         def servable?(project)
+          ruby_app?(project) || frontend?(project)
+        end
+
+        # Served by a Ruby process, one Boot app per port.
+        def ruby_app?(project)
           Boto::Templates.http?(project.template)
+        end
+
+        def frontend?(project)
+          Boto::Templates.frontend?(project.template)
+        end
+
+        def frontend_names(plan, ports)
+          plan.projects.filter_map { |project| project.name if ports.key?(project.name) && frontend?(project) }
+        end
+
+        def ruby_ports(plan, ports)
+          frontends = frontend_names(plan, ports)
+          ports.reject { |name, _port| frontends.include?(name) }
         end
 
         def assign_ports(projects, options, env_name)
@@ -186,19 +213,42 @@ module Boto
         end
 
         # Exit status 1 when a second signal cut the drain short, 0 otherwise. boot.shutdown still runs (ensure).
-        def serve(runtime, assignment, options, env_name:, reloading:)
-          apps_by_port = build_apps(runtime, assignment.ports, env_name: env_name, reloading: reloading)
+        # The frontends start with the server run and stop in ensure, so the Vite servers outlive neither the run.
+        def serve(plan, runtime, assignment, options, env_name:, reloading:)
+          apps_by_port = build_apps(runtime, ruby_ports(plan, assignment.ports),
+                                    env_name: env_name, reloading: reloading)
+          frontends = frontend_runner(plan, assignment, options, env_name)
+          frontends.prepare
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
-                                               processes: options[:processes])
+                                               processes: options[:processes],
+                                               frontends: frontend_names(plan, assignment.ports))
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
-          return serve_processes(server, apps_by_port, options) if options[:processes] > ProcessCount::SINGLE
+          return serve_processes(server, apps_by_port, options, frontends) if options[:processes] > ProcessCount::SINGLE
 
+          # The listeners open inside server.run, so the frontends start just before it: ensure stops them if it fails.
+          frontends.start
           signals = Boto::CLI::ShutdownSignal.new
           signals.install { server.run { drain_on_signal(server, signals, options) } }
           signals.repeated? ? FAILURE : SUCCESS
         rescue Interrupt
           out.puts STOP_MESSAGE
           SUCCESS
+        ensure
+          frontends&.stop
+        end
+
+        def frontend_runner(plan, assignment, options, env_name)
+          FrontendRunner.new(
+            plan: plan, names: frontend_names(plan, assignment.ports), ports: assignment.ports,
+            gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
+            enabled: frontends_allowed?(options, env_name),
+            client_sync: client_sync_factory.call(root: cwd, solution: plan, err: err), vite_factory: vite_factory
+          )
+        end
+
+        # Vite runs only in development with one process: the reloading solution and its proxy exist only there.
+        def frontends_allowed?(options, env_name)
+          env_name == DEFAULT_ENV && options[:processes] <= ProcessCount::SINGLE
         end
 
         # Only development warns: a blocked reactor is a bug there, and production runs stay quiet.
@@ -208,9 +258,10 @@ module Boto
 
         # The listeners are bound before the fork, so every worker inherits them. Connections never cross the fork:
         # the parent stops its apps and each worker starts its own.
-        def serve_processes(server, apps_by_port, options)
+        def serve_processes(server, apps_by_port, options, frontends)
           server.bind
           apps_by_port.each_value(&:stop)
+          frontends.start
           pool = worker_pool_factory.call(count: options[:processes], timeout: worker_timeout(options), err: err)
           pool.run { serve_worker(server, apps_by_port, options) }
         end
@@ -279,10 +330,11 @@ module Boto
           Boto::CLI::FileWatcher.new(names.map { |name| File.join(cwd, name) })
         end
 
-        def announce(assignment, host, env_name:, reloading:, processes:)
+        def announce(assignment, host, env_name:, reloading:, processes:, frontends:)
           out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
           out.puts format(PROCESSES_MESSAGE, processes) if processes > ProcessCount::SINGLE
-          PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV).lines.each do |line|
+          PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV,
+                                           frontends: frontends).lines.each do |line|
             out.puts line
           end
         end

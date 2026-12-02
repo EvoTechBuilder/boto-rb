@@ -120,8 +120,12 @@ module Boto
       # Assigns @boot before the apps are built, so a partial boot is still shut down by the next #shutdown.
       def build
         @boot = Boto::Boot.new(@solution, root: @root, env: @env, process_env: @process_env, ports: @ports)
-        @apps = @ports.to_h { |name, port| [port, @boot.app(name, env_name: @env_name)] }
+        @apps = @ports.reject { |name, _port| frontend?(name) }
+                      .to_h { |name, port| [port, @boot.app(name, env_name: @env_name)] }
       end
+
+      # A frontend is served by Vite, so it has no Ruby app; the gateway only needs its port, which the Boot gets.
+      def frontend?(name) = Boto::Templates.frontend?(@solution.project(name).template)
 
       def report_reloaded(changes, elapsed_ms)
         @out.puts format(RELOADED, elapsed_ms, changes, changes == 1 ? "file" : "files")
