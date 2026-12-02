@@ -36,8 +36,9 @@ module Boto
 
       private
 
+      # A frontend has no Gemfile of its own, so it gets no group.
       def entries
-        @projects.map do |project|
+        @projects.reject { Boto::Templates.frontend?(_1.template) }.map do |project|
           declarations = ProjectGemfile.new(File.join(project.path, PROJECT_GEMFILE), root: @root).declarations
           [project.bundle_group, declarations]
         end

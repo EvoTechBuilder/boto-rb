@@ -4,5 +4,6 @@
 *.key
 tmp/
 vendor/
-node_modules/
+**/node_modules/
+**/dist/
 **/db/*.sqlite3

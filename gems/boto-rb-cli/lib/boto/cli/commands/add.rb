@@ -10,6 +10,7 @@ module Boto
         USAGE = "Usage: boto add <template> <name> [--refs a,b]"
         POSITION = 2
         REFS_SEPARATOR = ","
+        NEXT_STEP = "next: cd %s && npm install"
         OPTIONS = [
           Option.new(key: :refs, flags: %w[--refs], argument: "a,b",
                      description: "Projects it references, separated by commas")
@@ -34,15 +35,26 @@ module Boto
           files = generate(template, project, driver) + gemfiles.write_project_gemfile
           files += database.generate(project_dir(project)) if database
           File.write(botofile_path, source)
+          files += client_files(template, parsed, project)
           files.each { |file| out.puts "create #{project.path}/#{file}" }
           out.puts "update #{BOTOFILE_NAME}"
           gemfiles.regenerate(parsed.projects).each { out.puts _1 }
           out.puts "create #{DockerFiles::IGNORE_FILE}" if DockerFiles.new(root: cwd).copy_ignore_file
           gemfiles.append_root_gems(missing).each { out.puts _1 }
+          out.puts format(NEXT_STEP, project.path) if frontend?(template)
           SUCCESS
         end
 
         private
+
+        # After the Botofile: the OpenAPI of the refs is read from the solution on disk, which must declare the frontend.
+        def client_files(template, parsed, project)
+          return [] unless frontend?(template)
+
+          FrontendClientSync.new(root: cwd, solution: parsed, err: err).write(project.name).keys
+        end
+
+        def frontend?(template) = Boto::Templates.frontend?(template.name)
 
         # A template from a gem (boto-rb-gateway, or a third party's) is declared in the project's Gemfile; the official
         # ones come with boto-rb, and one loaded from a folder has no gem to declare.

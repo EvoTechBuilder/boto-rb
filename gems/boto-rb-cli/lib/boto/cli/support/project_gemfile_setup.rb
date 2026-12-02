@@ -25,9 +25,9 @@ module Boto
         GemfileEditor.new(@root).missing(database.gems)
       end
 
-      # Returns the files created in the project folder.
+      # Returns the files created in the project folder. A frontend gets no Gemfile, and its bin/ comes from its own template.
       def write_project_gemfile
-        return [] if @legacy
+        return [] if @legacy || frontend?
 
         gems = ProjectGems.new(http: @http, driver: @driver, template_gem: @template_gem).lines
         Generator.new(Generator.official_dir(PROJECT_TEMPLATE)).generate(project_dir, gems: gems, name: @project.name)
@@ -53,6 +53,8 @@ module Boto
       private
 
       def project_dir = File.join(@root, @project.path)
+
+      def frontend? = Boto::Templates.frontend?(@project.template)
     end
   end
 end

@@ -3,6 +3,7 @@
 require "test_helper"
 require "erb"
 require "fileutils"
+require "json"
 require "open3"
 require "rack/mock"
 require "rbconfig"
@@ -512,6 +513,78 @@ class Boto::CLI::AddCommandTest < Minitest::Test
       assert_equal "Gemfile not found in #{dir}", error.message
       assert_equal botofile, read(dir, "Botofile")
       refute File.exist?(File.join(dir, "apps/api"))
+    end
+  end
+
+  def test_spa_generates_the_frontend_without_a_gemfile
+    with_solution do |dir|
+      add_command(%w[spa painel], cwd: dir).call
+
+      refute File.exist?(File.join(dir, "apps/painel/Gemfile"))
+      assert_no_template_leftovers(File.join(dir, "apps/painel"))
+      package = JSON.parse(read(dir, "apps/painel/package.json"))
+      assert_equal "painel", package["name"]
+      assert_equal "tsc -b && vite build", package.dig("scripts", "build")
+      assert_equal "6.3.5", package.dig("devDependencies", "vite")
+      assert_includes read(dir, "apps/painel/Dockerfile"), "boto deploy prepare ${PROJECT} --out /prepared"
+      assert_includes read(dir, "apps/painel/src/App.tsx"), "<h1>painel</h1>"
+    end
+  end
+
+  def test_spa_vite_config_reads_the_variables_boto_run_sets
+    with_solution do |dir|
+      add_command(%w[spa painel], cwd: dir).call
+
+      config = read(dir, "apps/painel/vite.config.ts")
+      %w[BOTO_BASE_PATH BOTO_HMR_PORT BOTO_PROXY].each { assert_includes config, "process.env.#{_1}" }
+    end
+  end
+
+  def test_spa_bin_scripts_are_executable_and_valid_ruby
+    with_solution do |dir|
+      add_command(%w[spa painel], cwd: dir).call
+
+      assert_includes read(dir, "apps/painel/bin/boto"), %(ENV["BOTO_PROJECT"] = "painel")
+      %w[boto console].each do |script|
+        file = File.join(dir, "apps/painel/bin", script)
+        assert_equal 0o755, File.stat(file).mode & 0o777, script
+        out, status = Open3.capture2e(RbConfig.ruby, "-c", file)
+        assert status.success?, "#{file}: #{out}"
+      end
+    end
+  end
+
+  def test_spa_with_refs_writes_the_client_and_the_env_example
+    with_solution do |dir|
+      add_command(%w[webapi pedidos], cwd: dir).call
+      out = StringIO.new
+      assert_equal 0, add_command(%w[spa painel --refs pedidos], cwd: dir, out: out).call
+
+      assert File.file?(File.join(dir, "apps/painel/src/api/pedidos/client.ts"))
+      assert File.file?(File.join(dir, "apps/painel/src/api/pedidos/types.ts"))
+      assert_includes out.string, "create apps/painel/src/api/pedidos/client.ts"
+      assert_includes read(dir, "apps/painel/.env.example"), "# VITE_BOTO_API_PEDIDOS=https://api.exemplo.com"
+    end
+  end
+
+  def test_spa_is_declared_in_the_botofile_and_gets_no_bundle_group
+    with_solution do |dir|
+      add_command(%w[webapi pedidos], cwd: dir).call
+      add_command(%w[spa painel --refs pedidos], cwd: dir).call
+
+      assert_includes read(dir, "Botofile"), %(project "painel", template: :spa, refs: %w[pedidos])
+      gemfile = read(dir, "Gemfile.projects")
+      assert_includes gemfile, "boto_project_pedidos"
+      refute_includes gemfile, "boto_project_painel"
+    end
+  end
+
+  def test_spa_prints_the_next_step
+    with_solution do |dir|
+      out = StringIO.new
+      add_command(%w[spa painel], cwd: dir, out: out).call
+
+      assert_includes out.string, "next: cd apps/painel && npm install"
     end
   end
 
