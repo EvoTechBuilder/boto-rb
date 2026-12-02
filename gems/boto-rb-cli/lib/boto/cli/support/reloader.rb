@@ -68,6 +68,9 @@ module Boto
         @mutex.synchronize { @boot.shutdown }
       end
 
+      # The app of the current boot, like Boot#app: boto run generates the spa clients from the apps already loaded.
+      def app(name, **app_options) = @boot.app(name, **app_options)
+
       private
 
       def refresh

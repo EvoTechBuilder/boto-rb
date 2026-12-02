@@ -49,7 +49,9 @@ module Boto
           Boto::CLI::Server.new(apps_by_port, host:, monitor:)
         end
         DEFAULT_WORKER_POOL_FACTORY = ->(count:, timeout:, err:) { Boto::CLI::WorkerPool.new(count:, timeout:, err:) }
-        DEFAULT_CLIENT_SYNC_FACTORY = ->(root:, solution:, err:) { FrontendClientSync.new(root:, solution:, err:) }
+        DEFAULT_CLIENT_SYNC_FACTORY = lambda do |root:, solution:, err:, apps:|
+          FrontendClientSync.new(root:, solution:, err:, apps:)
+        end
         DEFAULT_VITE_FACTORY = ->(**options) { ViteProcess.new(**options) }
         NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
         # Time the supervisor allows the workers beyond their drain, before it kills them.
@@ -79,7 +81,7 @@ module Boto
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
           runtime = if reloading
-                      regenerate = ->(fresh) { regenerate_clients(fresh, assignment, options, env_name) }
+                      regenerate = ->(fresh) { regenerate_clients(fresh, runtime, assignment, options, env_name) }
                       build_reloader(plan, assignment.ports, env_name, process_env, after_reload: regenerate)
                     else
                       Boto::Boot.new(plan, root: cwd, env: env, ports: assignment.ports)
@@ -218,7 +220,7 @@ module Boto
         def serve(plan, runtime, assignment, options, env_name:, reloading:)
           apps_by_port = build_apps(runtime, ruby_ports(plan, assignment.ports),
                                     env_name: env_name, reloading: reloading)
-          frontends = frontend_runner(plan, assignment, options, env_name)
+          frontends = frontend_runner(plan, runtime, assignment, options, env_name)
           frontends.prepare
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
                                                processes: options[:processes],
@@ -239,9 +241,9 @@ module Boto
         end
 
         # After a reload the clients are written from the reloaded solution (its own sync), again with a warning on failure.
-        def regenerate_clients(solution, assignment, options, env_name)
+        def regenerate_clients(solution, runtime, assignment, options, env_name)
           names = frontend_names(solution, assignment.ports).select { |name| refs_declared?(solution, name) }
-          frontend_runner(solution, assignment, options, env_name, names: names).prepare
+          frontend_runner(solution, runtime, assignment, options, env_name, names: names).prepare
         end
 
         # A frontend whose API was removed from the Botofile has nothing to generate its client from.
@@ -250,12 +252,13 @@ module Boto
           solution.project(name).refs.all? { |ref| declared.include?(ref) }
         end
 
-        def frontend_runner(plan, assignment, options, env_name, names: frontend_names(plan, assignment.ports))
+        def frontend_runner(plan, runtime, assignment, options, env_name, names: frontend_names(plan, assignment.ports))
           FrontendRunner.new(
             plan: plan, names: names, ports: assignment.ports,
             gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
             enabled: frontends_allowed?(options, env_name),
-            client_sync: client_sync_factory.call(root: cwd, solution: plan, err: err), vite_factory: vite_factory
+            client_sync: client_sync_factory.call(root: cwd, solution: plan, err: err, apps: runtime),
+            vite_factory: vite_factory
           )
         end
 

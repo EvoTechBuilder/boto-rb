@@ -12,10 +12,13 @@ module Boto
       API_DIR = "src/api"
 
       # document_for receives the reference name and returns its OpenAPI document (the real boot by default).
-      def initialize(root:, solution:, err:, document_for: nil)
+      # apps (a Boot or the Reloader of boto run) reuses the apps already loaded: booting the same solution
+      # twice in one process makes Zeitwerk refuse the second loader.
+      def initialize(root:, solution:, err:, document_for: nil, apps: nil)
         @root = root
         @solution = solution
         @err = err
+        @apps = apps
         @document_for = document_for || method(:openapi_document)
       end
 
@@ -50,9 +53,16 @@ module Boto
       end
 
       def openapi_document(ref)
+        return loaded_document(ref) if @apps
+
         out = StringIO.new
         Commands::Openapi.new([ref], out: out, err: @err, cwd: @root).call
         JSON.parse(out.string)
+      end
+
+      def loaded_document(ref)
+        app = @apps.app(ref, env_name: Commands::Openapi::ENV_NAME)
+        Boto::OpenAPI.generate(app, title: ref, version: Commands::Openapi::DEFAULT_API_VERSION)
       end
 
       def fresh?(file, source) = File.file?(file) && File.read(file) == source

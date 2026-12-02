@@ -33,6 +33,22 @@ class Boto::CLI::ClientCommandTest < Minitest::Test
     end
   end
 
+  # boto run generates the client with the solution already loaded: a second boot would make Zeitwerk refuse it.
+  def test_sync_with_loaded_apps_matches_the_command_without_booting_again
+    Dir.mktmpdir do |root|
+      dir = create_solution(root)
+      run_command(["painel"], dir: dir)
+      plan = Boto::Botofile.load(File.join(dir, "Botofile"))
+      boot = Boto::Boot.new(plan, root: dir)
+      boot.app("pedidos", env_name: "development")
+      sync = Boto::CLI::FrontendClientSync.new(root: dir, solution: plan, err: StringIO.new, apps: boot)
+
+      assert_empty sync.stale("painel")
+    ensure
+      boot&.shutdown
+    end
+  end
+
   def test_boto_project_selects_the_frontend
     Dir.mktmpdir do |root|
       dir = create_solution(root)
