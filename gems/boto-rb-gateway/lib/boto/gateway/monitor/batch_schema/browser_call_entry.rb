@@ -15,7 +15,7 @@ module Boto
               "operation" => text(data["operation"], "browser_call operation", max: MAX_PATH_LENGTH),
               "status" => status(data["status"], "browser_call status"),
               "count" => count(data["count"], "browser_call count"),
-              "sum" => count(data["sum"], "browser_call sum"),
+              "sum" => number(data["sum"], "browser_call sum"),
               "buckets" => Series.buckets(data["buckets"], "browser_call")
             )
           end

@@ -14,7 +14,7 @@ module Boto
               "route" => text(data["route"], "page route", max: MAX_PATH_LENGTH),
               "metric" => one_of(data["metric"], "page metric", PAGE_METRICS),
               "count" => count(data["count"], "page count"),
-              "sum" => count(data["sum"], "page sum"),
+              "sum" => number(data["sum"], "page sum"),
               "buckets" => Series.buckets(data["buckets"], "page")
             )
           end
