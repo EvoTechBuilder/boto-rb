@@ -6,7 +6,8 @@ require "tmpdir"
 require "fileutils"
 
 class Boto::CLI::RunnerTest < Minitest::Test
-  COMMAND_ORDER = %w[new add ref generate graph check run test openapi db templates plugin bundle deploy console].freeze
+  COMMAND_ORDER = %w[new add ref generate graph check run test openapi db templates plugin bundle deploy console
+                     client].freeze
 
   def setup
     @out = StringIO.new
