@@ -20,6 +20,8 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   LIFECYCLE = "runlifecycle"
   RELOAD_API = "reloadapi"
   DEV_TOKEN = "dev-token"
+  GENERATED_TOKEN = "generated-token"
+  MONITOR_VARIABLE = "BOTO_MONITOR_TOKEN"
   GATEWAY = "borda"
   CATALOG = "catalogo"
   PEDIDOS = "pedidos"
@@ -245,6 +247,40 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     assert_equal 200, response.status
     assert_equal %({"status":"ok"}), response.body
   end
+
+  def test_development_outside_loopback_gives_the_projects_a_monitor_token
+    assert_equal 0, run_monitored(%w[--no-reload --host 0.0.0.0])
+
+    assert_equal GENERATED_TOKEN, project_env(3000)[MONITOR_VARIABLE]
+  end
+
+  def test_loopback_hosts_do_not_generate_a_monitor_token
+    %w[127.0.0.1 127.0.0.2 localhost].each do |host|
+      run_monitored(["--no-reload", "--host", host])
+
+      assert_nil project_env(3000)[MONITOR_VARIABLE], host
+    end
+  end
+
+  def test_a_monitor_token_already_set_is_kept
+    run_monitored(%w[--no-reload --host 0.0.0.0], env: { MONITOR_VARIABLE => DEV_TOKEN })
+
+    assert_equal DEV_TOKEN, project_env(3000)[MONITOR_VARIABLE]
+  end
+
+  def test_production_does_not_generate_a_monitor_token
+    production = { "BOTO_ENV" => "production", "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }
+    run_monitored(%w[--no-reload --host 0.0.0.0], env: production)
+
+    assert_nil project_env(3000)[MONITOR_VARIABLE]
+  end
+
+  def run_monitored(argv, env: {})
+    monitor_token = Boto::CLI::MonitorToken.new(generator: -> { GENERATED_TOKEN })
+    run_command(argv, env: env, monitor_token: monitor_token)
+  end
+
+  def project_env(port) = @server.apps_by_port.fetch(port).env
 
   def test_boto_host_sets_the_host_and_the_option_wins
     assert_equal 0, run_command([], env: { "BOTO_HOST" => "0.0.0.0" })

@@ -52,6 +52,7 @@ module Boto
           FrontendClientSync.new(root:, solution:, err:, apps:)
         end
         DEFAULT_VITE_FACTORY = ->(**options) { ViteProcess.new(**options) }
+        DEFAULT_MONITOR_TOKEN = MonitorToken.new
         NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
         PROCESSES_MESSAGE = "%d processes"
         # shortcut: the port is free when picked, not when bound; another process could take it in between (rare in dev, the boot then fails).
@@ -59,13 +60,15 @@ module Boto
 
         def initialize(argv, out:, err:, cwd:, server_factory: DEFAULT_SERVER_FACTORY, env: ENV,
                        free_port: DEFAULT_FREE_PORT, worker_pool_factory: DEFAULT_WORKER_POOL_FACTORY,
-                       client_sync_factory: DEFAULT_CLIENT_SYNC_FACTORY, vite_factory: DEFAULT_VITE_FACTORY)
+                       client_sync_factory: DEFAULT_CLIENT_SYNC_FACTORY, vite_factory: DEFAULT_VITE_FACTORY,
+                       monitor_token: DEFAULT_MONITOR_TOKEN)
           super(argv, out: out, err: err, cwd: cwd, env: env)
           @server_factory = server_factory
           @free_port = free_port
           @worker_pool_factory = worker_pool_factory
           @client_sync_factory = client_sync_factory
           @vite_factory = vite_factory
+          @monitor_token = monitor_token
         end
 
         def call
@@ -74,14 +77,16 @@ module Boto
           plan = solution
           env_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
           warn_without_gateway(plan) if env_name == DEFAULT_ENV
-          assignment = assign_ports(select_projects(plan, options), options, env_name)
+          projects = select_projects(plan, options)
+          assignment = assign_ports(projects, options, env_name)
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
+          process_env = monitor_process_env(process_env, projects, options, env_name)
           runtime = if reloading
                       regenerate = ->(fresh) { regenerate_clients(fresh, runtime, assignment, options, env_name) }
                       build_reloader(plan, assignment.ports, env_name, process_env, after_reload: regenerate)
                     else
-                      Boto::Boot.new(plan, root: cwd, env: env, ports: assignment.ports)
+                      Boto::Boot.new(plan, root: cwd, env: env, process_env: process_env, ports: assignment.ports)
                     end
           serve(plan, runtime, assignment, options, env_name: env_name, reloading: reloading)
         ensure
@@ -91,7 +96,17 @@ module Boto
 
         private
 
-        attr_reader :server_factory, :free_port, :worker_pool_factory, :client_sync_factory, :vite_factory
+        attr_reader :server_factory, :free_port, :worker_pool_factory, :client_sync_factory, :vite_factory, :monitor_token
+
+        # Development outside loopback gets a monitor token in the process values, which every project's env reads
+        # before its own .env. The sources are read here so a token already set in a .env is kept.
+        def monitor_process_env(process_env, projects, options, env_name)
+          return process_env unless env_name == DEFAULT_ENV
+
+          sources = [process_env, Boto::Env::Files.read(cwd, env_name: env_name),
+                     *projects.map { Boto::Env::Files.read(File.join(cwd, _1.path), env_name: env_name) }]
+          process_env.merge(monitor_token.variables(host: options[:host], sources: sources)).freeze
+        end
 
         def parse_options
           options = default_options
