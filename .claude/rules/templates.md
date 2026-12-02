@@ -33,10 +33,13 @@ usuários. Um erro aqui se espalha para toda solution nova.
     (as imagens `ruby:*` apontam para `/usr/local/bundle`);
   - nada de `.env*` nem `*.key` na imagem (`.dockerignore` e o
     `boto deploy prepare` já os excluem).
-- **Templates frontend (`spa`):** sem `Gemfile` nem grupo no
-  `Gemfile.projects`; versões npm fixas (sem `^`) no `package.json`; o
-  `src/api/` só é escrito pelo `FrontendClientSync` (nunca por arquivo de
-  template); o `Dockerfile` tem um estágio Node (`npm ci`, `npm run build`)
+- **Templates frontend (`spa`):** o `Gemfile` do projeto sai do
+  `ProjectGems` (como no webapi, e só em solution com `Gemfile.projects`),
+  nunca de um arquivo do template; o grupo no `Gemfile.projects` depende de o
+  `Gemfile` existir, para um spa antigo seguir sem grupo; versões npm fixas
+  (sem `^`) no `package.json`; o `src/api/` (cliente e `boto/telemetry.ts`) e
+  o `public/.boto/` só são escritos pelo `FrontendClientSync` (nunca por
+  arquivo de template); o `Dockerfile` tem um estágio Node (`npm ci`, `npm run build`)
   e a imagem final roda `boto deploy`. Testes nunca rodam `npm install`; o
   que depende de `tsc` pula sem ele.
 - **Solutions antigas:** um template novo não pode quebrar uma solution

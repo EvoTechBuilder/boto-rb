@@ -48,12 +48,17 @@ Escolhidos no `boto add <template>`:
 
 - **web**: páginas renderizadas no servidor, estilo Rails/Hotwire. Views em ERB
   ou Phlex, Turbo e Stimulus configurados, assets via importmap (sem Node).
-- **spa** (proposta 0040): frontend React com Vite e TypeScript, sem Gemfile
-  e sem grupo no `Gemfile.projects` (`Boto::Templates.frontend?`, `t.frontend
-  true`). Só referencia projetos HTTP (nunca library nem gateway). `boto run`
-  sobe o Vite com proxy para as APIs (sem CORS no dev); com gateway, o spa
-  responde em `/<nome>/` com HMR. Em produção, `boto deploy` serve o `dist/`
-  (`Boto::CLI::StaticSite`). Para cada API referenciada, o Boto gera um
+- **spa** (propostas 0040 e 0041): frontend React com Vite e TypeScript
+  (`Boto::Templates.frontend?`, `t.frontend true`), com `config/plugins.rb`
+  (`:health` e `:telemetry, browser: {}`) e, em solution com
+  `Gemfile.projects`, `Gemfile` e grupo próprios. Só referencia projetos HTTP
+  (nunca library nem gateway). `boto run` sobe o Vite com proxy para as APIs
+  (sem CORS no dev); com gateway, o spa responde em `/<nome>/` com HMR. Com
+  `config/plugins.rb`, o spa bota como um `Boto::App` sem endpoints, com os
+  plugins na frente e `fallback: Boto::StaticSite` (o `dist/`, com a
+  `<meta name="boto-telemetry">`), e o `boto deploy` o serve como um serviço;
+  um spa da 0040, sem o arquivo, segue servido como arquivos. Para cada API
+  referenciada, o Boto gera um
   **cliente TypeScript tipado a partir do OpenAPI** em `src/api/<ref>/`
   (`Boto::CLI::FrontendClientSync`, a única peça que escreve ou compara essa
   pasta): mudança de contrato quebra o build do frontend. Vue fica de fora.
@@ -75,8 +80,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `.dockerignore`; `--dev-container` gera `.devcontainer/` com a imagem
   `ruby` e, com postgres ou mysql, um `compose.yaml` com o banco)
 - `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`,
-  `bin/` e, no webapi e no spa, `Dockerfile` do projeto; o spa não tem
-  `Gemfile`, ganha o cliente dos refs e pede `npm install`)
+  `bin/` e, no webapi e no spa, `Dockerfile` do projeto; o spa ganha o
+  cliente dos refs, o agente de telemetria e pede `npm install`)
 - `boto bundle [args do bundler]`: regenera o `Gemfile.projects` (junta os
   Gemfiles dos projetos, recusa conflitos com arquivo e linha) e roda
   `bundle` (padrão `install`)
@@ -95,7 +100,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   segue na própria porta (o `GET /` do gateway responde, em todo ambiente,
   `{"status":"up","panel":"<url>/_boto"}`). `PORT` sempre existe no `app.env` do projeto servido.
   Escuta em `127.0.0.1`; `--host` ou `BOTO_HOST` trocam (o dev container usa
-  `0.0.0.0` e encaminha as portas 3000 a 3004).
+  `0.0.0.0` e encaminha as portas 3000 a 3004); fora do loopback em
+  development, sem `BOTO_MONITOR_TOKEN`, gera um token por execução para o
+  ingest do gateway não ficar aberto na rede.
   Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
   workers que dividem a porta (um worker que cai logo volta com espera
   crescente; 10 quedas seguidas param o pool); em development avisa quando o reactor fica
@@ -104,8 +111,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env; o cliente é escrito
   antes e de novo depois de cada reload, a partir dos apps já carregados
 - `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
-  (sem projeto, o `BOTO_PROJECT` ou todos); `--check` sai com 1 e lista os
-  arquivos desatualizados
+  (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`
+  e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
+  arquivos desatualizados. O Botofile recusa um projeto chamado `boto`
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
@@ -115,7 +123,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` em produção e pastas
   extras que passam a ser carregadas, proposta 0038, e middlewares ainda com o
   nome sem `Middlewares`, proposta 0039; falha com o cliente de um spa
-  desatualizado e avisa sobre endpoint `GET /` num gateway)
+  desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
+  e avisa sobre endpoint `GET /` num gateway)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
@@ -182,9 +191,10 @@ apps/pedidos/
 - **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
   (controllers Stimulus e CSS).
 - **spa**: `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`,
-  `src/` (com `src/api/<ref>/`, o cliente gerado, nunca editado à mão),
-  `bin/` e `Dockerfile` (estágio Node com `npm ci` e `npm run build`); sem
-  `Gemfile` e sem pastas Ruby.
+  `src/` (com `src/api/<ref>/` e `src/api/boto/`, gerados, nunca editados à
+  mão), `public/.boto/operations.json`, `config/plugins.rb`, `Gemfile` (em
+  solution com `Gemfile.projects`), `bin/` e `Dockerfile` (estágio Node com
+  `npm ci` e `npm run build`); sem pastas Ruby de código.
 
 ### Regra de namespace
 Todo projeto tem **namespace próprio derivado do nome** (`pedidos` ->
@@ -345,6 +355,24 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
     request, contada em todo request e também nas fibers do `concurrently`.
   - **No painel:** aba N+1, selo nas rotas e o trace do serviço chamado
     aninhado sob o span `http`. Alertas ficam para a v2.
+  Proposta 0041 (telemetria do frontend):
+  - **No navegador:** o `src/api/boto/telemetry.ts` gerado (`startTelemetry()`
+    no `main.tsx`, `setRoute()`) manda Web Vitals (`web-vitals`), erros de JS
+    e a latência de cada chamada do cliente gerado (com `traceparent`) por
+    `sendBeacon` ao `POST <base>_boto/rum` do próprio servidor do spa,
+    ligado por `:telemetry, browser: { sample:, trace_sample:, routes: }` e
+    configurado pela `<meta>`.
+  - **No servidor do spa:** `Boto::Telemetry::Browser::Receiver` (origem,
+    tamanho, limite por IP pelo `Boto::ClientIp` do `:rate_limit`, máscara de
+    token, e-mail e números longos, só operações do `operations.json`) e
+    `Browser::Collector` (séries `pages` e `browser_calls`, erros por
+    fingerprint; os vitals de tempo têm fronteiras próprias com os limites
+    oficiais). Em development, o gateway recebe o `/<spa>/_boto/rum` antes do
+    proxy do Vite e injeta a `<meta>` no HTML.
+  - **No painel:** o spa tem Páginas (p75 com selos e ⓘ), Erros de JS, APIs
+    (p95 no navegador e no serviço, casado pelo `operationId` que o agente
+    grava nas séries de rota), Traces e Runtime. Um teste de contrato no
+    gateway monta o lote com o agente real.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
@@ -469,9 +497,9 @@ planos em `docs/plans/`.
   herdar, `authorize`, `rate_limit` no endpoint, senha e token, proposta 0039).
 - **Fase 3 (em andamento)**: template `spa` entregue (React com Vite,
   `boto client`, Vite no `boto run`, estáticos no `boto deploy`, proposta
-  0040); falta a telemetria do frontend (proposta 0041, em revisão) e o
-  template `web` (Hotwire), com os plugins `:sessions`, `:csrf` e
-  `:secure_headers` (já registrado, mas ainda sem conteúdo).
+  0040) e telemetria do frontend (proposta 0041); falta o template `web`
+  (Hotwire), com os plugins `:sessions`, `:csrf` e `:secure_headers` (já
+  registrado, mas ainda sem conteúdo).
 - **Fase 4**: site de docs, exemplos e beta num serviço real da Evo antes do
   lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
