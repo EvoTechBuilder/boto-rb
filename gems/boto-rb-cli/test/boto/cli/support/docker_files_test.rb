@@ -24,7 +24,7 @@ class Boto::CLI::DockerFilesTest < Minitest::Test
       locals = docker_files(root).locals(project, :postgres)
 
       assert_equal "apps/api", locals[:path]
-      assert_equal %w[build-essential libpq-dev], locals[:build_packages]
+      assert_equal %w[build-essential libssl-dev libpq-dev], locals[:build_packages]
       assert_equal %w[libpq5], locals[:runtime_packages]
     end
   end

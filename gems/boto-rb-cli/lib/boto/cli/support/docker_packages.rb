@@ -5,7 +5,8 @@ module Boto
     # The system packages the webapi Dockerfile installs for a database driver: headers to build its gem
     # in the build stage, libraries to run it in the final one.
     module DockerPackages
-      BUILD_BASE = %w[build-essential].freeze
+      # libssl-dev: Bundler builds the openssl gem of the lock (a dependency of Falcon) from source.
+      BUILD_BASE = %w[build-essential libssl-dev].freeze
       BUILD = {
         postgres: %w[libpq-dev],
         mysql: %w[default-libmysqlclient-dev],
