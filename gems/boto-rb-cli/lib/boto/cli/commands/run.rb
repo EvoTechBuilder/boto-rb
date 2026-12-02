@@ -21,7 +21,6 @@ module Boto
         DEFAULT_DRAIN_DELAY = 0
         DEFAULT_PROCESSES = "1"
         STOP_MESSAGE = "Stopping"
-        DRAIN_MESSAGE = "Stopping (draining up to %g s)"
         RUNNING_MESSAGE = "Boto running (Ctrl-C to stop)"
         RUNNING_RELOAD_MESSAGE = "Boto running (Ctrl-C to stop, reload on)"
         GEMFILE = "Gemfile"
@@ -54,8 +53,6 @@ module Boto
         end
         DEFAULT_VITE_FACTORY = ->(**options) { ViteProcess.new(**options) }
         NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
-        # Time the supervisor allows the workers beyond their drain, before it kills them.
-        EXIT_MARGIN = 5
         PROCESSES_MESSAGE = "%d processes"
         # shortcut: the port is free when picked, not when bound; another process could take it in between (rare in dev, the boot then fails).
         DEFAULT_FREE_PORT = ->(host) { TCPServer.open(host, 0) { |server| server.addr[1] } }
@@ -134,10 +131,7 @@ module Boto
 
         def validate_options(options)
           raise Error, %(invalid port "#{options[:port]}") if options[:port] && !VALID_PORTS.cover?(options[:port])
-          unless options[:shutdown_timeout].positive?
-            raise Error, %(invalid shutdown timeout "#{options[:shutdown_timeout]}")
-          end
-          raise Error, %(invalid drain delay "#{options[:drain_delay]}") if options[:drain_delay].negative?
+          ServiceLoop.check_shutdown!(shutdown_timeout: options[:shutdown_timeout], drain_delay: options[:drain_delay])
         end
 
         def select_projects(plan, options)
@@ -226,13 +220,14 @@ module Boto
                                                processes: options[:processes],
                                                frontends: frontend_names(plan, assignment.ports))
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
-          return serve_processes(server, apps_by_port, options, frontends) if options[:processes] > ProcessCount::SINGLE
+          service = service_loop(server, options)
+          if options[:processes] > ProcessCount::SINGLE
+            return service.run_workers(count: options[:processes], apps: apps_by_port.values) { frontends.start }
+          end
 
           # The listeners open inside server.run, so the frontends start just before it: ensure stops them if it fails.
           frontends.start
-          signals = Boto::CLI::ShutdownSignal.new
-          signals.install { server.run { drain_on_signal(server, signals, options) } }
-          signals.repeated? ? FAILURE : SUCCESS
+          service.run
         rescue Interrupt
           out.puts STOP_MESSAGE
           SUCCESS
@@ -272,37 +267,10 @@ module Boto
           ReactorMonitor.new(err: err) if env_name == DEFAULT_ENV
         end
 
-        # The listeners are bound before the fork, so every worker inherits them. Connections never cross the fork:
-        # the parent stops its apps and each worker starts its own.
-        def serve_processes(server, apps_by_port, options, frontends)
-          server.bind
-          apps_by_port.each_value(&:stop)
-          frontends.start
-          pool = worker_pool_factory.call(count: options[:processes], timeout: worker_timeout(options), err: err)
-          pool.run { serve_worker(server, apps_by_port, options) }
-        end
-
-        # The worker takes only TERM: a terminal Ctrl-C reaches the whole group, and the supervisor passes TERM on.
-        # Handling INT too would count one stop as two and cut the drain short.
-        def serve_worker(server, apps_by_port, options)
-          trap("INT", "IGNORE")
-          apps_by_port.each_value(&:start)
-          signals = Boto::CLI::ShutdownSignal.new(signals: %w[TERM])
-          signals.install { server.run { drain_on_signal(server, signals, options) } }
-          signals.repeated? ? FAILURE : SUCCESS
-        ensure
-          apps_by_port.each_value(&:stop)
-        end
-
-        def worker_timeout(options)
-          options[:shutdown_timeout] + options[:drain_delay] + EXIT_MARGIN
-        end
-
-        def drain_on_signal(server, signals, options)
-          signals.wait
-          out.puts format(DRAIN_MESSAGE, options[:shutdown_timeout])
-          server.drain(delay: options[:drain_delay], timeout: options[:shutdown_timeout],
-                       interrupted: -> { signals.repeated? })
+        def service_loop(server, options)
+          ServiceLoop.new(server: server, shutdown_timeout: options[:shutdown_timeout],
+                          drain_delay: options[:drain_delay], out: out, err: err,
+                          worker_pool_factory: worker_pool_factory)
         end
 
         # With reload, each port gets a ReloadingApp that follows the Reloader's current app.
