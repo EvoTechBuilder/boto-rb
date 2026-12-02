@@ -7,9 +7,13 @@ require "stringio"
 module Boto
   module CLI
     # The only piece that writes or compares the src/api/ of a frontend (proposta 0040). Each reference of the
-    # frontend gets a folder with the client generated from that reference's OpenAPI document.
+    # frontend gets a folder with the client generated from that reference's OpenAPI document. Every spa also
+    # gets the telemetry agent (proposta 0041) and the operations the server accepts from the browser.
     class FrontendClientSync
       API_DIR = "src/api"
+      TELEMETRY_FOLDER = "boto" # the Botofile refuses a project with this name, so it never collides with a ref
+      TELEMETRY_FILE = "#{API_DIR}/#{TELEMETRY_FOLDER}/telemetry.ts"
+      OPERATIONS_FILE = "public/.boto/operations.json"
 
       # document_for receives the reference name and returns its OpenAPI document (the real boot by default).
       # apps (a Boot or the Reloader of boto run) reuses the apps already loaded: booting the same solution
@@ -22,9 +26,12 @@ module Boto
         @document_for = document_for || method(:openapi_document)
       end
 
-      # Paths are relative to the frontend, e.g. "src/api/pedidos/client.ts".
+      # Paths are relative to the frontend, e.g. "src/api/pedidos/client.ts". A spa without refs still gets the
+      # telemetry agent (main.tsx imports it), with an empty operations list.
       def expected(name)
-        find_project(name).refs.flat_map { |ref| client_files(ref) }.to_h
+        documents = find_project(name).refs.to_h { |ref| [ref, @document_for.call(ref)] }
+        clients = documents.flat_map { |ref, document| client_files(ref, document) }
+        (clients + [[TELEMETRY_FILE, TypeScriptTelemetry.new.source], [OPERATIONS_FILE, operations(documents)]]).to_h
       end
 
       # Writes under dir, which may be a copy of the solution with the same layout (the deploy prepare OUT).
@@ -47,9 +54,18 @@ module Boto
 
       def find_project(name) = @solution.project(name)
 
-      def client_files(ref)
-        document = @document_for.call(ref)
+      def client_files(ref, document)
         TypeScriptClient.new(document, ref: ref).files.map { |file, source| ["#{API_DIR}/#{ref}/#{file}", source] }
+      end
+
+      # The "ref.operationId" the browser may report; the server ignores anything else (proposta 0041).
+      def operations(documents)
+        ids = documents.flat_map { |ref, document| operation_ids(document).map { "#{ref}.#{_1}" } }
+        "#{JSON.generate(ids.sort)}\n"
+      end
+
+      def operation_ids(document)
+        document.fetch("paths", {}).values.flat_map { |item| item.values.map { _1.fetch("operationId") } }
       end
 
       def openapi_document(ref)
@@ -77,8 +93,10 @@ module Boto
         api = File.join(base, API_DIR)
         return [] unless File.directory?(api)
 
-        Dir.children(api).sort.select { |entry| File.directory?(File.join(api, entry)) && !project.refs.include?(entry) }
+        Dir.children(api).sort.select { |entry| File.directory?(File.join(api, entry)) && orphan?(entry, project) }
       end
+
+      def orphan?(entry, project) = entry != TELEMETRY_FOLDER && !project.refs.include?(entry)
 
       def orphan_files(project, base)
         orphan_folders(project, base).flat_map do |folder|

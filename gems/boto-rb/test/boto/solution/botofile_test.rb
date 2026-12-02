@@ -67,6 +67,13 @@ class Boto::BotofileTest < Minitest::Test
     BOTO
   end
 
+  def test_project_named_boto_is_reserved_for_the_telemetry_folder
+    assert_invalid %(Botofile:2: project "boto" is reserved: spas keep their telemetry agent in src/api/boto/), <<~BOTO
+      solution "shop"
+      project "boto", template: :library
+    BOTO
+  end
+
   def test_duplicate_project_name_reports_second_declaration_line
     assert_invalid %(Botofile:3: duplicate project "domain"), <<~BOTO
       solution "shop"

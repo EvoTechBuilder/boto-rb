@@ -33,6 +33,8 @@ module Boto
     class DSL < BasicObject
       FRONTEND_NOT_HTTP = %(%s "%s" can only reference HTTP projects, "%s" is %s).freeze
       FRONTEND_GATEWAY = %(%s "%s" cannot reference the gateway "%s": reference its services).freeze
+      RESERVED_PROJECT_NAME = "boto"
+      RESERVED_PROJECT_MESSAGE = %(project "boto" is reserved: spas keep their telemetry agent in src/api/boto/).freeze
 
       def initialize(path)
         @path = path
@@ -113,6 +115,7 @@ module Boto
 
       def check_project(name, template, refs, line)
         invalid!(%(invalid project name "#{name}"), line) unless ::Boto::Botofile::NAME_FORMAT.match?(name)
+        invalid!(RESERVED_PROJECT_MESSAGE, line) if name == RESERVED_PROJECT_NAME
         invalid!(::Boto::Templates.unknown_message(template), line) unless ::Boto::Templates.key?(template)
         invalid!(%(duplicate project "#{name}"), line) if declared?(name)
         invalid!(%(project "#{name}" references itself), line) if refs.include?(name)
