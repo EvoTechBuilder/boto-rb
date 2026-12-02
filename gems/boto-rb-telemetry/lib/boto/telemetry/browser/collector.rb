@@ -14,9 +14,6 @@ module Boto
         VIEWS = "views"
         OTHER_ROUTE = "(other)"
         MS = 1000.0
-        # The timings' buckets hold every official limit (LCP 2.5 and 4 s, INP 200 and 500 ms, FCP 1.8 and 3 s, TTFB
-        # 0.8 and 1.8 s), so the p75 of a page does not cross one by interpolation. The gateway keeps the same list.
-        VITAL_BOUNDS = [0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 1.5, 1.8, 2.5, 3.0, 4.0, 5.0, 7.5, 10].freeze
         EMPTY_BUCKETS = Array.new(Histogram::BOUNDARIES.size + 1, 0).freeze
 
         Page = Struct.new(:views, :vitals)
@@ -84,7 +81,7 @@ module Boto
         end
 
         def vital_histogram(metric)
-          Histogram.new(metric == CLS ? Histogram::BOUNDARIES : VITAL_BOUNDS)
+          Histogram.new(Boto::WebVitals.bounds(metric))
         end
 
         def record_vital(page, vital)

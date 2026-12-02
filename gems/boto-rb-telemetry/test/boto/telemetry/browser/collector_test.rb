@@ -48,7 +48,7 @@ class BrowserCollectorTest < Minitest::Test
 
     assert_equal 2, row[:count]
     assert_in_delta 0.4, row[:sum], 1e-9
-    assert_equal [1, 1], [row[:buckets][5], row[:buckets][7]] # 0.1 at its own bound; 0.3 in (0.25, 0.5]
+    assert_equal [1, 1], [row[:buckets][4], row[:buckets][10]] # 0.1 at its own bound; 0.3 at its own bound
   end
 
   def test_timings_use_the_vital_bounds_so_each_official_limit_is_a_bound

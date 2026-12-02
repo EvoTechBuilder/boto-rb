@@ -14,9 +14,6 @@ module Boto
             "LCP" => [2500, 4000], "INP" => [200, 500], "CLS" => [0.1, 0.25], "FCP" => [1800, 3000],
             "TTFB" => [800, 1800]
           }.freeze
-          # Bounds of the timings' buckets: they hold every limit above. Same list as
-          # Boto::Telemetry::Browser::Collector::VITAL_BOUNDS (the gateway does not load the agent gem).
-          VITAL_BOUNDS = [0.1, 0.2, 0.3, 0.5, 0.8, 1.0, 1.5, 1.8, 2.5, 3.0, 4.0, 5.0, 7.5, 10].freeze
           P75 = 0.75
           MS_PER_SECOND = 1000
 
@@ -28,9 +25,8 @@ module Boto
             { "p75" => value, "rating" => rating(metric, value) }
           end
 
-          def bounds(metric)
-            metric == "CLS" ? Percentile::BOUNDS : VITAL_BOUNDS
-          end
+          # The agent fills the buckets with these same bounds (Boto::WebVitals, in the core).
+          def bounds(metric) = Boto::WebVitals.bounds(metric)
 
           def value(metric, estimate)
             return if estimate.nil?

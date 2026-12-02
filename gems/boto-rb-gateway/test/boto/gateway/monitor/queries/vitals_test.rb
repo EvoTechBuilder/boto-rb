@@ -48,7 +48,12 @@ module Boto
           def test_the_timing_bounds_hold_every_official_limit
             limits = [2500, 4000, 200, 500, 1800, 3000, 800, 1800].map { |ms| ms / 1000.0 }
 
-            assert_empty limits - Vitals::VITAL_BOUNDS
+            assert_empty limits - Vitals.bounds("LCP")
+          end
+
+          def test_the_cls_bounds_hold_its_limits_and_a_single_014_reads_close_to_it
+            assert_empty [0.1, 0.25] - Vitals.bounds("CLS")
+            assert_in_delta 0.14, Vitals.entry("CLS", single_value(6))["p75"], 0.01
           end
 
           def test_the_entry_is_the_p75_of_the_buckets_with_its_rating

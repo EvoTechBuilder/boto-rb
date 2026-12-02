@@ -45,8 +45,7 @@ class BrowserBatchContractTest < Minitest::Test
                                             .to_h { |route| [route["route"], route["vitals"]] }
 
     cls = routes.fetch("/pedidos/:id").fetch("CLS")
-    assert_operator cls["p75"], :>, 0.1
-    assert_operator cls["p75"], :<, 0.25
+    assert_in_delta 0.14, cls["p75"], 0.01
     assert_equal "needs_improvement", cls["rating"]
 
     inp = routes.fetch("/pedidos/:id").fetch("INP")
@@ -57,11 +56,6 @@ class BrowserBatchContractTest < Minitest::Test
     lcp = routes.fetch("/painel/alertas").fetch("LCP")
     assert_operator lcp["p75"], :>, 4000
     assert_equal "poor", lcp["rating"]
-  end
-
-  def test_the_timing_bounds_of_the_gateway_are_the_agent_ones
-    assert_equal Boto::Telemetry::Browser::Collector::VITAL_BOUNDS,
-                 Boto::Gateway::Monitor::Queries::Vitals::VITAL_BOUNDS
   end
 
   private
