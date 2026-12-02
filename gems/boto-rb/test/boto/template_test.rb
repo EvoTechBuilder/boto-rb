@@ -81,6 +81,22 @@ class Boto::TemplateTest < Minitest::Test
     assert_invalid(%(mounts_refs must be true or false, got "sim")) { |t| t.folder "apps"; t.mounts_refs "sim" }
   end
 
+  def test_frontend_defaults_to_false
+    assert_equal false, built_template.frontend
+  end
+
+  def test_frontend_can_be_enabled
+    assert_equal true, built_template(frontend: true).frontend
+  end
+
+  def test_frontend_can_be_disabled
+    assert_equal false, built_template(frontend: false).frontend
+  end
+
+  def test_frontend_must_be_boolean
+    assert_invalid(%(frontend must be true or false, got "sim")) { |t| t.folder "apps"; t.frontend "sim" }
+  end
+
   private
 
   def built_template(**options)

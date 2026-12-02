@@ -64,6 +64,11 @@ class Boto::TemplatesTest < Minitest::Test
     refute Boto::Templates.http?(:spa)
   end
 
+  def test_only_spa_has_frontend
+    assert Boto::Templates.frontend?(:spa)
+    refute Boto::Templates.frontend?(:webapi)
+  end
+
   def test_official_templates_come_from_boto_rb
     assert_equal ["boto-rb"], OFFICIAL.map { |name| Boto::Templates.fetch(name).source }.uniq
     assert_equal "libs", Boto::Templates.fetch(:library).folder

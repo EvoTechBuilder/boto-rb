@@ -27,6 +27,8 @@ module Boto
 
       def mounts_refs?(name) = fetch(name).mounts_refs
 
+      def frontend?(name) = fetch(name).frontend
+
       def all = registry.values.sort_by(&:name)
 
       def unknown_message(name)
