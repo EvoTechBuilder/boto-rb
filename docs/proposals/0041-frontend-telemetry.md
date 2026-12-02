@@ -184,7 +184,9 @@ endpoints:
   - histogramas de 15 buckets: os vitals de tempo (LCP, INP, FCP e TTFB) com
     fronteiras próprias que contêm todos os limites oficiais (0,2; 0,5; 0,8;
     1,8; 2,5; 3; 4 s…), para o selo nunca cruzar um limite pela interpolação;
-    o CLS cru e as chamadas com as fronteiras das rotas;
+    o CLS cru, com passos finos em volta de 0,1 e 0,25; as chamadas com as
+    fronteiras das rotas. As duas listas dos vitals ficam no core
+    (`Boto::WebVitals`), lidas pelo agente e pelo gateway;
   - séries `pages` (route, metric) e `browser_calls` (ref, operation,
     status);
   - erros agrupados por fingerprint (classe + mensagem normalizada +
@@ -271,6 +273,11 @@ entrada hostil:
     Sem isso, atrás de um ingress todos os visitantes dividem o limite do IP
     do ingress (um abusador cala a telemetria de todos) ou, lendo o header
     sem critério, cada request troca de IP e o limite deixa de existir.
+  - **Sem `:rate_limit` no projeto** (o caso do template), as redes privadas
+    (`Boto::ClientIp::PRIVATE_NETWORKS`: loopback, 10/8, 172.16/12,
+    192.168/16, link-local e fc00::/7) contam como proxies confiáveis: um
+    ingress dentro da rede repassa o visitante, e quem chega de fora direto
+    não escolhe o próprio IP.
 - **Ingest do gateway em produção:**
   - o `POST /_boto/ingest` continua só com o `BOTO_MONITOR_TOKEN`, e o
     servidor do spa é só mais um agente com o token;
@@ -278,6 +285,9 @@ entrada hostil:
     `/_boto/ingest`: os serviços mandam ao endereço interno do gateway
     (`BOTO_MONITOR_URL` apontando para a rede do cluster, não para o
     domínio público). Assim um token vazado não basta para gravar de fora.
+  - O ingest garante isso: responde 403 quando o `X-Forwarded-For` ou o
+    `Forwarded` trazem um endereço público (o lote passou por um proxy
+    público). `plugin.use :gateway, public_ingest: true` libera.
 - **Development fora do loopback:**
   - sem `BOTO_MONITOR_TOKEN`, o ingest de development aceita qualquer lote,
     o que só é seguro escutando em `127.0.0.1`;

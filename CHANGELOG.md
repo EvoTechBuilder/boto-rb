@@ -22,15 +22,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `Boto::ClientIp` (the client IP rule of `:rate_limit`, with `trusted_proxies:`), and `:rate_limit` exposes it as `client_ip`.
 - `Boto::OpenAPI.operation_id(endpoint)`, and the `:telemetry` route series carry the `operation` of their endpoint.
 - `boto run` listening beyond loopback in development generates a `BOTO_MONITOR_TOKEN` when none is set, so the gateway ingest is not open to the network.
+- `plugin.use :gateway, public_ingest: true` lets batches reach `/_boto/ingest` through a public proxy; by default the ingest answers 403 when `X-Forwarded-For` or `Forwarded` carries a public address.
+- `Boto::ClientIp::PRIVATE_NETWORKS` and `Boto::ClientIp.private?`, `Boto::Configuration#options_of` and `Boto::WebVitals` (the bucket bounds of the web vitals, shared by the agent and the gateway).
+- `boto check` warns when a project samples every browser visit in production (`:telemetry, browser: { sample: 1.0 }`), and its production telemetry warnings now cover a spa with `config/plugins.rb`.
 
 ### Changed
 
 - `boto check` also checks the plugin gems of a spa with `config/plugins.rb`, and the Botofile refuses a project named `boto` (it would clash with `src/api/boto/`).
 - In production, do not publish `/_boto/ingest` on the ingress: point `BOTO_MONITOR_URL` at the gateway's internal address, so a leaked token is not enough to write from outside.
+- The CLS buckets have finer bounds around its limits (0.1 and 0.25), so its p75 reads close to the value sent; the panel says the vitals' p75 are estimates.
 
 ### Fixed
 
 - The CLI reports a boot error (such as a spa without `dist/`) as `boto: <message>`, without a backtrace.
+- Without `:rate_limit`, the browser telemetry's limit per IP trusts the private networks as proxies, so visitors behind an ingress no longer share the ingress IP's limit.
+- The service p95 of a browser call leaves out the `HEAD` requests of the same operation, and an empty one explains in the panel that the service must run the spa's Boto version.
+- The Dockerfiles of webapi and spa install `libssl-dev` in the build stage: on `ruby:4.0.10-slim`, Bundler builds the `openssl` gem of the lock and failed without it.
 
 - `boto add gateway` now writes `gem "boto-rb-gateway"` in the project's Gemfile, so a deployed gateway loads `:gateway`; a template from any gem adds that gem. A gateway made before needs the line by hand, and `boto check` points at it.
 - A production worker that exits within 10 s of starting is replaced after a delay that starts at 0.5 s and doubles up to 30 s, and after 10 such exits in a row `boto deploy` and `boto run --processes` stop with status 1 instead of forking in a loop.

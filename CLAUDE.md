@@ -120,7 +120,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
   `app.use`, `config/environments/<env>.rb`, ordem de plugins diferente da
-  anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` em produção e pastas
+  anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` ou com `browser: { sample: 1.0 }` em
+  produção e pastas
   extras que passam a ser carregadas, proposta 0038, e middlewares ainda com o
   nome sem `Middlewares`, proposta 0039; falha com o cliente de um spa
   desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
@@ -343,7 +344,8 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   recebe em `POST /_boto/ingest` e mostra na aba Monitor do `/_boto`: em
   development guarda em memória; em produção não roteia (o ingress roteia),
   guarda no banco do projeto (`boto-rb-data`, SQLite ou Postgres, tabelas
-  `boto_monitor_*` aplicadas sozinhas), tem `retention:` e o painel fica
+  `boto_monitor_*` aplicadas sozinhas), tem `retention:`, recusa (403) um
+  lote repassado por proxy público (`public_ingest: true` libera) e o painel fica
   atrás do `:auth` do projeto (o boot falha sem ele ou sem o token).
   Proposta 0037:
   - **Spans de plugin:** tempo próprio de cada plugin depois do `:telemetry`,
@@ -363,11 +365,12 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
     ligado por `:telemetry, browser: { sample:, trace_sample:, routes: }` e
     configurado pela `<meta>`.
   - **No servidor do spa:** `Boto::Telemetry::Browser::Receiver` (origem,
-    tamanho, limite por IP pelo `Boto::ClientIp` do `:rate_limit`, máscara de
+    tamanho, limite por IP pelo `Boto::ClientIp` do `:rate_limit` (sem ele,
+    as redes privadas contam como proxies), máscara de
     token, e-mail e números longos, só operações do `operations.json`) e
     `Browser::Collector` (séries `pages` e `browser_calls`, erros por
-    fingerprint; os vitals de tempo têm fronteiras próprias com os limites
-    oficiais). Em development, o gateway recebe o `/<spa>/_boto/rum` antes do
+    fingerprint; as fronteiras dos vitals, com os limites oficiais, ficam em
+    `Boto::WebVitals`, no core, lidas pelo agente e pelo gateway). Em development, o gateway recebe o `/<spa>/_boto/rum` antes do
     proxy do Vite e injeta a `<meta>` no HTML.
   - **No painel:** o spa tem Páginas (p75 com selos e ⓘ), Erros de JS, APIs
     (p95 no navegador e no serviço, casado pelo `operationId` que o agente
