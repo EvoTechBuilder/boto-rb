@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-02
+
 ### Added
 
 - The `spa` template: `boto add spa painel --refs pedidos` creates a React frontend with Vite and TypeScript (`package.json`, `vite.config.ts`, `src/`, `bin/` and a `Dockerfile` that builds it with Node and serves it with `boto deploy`). It has no Gemfile and no group in `Gemfile.projects`. A spa references only HTTP projects: a library or a gateway is refused by the Botofile.
