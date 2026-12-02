@@ -78,11 +78,14 @@ module Boto
     # port: the port the project runs on under `boto run`, nil otherwise. env: the project's Boto::Env.
     # api_versions: the options of each `app.api_version` declaration, by version name.
     # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
+    # fallback: a Rack app that answers the paths no route claims (a spa's static files); nil keeps the 404.
     def initialize(namespace:, plugins: [], middlewares: NO_MIDDLEWARES,
                    env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
                    services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
-                   upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT)
+                   upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT,
+                   fallback: nil)
       @env_name = env_name
+      @fallback = fallback
       @port = port
       @env = env
       @error_output = error_output
@@ -485,9 +488,16 @@ module Boto
       return openapi_response(entry, env) if entry
 
       allowed = @router.allowed_verbs(path)
-      return Boto::Error::NotFound.new.to_response if allowed.empty?
+      return not_found(env) if allowed.empty?
 
       Boto::Error::MethodNotAllowed.new(allowed).to_response
+    end
+
+    # Only a path no route claims reaches the fallback; a path with another verb is still 405.
+    def not_found(env)
+      return Boto::Error::NotFound.new.to_response unless @fallback
+
+      @fallback.call(env)
     end
 
     def run(entry, path_params, env)
