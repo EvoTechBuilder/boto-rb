@@ -31,12 +31,18 @@ module Boto
         MAX_SQL_LENGTH = 1000
         MAX_N_PLUS_ONES = 50
         MAX_N_PLUS_ONE_FINGERPRINT_LENGTH = MAX_VERB_LENGTH + MAX_PATH_LENGTH + MAX_SQL_LENGTH + 2
+        MAX_PAGES = 200
+        MAX_BROWSER_CALLS = 200
+        MAX_BROWSER_ERRORS = 100
+        MAX_BROWSERS = 20
+        MAX_BROWSER_LENGTH = 64
         MAX_MEMORY_SOURCE_LENGTH = 64
         TRACE_ID_LENGTH = 32
         PARENT_ID_LENGTH = 16
         STATUS_RANGE = (100..599)
         REASONS = %w[sample error slow all parent n_plus_one].freeze
-        SPAN_KINDS = %w[plugin operation sql http].freeze
+        SPAN_KINDS = %w[plugin operation sql http browser fetch].freeze
+        PAGE_METRICS = %w[LCP INP CLS FCP TTFB views].freeze
         BUCKET_COUNT = 15
         SERIES_LABELS = { "routes" => %w[verb route status], "operations" => %w[name result] }.freeze
         LABEL_LIMITS = {
@@ -44,6 +50,11 @@ module Boto
         }.freeze
         ERROR_KEYS = %w[fingerprint class message location verb route count first_at last_at backtrace trace_id].freeze
         N_PLUS_ONE_KEYS = %w[fingerprint verb route sql count max_repeats first_at last_at trace_id].freeze
+        PAGE_KEYS = %w[route metric count sum buckets].freeze
+        BROWSER_CALL_KEYS = %w[ref operation status count sum buckets].freeze
+        BROWSER_ERROR_KEYS = %w[
+          fingerprint class message location route count first_at last_at backtrace browsers
+        ].freeze
         TRACE_KEYS = %w[trace_id parent_id verb route path status started_at duration reason spans].freeze
         SPAN_KEYS = %w[id kind name start duration].freeze
         RUNTIME_KEYS = %w[cpu memory memory_limit cpu_limit gc_count dropped].freeze
@@ -67,7 +78,17 @@ module Boto
               "routes" => Series.call(data["routes"], "routes"),
               "operations" => Series.call(data["operations"], "operations"),
               "errors" => list(data["errors"], "errors", max: MAX_ERRORS).map { |item| ErrorEntry.call(item) },
-              "n_plus_ones" => n_plus_ones(data["n_plus_ones"]),
+              "n_plus_ones" => optional_list(data["n_plus_ones"], "n_plus_ones", max: MAX_N_PLUS_ONES) do |item|
+                NPlusOneEntry.call(item)
+              end,
+              "pages" => optional_list(data["pages"], "pages", max: MAX_PAGES) { |item| PageEntry.call(item) },
+              "browser_calls" => optional_list(data["browser_calls"], "browser_calls", max: MAX_BROWSER_CALLS) do |item|
+                BrowserCallEntry.call(item)
+              end,
+              "browser_errors" => optional_list(data["browser_errors"], "browser_errors",
+                                                max: MAX_BROWSER_ERRORS) do |item|
+                BrowserErrorEntry.call(item)
+              end,
               "traces" => list(data["traces"], "traces", max: MAX_TRACES).map { |item| TraceEntry.call(item) },
               "runtime" => Runtime.call(data["runtime"])
             }
@@ -75,11 +96,11 @@ module Boto
 
           private
 
-          # Optional for batches of 0.27, which have no N+1 groups: null or missing means none.
-          def n_plus_ones(value)
+          # Optional keys, added after the first batches: null or missing means none.
+          def optional_list(value, name, max:, &entry)
             return [] if value.nil?
 
-            list(value, "n_plus_ones", max: MAX_N_PLUS_ONES).map { |item| NPlusOneEntry.call(item) }
+            list(value, name, max: max).map(&entry)
           end
 
           def version(value)

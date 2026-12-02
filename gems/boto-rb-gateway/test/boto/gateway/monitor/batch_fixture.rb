@@ -51,6 +51,24 @@ module Boto
             "trace_id" => "4bf92f3577b34da6a3ce929d0e0e4736" }.merge(changes)
         end
 
+        def self.page(changes = {})
+          { "route" => "/pedidos/:id", "metric" => "LCP", "count" => 80, "sum" => 2310, "buckets" => buckets }
+            .merge(changes)
+        end
+
+        def self.browser_call(changes = {})
+          { "ref" => "pedidos", "operation" => "ordersShow", "status" => 200, "count" => 12, "sum" => 1840,
+            "buckets" => buckets }.merge(changes)
+        end
+
+        def self.browser_error(changes = {})
+          { "fingerprint" => "TypeError@app/orders.js:12", "class" => "TypeError", "message" => "x is undefined",
+            "location" => "app/orders.js:12", "route" => "/pedidos/:id", "count" => 3,
+            "first_at" => "2026-12-01T13:50:00Z", "last_at" => "2026-12-01T14:00:05Z",
+            "backtrace" => ["app/orders.js:12"], "browsers" => { "Chrome 131" => 2, "Safari 18" => 1 } }
+            .merge(changes)
+        end
+
         def self.trace(changes = {})
           { "trace_id" => "4bf92f3577b34da6a3ce929d0e0e4736", "parent_id" => "00f067aa0ba902b7", "verb" => "POST",
             "route" => "/orders", "path" => "/orders", "status" => 201, "started_at" => "2026-12-01T14:00:03Z",

@@ -249,7 +249,126 @@ module Boto
           assert_equal({}, result["runtime"])
         end
 
+        def test_a_batch_without_browser_keys_is_valid_and_gets_none
+          batch = BatchFixture.batch
+          %w[pages browser_calls browser_errors].each { |key| batch.delete(key) }
+          result = BatchSchema.validate(batch)
+
+          assert_equal [], result["pages"]
+          assert_equal [], result["browser_calls"]
+          assert_equal [], result["browser_errors"]
+          assert_equal [], BatchSchema.validate(BatchFixture.batch("pages" => nil))["pages"]
+        end
+
+        def test_pages_are_capped_at_200
+          assert_invalid(BatchFixture.batch("pages" => Array.new(201) { BatchFixture.page }))
+          assert_equal 200, BatchSchema.validate(BatchFixture.batch("pages" => Array.new(200) { BatchFixture.page }))["pages"].size
+        end
+
+        def test_page_fields_are_checked
+          assert_invalid(batch_with_page("route" => ""))
+          assert_invalid(batch_with_page("route" => "/" * 513))
+          assert_invalid(batch_with_page("count" => -1))
+          assert_invalid(batch_with_page("sum" => 1.5))
+          assert_invalid(batch_with_page("buckets" => [0] * 14))
+        end
+
+        def test_page_metric_is_one_of_the_known_ones
+          %w[LCP INP CLS FCP TTFB views].each do |metric|
+            assert BatchSchema.validate(batch_with_page("metric" => metric))
+          end
+          assert_invalid(batch_with_page("metric" => "FID"))
+          assert_invalid(batch_with_page("metric" => "lcp"))
+
+          error = assert_raises(BatchSchema::Invalid) { BatchSchema.validate(batch_with_page("metric" => "FID")) }
+          assert_match "page metric must be one of LCP, INP, CLS, FCP, TTFB, views", error.message
+        end
+
+        def test_page_entry_keeps_only_its_fields
+          page = BatchSchema.validate(batch_with_page("extra" => 1))["pages"].first
+
+          assert_equal BatchFixture.page.keys.sort, page.keys.sort
+          assert_equal "/pedidos/:id", page["route"]
+        end
+
+        def test_browser_calls_are_capped_at_200_and_checked
+          assert_invalid(BatchFixture.batch("browser_calls" => Array.new(201) { BatchFixture.browser_call }))
+          batch = BatchFixture.batch("browser_calls" => Array.new(200) { BatchFixture.browser_call })
+          assert_equal 200, BatchSchema.validate(batch)["browser_calls"].size
+
+          assert_invalid(batch_with_browser_call("ref" => ""))
+          assert_invalid(batch_with_browser_call("ref" => "r" * 129))
+          assert_invalid(batch_with_browser_call("operation" => nil))
+          assert_invalid(batch_with_browser_call("operation" => "o" * 513))
+          assert_invalid(batch_with_browser_call("status" => 99))
+          assert_invalid(batch_with_browser_call("sum" => "1"))
+          assert BatchSchema.validate(batch_with_browser_call("status" => nil))
+        end
+
+        def test_browser_errors_are_capped_at_100
+          assert_invalid(BatchFixture.batch("browser_errors" => Array.new(101) { BatchFixture.browser_error }))
+          batch = BatchFixture.batch("browser_errors" => Array.new(100) { BatchFixture.browser_error })
+          assert_equal 100, BatchSchema.validate(batch)["browser_errors"].size
+        end
+
+        def test_browser_error_needs_a_fingerprint_a_count_and_times
+          assert_invalid(batch_with_browser_error("fingerprint" => nil))
+          assert_invalid(batch_with_browser_error("count" => -1))
+          assert_invalid(batch_with_browser_error("first_at" => "ontem"))
+        end
+
+        def test_browser_error_route_and_stack_follow_the_error_rules
+          assert BatchSchema.validate(batch_with_browser_error("route" => nil))
+          assert_invalid(batch_with_browser_error("backtrace" => "x"))
+          assert_invalid(batch_with_browser_error("backtrace" => ["x"] * 51))
+          assert_invalid(batch_with_browser_error("message" => "m" * 1001))
+        end
+
+        def test_browser_error_browsers_is_an_object_of_counts
+          assert_invalid(batch_with_browser_error("browsers" => ["Chrome 131"]))
+          assert_invalid(batch_with_browser_error("browsers" => { "Chrome 131" => -1 }))
+          assert_invalid(batch_with_browser_error("browsers" => { "Chrome 131" => "2" }))
+          assert_invalid(batch_with_browser_error("browsers" => { "c" * 65 => 1 }))
+          assert_invalid(batch_with_browser_error("browsers" => {}.tap { |hash| 21.times { |i| hash["B#{i}"] = 1 } }))
+
+          browsers = BatchSchema.validate(batch_with_browser_error("browsers" => { "Chrome 131" => 2 }))
+          assert_equal({ "Chrome 131" => 2 }, browsers["browser_errors"].first["browsers"])
+        end
+
+        def test_span_kinds_accept_browser_and_fetch
+          %w[browser fetch].each do |kind|
+            assert BatchSchema.validate(span_change("kind" => kind))
+          end
+          assert_invalid(span_change("kind" => "xhr"))
+        end
+
+        def test_a_batch_with_browser_keys_keeps_the_old_ones
+          batch = BatchFixture.batch(
+            "pages" => [BatchFixture.page], "browser_calls" => [BatchFixture.browser_call],
+            "browser_errors" => [BatchFixture.browser_error]
+          )
+          result = BatchSchema.validate(batch)
+
+          assert_equal 1, result["pages"].size
+          assert_equal 1, result["browser_calls"].size
+          assert_equal 1, result["browser_errors"].size
+          assert_equal 1, result["errors"].size
+          assert_equal 1, result["routes"].size
+        end
+
         private
+
+        def batch_with_page(changes)
+          BatchFixture.batch("pages" => [BatchFixture.page(changes)])
+        end
+
+        def batch_with_browser_call(changes)
+          BatchFixture.batch("browser_calls" => [BatchFixture.browser_call(changes)])
+        end
+
+        def batch_with_browser_error(changes)
+          BatchFixture.batch("browser_errors" => [BatchFixture.browser_error(changes)])
+        end
 
         def span_change(changes)
           span = BatchFixture.trace["spans"].first.merge(changes)
