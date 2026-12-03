@@ -99,20 +99,21 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   def test_stop_closes_subscriptions_with_shutdown_and_leaves_no_connection
     url = redis_url_or_skip
     probe = ::RedisClient.new(url: url)
-    baseline = client_count(probe)
-    store = Store.new(url: url, solution: unique_solution)
+    solution = unique_solution
+    store = Store.new(url: url, solution: solution)
 
     Sync do
       store.start
       subscription = store.subscribe(["orders"], queue_size: 10)
       store.publish("orders", PubSub.encode(:x, {}, nil))
       subscription.pop(timeout: 1)
+      assert_operator store_connections(probe, solution), :>, 0
 
       store.stop
       store.stop
 
       assert_equal :shutdown, subscription.close_reason
-      assert_equal baseline, client_count_after_settling(probe, baseline)
+      assert_equal 0, store_connections_after_settling(probe, solution)
     end
   end
 
@@ -181,8 +182,8 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   def test_stop_during_the_reconnect_wait_ends_at_once_and_leaves_no_connection
     url = redis_url_or_skip
     probe = ::RedisClient.new(url: url)
-    baseline = client_count(probe)
-    store = Store.new(url: url, solution: unique_solution, backoff: Store::Backoff.new(initial: LONG_DELAY))
+    solution = unique_solution
+    store = Store.new(url: url, solution: solution, backoff: Store::Backoff.new(initial: LONG_DELAY))
 
     Sync do
       store.start
@@ -195,7 +196,7 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
       store.stop
 
       assert_operator monotonic_now - started, :<, STOP_SECONDS
-      assert_equal baseline, client_count_after_settling(probe, baseline)
+      assert_equal 0, store_connections_after_settling(probe, solution)
     end
   end
 
@@ -229,19 +230,21 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
     client.call("PUBSUB", "NUMSUB", wire).last
   end
 
-  def client_count(client)
-    client.call("CLIENT", "LIST").lines.size
+  # Only the connections of this store's solution: other tests close theirs at their own pace.
+  def store_connections(client, solution)
+    name = format(Store::CLIENT_NAME_TEMPLATE, solution)
+    client.call("CLIENT", "LIST").lines.count { _1.include?(" name=#{name} ") }
   end
 
   # Redis closes the sockets a moment after the client does; the count is checked again until it settles.
-  def client_count_after_settling(client, expected)
+  def store_connections_after_settling(client, solution)
     WAIT_ATTEMPTS.times do
-      count = client_count(client)
-      return count if count == expected
+      count = store_connections(client, solution)
+      return count if count.zero?
 
       sleep(WAIT_STEP)
     end
-    client_count(client)
+    store_connections(client, solution)
   end
 
   def wait_until

@@ -18,6 +18,8 @@ module Boto
       CONFIRMATION_KIND = "subscribe"
       FAILURES = [::RedisClient::Error, ConnectionPool::TimeoutError].freeze
       PREFIX_TEMPLATE = "boto:pubsub:%s:"
+      # CLIENT SETNAME of every connection, so CLIENT LIST shows which solution opened it.
+      CLIENT_NAME_TEMPLATE = "boto-pubsub-%s"
 
       def initialize(url:, solution:, timeout: DEFAULT_TIMEOUT, pool_size: DEFAULT_POOL_SIZE, backoff: Backoff.new)
         url = url.call if url.respond_to?(:call)
@@ -25,7 +27,8 @@ module Boto
 
         @endpoint = endpoint_of(url)
         @prefix = (PREFIX_TEMPLATE % solution).freeze
-        @config = ::RedisClient.config(url: url, connect_timeout: timeout, write_timeout: timeout)
+        @config = ::RedisClient.config(url: url, connect_timeout: timeout, write_timeout: timeout,
+                                       id: format(CLIENT_NAME_TEMPLATE, solution))
         @pool = @config.new_pool(size: pool_size, timeout: timeout)
         @backoff = backoff
         @subscriptions = {}
