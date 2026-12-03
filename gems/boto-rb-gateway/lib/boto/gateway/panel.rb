@@ -11,8 +11,10 @@ module Boto
       CSS_PATH = "/_boto/panel.css"
       SCRIPT_PATH = "/_boto/monitor.js"
       MONITOR_PATH = "/_boto/monitor"
-      STYLESHEET_FILE = File.join(__dir__, "assets", "panel.css")
-      SCRIPT_FILE = File.join(__dir__, "assets", "monitor.js")
+      ASSETS_DIR = File.join(__dir__, "assets")
+      # Fixed lists, never built from a request: the order is the order the code runs in the browser.
+      SCRIPT_PARTS = %w[constants dom format api services panes traces runtime spa charts main].freeze
+      STYLESHEET_PARTS = %w[base layout services tables tabs monitor_layout monitor_tables service_view errors traces spa].freeze
       TEMPLATE_FILE = File.join(__dir__, "panel.html.erb")
       READ_METHODS = %w[GET HEAD].freeze
       ALLOW = "GET, HEAD"
@@ -24,8 +26,8 @@ module Boto
       NO_STORE = "no-store"
 
       def initialize(gateway:, mounts:, env_name:, monitor_api:, retention: MonitorSetup::DEFAULT_RETENTION,
-                     stylesheet: File.read(STYLESHEET_FILE, encoding: Encoding::UTF_8),
-                     script: File.read(SCRIPT_FILE, encoding: Encoding::UTF_8),
+                     stylesheet: Panel.stylesheet,
+                     script: Panel.script,
                      html: HtmlView.new(HtmlView.template))
         @gateway = gateway
         @mounts = mounts
@@ -48,6 +50,21 @@ module Boto
         else monitor_or_not_found(env)
         end
       end
+
+      # The monitor script: its parts joined inside one IIFE. The header comment stays outside it.
+      def self.script
+        body = SCRIPT_PARTS.map { |part| read_asset("monitor", part, "js") }.join
+        "#{read_asset("monitor", "header", "js")}(function () {\n  \"use strict\";\n\n#{body}})();\n"
+      end
+
+      def self.stylesheet
+        STYLESHEET_PARTS.map { |part| read_asset("panel", part, "css") }.join
+      end
+
+      def self.read_asset(folder, name, extension)
+        File.read(File.join(ASSETS_DIR, folder, "#{name}.#{extension}"), encoding: Encoding::UTF_8)
+      end
+      private_class_method :read_asset
 
       private
 

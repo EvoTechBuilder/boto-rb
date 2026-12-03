@@ -1,0 +1,67 @@
+/* Tables */
+
+.table-wrap {
+  overflow-x: auto;
+  padding: 0 22px 16px;
+}
+
+.routes,
+.env-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.routes caption {
+  text-align: left;
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.env-table thead,
+.routes thead {
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.routes th,
+.env-table th {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 12px 6px 0;
+}
+
+.routes td,
+.env-table td {
+  padding: 9px 12px 9px 0;
+  border-top: 1px solid var(--line-soft);
+  white-space: nowrap;
+}
+
+.env-name { font-family: var(--mono); font-weight: 600; }
+
+.env-value { font-family: var(--mono); }
+
+.env-source { font-family: var(--mono); color: var(--muted); }
+
+.route-path { font-family: var(--mono); }
+
+.prefix-dim { color: #71717a; }
+
+.endpoint { font-family: var(--mono); color: var(--muted); }
+
+.masked-badge {
+  margin-left: 8px;
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+

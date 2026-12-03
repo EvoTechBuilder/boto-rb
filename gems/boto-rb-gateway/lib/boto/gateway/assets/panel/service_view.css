@@ -1,0 +1,102 @@
+/* Monitor: service view */
+
+.service-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.service-head__identity { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.service-head__name { font-size: 22px; font-weight: 700; }
+
+.back { font-size: 14px; }
+
+.subtabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.subtabs button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.subtabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: #cc342d; }
+
+.subtabs .count { font-size: 12px; margin-left: 4px; color: #b42318; }
+
+.pane { padding: 4px 0 8px; }
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  padding: 18px 22px;
+}
+
+.chart { border: 1px solid var(--line-soft); border-radius: 10px; padding: 12px 14px 8px; }
+
+.chart__title { font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+
+.chart__now { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.chart__now small { font-weight: 400; color: var(--muted); }
+
+.chart__legend { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; margin-top: 2px; }
+
+.chart__legend i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.chart__legend .dash { height: 0; border-top: 2px dashed #cc342d; background: none; }
+
+.chart__plot { position: relative; margin-top: 6px; }
+
+.chart__plot svg { display: block; overflow: visible; }
+
+.chart__plot .axis { font-size: 10px; fill: #71717a; font-family: var(--sans); }
+
+.chart__plot .grid { stroke: #f0f0f1; }
+
+.chart__plot .cursor { stroke: #a1a1aa; stroke-width: 1; }
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  background: var(--ink);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  z-index: 2;
+}
+
+.tooltip .row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+
+.tooltip .row i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+.tooltip .muted { color: #a1a1aa; font-size: 11px; }
+

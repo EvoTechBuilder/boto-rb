@@ -1,0 +1,63 @@
+/* Layout */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.stat {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.stat__label { font-size: 13px; color: var(--muted); }
+
+.stat__value { font-size: 28px; font-weight: 700; }
+
+.stat__value--ready { color: #166534; }
+
+.stat__value--failing { color: #b42318; }
+
+.card,
+.service {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.card__summary,
+.service__env-summary {
+  cursor: pointer;
+}
+
+.card__summary {
+  gap: 12px;
+  padding: 16px 22px;
+  align-items: baseline;
+}
+
+.card__title { display: inline; font-size: 19px; font-weight: 700; }
+
+.services { display: flex; flex-direction: column; gap: 20px; }
+
+.section-head {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.section-title { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; }
+

@@ -209,6 +209,36 @@ module Boto
         assert_equal 1, built
       end
 
+      def test_monitor_script_is_one_iife_with_a_piece_of_every_file
+        script = mock.get("/_boto/monitor.js").body
+
+        assert script.start_with?("// Behaviour of the /_boto panel")
+        assert_includes script, "(function () {\n  \"use strict\";\n\n"
+        assert script.end_with?("  refresh();\n})();\n")
+        %w[DEFAULT_PERIOD function\ append function\ fmt function\ load function\ openSolution
+           function\ routesPane function\ tracesPane function\ runtimePane function\ pagesPane
+           function\ chartConfig function\ showMainTab].each do |marker|
+          assert_includes script, marker
+        end
+      end
+
+      def test_stylesheet_is_one_file_with_a_selector_of_every_part
+        stylesheet = mock.get("/_boto/panel.css").body
+
+        [".panel", "body {", ".service-head", ".monitor", ".table-wrap", ".verb", ".trace", ".error-row",
+         ".stat__value--warn"].each do |selector|
+          assert_includes stylesheet, selector
+        end
+      end
+
+      def test_every_listed_part_exists_on_disk
+        assets = Panel::ASSETS_DIR
+        scripts = Panel::SCRIPT_PARTS.map { |part| File.join(assets, "monitor", "#{part}.js") }
+        styles = Panel::STYLESHEET_PARTS.map { |part| File.join(assets, "panel", "#{part}.css") }
+
+        assert (scripts + styles).all? { |path| File.file?(path) }
+      end
+
       private
 
       def mock(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway)
