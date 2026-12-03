@@ -34,7 +34,7 @@ usuários. Um erro aqui se espalha para toda solution nova.
   - nada de `.env*` nem `*.key` na imagem (`.dockerignore` e o
     `boto deploy prepare` já os excluem).
 - **Templates frontend (`spa`):** o `Gemfile` do projeto sai do
-  `ProjectGems` (como no webapi, e só em solution com `Gemfile.projects`),
+  `Boto::CLI::Gemfiles::ProjectGems` (como no webapi, e só em solution com `Gemfile.projects`),
   nunca de um arquivo do template; o grupo no `Gemfile.projects` depende de o
   `Gemfile` existir, para um spa antigo seguir sem grupo; versões npm fixas
   (sem `^`) no `package.json`; o `src/api/` (cliente e `boto/telemetry.ts`) e
@@ -43,7 +43,7 @@ usuários. Um erro aqui se espalha para toda solution nova.
   e a imagem final roda `boto deploy`. Testes nunca rodam `npm install`; o
   que depende de `tsc` pula sem ele.
 - **Solutions antigas:** um template novo não pode quebrar uma solution
-  criada antes dele. Detecte o formato (ex.: `ProjectsGemfile.enabled?`) e
+  criada antes dele. Detecte o formato (ex.: `Boto::CLI::Gemfiles::ProjectsGemfile.enabled?`) e
   mantenha o comportamento anterior; a migração fica para a 1.0.
 - **Testes:** confira o conteúdo renderizado (e o modo dos executáveis) nos
   testes de `new`/`add`; scripts gerados passam por `ruby -c`.

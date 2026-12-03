@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Boto::CLI::VersionRangeTest < Minitest::Test
-  def satisfiable?(*requirements) = Boto::CLI::VersionRange.satisfiable?(requirements)
+  def satisfiable?(*requirements) = Boto::CLI::Gemfiles::VersionRange.satisfiable?(requirements)
 
   def test_no_requirement_accepts_any_version
     assert satisfiable?

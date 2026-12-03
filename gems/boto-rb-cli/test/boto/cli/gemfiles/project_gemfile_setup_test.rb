@@ -101,7 +101,7 @@ class Boto::CLI::ProjectGemfileSetupTest < Minitest::Test
   end
 
   def setup_for(http:)
-    Boto::CLI::ProjectGemfileSetup.new(root: @solution, project: PROJECT, http: http, driver: :sqlite)
+    Boto::CLI::Gemfiles::ProjectGemfileSetup.new(root: @solution, project: PROJECT, http: http, driver: :sqlite)
   end
 
   def database = Boto::CLI::DatabaseSetup.new(solution: "shop", project: "api", driver: :sqlite)

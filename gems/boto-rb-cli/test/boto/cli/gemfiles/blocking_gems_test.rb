@@ -40,7 +40,7 @@ class Boto::CLI::BlockingGemsTest < Minitest::Test
     Dir.mktmpdir do |root|
       File.write(File.join(root, "Gemfile.lock"), MYSQL_LOCK)
 
-      warnings = Boto::CLI::BlockingGems.new(root: root).warnings
+      warnings = Boto::CLI::Gemfiles::BlockingGems.new(root: root).warnings
 
       assert_equal 1, warnings.size
       assert_includes warnings.first, "trilogy"
@@ -52,13 +52,13 @@ class Boto::CLI::BlockingGemsTest < Minitest::Test
     Dir.mktmpdir do |root|
       File.write(File.join(root, "Gemfile.lock"), RACK_LOCK)
 
-      assert_empty Boto::CLI::BlockingGems.new(root: root).warnings
+      assert_empty Boto::CLI::Gemfiles::BlockingGems.new(root: root).warnings
     end
   end
 
   def test_missing_lock_has_no_warning
     Dir.mktmpdir do |root|
-      assert_empty Boto::CLI::BlockingGems.new(root: root).warnings
+      assert_empty Boto::CLI::Gemfiles::BlockingGems.new(root: root).warnings
     end
   end
 end

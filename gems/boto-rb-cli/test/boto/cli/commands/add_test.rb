@@ -600,7 +600,7 @@ class Boto::CLI::AddCommandTest < Minitest::Test
 
       assert_includes read(dir, "apps/painel/bin/boto"), %(ENV["BOTO_PROJECT"] = "painel")
       assert_includes read(dir, "apps/painel/Gemfile"), %(gem "boto-rb-telemetry")
-      gems = Boto::CLI::GemCheck.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir)
+      gems = Boto::CLI::Gemfiles::GemCheck.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir)
       assert_empty gems.gemfile_problems
       assert_empty gems.plugin_problems(["painel"])
     end
@@ -615,7 +615,7 @@ class Boto::CLI::AddCommandTest < Minitest::Test
       refute File.exist?(File.join(dir, "apps/painel/Gemfile"))
       assert File.file?(File.join(dir, "apps/painel/config/plugins.rb"))
       refute_includes out.string, "Gemfile.projects"
-      gems = Boto::CLI::GemCheck.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir)
+      gems = Boto::CLI::Gemfiles::GemCheck.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir)
       assert_empty gems.gemfile_problems
     end
   end

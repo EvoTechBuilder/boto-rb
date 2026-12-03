@@ -638,7 +638,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
 
   def sync_projects_gemfile(cwd)
     plan = Boto::Botofile.load(File.join(cwd, "Botofile"))
-    write(cwd, "Gemfile.projects", Boto::CLI::ProjectsGemfile.new(root: cwd, projects: plan.projects).expected)
+    write(cwd, "Gemfile.projects", Boto::CLI::Gemfiles::ProjectsGemfile.new(root: cwd, projects: plan.projects).expected)
   end
 
   def check_result(cwd, argv = [])

@@ -28,11 +28,11 @@ module Boto
         private
 
         def sync_projects_gemfile
-          gemfile = ProjectsGemfile.new(root: cwd, projects: solution.projects)
+          gemfile = Gemfiles::ProjectsGemfile.new(root: cwd, projects: solution.projects)
           content = gemfile.expected
           return out.puts(UP_TO_DATE_MESSAGE) if content == gemfile.current
 
-          changes = GemfileChanges.new(gemfile.current, content).lines
+          changes = Gemfiles::GemfileChanges.new(gemfile.current, content).lines
           gemfile.write(content)
           report_changes(changes)
         end

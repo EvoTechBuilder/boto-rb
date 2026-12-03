@@ -109,7 +109,7 @@ module Boto
 
         def build_blueprint(project, kind, name, args, options)
           BlueprintBuilder.new(project: project, folder: project_folder(project), layout: project_layout(project),
-                               gemfile: GemfileEditor.new(cwd), project_gemfile: project_gemfile(project),
+                               gemfile: Gemfiles::GemfileEditor.new(cwd), project_gemfile: project_gemfile(project),
                                clock: @clock)
                           .build(kind, name, args, options)
         end
@@ -119,7 +119,7 @@ module Boto
         def project_folder(project) = ProjectFolder.new(project_dir(project), layout: project_layout(project))
 
         def project_gemfile(project)
-          ProjectGemfile.new(File.join(project.path, ProjectsGemfile::PROJECT_GEMFILE), root: cwd)
+          Gemfiles::ProjectGemfile.new(File.join(project.path, Gemfiles::ProjectsGemfile::PROJECT_GEMFILE), root: cwd)
         end
 
         def with_test?(plan, project, options)

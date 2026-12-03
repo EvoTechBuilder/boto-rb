@@ -89,7 +89,7 @@ module Boto
 
       def declarations_of(name)
         path = File.join(@solution.project(name).path, PROJECT_GEMFILE)
-        ProjectGemfile.new(path, root: @root).declarations
+        Gemfiles::ProjectGemfile.new(path, root: @root).declarations
       end
 
       def local_path(declaration)

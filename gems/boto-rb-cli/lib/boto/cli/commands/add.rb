@@ -29,7 +29,7 @@ module Boto
           parsed = Boto::Botofile.parse(source, path: botofile_path)
           driver = parsed.project(project.name).database
           database = database_setup(template, project, parsed, driver)
-          gemfiles = ProjectGemfileSetup.new(root: cwd, project: project, http: Boto::Templates.http?(template.name),
+          gemfiles = Gemfiles::ProjectGemfileSetup.new(root: cwd, project: project, http: Boto::Templates.http?(template.name),
                                              driver: driver, template_gem: template_gem(template))
           missing = gemfiles.missing_root_gems(database)
           files = generate(template, project, driver) + gemfiles.write_project_gemfile

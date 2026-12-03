@@ -29,8 +29,8 @@ module Boto
           context = locals(name, driver)
           files = Generator.new(Generator.official_dir(TEMPLATE)).generate(dir, context)
           files += dev_container_files(dir, context) if dev_container
-          ProjectsGemfile.new(root: dir, projects: []).write(GemfileMerger::HEADER)
-          (files + [ProjectsGemfile::FILE_NAME]).sort.each { |file| out.puts "create #{name}/#{file}" }
+          Gemfiles::ProjectsGemfile.new(root: dir, projects: []).write(Gemfiles::GemfileMerger::HEADER)
+          (files + [Gemfiles::ProjectsGemfile::FILE_NAME]).sort.each { |file| out.puts "create #{name}/#{file}" }
           out.puts "Next: cd #{name} && boto add webapi api"
           SUCCESS
         end

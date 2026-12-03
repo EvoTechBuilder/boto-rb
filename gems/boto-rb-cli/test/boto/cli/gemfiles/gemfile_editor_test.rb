@@ -52,5 +52,5 @@ class Boto::CLI::GemfileEditorTest < Minitest::Test
 
   private
 
-  def editor(dir) = Boto::CLI::GemfileEditor.new(dir)
+  def editor(dir) = Boto::CLI::Gemfiles::GemfileEditor.new(dir)
 end

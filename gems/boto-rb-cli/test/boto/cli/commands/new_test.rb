@@ -48,7 +48,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
       out = StringIO.new
       new_command(["shop"], out: out, cwd: cwd).call
 
-      assert_equal Boto::CLI::GemfileMerger::HEADER, File.read(File.join(cwd, "shop", "Gemfile.projects"))
+      assert_equal Boto::CLI::Gemfiles::GemfileMerger::HEADER, File.read(File.join(cwd, "shop", "Gemfile.projects"))
       assert_includes out.string, "create shop/Gemfile.projects"
     end
   end

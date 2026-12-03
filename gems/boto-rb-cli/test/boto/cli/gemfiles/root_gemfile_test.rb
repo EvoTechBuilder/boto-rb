@@ -15,7 +15,7 @@ class Boto::CLI::RootGemfileTest < Minitest::Test
     Dir.mktmpdir do |root|
       File.write(File.join(root, "Gemfile"), ROOT_GEMFILE)
 
-      assert_equal ["boto-rb"], Boto::CLI::RootGemfile.new(root).gem_names
+      assert_equal ["boto-rb"], Boto::CLI::Gemfiles::RootGemfile.new(root).gem_names
     end
   end
 
@@ -24,13 +24,13 @@ class Boto::CLI::RootGemfileTest < Minitest::Test
       File.write(File.join(root, "Gemfile"), ROOT_GEMFILE)
       File.write(File.join(root, "Gemfile.projects"), %(gem "stripe"\n))
 
-      assert_equal ["boto-rb"], Boto::CLI::RootGemfile.new(root).gem_names
+      assert_equal ["boto-rb"], Boto::CLI::Gemfiles::RootGemfile.new(root).gem_names
     end
   end
 
   def test_missing_gemfile_raises
     Dir.mktmpdir do |root|
-      error = assert_raises(Boto::CLI::Error) { Boto::CLI::RootGemfile.new(root).gem_names }
+      error = assert_raises(Boto::CLI::Error) { Boto::CLI::Gemfiles::RootGemfile.new(root).gem_names }
       assert_equal "Gemfile not found in #{root}", error.message
     end
   end
@@ -39,7 +39,7 @@ class Boto::CLI::RootGemfileTest < Minitest::Test
     Dir.mktmpdir do |root|
       File.write(File.join(root, "Gemfile"), %(gem "rack"\nend\n))
 
-      error = assert_raises(Boto::CLI::Error) { Boto::CLI::RootGemfile.new(root).gem_names }
+      error = assert_raises(Boto::CLI::Error) { Boto::CLI::Gemfiles::RootGemfile.new(root).gem_names }
       assert_match(/\AGemfile: /, error.message)
     end
   end

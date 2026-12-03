@@ -12,7 +12,7 @@ module Boto
         @driver = driver
       end
 
-      def gems = DatabaseGems.declarations(@driver)
+      def gems = Gemfiles::DatabaseGems.declarations(@driver)
 
       def generate(target_dir)
         source = Generator.official_dir(File.join(TEMPLATES_FOLDER, @driver.to_s))

@@ -76,7 +76,7 @@ class Boto::CLI::BundleCommandTest < Minitest::Test
     write_solution(pedidos: %(gem "rack", "~> 3.1"\n), dominio: %(gem "rack", "~> 3.0.0"\n))
     runner = FakeRunner.new
 
-    assert_raises(Boto::CLI::GemfileConflict) { bundle([], runner).call }
+    assert_raises(Boto::CLI::Gemfiles::GemfileConflict) { bundle([], runner).call }
     refute File.exist?(File.join(@cwd, "Gemfile.projects"))
     assert_empty runner.calls
   end

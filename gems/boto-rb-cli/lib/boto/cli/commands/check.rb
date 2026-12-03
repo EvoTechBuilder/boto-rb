@@ -38,7 +38,7 @@ module Boto
         private
 
         def problems(plan, names)
-          gems = GemCheck.new(plan, root: cwd)
+          gems = Gemfiles::GemCheck.new(plan, root: cwd)
           checked = ruby_projects(plan, names).map(&:name)
           isolation_problems(plan, checked) + gems.gemfile_problems +
             gems.plugin_problems(checked + site_apps(plan, names)) + client_problems(plan, names)
@@ -87,7 +87,7 @@ module Boto
         end
 
         def warn_blocking_gems
-          BlockingGems.new(root: cwd).warnings.each { err.puts _1 }
+          Gemfiles::BlockingGems.new(root: cwd).warnings.each { err.puts _1 }
         end
 
         def warn_legacy_plugin_config(plan, names)
@@ -161,9 +161,9 @@ module Boto
         # Boot's own warnings go to a silent buffer: LegacyPluginConfig gives the messages here instead.
         def configuration_for(plan, name)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
-          boot.configuration(name, env_name: GemCheck::PRODUCTION)
+          boot.configuration(name, env_name: Gemfiles::GemCheck::PRODUCTION)
         rescue StandardError
-          nil # GemCheck already reports a config that cannot be evaluated
+          nil # Gemfiles::GemCheck already reports a config that cannot be evaluated
         end
 
         def report_problems(problems)

@@ -31,5 +31,5 @@ class Boto::CLI::GemfileChangesTest < Minitest::Test
 
   private
 
-  def changes(before, after) = Boto::CLI::GemfileChanges.new(before, after).lines
+  def changes(before, after) = Boto::CLI::Gemfiles::GemfileChanges.new(before, after).lines
 end

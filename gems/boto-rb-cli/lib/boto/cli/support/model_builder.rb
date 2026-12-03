@@ -28,7 +28,7 @@ module Boto
       private
 
       def database_gem?
-        @project_gemfile.declares?(DatabaseGems::DATA_GEM) || @gemfile.missing(DatabaseGems.data_declarations).empty?
+        @project_gemfile.declares?(Gemfiles::DatabaseGems::DATA_GEM) || @gemfile.missing(Gemfiles::DatabaseGems.data_declarations).empty?
       end
     end
   end

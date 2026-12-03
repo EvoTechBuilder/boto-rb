@@ -118,5 +118,5 @@ class Boto::CLI::ProjectGemfileTest < Minitest::Test
     project_gemfile.declarations
   end
 
-  def project_gemfile = Boto::CLI::ProjectGemfile.new(GEMFILE, root: @root)
+  def project_gemfile = Boto::CLI::Gemfiles::ProjectGemfile.new(GEMFILE, root: @root)
 end

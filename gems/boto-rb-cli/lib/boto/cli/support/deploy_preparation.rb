@@ -49,7 +49,7 @@ module Boto
         check_out(out_dir)
         result = DeployBundle.new(root: root, solution: plan, project_name: project.name, out: out_dir).copy
         write_client(plan, project, out_dir) if Boto::Templates.frontend?(project.template)
-        BundleConfig.new(without: without_groups(plan, result[:skipped])).write(out_dir)
+        Gemfiles::BundleConfig.new(without: without_groups(plan, result[:skipped])).write(out_dir)
         return fail_install(out_dir) unless install(out_dir)
 
         report(project.name, out_dir, result)
