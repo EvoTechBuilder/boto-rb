@@ -8,13 +8,13 @@ module Boto
   module Gateway
     class HomeTest < Minitest::Test
       def test_get_and_head_on_the_exact_root_are_home_requests
-        assert Home.request?(Rack::MockRequest.env_for("/"))
-        assert Home.request?(Rack::MockRequest.env_for("/", method: "HEAD"))
+        assert Panel::Home.request?(Rack::MockRequest.env_for("/"))
+        assert Panel::Home.request?(Rack::MockRequest.env_for("/", method: "HEAD"))
       end
 
       def test_post_root_and_other_paths_are_not_home_requests
-        refute Home.request?(Rack::MockRequest.env_for("/", method: "POST"))
-        refute Home.request?(Rack::MockRequest.env_for("/x"))
+        refute Panel::Home.request?(Rack::MockRequest.env_for("/", method: "POST"))
+        refute Panel::Home.request?(Rack::MockRequest.env_for("/x"))
       end
 
       def test_document_has_the_panel_link_when_the_panel_is_on
@@ -43,7 +43,7 @@ module Boto
 
       private
 
-      def home(panel:) = Home.new(panel: panel)
+      def home(panel:) = Panel::Home.new(panel: panel)
     end
   end
 end

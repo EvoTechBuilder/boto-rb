@@ -253,7 +253,7 @@ module Boto
 
       def panel(monitor_api:)
         gateway = PanelFakes.gateway_app(services: {}, plugins: [])
-        Boto::Gateway::Panel.new(gateway: gateway, mounts: Mounts.new(services: {}),
+        Boto::Gateway::Panel.new(gateway: gateway, mounts: Routing::Mounts.new(services: {}),
                                  env_name: "development", monitor_api: monitor_api)
       end
 

@@ -106,7 +106,8 @@ module PanelFakes
 
   def page(services: default_services, base: "")
     gateway = gateway_app(services: services, plugins: [])
-    Boto::Gateway::Page.build(gateway_app: gateway, mounts: Boto::Gateway::Mounts.new(services: services),
-                              env_name: "development", host: "localhost:3000", base: base)
+    Boto::Gateway::Panel::Page.build(gateway_app: gateway,
+                                     mounts: Boto::Gateway::Routing::Mounts.new(services: services),
+                                     env_name: "development", host: "localhost:3000", base: base)
   end
 end

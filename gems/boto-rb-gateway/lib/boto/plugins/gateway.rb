@@ -29,13 +29,13 @@ module Boto
         @setup.check!(app.plugins.map { |plugin| plugin.class.plugin_name })
         @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::Gateway::MonitorSetup::AUTH_PLUGIN }
         @frontends = app.frontends.transform_keys(&:to_s)
-        @mounts = Boto::Gateway::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes,
-                                            frontends: app.frontends)
+        @mounts = Boto::Gateway::Routing::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes,
+                                                     frontends: app.frontends)
         attach_browsers
         @router = production? ? nil : Rack::URLMap.new(router_apps)
         @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name,
                                           monitor_api: -> { monitor_api }, retention: @retention_days) if panel?
-        @home = Boto::Gateway::Home.new(panel: panel?)
+        @home = Boto::Gateway::Panel::Home.new(panel: panel?)
       end
 
       # Panel is on in development and production; test keeps it off. An explicit true or false wins.
@@ -67,7 +67,7 @@ module Boto
       end
 
       def call(env, app)
-        return @home.call(env) if Boto::Gateway::Home.request?(env)
+        return @home.call(env) if Boto::Gateway::Panel::Home.request?(env)
         return ingest_app.call(env) if ingest_request?(env)
         return panel_guard.call(env, @panel) if panel_request?(env)
         return @rum_paths[env["PATH_INFO"]].call(env) if @rum_paths.key?(env["PATH_INFO"])
@@ -118,7 +118,8 @@ module Boto
       def router_apps
         @mounts.entries.to_h do |name, prefix, proxy|
           browser = @browsers[name]
-          [prefix, browser ? Boto::Gateway::FrontendProxy.new(@frontends.fetch(name), meta: browser.meta) : proxy]
+          front = browser && Boto::Gateway::Routing::FrontendProxy.new(@frontends.fetch(name), meta: browser.meta)
+          [prefix, front || proxy]
         end
       end
 
@@ -144,7 +145,7 @@ module Boto
       def start_in_process
         return unless defined?(Boto::Telemetry::InProcess)
 
-        @receiver = Boto::Gateway::InProcessReceiver.new(store: monitor_store)
+        @receiver = Boto::Gateway::Routing::InProcessReceiver.new(store: monitor_store)
         Boto::Telemetry::InProcess.register(@receiver)
       end
 

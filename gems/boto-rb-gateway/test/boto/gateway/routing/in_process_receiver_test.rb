@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require_relative "monitor/batch_fixture"
+require_relative "../monitor/batch_fixture"
 
 module Boto
   module Gateway
     class InProcessReceiverTest < Minitest::Test
       def setup
         @store = Monitor::MemoryStore.new
-        @receiver = InProcessReceiver.new(store: @store)
+        @receiver = Routing::InProcessReceiver.new(store: @store)
       end
 
       def test_a_valid_batch_reaches_the_store

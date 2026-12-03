@@ -6,7 +6,7 @@ require "json"
 require "socket"
 require "zlib"
 require "rack/mock_request"
-require_relative "../../support/canned_server"
+require_relative "../../../support/canned_server"
 
 module Boto
   module Gateway
@@ -132,7 +132,7 @@ module Boto
         env["SCRIPT_NAME"] = "/painel"
         env["PATH_INFO"] = ""
 
-        status, headers, _body = FrontendProxy.new("http://127.0.0.1:1").call(env)
+        status, headers, _body = Routing::FrontendProxy.new("http://127.0.0.1:1").call(env)
 
         assert_equal 308, status
         assert_equal "/painel/?v=2", headers["location"]
@@ -140,7 +140,7 @@ module Boto
 
       def test_unavailable_frontend_gives_502_json
         url = closed_url
-        status, headers, body = FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/x"))
+        status, headers, body = Routing::FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/x"))
 
         assert_equal 502, status
         assert_equal "application/json", headers["content-type"]
@@ -149,7 +149,8 @@ module Boto
 
       def test_html_gets_the_meta_before_head_end_with_the_length_recomputed
         with_canned_server(body: HTML, content_type: "text/html") do |url|
-          status, headers, body = FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/"))
+          proxy = Routing::FrontendProxy.new(url, meta: META)
+          status, headers, body = proxy.call(Rack::MockRequest.env_for("/painel/"))
           text = read_body(body)
 
           assert_equal 200, status
@@ -161,14 +162,14 @@ module Boto
 
       def test_html_without_meta_is_left_alone
         with_canned_server(body: HTML, content_type: "text/html") do |url|
-          assert_equal HTML, read_body(FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[2])
+          assert_equal HTML, read_body(Routing::FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[2])
         end
       end
 
       def test_scripts_and_styles_are_never_touched
         %w[application/javascript text/css].each do |type|
           with_canned_server(body: HTML, content_type: type) do |url|
-            response = FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/src/a.js"))
+            response = Routing::FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/src/a.js"))
 
             assert_equal HTML, read_body(response[2]), type
           end
@@ -179,7 +180,7 @@ module Boto
       def test_html_the_browser_asked_compressed_still_gets_the_meta
         env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip, br")
         with_canned_server(body: Zlib.gzip(HTML), content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
-          _status, headers, body = FrontendProxy.new(url, meta: META).call(env)
+          _status, headers, body = Routing::FrontendProxy.new(url, meta: META).call(env)
 
           assert_includes read_body(body), "#{META_TAG}</head>"
           refute headers.key?("content-encoding")
@@ -190,14 +191,14 @@ module Boto
         gzipped = Zlib.gzip(HTML)
         env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip")
         with_canned_server(body: gzipped, content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
-          assert_equal gzipped, read_body(FrontendProxy.new(url).call(env)[2]).b
+          assert_equal gzipped, read_body(Routing::FrontendProxy.new(url).call(env)[2]).b
         end
       end
 
       def test_with_the_meta_revalidation_headers_are_not_forwarded
         env = Rack::MockRequest.env_for("/painel/", "HTTP_IF_NONE_MATCH" => 'W/"1"', "HTTP_ACCEPT_ENCODING" => "br")
         with_echo_server do |url|
-          headers = JSON.parse(read_body(FrontendProxy.new(url, meta: META).call(env)[2]))["headers"]
+          headers = JSON.parse(read_body(Routing::FrontendProxy.new(url, meta: META).call(env)[2]))["headers"]
 
           refute headers.key?("if-none-match")
           refute_equal "br", headers["accept-encoding"]
@@ -206,8 +207,8 @@ module Boto
 
       def test_html_with_the_meta_drops_the_etag_of_the_original
         with_canned_server(body: HTML, content_type: "text/html", headers: ['ETag: W/"23b-abc"']) do |url|
-          with_meta = FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/"))[1]
-          without = FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[1]
+          with_meta = Routing::FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/"))[1]
+          without = Routing::FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[1]
 
           refute with_meta.key?("etag")
           assert without.key?("etag")
@@ -235,7 +236,7 @@ module Boto
       end
 
       def call_proxy(url, env)
-        FrontendProxy.new(url).call(env)
+        Routing::FrontendProxy.new(url).call(env)
       end
 
       def read_body(body)

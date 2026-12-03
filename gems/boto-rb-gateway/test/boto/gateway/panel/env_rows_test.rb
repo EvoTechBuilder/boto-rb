@@ -18,11 +18,11 @@ module Boto
                               file_keys: %w[DATABASE_URL PAGE_SIZE])
 
       def test_solution_keys_are_the_root_files_only
-        assert_equal %w[REDIS_URL SENTRY_DSN], EnvRows.solution_keys(SOLUTION)
+        assert_equal %w[REDIS_URL SENTRY_DSN], Panel::EnvRows.solution_keys(SOLUTION)
       end
 
       def test_solution_rows_mask_secrets
-        rows = EnvRows.solution(SOLUTION)
+        rows = Panel::EnvRows.solution(SOLUTION)
 
         assert_equal ["REDIS_URL", "SENTRY_DSN"], rows.map(&:name)
         assert_equal [".env", ".env.local"], rows.map(&:source)
@@ -31,15 +31,15 @@ module Boto
       end
 
       def test_project_rows_drop_solution_keys_and_keep_port_first
-        keys = EnvRows.solution_keys(SOLUTION)
-        rows = EnvRows.project(PROJECT, keys)
+        keys = Panel::EnvRows.solution_keys(SOLUTION)
+        rows = Panel::EnvRows.project(PROJECT, keys)
 
         assert_equal %w[PORT DATABASE_URL PAGE_SIZE], rows.map(&:name)
         assert_equal [".env", "apps/catalogo/.env.development", "apps/catalogo/.env"], rows.map(&:source)
       end
 
       def test_project_masks_url_password
-        row = EnvRows.project(PROJECT, []).find { |r| r.name == "DATABASE_URL" }
+        row = Panel::EnvRows.project(PROJECT, []).find { |r| r.name == "DATABASE_URL" }
 
         assert_equal "postgres://u:••••••••@localhost/db", row.value
         assert row.masked
@@ -47,7 +47,7 @@ module Boto
 
       def test_port_is_listed_even_when_it_is_not_in_a_file
         env = Boto::Env.new({ "PORT" => "61042" }, sources: { "PORT" => "boto run" }, file_keys: [])
-        rows = EnvRows.project(env, [])
+        rows = Panel::EnvRows.project(env, [])
 
         assert_equal [["PORT", "61042", "boto run", false]], rows.map { |r| [r.name, r.value, r.source, r.masked] }
       end
@@ -55,12 +55,12 @@ module Boto
       def test_nil_value_is_skipped
         env = Boto::Env.new({}, file_keys: ["MISSING"])
 
-        assert_empty EnvRows.project(env, [])
+        assert_empty Panel::EnvRows.project(env, [])
       end
 
       def test_missing_env_lists_nothing
-        assert_empty EnvRows.solution(nil)
-        assert_empty EnvRows.project(nil, [])
+        assert_empty Panel::EnvRows.solution(nil)
+        assert_empty Panel::EnvRows.project(nil, [])
       end
     end
   end

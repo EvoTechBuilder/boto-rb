@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require_relative "../../support/panel_fakes"
+require_relative "../../../support/panel_fakes"
 
 module Boto
   module Gateway
@@ -98,7 +98,7 @@ module Boto
       private
 
       def render(page)
-        HtmlView.new(HtmlView.template).render(page)
+        Panel::HtmlView.new(Panel::HtmlView.template).render(page)
       end
     end
   end

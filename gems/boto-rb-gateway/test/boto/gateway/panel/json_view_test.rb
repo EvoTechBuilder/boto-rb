@@ -2,7 +2,7 @@
 
 require "test_helper"
 require "json"
-require_relative "../../support/panel_fakes"
+require_relative "../../../support/panel_fakes"
 
 module Boto
   module Gateway
@@ -45,7 +45,7 @@ module Boto
 
         assert_equal({ "name" => "DATABASE_URL", "value" => "postgres://catalogo:••••••••@localhost/catalogo_dev",
                        "source" => "apps/catalogo/.env.development", "masked" => true }, database)
-        refute_includes JsonView.render(PanelFakes.page), "s3cret"
+        refute_includes Panel::JsonView.render(PanelFakes.page), "s3cret"
         refute_includes body, "k_live_123"
       end
 
@@ -60,7 +60,7 @@ module Boto
       private
 
       def parsed(page)
-        JSON.parse(JsonView.render(page))
+        JSON.parse(Panel::JsonView.render(page))
       end
 
       def service(page, name)

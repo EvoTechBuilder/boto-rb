@@ -11,19 +11,19 @@ module Boto
       VITE_URL = "http://127.0.0.1:54124"
 
       def test_default_prefix_is_the_service_name
-        mounts = Mounts.new(services: SERVICES)
+        mounts = Routing::Mounts.new(services: SERVICES)
 
         assert_equal [["catalogo", "/catalogo", CATALOGO], ["pedidos", "/pedidos", PEDIDOS]], mounts.entries
       end
 
       def test_prefix_override_replaces_the_default_for_that_service_only
-        mounts = Mounts.new(services: SERVICES, prefixes: { "catalogo" => "/loja" })
+        mounts = Routing::Mounts.new(services: SERVICES, prefixes: { "catalogo" => "/loja" })
 
         assert_equal({ "/loja" => CATALOGO, "/pedidos" => PEDIDOS }, mounts.apps_by_prefix)
       end
 
       def test_no_services_mounts_nothing
-        assert_equal({}, Mounts.new(services: {}).apps_by_prefix)
+        assert_equal({}, Routing::Mounts.new(services: {}).apps_by_prefix)
       end
 
       def test_prefix_must_be_a_string
@@ -60,15 +60,15 @@ module Boto
       end
 
       def test_frontends_mount_at_their_name_with_a_frontend_proxy
-        mounts = Mounts.new(services: SERVICES, frontends: { "painel" => VITE_URL })
+        mounts = Routing::Mounts.new(services: SERVICES, frontends: { "painel" => VITE_URL })
 
         assert_equal "painel", mounts.entries.last[0]
         assert_equal "/painel", mounts.entries.last[1]
-        assert_kind_of FrontendProxy, mounts.apps_by_prefix["/painel"]
+        assert_kind_of Routing::FrontendProxy, mounts.apps_by_prefix["/painel"]
       end
 
       def test_frontends_default_to_none
-        assert_equal 2, Mounts.new(services: SERVICES).entries.size
+        assert_equal 2, Routing::Mounts.new(services: SERVICES).entries.size
       end
 
       def test_prefix_cannot_name_a_frontend
@@ -85,7 +85,7 @@ module Boto
       end
 
       def test_prefixes_accept_symbol_keys
-        mounts = Mounts.new(services: SERVICES, prefixes: { catalogo: "/loja" })
+        mounts = Routing::Mounts.new(services: SERVICES, prefixes: { catalogo: "/loja" })
 
         assert_equal "/loja", mounts.entries.first[1]
       end
@@ -94,7 +94,7 @@ module Boto
 
       def assert_invalid(message:, services: SERVICES, prefixes: {}, frontends: {})
         error = assert_raises(ArgumentError) do
-          Mounts.new(services: services, prefixes: prefixes, frontends: frontends)
+          Routing::Mounts.new(services: services, prefixes: prefixes, frontends: frontends)
         end
 
         assert_includes error.message, message

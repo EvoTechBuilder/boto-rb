@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require_relative "../../support/panel_fakes"
+require_relative "../../../support/panel_fakes"
 
 module Boto
   module Gateway
@@ -24,7 +24,7 @@ module Boto
       end
 
       def test_failing_probe_carries_its_body_as_detail
-        result = Health.check(PanelFakes.catalogo_app(checks: { "database" => -> { false } }))
+        result = Routing::Health.check(PanelFakes.catalogo_app(checks: { "database" => -> { false } }))
 
         assert_equal :failing, result.status
         assert_includes result.detail, "database"
@@ -34,22 +34,22 @@ module Boto
         seen = nil
         app = FakeApp.new([health_plugin], [200, {}, []])
         app.define_singleton_method(:call) { |env| (seen = env["HTTP_HOST"]) && response }
-        Health.check(app, host: "localhost:3000")
+        Routing::Health.check(app, host: "localhost:3000")
 
         assert_equal "localhost:3000", seen
       end
 
       def test_failing_probe_detail_is_cut_to_the_limit
         app = FakeApp.new([health_plugin], [503, {}, ["x" * 500]])
-        result = Health.check(app)
+        result = Routing::Health.check(app)
 
-        assert_equal Health::DETAIL_LIMIT, result.detail.size
+        assert_equal Routing::Health::DETAIL_LIMIT, result.detail.size
       end
 
       def test_exception_becomes_a_failing_status_with_class_and_message
-        result = Health.check(RaisingApp.new([health_plugin]))
+        result = Routing::Health.check(RaisingApp.new([health_plugin]))
 
-        assert_equal Health::Result.new(status: :failing, detail: "IOError: database is down"), result
+        assert_equal Routing::Health::Result.new(status: :failing, detail: "IOError: database is down"), result
       end
 
       private
@@ -57,7 +57,7 @@ module Boto
       def health_plugin = PanelFakes.health
 
       def status_of(app)
-        result = Health.check(app)
+        result = Routing::Health.check(app)
         [result.status, result.detail]
       end
     end
