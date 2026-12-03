@@ -69,7 +69,8 @@ Escolhidos no `boto add <template>`:
   (`boto add microservice` recusa).
 - **worker** (planejado para a v2): consumidor de filas sem HTTP (só health
   check), com retry e dead letter. Hoje só declara a pasta.
-- **library**: código compartilhado entre projetos.
+- **library**: código compartilhado entre projetos, sem banco (só projetos
+  HTTP têm tabelas; o repository fica no projeto que guarda os dados).
 
 Templates são **distribuídos como gems**. Os oficiais vêm embutidos; terceiros
 podem publicar os seus (`boto templates install boto-template-graphql`).
@@ -87,8 +88,14 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `bundle` (padrão `install`)
 - `boto ref <projeto> <referencia>`
 - `boto generate <schema|model|endpoint|operation|repository|migration> <projeto> <nome> [campos]`
-  (model: gera model, repository e migration; campos com `string{n}`,
-  `decimal{p,s}`, `references`, entre aspas por causa do shell)
+  (model: gera model, repository e migration, só num projeto HTTP; numa
+  library, worker ou spa, só o model, com a nota do projeto que guarda os
+  dados; campos com `string{n}`, `decimal{p,s}`, `references`, entre aspas
+  por causa do shell; `references` procura nas refs, `ref/nome:references`
+  quando ambíguo, e a FK só entra se uma migration do projeto cria a tabela)
+  (repository: `--model <projeto>/<model>` para um model de uma ref)
+  (migration: campos quando o nome é `create_<tabela>` ou com `--table`;
+  proposta 0046)
   (endpoint: `[<verbo> <rota>]` opcional para `index`, `show`, `create`,
   `update`, `destroy` e `search`, que deduzem rota e schemas)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
@@ -127,7 +134,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
   e avisa sobre endpoint `GET /` num gateway; avisa sobre endpoint com
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
-  em produção)
+  em produção; avisa sobre `db/migrations` ou `config/database.yml` num
+  projeto que não é HTTP)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
@@ -138,7 +146,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `generate`, `console` e `deploy prepare`; o explícito vence (proposta 0030)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
   `config/database.yml`, o `:database` liga sozinho; `database` e `ids` no
-  Botofile, SQLite por padrão)
+  Botofile, SQLite por padrão; só projetos HTTP: migrations de uma library
+  saem numa nota e o `migrate <library>` recusa)
 - `boto templates list | install <gem>`
 - `boto plugin new <gem> [--plugin nome] [--template nome]` (gera uma gem que
   estende o Boto; o template vai em `lib/boto/templates/<nome>/template.rb`,
