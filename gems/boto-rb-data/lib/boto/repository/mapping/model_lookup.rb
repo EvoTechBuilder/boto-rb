@@ -27,7 +27,8 @@ module Boto
 
           namespace = from.name.partition(SEPARATOR).first
           repository = repository?(constant("#{namespace}#{SEPARATOR}#{model.name.rpartition(SEPARATOR).last}#{SUFFIX}"))
-          repository if repository&.entity_class == model
+          # By name: a reload (dev, or boto check booting each app) gives the model a new class object.
+          repository if repository&.entity_class&.name == model.name
         end
 
         def repository?(candidate) = (candidate if candidate.is_a?(Class) && candidate < Repository)

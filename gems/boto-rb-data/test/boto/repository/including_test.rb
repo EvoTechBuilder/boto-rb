@@ -178,6 +178,14 @@ class IncludingTest < Minitest::Test
     assert_nil Boto::Repository::Mapping::ModelLookup.find(IncludingCatalog::Item)
   end
 
+  # boto check boots each app in one process, and each boot reloads the library: same name, another class object.
+  def test_a_reloaded_model_of_a_referenced_project_still_finds_its_repository
+    reloaded = Class.new(Boto::Model) { def self.name = "IncludingCatalog::Item" }
+
+    assert_equal IncludingShop::ItemRepository,
+                 Boto::Repository::Mapping::ModelLookup.find(reloaded, from: IncludingShop::Order)
+  end
+
   def test_a_belongs_to_without_a_repository_names_the_missing_one
     @db[:books].insert(title: "Dom", shelf_id: 1)
 
