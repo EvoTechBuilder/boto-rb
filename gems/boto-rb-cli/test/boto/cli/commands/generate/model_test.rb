@@ -253,8 +253,10 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
 
       Boto::Migration.define do
         create_table :product_tags, id: false do |t|
-          t.references :product
-          t.references :tag
+          t.integer :product_id, null: false
+          t.index :product_id
+          t.integer :tag_id, null: false
+          t.index :tag_id
           t.primary_key [:product_id, :tag_id]
         end
       end

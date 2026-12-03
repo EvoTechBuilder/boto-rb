@@ -91,8 +91,9 @@ module Boto
           table = migration_table(name, args, options[:table])
           return MigrationBlueprint.new(name: name, clock: @clock, layout: @layout) unless table
 
-          columns = MigrationColumns.new(fields(args), folder: @folder).lines
-          MigrationBlueprint.new(name: name, clock: @clock, layout: @layout, table: table, columns: columns)
+          columns = MigrationColumns.new(fields(args), folder: @folder, project: @project.name)
+          MigrationBlueprint.new(name: name, clock: @clock, layout: @layout, table: table, columns: columns.lines,
+                                 notes: columns.notes)
         end
 
         def migration_table(name, args, table)
@@ -120,6 +121,12 @@ module Boto
           RepositoryBlueprint::ModelRef.new(name: model_name, constant: constant)
         end
 
+        # This project's folder first, then its refs' in Botofile order: where a references field looks for its model.
+        def model_folders
+          refs = @projects.select { @project.refs.include?(_1.name) }
+          [[@project.name, @folder], *refs.map { [_1.name, @folder_for.call(_1)] }].to_h
+        end
+
         def referenced_project(name)
           return @project if name == @project.name
           return @projects.find { _1.name == name } if @project.refs.include?(name)
@@ -128,9 +135,9 @@ module Boto
         end
 
         def model(name, args, options)
-          ModelBuilder.new(project: @project, folder: @folder, layout: @layout, gemfile: @gemfile,
-                           project_gemfile: @project_gemfile, fields: method(:fields), clock: @clock,
-                           consumer: consumer)
+          ModelBuilder.new(project: @project, folder: @folder, folders: model_folders, layout: @layout,
+                           gemfile: @gemfile, project_gemfile: @project_gemfile, fields: method(:fields),
+                           clock: @clock, consumer: consumer)
                       .build(name, args, options)
         end
 

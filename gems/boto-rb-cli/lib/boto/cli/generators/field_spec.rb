@@ -5,13 +5,15 @@ module Boto
     module Generators
       # Parses "name:type" (a trailing "?" makes it optional) and renders the matching schema field line.
       # type is the FieldType; schema_reference is the schema file a non-scalar type points to, e.g.
-      # "category_schema", or nil.
-      class FieldSpec < Data.define(:name, :type, :type_source, :required, :schema_reference)
+      # "category_schema", or nil. owner is the project a reference names, as in catalog/product:references, or nil.
+      class FieldSpec < Data.define(:name, :type, :type_source, :required, :schema_reference, :owner)
         IDENTIFIER = /\A[a-z][a-z0-9_]*\z/
+        NAME = %r{\A(?:(?<owner>[a-z][a-z0-9_]*)/)?(?<name>[a-z][a-z0-9_]*)\z}
         LIST = FieldType::LIST
         SCHEMA_SUFFIX = "schema"
         DEFAULT_HINT = "use name:type, e.g. price:float"
         DECIMAL_HINT = "decimal needs precision and scale, e.g. %s:decimal{10,2}"
+        OWNER_HINT = "only references names a project, e.g. catalog/product:references"
         TYPES = {
           "string" => "String",
           "text" => "String",
@@ -31,15 +33,15 @@ module Boto
           parts = spec.delete_suffix("?").split(":", -1)
           raise invalid(spec) unless parts.size == 2
 
-          name, text = parts
-          raise invalid(spec) unless IDENTIFIER.match?(name)
-
-          type = FieldType.parse(text)
+          match = NAME.match(parts[0]) or raise invalid(spec)
+          name, owner = match[:name], match[:owner]
+          type = FieldType.parse(parts[1])
           raise invalid(spec) unless type
+          raise invalid(spec, OWNER_HINT) if owner && !type.references?
           raise invalid(spec, format(DECIMAL_HINT, name)) if type.word == "decimal" && type.options.empty?
 
           new(name:, type:, type_source: type_source(type, namespace), required: !spec.end_with?("?"),
-              schema_reference: schema_reference(type, namespace))
+              schema_reference: schema_reference(type, namespace), owner:)
         end
 
         def self.type_source(type, namespace)

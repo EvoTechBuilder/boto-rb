@@ -13,8 +13,9 @@ module Boto
 
         # http and template tell why there is no repository: a project without HTTP has no table at all.
         # consumer is the HTTP project that stores the model, for the note; NO_CONSUMER when none references it.
-        def initialize(name:, namespace:, fields:, ids:, database:, layout:, http: true, template: nil, project: nil,
-                       consumer: nil, skip_repository: false, skip_migration: false, no_id: false,
+        # columns: the MigrationColumns of the fields, which give the table's columns and its notes.
+        def initialize(name:, namespace:, fields:, ids:, database:, layout:, columns:, http: true, template: nil,
+                       project: nil, consumer: nil, skip_repository: false, skip_migration: false, no_id: false,
                        no_timestamps: false, clock: Time)
           super(KIND, name: name, fields: fields, namespace: namespace, layout: layout)
           @name = name
@@ -29,11 +30,12 @@ module Boto
           @skip_migration = skip_migration
           @no_id = no_id
           @no_timestamps = no_timestamps
+          @columns = columns
           @model_fields = fields.map { ModelField.new(_1) }
           @test_data = ModelTestData.new(@model_fields, ids: ids)
           @repository = RepositoryBlueprint.new(name: name, namespace: namespace, layout: layout)
           @migration = MigrationBlueprint.new(name: "create_#{table}", clock: clock, layout: layout, table: table,
-                                              columns: @model_fields.map(&:column), id: !no_id,
+                                              columns: columns.lines, id: !no_id,
                                               timestamps: !no_timestamps, primary_key: composite_key)
         end
 
@@ -80,6 +82,10 @@ module Boto
         end
 
         def notes
+          [*association_notes, *(@skip_migration ? [] : @columns.notes)]
+        end
+
+        def association_notes
           references.map do |field|
             target = ConstantName.new(field.name, namespace: @namespace).constant
             "note: add has_many :#{table} to #{target} if you need it"

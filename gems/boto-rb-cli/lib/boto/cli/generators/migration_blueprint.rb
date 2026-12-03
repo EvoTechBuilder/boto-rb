@@ -18,7 +18,9 @@ module Boto
         # Sorting by file name is sorting by time, which is what Sequel's TimestampMigrator relies on.
         TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 
-        def initialize(name:, clock:, layout:, table: nil, columns: [], id: true, timestamps: true, primary_key: [])
+        # notes: what the report says about the columns, such as a reference without a foreign key.
+        def initialize(name:, clock:, layout:, table: nil, columns: [], notes: [], id: true, timestamps: true,
+                       primary_key: [])
           raise Error, format(NAME_MESSAGE, name) unless NAME_PATTERN.match?(name)
           check_table!(table) if table
 
@@ -27,6 +29,7 @@ module Boto
           @clock = clock
           @table = table
           @columns = columns
+          @notes = notes
           @id = id
           @timestamps = timestamps
           @primary_key = primary_key
@@ -34,6 +37,8 @@ module Boto
 
         # Migrations define no constant, so there is nothing to clash with.
         def constant = nil
+
+        def report = @notes
 
         def files(with_test: false)
           [GeneratedFile.new(path: File.join(@folder, "#{timestamp}_#{@name}.rb"), content: render)]

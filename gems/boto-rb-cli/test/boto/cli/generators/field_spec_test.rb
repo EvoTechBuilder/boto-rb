@@ -159,6 +159,22 @@ class Boto::CLI::FieldSpecTest < Minitest::Test
     assert_invalid "categories:[references]"
   end
 
+  def test_reference_names_the_project_of_its_model
+    field = parse("catalog/product:references?")
+
+    assert_equal "catalog", field.owner
+    assert_equal "product", field.name
+    refute field.required
+  end
+
+  def test_a_field_without_a_project_has_no_owner
+    assert_nil parse("product:references").owner
+  end
+
+  def test_only_references_names_a_project
+    assert_invalid "catalog/product:string"
+  end
+
   def test_arguments_are_only_for_string_and_decimal
     assert_invalid "stock:integer{5}"
     assert_invalid "category:references{1}"

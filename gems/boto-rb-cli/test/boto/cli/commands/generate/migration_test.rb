@@ -101,10 +101,12 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
         end
       end
     RUBY
+    assert_includes @out.string, "note: products is not created by a migration of catalogo, so product_id has an index " \
+                                 "and no foreign key\n"
   end
 
   def test_migration_reference_to_a_local_model_keeps_the_foreign_key
-    generate(%w[model catalogo category name:string --skip-repository --skip-migration])
+    generate(%w[model catalogo category name:string --skip-repository])
     generate(["migration", PROJECT, "create_products", "category:references?"], clock: clock_at(CLOCK_TIME))
 
     assert_includes read(PRODUCT_MIGRATION_PATH), "    t.references :category, null: true\n"

@@ -26,7 +26,14 @@ module Boto
 
         def declaration = "field :#{name}, #{type_source}#{suffix(declaration_arguments)}"
 
-        def belongs_to = "belongs_to :#{name}#{required? ? "" : ", required: false"}"
+        def belongs_to = "belongs_to :#{name}#{suffix(belongs_to_arguments)}"
+
+        # A model of another project is named by its constant, as the runtime's belongs_to expects.
+        def belongs_to_arguments
+          [("model: \"#{target}\"" if spec.owner), ("required: false" unless required?)].compact
+        end
+
+        def target = ConstantName.new(name, namespace: Boto::Project.namespace_for(spec.owner)).constant
 
         def column = "t.#{column_type} :#{name}#{suffix(column_arguments)}"
 

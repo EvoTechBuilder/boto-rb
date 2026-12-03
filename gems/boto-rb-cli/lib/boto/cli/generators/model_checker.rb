@@ -3,28 +3,58 @@
 module Boto
   module CLI
     module Generators
-      # Refuses the model fields that cannot be declared: lists and schemas are not model types,
-      # and a reference needs the model it points at, because that model gives the foreign key's table.
+      # Refuses the model fields that cannot be declared, and finds the project whose model each reference points at:
+      # this project first, then its refs in Botofile order. A name in two refs needs the explicit catalog/product form.
       class ModelChecker
-        def initialize(folder)
-          @folder = folder
+        SCALAR_MESSAGE = %(model field "%s" must be a scalar type or references)
+        UNKNOWN_MESSAGE = %(unknown model "%{label}" for %{label}:references (generate %{name} first))
+        AMBIGUOUS_MESSAGE = "%{name} is in %{owners}; write %{first}/%{name}:references"
+
+        # folders: the ProjectFolder of each project that may hold the model, this project first, then its refs.
+        def initialize(folders)
+          @folders = folders
         end
 
-        def check!(fields) = fields.each { check_field!(_1) }
+        # Returns the fields; a reference carries the owner of its model, nil when the model is this project's.
+        def check!(fields) = fields.map { check_field!(_1) }
 
         private
 
-        def check_field!(field)
-          return check_target!(field) if field.references?
-          return if field.scalar?
+        def own = @folders.keys.first
 
-          raise Error, %(model field "#{field.name}" must be a scalar type or references)
+        def check_field!(field)
+          return resolve(field) if field.references?
+          return field if field.scalar?
+
+          raise Error, format(SCALAR_MESSAGE, field.name)
         end
 
-        def check_target!(field)
-          return if @folder.model?(field.name)
+        def resolve(field)
+          owner = field.owner ? explicit_owner(field) : search(field)
+          field.with(owner: (owner unless owner == own))
+        end
 
-          raise Error, %(unknown model "#{field.name}" for #{field.name}:references (generate #{field.name} first))
+        # `catalog/product:references`: the project must be this one or a ref, and hold the model.
+        def explicit_owner(field)
+          folder = @folders.fetch(field.owner) do
+            raise Error, format(BlueprintBuilder::NOT_REFERENCED_MESSAGE, project: field.owner, owner: own)
+          end
+          raise Error, unknown_message(field) unless folder.model?(field.name)
+
+          field.owner
+        end
+
+        def search(field)
+          found = @folders.keys.select { @folders.fetch(_1).model?(field.name) }
+          raise Error, unknown_message(field) if found.empty?
+          return found.first if found.first == own || found.size == 1
+
+          raise Error, format(AMBIGUOUS_MESSAGE, name: field.name, owners: found.join(" and "), first: found.first)
+        end
+
+        def unknown_message(field)
+          label = field.owner ? "#{field.owner}/#{field.name}" : field.name
+          format(UNKNOWN_MESSAGE, label: label, name: field.name)
         end
       end
     end

@@ -31,11 +31,16 @@ module Boto
           @folder = layout.folder(LAYOUT_KIND)
           @model = model || own_model(name, namespace)
           @repository = ConstantName.new("#{name}_#{SUFFIX}", namespace: namespace)
-          @table = table || default_table(@model.name)
+          @table = table || self.class.table_for(@model.name)
           raise Error, format(TABLE_MESSAGE, @table) unless TABLE_PATTERN.match?(@table)
         end
 
         def constant = @repository.constant
+
+        def self.table_for(name)
+          last = name.split("/").last
+          last.end_with?(PLURAL_Y) ? "#{last.delete_suffix(PLURAL_Y)}#{PLURAL_IES}" : "#{last}#{PLURAL_SUFFIX}"
+        end
 
         def files(with_test:)
           return [source_file] unless with_test
@@ -47,11 +52,6 @@ module Boto
 
         def own_model(name, namespace)
           ModelRef.new(name: name, constant: ConstantName.new(name, namespace: namespace).constant)
-        end
-
-        def default_table(name)
-          last = name.split("/").last
-          last.end_with?(PLURAL_Y) ? "#{last.delete_suffix(PLURAL_Y)}#{PLURAL_IES}" : "#{last}#{PLURAL_SUFFIX}"
         end
 
         def source_file

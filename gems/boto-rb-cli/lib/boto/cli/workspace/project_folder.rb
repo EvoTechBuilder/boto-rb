@@ -18,6 +18,12 @@ module Boto
 
         def model?(name) = File.file?(File.join(@dir, @layout.folder(:models), "#{name}.rb"))
 
+        # Whether a migration of the project creates the table, which is where a foreign key can point.
+        def table_created?(table)
+          pattern = /^\s*create_table :#{table}\b/
+          Dir.glob(File.join(@dir, @layout.folder(:migrations), "*.rb")).any? { pattern.match?(File.read(_1)) }
+        end
+
         def auth_enabled?
           CONFIG_FILES.map { File.join(@dir, _1) }.any? { File.file?(_1) && AUTH_PLUGIN.match?(File.read(_1)) }
         end

@@ -10,9 +10,11 @@ module Boto
         # gemfile: the solution's root Gemfile (older solutions keep the gems there);
         # project_gemfile: the project's own.
         # consumer: the HTTP project that stores the models of a project without a table, for the note.
-        def initialize(project:, folder:, layout:, gemfile:, project_gemfile:, fields:, clock:, consumer: nil)
+        # folders: the ProjectFolder of this project and of its refs, where a reference looks for its model.
+        def initialize(project:, folder:, folders:, layout:, gemfile:, project_gemfile:, fields:, clock:, consumer: nil)
           @project = project
           @folder = folder
+          @folders = folders
           @layout = layout
           @gemfile = gemfile
           @project_gemfile = project_gemfile
@@ -22,10 +24,10 @@ module Boto
         end
 
         def build(name, args, options)
-          fields = @fields.call(args)
-          ModelChecker.new(@folder).check!(fields)
+          fields = ModelChecker.new(@folders).check!(@fields.call(args))
+          columns = MigrationColumns.new(fields, folder: @folder, project: @project.name)
           ModelBlueprint.new(name: name, namespace: @project.namespace_name, fields: fields, ids: @project.ids,
-                             database: database_gem?, http: http?, template: @project.template,
+                             columns: columns, database: database_gem?, http: http?, template: @project.template,
                              project: @project.name, consumer: @consumer,
                              skip_repository: options[:skip_repository],
                              skip_migration: options[:skip_migration], no_id: options[:no_id],
