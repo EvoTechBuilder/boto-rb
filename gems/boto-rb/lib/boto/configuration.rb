@@ -72,6 +72,7 @@ module Boto
       @declarations = {}
       @api_versions = {}
       @uploads = Uploads.new
+      @streams = Streams.new
       @middlewares = MiddlewareList.new
       @loaded_phases = []
       @legacy_use = false
@@ -135,6 +136,15 @@ module Boto
     end
 
     def upload_max_size = @uploads.max_size
+
+    # app.streams(**options) declares the SSE settings; with no options it returns them (a Streams::Settings).
+    def streams(**options)
+      return @streams.settings if options.empty?
+
+      ensure_not_built!
+      @streams.declare(**options)
+      self
+    end
 
     def file_type(mime, signature: nil, offset: 0, check: nil, extensions: [])
       ensure_not_built!
