@@ -3,6 +3,14 @@
 require "test_helper"
 require "sequel"
 
+# A library: models without repositories, stored by the project that references it.
+module IncludingCatalog
+  class Item < Boto::Model
+    timestamps false
+    field :name, String
+  end
+end
+
 module IncludingShop
   class Category < Boto::Model
     timestamps false
@@ -43,6 +51,22 @@ module IncludingShop
     table :books
   end
 
+  class Order < Boto::Model
+    timestamps false
+    field :quantity, Integer
+    belongs_to :item, model: "IncludingCatalog::Item"
+  end
+
+  class ItemRepository < Boto::Repository
+    entity IncludingCatalog::Item
+    table :items
+  end
+
+  class OrderRepository < Boto::Repository
+    entity Order
+    table :orders
+  end
+
   Pair = Data.define(:id, :name)
 
   class PairRepository < Boto::Repository
@@ -55,6 +79,8 @@ IncludingShop::Category.compile!
 IncludingShop::Product.compile!
 IncludingShop::Shelf.compile!
 IncludingShop::Book.compile!
+IncludingCatalog::Item.compile!
+IncludingShop::Order.compile!
 
 class IncludingTest < Minitest::Test
   CATEGORIES = IncludingShop::CategoryRepository
@@ -74,6 +100,12 @@ class IncludingTest < Minitest::Test
       Integer :shelf_id
     end
     @db.create_table(:pairs) { primary_key :id; String :name }
+    @db.create_table(:items) { primary_key :id; String :name }
+    @db.create_table(:orders) do
+      primary_key :id
+      Integer :quantity
+      foreign_key :item_id, :items, null: false
+    end
     @db[:categories].multi_insert([{ name: "Livros" }, { name: "Revistas" }, { name: "Vazia" }])
     @db[:products].multi_insert([
                                   { name: "Dom", category_id: 1 },
@@ -132,6 +164,18 @@ class IncludingTest < Minitest::Test
     error = assert_raises(ArgumentError) { IncludingShop::PairRepository.all(includes: :shelf) }
 
     assert_includes error.message, "unknown association"
+  end
+
+  def test_a_model_of_a_referenced_project_is_read_by_the_repository_of_the_project_that_stores_it
+    @db[:items].insert(name: "Caneca")
+    @db[:orders].insert(quantity: 2, item_id: 1)
+
+    order = IncludingShop::OrderRepository.find(1, includes: :item)
+
+    assert_equal "Caneca", order.item.name
+    assert_equal IncludingShop::ItemRepository,
+                 Boto::Repository::Mapping::ModelLookup.find(IncludingCatalog::Item, from: IncludingShop::Order)
+    assert_nil Boto::Repository::Mapping::ModelLookup.find(IncludingCatalog::Item)
   end
 
   def test_a_belongs_to_without_a_repository_names_the_missing_one

@@ -16,6 +16,9 @@ module Boto
 
       def clock = @clock || DEFAULT_CLOCK
 
+      # The class given to entity, nil until declared.
+      def entity_class = @entity_class
+
       # Binds at once, so the finders exist at boot. A model that compiles later is bound again by prepare!.
       def entity(entity_class)
         @entity_class = entity_class

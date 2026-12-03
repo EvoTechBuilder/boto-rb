@@ -15,7 +15,7 @@ module Boto
         names = Array(includes)
         return [] if names.empty?
 
-        mapper.associations_for(names).map { load(_1, rows) }
+        mapper.associations_for(names).map { load(_1, rows, mapper.entity) }
       end
 
       def attach(row, preloaded)
@@ -24,28 +24,29 @@ module Boto
         preloaded.each_with_object(row.dup) { |loaded, attrs| attrs[loaded.name] = loaded.values[row[loaded.column]] }
       end
 
-      def load(association, rows)
-        association.belongs_to? ? belongs_to(association, rows) : has_many(association, rows)
+      # owner is the model that declares the association: its project may store a model of a referenced project.
+      def load(association, rows, owner)
+        association.belongs_to? ? belongs_to(association, rows, owner) : has_many(association, rows, owner)
       end
 
-      def belongs_to(association, rows)
+      def belongs_to(association, rows, owner)
         keys = rows.filter_map { _1[association.key] }.uniq
-        related = related_rows(association, :id, keys)
+        related = related_rows(association, :id, keys, owner)
         Preloaded.new(name: association.name, column: association.key, values: related.to_h { [_1.id, _1] })
       end
 
-      def has_many(association, rows)
+      def has_many(association, rows, owner)
         keys = rows.map { _1[:id] }.uniq
-        related = related_rows(association, association.key, keys)
+        related = related_rows(association, association.key, keys, owner)
         values = related.group_by { _1.to_h[association.key] }
         values.default = NO_MODELS
         Preloaded.new(name: association.name, column: :id, values:)
       end
 
-      def related_rows(association, column, keys)
+      def related_rows(association, column, keys, owner)
         return [] if keys.empty?
 
-        Mapping::ModelLookup.repository_for!(association.target).where(**{ column => keys })
+        Mapping::ModelLookup.repository_for!(association.target, from: owner).where(**{ column => keys })
       end
     end
   end

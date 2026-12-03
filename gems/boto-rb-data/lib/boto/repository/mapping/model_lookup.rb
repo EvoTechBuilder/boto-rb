@@ -4,21 +4,33 @@ module Boto
   class Repository
     module Mapping
       # Finds the repository of a model by convention: Catalogo::Category is read by Catalogo::CategoryRepository.
+      # A model of a library has no repository there (a library has no database), so the project that points to
+      # it stores it: from Sales::Order, Catalog::Product is read by Sales::ProductRepository (entity Catalog::Product).
       module ModelLookup
         SUFFIX = "Repository"
+        SEPARATOR = "::"
 
         module_function
 
-        def find(model)
-          repository = constant(path(model))
-          repository if repository.is_a?(Class) && repository < Repository
+        def find(model, from: nil)
+          repository?(constant(path(model))) || stored_by(model, from)
         end
 
-        def repository_for!(model)
-          find(model) || raise(MissingDeclarationError, missing_message(model))
+        def repository_for!(model, from: nil)
+          find(model, from:) || raise(MissingDeclarationError, missing_message(model))
         end
 
         def path(model) = "#{model.name}#{SUFFIX}"
+
+        def stored_by(model, from)
+          return if from.nil?
+
+          namespace = from.name.partition(SEPARATOR).first
+          repository = repository?(constant("#{namespace}#{SEPARATOR}#{model.name.rpartition(SEPARATOR).last}#{SUFFIX}"))
+          repository if repository&.entity_class == model
+        end
+
+        def repository?(candidate) = (candidate if candidate.is_a?(Class) && candidate < Repository)
 
         def missing_message(model)
           "#{model} has no repository; declare #{path(model)} with `entity #{model}`"

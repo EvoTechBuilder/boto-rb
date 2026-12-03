@@ -34,7 +34,7 @@ module Boto
 
         def repository_errors
           @model.associations.select(&:belongs_to?).filter_map do |association|
-            next if ModelLookup.find(association.target)
+            next if ModelLookup.find(association.target, from: @model)
 
             %(#{@model}.#{association.name} needs the repository #{ModelLookup.path(association.target)})
           end
