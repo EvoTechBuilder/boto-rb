@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+module Boto
+  class App
+    # Per request: turns what an endpoint returned (a value, nil, an Operation result or a failure) into a Rack triple.
+    module ResponseBuilder
+      module_function
+
+      def success_response(entry, result)
+        return operation_response(entry, result) if result.is_a?(Boto::Operation::Result)
+        return [NO_CONTENT, {}, []] if result.nil?
+
+        payload = entry.return_schema ? serialize_result(entry, result) : result
+        [entry.status, { "content-type" => JSON_HEADERS_TYPE }, [JSON.generate(payload)]]
+      end
+
+      def operation_response(entry, result)
+        return failure_response(result.failure) unless result.success?
+
+        success_response(entry, result.value)
+      end
+
+      # Details stay out of the response on purpose: they may hold internal data.
+      def failure_response(failure)
+        Boto::Problem.response(
+          FAILURE_STATUSES.fetch(failure.code, UNPROCESSABLE),
+          detail: failure.message,
+          code: failure.code
+        )
+      end
+
+      def serialize_result(entry, result)
+        return entry.return_schema.serialize(result) unless entry.returns_list
+
+        serialize_list(entry, result)
+      end
+
+      def serialize_list(entry, result)
+        # Any collection with map (Array, ORM relation) is accepted; a Hash would iterate pairs.
+        if result.is_a?(Hash) || !result.respond_to?(:map)
+          raise Boto::Schema::OutputError, "#{entry.endpoint.name} must return a list"
+        end
+
+        result.map { |item| entry.return_schema.serialize(item) }
+      end
+    end
+  end
+end

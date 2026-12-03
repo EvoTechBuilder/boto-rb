@@ -1,0 +1,148 @@
+# frozen_string_literal: true
+
+module Boto
+  class App
+    # Boot only: finds the endpoints of a namespace, checks their declarations and registers each route
+    # in the router, with its versions, plugins and :auth.
+    class EndpointCatalog
+      attr_reader :endpoints, :versions, :routes, :plugins_by_endpoint, :auth_by_endpoint, :versions_by_endpoint
+
+      def initialize(namespace:, api_versions:, global_plugins:, endpoint_plugins:, env_name:, env:,
+                     router:, entry_builder:)
+        @global_plugins = global_plugins
+        @endpoint_plugins = endpoint_plugins
+        @env_name = env_name
+        @env = env
+        @router = router
+        @entry_builder = entry_builder
+        @auth_by_endpoint = {}
+        @plugins_by_endpoint = {}
+        @versions_by_endpoint = {}
+        @routes = {}
+        found = discover(namespace)
+        @versions = build_versions(found, namespace, api_versions)
+        @endpoints = found.each { |endpoint| register(endpoint, namespace) }.freeze
+      end
+
+      private
+
+      def discover(namespace)
+        found = []
+        collect(namespace, "#{namespace.name}::", Set[namespace], found)
+        found.sort_by(&:name)
+      end
+
+      def collect(mod, prefix, visited, found)
+        mod.constants(false).each do |const_name|
+          value = mod.const_get(const_name, false)
+          next unless inside_namespace?(value, prefix) && visited.add?(value)
+
+          found << value if endpoint?(value)
+          collect(value, prefix, visited, found)
+        end
+      end
+
+      def inside_namespace?(value, prefix)
+        value.is_a?(Module) && value.name&.start_with?(prefix)
+      end
+
+      def endpoint?(value)
+        value < Boto::Endpoint && !value.route.nil?
+      end
+
+      def register(endpoint, namespace)
+        check_path_params!(endpoint)
+        endpoint.compile!
+        check_skips!(endpoint)
+        version = @versions[ApiVersion.of(endpoint, namespace)]
+        route = route_for_version(endpoint, version)
+        plugins = endpoint_plugins_for(endpoint)
+        @versions_by_endpoint[endpoint] = version
+        @routes[endpoint] = route
+        @plugins_by_endpoint[endpoint] = plugins
+        @auth_by_endpoint[endpoint] = plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
+        @router.add(*route, @entry_builder.entry_for(endpoint, plugins, route, version&.deprecation_headers))
+      rescue Router::DuplicateRouteError, ArgumentError => e
+        raise BootError, "#{endpoint.name}: #{e.message}"
+      end
+
+      # The folder already names the version, so a declared route that repeats it would be served twice.
+      def route_for_version(endpoint, version)
+        return endpoint.route unless version
+
+        verb, path = endpoint.route
+        prefix = "/#{version.name}"
+        check_no_prefix!(path, prefix)
+        [verb, path == ROOT_PATH ? prefix : "#{prefix}#{path}"].freeze
+      end
+
+      def check_no_prefix!(path, prefix)
+        return unless path == prefix || path.start_with?("#{prefix}/")
+
+        rest = path.delete_prefix(prefix)
+        rest = ROOT_PATH if rest.empty?
+        raise ArgumentError, format(VERSION_PREFIX_MESSAGE, path: path, prefix: prefix, rest: rest)
+      end
+
+      # Versions come from the endpoint folders; a declared version without any endpoint is a typo or a leftover.
+      def build_versions(endpoints, namespace, declared)
+        versions = endpoints.filter_map { |endpoint| ApiVersion.of(endpoint, namespace) }.uniq.map do |name|
+          ApiVersion.build(name, **declared.fetch(name, EMPTY))
+        end
+        versions.sort_by!(&:number)
+        check_declared!(declared, versions)
+        versions.to_h { |version| [version.name, version] }.freeze
+      end
+
+      def check_declared!(declared, versions)
+        missing = declared.keys - versions.map(&:name)
+        return if missing.empty?
+
+        found = versions.empty? ? NO_VERSION_NAMES : versions.map(&:name).join(VERSION_LIST_SEPARATOR)
+        raise BootError, format(VERSION_MISSING_MESSAGE, name: missing.first, found: found)
+      end
+
+      def check_path_params!(endpoint)
+        missing = endpoint.path_param_names - endpoint.params.names
+        return if missing.empty?
+
+        raise BootError, "#{endpoint.name}: path param :#{missing.first} is not declared"
+      end
+
+      def check_skips!(endpoint)
+        endpoint.skipped_plugins.each { |name| check_skip!(endpoint, name) }
+      end
+
+      def check_skip!(endpoint, name)
+        raise BootError, "#{endpoint.name}: cannot skip global plugin :#{name}" if plugin_named?(@global_plugins, name)
+        return if plugin_named?(@endpoint_plugins, name)
+
+        raise BootError, "#{endpoint.name}: skip :#{name} but plugin :#{name} is not enabled"
+      end
+
+      def plugin_named?(plugins, name)
+        plugins.any? { |plugin| plugin.class.plugin_name == name }
+      end
+
+      def endpoint_plugins_for(endpoint)
+        plugins = @endpoint_plugins.reject { |plugin| endpoint.skipped_plugins.include?(plugin.class.plugin_name) }
+        return plugins unless endpoint.authentication
+
+        with_endpoint_auth(plugins, endpoint_auth(endpoint))
+      end
+
+      # The endpoint's :auth takes the project's :auth slot; with no project :auth (or it is skipped), the first slot.
+      def with_endpoint_auth(plugins, auth)
+        index = plugins.index { |plugin| plugin.class.plugin_name == AUTH_PLUGIN } || 0
+        plugins.reject { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }.insert(index, auth)
+      end
+
+      def endpoint_auth(endpoint)
+        strategy, options = endpoint.authentication
+        Configuration.new(env_name: @env_name, env: @env)
+                     .use(AUTH_PLUGIN, strategy: strategy, **options)
+                     .plugin(AUTH_PLUGIN)
+      end
+    end
+  end
+end
