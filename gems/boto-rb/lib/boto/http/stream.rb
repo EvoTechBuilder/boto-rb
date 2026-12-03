@@ -1,7 +1,82 @@
 # frozen_string_literal: true
 
 module Boto
-  # The Rack 3 streaming body of an SSE endpoint. Filled in by the stream body task.
+  # The Rack 3 streaming body of an SSE endpoint. Falcon calls #call(io) and #close, never #each.
   class Stream
+    # Writer options that the App passes but the Writer does not take; the stream keeps them.
+    STREAM_OPTIONS = %i[error_output].freeze
+    FAILED_REASON = :error
+
+    def initialize(entry:, block:, subscriptions:, ticket:, registry:, writer_options:)
+      @route = entry.route
+      @events = entry.events
+      @block = block
+      @subscriptions = subscriptions
+      @ticket = ticket
+      @registry = registry
+      @error_output = writer_options.fetch(:error_output)
+      @writer_options = writer_options.except(*STREAM_OPTIONS)
+      @observer = @writer_options.fetch(:observer, NullObserver)
+      @clock = @writer_options.fetch(:clock, Writer::DEFAULT_CLOCK)
+      @started_at = @clock.call
+      @writer = nil
+      @io = nil
+      @closed = false
+    end
+
+    def call(io)
+      @io = io
+      @writer = Writer.new(io:, events: @events, route: @route, **@writer_options)
+      # Attached before open: a drain that already started closes this stream right away.
+      @registry.attach(@ticket, Fiber.current, method(:interrupt))
+      @writer.open
+      @block.call(@writer)
+      @writer.finish
+    rescue Closed
+      nil
+    rescue StandardError => error
+      log_error(error)
+      @writer&.shutdown!(FAILED_REASON)
+    ensure
+      close(@writer&.reason || Writer::END_REASON)
+      close_io
+    end
+
+    # Idempotent: only the first call releases the ticket and notifies the observer.
+    def close(reason = Writer::END_REASON)
+      return if @closed
+
+      @closed = true
+      close_subscriptions(reason)
+      @registry.release(@ticket)
+      @observer.closed(@route, reason, @clock.call - @started_at)
+      nil
+    end
+
+    private
+
+    # Called by the registry on drain, from another fiber: it wakes the one blocked in a write or a queue.
+    def interrupt(reason)
+      @writer.shutdown!(reason)
+      close_subscriptions(reason)
+      close_io
+    end
+
+    def close_subscriptions(reason)
+      @subscriptions.each { |subscription| subscription.close(reason) unless subscription.closed? }
+    end
+
+    # The message stays out of the client's stream: only the log gets the class and text.
+    def log_error(error)
+      @error_output.puts("stream #{@route} failed: #{error.class}: #{error.message}")
+    end
+
+    def close_io
+      io, @io = @io, nil
+      io&.close
+    rescue StandardError
+      # The client may already be gone; the stream is closed either way.
+      nil
+    end
   end
 end
