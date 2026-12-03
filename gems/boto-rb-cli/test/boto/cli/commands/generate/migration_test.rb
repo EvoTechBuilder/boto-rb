@@ -37,6 +37,79 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
     refute File.exist?(File.join(@dir, "apps/catalogo/test/db"))
   end
 
+  def test_migration_with_fields_creates_the_table_with_its_columns
+    generate(["migration", PROJECT, "create_products", "name:string{120}", "price:decimal{10,2}"],
+             clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))
+
+    assert_equal <<~RUBY, read(PRODUCT_MIGRATION_PATH)
+      # frozen_string_literal: true
+
+      Boto::Migration.define do
+        create_table :products do |t|
+          t.string :name, null: false, size: 120
+          t.decimal :price, null: false, precision: 10, scale: 2
+        end
+      end
+    RUBY
+  end
+
+  def test_migration_table_option_names_the_table
+    generate(["migration", PROJECT, "add_stock", "--table", "stocks", "stock:integer"],
+             clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))
+
+    assert_includes read("apps/catalogo/db/migrations/20261127130509_add_stock.rb"), "  create_table :stocks do |t|\n"
+  end
+
+  def test_migration_with_fields_needs_a_create_name_or_table
+    error = assert_raises(Boto::CLI::Error) do
+      generate(["migration", PROJECT, "products", "name:string{120}"], clock: FixedClock.new(Time.now))
+    end
+
+    assert_equal "migration with fields needs a create_<table> name or --table", error.message
+  end
+
+  def test_migration_table_option_is_checked
+    error = assert_raises(Boto::CLI::Error) do
+      generate(["migration", PROJECT, "products", "--table", "Products", "name:string"],
+               clock: FixedClock.new(Time.now))
+    end
+
+    assert_equal %(invalid table "Products" (use lowercase snake_case)), error.message
+  end
+
+  def test_migration_field_must_be_scalar
+    error = assert_raises(Boto::CLI::Error) do
+      generate(["migration", PROJECT, "create_products", "tags:[string]"], clock: FixedClock.new(Time.now))
+    end
+
+    assert_equal %(migration field "tags" must be a scalar type or references), error.message
+  end
+
+  def test_migration_reference_without_local_model_is_a_plain_indexed_column
+    generate(["migration", PROJECT, "create_orders", "product:references?", "buyer:references"],
+             clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))
+
+    assert_equal <<~RUBY, read("apps/catalogo/db/migrations/20261127130509_create_orders.rb")
+      # frozen_string_literal: true
+
+      Boto::Migration.define do
+        create_table :orders do |t|
+          t.integer :product_id, null: true
+          t.index :product_id
+          t.integer :buyer_id, null: false
+          t.index :buyer_id
+        end
+      end
+    RUBY
+  end
+
+  def test_migration_reference_to_a_local_model_keeps_the_foreign_key
+    generate(%w[model catalogo category name:string --skip-repository --skip-migration])
+    generate(["migration", PROJECT, "create_products", "category:references?"], clock: clock_at(CLOCK_TIME))
+
+    assert_includes read(PRODUCT_MIGRATION_PATH), "    t.references :category, null: true\n"
+  end
+
   def test_migration_name_with_a_folder_is_refused
     error = assert_raises(Boto::CLI::Error) { generate(%w[migration catalogo products/create], clock: FixedClock.new(Time.now)) }
 

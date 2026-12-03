@@ -22,7 +22,7 @@ module Boto
           Option.new(key: :no_returns, flags: %w[--no-returns],
                      description: "Do not deduce the response schema from the action (endpoint)"),
           Option.new(key: :table, flags: %w[--table], argument: "NAME",
-                     description: "Table of the repository (default: the plural of the name)"),
+                     description: "Table of the repository or migration with fields (default: plural of the name)"),
           Option.new(key: :skip_repository, flags: %w[--skip-repository],
                      description: "Do not generate the repository (model)"),
           Option.new(key: :skip_migration, flags: %w[--skip-migration],

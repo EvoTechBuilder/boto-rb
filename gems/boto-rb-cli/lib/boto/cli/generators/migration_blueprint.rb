@@ -6,6 +6,7 @@ module Boto
       # Turns `boto generate migration <project> <name>` into a timestamped file in db/migrations.
       # Migrations have no test.
       # With a table, the file creates it with the given columns, as `boto generate model` does.
+      # The table comes from `create_<table>` or --table; the columns come from MigrationColumns.
       class MigrationBlueprint
         KIND = "migration"
         LAYOUT_KIND = :migrations
@@ -19,6 +20,7 @@ module Boto
 
         def initialize(name:, clock:, layout:, table: nil, columns: [], id: true, timestamps: true, primary_key: [])
           raise Error, format(NAME_MESSAGE, name) unless NAME_PATTERN.match?(name)
+          check_table!(table) if table
 
           @name = name
           @folder = layout.folder(LAYOUT_KIND)
@@ -40,6 +42,12 @@ module Boto
         private
 
         def timestamp = @clock.now.utc.strftime(TIMESTAMP_FORMAT)
+
+        def check_table!(table)
+          return if RepositoryBlueprint::TABLE_PATTERN.match?(table)
+
+          raise Error, format(RepositoryBlueprint::TABLE_MESSAGE, table)
+        end
 
         def render
           return Blueprint.render(KIND, SOURCE_TEMPLATE, {}) unless @table

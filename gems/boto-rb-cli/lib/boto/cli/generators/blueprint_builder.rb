@@ -9,8 +9,11 @@ module Boto
         MODEL_KIND = "model"
         REPOSITORY_KIND = "repository"
         MIGRATION_KIND = "migration"
+        TABLE_KINDS = [REPOSITORY_KIND, MIGRATION_KIND].freeze
         KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND].freeze
-        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, MIGRATION_KIND].freeze
+        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND].freeze
+        CREATE_PREFIX = "create_"
+        MIGRATION_TABLE_MESSAGE = "migration with fields needs a create_<table> name or --table"
         MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
         MODEL_SHAPE_FLAGS = { no_id: "--no-id", no_timestamps: "--no-timestamps" }.freeze
         SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
@@ -35,7 +38,7 @@ module Boto
           ensure_no_model_options!(kind, options)
           ensure_no_fields!(kind, args)
           return repository(name, options) if kind == REPOSITORY_KIND
-          return MigrationBlueprint.new(name: name, clock: @clock, layout: @layout) if kind == MIGRATION_KIND
+          return migration(name, args, options) if kind == MIGRATION_KIND
           return model(name, args, options) if kind == MODEL_KIND
 
           Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace, layout: @layout)
@@ -52,7 +55,7 @@ module Boto
         end
 
         def ensure_no_table_option!(kind, options)
-          return if kind == REPOSITORY_KIND || options[:table].nil?
+          return if TABLE_KINDS.include?(kind) || options[:table].nil?
 
           raise Error, "--table only applies to repository"
         end
@@ -67,6 +70,23 @@ module Boto
           MODEL_SHAPE_FLAGS.each do |key, flag|
             raise Error, "#{flag} only applies to model" if options[key]
           end
+        end
+
+        # Without fields the migration stays an empty file; with a table or fields it creates the table.
+        def migration(name, args, options)
+          table = migration_table(name, args, options[:table])
+          return MigrationBlueprint.new(name: name, clock: @clock, layout: @layout) unless table
+
+          columns = MigrationColumns.new(fields(args), folder: @folder).lines
+          MigrationBlueprint.new(name: name, clock: @clock, layout: @layout, table: table, columns: columns)
+        end
+
+        def migration_table(name, args, table)
+          return table if table
+          return if args.empty?
+          raise Error, MIGRATION_TABLE_MESSAGE unless name.start_with?(CREATE_PREFIX)
+
+          name.delete_prefix(CREATE_PREFIX)
         end
 
         def repository(name, options)
