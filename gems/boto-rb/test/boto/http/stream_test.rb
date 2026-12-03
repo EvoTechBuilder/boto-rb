@@ -109,7 +109,7 @@ class StreamTest < Minitest::Test
     assert sub.closed?
     assert_equal :end, sub.close_reason
     assert_equal 0, registry.count
-    assert_equal [[:closed, ROUTE, :end, 0.0]], observer.closed_calls
+    assert_empty observer.calls, "a stream that never opened is not reported"
   end
 
   # Falcon closes the body when the output ends (a drain closes the io), while the block may still be running.
@@ -132,6 +132,7 @@ class StreamTest < Minitest::Test
   def test_close_twice_notifies_the_observer_once
     observer = RecordingObserver.new
     stream = build_stream(->(_events) {}, observer:)
+    stream.call(FakeIO.new)
 
     stream.close
     stream.close

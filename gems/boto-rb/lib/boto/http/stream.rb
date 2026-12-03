@@ -23,6 +23,7 @@ module Boto
       @io = nil
       @closed = false
       @running = false
+      @opened = false
     end
 
     def call(io)
@@ -33,6 +34,7 @@ module Boto
       @registry.attach(@ticket, Fiber.current, method(:interrupt))
       @writer.open
       # After open, so a client that left before the first frame is not counted as opened.
+      @opened = true
       @observer.opened(@route, resumed: !@writer.last_id.nil?)
       @block.call(@writer)
       @writer.finish
@@ -56,7 +58,8 @@ module Boto
       @closed = true
       close_subscriptions(reason)
       @registry.release(@ticket)
-      @observer.closed(@route, reason, @clock.call - @started_at)
+      # Only a stream the observer saw open is reported closed, so its gauge of open streams never drifts.
+      @observer.closed(@route, reason, @clock.call - @started_at) if @opened
       nil
     end
 
