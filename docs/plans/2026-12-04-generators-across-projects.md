@@ -1,6 +1,6 @@
 # Plano: geradores entre projetos e banco fora da library
 
-Status: aprovado, em execução
+Status: concluído
 
 Proposta aprovada: [0046](../proposals/0046-generators-across-projects.md).
 

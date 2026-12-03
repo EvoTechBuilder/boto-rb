@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `:telemetry` measures the streams of each route (opened, resumed, refusals and closings by reason, duration, events, failures, overflows) and the open streams of the process; the gateway stores them and the monitor panel shows a Streams section and a `stream` badge on the route.
 - `boto check` warns about an endpoint with `events` in a project without `:pubsub`, and about `:pubsub` in memory when production runs more than one process.
 - The `sse` benchmark (`benchmarks/sse.rb`).
+- `boto g repository <project> <name> --model <project>/<model>` stores a model of the project or of one it references (`entity Catalog::Product`, table from the model or `--table`) (proposal 0046).
+- `boto g migration` accepts fields with the model's syntax when its name is `create_<table>` or it gets `--table`.
+- `references` in `boto g model` and `boto g migration` finds the model in the project or its refs, in Botofile order; a model from a ref gets `belongs_to :name, model: "Ref::Name"`, and `ref/name:references` picks one when the name is in two refs. The foreign key is written only when a migration of the project creates the table; otherwise the column gets an index and a note.
+- `boto db` notes the migrations of a project that is not HTTP (they are never applied), and `boto check` warns about `db/migrations/` or `config/database.yml` in such a project.
 
 ### Changed
 
@@ -26,6 +30,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Eager loading the core alone no longer raises `NameError` for `BigDecimal` in `Boto::Model::Strictness`.
+- `boto g model` in a library, worker or spa no longer writes a repository and migration that never run: it writes the model and its test and names the HTTP project that should store it.
+- `boto db migrate <project>` on a project that is not HTTP explains that it has no database instead of asking for `config/database.yml`.
+- `boto run` and `boto deploy` write their output as it happens, so the banner and the request logs reach a pipe or `docker logs` without waiting for the buffer.
 
 ## [0.30.0] - 2026-12-02
 

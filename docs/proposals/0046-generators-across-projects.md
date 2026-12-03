@@ -1,6 +1,6 @@
 # 0046: geradores entre projetos e banco fora da library
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 

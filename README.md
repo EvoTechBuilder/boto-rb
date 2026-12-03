@@ -820,6 +820,15 @@ boto db migrate catalogo
   campos. `--skip-repository`, `--skip-migration`, `--skip-tests` e `--force`.
 - **Aspas em `{n}` e `{p,s}`:** sem elas, o shell expande as chaves.
 - **Sem a `boto-rb-data` no Gemfile,** só o model é gerado, com um aviso.
+- **Só projetos HTTP têm banco:** numa library (worker ou spa), o
+  `boto g model` gera só o model e o teste, e a nota indica o projeto que
+  guarda os dados. Lá, `boto g repository sales product --model catalog/product`
+  aponta o model da ref, e a migration vem de
+  `boto g migration sales create_products 'name:string{120}' 'price:decimal{10,2}'`.
+- **`references` nas refs:** `product:references` procura o model no projeto
+  e depois nas refs (`catalog/product:references` quando o nome está em duas).
+  A FK só entra quando uma migration do próprio projeto cria a tabela; senão
+  a coluna ganha índice, e o gerador avisa.
 - `boto g migration` e `boto g repository` continuam para casos avulsos;
   `boto db migrate | rollback [--steps N] | status [projeto]`; o `boto test`
   migra o banco de teste de cada projeto antes de rodar.
