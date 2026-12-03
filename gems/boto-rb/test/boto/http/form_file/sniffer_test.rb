@@ -5,7 +5,7 @@ require "stringio"
 
 module Boto
   class FormFileSnifferTest < Minitest::Test
-    FIXTURES = File.expand_path("../../fixtures/form_file", __dir__)
+    FIXTURES = File.expand_path("../../../fixtures/form_file", __dir__)
     DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     FakeType = Data.define(:mime, :answer) do
       def match?(_io) = answer
