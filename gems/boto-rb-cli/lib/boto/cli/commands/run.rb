@@ -134,7 +134,7 @@ module Boto
         def warn_without_gateway(plan)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
           configuration_for = ->(name) { boot.configuration(name, env_name: DEFAULT_ENV) }
-          TelemetryGatewayWarning.new(plan: plan, configuration_for: configuration_for).warnings.each { err.puts _1 }
+          Warnings::TelemetryGateway.new(plan: plan, configuration_for: configuration_for).warnings.each { err.puts _1 }
         end
 
         # Reload is a development convenience; other environments always boot the solution once.

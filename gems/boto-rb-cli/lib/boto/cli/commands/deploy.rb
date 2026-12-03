@@ -24,7 +24,7 @@ module Boto
         DIST_DIR = "dist"
         SITE_BASE = "/"
 
-        def initialize(argv, out:, err:, cwd:, process_runner: DeployPreparation::DEFAULT_PROCESS_RUNNER,
+        def initialize(argv, out:, err:, cwd:, process_runner: Deployment::Preparation::DEFAULT_PROCESS_RUNNER,
                        server_factory: Run::DEFAULT_SERVER_FACTORY,
                        worker_pool_factory: Run::DEFAULT_WORKER_POOL_FACTORY, env: ENV)
           super(argv, out: out, err: err, cwd: cwd, env: env)
@@ -45,7 +45,7 @@ module Boto
         attr_reader :process_runner, :server_factory, :worker_pool_factory
 
         def prepare(args)
-          DeployPreparation.new(args, out: out, err: err, cwd: cwd, process_runner: process_runner,
+          Deployment::Preparation.new(args, out: out, err: err, cwd: cwd, process_runner: process_runner,
                                       load_solution: -> { solution }, default_project: default_project).call
         end
 

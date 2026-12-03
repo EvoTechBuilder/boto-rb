@@ -26,7 +26,7 @@ module Boto
         GIT_UNTRACKED = %w[git ls-files --others --exclude-standard].freeze
 
         TEST_ENV = "test"
-        DEFAULT_DATABASE_LIBRARY = -> { require DatabaseTasks::LIBRARY }
+        DEFAULT_DATABASE_LIBRARY = -> { require CLI::Db::Tasks::LIBRARY }
         DEFAULT_PROCESS_RUNNER = ->(command, chdir:) { system(*command, chdir: chdir) }
         DEFAULT_CHANGED_FILES = lambda do |base, cwd|
           commands = [GIT_DIFF + [base], GIT_UNTRACKED]
@@ -88,7 +88,7 @@ module Boto
         end
 
         def affected_projects(plan, base)
-          names = AffectedProjects.call(@changed_files.call(base, cwd), plan)
+          names = Workspace::AffectedProjects.call(@changed_files.call(base, cwd), plan)
           names.map { |name| plan.project(name) }
         end
 
@@ -119,7 +119,7 @@ module Boto
 
         def database_tasks(plan)
           boot = Boto::Boot.new(plan, root: cwd, env: env)
-          DatabaseTasks.new(plan, boot: boot, root: cwd, env_name: TEST_ENV)
+          CLI::Db::Tasks.new(plan, boot: boot, root: cwd, env_name: TEST_ENV)
         end
 
         def skip(project)

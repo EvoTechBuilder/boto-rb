@@ -220,7 +220,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
 
       run_command([], cwd: dir, err: err)
 
-      assert_equal 1, err.string.scan(Boto::CLI::TelemetryGatewayWarning::MESSAGE).size
+      assert_equal 1, err.string.scan(Boto::CLI::Warnings::TelemetryGateway::MESSAGE).size
     end
   end
 

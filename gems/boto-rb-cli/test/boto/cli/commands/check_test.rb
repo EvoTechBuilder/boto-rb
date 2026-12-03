@@ -380,7 +380,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
 
       assert_equal 0, status
       assert_equal "No isolation violations in 3 projects\n", out
-      assert_equal "#{legacy_message(Boto::CLI::LegacyPluginConfig::USE_MESSAGE, "orders")}\n", err
+      assert_equal "#{legacy_message(Boto::CLI::Warnings::LegacyPluginConfig::USE_MESSAGE, "orders")}\n", err
     end
   end
 
@@ -418,7 +418,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
       status, _out, err = check_result(cwd)
 
       assert_equal 0, status
-      message = Boto::CLI::LegacyPluginConfig::ENVIRONMENT_FILE_MESSAGE
+      message = Boto::CLI::Warnings::LegacyPluginConfig::ENVIRONMENT_FILE_MESSAGE
       assert_equal "#{legacy_message(message, "orders", env: "staging")}\n", err
     end
   end
@@ -444,7 +444,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
 
       assert_equal 1, status
       assert_includes err, ORDERS_PATH
-      assert_includes err, legacy_message(Boto::CLI::LegacyPluginConfig::USE_MESSAGE, "orders")
+      assert_includes err, legacy_message(Boto::CLI::Warnings::LegacyPluginConfig::USE_MESSAGE, "orders")
     end
   end
 
@@ -541,7 +541,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
       def call = {}
     end
   RUBY
-  GATEWAY_ROOT_MESSAGE = format(Boto::CLI::GatewayRootWarning::MESSAGE, project: "gateway")
+  GATEWAY_ROOT_MESSAGE = format(Boto::CLI::Warnings::GatewayRoot::MESSAGE, project: "gateway")
 
   def test_fresh_spa_client_passes_and_the_ruby_checks_skip_it
     Dir.mktmpdir do |cwd|

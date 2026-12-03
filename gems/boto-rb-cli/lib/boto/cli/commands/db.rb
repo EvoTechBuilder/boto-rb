@@ -26,7 +26,7 @@ module Boto
           Option.new(key: :steps, flags: %w[--steps], argument: "N", type: Integer,
                      description: "Migrations to undo with rollback (default #{DEFAULT_STEPS})")
         ].freeze
-        DEFAULT_REQUIRE_LIBRARY = -> { require DatabaseTasks::LIBRARY }
+        DEFAULT_REQUIRE_LIBRARY = -> { require CLI::Db::Tasks::LIBRARY }
 
         def initialize(argv, out:, err:, cwd:, env: ENV, require_library: DEFAULT_REQUIRE_LIBRARY)
           super(argv, out: out, err: err, cwd: cwd, env: env)
@@ -48,8 +48,8 @@ module Boto
           ensure_usage!(subcommand, project_name, extra)
           steps = steps_for(subcommand, options)
           plan = solution
-          tasks = DatabaseTasks.new(plan, boot: Boto::Boot.new(plan, root: cwd, env: env), root: cwd,
-                                          env_name: env_name)
+          tasks = CLI::Db::Tasks.new(plan, boot: Boto::Boot.new(plan, root: cwd, env: env), root: cwd,
+                                     env_name: env_name)
           projects = select_projects(plan, tasks, project_name, explicit: argument_project)
           return report_no_projects if projects.empty?
 

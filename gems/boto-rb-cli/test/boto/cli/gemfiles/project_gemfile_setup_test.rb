@@ -104,7 +104,7 @@ class Boto::CLI::ProjectGemfileSetupTest < Minitest::Test
     Boto::CLI::Gemfiles::ProjectGemfileSetup.new(root: @solution, project: PROJECT, http: http, driver: :sqlite)
   end
 
-  def database = Boto::CLI::DatabaseSetup.new(solution: "shop", project: "api", driver: :sqlite)
+  def database = Boto::CLI::Db::Setup.new(solution: "shop", project: "api", driver: :sqlite)
 
   def gem_lines(relative)
     File.readlines(File.join(@solution, relative), chomp: true).grep(/^gem /)

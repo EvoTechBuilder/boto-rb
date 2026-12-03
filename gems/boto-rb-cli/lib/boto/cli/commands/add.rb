@@ -39,7 +39,8 @@ module Boto
           files.each { |file| out.puts "create #{project.path}/#{file}" }
           out.puts "update #{BOTOFILE_NAME}"
           gemfiles.regenerate(parsed.projects).each { out.puts _1 }
-          out.puts "create #{DockerFiles::IGNORE_FILE}" if DockerFiles.new(root: cwd).copy_ignore_file
+          docker_files = Deployment::DockerFiles.new(root: cwd)
+          out.puts "create #{Deployment::DockerFiles::IGNORE_FILE}" if docker_files.copy_ignore_file
           gemfiles.append_root_gems(missing).each { out.puts _1 }
           out.puts format(NEXT_STEP, project.path) if frontend?(template)
           SUCCESS
@@ -123,7 +124,7 @@ module Boto
         def template_locals(project, driver)
           { name: project.name, namespace: project.namespace_name, refs: project.refs,
             template: project.template, boto_version: Boto::CLI::VERSION,
-            **DockerFiles.new(root: cwd).locals(project, driver) }
+            **Deployment::DockerFiles.new(root: cwd).locals(project, driver) }
         end
 
         # Parses the new Botofile before anything is written, so a bad line never reaches disk.
@@ -144,7 +145,7 @@ module Boto
         def database_setup(template, project, parsed, driver)
           return unless Boto::Templates.http?(template.name)
 
-          DatabaseSetup.new(solution: parsed.name, project: project.name, driver: driver)
+          CLI::Db::Setup.new(solution: parsed.name, project: project.name, driver: driver)
         end
 
         def botofile_path = File.join(cwd, BOTOFILE_NAME)

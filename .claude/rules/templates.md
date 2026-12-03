@@ -3,7 +3,7 @@ paths:
   - "gems/boto-rb-cli/templates/**"
   - "gems/boto-rb-cli/lib/boto/cli/generators/base.rb"
   - "gems/boto-rb-cli/lib/boto/cli/gemfiles/project_gemfile_setup.rb"
-  - "gems/boto-rb-cli/lib/boto/cli/support/docker_*.rb"
+  - "gems/boto-rb-cli/lib/boto/cli/deployment/docker_*.rb"
 ---
 
 # Arquivos gerados nas solutions

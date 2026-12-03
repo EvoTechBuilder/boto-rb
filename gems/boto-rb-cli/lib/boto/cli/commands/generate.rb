@@ -118,7 +118,9 @@ module Boto
 
         def project_layout(project) = Boto::ProjectLayout.new(project, dir: project_dir(project))
 
-        def project_folder(project) = ProjectFolder.new(project_dir(project), layout: project_layout(project))
+        def project_folder(project)
+          Workspace::ProjectFolder.new(project_dir(project), layout: project_layout(project))
+        end
 
         def project_gemfile(project)
           Gemfiles::ProjectGemfile.new(File.join(project.path, Gemfiles::ProjectsGemfile::PROJECT_GEMFILE), root: cwd)

@@ -116,7 +116,7 @@ module Boto
         def gateway_root_warnings(plan, project)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
           endpoints = boot.app(project.name, env_name: ROUTES_ENV_NAME).endpoints
-          GatewayRootWarning.new(project: project.name, endpoints: endpoints).warnings
+          Warnings::GatewayRoot.new(project: project.name, endpoints: endpoints).warnings
         rescue StandardError
           []
         ensure
@@ -124,11 +124,11 @@ module Boto
         end
 
         def loaded_folder_warnings(project)
-          LoadedFoldersNotice.new(project: project, layout: project_layout(project)).warnings
+          Warnings::LoadedFolders.new(project: project, layout: project_layout(project)).warnings
         end
 
         def middleware_name_warnings(project)
-          MiddlewareNameNotice.new(project: project, layout: project_layout(project)).warnings
+          Warnings::MiddlewareName.new(project: project, layout: project_layout(project)).warnings
         end
 
         def project_layout(project)
@@ -137,8 +137,8 @@ module Boto
 
         def monitor_url_warnings(plan, project)
           configuration = configuration_for(plan, project.name)
-          MonitorUrlWarning.new(project: project.name, configuration:).warnings +
-            BrowserSampleWarning.new(project: project.name, configuration:).warnings
+          Warnings::MonitorUrl.new(project: project.name, configuration:).warnings +
+            Warnings::BrowserSample.new(project: project.name, configuration:).warnings
         end
 
         # The projects that can run :telemetry: the HTTP ones and the spas with a config/plugins.rb.
@@ -154,11 +154,11 @@ module Boto
         end
 
         def legacy_plugin_warnings(plan, project)
-          LegacyPluginConfig.new(project: project.name, dir: File.join(cwd, project.path),
+          Warnings::LegacyPluginConfig.new(project: project.name, dir: File.join(cwd, project.path),
                                  configuration: configuration_for(plan, project.name)).warnings
         end
 
-        # Boot's own warnings go to a silent buffer: LegacyPluginConfig gives the messages here instead.
+        # Boot's own warnings go to a silent buffer: Warnings::LegacyPluginConfig gives the messages here instead.
         def configuration_for(plan, name)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
           boot.configuration(name, env_name: Gemfiles::GemCheck::PRODUCTION)
