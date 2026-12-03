@@ -18,6 +18,15 @@ paths:
 
 - Cada classe tem uma responsabilidade e cada método faz uma coisa. Se um
   método passar de ~10 linhas ou uma classe de ~100, avalie dividir.
+- Tamanho (proposta 0042): arquivo de código acima de ~250 linhas, divida;
+  teste acima de ~400, divida por assunto numa pasta com o nome do arquivo
+  (`generate_test.rb` vira `generate/model_test.rb`...), com os helpers num
+  módulo em `test/support/`; pasta com mais de ~15 arquivos diretos, agrupe
+  por assunto (`cli/commands/` é a exceção: um arquivo por comando).
+- A pasta espelha o namespace. `collapse` só quando o nome é API pública e não
+  pode mudar. Um namespace novo não repete nome do core (`App`, `Model`,
+  `Solution`...), de `Commands` (`Bundle`, `Deploy`...) nem do Ruby (`Data`,
+  `Process`...): uma referência curta passaria a achar a constante errada.
 - Use guard clauses no lugar de `if` aninhado.
 - Sem números ou strings mágicas: use constantes com nome.
 - Sem código morto, código comentado ou abstração "para depois".
