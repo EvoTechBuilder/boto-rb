@@ -1,0 +1,60 @@
+{
+  "openapi": "3.2.0",
+  "info": { "title": "Pedidos", "version": "1" },
+  "paths": {
+    "/orders/{id}/events": {
+      "get": {
+        "operationId": "OrdersUpdates",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "since", "in": "query", "required": false, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": { "oneOf": [{ "$ref": "#/components/schemas/StatusSchema" }, { "$ref": "#/components/schemas/ItemSchema" }] }
+              }
+            }
+          },
+          "429": { "description": "Too Many Requests", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "503": { "description": "Service Unavailable", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        },
+        "x-boto-events": {
+          "status": { "$ref": "#/components/schemas/StatusSchema" },
+          "item": { "$ref": "#/components/schemas/ItemSchema" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ItemSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" }
+        },
+        "required": ["id", "name"]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "detail": { "type": "string" }
+        },
+        "required": ["type", "title", "status"]
+      },
+      "StatusSchema": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" }
+        },
+        "required": ["status"]
+      }
+    }
+  }
+}

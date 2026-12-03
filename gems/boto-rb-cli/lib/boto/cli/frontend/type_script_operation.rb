@@ -13,6 +13,9 @@ module Boto
         BODY = "body"
         QUERY_LOCATION = "query"
         INDENT = "    "
+        EVENTS_EXTENSION = "x-boto-events"
+        HANDLERS = "handlers"
+        OPTIONS = "options?: SubscribeOptions"
 
         def initialize(types, verb, path, operation)
           @types = types
@@ -31,7 +34,10 @@ module Boto
           @operation.fetch("operationId")
         end
 
+        # A stream answers no JSON, so an operation with x-boto-events gets subscribe instead of a request method.
         def source
+          return subscription_source if events?
+
           "#{INDENT}#{name}: (#{parameter_list}) =>\n#{INDENT}  request<#{return_type}>(#{call_arguments}),"
         end
 
@@ -41,17 +47,24 @@ module Boto
         def parameter_list
           return "" if inputs.empty?
 
-          names = inputs.map(&:first).join(", ")
-          fields = inputs.map { |field, type, required| "#{field}#{'?' unless required}: #{type}" }.join("; ")
           # With every input optional, the caller may omit the object: `users.index()`.
           default = inputs.none? { |_, _, required| required } ? " = {}" : ""
-          "{ #{names} }: { #{fields} }#{default}"
+          "#{object_argument(inputs)}#{default}"
+        end
+
+        def object_argument(list)
+          names = list.map(&:first).join(", ")
+          fields = list.map { |field, type, required| "#{field}#{'?' unless required}: #{type}" }.join("; ")
+          "{ #{names} }: { #{fields} }"
         end
 
         # Each input is [name, type, required].
         def inputs
-          params = parameters.map { |param| [param["name"], @types.expression(param["schema"]), param["required"]] }
-          body_media ? params + [[BODY, @types.expression(body_media["schema"]), true]] : params
+          body_media ? parameter_inputs + [[BODY, @types.expression(body_media["schema"]), true]] : parameter_inputs
+        end
+
+        def parameter_inputs
+          parameters.map { |param| [param["name"], @types.expression(param["schema"]), param["required"]] }
         end
 
         def call_arguments
@@ -59,13 +72,17 @@ module Boto
         end
 
         def path_literal
-          "`#{@path.gsub(PATH_PARAM) { "${encodeURIComponent(#{Regexp.last_match(1)})}" }}`"
+          "`#{path_template}`"
+        end
+
+        def path_template
+          @path.gsub(PATH_PARAM) { "${encodeURIComponent(#{Regexp.last_match(1)})}" }
         end
 
         # Query params go in the query string; a multipart body goes as FormData, any other as JSON.
         def request_options
           options = []
-          query = parameters.select { |param| param["in"] == QUERY_LOCATION }.map { |param| param["name"] }
+          query = query_names
           options << "query: { #{query.join(', ')} }" if query.any?
           options << (multipart? ? "form: #{BODY}" : BODY) if body_media
           options.empty? ? [] : ["{ #{options.join(', ')} }"]
@@ -82,6 +99,40 @@ module Boto
         def success_schema
           _status, response = @operation.fetch("responses").find { |status, _| SUCCESS_STATUS.match?(status) }
           response&.dig("content", JSON_TYPE, "schema")
+        end
+
+        def query_names
+          parameters.select { |param| param["in"] == QUERY_LOCATION }.map { |param| param["name"] }
+        end
+
+        def events?
+          @operation.key?(EVENTS_EXTENSION)
+        end
+
+        # nome: { subscribe(params, handlers, options?) }: the params are the path and query ones, never the body.
+        def subscription_source
+          params = parameter_inputs.empty? ? [] : [object_argument(parameter_inputs)]
+          arguments = [*params, "#{HANDLERS}: #{handler_type}", OPTIONS]
+          "#{INDENT}#{name}: {\n#{INDENT}  subscribe: (#{arguments.join(', ')}): Subscription =>\n" \
+            "#{INDENT}    openEventStream(#{stream_request}, #{HANDLERS} as EventHandlers, options),\n#{INDENT}},"
+        end
+
+        # One optional handler per event name, typed by the schema of that event.
+        def handler_type
+          fields = @operation[EVENTS_EXTENSION].map do |event, schema|
+            "#{@types.property_name(event)}?: (data: #{@types.expression(schema)}) => void"
+          end
+          "{ #{fields.join('; ')} }"
+        end
+
+        def stream_request
+          "{ url: #{stream_url}, headers: () => resolveHeaders(headers), op: \"#{operation_id}\", ref }"
+        end
+
+        def stream_url
+          query = query_names
+          suffix = query.empty? ? "" : "${queryString({ #{query.join(', ')} })}"
+          "`${baseUrl}#{path_template}#{suffix}`"
         end
 
         def parameters
