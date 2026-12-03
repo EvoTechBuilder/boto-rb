@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Boto::CLI::PluginScaffoldTest < Minitest::Test
-  SCAFFOLD = Boto::CLI::PluginScaffold
+  SCAFFOLD = Boto::CLI::Generators::PluginScaffold
 
   def test_base_only_without_plugin_or_template
     assert_equal %w[base], part_names(scaffold("boto-rb-gateway"))
@@ -42,7 +42,7 @@ class Boto::CLI::PluginScaffoldTest < Minitest::Test
   private
 
   def scaffold(gem_name, options = {})
-    SCAFFOLD.new(Boto::CLI::ExtensionName.new(gem_name), options, year: 2026)
+    SCAFFOLD.new(Boto::CLI::Generators::ExtensionName.new(gem_name), options, year: 2026)
   end
 
   def part_names(scaffold)

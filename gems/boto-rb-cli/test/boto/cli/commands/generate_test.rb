@@ -1087,7 +1087,7 @@ class Boto::CLI::GenerateCommandTest < Minitest::Test
   def test_explicit_form_without_a_path_shows_the_endpoint_usage
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/show get]) }
 
-    assert_equal Boto::CLI::EndpointBuilder::USAGE, error.message
+    assert_equal Boto::CLI::Generators::EndpointBuilder::USAGE, error.message
   end
 
   def test_help_lists_the_endpoint_actions_and_examples

@@ -1,8 +1,8 @@
 ---
 paths:
   - "gems/boto-rb-cli/templates/**"
-  - "gems/boto-rb-cli/lib/boto/cli/support/generator.rb"
-  - "gems/boto-rb-cli/lib/boto/cli/support/project_gemfile_setup.rb"
+  - "gems/boto-rb-cli/lib/boto/cli/generators/base.rb"
+  - "gems/boto-rb-cli/lib/boto/cli/gemfiles/project_gemfile_setup.rb"
   - "gems/boto-rb-cli/lib/boto/cli/support/docker_*.rb"
 ---
 
@@ -19,9 +19,9 @@ usuários. Um erro aqui se espalha para toda solution nova.
   (`gem "boto-rb-security"`): o `boto bundle` aplica a versão da solution, e
   opções diferentes entre projetos viram conflito. Plugin ligado no
   `config/plugins.rb` de um template precisa da gem dele no Gemfile do projeto
-  (`support/project_gems.rb`), senão o `boto check` acusa.
+  (`gemfiles/project_gems.rb`), senão o `boto check` acusa.
 - **Scripts de `bin/`** começam com `#!/usr/bin/env ruby` e
-  `# frozen_string_literal: true`, saem executáveis (o `Generator` aplica
+  `# frozen_string_literal: true`, saem executáveis (o `Generators::Base` aplica
   `0755` em `bin/`) e delegam ao `bin/boto` da raiz em vez de repetir lógica
   do CLI.
 - **Dockerfile:**

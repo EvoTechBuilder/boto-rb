@@ -4,7 +4,7 @@ require "test_helper"
 
 class Boto::CLI::EndpointRouteTest < Minitest::Test
   def test_accepts_every_verb
-    Boto::CLI::EndpointRoute::VERBS.each do |verb|
+    Boto::CLI::Generators::EndpointRoute::VERBS.each do |verb|
       assert_equal verb, parse(verb, "/x").verb
     end
   end
@@ -40,7 +40,7 @@ class Boto::CLI::EndpointRouteTest < Minitest::Test
 
   private
 
-  def parse(verb, path) = Boto::CLI::EndpointRoute.parse(verb, path)
+  def parse(verb, path) = Boto::CLI::Generators::EndpointRoute.parse(verb, path)
 
   def assert_invalid_path(path)
     error = assert_raises(Boto::CLI::Error) { parse("get", path) }

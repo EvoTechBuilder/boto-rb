@@ -27,7 +27,7 @@ module Boto
           ensure_available!(name)
           dir = File.join(cwd, name)
           context = locals(name, driver)
-          files = Generator.new(Generator.official_dir(TEMPLATE)).generate(dir, context)
+          files = Generators::Base.new(Generators::Base.official_dir(TEMPLATE)).generate(dir, context)
           files += dev_container_files(dir, context) if dev_container
           Gemfiles::ProjectsGemfile.new(root: dir, projects: []).write(Gemfiles::GemfileMerger::HEADER)
           (files + [Gemfiles::ProjectsGemfile::FILE_NAME]).sort.each { |file| out.puts "create #{name}/#{file}" }
@@ -52,7 +52,7 @@ module Boto
           templates = [DEV_CONTAINER_BASE]
           templates << DEV_CONTAINER_COMPOSE unless locals[:database] == :sqlite
           templates.flat_map do |template|
-            Generator.new(Generator.official_dir(template)).generate(target, locals)
+            Generators::Base.new(Generators::Base.official_dir(template)).generate(target, locals)
                      .map { |file| File.join(DEV_CONTAINER_DIR, file) }
           end
         end

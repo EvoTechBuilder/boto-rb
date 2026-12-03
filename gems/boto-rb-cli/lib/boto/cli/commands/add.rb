@@ -19,7 +19,7 @@ module Boto
         def self.help = "#{super}\n\nTemplates: #{generatable_names.join(", ")}"
 
         def self.generatable_names
-          Boto::Templates.all.select { |template| Generator.available?(template) }.map(&:name)
+          Boto::Templates.all.select { |template| Generators::Base.available?(template) }.map(&:name)
         end
 
         def call
@@ -85,7 +85,7 @@ module Boto
           raise Error, Boto::Templates.unknown_message(name) unless Boto::Templates.key?(name)
 
           template = Boto::Templates.fetch(name)
-          raise Error, "template :#{template.name} has no files yet" unless Generator.available?(template)
+          raise Error, "template :#{template.name} has no files yet" unless Generators::Base.available?(template)
 
           template
         end
@@ -115,7 +115,7 @@ module Boto
         end
 
         def generate(template, project, driver)
-          Generator.for_template(template).generate(project_dir(project), template_locals(project, driver))
+          Generators::Base.for_template(template).generate(project_dir(project), template_locals(project, driver))
         end
 
         def project_dir(project) = File.join(cwd, project.path)

@@ -85,7 +85,7 @@ class Boto::CLI::ProjectFolderTest < Minitest::Test
     Boto::CLI::ProjectFolder.new(@dir, layout: Boto::ProjectLayout.new(project, dir: @dir))
   end
 
-  def file(path) = Boto::CLI::GeneratedFile.new(path: path, content: "")
+  def file(path) = Boto::CLI::Generators::GeneratedFile.new(path: path, content: "")
 
   def write(relative, content = "")
     absolute = File.join(@dir, relative)

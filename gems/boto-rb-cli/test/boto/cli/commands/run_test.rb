@@ -916,7 +916,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   def with_template_gems(declarations, mounts_refs: [])
     self.class.solution_dir # built before the fake gems are active, so the order of the tests does not matter
     template_gem = FakeTemplateGem.new
-    files = Boto::CLI::Generator.official_dir("webapi")
+    files = Boto::CLI::Generators::Base.official_dir("webapi")
     declarations.each do |name, http|
       template_gem.declare(name, http: http, files: files, mounts_refs: mounts_refs.include?(name))
     end

@@ -15,8 +15,8 @@ module Boto
       def gems = Gemfiles::DatabaseGems.declarations(@driver)
 
       def generate(target_dir)
-        source = Generator.official_dir(File.join(TEMPLATES_FOLDER, @driver.to_s))
-        Generator.new(source).generate(target_dir, solution: @solution, name: @project)
+        source = Generators::Base.official_dir(File.join(TEMPLATES_FOLDER, @driver.to_s))
+        Generators::Base.new(source).generate(target_dir, solution: @solution, name: @project)
       end
     end
   end

@@ -75,5 +75,5 @@ class Boto::CLI::ConstantNameTest < Minitest::Test
 
   private
 
-  def build(name) = Boto::CLI::ConstantName.new(name, namespace: NAMESPACE)
+  def build(name) = Boto::CLI::Generators::ConstantName.new(name, namespace: NAMESPACE)
 end

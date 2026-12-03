@@ -40,14 +40,14 @@ module Boto
         def self.help = [super, endpoint_help].join("\n\n")
 
         def self.endpoint_help
-          actions = EndpointConvention::KNOWN_ACTIONS.map { |action| action_row(action) }
+          actions = Generators::EndpointConvention::KNOWN_ACTIONS.map { |action| action_row(action) }
           ["Endpoint actions (the last part of the name; verb and path follow from it):", *actions,
            "", "Examples:", *EXAMPLES.map { "  #{_1}" }].join("\n")
         end
 
-        # Shows the convention for a sample resource, so the table cannot drift from EndpointConvention.
+        # Shows the convention for a sample resource, so the table cannot drift from Generators::EndpointConvention.
         def self.action_row(action)
-          rule = EndpointConvention.for("products/#{action}")
+          rule = Generators::EndpointConvention.for("products/#{action}")
           "  #{action.ljust(8)}#{rule.verb.upcase.ljust(8)}#{rule.path}"
         end
 
@@ -85,9 +85,9 @@ module Boto
         end
 
         def ensure_kind!(kind)
-          return if BlueprintBuilder::KINDS.include?(kind)
+          return if Generators::BlueprintBuilder::KINDS.include?(kind)
 
-          raise Error, %(unknown generator "#{kind}" (available: #{BlueprintBuilder::KINDS.join(", ")}))
+          raise Error, %(unknown generator "#{kind}" (available: #{Generators::BlueprintBuilder::KINDS.join(", ")}))
         end
 
         # With BOTO_PROJECT the project can be left out: a second word that is not a declared project is the name.
@@ -108,9 +108,11 @@ module Boto
         end
 
         def build_blueprint(project, kind, name, args, options)
-          BlueprintBuilder.new(project: project, folder: project_folder(project), layout: project_layout(project),
-                               gemfile: Gemfiles::GemfileEditor.new(cwd), project_gemfile: project_gemfile(project),
-                               clock: @clock)
+          Generators::BlueprintBuilder.new(project: project, folder: project_folder(project),
+                                           layout: project_layout(project),
+                                           gemfile: Gemfiles::GemfileEditor.new(cwd),
+                                           project_gemfile: project_gemfile(project),
+                                           clock: @clock)
                           .build(kind, name, args, options)
         end
 

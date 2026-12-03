@@ -59,5 +59,7 @@ class Boto::CLI::ModelFieldTest < Minitest::Test
 
   private
 
-  def model_field(spec) = Boto::CLI::ModelField.new(Boto::CLI::FieldSpec.parse(spec, namespace: NAMESPACE))
+  def model_field(spec)
+    Boto::CLI::Generators::ModelField.new(Boto::CLI::Generators::FieldSpec.parse(spec, namespace: NAMESPACE))
+  end
 end

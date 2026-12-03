@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Boto::CLI::ExtensionNameTest < Minitest::Test
-  EXTENSION_NAME = Boto::CLI::ExtensionName
+  EXTENSION_NAME = Boto::CLI::Generators::ExtensionName
 
   def test_strips_the_boto_prefixes
     assert_equal "gateway", EXTENSION_NAME.new("boto-rb-gateway").extension

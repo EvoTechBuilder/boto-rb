@@ -36,7 +36,8 @@ module Boto
           gems = ProjectGems.new(http: @http, driver: @driver, template_gem: @template_gem, frontend: frontend?).lines
           return write_frontend_gemfile(gems) if frontend?
 
-          Generator.new(Generator.official_dir(PROJECT_TEMPLATE)).generate(project_dir, gems: gems, name: @project.name)
+          Generators::Base.new(Generators::Base.official_dir(PROJECT_TEMPLATE))
+                          .generate(project_dir, gems: gems, name: @project.name)
         end
 
         # Regenerates Gemfile.projects from the projects of the new Botofile; returns the lines to print.
@@ -66,8 +67,8 @@ module Boto
         end
 
         def render_project_gemfile(gems)
-          source = File.read(File.join(Generator.official_dir(PROJECT_TEMPLATE), "Gemfile.erb"))
-          ERB.new(source, trim_mode: Generator::ERB_TRIM_MODE).result_with_hash(gems: gems, name: @project.name)
+          source = File.read(File.join(Generators::Base.official_dir(PROJECT_TEMPLATE), "Gemfile.erb"))
+          ERB.new(source, trim_mode: Generators::Base::ERB_TRIM_MODE).result_with_hash(gems: gems, name: @project.name)
         end
 
         def project_dir = File.join(@root, @project.path)

@@ -16,7 +16,7 @@ module Boto
         HTTP_LABEL = "http"
         NOT_AVAILABLE_NOTE = ", not available yet"
         # shortcut: the official files are only checked by folder name, not by content, upgrade if that gets ambiguous
-        DEFAULT_OFFICIAL_ROOT = Generator::TEMPLATES_ROOT
+        DEFAULT_OFFICIAL_ROOT = Generators::Base::TEMPLATES_ROOT
 
         def initialize(argv, out:, err:, cwd:, official_root: DEFAULT_OFFICIAL_ROOT)
           super(argv, out: out, err: err, cwd: cwd)

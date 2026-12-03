@@ -38,7 +38,8 @@ module Boto
           options = {}
           gem_name = parse_arguments(rest, options)
           check_options!(options)
-          scaffold = PluginScaffold.new(ExtensionName.new(gem_name, override: options[:name]), options, year: @year)
+          name = Generators::ExtensionName.new(gem_name, override: options[:name])
+          scaffold = Generators::PluginScaffold.new(name, options, year: @year)
           ensure_available!(gem_name)
           warn_reserved!(options)
           files = write_files(File.join(cwd, gem_name), scaffold)
@@ -60,8 +61,8 @@ module Boto
 
         def check_options!(options)
           check_template_options!(options)
-          ExtensionName.check_name!("plugin", options[:plugin]) if options.key?(:plugin)
-          ExtensionName.check_name!("template", options[:template]) if options.key?(:template)
+          Generators::ExtensionName.check_name!("plugin", options[:plugin]) if options.key?(:plugin)
+          Generators::ExtensionName.check_name!("template", options[:template]) if options.key?(:template)
           check_folder!(options[:folder]) if options.key?(:folder)
         end
 
@@ -102,7 +103,7 @@ module Boto
         def write_files(target, scaffold)
           locals = scaffold.locals
           scaffold.directories
-                  .flat_map { |directory| Generator.new(directory).generate(target, locals) }
+                  .flat_map { |directory| Generators::Base.new(directory).generate(target, locals) }
                   .sort
         end
       end

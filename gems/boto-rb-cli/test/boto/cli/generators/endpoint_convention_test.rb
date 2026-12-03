@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Boto::CLI::EndpointConventionTest < Minitest::Test
-  Convention = Boto::CLI::EndpointConvention
+  Convention = Boto::CLI::Generators::EndpointConvention
   Rule = Convention::Rule
 
   EXPECTED_RULES = {

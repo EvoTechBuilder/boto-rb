@@ -25,7 +25,7 @@ module Boto
         target = File.join(@root, IGNORE_FILE)
         return false if File.exist?(target)
 
-        FileUtils.cp(File.join(Generator.official_dir(SOLUTION_TEMPLATE), IGNORE_FILE), target)
+        FileUtils.cp(File.join(Generators::Base.official_dir(SOLUTION_TEMPLATE), IGNORE_FILE), target)
         true
       end
 

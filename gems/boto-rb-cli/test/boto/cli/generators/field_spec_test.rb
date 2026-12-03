@@ -176,7 +176,7 @@ class Boto::CLI::FieldSpecTest < Minitest::Test
 
   private
 
-  def parse(spec) = Boto::CLI::FieldSpec.parse(spec, namespace: NAMESPACE)
+  def parse(spec) = Boto::CLI::Generators::FieldSpec.parse(spec, namespace: NAMESPACE)
 
   def assert_invalid(spec)
     error = assert_raises(Boto::CLI::Error) { parse(spec) }

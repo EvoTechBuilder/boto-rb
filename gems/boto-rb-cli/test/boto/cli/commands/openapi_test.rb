@@ -189,7 +189,7 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
   def with_gem_project(http:)
     template = http ? "gemweb" : "gemjobs"
     template_gem = FakeTemplateGem.new
-    template_gem.declare(template, http: http, files: Boto::CLI::Generator.official_dir("webapi"))
+    template_gem.declare(template, http: http, files: Boto::CLI::Generators::Base.official_dir("webapi"))
     template_gem.activate
     Dir.mktmpdir do |root|
       dir = self.class.create_solution(root)

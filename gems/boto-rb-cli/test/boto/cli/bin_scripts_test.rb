@@ -22,7 +22,8 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
 
   def test_project_scripts_have_valid_syntax
     Dir.mktmpdir do |project|
-      Boto::CLI::Generator.new(Boto::CLI::Generator.official_dir("project")).generate(project, PROJECT_LOCALS)
+      generator = Boto::CLI::Generators::Base
+      generator.new(generator.official_dir("project")).generate(project, PROJECT_LOCALS)
 
       scripts = Dir.glob(File.join(project, "bin", "*"))
 
