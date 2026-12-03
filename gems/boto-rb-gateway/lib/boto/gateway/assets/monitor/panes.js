@@ -1,17 +1,51 @@
   function routesPane() {
-    return Promise.all([load(servicePath() + "/routes.json"), load(servicePath() + "/charts.json")]).then(function (pair) {
-      var routes = pair[0].routes;
-      return [chartsRow([requestsChart(pair[1]), latencyChart(pair[1])]),
+    var paths = ["/routes.json", "/charts.json", "/streams.json"];
+    return Promise.all(paths.map(function (path) { return load(servicePath() + path); })).then(function (results) {
+      var routes = results[0].routes;
+      var nodes = [chartsRow([requestsChart(results[1]), latencyChart(results[1])]),
         routes.length ? grid(ROUTE_HEADERS, routes.map(routeRow), null) : note(MESSAGES.noRequests)];
+      return results[2].routes.length ? nodes.concat(streamsSection(results[2])) : nodes;
     });
+  }
+
+  // Only shown when the service had streams in the period: under the route list, with the open ones of now.
+  function streamsSection(data) {
+    return [
+      el("h3", { className: "streams__title" }, "Streams"),
+      el("p", { className: "muted" }, fmt(data.open, 0) + " abertos agora"),
+      grid(STREAM_HEADERS, data.routes.map(streamRow), null)
+    ];
+  }
+
+  function streamRow(stream) {
+    return row([
+      cell(stream.route, "route-path"),
+      cell(fmt(stream.opened, 0), "num"),
+      cell(fmt(stream.resumed, 0), "num"),
+      cell(reasonsText(stream.rejected)),
+      cell(reasonsText(stream.closed)),
+      cell(fmt(stream.events_sent, 0), "num"),
+      cell(fmt(stream.serialization_failures + stream.write_failures, 0), "num"),
+      cell(fmt(stream.overflows, 0), "num"),
+      cell(ms(stream.duration.p50), "num"),
+      cell(ms(stream.duration.p95), "num")
+    ]);
+  }
+
+  // The reasons with a count, as "draining 2 · client 1"; "—" when none.
+  function reasonsText(counts) {
+    var parts = Object.keys(counts).filter(function (reason) { return counts[reason] > 0; })
+      .map(function (reason) { return reason + " " + counts[reason]; });
+    return parts.length ? parts.join(" · ") : "—";
   }
 
   function routeRow(route) {
     var unmatched = route.route == null;
     var flag = route.n_plus_one ? el("span", { className: "badge badge--n1", title: "Consultas repetidas num request" }, "N+1") : null;
+    var streamFlag = route.streams ? el("span", { className: "badge badge--stream", title: "Conexões SSE no período" }, "stream") : null;
     return row([
       cell(unmatched ? "—" : verbBadge(route.verb)),
-      cell(unmatched ? "sem rota (404 e 405)" : [route.route, flag], "route-path"),
+      cell(unmatched ? "sem rota (404 e 405)" : [route.route, flag, streamFlag], "route-path"),
       cell(spark(route.spark)),
       cell(fmt(route.requests_per_minute, 0), "num"),
       cell(ms(route.latency.p50), "num"),

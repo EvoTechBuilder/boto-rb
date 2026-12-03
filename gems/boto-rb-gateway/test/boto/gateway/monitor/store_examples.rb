@@ -220,8 +220,41 @@ module Boto
           @store.runtime_series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 60)
         end
 
+        def test_stream_routes_are_summed_across_instances_by_minute
+          ingest("streams" => BatchFixture.streams)
+          ingest("instance" => "pedidos-2", "process" => 4212, "streams" => BatchFixture.streams)
+
+          rows = stream_rows
+          assert_equal ["/ticks"], rows.map { |row| row["route"] }
+          assert_equal [4, 28, 2], [rows.first["opened"], rows.first["events_sent"], rows.first["duration"]["count"]]
+          assert_equal 2, rows.first["closed"]["end"]
+          assert_in_delta 1.04, rows.first["duration"]["sum"]
+          assert_equal [20, 80, 100, 30, 6, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0], rows.first["duration"]["buckets"]
+        end
+
+        def test_stream_rows_of_other_minutes_are_kept_apart
+          ingest("streams" => BatchFixture.streams)
+          ingest("to" => "2026-12-01T14:01:10Z", "streams" => BatchFixture.streams)
+
+          assert_equal [MINUTE_START, MINUTE_START + 60].map(&:to_i), stream_rows.map { |row| row["minute"].to_i }
+        end
+
+        def test_open_streams_are_the_last_batch_of_each_process
+          ingest("streams" => BatchFixture.streams("open" => 3))
+          ingest("streams" => BatchFixture.streams("open" => 1))
+          ingest("instance" => "pedidos-2", "process" => 4212, "streams" => BatchFixture.streams("open" => 5))
+          ingest("instance" => "pedidos-3")
+
+          assert_equal 6, @store.instances("pedidos").sum { |info| info["streams_open"].to_i }
+          assert_nil @store.instances("pedidos").find { |info| info["instance"] == "pedidos-3" }["streams_open"]
+        end
+
         def ingest(changes = {})
           @store.ingest(BatchSchema.validate(BatchFixture.batch(changes)), received_at: NOW)
+        end
+
+        def stream_rows
+          @store.streams(service: "pedidos", from: MINUTE_START - 60, to: MINUTE_START + 120)
         end
 
         def series

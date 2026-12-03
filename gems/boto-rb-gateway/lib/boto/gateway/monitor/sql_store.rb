@@ -27,6 +27,7 @@ module Boto
             service = batch["service"]
             minute = minute_of(batch["to"])
             SeriesWriter.new(@database).write(service, minute, batch)
+            StreamsWriter.new(@database).write(service, minute, batch["streams"]) if batch["streams"]
             writer = ErrorWriter.new(@database)
             BatchSchema::ERROR_SOURCES.each { |key, source| writer.write(service, batch[key], source) }
             NPlusOneWriter.new(@database).write(service, batch["n_plus_ones"])
@@ -49,6 +50,12 @@ module Boto
           rows = @database[:boto_monitor_series].where(service: service).where(Sequel[:minute] >= from)
                                                .where(Sequel[:minute] < to).order(:minute).all
           rows.map { |row| Rows.series(row) }
+        end
+
+        def streams(service:, from:, to:)
+          rows = @database[:boto_monitor_streams].where(service: service).where(Sequel[:minute] >= from)
+                                                 .where(Sequel[:minute] < to).order(:minute).all
+          Rows.streams(rows)
         end
 
         def runtime_series(service:, from:, to:)
@@ -90,6 +97,7 @@ module Boto
         def purge(before_metrics:, before_traces:)
           @database[:boto_monitor_series].where(Sequel[:minute] < before_metrics).delete
           @database[:boto_monitor_runtime].where(Sequel[:minute] < before_metrics).delete
+          @database[:boto_monitor_streams].where(Sequel[:minute] < before_metrics).delete
           @database[:boto_monitor_instances].where(Sequel[:last_seen_at] < before_metrics).delete
           @database[:boto_monitor_traces].where(Sequel[:received_at] < before_traces).delete
           @database[:boto_monitor_errors].where(Sequel[:last_at] < before_traces).delete

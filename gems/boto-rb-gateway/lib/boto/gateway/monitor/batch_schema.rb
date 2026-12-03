@@ -71,6 +71,11 @@ module Boto
         POOL_KEYS = %w[size in_use].freeze
         # Runtime fields the agent sends as deltas of the batch interval: the rows of a minute add them up.
         SUMMED_RUNTIME = %w[cpu gc_count dropped].freeze
+        MAX_STREAM_ROUTES = 200
+        # The fixed reasons of the stream observer: a reason the gateway does not know is left out of the batch.
+        STREAM_COUNTERS = %w[opened resumed events_sent serialization_failures write_failures overflows].freeze
+        STREAM_REJECTIONS = %w[max_connections max_per_client draining pubsub].freeze
+        STREAM_CLOSINGS = %w[end client max_duration shutdown overflow error pubsub].freeze
 
         class << self
           def validate(batch)
@@ -99,6 +104,7 @@ module Boto
                                                 max: MAX_BROWSER_ERRORS) do |item|
                 BrowserErrorEntry.call(item)
               end,
+              "streams" => Streams.call(data["streams"]),
               "traces" => list(data["traces"], "traces", max: MAX_TRACES).map { |item| TraceEntry.call(item) },
               "runtime" => Runtime.call(data["runtime"])
             }

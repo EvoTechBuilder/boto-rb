@@ -17,7 +17,8 @@ module Boto
             instances[batch["instance"]] = {
               "last_seen" => received_at, "started_at" => Time.iso8601(batch["started_at"]),
               "process" => batch["process"],
-              "in_flight" => batch["in_flight"], "runtime" => batch["runtime"]
+              "in_flight" => batch["in_flight"], "runtime" => batch["runtime"],
+              "streams_open" => batch.dig("streams", "open")
             }
           end
 

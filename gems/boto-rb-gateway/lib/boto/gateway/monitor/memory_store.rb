@@ -21,6 +21,7 @@ module Boto
           @mutex = Mutex.new
           @series = SeriesTable.new
           @runtime = RuntimeTable.new
+          @streams = StreamTable.new
           @traces = TraceTable.new(max_traces:)
           @errors = ErrorTable.new(max_errors:)
           @n_plus_ones = NPlusOneTable.new
@@ -34,6 +35,7 @@ module Boto
             minute = minute_of(batch["to"])
             @series.add(service, minute, batch)
             @runtime.add(service, minute, batch)
+            @streams.add(service, minute, batch["streams"]) if batch["streams"]
             @traces.add(service, batch["traces"])
             BatchSchema::ERROR_SOURCES.each { |key, source| @errors.add(service, batch[key], source) }
             @n_plus_ones.add(service, batch["n_plus_ones"])
@@ -56,6 +58,10 @@ module Boto
 
         def runtime_series(service:, from:, to:)
           read { @runtime.rows(service:, from:, to:) }
+        end
+
+        def streams(service:, from:, to:)
+          read { @streams.rows(service:, from:, to:) }
         end
 
         def errors(service, source: DEFAULT_ERROR_SOURCE)
@@ -95,6 +101,7 @@ module Boto
           cutoff = now - @window
           @series.prune(cutoff)
           @runtime.prune(cutoff)
+          @streams.prune(cutoff)
           @traces.prune(cutoff)
           @errors.prune(cutoff)
           @n_plus_ones.prune(cutoff)

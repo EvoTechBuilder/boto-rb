@@ -45,7 +45,8 @@ module Boto
           end
 
           def instance_values(batch, received_at)
-            { boto_version: batch["boto"], last_seen_at: received_at, in_flight: batch["in_flight"] }
+            { boto_version: batch["boto"], last_seen_at: received_at, in_flight: batch["in_flight"],
+              streams_open: batch.dig("streams", "open") }
           end
 
           def runtime_values(batch)

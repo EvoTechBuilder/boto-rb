@@ -18,7 +18,8 @@ module Boto
           raise NotImplementedError
         end
 
-        # Hashes with "instance", "started_at", "last_seen", "process", "in_flight" and "runtime" for each instance.
+        # Hashes with "instance", "started_at", "last_seen", "process", "in_flight", "streams_open" and "runtime" for
+        # each instance. "streams_open" is nil when the app has no stream observer.
         def instances(service)
           raise NotImplementedError
         end
@@ -26,6 +27,12 @@ module Boto
         # Per-minute rows in [from, to): "minute", "kind" ("routes", "operations", "page" or "browser_call"), the
         # labels of the kind, and "count", "sum" and "buckets" summed across the instances.
         def series(service:, from:, to:)
+          raise NotImplementedError
+        end
+
+        # Per-minute rows per route in [from, to): "minute", "route", the counters of the stream series ("opened",
+        # "resumed", "events_sent", ...), "rejected" and "closed" by reason, and "duration" (count, sum, buckets).
+        def streams(service:, from:, to:)
           raise NotImplementedError
         end
 

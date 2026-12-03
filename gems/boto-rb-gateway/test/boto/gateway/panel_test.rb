@@ -143,6 +143,28 @@ module Boto
         assert_includes stylesheet, ".badge--n1"
       end
 
+      def test_monitor_streams_json_is_answered_through_the_panel
+        app = gateway_app
+        now = Time.now
+        batch = recent_batch(now).merge("streams" => Monitor::BatchFixture.streams)
+        Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: now)
+
+        response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/streams.json")
+
+        assert_equal 200, response.status
+        streams = JSON.parse(response.body)
+        assert_equal [2, ["/ticks"]], [streams["open"], streams["routes"].map { |route| route["route"] }]
+      end
+
+      def test_monitor_script_has_the_streams_section_and_the_route_badge
+        script = mock.get("/_boto/monitor.js").body
+        stylesheet = mock.get("/_boto/panel.css").body
+
+        assert_includes script, "streams.json"
+        assert_includes script, "streamsSection"
+        assert_includes stylesheet, ".badge--stream"
+      end
+
       def test_stylesheet_has_the_spa_classes_of_the_design
         stylesheet = mock.get("/_boto/panel.css").body
 

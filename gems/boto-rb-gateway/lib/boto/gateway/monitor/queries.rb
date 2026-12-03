@@ -45,8 +45,15 @@ module Boto
 
         def routes(service:, period:)
           period = Period.parse(period)
-          view = RouteView.new(period:, now: @clock.now, flagged: n_plus_one_keys(service, period))
+          view = RouteView.new(period:, now: @clock.now, flagged: n_plus_one_keys(service, period),
+                               streamed: stream_routes(service, period))
           { "routes" => view.call(route_rows(service, period)) }
+        end
+
+        def streams(service:, period:)
+          period = Period.parse(period)
+          { "open" => @live.of(service).sum { |info| info["streams_open"].to_i },
+            "routes" => Streams.new(stream_rows(service, period)).call }
         end
 
         def charts(service:, period:)
@@ -111,6 +118,16 @@ module Boto
         # Route keys with an N+1 group seen in the period, so the route list can flag them.
         def n_plus_one_keys(service, period)
           recent_n_plus_ones(service, period).map { |entry| RouteView.key(entry) }
+        end
+
+        # Routes with a stream in the period, by route only: the stream series have no verb.
+        def stream_routes(service, period)
+          stream_rows(service, period).map { |row| row["route"] }.uniq
+        end
+
+        def stream_rows(service, period)
+          from, to = period.window(@clock.now)
+          @store.streams(service: service, from: from, to: to)
         end
 
         def recent_n_plus_ones(service, period)

@@ -26,7 +26,8 @@ module Boto
           %r{\A/services/(?<service>#{SERVICE})/runtime\.json\z} => :runtime,
           %r{\A/services/(?<service>#{SERVICE})/pages\.json\z} => :pages,
           %r{\A/services/(?<service>#{SERVICE})/browser_errors\.json\z} => :browser_errors,
-          %r{\A/services/(?<service>#{SERVICE})/browser_calls\.json\z} => :browser_calls
+          %r{\A/services/(?<service>#{SERVICE})/browser_calls\.json\z} => :browser_calls,
+          %r{\A/services/(?<service>#{SERVICE})/streams\.json\z} => :streams
         }.freeze
 
         def initialize(queries:)

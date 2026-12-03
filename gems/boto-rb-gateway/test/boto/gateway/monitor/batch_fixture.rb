@@ -84,6 +84,19 @@ module Boto
             "dropped" => 0 }.merge(changes)
         end
 
+        def self.streams(changes = {})
+          { "open" => 2, "routes" => [stream_route] }.merge(changes)
+        end
+
+        def self.stream_route(changes = {})
+          { "route" => "/ticks", "opened" => 2, "resumed" => 1, "events_sent" => 14, "serialization_failures" => 0,
+            "write_failures" => 0, "overflows" => 0,
+            "rejected" => { "max_connections" => 0, "max_per_client" => 0, "draining" => 0, "pubsub" => 0 },
+            "closed" => { "end" => 1, "client" => 0, "max_duration" => 0, "shutdown" => 0, "overflow" => 0,
+                          "error" => 0, "pubsub" => 0 },
+            "duration" => { "count" => 1, "sum" => 0.52, "buckets" => buckets } }.merge(changes)
+        end
+
         def self.buckets
           [10, 40, 50, 15, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
         end

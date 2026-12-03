@@ -87,6 +87,18 @@ module Boto
           assert_equal ["recent"], @store.errors("pedidos", source: "browser").map { |error| error["fingerprint"] }
         end
 
+        def test_purge_drops_the_streams_older_than_the_metrics_cut_off
+          ingest("streams" => BatchFixture.streams)
+          recent = BatchFixture.batch("from" => "2026-12-01T14:05:00Z", "to" => "2026-12-01T14:05:10Z",
+                                      "streams" => BatchFixture.streams("open" => 0))
+          @store.ingest(BatchSchema.validate(recent), received_at: Time.utc(2026, 12, 1, 14, 5, 10))
+
+          @store.purge(before_metrics: MINUTE_START + 180, before_traces: MINUTE_START + 180)
+
+          rows = @store.streams(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600)
+          assert_equal [(MINUTE_START + 300).to_i], rows.map { |row| row["minute"].to_i }
+        end
+
         def test_purge_drops_only_what_is_older_than_each_cut_off
           ingest
           later = BatchFixture.batch(

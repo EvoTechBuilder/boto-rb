@@ -64,5 +64,7 @@
   var ROUTE_HEADERS = [["Método"], ["Rota"], ["Requests"], ["req/min", true], ["p50", true], ["p95", true], ["p99", true], ["Erros", true]];
   var TRACE_HEADERS = [["Quando"], ["Request"], ["Status", true], ["Duração", true], ["Por que foi guardado"]];
   var N_PLUS_ONE_HEADERS = [["Rota"], ["Consulta"], ["Vezes", true], ["Máx. repetições", true], ["Última vez"], ["Trace"]];
+  var STREAM_HEADERS = [["Rota"], ["Abertos", true], ["Retomados", true], ["Recusas"], ["Fechamentos"], ["Eventos", true],
+    ["Falhas", true], ["Overflows", true], ["p50", true], ["p95", true]];
   var RUNTIME_HEADERS = [["Instância"], ["Desde"], ["Workers", true], ["CPU"], ["Memória"], ["GC/min", true], ["Pool do banco"], ["Em andamento", true], ["Último lote"]];
 

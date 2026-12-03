@@ -51,7 +51,30 @@ module Boto
           def instance(row, runtime)
             { "instance" => row[:instance], "started_at" => row[:started_at], "last_seen" => row[:last_seen_at],
               "process" => row[:process],
-              "in_flight" => row[:in_flight], "runtime" => runtime }
+              "in_flight" => row[:in_flight], "streams_open" => row[:streams_open], "runtime" => runtime }
+          end
+
+          # The rows of a minute and route are summed here: the same key can have one row per gateway worker.
+          def streams(rows)
+            rows.group_by { |row| [row[:minute], row[:route]] }.map do |(minute, route), group|
+              { "minute" => minute, "route" => route }.merge(StreamPoint.total(group.map { |row| stream_point(row) }))
+            end
+          end
+
+          def stream_point(row)
+            BatchSchema::STREAM_COUNTERS.to_h { |key| [key, row[key.to_sym]] }.merge(
+              "rejected" => JSON.parse(row[:rejected]), "closed" => JSON.parse(row[:closed]),
+              "duration" => { "count" => row[:duration_count], "sum" => row[:duration_sum],
+                              "buckets" => JSON.parse(row[:duration_buckets]) }
+            )
+          end
+
+          def stream_columns(point)
+            BatchSchema::STREAM_COUNTERS.to_h { |key| [key.to_sym, point[key]] }.merge(
+              rejected: JSON.generate(point["rejected"]), closed: JSON.generate(point["closed"]),
+              duration_count: point["duration"]["count"], duration_sum: point["duration"]["sum"],
+              duration_buckets: JSON.generate(point["duration"]["buckets"])
+            )
           end
 
           def runtime_series(row)
