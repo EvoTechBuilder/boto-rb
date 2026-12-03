@@ -5,6 +5,9 @@ module Boto
     module Generators
       # Turns `boto generate repository <project> <entity>` into the repository file and its test.
       class RepositoryBlueprint
+        # A model the repository wraps: its name in the project that owns it, and its constant there.
+        ModelRef = Data.define(:name, :constant)
+
         SUFFIX = "repository"
         LAYOUT_KIND = :repositories
         TEST_DIR = "test"
@@ -21,13 +24,14 @@ module Boto
 
         attr_reader :table
 
-        def initialize(name:, namespace:, layout:, table: nil)
+        # model: the ModelRef of another project's model (--model); by default, the model of this project named as the repository.
+        def initialize(name:, namespace:, layout:, table: nil, model: nil)
           raise Error, NAME_MESSAGE if name.end_with?("_#{SUFFIX}")
 
           @folder = layout.folder(LAYOUT_KIND)
-          @entity = ConstantName.new(name, namespace: namespace)
+          @model = model || own_model(name, namespace)
           @repository = ConstantName.new("#{name}_#{SUFFIX}", namespace: namespace)
-          @table = table || default_table(name)
+          @table = table || default_table(@model.name)
           raise Error, format(TABLE_MESSAGE, @table) unless TABLE_PATTERN.match?(@table)
         end
 
@@ -40,6 +44,10 @@ module Boto
         end
 
         private
+
+        def own_model(name, namespace)
+          ModelRef.new(name: name, constant: ConstantName.new(name, namespace: namespace).constant)
+        end
 
         def default_table(name)
           last = name.split("/").last
@@ -62,7 +70,7 @@ module Boto
         def locals
           {
             constant: constant,
-            entity: @entity.constant,
+            entity: @model.constant,
             table: @table,
             test_class: "#{constant}#{TEST_CLASS_SUFFIX}"
           }

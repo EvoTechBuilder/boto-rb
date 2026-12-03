@@ -23,6 +23,8 @@ module Boto
                      description: "Do not deduce the response schema from the action (endpoint)"),
           Option.new(key: :table, flags: %w[--table], argument: "NAME",
                      description: "Table of the repository or migration with fields (default: plural of the name)"),
+          Option.new(key: :model, flags: %w[--model], argument: "PROJECT/MODEL",
+                     description: "Model of this project or of one it references, wrapped by the repository"),
           Option.new(key: :skip_repository, flags: %w[--skip-repository],
                      description: "Do not generate the repository (model)"),
           Option.new(key: :skip_migration, flags: %w[--skip-migration],
@@ -67,7 +69,7 @@ module Boto
           raise Error, USAGE if [project_name, name].any?(&:nil?)
 
           project = find_project(plan, project_name, explicit: explicit)
-          blueprint = build_blueprint(project, kind, name, args, options)
+          blueprint = build_blueprint(plan, project, kind, name, args, options)
           files = blueprint.files(with_test: with_test?(plan, project, options))
           ensure_writable!(project, files, force: options[:force])
           ensure_no_clash!(project, files, blueprint.constant)
@@ -107,9 +109,9 @@ module Boto
           project
         end
 
-        def build_blueprint(project, kind, name, args, options)
-          Generators::BlueprintBuilder.new(project: project, folder: project_folder(project),
-                                           layout: project_layout(project),
+        def build_blueprint(plan, project, kind, name, args, options)
+          Generators::BlueprintBuilder.new(project: project, projects: plan.projects, folder: project_folder(project),
+                                           folder_for: method(:project_folder), layout: project_layout(project),
                                            gemfile: Gemfiles::GemfileEditor.new(cwd),
                                            project_gemfile: project_gemfile(project),
                                            clock: @clock)

@@ -66,8 +66,70 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
   def test_table_option_only_applies_to_repository
     error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product --table items]) }
 
-    assert_equal "--table only applies to repository", error.message
+    assert_equal "--table only applies to repository and migration", error.message
   end
+
+  def test_model_option_wraps_the_model_of_a_referenced_project
+    add_catalog_with_product
+
+    generate(%w[repository sales product --model catalog/product --skip-tests])
+
+    assert_equal <<~RUBY, read("apps/sales/repositories/product_repository.rb")
+      # frozen_string_literal: true
+
+      class Sales::ProductRepository < Boto::Repository
+        entity Catalog::Product
+        table :products
+      end
+    RUBY
+  end
+
+  def test_model_option_takes_the_table_of_the_model_not_of_the_repository_name
+    add_catalog_with_product
+
+    generate(%w[repository sales item --model catalog/product --skip-tests])
+
+    assert_includes read("apps/sales/repositories/item_repository.rb"), "  entity Catalog::Product\n"
+    assert_includes read("apps/sales/repositories/item_repository.rb"), "  table :products\n"
+  end
+
+  def test_model_option_table_overrides_the_model_table
+    add_catalog_with_product
+
+    generate(%w[repository sales product --model catalog/product --table items --skip-tests])
+
+    assert_includes read("apps/sales/repositories/product_repository.rb"), "  table :items\n"
+  end
+
+  def test_model_option_refuses_a_project_that_is_not_referenced
+    error = assert_raises(Boto::CLI::Error) { generate(%w[repository catalogo product --model pedidos/product]) }
+
+    assert_equal "pedidos is not referenced by catalogo (bin/boto ref catalogo pedidos)", error.message
+    refute File.exist?(File.join(@dir, "apps/catalogo/repositories/product_repository.rb"))
+  end
+
+  def test_model_option_refuses_a_model_that_was_not_generated
+    add_library("catalog")
+    Boto::CLI::Commands::Add.new(%w[webapi sales --refs catalog], cwd: @dir, out: @out, err: @err).call
+
+    error = assert_raises(Boto::CLI::Error) { generate(%w[repository sales product --model catalog/product]) }
+
+    assert_equal %(unknown model "catalog/product" (generate it first)), error.message
+    refute File.exist?(File.join(@dir, "apps/sales/repositories/product_repository.rb"))
+  end
+
+  def test_model_option_only_applies_to_repository
+    error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product --model catalogo/product]) }
+
+    assert_equal "--model only applies to repository", error.message
+  end
+
+  def test_model_option_needs_a_project_and_a_model
+    error = assert_raises(Boto::CLI::Error) { generate(%w[repository catalogo product --model catalog]) }
+
+    assert_equal "--model takes <project>/<model>, like catalog/product", error.message
+  end
+
 
   def test_repository_is_refused_when_another_folder_has_the_same_file
     path = "apps/catalogo/operations/product_repository.rb"
@@ -77,5 +139,15 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[repository catalogo product]) }
 
     assert_equal "Catalogo::ProductRepository already exists in #{path}", error.message
+  end
+
+  private
+
+  # A library with a generated product, referenced by the webapi sales.
+  def add_catalog_with_product
+    add_library("catalog")
+    Boto::CLI::Commands::Add.new(%w[webapi sales --refs catalog], cwd: @dir, out: @out, err: @err).call
+    generate(%w[model catalog product name:string{120} price:decimal{10,2}])
+    @out = StringIO.new
   end
 end

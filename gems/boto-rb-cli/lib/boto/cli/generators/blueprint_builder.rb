@@ -15,15 +15,22 @@ module Boto
         CREATE_PREFIX = "create_"
         MIGRATION_TABLE_MESSAGE = "migration with fields needs a create_<table> name or --table"
         MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
+        MODEL_REFERENCE = %r{\A([^/]+)/(.+)\z}
+        MODEL_REFERENCE_MESSAGE = "--model takes <project>/<model>, like catalog/product"
+        NOT_REFERENCED_MESSAGE = "%{project} is not referenced by %{owner} (bin/boto ref %{owner} %{project})"
+        UNKNOWN_MODEL_MESSAGE = %(unknown model "%s" (generate it first))
         MODEL_SHAPE_FLAGS = { no_id: "--no-id", no_timestamps: "--no-timestamps" }.freeze
         SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
         TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
 
         # gemfile and project_gemfile tell whether a model can have its repository and migration.
         # layout tells where each kind of file goes; folder checks what is already there.
-        def initialize(project:, folder:, layout:, gemfile:, project_gemfile:, clock: Time)
+        # projects are the solution's, in Botofile order; folder_for gives the ProjectFolder of any of them.
+        def initialize(project:, projects:, folder:, folder_for:, layout:, gemfile:, project_gemfile:, clock: Time)
           @project = project
+          @projects = projects
           @folder = folder
+          @folder_for = folder_for
           @layout = layout
           @gemfile = gemfile
           @project_gemfile = project_gemfile
@@ -35,6 +42,7 @@ module Boto
 
           ensure_no_endpoint_options!(options)
           ensure_no_table_option!(kind, options)
+          ensure_model_option!(kind, options)
           ensure_no_model_options!(kind, options)
           ensure_no_fields!(kind, args)
           return repository(name, options) if kind == REPOSITORY_KIND
@@ -57,7 +65,13 @@ module Boto
         def ensure_no_table_option!(kind, options)
           return if TABLE_KINDS.include?(kind) || options[:table].nil?
 
-          raise Error, "--table only applies to repository"
+          raise Error, "--table only applies to repository and migration"
+        end
+
+        def ensure_model_option!(kind, options)
+          return if kind == REPOSITORY_KIND || options[:model].nil?
+
+          raise Error, "--model only applies to repository"
         end
 
         def ensure_no_model_options!(kind, options)
@@ -90,13 +104,39 @@ module Boto
         end
 
         def repository(name, options)
-          RepositoryBlueprint.new(name: name, namespace: namespace, layout: @layout, table: options[:table])
+          model = options[:model] && referenced_model(options[:model])
+          RepositoryBlueprint.new(name: name, namespace: namespace, layout: @layout,
+                                  table: options[:table], model: model)
+        end
+
+        # `<project>/<model>`: the model must be in this project or in one it references, and already generated.
+        def referenced_model(reference)
+          match = MODEL_REFERENCE.match(reference) or raise Error, MODEL_REFERENCE_MESSAGE
+          project_name, model_name = match.captures
+          owner = referenced_project(project_name)
+          constant = ConstantName.new(model_name, namespace: owner.namespace_name).constant
+          raise Error, format(UNKNOWN_MODEL_MESSAGE, reference) unless @folder_for.call(owner).model?(model_name)
+
+          RepositoryBlueprint::ModelRef.new(name: model_name, constant: constant)
+        end
+
+        def referenced_project(name)
+          return @project if name == @project.name
+          return @projects.find { _1.name == name } if @project.refs.include?(name)
+
+          raise Error, format(NOT_REFERENCED_MESSAGE, project: name, owner: @project.name)
         end
 
         def model(name, args, options)
           ModelBuilder.new(project: @project, folder: @folder, layout: @layout, gemfile: @gemfile,
-                           project_gemfile: @project_gemfile, fields: method(:fields), clock: @clock)
+                           project_gemfile: @project_gemfile, fields: method(:fields), clock: @clock,
+                           consumer: consumer)
                       .build(name, args, options)
+        end
+
+        # The first HTTP project, in Botofile order, that references this one: it stores this project's models.
+        def consumer
+          @projects.find { Boto::Templates.http?(_1.template) && _1.refs.include?(@project.name) }&.name
         end
 
         def ensure_no_fields!(kind, args)

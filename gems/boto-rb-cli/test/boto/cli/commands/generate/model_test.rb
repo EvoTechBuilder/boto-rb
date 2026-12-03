@@ -331,6 +331,22 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     refute File.exist?(File.join(@dir, "libs/dominio/db/migrations"))
   end
 
+  def test_library_note_names_the_http_project_that_references_it
+    add_library("catalog")
+    Boto::CLI::Commands::Add.new(%w[webapi sales --refs catalog], cwd: @dir, out: @out, err: @err).call
+    @out = StringIO.new
+
+    generate(%w[model catalog product name:string{120}], clock: clock_at(CLOCK_TIME))
+
+    assert_equal <<~OUT, @out.string
+      create libs/catalog/models/product.rb
+      create libs/catalog/test/models/product_test.rb
+      note: catalog is a library, so its models have no table. Store them in the
+            project that owns the data:
+              bin/boto g repository sales product --model catalog/product
+    OUT
+  end
+
   def test_library_without_boto_rb_data_gets_the_same_note
     add_library("dominio")
     @out = StringIO.new
