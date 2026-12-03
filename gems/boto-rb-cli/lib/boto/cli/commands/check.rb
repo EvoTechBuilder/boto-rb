@@ -27,6 +27,8 @@ module Boto
           warn_loaded_folders(plan, names)
           warn_middleware_names(plan, names)
           warn_gateway_root(plan, names)
+          warn_stream_pub_sub(plan, names)
+          warn_memory_pub_sub(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -112,11 +114,32 @@ module Boto
                                         .each { err.puts _1 }
         end
 
-        # Boots the gateway to read its routes. A project that does not boot is reported by the boot itself.
+        def warn_stream_pub_sub(plan, names)
+          http_projects(plan, names).flat_map { stream_pub_sub_warnings(plan, _1) }.each { err.puts _1 }
+        end
+
+        def warn_memory_pub_sub(plan, names)
+          http_projects(plan, names).flat_map { memory_pub_sub_warnings(plan, _1) }.each { err.puts _1 }
+        end
+
         def gateway_root_warnings(plan, project)
+          Warnings::GatewayRoot.new(project: project.name, endpoints: endpoints_of(plan, project)).warnings
+        end
+
+        def stream_pub_sub_warnings(plan, project)
+          Warnings::StreamPubSub.new(project: project.name, endpoints: endpoints_of(plan, project),
+                                     configuration: configuration_for(plan, project.name)).warnings
+        end
+
+        def memory_pub_sub_warnings(plan, project)
+          Warnings::MemoryPubSub.new(project: project.name, configuration: configuration_for(plan, project.name)).warnings
+        end
+
+        # Boots the project in development to read its endpoints (routes and streams do not depend on production
+        # secrets). A project that does not boot is reported by the boot itself, so it has no endpoints here.
+        def endpoints_of(plan, project)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
-          endpoints = boot.app(project.name, env_name: ROUTES_ENV_NAME).endpoints
-          Warnings::GatewayRoot.new(project: project.name, endpoints: endpoints).warnings
+          boot.app(project.name, env_name: ROUTES_ENV_NAME).endpoints
         rescue StandardError
           []
         ensure
