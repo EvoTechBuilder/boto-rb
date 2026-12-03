@@ -12,3 +12,8 @@
 
 # graphify: grafo local gerado pelo /graphify
 graphify-out/
+
+# site de documentação (Jekyll): artefatos de build
+site/_site/
+site/.jekyll-cache/
+site/vendor/

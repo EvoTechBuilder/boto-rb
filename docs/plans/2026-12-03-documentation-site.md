@@ -43,9 +43,14 @@ inglês.
 - **Comando de prova** (de `site/`, com `timeout 300`):
   ```sh
   bundle exec jekyll build --strict_front_matter
-  bundle exec htmlproofer _site --disable-external --allow-hash-href
+  LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 bundle exec htmlproofer _site \
+    --disable-external --allow-hash-href --swap-urls '^/boto-rb:'
   ```
-  Ele precisa terminar sem warning e sem link quebrado.
+  Ele precisa terminar sem warning e sem link quebrado. Sem o locale UTF-8,
+  o htmlproofer confere 0 links e diz que passou.
+- **`parent` casa pelo título do pai:** uma página filha em pt-BR usa
+  `parent: Guia` (ou `Referência`, `Primeiros passos`). O `layout: default`
+  vem do `defaults` do `_config.yml`.
 - **Limites para os subagentes:** sem `git reset`, `git stash` ou
   `git checkout`, e sem commit. Nada roda em segundo plano.
 
@@ -324,3 +329,23 @@ task 1.
 
 A task 1 roda sozinha e decide o resto. As tasks 5 a 9 escrevem arquivos
 diferentes e rodam em paralelo, assim como as 10 a 12. Um commit por task.
+
+## Resultado das tasks
+
+- **Task 1 (2026-12-03):** o polyglot funciona com o `just-the-docs` para o
+  menu e para a página sem tradução. A busca precisou de um gerador próprio,
+  `site/search/search-data.json`, que filtra por `site.active_lang`. Ele
+  fica fora de `assets/`, porque o `exclude_from_localization` o tiraria do
+  build pt-BR.
+  - **Ajustes no `_config.yml`:**
+    - `disable_disk_cache`, porque o cache em disco correu entre os builds
+      de cada idioma (`Errno::EINVAL`);
+    - os avisos de Sass do tema silenciados;
+    - o `layout: default` por `defaults`.
+  - **Ficam para a task 3:**
+    - o `<html lang>` sai `en-US` em pt-BR, porque o `head` do tema lê
+      `site.lang`;
+    - não há `hreflang`;
+    - a página sem tradução não entra no menu pt-BR.
+  - **Versões:** jekyll 4.4.1, just-the-docs 0.12.0, jekyll-polyglot
+    1.14.0 e html-proofer 5.2.3.

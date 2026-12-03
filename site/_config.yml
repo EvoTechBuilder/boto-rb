@@ -1,0 +1,26 @@
+title: Boto
+baseurl: /boto-rb
+url: https://evotechbuilder.github.io
+theme: just-the-docs
+plugins:
+  - jekyll-polyglot
+languages: ["en", "pt-BR"]
+default_lang: "en"
+exclude_from_localization: ["assets"]
+search_enabled: true
+# The polyglot builds each language in its own process; the shared disk cache raced (Errno::EINVAL) between them.
+disable_disk_cache: true
+# The theme's own Sass still uses @import and the global color functions; its deprecations are not ours to fix.
+sass:
+  quiet_deps: true
+  silence_deprecations: [import, global-builtin, color-functions]
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - _tutorial
+  - script
+  - test
