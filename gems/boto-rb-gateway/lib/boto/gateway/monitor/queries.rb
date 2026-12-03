@@ -14,9 +14,6 @@ module Boto
         DEFAULT_STALE_AFTER = 120
         DEFAULT_TRACE_LIMIT = 50
         BROWSER_ERROR_SOURCE = "browser"
-        # Seconds before the current minute read for the current state (latest minute and gc rates).
-        CURRENT_LOOKBACK = 120
-        SECONDS_PER_MINUTE = 60
 
         def self.iso(time)
           time&.getutc&.iso8601
@@ -25,15 +22,16 @@ module Boto
         def initialize(store:, clock: Time, stale_after: DEFAULT_STALE_AFTER)
           @store = store
           @clock = clock
-          @stale_after = stale_after
+          @live = LiveInstances.new(store:, clock:, stale_after:)
+          @cards = ServiceCards.new(store:, clock:, live: @live)
         end
 
         def solution(period:)
           period = Period.parse(period)
-          all = service_names.to_h { |name| [name, @store.instances(name)] }
-          live = all.transform_values { |infos| live_only(infos) }
+          all = @cards.names.to_h { |name| [name, @store.instances(name)] }
+          live = all.transform_values { |infos| @live.only(infos) }
           live_infos = live.values.flatten
-          Points.summary(solution_point(period), period.seconds).merge(
+          Points.summary(@cards.total(period), period.seconds).merge(
             "period" => period.name, "services" => live.count { |_name, infos| infos.any? },
             "instances" => live_infos.size, "in_flight" => live_infos.sum { |info| info["in_flight"].to_i },
             "last_batch_at" => self.class.iso(all.values.flatten.map { |info| info["last_seen"] }.max)
@@ -42,17 +40,13 @@ module Boto
 
         def services(period:)
           period = Period.parse(period)
-          { "services" => service_names.map { |name| service_card(name, period) } }
+          { "services" => @cards.cards(period) }
         end
 
         def routes(service:, period:)
           period = Period.parse(period)
-          groups = route_rows(service, period).group_by { |row| route_key(row) }
-          flagged = n_plus_one_keys(service, period)
-          entries = groups.map do |key, rows|
-            route_entry(key, rows, period).merge("n_plus_one" => flagged.include?(key))
-          end
-          { "routes" => entries.sort_by { |entry| [entry["route"].nil? ? 1 : 0, -entry["requests"]] } }
+          view = RouteView.new(period:, now: @clock.now, flagged: n_plus_one_keys(service, period))
+          { "routes" => view.call(route_rows(service, period)) }
         end
 
         def charts(service:, period:)
@@ -107,60 +101,21 @@ module Boto
         end
 
         def runtime(service:)
-          live = live_instances(service)
-          rows = live_runtime(service, live)
+          live = @live.of(service)
+          rows = @live.runtime(service, live)
           { "instances" => live.map { |info| RuntimeView.instance_view(rows_of(rows, info), info, current_minute) } }
         end
 
         private
 
-        def solution_point(period)
-          Points.total(service_names.flat_map { |name| route_rows(name, period) })
-        end
-
-        def service_card(name, period)
-          rows = route_rows(name, period)
-          live = live_instances(name)
-          current = RuntimeView.totals(RuntimeView.current(live_runtime(name, live), current_minute))
-          Points.summary(Points.total(rows), period.seconds).merge(
-            "name" => name, "kind" => kind_of(name, period), "health" => nil, "instances" => live.size,
-            "spark" => Points.spark(rows, @clock.now).map { |count| count / SECONDS_PER_MINUTE.to_f },
-            "cpu" => current["cores"], "cpu_limit" => current["cpu_limit"],
-            "memory" => current["memory"], "memory_limit" => current["memory_limit"]
-          )
-        end
-
-        def route_key(row)
-          row["route"].nil? ? [nil, nil] : [row["verb"], row["route"]]
-        end
-
-        def route_entry(key, rows, period)
-          verb, route = key
-          point = Points.total(rows)
-          Points.summary(point, period.seconds).merge(
-            "verb" => verb, "route" => route,
-            "requests_per_minute" => point["count"] * SECONDS_PER_MINUTE / period.seconds.to_f,
-            "spark" => Points.spark(rows, @clock.now)
-          )
-        end
-
         # Route keys with an N+1 group seen in the period, so the route list can flag them.
         def n_plus_one_keys(service, period)
-          recent_n_plus_ones(service, period).map { |entry| route_key(entry) }
+          recent_n_plus_ones(service, period).map { |entry| RouteView.key(entry) }
         end
 
         def recent_n_plus_ones(service, period)
           since = @clock.now - period.seconds
           @store.n_plus_ones(service).select { |entry| Time.iso8601(entry["last_at"]) >= since }
-        end
-
-        def service_names
-          @store.services.sort
-        end
-
-        # A service with browser pages in the period is a spa; the gateway does not know the template of a service here.
-        def kind_of(name, period)
-          browser_series(name, period, "page").empty? ? "service" : "spa"
         end
 
         def recent_errors(service, period, source)
@@ -186,27 +141,8 @@ module Boto
           @store.runtime_series(service: service, from: from, to: to)
         end
 
-        def live_runtime(service, live)
-          from, to = current_window
-          names = live.map { |info| info["instance"] }
-          runtime_rows(service, from, to).select { |row| names.include?(row["instance"]) }
-        end
-
         def current_minute
           Period.minute_floor(@clock.now)
-        end
-
-        def current_window
-          [Time.at(current_minute - CURRENT_LOOKBACK).utc, Time.at(current_minute + SECONDS_PER_MINUTE).utc]
-        end
-
-        def live_instances(service)
-          live_only(@store.instances(service))
-        end
-
-        def live_only(infos)
-          cutoff = @clock.now - @stale_after
-          infos.select { |info| info["last_seen"] >= cutoff }
         end
 
         def rows_of(rows, info)
