@@ -22,9 +22,11 @@ module Boto
       @writer = nil
       @io = nil
       @closed = false
+      @running = false
     end
 
     def call(io)
+      @running = true
       @io = io
       @writer = Writer.new(io:, events: @events, route: @route, **@writer_options)
       # Attached before open: a drain that already started closes this stream right away.
@@ -40,13 +42,16 @@ module Boto
       log_error(error)
       @writer&.shutdown!(FAILED_REASON)
     ensure
+      @running = false
       close(@writer&.reason || Writer::END_REASON)
       close_io
     end
 
-    # Idempotent: only the first call releases the ticket and notifies the observer.
+    # Idempotent: only the first call releases the ticket and notifies the observer. While #call runs, the server's
+    # close (it closes the body once the output ends) is ignored: the slot stays taken until the block really returns,
+    # so a drain still sees the stream and can cut it.
     def close(reason = Writer::END_REASON)
-      return if @closed
+      return if @closed || @running
 
       @closed = true
       close_subscriptions(reason)

@@ -112,6 +112,23 @@ class StreamTest < Minitest::Test
     assert_equal [[:closed, ROUTE, :end, 0.0]], observer.closed_calls
   end
 
+  # Falcon closes the body when the output ends (a drain closes the io), while the block may still be running.
+  def test_close_during_call_keeps_the_slot_until_the_block_returns
+    observer = RecordingObserver.new
+    seen = nil
+    stream = nil
+    stream = build_stream(lambda { |_events|
+      stream.close
+      seen = registry.count
+    }, observer:)
+
+    stream.call(FakeIO.new)
+
+    assert_equal 1, seen
+    assert_equal 0, registry.count
+    assert_equal [[:closed, ROUTE, :end, 0.0]], observer.closed_calls
+  end
+
   def test_close_twice_notifies_the_observer_once
     observer = RecordingObserver.new
     stream = build_stream(->(_events) {}, observer:)
