@@ -50,7 +50,7 @@ class Boto::CLI::ProcessCountTest < Minitest::Test
   end
 
   def test_explicit_count_does_not_ask_for_the_processor_count
-    value = Boto::CLI::ProcessCount.resolve(option: "2", env: {}, reloading: false, default: "1",
+    value = Boto::CLI::Server::ProcessCount.resolve(option: "2", env: {}, reloading: false, default: "1",
                                             processor_count: NO_PROCESSOR_COUNT)
 
     assert_equal 2, value
@@ -59,7 +59,7 @@ class Boto::CLI::ProcessCountTest < Minitest::Test
   private
 
   def resolve(option:, env:, default:, reloading: false)
-    Boto::CLI::ProcessCount.resolve(option: option, env: env, reloading: reloading, default: default,
+    Boto::CLI::Server::ProcessCount.resolve(option: option, env: env, reloading: reloading, default: default,
                                     processor_count: PROCESSOR_COUNT)
   end
 end

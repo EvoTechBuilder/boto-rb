@@ -89,9 +89,9 @@ module Boto
         # The dist/ is served as it is, by the same server and workers as a service.
         def serve_frontend(project, options)
           service = frontend_loop(project, options)
-          count = ProcessCount.resolve(option: processes(options), env: env, reloading: false,
+          count = Server::ProcessCount.resolve(option: processes(options), env: env, reloading: false,
                                        default: DEFAULT_PROCESSES)
-          return service.run_workers(count: count) if count > ProcessCount::SINGLE
+          return service.run_workers(count: count) if count > Server::ProcessCount::SINGLE
 
           service.run
         rescue Interrupt
@@ -103,9 +103,10 @@ module Boto
         def frontend_loop(project, options)
           shutdown = { shutdown_timeout: options.fetch(:shutdown_timeout, Run::DEFAULT_SHUTDOWN_TIMEOUT),
                        drain_delay: options.fetch(:drain_delay, Run::DEFAULT_DRAIN_DELAY) }
-          ServiceLoop.check_shutdown!(**shutdown)
+          Server::ServiceLoop.check_shutdown!(**shutdown)
           server = server_factory.call(frontend_apps(project), host: DEPLOY_HOST)
-          ServiceLoop.new(server: server, out: out, err: err, worker_pool_factory: worker_pool_factory, **shutdown)
+          Server::ServiceLoop.new(server: server, out: out, err: err,
+                                  worker_pool_factory: worker_pool_factory, **shutdown)
         end
 
         # Raises when dist/ is missing, before anything listens.
@@ -117,9 +118,9 @@ module Boto
         end
 
         def frontend_port(project)
-          entry = PortPlan::Entry.new(name: project.name, refs: [], gateway: false,
+          entry = Server::PortPlan::Entry.new(name: project.name, refs: [], gateway: false,
                                       declared_port: declared_port(project))
-          plan = PortPlan.new(entries: [entry], base_port: Run::DEFAULT_PORT, host: DEPLOY_HOST,
+          plan = Server::PortPlan.new(entries: [entry], base_port: Run::DEFAULT_PORT, host: DEPLOY_HOST,
                               free_port: Run::DEFAULT_FREE_PORT)
           plan.call.ports.fetch(project.name)
         end
@@ -143,7 +144,7 @@ module Boto
 
         # Production uses every core unless --processes or BOTO_PROCESSES says otherwise.
         def processes(options)
-          options.fetch(:processes) { env.fetch(ProcessCount::ENV_VARIABLE, DEFAULT_PROCESSES) }
+          options.fetch(:processes) { env.fetch(Server::ProcessCount::ENV_VARIABLE, DEFAULT_PROCESSES) }
         end
 
         def deploy_env

@@ -8,7 +8,7 @@ class Boto::CLI::ShutdownSignalTest < Minitest::Test
   MAX_POLLS = 100
 
   def test_wait_returns_after_a_signal
-    signal = Boto::CLI::ShutdownSignal.new
+    signal = Boto::CLI::Server::ShutdownSignal.new
 
     signal.install do
       Sync do
@@ -21,7 +21,7 @@ class Boto::CLI::ShutdownSignalTest < Minitest::Test
   end
 
   def test_a_second_signal_counts_as_repeated
-    signal = Boto::CLI::ShutdownSignal.new
+    signal = Boto::CLI::Server::ShutdownSignal.new
 
     signal.install do
       Sync do
@@ -39,7 +39,7 @@ class Boto::CLI::ShutdownSignalTest < Minitest::Test
     previous = ->(_signo) {}
     old = trap("TERM", previous)
     begin
-      Boto::CLI::ShutdownSignal.new.install {}
+      Boto::CLI::Server::ShutdownSignal.new.install {}
 
       assert_same previous, trap("TERM", old)
     ensure

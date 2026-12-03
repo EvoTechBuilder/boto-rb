@@ -17,7 +17,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
 
   def test_stop_drains_the_workers_and_leaves_none_running
     Dir.mktmpdir do |dir|
-      pool = Boto::CLI::WorkerPool.new(count: 2, timeout: JOIN_LIMIT, err: StringIO.new)
+      pool = Boto::CLI::Server::WorkerPool.new(count: 2, timeout: JOIN_LIMIT, err: StringIO.new)
 
       run_pool(pool, ready_worker(dir)) do |thread|
         wait_until { ready_pids(dir).size == 2 }
@@ -31,7 +31,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
 
   def test_a_worker_that_exits_alone_is_replaced
     err = StringIO.new
-    pool = Boto::CLI::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err)
+    pool = Boto::CLI::Server::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err)
 
     run_pool(pool, -> { exit!(3) }) do |thread|
       wait_until { err.string.include?(RESTART_MESSAGE) }
@@ -44,7 +44,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
 
   def test_quick_exits_restart_after_a_doubling_delay
     err = StringIO.new
-    pool = Boto::CLI::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
+    pool = Boto::CLI::Server::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
                                      max_quick_exits: 4)
 
     run_pool(pool, -> { exit!(3) }) { |thread| thread.join(JOIN_LIMIT) }
@@ -58,7 +58,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
     err = StringIO.new
     ticks = 0
     clock = -> { ticks += 20 }
-    pool = Boto::CLI::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, clock: clock, max_quick_exits: 2)
+    pool = Boto::CLI::Server::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, clock: clock, max_quick_exits: 2)
 
     run_pool(pool, -> { exit!(3) }) do |thread|
       wait_until { err.string.scan(RESTART_MESSAGE).size >= 4 }
@@ -73,7 +73,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
   # A worker that dies on boot would otherwise be forked again forever.
   def test_the_pool_gives_up_after_too_many_quick_exits
     err = StringIO.new
-    pool = Boto::CLI::WorkerPool.new(count: 2, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
+    pool = Boto::CLI::Server::WorkerPool.new(count: 2, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
                                      max_quick_exits: 3)
 
     run_pool(pool, -> { exit!(3) }) do |thread|
@@ -85,7 +85,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
 
   def test_a_worker_that_ignores_term_is_killed_after_the_timeout
     Dir.mktmpdir do |dir|
-      pool = Boto::CLI::WorkerPool.new(count: 1, timeout: 0.3, err: StringIO.new)
+      pool = Boto::CLI::Server::WorkerPool.new(count: 1, timeout: 0.3, err: StringIO.new)
       stubborn = lambda do
         trap("TERM", "IGNORE")
         File.write(File.join(dir, "#{READY_PREFIX}#{Process.pid}"), "")

@@ -251,7 +251,7 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   middleware, ou `Boto.concurrently`) é o `Promise.all`: devolve na ordem,
   levanta o primeiro erro pela ordem, `timeout:`, sequencial sem scheduler
   (testes) e proibido dentro de `transaction`. Em produção, N processos por
-  fork (`Boto::CLI::WorkerPool`): conexões abrem no `start` de cada worker,
+  fork (`Boto::CLI::Server::WorkerPool`): conexões abrem no `start` de cada worker,
   nunca antes do fork. Nada pode bloquear o reactor.
 - **Não construir servidor HTTP próprio** por enquanto. Só reavaliar se
   benchmarks mostrarem o Falcon como gargalo medido.

@@ -45,7 +45,7 @@ class Boto::CLI::ReactorMonitorTest < Minitest::Test
       ticks += 1
       monitor.stop if ticks == 2
     end
-    monitor = Boto::CLI::ReactorMonitor.new(err: err, interval: INTERVAL, clock: NOW, sleeper: sleeper)
+    monitor = Boto::CLI::Server::ReactorMonitor.new(err: err, interval: INTERVAL, clock: NOW, sleeper: sleeper)
 
     monitor.run
 
@@ -60,7 +60,7 @@ class Boto::CLI::ReactorMonitorTest < Minitest::Test
       slept << seconds
       monitor.stop
     end
-    monitor = Boto::CLI::ReactorMonitor.new(err: StringIO.new, interval: INTERVAL, clock: NOW, sleeper: sleeper)
+    monitor = Boto::CLI::Server::ReactorMonitor.new(err: StringIO.new, interval: INTERVAL, clock: NOW, sleeper: sleeper)
 
     monitor.run
 
@@ -71,7 +71,7 @@ class Boto::CLI::ReactorMonitorTest < Minitest::Test
 
   def monitor_with_clock(values, err:)
     clock = -> { values.shift }
-    Boto::CLI::ReactorMonitor.new(err: err, interval: INTERVAL, threshold: THRESHOLD,
+    Boto::CLI::Server::ReactorMonitor.new(err: err, interval: INTERVAL, threshold: THRESHOLD,
                                   clock: clock, sleeper: NEVER_SLEEP)
   end
 end

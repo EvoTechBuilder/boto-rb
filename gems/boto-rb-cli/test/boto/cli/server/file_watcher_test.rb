@@ -85,6 +85,6 @@ class Boto::CLI::FileWatcherTest < Minitest::Test
     glob ||= ->(_pattern) { files.keys }
     mtime ||= ->(path) { files.fetch(path) { raise Errno::ENOENT } }
 
-    Boto::CLI::FileWatcher.new(patterns, glob: glob, mtime: mtime)
+    Boto::CLI::Server::FileWatcher.new(patterns, glob: glob, mtime: mtime)
   end
 end

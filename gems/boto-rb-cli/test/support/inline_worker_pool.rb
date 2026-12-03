@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Stands in for Boto::CLI::WorkerPool where a test must not fork: runs the worker once, in this process.
+# Stands in for Boto::CLI::Server::WorkerPool where a test must not fork: runs the worker once, in this process.
 class InlineWorkerPool
   INTERRUPT = "INT"
   DEFAULT_HANDLER = "DEFAULT"

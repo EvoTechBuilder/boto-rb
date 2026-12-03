@@ -197,7 +197,7 @@ class Boto::CLI::ReloaderTest < Minitest::Test
 
   def test_solution_env_change_warns_once_and_does_not_reload
     env_watcher = FakeWatcher.new
-    build_reloader(manifest_watchers: { Boto::CLI::Reloader::SOLUTION_ENV => env_watcher })
+    build_reloader(manifest_watchers: { Boto::CLI::Server::Reloader::SOLUTION_ENV => env_watcher })
     app = @reloader.current(PORT)
 
     env_watcher.touch
@@ -283,7 +283,7 @@ class Boto::CLI::ReloaderTest < Minitest::Test
   end
 
   def build_reloader(manifest_watchers: {}, process_env: {}, ports: { API => PORT }, after_reload: ->(_solution) {})
-    @reloader = Boto::CLI::Reloader.new(
+    @reloader = Boto::CLI::Server::Reloader.new(
       root: @dir, ports: ports, env_name: ENV_NAME, out: @out, err: @err,
       load_solution: -> { Boto::Botofile.load(File.join(@dir, BOTOFILE_NAME)) },
       watcher: @watcher, manifest_watchers: manifest_watchers, clock: ZERO_CLOCK,

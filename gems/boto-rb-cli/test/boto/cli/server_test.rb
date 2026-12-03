@@ -95,7 +95,7 @@ class Boto::CLI::ServerTest < Minitest::Test
   def test_run_with_a_monitor_ends_once_drained
     port = free_port
     err = StringIO.new
-    monitor = Boto::CLI::ReactorMonitor.new(err: err, interval: 0.01, threshold: 10)
+    monitor = Boto::CLI::Server::ReactorMonitor.new(err: err, interval: 0.01, threshold: 10)
     server = Boto::CLI::Server.new({ port => ->(_env) { OK } }, host: HOST, monitor: monitor)
 
     server.run { server.drain(delay: 0, timeout: 0.1) }

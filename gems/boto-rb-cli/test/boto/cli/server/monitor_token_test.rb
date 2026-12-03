@@ -28,13 +28,13 @@ class Boto::CLI::MonitorTokenTest < Minitest::Test
   end
 
   def test_the_default_generator_makes_a_hex_token_of_64_characters
-    token = Boto::CLI::MonitorToken.new.variables(host: "0.0.0.0", sources: [])["BOTO_MONITOR_TOKEN"]
+    token = Boto::CLI::Server::MonitorToken.new.variables(host: "0.0.0.0", sources: [])["BOTO_MONITOR_TOKEN"]
     assert_match(/\A\h{64}\z/, token)
   end
 
   private
 
   def variables(host:, sources: [NO_TOKEN])
-    Boto::CLI::MonitorToken.new(generator: GENERATOR).variables(host: host, sources: sources)
+    Boto::CLI::Server::MonitorToken.new(generator: GENERATOR).variables(host: host, sources: sources)
   end
 end

@@ -4,20 +4,20 @@ require "test_helper"
 
 class Boto::CLI::PortAnnouncementTest < Minitest::Test
   HOST = "localhost"
-  GATEWAY_RESULT = Boto::CLI::PortPlan::Result.new(
+  GATEWAY_RESULT = Boto::CLI::Server::PortPlan::Result.new(
     ports: { "catalogo" => 4101, "users" => 6001, "borda" => 3000 },
     random: %w[users],
     gateways: { "borda" => %w[catalogo users] }
   )
-  PLAIN_RESULT = Boto::CLI::PortPlan::Result.new(
+  PLAIN_RESULT = Boto::CLI::Server::PortPlan::Result.new(
     ports: { "catalogo" => 4101, "users" => 3000 }, random: [], gateways: {}
   )
-  FRONTEND_GATEWAY_RESULT = Boto::CLI::PortPlan::Result.new(
+  FRONTEND_GATEWAY_RESULT = Boto::CLI::Server::PortPlan::Result.new(
     ports: { "catalogo" => 4101, "painel" => 6002, "borda" => 3000 },
     random: %w[painel],
     gateways: { "borda" => %w[catalogo painel] }
   )
-  PLAIN_FRONTEND_RESULT = Boto::CLI::PortPlan::Result.new(
+  PLAIN_FRONTEND_RESULT = Boto::CLI::Server::PortPlan::Result.new(
     ports: { "catalogo" => 4101, "painel" => 3000 }, random: [], gateways: {}
   )
 
@@ -65,6 +65,6 @@ class Boto::CLI::PortAnnouncementTest < Minitest::Test
   private
 
   def lines(result, development:, frontends: [])
-    Boto::CLI::PortAnnouncement.new(result, host: HOST, development: development, frontends: frontends).lines
+    Boto::CLI::Server::PortAnnouncement.new(result, host: HOST, development: development, frontends: frontends).lines
   end
 end

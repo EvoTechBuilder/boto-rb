@@ -98,11 +98,11 @@ class Boto::CLI::PortPlanTest < Minitest::Test
   private
 
   def entry(name, refs: [], gateway: false, port: nil)
-    Boto::CLI::PortPlan::Entry.new(name: name, refs: refs, gateway: gateway, declared_port: port)
+    Boto::CLI::Server::PortPlan::Entry.new(name: name, refs: refs, gateway: gateway, declared_port: port)
   end
 
   def plan(entries, base: BASE, free: free_ports)
-    Boto::CLI::PortPlan.new(entries: entries, base_port: base, host: HOST, free_port: free).call
+    Boto::CLI::Server::PortPlan.new(entries: entries, base_port: base, host: HOST, free_port: free).call
   end
 
   def free_ports(*ports)

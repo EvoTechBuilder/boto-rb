@@ -276,7 +276,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   end
 
   def run_monitored(argv, env: {})
-    monitor_token = Boto::CLI::MonitorToken.new(generator: -> { GENERATED_TOKEN })
+    monitor_token = Boto::CLI::Server::MonitorToken.new(generator: -> { GENERATED_TOKEN })
     run_command(argv, env: env, monitor_token: monitor_token)
   end
 
@@ -457,7 +457,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
 
     assert_equal 0, run_command([], out: out)
 
-    assert @server.apps_by_port.values.all? { |app| app.is_a?(Boto::CLI::ReloadingApp) }
+    assert @server.apps_by_port.values.all? { |app| app.is_a?(Boto::CLI::Server::ReloadingApp) }
     assert_includes out.string, "reload on"
   end
 
@@ -538,7 +538,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
   def test_development_serves_with_a_reactor_monitor
     run_command(%w[--no-reload])
 
-    assert_kind_of Boto::CLI::ReactorMonitor, @monitor
+    assert_kind_of Boto::CLI::Server::ReactorMonitor, @monitor
   end
 
   def test_production_serves_without_a_reactor_monitor

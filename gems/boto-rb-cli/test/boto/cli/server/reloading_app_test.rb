@@ -28,7 +28,7 @@ class Boto::CLI::ReloadingAppTest < Minitest::Test
   def setup
     @app = ->(_env) { [200, { "content-type" => "text/plain" }, [OK_BODY]] }
     @reloader = FakeReloader.new(@app)
-    @reloading_app = Boto::CLI::ReloadingApp.new(@reloader, 3000)
+    @reloading_app = Boto::CLI::Server::ReloadingApp.new(@reloader, 3000)
   end
 
   def test_call_delegates_to_the_current_app_of_the_port

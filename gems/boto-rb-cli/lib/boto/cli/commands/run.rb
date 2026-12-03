@@ -47,12 +47,14 @@ module Boto
         DEFAULT_SERVER_FACTORY = ->(apps_by_port, host:, monitor: nil) do
           Boto::CLI::Server.new(apps_by_port, host:, monitor:)
         end
-        DEFAULT_WORKER_POOL_FACTORY = ->(count:, timeout:, err:) { Boto::CLI::WorkerPool.new(count:, timeout:, err:) }
+        DEFAULT_WORKER_POOL_FACTORY = lambda do |count:, timeout:, err:|
+          Boto::CLI::Server::WorkerPool.new(count:, timeout:, err:)
+        end
         DEFAULT_CLIENT_SYNC_FACTORY = lambda do |root:, solution:, err:, apps:|
           FrontendClientSync.new(root:, solution:, err:, apps:)
         end
         DEFAULT_VITE_FACTORY = ->(**options) { ViteProcess.new(**options) }
-        DEFAULT_MONITOR_TOKEN = MonitorToken.new
+        DEFAULT_MONITOR_TOKEN = Server::MonitorToken.new
         NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
         PROCESSES_MESSAGE = "%d processes"
         # shortcut: the port is free when picked, not when bound; another process could take it in between (rare in dev, the boot then fails).
@@ -141,12 +143,14 @@ module Boto
         end
 
         def resolve_processes(options, reloading)
-          ProcessCount.resolve(option: options[:processes], env: env, reloading: reloading, default: DEFAULT_PROCESSES)
+          Server::ProcessCount.resolve(option: options[:processes], env: env, reloading: reloading,
+                                       default: DEFAULT_PROCESSES)
         end
 
         def validate_options(options)
           raise Error, %(invalid port "#{options[:port]}") if options[:port] && !VALID_PORTS.cover?(options[:port])
-          ServiceLoop.check_shutdown!(shutdown_timeout: options[:shutdown_timeout], drain_delay: options[:drain_delay])
+          Server::ServiceLoop.check_shutdown!(shutdown_timeout: options[:shutdown_timeout],
+                                              drain_delay: options[:drain_delay])
         end
 
         def select_projects(plan, options)
@@ -213,7 +217,7 @@ module Boto
           solo = options[:project] && projects.one?
           entries = projects.map { |project| port_entry(project, options, env_name, solo: solo) }
           base_port = options[:port] || DEFAULT_PORT
-          PortPlan.new(entries: entries, base_port: base_port, host: options[:host], free_port: free_port).call
+          Server::PortPlan.new(entries: entries, base_port: base_port, host: options[:host], free_port: free_port).call
         end
 
         # Only the project's own .env files count, except for a lone named project (a service, or a gateway deployed
@@ -221,7 +225,7 @@ module Boto
         def port_entry(project, options, env_name, solo:)
           gateway = Boto::Templates.mounts_refs?(project.template)
           declared = (solo && service_port(options)) || env_port(project, env_name)
-          PortPlan::Entry.new(name: project.name, refs: project.refs, declared_port: declared, gateway: gateway)
+          Server::PortPlan::Entry.new(name: project.name, refs: project.refs, declared_port: declared, gateway: gateway)
         end
 
         # --port and the process PORT beat the service's own .env.
@@ -245,7 +249,7 @@ module Boto
                                                frontends: frontend_names(plan, assignment.ports))
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
           service = service_loop(server, options)
-          if options[:processes] > ProcessCount::SINGLE
+          if options[:processes] > Server::ProcessCount::SINGLE
             return service.run_workers(count: options[:processes], apps: apps_by_port.values) { frontends.start }
           end
 
@@ -283,16 +287,16 @@ module Boto
 
         # Vite runs only in development with one process: the reloading solution and its proxy exist only there.
         def frontends_allowed?(options, env_name)
-          env_name == DEFAULT_ENV && options[:processes] <= ProcessCount::SINGLE
+          env_name == DEFAULT_ENV && options[:processes] <= Server::ProcessCount::SINGLE
         end
 
         # Only development warns: a blocked reactor is a bug there, and production runs stay quiet.
         def reactor_monitor(env_name)
-          ReactorMonitor.new(err: err) if env_name == DEFAULT_ENV
+          Server::ReactorMonitor.new(err: err) if env_name == DEFAULT_ENV
         end
 
         def service_loop(server, options)
-          ServiceLoop.new(server: server, shutdown_timeout: options[:shutdown_timeout],
+          Server::ServiceLoop.new(server: server, shutdown_timeout: options[:shutdown_timeout],
                           drain_delay: options[:drain_delay], out: out, err: err,
                           worker_pool_factory: worker_pool_factory)
         end
@@ -305,10 +309,10 @@ module Boto
         end
 
         def build_reloader(plan, ports, env_name, process_env, after_reload:)
-          Boto::CLI::Reloader.new(
+          Boto::CLI::Server::Reloader.new(
             root: cwd, ports: ports, env_name: env_name, out: out, err: err,
             load_solution: -> { solution },
-            watcher: Boto::CLI::FileWatcher.new(code_patterns(plan)),
+            watcher: Boto::CLI::Server::FileWatcher.new(code_patterns(plan)),
             manifest_watchers: manifest_watchers, env: env, process_env: process_env, after_reload: after_reload
           )
         end
@@ -331,17 +335,17 @@ module Boto
         def manifest_watchers
           { BOTOFILE_NAME => manifest_watcher(BOTOFILE_NAME),
             GEMFILE => manifest_watcher(GEMFILE, GEMFILE_LOCK),
-            Boto::CLI::Reloader::SOLUTION_ENV => manifest_watcher(ENV_FILES_GLOB) }
+            Boto::CLI::Server::Reloader::SOLUTION_ENV => manifest_watcher(ENV_FILES_GLOB) }
         end
 
         def manifest_watcher(*names)
-          Boto::CLI::FileWatcher.new(names.map { |name| File.join(cwd, name) })
+          Boto::CLI::Server::FileWatcher.new(names.map { |name| File.join(cwd, name) })
         end
 
         def announce(assignment, host, env_name:, reloading:, processes:, frontends:)
           out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
-          out.puts format(PROCESSES_MESSAGE, processes) if processes > ProcessCount::SINGLE
-          PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV,
+          out.puts format(PROCESSES_MESSAGE, processes) if processes > Server::ProcessCount::SINGLE
+          Server::PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV,
                                            frontends: frontends).lines.each do |line|
             out.puts line
           end

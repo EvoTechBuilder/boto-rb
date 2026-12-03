@@ -7,7 +7,7 @@ class Boto::CLI::RequestTrackerTest < Minitest::Test
   OK = [200, {}, []].freeze
 
   def test_counts_a_request_while_it_runs
-    tracker = Boto::CLI::RequestTracker.new
+    tracker = Boto::CLI::Server::RequestTracker.new
     seen = nil
     app = tracker.wrap(->(_env) { seen = tracker.count; OK })
 
@@ -18,7 +18,7 @@ class Boto::CLI::RequestTrackerTest < Minitest::Test
   end
 
   def test_forgets_a_request_that_raises
-    tracker = Boto::CLI::RequestTracker.new
+    tracker = Boto::CLI::Server::RequestTracker.new
     app = tracker.wrap(->(_env) { raise "boom" })
 
     Sync { assert_raises(RuntimeError) { app.call({}) } }
@@ -27,7 +27,7 @@ class Boto::CLI::RequestTrackerTest < Minitest::Test
   end
 
   def test_cut_all_interrupts_the_requests_still_running
-    tracker = Boto::CLI::RequestTracker.new
+    tracker = Boto::CLI::Server::RequestTracker.new
     app = tracker.wrap(->(_env) { sleep 5; OK })
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
@@ -43,7 +43,7 @@ class Boto::CLI::RequestTrackerTest < Minitest::Test
   end
 
   def test_counts_requests_running_at_the_same_time
-    tracker = Boto::CLI::RequestTracker.new
+    tracker = Boto::CLI::Server::RequestTracker.new
     app = tracker.wrap(->(_env) { sleep 0.05; OK })
     seen = nil
 
