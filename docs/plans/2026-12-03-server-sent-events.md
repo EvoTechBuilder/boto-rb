@@ -72,6 +72,46 @@ Sem observador, o core usa um objeto nulo (nenhuma alocação extra).
 - Comando de teste sempre com `timeout 300`, nunca em segundo plano.
 - Sem `git reset`/`git stash`, e o subagente não faz commit.
 
+## Provas da task 1 (2026-12-03)
+
+Scripts no scratchpad da sessão, fora do repositório.
+
+1. **Ruby 3.4** (`ruby:3.4`, 3.4.13, com e sem YJIT, async 2.46.0):
+   `Thread::Queue#pop` com 2 000 fibers esperando e 1 thread, `pop(timeout:)`
+   devolve `nil` no prazo com outras fibers rodando, `close` acorda e
+   devolve `nil`, push de outra thread acorda a fiber. **Confirmado**, igual
+   ao 4.0.
+2. **Redis** (`redis:7`, redis-client 0.31.0):
+   - `SUBSCRIBE` mandado de outra fiber enquanto a leitora espera em
+     `next_event`: 51 confirmações de 51, mensagens em ordem. **A escrita
+     concorrente funcionou.** Muda a D16: a leitora espera sem prazo curto, e
+     os `SUBSCRIBE`/`UNSUBSCRIBE` são escritos por quem pede, serializados
+     entre si por um `Mutex`.
+   - Na mesma prova, 17 de 50 mensagens publicadas logo depois do
+     `SUBSCRIBE`, antes da confirmação, se perderam. Isso **confirma** que o
+     `subscribe` só pode voltar depois da confirmação do Redis.
+   - `CLIENT KILL TYPE pubsub`: a leitora levanta
+     `RedisClient::ConnectionError` (EOFError) em ~3 ms, e o `next_event`
+     seguinte também. Com o Redis parado, `PUBLISH` levanta `ConnectionError`
+     na hora, e uma conexão nova levanta `CannotConnectError`.
+3. **Fim do processo:** o que prendia o `Server#run` não era o cliente da
+   prova. Cortar a fiber do corpo com `Fiber.scheduler.raise` deixa a task de
+   conexão do Falcon parada em `Protocol::HTTP::Body::Writable#read`, porque
+   a saída nunca é fechada. **Fechar o `stream` recebido no `call`** (no
+   `ensure` do corpo, ou antes de cortar) faz o `run` voltar na hora.
+   Consequências:
+   - **task 9:** o `Boto::Stream#call` fecha o `io` no `ensure`, sempre;
+   - **task 11:** o corte fecha o `io` do stream e depois levanta o
+     `Async::Cancel` na fiber.
+4. **Proxy do Vite** (6.3.5, a versão do template): dois eventos com 2 s
+   entre eles chegam com o mesmo intervalo pelo proxy, com e sem
+   `accept-encoding: gzip`. **Confirmado**, sem buffer. O Vite escuta em
+   `localhost`, não em `127.0.0.1`, mas isso não muda o `boto run`, que já
+   usa o proxy.
+5. **Compressão no Falcon:** a cadeia de escrita do Falcon tem um
+   `Protocol::HTTP::Body::Deflate`; com `accept-encoding: gzip`, o primeiro
+   evento ainda chega na hora (o flush é por escrita).
+
 ## Tasks
 
 ### 1. Provas que faltam (sessão principal, não no Haiku)
@@ -412,8 +452,9 @@ Sem observador, o core usa um objeto nulo (nenhuma alocação extra).
 
 - **Objetivo:** §10.
   - Uma conexão de assinatura por processo, aberta no `start`.
-  - A fiber leitora (D16, ou o que a task 1 decidir) distribui às inscrições
-    locais.
+  - A fiber leitora espera em `next_event` sem prazo curto e distribui às
+    inscrições locais; quem pede escreve o `SUBSCRIBE` sob um `Mutex` (D16
+    revista pela task 1).
   - `SUBSCRIBE` sob demanda, com confirmação e prazo; `UNSUBSCRIBE` no
     último assinante.
   - Prefixo `boto:pubsub:<solution>:`.

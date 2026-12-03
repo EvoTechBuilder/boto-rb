@@ -110,7 +110,7 @@ de prova fora do repositório.
 | D13 | Autorização só na abertura, limitada pelo `max_duration`. | Reautorizar durante a conexão pediria um mecanismo novo; o limite é documentado. |
 | D14 | `max_connections` 1 000 por processo até o benchmark; `max_per_client` e `queue_size` configuráveis. | 10 000 nunca foi medido. |
 | D15 | Cliente gerado com `fetch` e `ReadableStream`; `headers` aceita função. | `EventSource` não manda `Authorization`; o token renovado entra na reconexão. |
-| D16 | Na conexão de assinatura do Redis, uma fiber leitora é dona do socket e manda os `SUBSCRIBE`/`UNSUBSCRIBE` entre leituras. | Evita ler e escrever no mesmo socket de duas fibers, o que não está provado seguro no redis-client. |
+| D16 | Na conexão de assinatura do Redis, uma fiber leitora espera em `next_event` sem prazo curto; os `SUBSCRIBE`/`UNSUBSCRIBE` são escritos por quem pede, serializados entre si por um `Mutex`, e o `subscribe` espera a confirmação que a leitora entrega. | Provado na task 1 do plano: a escrita concorrente com a leitora funcionou (51 de 51 confirmações), e mensagens publicadas antes da confirmação se perdem. |
 
 ## 6. API pública
 
@@ -374,11 +374,10 @@ que 1, o `boto check` avisa.
 - **Conexão de assinatura:** uma por processo, aberta no `start` do plugin
   (depois do fork), pelo `RedisClient#pubsub`. Publicar usa um pool separado,
   como o do `RateLimitStore`.
-- **Fiber leitora dona do socket (D16):** faz `next_event(timeout)` com prazo
-  curto e, entre leituras, manda os `SUBSCRIBE`/`UNSUBSCRIBE` pendentes. O
-  `subscribe` do endpoint espera a confirmação do Redis, com o próprio prazo;
-  se o canal já está assinado no processo, volta na hora. O prazo curto
-  limita a latência de uma nova inscrição; o valor sai do benchmark.
+- **Fiber leitora (D16):** espera em `next_event` e entrega as mensagens e
+  as confirmações. Quem pede um canal novo escreve o `SUBSCRIBE` (um `Mutex`
+  serializa as escritas) e espera a confirmação, com prazo; se o canal já
+  está assinado no processo, volta na hora.
 - **Distribuição local:** a leitora entrega cada mensagem às filas das
   inscrições do canal, no processo.
 - **Limpeza:** `UNSUBSCRIBE` quando o último assinante local de um canal
@@ -652,22 +651,17 @@ prometido:
 | CPU | Por processo, com 1 000 e 10 000 streams parados e com eventos. |
 | Vários processos | O mesmo com `--processes 4` e o store Redis. |
 | Consumidor lento | Um cliente que não lê não atrasa os outros. |
-| Nova inscrição no Redis | Tempo do `subscribe` com o canal novo (prazo curto da leitora). |
+| Nova inscrição no Redis | Tempo do `subscribe` com o canal novo, até a confirmação. |
 | Recuperação | Derrubar e subir o Redis: tempo até aceitar inscrições, e nenhum stream aberto sem inscrição. |
 
 ## 19. Limitações conhecidas
 
-- **Ruby 3.4 não provado localmente:** só o 4.0.10 estava instalado.
-- **Redis real não provado:** sem Redis na máquina da revisão; o
-  comportamento numa queda vem do código do redis-client.
-- **Leitura e escrita concorrentes no socket do `PubSub`:** não provadas
-  seguras; por isso a D16 (a leitora é dona do socket). Se a prova mostrar
-  que é seguro, a leitora pode esperar sem prazo curto.
-- **Processo depois do corte:** na prova, o `Async::Cancel` chegou à fiber e
-  o `ensure` rodou, mas o processo da prova não terminou depois; a causa não
-  foi isolada (pode ser o cliente HTTP da própria prova). A implementação
-  precisa provar que o processo termina.
-- **Proxy do Vite** com SSE: não testado.
+- **Provas da task 1 do plano:** Ruby 3.4, Redis real, fim do processo e
+  proxy do Vite foram provados depois desta proposta; os resultados estão no
+  plano. A escrita concorrente no socket do `PubSub` foi provada numa
+  rodada, não em carga.
+- **Corte da fiber:** só termina o processo se o `stream` do corpo for
+  fechado (o Falcon espera a saída); o `Boto::Stream` fecha no `ensure`.
 - **Autorização só na abertura:** permissão revogada vale até o
   `max_duration` (ou até o canal de controle do projeto).
 - **Limites por processo:** `max_connections` e `max_per_client` não são
