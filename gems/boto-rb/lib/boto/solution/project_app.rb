@@ -6,6 +6,8 @@ module Boto
     NAMESPACE_SEPARATOR = "::"
     NOT_BOOTED_MESSAGE = "%s is not in a booted project"
 
+    include PubSub::Helpers
+
     class NotBootedError < StandardError; end
 
     # Extended onto a project namespace (Catalogo) at boot. Its app is replaced on every boot.

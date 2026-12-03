@@ -6,6 +6,8 @@ module Boto
   # Base class of project middleware: a plain Rack middleware, outside the plugin format.
   # It wraps any app that responds to call(env) and returns the Rack triple [status, headers, body].
   class Middleware
+    include ProjectApp
+
     attr_reader :app
 
     # declarations is a list of [klass, options]; the first one is the outermost and sees the request first.

@@ -10,7 +10,7 @@ module Boto
       DEFAULT_ON_PUBLISH_ERROR = :raise
       ON_PUBLISH_ERROR_MESSAGE = "pubsub: on_publish_error must be :raise or :log"
 
-      attr_reader :store, :on_publish_error
+      attr_reader :store, :on_publish_error, :error_output
 
       def self.plugin_name = :pubsub
 
@@ -22,11 +22,12 @@ module Boto
 
       private
 
-      def configure(store: nil, on_publish_error: DEFAULT_ON_PUBLISH_ERROR)
+      def configure(store: nil, on_publish_error: DEFAULT_ON_PUBLISH_ERROR, error_output: $stderr)
         raise ArgumentError, ON_PUBLISH_ERROR_MESSAGE unless ON_PUBLISH_ERRORS.include?(on_publish_error)
 
         @store = store || Boto::PubSub::MemoryStore.new
         @on_publish_error = on_publish_error
+        @error_output = error_output
       end
     end
   end
