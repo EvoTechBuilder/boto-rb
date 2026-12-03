@@ -106,13 +106,29 @@ class Boto::EndpointEventsTest < Minitest::Test
       end
     end
 
-    assert_equal "events cannot be combined with returns or body", error.message
+    assert_equal "events cannot be combined with returns, body or status", error.message
   end
 
   def test_events_after_body_raises
     assert_raises(ArgumentError) do
       Class.new(Boto::Endpoint) do
         body EndpointEventsTestSchemas::OrderSchema
+        events status: EndpointEventsTestSchemas::StatusSchema
+      end
+    end
+  end
+
+  # A stream always answers 200, so a declared status would make the OpenAPI document lie.
+  def test_status_with_events_raises
+    assert_raises(ArgumentError) do
+      Class.new(Boto::Endpoint) do
+        events status: EndpointEventsTestSchemas::StatusSchema
+        status 201
+      end
+    end
+    assert_raises(ArgumentError) do
+      Class.new(Boto::Endpoint) do
+        status 201
         events status: EndpointEventsTestSchemas::StatusSchema
       end
     end
@@ -126,7 +142,7 @@ class Boto::EndpointEventsTest < Minitest::Test
       end
     end
 
-    assert_equal "events cannot be combined with returns or body", error.message
+    assert_equal "events cannot be combined with returns, body or status", error.message
   end
 
   def test_body_after_events_raises
@@ -137,6 +153,6 @@ class Boto::EndpointEventsTest < Minitest::Test
       end
     end
 
-    assert_equal "events cannot be combined with returns or body", error.message
+    assert_equal "events cannot be combined with returns, body or status", error.message
   end
 end

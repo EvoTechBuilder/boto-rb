@@ -7,6 +7,7 @@ module Boto
       module Responses
         def status(code)
           raise ArgumentError, "invalid status #{code.inspect}" unless valid_status?(code)
+          raise ArgumentError, EVENTS_CONFLICT_MESSAGE if events?
 
           @status = code
         end

@@ -24,6 +24,7 @@ module Boto
         operation["requestBody"] = request_body if @endpoint.body_schema
         operation["security"] = security if @secured
         operation["responses"] = responses
+        operation[EventStream::EXTENSION] = EventStream.refs(@endpoint.event_schemas) if @endpoint.events?
         operation
       end
 
@@ -85,10 +86,12 @@ module Boto
       end
 
       def status
-        @endpoint.default_status
+        @endpoint.events? ? EventStream::STATUS : @endpoint.default_status
       end
 
       def success_response
+        return EventStream.response(@endpoint.event_schemas) if @endpoint.events?
+
         response = { "description" => title_for(status) }
         return response if status == NO_CONTENT
 
@@ -116,8 +119,12 @@ module Boto
           (UNPROCESSABLE if validated?), (NOT_FOUND unless path_param_names.empty?),
           (UNAUTHORIZED if @auth), (FORBIDDEN if @endpoint.authorization),
           (TOO_MANY_REQUESTS if @endpoint.rate_limit_rule),
-          (UNSUPPORTED_MEDIA_TYPE if @form_files), *body_error_codes
+          (UNSUPPORTED_MEDIA_TYPE if @form_files), *body_error_codes, *stream_error_codes
         ].compact
+      end
+
+      def stream_error_codes
+        @endpoint.events? ? EventStream::ERROR_CODES : []
       end
 
       def body_error_codes

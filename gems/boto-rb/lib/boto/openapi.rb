@@ -48,6 +48,7 @@ module Boto
     PAYLOAD_TOO_LARGE = 413
     UNSUPPORTED_MEDIA_TYPE = 415
     UNPROCESSABLE = 422
+    SERVICE_UNAVAILABLE = 503
     UNKNOWN_STATUS_TITLE = "Unknown Status"
     CAMEL_WORD_BOUNDARY = /([a-z\d])([A-Z])/
     CAMEL_ACRONYM_BOUNDARY = /([A-Z]+)([A-Z][a-z])/
@@ -114,7 +115,7 @@ module Boto
     end
 
     def self.schemas(endpoints)
-      roots = endpoints.flat_map { |endpoint| [endpoint.body_schema, endpoint.return_schema] }.compact
+      roots = endpoints.flat_map { |endpoint| [endpoint.body_schema, endpoint.return_schema, *endpoint.event_schemas.values] }.compact
       named = SchemaCatalog.collect(roots).transform_values(&:json_schema)
       raise ArgumentError, "schema name #{PROBLEM_SCHEMA_NAME} is reserved for errors" if named.key?(PROBLEM_SCHEMA_NAME)
 

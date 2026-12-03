@@ -21,7 +21,7 @@ module Boto
     SUMMARY_MESSAGE = "summary must be a non-empty String"
     EVENTS_DUPLICATE_MESSAGE = "events already declared"
     EVENTS_EMPTY_MESSAGE = "events needs at least one event"
-    EVENTS_CONFLICT_MESSAGE = "events cannot be combined with returns or body"
+    EVENTS_CONFLICT_MESSAGE = "events cannot be combined with returns, body or status"
     EVENT_DUPLICATE_MESSAGE = "events declares the same event name twice"
     EVENT_NAME_MESSAGE = "event name %<name>s must be snake_case and must not start with boto"
     EVENT_SCHEMA_MESSAGE = "event %<name>s must be a Boto::Schema subclass"
