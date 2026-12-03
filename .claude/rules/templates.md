@@ -37,7 +37,7 @@ usuários. Um erro aqui se espalha para toda solution nova.
   `Boto::CLI::Gemfiles::ProjectGems` (como no webapi, e só em solution com `Gemfile.projects`),
   nunca de um arquivo do template; o grupo no `Gemfile.projects` depende de o
   `Gemfile` existir, para um spa antigo seguir sem grupo; versões npm fixas
-  (sem `^`) no `package.json`; o `src/api/` (cliente e `boto/telemetry.ts`) e
+  (sem `^`) no `package.json`; o `src/api/` (cliente, `boto/telemetry.ts` e `boto/events.ts`) e
   o `public/.boto/` só são escritos pelo `Frontend::ClientSync` (nunca por
   arquivo de template); o `Dockerfile` tem um estágio Node (`npm ci`, `npm run build`)
   e a imagem final roda `boto deploy`. Testes nunca rodam `npm install`; o

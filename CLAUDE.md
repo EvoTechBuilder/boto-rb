@@ -111,8 +111,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env; o cliente é escrito
   antes e de novo depois de cada reload, a partir dos apps já carregados
 - `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
-  (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`
-  e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
+  (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`,
+  o leitor de SSE `src/api/boto/events.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
   arquivos desatualizados. O Botofile recusa um projeto chamado `boto`
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
@@ -125,7 +125,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   extras que passam a ser carregadas, proposta 0038, e middlewares ainda com o
   nome sem `Middlewares`, proposta 0039; falha com o cliente de um spa
   desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
-  e avisa sobre endpoint `GET /` num gateway)
+  e avisa sobre endpoint `GET /` num gateway; avisa sobre endpoint com
+  `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
+  em produção)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
@@ -229,7 +231,7 @@ boto/
 │   ├── boto-rb/          # core (o nome `boto` já existe no RubyGems)
 │   ├── boto-rb-cli/      # inclui templates/ oficiais
 │   ├── boto-rb-security/ # plugins de segurança (hosts, cors, auth, rate_limit...)
-│   ├── boto-rb-redis/    # store Redis do rate_limit
+│   ├── boto-rb-redis/    # stores Redis do rate_limit e do pub/sub
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
@@ -262,6 +264,25 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
   `app.uploads max_size:` (10 MiB), `app.file_type` e `app.file_types` no
   `config/app.rb`. Armazenamento fica para uma futura `boto-rb-storage`.
+- **Server-sent events** (propostas 0043 e 0044; WebSocket fica para depois):
+  - **No endpoint:** `events status: StatusSchema, item: ItemSchema` (recusa
+    `returns`, `body` e `status`); `subscribe(*canais)` antes de ler o
+    snapshot e `stream(subs) { |events| }` com `events.emit(:nome, dado, id:)`,
+    `events.forward(sub, after:)`, `events.close(reconnect:)` e `last_id`;
+    `boto.end` é o evento reservado de fim.
+  - **Pub/sub:** `publish(canal, evento, dado, id:)` e `subscribe` em
+    endpoint, operation e middleware; plugin `:pubsub` (core, `store:`,
+    `on_publish_error:`) com `Boto::PubSub::MemoryStore` compartilhado pela
+    solution num processo, ou `Boto::Redis::PubSubStore` (`boto-rb-redis`)
+    para vários processos; health check `pubsub`.
+  - **Limites:** `app.streams heartbeat:, max_duration:, max_connections:,
+    max_per_client:, queue_size:` no `config/app.rb`; 503 (limite, drain) ou
+    429 (por principal ou IP do cliente), com `Retry-After`. No shutdown,
+    `app.drain!` recusa novos e fecha os abertos; `Server#drain` espera e corta
+    os que sobram.
+  - **OpenAPI e cliente:** resposta `text/event-stream` com `x-boto-events`;
+    o cliente TypeScript ganha `operation.subscribe(params, handlers)` sobre o
+    `src/api/boto/events.ts` (reconecta com `Last-Event-ID`).
 - **Um endpoint por classe**, herdando de
   `Boto::Endpoint`. Cada classe declara rota, params tipados e schema de
   retorno; a lógica fica em `call`, com os params injetados como keyword args.
@@ -357,6 +378,10 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
     request, contada em todo request e também nas fibers do `concurrently`.
   - **No painel:** aba N+1, selo nas rotas e o trace do serviço chamado
     aninhado sob o span `http`. Alertas ficam para a v2.
+  - **Streams SSE:** o agente é o `App#stream_observer`
+    (`Metrics::Streams`: abertos, retomados, recusas e fechamentos por motivo,
+    duração, eventos), manda a chave `streams` no lote; o gateway guarda em
+    `boto_monitor_streams` e o painel mostra a seção Streams e o selo `stream`.
   Proposta 0041 (telemetria do frontend):
   - **No navegador:** o `src/api/boto/telemetry.ts` gerado (`startTelemetry()`
     no `main.tsx`, `setRoute()`) manda Web Vitals (`web-vitals`), erros de JS
@@ -500,7 +525,8 @@ planos em `docs/plans/`.
   herdar, `authorize`, `rate_limit` no endpoint, senha e token, proposta 0039).
 - **Fase 3 (em andamento)**: template `spa` entregue (React com Vite,
   `boto client`, Vite no `boto run`, estáticos no `boto deploy`, proposta
-  0040) e telemetria do frontend (proposta 0041); falta o template `web`
+  0040), telemetria do frontend (proposta 0041) e server-sent events com
+  pub/sub (propostas 0043 e 0044); falta o template `web`
   (Hotwire), com os plugins `:sessions`, `:csrf` e `:secure_headers` (já
   registrado, mas ainda sem conteúdo).
 - **Fase 4**: site de docs, exemplos e beta num serviço real da Evo antes do
