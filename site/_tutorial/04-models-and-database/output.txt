@@ -1,0 +1,234 @@
+$ bin/boto add library catalog
+create libs/catalog/models/.keep
+create libs/catalog/operations/.keep
+create libs/catalog/schemas/.keep
+create libs/catalog/test/test_helper.rb
+create libs/catalog/Gemfile
+create libs/catalog/bin/boto
+create libs/catalog/bin/console
+update Botofile
+update Gemfile.projects
+Run boto bundle to install the project's gems.
+# exit 0
+
+$ bin/boto g model catalog product "name:string{120}" "price:decimal{10,2}"
+create libs/catalog/models/product.rb
+create libs/catalog/test/models/product_test.rb
+note: catalog is a library, so its models have no table. Store them in the
+      project that owns the data:
+        bin/boto g repository <project> product --model catalog/product
+# exit 0
+
+$ bin/boto ref sales catalog
+sales -> catalog
+# exit 0
+
+$ bin/boto bundle
+Gemfile.projects is up to date
+Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
+Use `bundle info [gemname]` to see where a bundled gem is installed.
+# exit 0
+
+$ bin/boto g repository sales product --model catalog/product
+create apps/sales/repositories/product_repository.rb
+create apps/sales/test/repositories/product_repository_test.rb
+# exit 0
+
+$ bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,2}"
+create apps/sales/db/migrations/20261203195938_create_products.rb
+# exit 0
+
+$ bin/boto db status
+sales  down  20261203195938_create_products.rb
+# exit 0
+
+$ bin/boto db migrate
+sales: migrated 20261203195938_create_products.rb
+# exit 0
+
+$ bin/boto db status
+sales  up    20261203195938_create_products.rb
+# exit 0
+
+$ cat libs/catalog/models/product.rb
+# frozen_string_literal: true
+
+class Catalog::Product < Boto::Model
+  field :name, String, max: 120
+  field :price, BigDecimal, precision: 10, scale: 2
+end
+# exit 0
+
+$ cat apps/sales/repositories/product_repository.rb
+# frozen_string_literal: true
+
+class Sales::ProductRepository < Boto::Repository
+  entity Catalog::Product
+  table :products
+end
+# exit 0
+
+$ cat apps/sales/db/migrations/*_create_products.rb
+# frozen_string_literal: true
+
+Boto::Migration.define do
+  create_table :products do |t|
+    t.string :name, null: false, size: 120
+    t.decimal :price, null: false, precision: 10, scale: 2
+  end
+end
+# exit 0
+
+$ bin/boto g model sales order "product:references" "quantity:integer"
+create apps/sales/models/order.rb
+create apps/sales/test/models/order_test.rb
+create apps/sales/repositories/order_repository.rb
+create apps/sales/test/repositories/order_repository_test.rb
+create apps/sales/db/migrations/20261203195939_create_orders.rb
+model Sales::Order  table orders  id: integer  belongs_to: product
+# exit 0
+
+$ cat apps/sales/models/order.rb
+# frozen_string_literal: true
+
+class Sales::Order < Boto::Model
+  belongs_to :product, model: "Catalog::Product"
+  field :quantity, Integer
+end
+# exit 0
+
+$ cat apps/sales/db/migrations/*_create_orders.rb
+# frozen_string_literal: true
+
+Boto::Migration.define do
+  create_table :orders do |t|
+    t.references :product
+    t.integer :quantity, null: false
+  end
+end
+# exit 0
+
+$ bin/boto db migrate
+sales: migrated 20261203195939_create_orders.rb
+# exit 0
+
+$ bin/boto db status
+sales  up    20261203195938_create_products.rb
+sales  up    20261203195939_create_orders.rb
+# exit 0
+
+$ bin/boto check
+No isolation violations in 2 projects
+# exit 0
+
+$ bin/boto test sales
+sales: migrated 20261203195938_create_products.rb
+sales: migrated 20261203195939_create_orders.rb
+== sales
+Run options: --seed 33762
+
+# Running:
+
+.......FF
+
+Finished in 0.002598s, 3464.2032 runs/s, 3849.1147 assertions/s.
+
+  1) Failure:
+Sales::ProductRepositoryTest#test_create_and_find [test/repositories/product_repository_test.rb:7]:
+inside Sales::ProductRepository.transaction(rollback: :always) { ... }, create a record and assert it is found
+
+  2) Failure:
+Sales::OrderRepositoryTest#test_create_and_find [test/repositories/order_repository_test.rb:7]:
+inside Sales::OrderRepository.transaction(rollback: :always) { ... }, create a record and assert it is found
+
+9 runs, 10 assertions, 2 failures, 0 errors, 0 skips
+1 project tested, 1 failed
+failed: sales
+# exit 1
+
+
+# passo manual: os testes gerados tem flunk; escrevo o corpo de cada um (fica igual ao arquivo do capitulo)
+$ cat apps/sales/test/repositories/product_repository_test.rb
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::ProductRepositoryTest < Minitest::Test
+  def test_create_and_find
+    Sales::ProductRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+
+      assert_equal "Caneca", Sales::ProductRepository.find!(product.id).name
+    end
+  end
+end
+# exit 0
+
+$ cat apps/sales/test/repositories/order_repository_test.rb
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::OrderRepositoryTest < Minitest::Test
+  def test_create_and_find
+    Sales::OrderRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+      order = Sales::OrderRepository.create(product_id: product.id, quantity: 2)
+
+      assert_equal 2, Sales::OrderRepository.find!(order.id).quantity
+    end
+  end
+end
+# exit 0
+
+$ bin/boto test sales
+== sales
+Run options: --seed 25454
+
+# Running:
+
+.........
+
+Finished in 0.004918s, 1830.0122 runs/s, 2033.3469 assertions/s.
+
+9 runs, 10 assertions, 0 failures, 0 errors, 0 skips
+1 project tested, 0 failed
+# exit 0
+
+$ bin/boto test catalog
+== catalog
+Run options: --seed 24025
+
+# Running:
+
+.....
+
+Finished in 0.001644s, 3041.3625 runs/s, 3041.3625 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+1 project tested, 0 failed
+# exit 0
+
+
+# isolamento na pratica: uma violacao temporaria na library
+$ printf "%s\n" "# frozen_string_literal: true" "" "class Catalog::Leak" "  REPO = Sales::ProductRepository" "end" > libs/catalog/models/leak.rb && cat libs/catalog/models/leak.rb
+# frozen_string_literal: true
+
+class Catalog::Leak
+  REPO = Sales::ProductRepository
+end
+# exit 0
+
+$ bin/boto check
+project "catalog" uses projects it does not reference:
+  libs/catalog/models/leak.rb:4  Sales::ProductRepository  (sales is not in refs)
+Fix: boto ref catalog sales
+# exit 1
+
+$ rm libs/catalog/models/leak.rb
+# exit 0
+
+$ bin/boto check
+No isolation violations in 2 projects
+# exit 0
+

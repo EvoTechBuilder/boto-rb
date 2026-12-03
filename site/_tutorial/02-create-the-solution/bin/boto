@@ -1,0 +1,17 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+RETRY_VARIABLE = "BOTO_BUNDLE_RETRY"
+
+ENV["BUNDLE_GEMFILE"] ||= File.expand_path("../Gemfile", __dir__)
+begin
+  require "bundler/setup"
+rescue Bundler::GemNotFound => error
+  # boto add writes Gemfile.projects before its gems are installed, so boto bundle must work without them.
+  # The retry runs once: a bundle install that leaves a gem missing must not loop.
+  abort("#{error.message}\nRun bin/boto bundle to install the gems.") if ARGV.first != "bundle" || ENV[RETRY_VARIABLE]
+  system("bundle", "install") || exit(1)
+  ENV[RETRY_VARIABLE] = "1"
+  exec(File.expand_path(__FILE__), *ARGV)
+end
+load Gem.bin_path("boto-rb-cli", "boto")

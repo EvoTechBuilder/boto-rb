@@ -1,0 +1,227 @@
+$ bin/boto g operation sales place_order
+create apps/sales/operations/place_order.rb
+create apps/sales/test/operations/place_order_test.rb
+# exit 0
+
+$ cat apps/sales/operations/place_order.rb
+# frozen_string_literal: true
+
+class Sales::PlaceOrder < Boto::Operation
+  def call
+    raise NotImplementedError, "Sales::PlaceOrder#call"
+  end
+end
+# exit 0
+
+$ bin/boto g schema sales order_input "product_id:integer" "quantity:integer"
+create apps/sales/schemas/order_input_schema.rb
+create apps/sales/test/schemas/order_input_schema_test.rb
+# exit 0
+
+$ bin/boto g schema sales order "id:integer" "product_id:integer" "quantity:integer"
+create apps/sales/schemas/order_schema.rb
+create apps/sales/test/schemas/order_schema_test.rb
+# exit 0
+
+$ bin/boto g endpoint sales orders/create
+create apps/sales/endpoints/orders/create.rb
+create apps/sales/test/endpoints/orders/create_test.rb
+endpoint POST /orders  body: order_input  returns: order
+# exit 0
+
+$ cat apps/sales/endpoints/orders/create.rb
+# frozen_string_literal: true
+
+class Sales::Orders::Create < Boto::Endpoint
+  post "/orders"
+  body Sales::OrderInputSchema
+  returns Sales::OrderSchema
+
+  def call(body:)
+    raise NotImplementedError, "Sales::Orders::Create#call"
+  end
+end
+# exit 0
+
+$ bin/boto test sales
+== sales
+Run options: --seed 22905
+
+# Running:
+
+FF.....F......F..FF.....
+
+Finished in 0.009713s, 2470.9153 runs/s, 3191.5989 assertions/s.
+
+  1) Failure:
+Sales::OrderSchemaTest#test_rejects_an_invalid_input [test/schemas/order_schema_test.rb:11]:
+assert_raises(Boto::Types::Invalid) { Sales::OrderSchema.coerce(...) } with an invalid input
+
+  2) Failure:
+Sales::OrderSchemaTest#test_coerces_a_valid_input [test/schemas/order_schema_test.rb:7]:
+write a valid input for Sales::OrderSchema.coerce and assert the result
+
+  3) Failure:
+Sales::Orders::CreateTest#test_post_orders [test/endpoints/orders/create_test.rb:8]:
+assert the response of POST /orders (status 422)
+
+  4) Failure:
+Sales::PlaceOrderTest#test_call [test/operations/place_order_test.rb:7]:
+call Sales::PlaceOrder.call(input) and assert result.success? and result.value
+
+  5) Failure:
+Sales::OrderInputSchemaTest#test_rejects_an_invalid_input [test/schemas/order_input_schema_test.rb:11]:
+assert_raises(Boto::Types::Invalid) { Sales::OrderInputSchema.coerce(...) } with an invalid input
+
+  6) Failure:
+Sales::OrderInputSchemaTest#test_coerces_a_valid_input [test/schemas/order_input_schema_test.rb:7]:
+write a valid input for Sales::OrderInputSchema.coerce and assert the result
+
+24 runs, 31 assertions, 6 failures, 0 errors, 0 skips
+1 project tested, 1 failed
+failed: sales
+# exit 1
+
+
+# passo manual: a regra de negocio (produto existe, quantidade maior que zero) e o endpoint que chama a operation
+$ bin/boto test sales
+== sales
+Run options: --seed 56825
+
+# Running:
+
+............................
+
+Finished in 0.007497s, 3734.8273 runs/s, 5335.4675 assertions/s.
+
+28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+1 project tested, 0 failed
+# exit 0
+
+
+# servidor em segundo plano (bin/dev), so pelo tempo dos curl
+$ bin/dev &
+$ curl -s -i --retry 30 --retry-connrefused --retry-delay 1 -X POST -H "Authorization: Bearer dev-token" -H "Content-Type: application/json" -d '{"product_id":1,"quantity":2}' 127.0.0.1:3000/orders
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 300
+ratelimit-remaining: 299
+ratelimit-reset: 14
+vary: accept-encoding
+content-length: 36
+
+{"id":1,"product_id":1,"quantity":2}
+# exit 0
+
+$ curl -s -i -X POST -H "Authorization: Bearer dev-token" -H "Content-Type: application/json" -d '{"product_id":999,"quantity":1}' 127.0.0.1:3000/orders
+HTTP/1.1 404 Not Found
+content-type: application/problem+json
+ratelimit-limit: 300
+ratelimit-remaining: 298
+ratelimit-reset: 14
+vary: accept-encoding
+content-length: 93
+
+{"type":"about:blank","title":"Not Found","status":404,"detail":"product 999 does not exist"}
+# exit 0
+
+$ curl -s -i -X POST -H "Authorization: Bearer dev-token" -H "Content-Type: application/json" -d '{"product_id":1,"quantity":0}' 127.0.0.1:3000/orders
+HTTP/1.1 422 Unprocessable Content
+content-type: application/problem+json
+ratelimit-limit: 300
+ratelimit-remaining: 297
+ratelimit-reset: 14
+vary: accept-encoding
+content-length: 139
+
+{"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"param":"quantity","message":"quantity must be at least 1"}]}
+# exit 0
+
+$ kill 8617   # encerra o bin/dev
+# saida do bin/dev:
+Boto running (Ctrl-C to stop, reload on)
+  sales  http://127.0.0.1:3000
+<internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
+Stopping (draining up to 25 s)
+
+$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
+# exit 1 (1 = porta livre)
+
+$ bin/boto test
+== catalog
+Run options: --seed 17516
+
+# Running:
+
+.....
+
+Finished in 0.001429s, 3498.9503 runs/s, 3498.9503 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+== sales
+Run options: --seed 36836
+
+# Running:
+
+............................
+
+Finished in 0.007133s, 3925.4171 runs/s, 5607.7387 assertions/s.
+
+28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+2 projects tested, 0 failed
+# exit 0
+
+$ bin/boto check
+No isolation violations in 2 projects
+# exit 0
+
+
+# testes com e sem YJIT (o comando de teste do brief)
+$ RUBY_YJIT_ENABLE=1 bin/boto test
+== catalog
+Run options: --seed 44605
+
+# Running:
+
+.....
+
+Finished in 0.001654s, 3022.9746 runs/s, 3022.9746 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+== sales
+Run options: --seed 51044
+
+# Running:
+
+............................
+
+Finished in 0.068727s, 407.4090 runs/s, 582.0129 assertions/s.
+
+28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+2 projects tested, 0 failed
+# exit 0
+
+$ env -u RUBY_YJIT_ENABLE bin/boto test
+== catalog
+Run options: --seed 22400
+
+# Running:
+
+.....
+
+Finished in 0.001365s, 3663.0037 runs/s, 3663.0037 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+== sales
+Run options: --seed 1462
+
+# Running:
+
+............................
+
+Finished in 0.008584s, 3261.8826 runs/s, 4659.8322 assertions/s.
+
+28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+2 projects tested, 0 failed
+# exit 0
+
