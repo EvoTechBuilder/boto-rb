@@ -1,0 +1,42 @@
+---
+title: Variáveis de ambiente
+parent: Referência
+lang: pt-BR
+permalink: /reference/environment/
+nav_order: 4
+---
+
+# Variáveis de ambiente
+
+As variáveis que o Boto lê do ambiente do processo, com o módulo que as lê, o padrão e o efeito. Elas valem para o processo inteiro; as variáveis do projeto ficam nos arquivos `.env*` dele.
+
+| Variável | Lida por | Padrão | Descrição |
+|---|---|---|---|
+| `BOTO_PROJECT` | comandos com projeto: `run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare` | vazio | Projeto padrão desses comandos. Um projeto passado no comando vence. |
+| `BOTO_ENV` | `Boto::Boot`; `boto run`, `console` e `db` | `production` no boot; `development` em `run`, `console` e `db` | Ambiente do projeto: escolhe `config/environments/<env>/`, o `.env.<env>` e as opções por ambiente. Só letras minúsculas, dígitos e `_`. `boto deploy` define `production` quando ela não existe. |
+| `BOTO_HOST` | `boto run` | `127.0.0.1` | Endereço em que o `run` escuta. A opção `--host` vence. O dev container usa `0.0.0.0`. |
+| `BOTO_PROCESSES` | `boto run` e `boto deploy` (contagem de processos); `boto check` (aviso de `:pubsub` em memória) | `1` no `run`; `auto` no `deploy` | Número de processos, `auto` ou um inteiro positivo. A opção `--processes` vence. Com reload em `development`, fica em 1. |
+| `BOTO_MONITOR_URL` | `:telemetry` (envio dos lotes); `boto check` (aviso) | nil | URL do gateway que recebe os lotes do agente. Sem ela, o agente não envia nada. Com ela, `BOTO_MONITOR_TOKEN` é obrigatório. |
+| `BOTO_MONITOR_TOKEN` | `:telemetry` (token enviado em cada lote); `:gateway` (exigido em `production`); `boto run` (gera um por execução em `development` fora do loopback) | nil | Token de autenticação do ingest do gateway. Vazio conta como ausente. |
+| `BOTO_MONITOR_INTERVAL` | `:telemetry` (`Delivery::Sender`) | `10` | Segundos entre os envios de lote ao gateway. Número; outro valor falha no boot. |
+| `BOTO_SKIP_ISOLATION` | `Boto::Boot` (checagem de isolamento) | não definida | `1` pula a checagem de isolamento no boot, com um aviso. Use só para depurar. |
+| `PORT` | `boto run` (porta do serviço); `boto deploy` (porta de produção); `Boto::Boot` | `3000` | Porta do serviço. A opção `--port` do `run` vence. Pode ficar no `.env` do projeto, que o `run` lê. `0` pede uma porta livre. |
+| `BOTO_BASE_PATH` | escrita pelo `boto run` para o Vite; lida pelo `vite.config.ts` do spa | `/` | Caminho base em que o spa é servido. Atrás do gateway, vale `/<projeto>/`. |
+| `BOTO_HMR_PORT` | escrita pelo `boto run` para o Vite; lida pelo `vite.config.ts` do spa | porta padrão do Vite | Porta do HMR do spa. Só é definida atrás do gateway. |
+| `BOTO_PROXY` | escrita pelo `boto run` para o Vite; lida pelo `vite.config.ts` do spa | `{}` | JSON com o proxy de dev do spa, como `{"/pedidos": "http://127.0.0.1:4101"}`, para as APIs referenciadas. |
+| `VITE_BOTO_API_<REF>` | cliente TypeScript gerado em `src/api/<ref>/` (`import.meta.env`) | `"/<ref>"` | Base da URL da API `<ref>` no frontend. `<REF>` é o nome do projeto em maiúsculas. Você define no `.env` do spa. |
+
+## Ordem dos arquivos `.env` do projeto
+
+As variáveis do projeto vêm dos arquivos `.env*` da pasta dele. Quando uma variável aparece em mais de um, vale o arquivo de maior prioridade, nesta ordem:
+
+1. `.env.<env>.local`
+2. `.env.local`
+3. `.env.<env>`
+4. `.env`
+
+Em `development`, fora do loopback, o `boto run` só gera um `BOTO_MONITOR_TOKEN` quando nenhum desses arquivos (nem o ambiente do processo) já define a variável.
+
+## Variáveis que não são de ambiente
+
+Os nomes `BOTO_GEM_PREFIX`, `BOTO_LENGTH` e `BOTO_RUN_SOURCE` aparecem no código, mas são constantes internas, não variáveis que você define. O `BOTO_ENV=production` do `Dockerfile` do gateway é uma variável comum, definida na imagem.

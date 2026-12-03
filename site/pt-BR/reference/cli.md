@@ -1,0 +1,229 @@
+---
+title: CLI
+parent: Referência
+lang: pt-BR
+permalink: /reference/cli/
+nav_order: 1
+---
+
+# CLI
+
+Cada comando do `boto`, com a sinopse, o que faz e as opções que o código aceita. Na coluna de padrão, `—` quer dizer que a opção não tem valor padrão.
+
+## Opções globais
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `-h`, `--help` | — | Mostra a ajuda geral. Com um comando antes (`boto new -h`), mostra a ajuda dele e não executa nada. |
+| `-v`, `--version` | — | Mostra a versão do CLI e do Ruby. |
+
+`boto help <comando>` mostra as opções de um comando, e `boto g` é o atalho de `boto generate`.
+
+Nos comandos que recebem projeto (`run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare`), a variável `BOTO_PROJECT` vale como projeto padrão. Um projeto passado no comando vence. Veja [Variáveis de ambiente]({{ '/reference/environment/' | relative_url }}).
+
+## `boto new`
+
+Sinopse: `boto new <nome> [--database DRIVER] [--dev-container]`
+
+Cria a solution `<nome>`, com Botofile, Gemfile, `bin/` e `.dockerignore`. Não existe projeto avulso: o próximo passo é `boto add`.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--database DRIVER` | `sqlite` | Driver do banco: `postgres`, `sqlite` ou `mysql`. Outro valor é recusado. |
+| `--dev-container` | desligado | Gera `.devcontainer/` com a imagem `ruby`. Com `postgres` ou `mysql`, também um `compose.yaml` com o banco. |
+
+## `boto add`
+
+Sinopse: `boto add <template> <nome> [--refs a,b]`
+
+Adiciona um projeto à solution: gera a pasta a partir do template, acrescenta a declaração ao Botofile e atualiza o `Gemfile.projects`. Os templates aceitos aparecem na ajuda (`boto help add`). `microservice` e `worker` ainda não têm arquivos e são recusados. Em `spa`, o comando também gera o cliente dos refs e pede `npm install` ao final.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--refs a,b` | nenhum | Projetos que o novo projeto referencia, separados por vírgula. Todos precisam existir na solution. |
+
+## `boto bundle`
+
+Sinopse: `boto bundle [argumentos do bundler]`
+
+Regenera o `Gemfile.projects` a partir dos Gemfiles dos projetos e roda `bundle`. Recusa conflito entre dois Gemfiles e diz a linha e o arquivo. Os argumentos vão para o `bundle` sem mudança.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `[argumentos]` | `install` | Repassados ao `bundle`. Sem nenhum, roda `bundle install`. |
+
+## `boto ref`
+
+Sinopse: `boto ref <projeto> <referência>`
+
+Acrescenta a referência ao projeto no Botofile. O Botofile editado é validado antes de gravar, então uma referência inválida ou um ciclo nunca chega ao arquivo. Não tem opções.
+
+## `boto graph`
+
+Sinopse: `boto graph`
+
+Mostra a solution e cada projeto com o template, na ordem topológica, com as referências de cada um. Não tem opções.
+
+## `boto check`
+
+Sinopse: `boto check [projeto]`
+
+Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa e o `:telemetry` sem `BOTO_MONITOR_URL`. Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
+
+Não tem opções.
+
+## `boto client`
+
+Sinopse: `boto client [projeto] [--check]`
+
+Escreve, em cada spa, o cliente TypeScript tipado a partir do OpenAPI das APIs referenciadas, em `src/api/<ref>/`, junto com o agente de telemetria (`src/api/boto/telemetry.ts`), o leitor de SSE (`src/api/boto/events.ts`) e `public/.boto/operations.json`. Sem projeto, faz todos os spas (ou o de `BOTO_PROJECT`).
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--check` | desligado | Só compara: lista os arquivos desatualizados e sai com `1` se houver algum. Não escreve nada. |
+
+## `boto console`
+
+Sinopse: `boto console [projeto]`
+
+Abre um IRB com o código carregado: a solution inteira, ou só o projeto e as refs dele. O ambiente vem de `BOTO_ENV` (padrão `development`). Não tem opções.
+
+## `boto db`
+
+Sinopse: `boto db <migrate|rollback|status> [projeto] [--steps N]`
+
+Aplica, desfaz ou lista as migrations dos projetos com `:database`. Precisa da gem `boto-rb-data`. Sem projeto, faz todos os projetos com `:database`. O ambiente vem de `BOTO_ENV` (padrão `development`).
+
+| Subcomando | O que faz |
+|---|---|
+| `migrate` | Aplica as migrations pendentes. |
+| `rollback` | Desfaz as últimas migrations aplicadas. Exige o projeto. |
+| `status` | Lista cada migration com o estado. |
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--steps N` | `1` | Quantas migrations desfazer. Só vale com `rollback`, e `N` precisa ser positivo. |
+
+## `boto run`
+
+Sinopse: `boto run [projeto] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--no-reload]`
+
+Sobe os serviços da solution, ou só o projeto e as refs dele, num processo. Com um projeto `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço segue na própria porta. Um spa servido ganha o Vite (`npm run dev`) com proxy para as APIs. Fora de `development`, sem reload.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--port N` | `3000` | Primeira porta; cada serviço ganha a seguinte. `0` pede uma porta livre. Vence a variável `PORT` e o `.env` do projeto. |
+| `--host H` | `BOTO_HOST`, ou `127.0.0.1` | Endereço de bind. Fora do loopback em `development`, sem `BOTO_MONITOR_TOKEN`, gera um token por execução. |
+| `--shutdown-timeout N` | `25` | Segundos para esperar as requisições em andamento no shutdown. |
+| `--drain-delay N` | `0` | Segundos de atendimento depois de o readiness virar `503`. |
+| `--processes N\|auto` | `1` | Processos por fork: `N`, ou `auto` para o número de núcleos. Com reload em `development`, fica em 1. |
+| `--no-reload` | reload ligado em `development` | Não recarrega o código quando ele muda. |
+
+## `boto test`
+
+Sinopse: `boto test [projeto] [--affected] [--base REF]`
+
+Roda `ruby -Itest` em cada projeto que tem `test/`. Antes, prepara o banco de teste (ambiente `test`) quando há `:database` e a gem `boto-rb-data`. Sai com `1` se algum projeto falhar.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--affected` | desligado | Só os projetos afetados por mudanças desde `--base`. Não combina com um projeto. `BOTO_PROJECT` é ignorado aqui. |
+| `--base REF` | `main` | Ref do git para comparar. Só vale com `--affected`. |
+
+## `boto openapi`
+
+Sinopse: `boto openapi <projeto> [-o FILE] [--api V] [--api-version V]`
+
+Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas em `development`, porque não dependem de segredos de produção.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `-o FILE`, `--output FILE` | stdout | Grava o documento em `FILE`, relativo à raiz da solution. |
+| `--api V` | — | Só a versão `V` (por exemplo `v2`), com os endpoints sem versão. Não combina com `--api-version`. |
+| `--api-version V` | `0.1.0` | Valor de `info.version` do documento completo. |
+
+## `boto generate`
+
+Sinopse: `boto generate <tipo> <projeto> <nome> [args] [opções]`, com o atalho `boto g`.
+
+Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`).
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--skip-tests` | desligado | Não gera o arquivo de teste. |
+| `--force` | desligado | Sobrescreve arquivos que já existem. Não mexe em arquivo de outra pasta. |
+| `--body NAME` | — | Schema do corpo da requisição (endpoint). |
+| `--returns NAME` | — | Schema da resposta. `[NAME]` para lista (endpoint). |
+| `--no-body` | desligado | Não deduz o schema do corpo pela ação (endpoint). |
+| `--no-returns` | desligado | Não deduz o schema da resposta pela ação (endpoint). |
+| `--table NAME` | plural do nome | Tabela do repository. |
+| `--skip-repository` | desligado | Não gera o repository (model). |
+| `--skip-migration` | desligado | Não gera a migration (model). |
+| `--no-id` | desligado | Tabela sem `id`: as referências viram a chave primária (model). |
+| `--no-timestamps` | desligado | Tabela sem `created_at` e `updated_at` (model). |
+
+Quando o endpoint é `index`, `show`, `create`, `update`, `destroy` ou `search` (a última parte do nome), o verbo e a rota saem da ação:
+
+| Ação | Verbo | Rota |
+|---|---|---|
+| `index` | GET | coleção |
+| `show` | GET | `/:id` |
+| `create` | POST | coleção |
+| `update` | PATCH | `/:id` |
+| `destroy` | DELETE | `/:id` |
+| `search` | QUERY | `/search` |
+
+Exemplo: `boto g endpoint catalogo products/show`.
+
+## `boto plugin`
+
+Sinopse: `boto plugin new <gem> [--plugin NAME] [--template NAME] [--http] [--folder FOLDER] [--name NAME]`
+
+Gera uma gem que estende o Boto: um plugin, um template, ou os dois. O template vai em `lib/boto/templates/<nome>/template.rb`. Um nome reservado pelo Boto gera um aviso, e a gem pode colidir com o oficial.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--plugin NAME` | nenhum | Plugin a gerar, usado como `plugin.use :NAME`. |
+| `--template NAME` | nenhum | Template a gerar, usado como `boto add NAME`. |
+| `--http` | desligado | O template é um projeto HTTP. Só vale com `--template`. |
+| `--folder FOLDER` | `apps` | Pasta do template: `apps`, `libs` ou `workers`. Só vale com `--template`. |
+| `--name NAME` | derivado do nome da gem | Nome da extensão, no lugar do derivado. |
+
+## `boto templates`
+
+Sinopse: `boto templates <list|install GEM>`
+
+| Subcomando | O que faz |
+|---|---|
+| `list` | Lista os templates, com a gem de origem de cada um. |
+| `install <gem>` | Acrescenta `gem "<gem>"` ao fim do Gemfile, sem reescrever o resto. Recusa se a gem já estiver lá. Depois, rode `bundle install`. |
+
+Não tem flags.
+
+## `boto deploy`
+
+Sinopse: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
+
+Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--shutdown-timeout N` | `25` | Segundos para esperar as requisições em andamento no shutdown. |
+| `--drain-delay N` | `0` | Segundos de atendimento depois de o readiness virar `503`. |
+| `--processes N\|auto` | `BOTO_PROCESSES`, ou `auto` | Processos por fork. `auto` usa um por núcleo. A ordem é a opção, depois `BOTO_PROCESSES`, depois o padrão. |
+
+### `boto deploy prepare`
+
+Sinopse: `boto deploy prepare <projeto> --out DIR`
+
+Monta a solution reduzida de um serviço: o fecho das refs, um Botofile só com eles e só as gems desses grupos. Um spa sem refs leva o `src/api/` fresco. O `DIR` precisa estar fora da solution e vazio. Sem projeto, usa `BOTO_PROJECT`.
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--out DIR` | obrigatório | Pasta da solution reduzida. Fora da solution e vazia. |
+
+## Ver também
+
+- [Plugins e opções]({{ '/reference/plugins/' | relative_url }})
+- [config/app.rb]({{ '/reference/configuration/' | relative_url }})
+- [Variáveis de ambiente]({{ '/reference/environment/' | relative_url }})
