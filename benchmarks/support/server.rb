@@ -36,7 +36,7 @@ class BenchServer
     server&.stop
   end
 
-  attr_reader :port
+  attr_reader :port, :pid
 
   def initialize(app_path, port: self.class.free_port, stop_timeout: STOP_TIMEOUT, logs_dir: LOGS_DIR)
     @app_path = app_path

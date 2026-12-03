@@ -16,6 +16,35 @@ Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON f
 
 `io_concurrently` é o `io` com as duas esperas dentro de `concurrently`, que roda os blocos em fibers paralelas com o fiber scheduler. Espera-se ~2x o req/s do `io`. Só para o Boto; sem `gems/boto-rb/lib/boto/concurrency.rb` (bases antigas) o cenário é pulado com um aviso. Também fica fora das alocações.
 
+## Cenário `sse` (server-sent events)
+
+Não cabe no modelo request/resposta do `run.rb`, então tem script próprio:
+
+```sh
+RUBY_YJIT_ENABLE=1 bundle exec ruby sse.rb
+```
+
+Sobe `apps/boto/sse.ru` (um falcon, `:pubsub` em memória): `GET /channels/:channel` segura um stream que repassa o
+que `POST /publish/:channel` publica, com a hora do publish no evento. Mede a memória (RSS) e a CPU com 0, 1 000 e
+5 000 streams parados; a latência de entrega (p50/p99) com 1, 100 e 1 000 assinantes num canal; as entregas por
+segundo de uma rajada (200 eventos para 1 000 assinantes); e a latência de 100 leitores ao lado de um que não lê.
+Os connects vão em lotes de 100, porque o macOS limita o backlog de `listen` a `kern.ipc.somaxconn` (128).
+
+Fora do script (medir à mão quando mudar): vários processos com o store Redis, o tempo do `subscribe` de um canal
+novo no Redis e a recuperação depois de derrubar o Redis.
+
+Referência (2026-12-03, Apple Silicon, Ruby 4.0, YJIT; vale só para comparar na mesma máquina):
+
+| Medida | Resultado |
+| --- | --- |
+| Memória por stream parado | ~111 KiB (1 000 streams) e ~122 KiB (5 000) |
+| Latência, 1 / 100 / 1 000 assinantes | p50 0,5 / 2,4 / 11,4 ms; p99 16,5 / 9,2 / 182 ms |
+| Rajada | ~57 mil entregas/s |
+| 100 leitores ao lado de um parado | p50 2,6 ms, p99 6,8 ms |
+
+O `max_connections` padrão (1 000) fica: são ~110 MiB por processo, e acima disso o p99 de entrega cresce rápido
+num canal grande.
+
 ## Instalação
 
 ```sh
