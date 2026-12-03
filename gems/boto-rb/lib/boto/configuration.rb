@@ -71,10 +71,8 @@ module Boto
       @project_dir = project_dir
       @declarations = {}
       @api_versions = {}
-      @upload_max_size = DEFAULT_UPLOAD_MAX_SIZE
-      @extra_types = {}
-      @file_type_sets = {}
-      @middlewares = []
+      @uploads = Uploads.new
+      @middlewares = MiddlewareList.new
       @loaded_phases = []
       @legacy_use = false
       # nil outside a config file: the auto plugins are declared there, so they are not legacy declarations.
@@ -106,15 +104,12 @@ module Boto
     # Runs after the plugins, in declaration order: the first class is the outermost and sees the request first.
     def middleware(classes)
       ensure_not_built!
-      validate_middleware!(classes)
-      @middlewares.concat(classes)
+      @middlewares.add(classes)
       self
     end
 
     # Pairs of [klass, options] in the order the app wraps them; options are empty for now.
-    def middlewares
-      @middlewares.map { |klass| [klass, NO_OPTIONS] }.freeze
-    end
+    def middlewares = @middlewares.to_pairs
 
     # Declared once per version: a second declaration is a mistake, not an override.
     def api_version(name, deprecated: false, sunset: nil)
@@ -135,43 +130,26 @@ module Boto
     # Largest accepted upload in bytes. Later declarations (the environment app.rb) replace the earlier one.
     def uploads(max_size:)
       ensure_not_built!
-      raise ArgumentError, UPLOAD_SIZE_MESSAGE unless max_size.is_a?(Integer) && max_size.positive?
-      if RACK_MULTIPART_LIMIT && max_size > RACK_MULTIPART_LIMIT
-        raise ArgumentError, format(RACK_LIMIT_MESSAGE, max_size:, limit: RACK_MULTIPART_LIMIT)
-      end
-
-      @upload_max_size = max_size
+      @uploads.declare_max_size(max_size)
       self
     end
 
-    def upload_max_size = @upload_max_size
+    def upload_max_size = @uploads.max_size
 
-    # A MIME type Marcel does not know; repeating the same type is a mistake, as with api_version.
     def file_type(mime, signature: nil, offset: 0, check: nil, extensions: [])
       ensure_not_built!
-      raise ArgumentError, "file_type #{mime} already declared" if @extra_types.key?(mime)
-
-      @extra_types[mime] = FormFile::ExtraType.new(mime: mime, signature: signature, offset: offset,
-                                                   check: check, extensions: extensions)
+      @uploads.declare_type(mime, signature: signature, offset: offset, check: check, extensions: extensions)
       self
     end
 
     # A named set of types (strings or wildcards like image/*), validated by file_type_registry.
     def file_types(name, types)
       ensure_not_built!
-      key = name.to_sym
-      raise ArgumentError, "file_types :#{key} already declared" if @file_type_sets.key?(key)
-
-      @file_type_sets[key] = Array(types).map(&:to_s).freeze
+      @uploads.declare_set(name, types)
       self
     end
 
-    # Built on each call, so types declared after a set still count. Raises if a set names an unknown type.
-    def file_type_registry
-      registry = FormFile::TypeRegistry.new(extra_types: @extra_types.values, sets: @file_type_sets)
-      @file_type_sets.each_key { |name| registry.resolve(name) }
-      registry
-    end
+    def file_type_registry = @uploads.type_registry
 
     def declared?(name) = @declarations.key?(name.to_sym)
 
@@ -222,22 +200,6 @@ module Boto
     def plugin_classes = @declarations.values.map(&:klass)
 
     private
-
-    # Checks the whole list before anything is added, so a failed call leaves the declarations as they were.
-    def validate_middleware!(classes)
-      raise ArgumentError, MIDDLEWARE_LIST_MESSAGE unless classes.is_a?(Array) && !classes.empty?
-
-      classes.each { |klass| validate_middleware_class!(klass) }
-      all = @middlewares + classes
-      duplicate = all.find { |klass| all.count(klass) > 1 }
-      raise ArgumentError, format(MIDDLEWARE_DUPLICATE_MESSAGE, klass: duplicate.inspect) if duplicate
-    end
-
-    def validate_middleware_class!(klass)
-      return if klass.is_a?(Class) && klass < Boto::Middleware
-
-      raise ArgumentError, format(MIDDLEWARE_CLASS_MESSAGE, klass: klass.inspect)
-    end
 
     # Re-declaring in a later phase merges options (the later file wins per key); in the same phase it is a mistake.
     def declare(klass, options)
