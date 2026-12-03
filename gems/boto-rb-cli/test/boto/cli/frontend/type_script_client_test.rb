@@ -84,9 +84,9 @@ class TypeScriptClientTest < Minitest::Test
   end
 
   def test_types_file_is_the_types_source
-    files = Boto::CLI::TypeScriptClient.new(DOCUMENT, ref: "pedidos").files
+    files = Boto::CLI::Frontend::TypeScriptClient.new(DOCUMENT, ref: "pedidos").files
 
-    assert_equal Boto::CLI::TypeScriptTypes.new(DOCUMENT).source, files.fetch("types.ts")
+    assert_equal Boto::CLI::Frontend::TypeScriptTypes.new(DOCUMENT).source, files.fetch("types.ts")
   end
 
   def test_client_compiles_under_strict_typescript
@@ -104,16 +104,16 @@ class TypeScriptClientTest < Minitest::Test
   private
 
   def client(ref)
-    Boto::CLI::TypeScriptClient.new(DOCUMENT, ref: ref).files.fetch("client.ts")
+    Boto::CLI::Frontend::TypeScriptClient.new(DOCUMENT, ref: ref).files.fetch("client.ts")
   end
 
   # The layout of src/api/: the ref's folder with its client and types, and the boto/ folder with the agent.
   def write_project(dir)
-    files = Boto::CLI::TypeScriptClient.new(DOCUMENT, ref: "pedidos").files
+    files = Boto::CLI::Frontend::TypeScriptClient.new(DOCUMENT, ref: "pedidos").files
     FileUtils.mkdir_p(File.join(dir, "pedidos"))
     FileUtils.mkdir_p(File.join(dir, "boto"))
     files.each { |name, source| File.write(File.join(dir, "pedidos", name), source) }
-    File.write(File.join(dir, "boto", "telemetry.ts"), Boto::CLI::TypeScriptTelemetry.new.source)
+    File.write(File.join(dir, "boto", "telemetry.ts"), Boto::CLI::Frontend::TypeScriptTelemetry.new.source)
     FileUtils.cp(WEB_VITALS_TYPES, File.join(dir, "web-vitals.d.ts"))
     File.write(File.join(dir, "env.d.ts"), ENV_TYPES)
   end

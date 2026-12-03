@@ -7,7 +7,7 @@ require "tmpdir"
 require "json"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
-class Boto::CLI::FrontendClientSyncTest < Minitest::Test
+class Boto::CLI::Frontend::ClientSyncTest < Minitest::Test
   BOTOFILE = <<~BOTOFILE
     solution "loja"
     project "pedidos", template: :webapi
@@ -35,7 +35,7 @@ class Boto::CLI::FrontendClientSyncTest < Minitest::Test
 
     assert_equal [TELEMETRY, OPERATIONS], files.keys
     assert_equal "[]\n", files[OPERATIONS]
-    assert_equal Boto::CLI::TypeScriptTelemetry.new.source, files[TELEMETRY]
+    assert_equal Boto::CLI::Frontend::TypeScriptTelemetry.new.source, files[TELEMETRY]
   end
 
   def test_operations_lists_ref_and_operation_id_sorted
@@ -160,7 +160,7 @@ class Boto::CLI::FrontendClientSyncTest < Minitest::Test
 
   def sync(root, document_for: ->(_ref) { DOCUMENT })
     solution = Boto::Botofile.parse(BOTOFILE)
-    Boto::CLI::FrontendClientSync.new(root: root, solution: solution, err: StringIO.new,
+    Boto::CLI::Frontend::ClientSync.new(root: root, solution: solution, err: StringIO.new,
                                       document_for: document_for)
   end
 

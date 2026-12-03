@@ -42,7 +42,7 @@ class Boto::CLI::ClientCommandTest < Minitest::Test
       plan = Boto::Botofile.load(File.join(dir, "Botofile"))
       boot = Boto::Boot.new(plan, root: dir)
       boot.app("pedidos", env_name: "development")
-      sync = Boto::CLI::FrontendClientSync.new(root: dir, solution: plan, err: StringIO.new, apps: boot)
+      sync = Boto::CLI::Frontend::ClientSync.new(root: dir, solution: plan, err: StringIO.new, apps: boot)
 
       assert_empty sync.stale("painel")
     ensure

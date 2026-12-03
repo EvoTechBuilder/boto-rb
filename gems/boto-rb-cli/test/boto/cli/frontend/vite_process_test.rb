@@ -148,7 +148,7 @@ class Boto::CLI::ViteProcessTest < Minitest::Test
 
   def build(dir, path: nil, env: {}, spawner: recorder([]), process: FakeProcess.new,
             clock: FakeClock.new)
-    Boto::CLI::ViteProcess.new(
+    Boto::CLI::Frontend::ViteProcess.new(
       dir: dir, port: PORT, host: HOST, env: env, spawner: spawner,
       path: path || File.join(dir, "bin"), process: process,
       clock: -> { clock.now }, pause: clock.method(:tick), stop_timeout: STOP_TIMEOUT

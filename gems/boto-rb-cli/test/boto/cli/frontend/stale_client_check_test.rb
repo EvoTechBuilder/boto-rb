@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Boto::CLI::StaleClientCheckTest < Minitest::Test
-  # Only what the check reads: the names of the stale files, as FrontendClientSync#stale gives them.
+  # Only what the check reads: the names of the stale files, as Frontend::ClientSync#stale gives them.
   Sync = Struct.new(:stale_files) do
     def stale(_name) = stale_files
   end
@@ -29,6 +29,6 @@ class Boto::CLI::StaleClientCheckTest < Minitest::Test
   private
 
   def problems_for(stale_files)
-    Boto::CLI::StaleClientCheck.new(project: PAINEL, sync: Sync.new(stale_files)).problems
+    Boto::CLI::Frontend::StaleClientCheck.new(project: PAINEL, sync: Sync.new(stale_files)).problems
   end
 end

@@ -51,9 +51,9 @@ module Boto
           Boto::CLI::Server::WorkerPool.new(count:, timeout:, err:)
         end
         DEFAULT_CLIENT_SYNC_FACTORY = lambda do |root:, solution:, err:, apps:|
-          FrontendClientSync.new(root:, solution:, err:, apps:)
+          Frontend::ClientSync.new(root:, solution:, err:, apps:)
         end
-        DEFAULT_VITE_FACTORY = ->(**options) { ViteProcess.new(**options) }
+        DEFAULT_VITE_FACTORY = ->(**options) { Frontend::ViteProcess.new(**options) }
         DEFAULT_MONITOR_TOKEN = Server::MonitorToken.new
         NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
         PROCESSES_MESSAGE = "%d processes"
@@ -197,7 +197,7 @@ module Boto
 
         # A spa with config/plugins.rb is an app outside development; in development Vite serves it, as before.
         def site_app?(project)
-          !development? && FrontendApp.with_app?(project, root: cwd)
+          !development? && Frontend::AppFile.with_app?(project, root: cwd)
         end
 
         def environment_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
@@ -276,7 +276,7 @@ module Boto
         end
 
         def frontend_runner(plan, runtime, assignment, options, env_name, names: frontend_names(plan, assignment.ports))
-          FrontendRunner.new(
+          Frontend::Runner.new(
             plan: plan, names: names, ports: assignment.ports,
             gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
             enabled: frontends_allowed?(options, env_name),

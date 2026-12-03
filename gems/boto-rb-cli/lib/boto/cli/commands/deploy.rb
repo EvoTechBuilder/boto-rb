@@ -83,7 +83,7 @@ module Boto
 
         # A spa with config/plugins.rb runs through Run like an HTTP service; the spa of 0040 has no Boto boot.
         def static_frontend?(project)
-          Boto::Templates.frontend?(project.template) && !FrontendApp.with_app?(project, root: cwd)
+          Boto::Templates.frontend?(project.template) && !Frontend::AppFile.with_app?(project, root: cwd)
         end
 
         # The dist/ is served as it is, by the same server and workers as a service.

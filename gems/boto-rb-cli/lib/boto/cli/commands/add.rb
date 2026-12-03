@@ -51,7 +51,7 @@ module Boto
         def client_files(template, parsed, project)
           return [] unless frontend?(template)
 
-          FrontendClientSync.new(root: cwd, solution: parsed, err: err).write(project.name).keys
+          Frontend::ClientSync.new(root: cwd, solution: parsed, err: err).write(project.name).keys
         end
 
         def frontend?(template) = Boto::Templates.frontend?(template.name)

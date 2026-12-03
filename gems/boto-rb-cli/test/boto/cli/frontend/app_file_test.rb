@@ -4,14 +4,14 @@ require "test_helper"
 require "fileutils"
 require "tmpdir"
 
-class Boto::CLI::FrontendAppTest < Minitest::Test
+class Boto::CLI::Frontend::AppFileTest < Minitest::Test
   SPA = Struct.new(:template, :path)
 
   def test_spa_with_plugins_file_is_an_app
     Dir.mktmpdir do |root|
       write(root, "apps/painel/config/plugins.rb", "")
 
-      assert Boto::CLI::FrontendApp.with_app?(SPA.new(:spa, "apps/painel"), root: root)
+      assert Boto::CLI::Frontend::AppFile.with_app?(SPA.new(:spa, "apps/painel"), root: root)
     end
   end
 
@@ -19,7 +19,7 @@ class Boto::CLI::FrontendAppTest < Minitest::Test
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "apps/painel"))
 
-      refute Boto::CLI::FrontendApp.with_app?(SPA.new(:spa, "apps/painel"), root: root)
+      refute Boto::CLI::Frontend::AppFile.with_app?(SPA.new(:spa, "apps/painel"), root: root)
     end
   end
 
@@ -27,7 +27,7 @@ class Boto::CLI::FrontendAppTest < Minitest::Test
     Dir.mktmpdir do |root|
       write(root, "apps/pedidos/config/plugins.rb", "")
 
-      refute Boto::CLI::FrontendApp.with_app?(SPA.new(:webapi, "apps/pedidos"), root: root)
+      refute Boto::CLI::Frontend::AppFile.with_app?(SPA.new(:webapi, "apps/pedidos"), root: root)
     end
   end
 

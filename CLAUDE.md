@@ -60,7 +60,7 @@ Escolhidos no `boto add <template>`:
   um spa da 0040, sem o arquivo, segue servido como arquivos. Para cada API
   referenciada, o Boto gera um
   **cliente TypeScript tipado a partir do OpenAPI** em `src/api/<ref>/`
-  (`Boto::CLI::FrontendClientSync`, a única peça que escreve ou compara essa
+  (`Boto::CLI::Frontend::ClientSync`, a única peça que escreve ou compara essa
   pasta): mudança de contrato quebra o build do frontend. Vue fica de fora.
 - **webapi**: API REST com rotas, schemas, OpenAPI gerado e erros JSON, com
   Dockerfile para deploy.

@@ -38,7 +38,7 @@ usuários. Um erro aqui se espalha para toda solution nova.
   nunca de um arquivo do template; o grupo no `Gemfile.projects` depende de o
   `Gemfile` existir, para um spa antigo seguir sem grupo; versões npm fixas
   (sem `^`) no `package.json`; o `src/api/` (cliente e `boto/telemetry.ts`) e
-  o `public/.boto/` só são escritos pelo `FrontendClientSync` (nunca por
+  o `public/.boto/` só são escritos pelo `Frontend::ClientSync` (nunca por
   arquivo de template); o `Dockerfile` tem um estágio Node (`npm ci`, `npm run build`)
   e a imagem final roda `boto deploy`. Testes nunca rodam `npm install`; o
   que depende de `tsc` pula sem ele.

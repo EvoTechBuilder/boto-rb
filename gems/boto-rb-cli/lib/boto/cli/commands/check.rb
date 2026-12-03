@@ -46,7 +46,7 @@ module Boto
 
         # A spa with config/plugins.rb runs plugins too, so their gems are checked like any project's.
         def site_apps(plan, names)
-          selected_projects(plan, names).select { FrontendApp.with_app?(_1, root: cwd) }.map(&:name)
+          selected_projects(plan, names).select { Frontend::AppFile.with_app?(_1, root: cwd) }.map(&:name)
         end
 
         # Frontends have no Ruby code, so the isolation, folder and middleware rules skip them.
@@ -59,9 +59,9 @@ module Boto
         end
 
         def client_problems(plan, names)
-          sync = FrontendClientSync.new(root: cwd, solution: plan, err: err, document_for: @document_for)
+          sync = Frontend::ClientSync.new(root: cwd, solution: plan, err: err, document_for: @document_for)
           selected_projects(plan, names).select { Boto::Templates.frontend?(_1.template) }
-                                        .flat_map { StaleClientCheck.new(project: _1, sync: sync).problems }
+                                        .flat_map { Frontend::StaleClientCheck.new(project: _1, sync: sync).problems }
         end
 
         def isolation_problems(plan, names)
@@ -144,7 +144,7 @@ module Boto
         # The projects that can run :telemetry: the HTTP ones and the spas with a config/plugins.rb.
         def monitored_projects(plan, names)
           http_projects(plan, names) +
-            selected_projects(plan, names).select { FrontendApp.with_app?(_1, root: cwd) }
+            selected_projects(plan, names).select { Frontend::AppFile.with_app?(_1, root: cwd) }
         end
 
         def http_projects(plan, names)

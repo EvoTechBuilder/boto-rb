@@ -663,7 +663,7 @@ class Boto::CLI::CheckCommandTest < Minitest::Test
   # The client of painel, written as `boto client` would, so the check finds it fresh.
   def write_client(cwd)
     plan = Boto::Botofile.load(File.join(cwd, "Botofile"))
-    Boto::CLI::FrontendClientSync.new(root: cwd, solution: plan, err: StringIO.new,
+    Boto::CLI::Frontend::ClientSync.new(root: cwd, solution: plan, err: StringIO.new,
                                       document_for: ->(_ref) { EMPTY_DOCUMENT }).write("painel")
   end
 

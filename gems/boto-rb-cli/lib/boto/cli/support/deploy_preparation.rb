@@ -25,7 +25,7 @@ module Boto
       end
       # Built on the original solution, so the OpenAPI documents come from its refs, not from the copy.
       DEFAULT_CLIENT_SYNC = lambda do |root:, solution:, err:|
-        FrontendClientSync.new(root: root, solution: solution, err: err)
+        Frontend::ClientSync.new(root: root, solution: solution, err: err)
       end
 
       def initialize(argv, out:, err:, cwd:, load_solution:, process_runner: DEFAULT_PROCESS_RUNNER,
@@ -62,7 +62,7 @@ module Boto
 
       # The copy brings the project's src/api/ as it was last committed; the fresh one replaces it whole.
       def write_client(plan, project, out_dir)
-        FileUtils.rm_rf(File.join(out_dir, project.path, FrontendClientSync::API_DIR))
+        FileUtils.rm_rf(File.join(out_dir, project.path, Frontend::ClientSync::API_DIR))
         client_sync_factory.call(root: root, solution: plan, err: err).write(project.name, dir: out_dir)
       end
 

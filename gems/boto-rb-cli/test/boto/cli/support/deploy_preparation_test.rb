@@ -15,7 +15,7 @@ class Boto::CLI::DeployPreparationTest < Minitest::Test
   STALE_CLIENT = "export const stale = true;\n"
   SUCCEEDING_RUNNER = ->(_command, chdir:, env:) { true }
 
-  # Stands in for FrontendClientSync: records the call and writes a fresh client under dir.
+  # Stands in for Frontend::ClientSync: records the call and writes a fresh client under dir.
   class FakeClientSync
     def initialize(calls, root:, solution:, err:)
       @calls = calls

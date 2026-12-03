@@ -22,7 +22,7 @@ module Boto
           projects = target_projects(plan, options)
           return report_nothing if projects.empty?
 
-          sync = FrontendClientSync.new(root: cwd, solution: plan, err: err)
+          sync = Frontend::ClientSync.new(root: cwd, solution: plan, err: err)
           options[:check] ? check(sync, projects) : write(sync, projects)
         end
 
@@ -59,7 +59,7 @@ module Boto
         def write(sync, projects)
           projects.each do |project|
             sync.write(project.name, dir: cwd)
-            out.puts "write #{project.path}/#{FrontendClientSync::API_DIR}"
+            out.puts "write #{project.path}/#{Frontend::ClientSync::API_DIR}"
           end
           SUCCESS
         end

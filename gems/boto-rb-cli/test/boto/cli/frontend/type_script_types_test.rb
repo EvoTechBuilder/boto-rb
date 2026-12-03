@@ -91,7 +91,7 @@ class TypeScriptTypesTest < Minitest::Test
 
   def test_nested_schema_is_referenced_by_its_name
     document = document_for(TypeScriptTypesTestShop::AddressSchema, TypeScriptTypesTestShop::OrderSchema)
-    output = Boto::CLI::TypeScriptTypes.new(document).source
+    output = Boto::CLI::Frontend::TypeScriptTypes.new(document).source
 
     assert_includes output, "  address: AddressSchema;\n"
     assert_includes output, "export interface AddressSchema {\n  street: string;\n  zip?: string;\n}\n"
@@ -131,13 +131,13 @@ class TypeScriptTypesTest < Minitest::Test
   end
 
   def test_document_without_components_is_empty
-    assert_equal "", Boto::CLI::TypeScriptTypes.new({ "openapi" => "3.1.0" }).source
+    assert_equal "", Boto::CLI::Frontend::TypeScriptTypes.new({ "openapi" => "3.1.0" }).source
   end
 
   def test_full_document_matches_the_golden_file
     document = document_for(TypeScriptTypesTestShop::AddressSchema, TypeScriptTypesTestShop::OrderSchema)
 
-    assert_equal File.read(GOLDEN), Boto::CLI::TypeScriptTypes.new(document).source
+    assert_equal File.read(GOLDEN), Boto::CLI::Frontend::TypeScriptTypes.new(document).source
   end
 
   private
@@ -149,7 +149,7 @@ class TypeScriptTypesTest < Minitest::Test
     expected.each { |line| assert_includes output, "  #{line};\n" }
   end
 
-  def source(schemas) = Boto::CLI::TypeScriptTypes.new({ "components" => { "schemas" => schemas } }).source
+  def source(schemas) = Boto::CLI::Frontend::TypeScriptTypes.new({ "components" => { "schemas" => schemas } }).source
 
   def document_for(*schemas)
     { "components" => { "schemas" => schemas.to_h { |schema| [schema.schema_name, schema.json_schema] } } }

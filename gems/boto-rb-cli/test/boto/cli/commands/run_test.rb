@@ -99,7 +99,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     def run = @script.call(apps_by_port)
   end
 
-  # Stands in for ViteProcess: records its start and stop in the events, and fails to start when asked.
+  # Stands in for Frontend::ViteProcess: records its start and stop in the events, and fails to start when asked.
   class FakeVite
     attr_reader :options
 
@@ -118,7 +118,7 @@ class Boto::CLI::RunCommandTest < Minitest::Test
     def stop = @events << [:stop, File.basename(@options.fetch(:dir))]
   end
 
-  # Stands in for FrontendClientSync: records the frontends it writes, and fails when asked.
+  # Stands in for Frontend::ClientSync: records the frontends it writes, and fails when asked.
   class FakeClientSync
     def initialize(events, error: nil)
       @events = events
