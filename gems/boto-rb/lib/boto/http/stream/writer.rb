@@ -52,6 +52,7 @@ module Boto
         subscription.each(idle: -> { heartbeat }, idle_every: @heartbeat_seconds) do |message|
           forward_message(message, after)
         end
+        @observer.overflow(@route) if subscription.close_reason == :overflow
         close_with(SUBSCRIPTION_REASONS.fetch(subscription.close_reason, END_REASON))
         raise_closed!
       end

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "forwardable"
 require "json"
 require "rack/utils"
 
@@ -7,6 +8,8 @@ module Boto
   # Rack app for one project. Discovers the endpoints under a namespace at boot and
   # dispatches each request through a router compiled once.
   class App
+    extend Forwardable
+
     class BootError < StandardError; end
 
     Entry = Data.define(
@@ -50,6 +53,8 @@ module Boto
     VERSION_PREFIX_MESSAGE = "route %<path>s already starts with %<prefix>s; the folder adds it, declare %<rest>s"
 
     attr_reader :title, :services, :frontends, :port, :env
+    def_delegator :@stream_response, :observer, :stream_observer
+    def_delegator :@stream_response, :observer=, :stream_observer=
 
     # middlewares: the [klass, options] of the project middlewares, run after the global plugins.
     # services: the apps of the referenced HTTP projects, by project name, when this app is a gateway.

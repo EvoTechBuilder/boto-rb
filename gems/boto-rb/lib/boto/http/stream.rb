@@ -30,6 +30,8 @@ module Boto
       # Attached before open: a drain that already started closes this stream right away.
       @registry.attach(@ticket, Fiber.current, method(:interrupt))
       @writer.open
+      # After open, so a client that left before the first frame is not counted as opened.
+      @observer.opened(@route, resumed: !@writer.last_id.nil?)
       @block.call(@writer)
       @writer.finish
     rescue Closed

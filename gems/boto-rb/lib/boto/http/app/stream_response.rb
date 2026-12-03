@@ -16,12 +16,15 @@ module Boto
       NOT_PENDING_MESSAGE = "%<endpoint>s declares events, so it must return stream { |events| ... }"
 
       attr_reader :registry
+      # Read on every stream, so the observer can be set after the boot (the telemetry plugin does it on start).
+      attr_accessor :observer
 
       def initialize(settings:, error_output:, client_ip:, clock: Stream::Writer::DEFAULT_CLOCK)
         @settings = settings
         @error_output = error_output
         @client_ip = client_ip
         @clock = clock
+        @observer = Stream::NullObserver
         @registry = Stream::Registry.new(max_connections: settings.max_connections,
                                          max_per_client: settings.max_per_client)
       end
@@ -32,7 +35,7 @@ module Boto
         end
 
         ticket = @registry.reserve(entry.route, client_key(env))
-        return refuse(pending, ticket) if ticket.is_a?(Symbol)
+        return refuse(entry, pending, ticket) if ticket.is_a?(Symbol)
 
         [200, headers, stream_for(entry, pending, ticket, env)]
       end
@@ -49,8 +52,9 @@ module Boto
       end
 
       # The subscriptions were adopted by the pending block, so the refusal closes them here.
-      def refuse(pending, reason)
+      def refuse(entry, pending, reason)
         pending.subscriptions.each(&:close)
+        @observer.rejected(entry.route, reason)
         raise refusal_error(reason)
       end
 
@@ -71,7 +75,7 @@ module Boto
         {
           heartbeat: @settings.heartbeat, deadline: @clock.call + @settings.max_duration,
           last_id: Stream::LastEventId.parse(env["HTTP_LAST_EVENT_ID"]), error_output: @error_output,
-          observer: Stream::NullObserver, clock: @clock
+          observer: @observer, clock: @clock
         }
       end
     end
