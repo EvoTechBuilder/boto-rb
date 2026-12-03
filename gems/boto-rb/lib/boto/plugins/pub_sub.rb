@@ -1,0 +1,33 @@
+# frozen_string_literal: true
+
+module Boto
+  module Plugins
+    # Lifecycle of the pub/sub store of a project. The Boot hands every :pubsub without store: the store of the
+    # solution, so projects in one process share it. Without a Boot the plugin keeps a store of its own.
+    # No #call: the plugin never handles requests, so the core leaves it out of every stack.
+    class PubSub < Boto::Plugin
+      ON_PUBLISH_ERRORS = %i[raise log].freeze
+      DEFAULT_ON_PUBLISH_ERROR = :raise
+      ON_PUBLISH_ERROR_MESSAGE = "pubsub: on_publish_error must be :raise or :log"
+
+      attr_reader :store, :on_publish_error
+
+      def self.plugin_name = :pubsub
+
+      def start = store.start
+
+      def drain = store.drain
+
+      def stop = store.stop
+
+      private
+
+      def configure(store: nil, on_publish_error: DEFAULT_ON_PUBLISH_ERROR)
+        raise ArgumentError, ON_PUBLISH_ERROR_MESSAGE unless ON_PUBLISH_ERRORS.include?(on_publish_error)
+
+        @store = store || Boto::PubSub::MemoryStore.new
+        @on_publish_error = on_publish_error
+      end
+    end
+  end
+end

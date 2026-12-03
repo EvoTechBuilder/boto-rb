@@ -33,6 +33,8 @@ module Boto
     SITE_DIST_DIR = "dist"
     SITE_BASE = "/"
     TELEMETRY_PLUGIN = :telemetry
+    PUB_SUB_PLUGIN = :pubsub
+    PUB_SUB_STORE_OPTION = :store
 
     # process_env: the variables set before any .env was read. A process that boots again (the dev reload) passes
     # the snapshot it took first, so solution values a previous boot wrote to ENV do not count as process values.
@@ -77,7 +79,8 @@ module Boto
       env_name = validate_environment_name(env_name)
       env = @env_sources.project_env(name, project_dir(name), env_name)
       dir = project_dir(name)
-      config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir)
+      config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir,
+                                                                plugin_defaults: method(:plugin_defaults))
       warn_legacy_formats(name, config)
       AutoPlugins.apply(config, dir)
     end
@@ -139,6 +142,15 @@ module Boto
       message = format(LEGACY_ENVIRONMENT_WARNING, name: name, env_name: config.env_name)
       @warnings.once([name, LEGACY_ENVIRONMENT_KEY], message)
     end
+
+    # One store for the whole Boot, made on first use: every :pubsub without store: publishes and subscribes on it.
+    def plugin_defaults(plugin_name, options)
+      return Configuration::NO_OPTIONS unless plugin_name == PUB_SUB_PLUGIN && !options.key?(PUB_SUB_STORE_OPTION)
+
+      { PUB_SUB_STORE_OPTION => pub_sub_store }
+    end
+
+    def pub_sub_store = @pub_sub_store ||= Boto::PubSub::MemoryStore.new
 
     def loader_for(name) = @project_loaders.loader_for(name)
 

@@ -29,6 +29,8 @@ module Boto
     RACK_LIMIT_MESSAGE = "uploads: max_size %<max_size>d is above Rack's multipart limit (%<limit>d bytes); " \
                          "raise RACK_MULTIPART_PARSER_BYTESIZE_LIMIT or send large files straight to storage"
     NO_OPTIONS = {}.freeze
+    # (plugin name, declared options) -> extra options for that plugin; the declared ones win on a clash.
+    NO_PLUGIN_DEFAULTS = ->(_plugin_name, _options) { NO_OPTIONS }
     MIDDLEWARE_LIST_MESSAGE = "middleware expects an Array of Boto::Middleware subclasses"
     MIDDLEWARE_CLASS_MESSAGE = "middleware %<klass>s is not a Boto::Middleware subclass"
     MIDDLEWARE_DUPLICATE_MESSAGE = "middleware %<klass>s already added"
@@ -36,11 +38,11 @@ module Boto
     attr_reader :env_name, :env, :project_dir
 
     # paths lists the config files in PHASES order; missing files are skipped.
-    def self.load(paths, env_name:, env: nil, project_dir: nil)
+    def self.load(paths, env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS)
       paths = Array(paths)
       raise ArgumentError, "expected at most #{PHASES.size} config files" if paths.size > PHASES.size
 
-      config = new(env_name: env_name, env: env, project_dir: project_dir)
+      config = new(env_name: env_name, env: env, project_dir: project_dir, plugin_defaults: plugin_defaults)
       paths.zip(PHASES).each do |path, phase|
         next unless File.file?(path)
 
@@ -65,10 +67,11 @@ module Boto
     private_class_method :evaluate
 
     # env is the Boto::Env of the project and project_dir its folder; nil until the loader passes them.
-    def initialize(env_name:, env: nil, project_dir: nil)
+    def initialize(env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS)
       @env_name = env_name
       @env = env
       @project_dir = project_dir
+      @plugin_defaults = plugin_defaults
       @declarations = {}
       @api_versions = {}
       @uploads = Uploads.new
@@ -229,7 +232,9 @@ module Boto
     end
 
     def build(declaration)
-      declaration.klass.new(env_name: env_name, env: env, project_dir: project_dir, **declaration.options)
+      options = declaration.options
+      defaults = @plugin_defaults.call(declaration.klass.plugin_name, options)
+      declaration.klass.new(env_name: env_name, env: env, project_dir: project_dir, **defaults, **options)
     end
 
     def ensure_not_built!
