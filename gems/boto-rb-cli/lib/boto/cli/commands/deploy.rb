@@ -50,6 +50,7 @@ module Boto
         end
 
         def serve(args)
+          out.sync = true if out.respond_to?(:sync=) # the production logs reach the container's stdout as they happen
           options = parse_serve(args)
           project = service_project(solution)
           return serve_frontend(project, options) if static_frontend?(project)

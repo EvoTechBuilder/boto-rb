@@ -194,6 +194,20 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_deploy_syncs_output_before_serving
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["webapi", "pedidos"]])
+      out = StringIO.new
+
+      Boto::CLI::Commands::Deploy.new([], out: out, err: StringIO.new, cwd: root,
+                                          server_factory: ->(apps_by_port, host:, **) { FakeServer.new(apps_by_port, host: host) },
+                                          worker_pool_factory: InlineWorkerPool.factory,
+                                          env: BOOT_ENV).call
+
+      assert out.sync
+    end
+  end
+
   def test_deploy_respects_boto_env
     Dir.mktmpdir do |base|
       root = create_solution(base, [["webapi", "pedidos"]])

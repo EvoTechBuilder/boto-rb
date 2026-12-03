@@ -163,6 +163,7 @@ module Boto
         # Exit status 1 when a second signal cut the drain short, 0 otherwise. boot.shutdown still runs (ensure).
         # The frontends start with the server run and stop in ensure, so the Vite servers outlive neither the run.
         def serve(plan, runtime, assignment, options, env_name:, reloading:)
+          out.sync = true if out.respond_to?(:sync=) # the banner and the request logs reach a pipe as they happen
           ruby_ports = run_plan.ruby_ports(plan, assignment.ports)
           apps_by_port = build_apps(runtime, ruby_ports, env_name: env_name, reloading: reloading)
           frontends = frontend_runner(plan, runtime, assignment, options, env_name)

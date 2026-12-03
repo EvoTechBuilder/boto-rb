@@ -46,6 +46,14 @@ class Boto::CLI::RunServingTest < Minitest::Test
     refute_includes out.string, "reload on"
   end
 
+  def test_output_is_synced_before_serving
+    out = StringIO.new
+
+    run_command([], out: out)
+
+    assert out.sync
+  end
+
   def test_production_serves_the_booted_apps_without_reload
     out = StringIO.new
 
