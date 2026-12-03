@@ -312,4 +312,37 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     model = File.read(File.join(@dir, "apps", "catalogo", "models", "label.rb"))
     assert_includes model, "  id false\n  timestamps false\n"
   end
+
+  def test_library_with_boto_rb_data_writes_only_the_model_and_its_test_with_a_note
+    add_library("dominio")
+    @out = StringIO.new
+    File.write(File.join(@dir, "libs/dominio/Gemfile"), %(gem "boto-rb-data"\n), mode: "a")
+
+    generate(%w[model dominio product name:string{120}], clock: clock_at(CLOCK_TIME))
+
+    assert_equal <<~OUT, @out.string
+      create libs/dominio/models/product.rb
+      create libs/dominio/test/models/product_test.rb
+      note: dominio is a library, so its models have no table. Store them in the
+            project that owns the data:
+              bin/boto g repository <project> product --model dominio/product
+    OUT
+    refute File.exist?(File.join(@dir, "libs/dominio/repositories/product_repository.rb"))
+    refute File.exist?(File.join(@dir, "libs/dominio/db/migrations"))
+  end
+
+  def test_library_without_boto_rb_data_gets_the_same_note
+    add_library("dominio")
+    @out = StringIO.new
+
+    generate(%w[model dominio product name:string{120}], clock: clock_at(CLOCK_TIME))
+
+    assert_equal <<~OUT, @out.string
+      create libs/dominio/models/product.rb
+      create libs/dominio/test/models/product_test.rb
+      note: dominio is a library, so its models have no table. Store them in the
+            project that owns the data:
+              bin/boto g repository <project> product --model dominio/product
+    OUT
+  end
 end

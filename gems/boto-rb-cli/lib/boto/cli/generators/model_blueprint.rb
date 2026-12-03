@@ -9,13 +9,22 @@ module Boto
         KIND = "model"
         SKIPPED_DATABASE = "skip repository and migration: boto-rb-data is not in the Gemfile " \
                            '(add gem "boto-rb-data" and run bundle install)'
+        NO_CONSUMER = "<project>"
 
-        def initialize(name:, namespace:, fields:, ids:, database:, layout:, skip_repository: false,
-                       skip_migration: false, no_id: false, no_timestamps: false, clock: Time)
+        # http and template tell why there is no repository: a project without HTTP has no table at all.
+        # consumer is the HTTP project that stores the model, for the note; NO_CONSUMER when none references it.
+        def initialize(name:, namespace:, fields:, ids:, database:, layout:, http: true, template: nil, project: nil,
+                       consumer: nil, skip_repository: false, skip_migration: false, no_id: false,
+                       no_timestamps: false, clock: Time)
           super(KIND, name: name, fields: fields, namespace: namespace, layout: layout)
+          @name = name
           @namespace = namespace
           @ids = ids
           @database = database
+          @http = http
+          @template = template
+          @project = project
+          @consumer = consumer || NO_CONSUMER
           @skip_repository = skip_repository
           @skip_migration = skip_migration
           @no_id = no_id
@@ -35,7 +44,7 @@ module Boto
           [*own, *repository_files(with_test), *migration_files]
         end
 
-        def report = @database ? [summary, *notes] : [SKIPPED_DATABASE]
+        def report = @database ? [summary, *notes] : [unstored_note]
 
         private
 
@@ -53,6 +62,14 @@ module Boto
           return [] if @database && !@skip_repository
 
           [("id false" if @no_id), ("timestamps false" if @no_timestamps)].compact
+        end
+
+        def unstored_note = @http ? SKIPPED_DATABASE : no_table_note
+
+        def no_table_note
+          "note: #{@project} is a #{@template}, so its models have no table. Store them in the\n" \
+            "      project that owns the data:\n" \
+            "        bin/boto g repository #{@consumer} #{@name} --model #{@project}/#{@name}"
         end
 
         def summary
