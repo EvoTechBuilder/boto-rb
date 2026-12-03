@@ -1,0 +1,14 @@
+---
+---
+{% include css/just-the-docs.scss.liquid color_scheme="boto-dark" %}
+
+// O tema só tem um logo (`$logo`): o modo escuro troca pelo logo claro.
+.site-logo {
+  background-image: url("{{ '/assets/boto-logo-dark.svg' | relative_url }}");
+}
+.logo-light {
+  display: none;
+}
+.logo-dark {
+  display: inline-block;
+}

@@ -1,0 +1,316 @@
+// Estilo próprio do site (mockup em docs/design/docs-site.html).
+// Cores vêm das variáveis do esquema (boto ou boto-dark), que o tema
+// compila junto com este arquivo.
+
+// Cores da Boto: os esquemas definem as suas. O default só existe para o
+// `just-the-docs-dark.css` do próprio tema, que este site não usa mas o Jekyll compila.
+$boto-ruby: #cc342d !default;
+$boto-ruby-light: #e0473f !default;
+$boto-ruby-soft: #3a1d1c !default;
+
+// Fontes do sistema, sem fonte web.
+body {
+  font-family: 'Avenir Next', Avenir, 'Segoe UI', system-ui, sans-serif;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+// Bloco de código com o caminho do arquivo: `{: data-file="..." }` no bloco.
+[data-file] {
+  border: 1px solid $border-color;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 20px;
+
+  &::before {
+    content: attr(data-file);
+    display: block;
+    padding: 7px 14px;
+    border-bottom: 1px solid $border-color;
+    color: #8b8b94;
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 12.5px;
+  }
+}
+
+// Saída de terminal: bloco escuro, como o `.code.out` do mockup.
+.output {
+  background: #1d1d22;
+  border-color: #1d1d22;
+  color: #e6e6ea;
+
+  pre,
+  .highlight {
+    background: #1d1d22;
+    color: #e6e6ea;
+  }
+
+  &::before {
+    color: #9a9aa5;
+    border-bottom-color: #2e2e36;
+  }
+}
+
+// Logo do topo e da página inicial: um claro e um escuro, trocados pelo esquema.
+.logo-dark {
+  display: none;
+}
+
+// Botão de tema (◐) no topo.
+.theme-toggle {
+  background: none;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+  color: $nav-child-link-color;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+// Página inicial.
+.home-hero {
+  text-align: center;
+  padding: 48px 24px 32px;
+  max-width: 860px;
+  margin: 0 auto;
+
+  .hero-logo {
+    height: 76px;
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    margin: 22px 0 14px;
+  }
+
+  .lead {
+    font-size: 1.25rem;
+    color: $nav-child-link-color;
+    max-width: 640px;
+    margin: 0 auto 28px;
+  }
+}
+
+.home-ctas {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.home-btn {
+  display: inline-block;
+  padding: 11px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  border: 1px solid $border-color;
+  color: $body-text-color;
+
+  &:hover {
+    text-decoration: none;
+    border-color: $boto-ruby;
+  }
+}
+
+.home-btn-primary {
+  background: $boto-ruby;
+  border-color: $boto-ruby;
+  color: #ffffff;
+
+  &:hover {
+    background: $boto-ruby-light;
+    color: #ffffff;
+  }
+}
+
+.home-install {
+  max-width: 620px;
+  margin: 34px auto 0;
+  text-align: left;
+}
+
+.home-features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  max-width: 980px;
+  margin: 24px auto 0;
+  padding: 0 24px;
+}
+
+.home-feature {
+  border: 1px solid $border-color;
+  border-radius: 12px;
+  padding: 18px 20px;
+
+  h3 {
+    margin: 0 0 4px;
+    font-size: 1.0625rem;
+  }
+
+  p {
+    margin: 0;
+    color: $nav-child-link-color;
+    font-size: 0.9375rem;
+  }
+}
+
+.home-feature-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: $boto-ruby-soft;
+  color: $link-color;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+
+.home-solution {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  align-items: center;
+  max-width: 980px;
+  margin: 48px auto 0;
+  padding: 0 24px;
+
+  h2 {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  .home-features,
+  .home-solution {
+    grid-template-columns: 1fr;
+    padding: 0 16px;
+  }
+
+  .home-hero h1 {
+    font-size: 2.125rem;
+  }
+}
+
+// Conteúdo com a coluna "On this page" à direita; some abaixo de 1100px.
+.content-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 48px;
+
+  // Without the "On this page" column (no h2, like the home page) the article takes the whole width.
+  &:not(:has(> .toc)) { grid-template-columns: minmax(0, 1fr); }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .toc { display: none; }
+  }
+}
+
+.toc {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+  font-size: 14px;
+
+  b {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: $grey-dk-000;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  a {
+    display: block;
+    padding: 3px 0 3px 12px;
+    color: $grey-dk-100;
+    border-left: 2px solid $border-color;
+
+    &:hover { color: $link-color; border-color: $boto-ruby; }
+  }
+}
+
+// Anterior/Próxima no fim do artigo.
+.pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 48px;
+
+  a {
+    padding: 12px 16px;
+    color: $body-text-color;
+    border: 1px solid $border-color;
+    border-radius: 10px;
+
+    &:hover { text-decoration: none; border-color: $boto-ruby; }
+  }
+
+  small { display: block; font-size: 13px; color: $grey-dk-000; }
+  .next { grid-column: 2; text-align: right; }
+
+  @media (max-width: 800px) {
+    grid-template-columns: 1fr;
+
+    .next { grid-column: 1; }
+  }
+}
+
+// Aviso de página sem tradução.
+.banner {
+  padding: 9px 14px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  background: rgba($yellow-000, 0.15);
+  border: 1px solid $yellow-200;
+  border-radius: 8px;
+}
+
+// Seletor de idioma no topo (<details>, abre sem JS).
+.lang {
+  position: relative;
+
+  summary {
+    padding: 4px 10px;
+    font-size: 13px;
+    color: $grey-dk-100;
+    cursor: pointer;
+    list-style: none;
+    border: 1px solid $border-color;
+    border-radius: 8px;
+
+    &::-webkit-details-marker { display: none; }
+  }
+
+  [role="menu"] {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    z-index: 10;
+    min-width: 190px;
+    padding: 6px;
+    background: $body-background-color;
+    border: 1px solid $border-color;
+    border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  }
+
+  [role="menuitem"] {
+    display: block;
+    padding: 7px 10px;
+    color: $body-text-color;
+    border-radius: 7px;
+
+    &:hover { text-decoration: none; background: $sidebar-color; }
+  }
+}

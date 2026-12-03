@@ -1,0 +1,16 @@
+{%- comment -%}
+  "On this page": the h2 of the content, linked by the ids kramdown gives them.
+  Needs `content` from the layout; shows nothing when the page has no h2.
+{%- endcomment -%}
+{%- assign headings = content | split: '<h2 id="' -%}
+{%- if headings.size > 1 -%}
+  {%- assign t = site.data.i18n[site.active_lang] -%}
+<nav class="toc" aria-label="{{ t.on_this_page }}">
+  <b>{{ t.on_this_page }}</b>
+  {%- for heading in headings offset: 1 -%}
+    {%- assign id = heading | split: '"' | first -%}
+    {%- assign title = heading | split: '">' | slice: 1 | first | split: '</h2>' | first -%}
+    <a href="#{{ id }}">{{ title }}</a>
+  {%- endfor -%}
+</nav>
+{%- endif -%}

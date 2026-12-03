@@ -86,8 +86,8 @@ parte do estado em que o anterior terminou.
 - **O app:** uma loja.
   - solution `store`;
   - library `catalog`, com o model de produto;
-  - webapi `orders`, que referencia `catalog`;
-  - spa `storefront`, que referencia `orders`;
+  - webapi `sales`, que referencia `catalog`;
+  - spa `storefront`, que referencia `sales`;
   - um `gateway`.
 
   O app é pequeno, mas passa pelo diferencial do Boto: vários projetos,
@@ -99,13 +99,13 @@ parte do estado em que o anterior terminou.
   | 0 | Getting started (índice) | o que vai construir, pré-requisitos, quanto tempo leva |
   | 1 | Installation | Ruby, `gem install boto-rb-cli`, conferir a versão |
   | 2 | Create the solution | `boto new store`, `bin/setup`, o Botofile, as pastas |
-  | 3 | Your first API | `boto add webapi orders`, `bin/dev`, `GET /`, `/openapi.json` |
+  | 3 | Your first API | `boto add webapi sales`, `bin/dev`, `GET /`, `/openapi.json` |
   | 4 | Models and the database | `boto add library catalog`, `boto ref`, `boto g model`, `boto db migrate`, o isolamento na prática |
   | 5 | Endpoints and schemas | `boto g endpoint` (index, show, create), params, `returns`, erros 404 e 422 |
   | 6 | Business rules | `boto g operation`, `Result`, chamar a operation no endpoint |
   | 7 | Testing | os testes gerados, `boto test`, testar o endpoint chamando `call` |
   | 8 | Securing the API | `:auth` com bearer, `skip`, `:cors`, `:rate_limit` |
-  | 9 | A frontend | `boto add spa storefront --refs orders`, o cliente TypeScript tipado, mudança de contrato quebrando o build |
+  | 9 | A frontend | `boto add spa storefront --refs sales`, o cliente TypeScript tipado, mudança de contrato quebrando o build |
   | 10 | Gateway and monitor | `boto add gateway`, tudo numa porta, o painel `/_boto`, `:telemetry` |
   | 11 | Deploy | o `Dockerfile` de cada serviço, `boto deploy prepare`, uma imagem por serviço |
 

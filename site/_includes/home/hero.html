@@ -1,0 +1,25 @@
+{% assign t = site.data.i18n[page.lang].home %}
+<section class="home-hero">
+  <img class="hero-logo logo-light" src="{{ site.logo | relative_url }}" alt="Boto" height="76">
+  <img class="hero-logo logo-dark" src="{{ '/assets/boto-logo-dark.svg' | relative_url }}" alt="Boto" height="76">
+  <h1>{{ t.title }}</h1>
+  <p class="lead">{{ t.lead }}</p>
+  <div class="home-ctas">
+    <a class="home-btn home-btn-primary" href="{{ t.start_url | relative_url }}">{{ t.start }}</a>
+    <a class="home-btn" href="{{ t.guide_url | relative_url }}">{{ t.guide }}</a>
+    <a class="home-btn" href="{{ t.github_url }}">{{ t.github }}</a>
+  </div>
+  <div class="home-install">
+    {% capture install %}
+```bash
+gem install boto-rb-cli
+boto new store && cd store
+bin/setup
+bin/boto add webapi sales
+bin/dev
+```
+{: data-file="terminal" }
+    {% endcapture %}
+    {{ install | markdownify }}
+  </div>
+</section>

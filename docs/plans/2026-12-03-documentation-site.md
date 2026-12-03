@@ -48,6 +48,8 @@ inglês.
   ```
   Ele precisa terminar sem warning e sem link quebrado. Sem o locale UTF-8,
   o htmlproofer confere 0 links e diz que passou.
+- **Título:** toda página começa com `# <title>` logo depois do front
+  matter; o tema não escreve o `h1`.
 - **`parent` casa pelo título do pai:** uma página filha em pt-BR usa
   `parent: Guia` (ou `Referência`, `Primeiros passos`). O `layout: default`
   vem do `defaults` do `_config.yml`.
@@ -349,3 +351,20 @@ diferentes e rodam em paralelo, assim como as 10 a 12. Um commit por task.
     - a página sem tradução não entra no menu pt-BR.
   - **Versões:** jekyll 4.4.1, just-the-docs 0.12.0, jekyll-polyglot
     1.14.0 e html-proofer 5.2.3.
+- **Task 13 (2026-12-03):** os scripts leem o nome de cada comando pela
+  classe `< Command` e o de cada plugin por `def self.plugin_name` ou pela
+  classe em snake_case. São 16 comandos e 12 plugins.
+- **Task 5a (2026-12-03):** os capítulos 1 a 6 rodaram com a `main`, mas o
+  capítulo 4 esbarrou em lacunas do Boto:
+  - numa library, o `boto g model` gera repository e migration que não
+    funcionam, e o `boto db` ignora a library sem aviso;
+  - `x:references` não acha um model de projeto referenciado;
+  - `boto g migration` não aceita campos;
+  - a linha do `bin/dev` só aparece ao encerrar quando a saída vai para um
+    arquivo.
+
+  **Decisões do usuário:**
+  - corrigir o Boto antes do tutorial, com uma proposta própria; as tasks
+    5b e 5c esperam por ela, e a 5a roda de novo depois;
+  - a webapi do tutorial passa de `orders` para `sales`, para não gerar
+    `Orders::Orders::Index`.

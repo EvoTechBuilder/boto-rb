@@ -1,0 +1,16 @@
+{%- comment -%}
+  hreflang for each language, and x-default on the default language. Every language gets a link,
+  even without its own page: the polyglot serves the English page under the language prefix.
+{%- endcomment -%}
+{%- for lang in site.languages -%}
+  {%- assign path = page.permalink_lang[lang] | default: page.url -%}
+  {%- if lang == site.default_lang -%}
+    {%- assign href = path -%}
+  {%- else -%}
+    {%- assign href = "/" | append: lang | append: path -%}
+  {%- endif %}
+<link rel="alternate" hreflang="{{ lang }}" href="{{ site.url }}{{ site.baseurl }}{{ href }}"/>
+  {%- if lang == site.default_lang %}
+<link rel="alternate" hreflang="x-default" href="{{ site.url }}{{ site.baseurl }}{{ path }}"/>
+  {%- endif -%}
+{%- endfor -%}

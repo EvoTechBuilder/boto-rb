@@ -6,6 +6,8 @@ plugins:
   - jekyll-polyglot
 languages: ["en", "pt-BR"]
 default_lang: "en"
+# The polyglot sets site.lang to the language of each build, so <html lang> follows it.
+lang_vars: ["lang"]
 exclude_from_localization: ["assets"]
 search_enabled: true
 # The polyglot builds each language in its own process; the shared disk cache raced (Errno::EINVAL) between them.
@@ -24,3 +26,12 @@ exclude:
   - _tutorial
   - script
   - test
+color_scheme: boto
+logo: "/assets/boto-logo.svg"
+callouts:
+  note:
+    color: blue
+  warning:
+    color: yellow
+  what:
+    color: red

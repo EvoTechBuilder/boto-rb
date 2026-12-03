@@ -2,7 +2,7 @@
 title: Guide
 lang: en
 permalink: /guide/
-nav_order: 2
+nav_order: 3
 has_children: true
 ---
 

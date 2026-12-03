@@ -1,0 +1,10 @@
+{% assign t = site.data.i18n[page.lang].home %}
+<section class="home-features">
+  {% for f in t.features %}
+  <div class="home-feature">
+    <div class="home-feature-icon">{{ f.icon }}</div>
+    <h3>{{ f.title }}</h3>
+    {{ f.text | markdownify }}
+  </div>
+  {% endfor %}
+</section>

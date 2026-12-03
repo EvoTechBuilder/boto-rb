@@ -1,0 +1,24 @@
+// Esquema escuro da Boto: parte do `dark` do tema (o destaque de código) e
+// troca as cores pelas do modo escuro do mockup (docs/design/docs-site.html).
+@import "color_schemes/dark";
+
+$color-scheme: dark;
+
+$boto-ruby: #cc342d;
+$boto-ruby-light: #e0473f;
+$boto-ruby-soft: #3a1d1c;
+
+$body-background-color: #16161a;
+$body-heading-color: #ececf0;
+$body-text-color: #ececf0;
+$link-color: #ff7a72;
+$nav-child-link-color: #a9a9b3;
+$sidebar-color: #1c1c21;
+$base-button-color: #26262d;
+$btn-primary-color: #cc342d;
+$code-background-color: #212127;
+$feedback-color: #26262d;
+$table-background-color: #16161a;
+$search-background-color: #1c1c21;
+$search-result-preview-color: #a9a9b3;
+$border-color: #2e2e36;

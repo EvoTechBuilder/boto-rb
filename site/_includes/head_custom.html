@@ -1,0 +1,48 @@
+<script>
+  // Tema claro ou escuro: a escolha guardada no localStorage, ou o do sistema.
+  (function () {
+    var KEY = "boto-theme";
+    var LIGHT = "boto";
+    var DARK = "boto-dark";
+
+    function stored() {
+      try {
+        return localStorage.getItem(KEY);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function remember(theme) {
+      try {
+        localStorage.setItem(KEY, theme);
+      } catch (e) {
+        // Sem localStorage (modo privado, bloqueado): a escolha vale só nesta página.
+      }
+    }
+
+    function current() {
+      var saved = stored();
+      if (saved === LIGHT || saved === DARK) return saved;
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? DARK : LIGHT;
+    }
+
+    // O tema troca a folha por just-the-docs-<nome>.css; o claro é o "default".
+    function apply(theme) {
+      jtd.setTheme(theme === LIGHT ? "default" : theme);
+    }
+
+    apply(current());
+
+    document.addEventListener("DOMContentLoaded", function () {
+      var button = document.getElementById("theme-toggle");
+      if (!button) return;
+      button.addEventListener("click", function () {
+        var next = current() === DARK ? LIGHT : DARK;
+        remember(next);
+        apply(next);
+      });
+    });
+  })();
+</script>
+{% include i18n_head.html %}

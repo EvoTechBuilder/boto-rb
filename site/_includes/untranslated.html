@@ -1,0 +1,11 @@
+{%- comment -%}
+  Yellow notice on the English fallback shown under another language.
+  rendered_lang is set by the polyglot for every page (the language it was rendered in).
+{%- endcomment -%}
+{%- if page.rendered_lang != site.active_lang -%}
+  {%- assign t = site.data.i18n[site.active_lang] -%}
+<div class="banner">
+  {{ t.untranslated }}
+  <a href="https://github.com/EvoTechBuilder/boto-rb/new/main/site/{{ site.active_lang }}?filename={{ page.path }}">{{ t.help_translate }}</a>
+</div>
+{%- endif -%}

@@ -1,0 +1,26 @@
+{%- comment -%}
+  Language switcher: the same page in each language. static_href keeps the polyglot
+  from adding the language prefix to these links. The choice is only remembered (boto-lang).
+{%- endcomment -%}
+{%- assign t = site.data.i18n[site.active_lang] -%}
+<details class="lang">
+  <summary class="lang-btn" aria-label="{{ t.language }}">{{ site.active_lang | upcase }} ▾</summary>
+  <div class="lang-menu" role="menu">
+    {%- for lang in site.languages -%}
+      {%- assign path = page.permalink_lang[lang] | default: page.url -%}
+      {%- if lang == site.default_lang -%}
+        {%- assign href = path -%}
+      {%- else -%}
+        {%- assign href = "/" | append: lang | append: path -%}
+      {%- endif -%}
+      <a role="menuitem" data-lang="{{ lang }}"{% if lang == site.active_lang %} class="on" aria-current="true"{% endif %} {% static_href %}href="{{ site.baseurl }}{{ href }}"{% endstatic_href %}>{{ site.data.i18n[lang].language_name }}</a>
+    {%- endfor -%}
+  </div>
+</details>
+<script>
+  document.querySelectorAll(".lang-menu a[data-lang]").forEach(function (link) {
+    link.addEventListener("click", function () {
+      try { localStorage.setItem("boto-lang", link.dataset.lang); } catch (e) {}
+    });
+  });
+</script>

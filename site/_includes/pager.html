@@ -1,0 +1,29 @@
+{%- comment -%}
+  Previous and next page among the siblings: same parent and language, by nav_order.
+{%- endcomment -%}
+{%- if page.parent -%}
+  {%- assign siblings = site.html_pages | where: "lang", site.active_lang | where: "parent", page.parent | sort: "nav_order" -%}
+  {%- assign pos = nil -%}
+  {%- for sibling in siblings -%}
+    {%- if sibling.url == page.url -%}{%- assign pos = forloop.index0 -%}{%- endif -%}
+  {%- endfor -%}
+  {%- if pos -%}
+    {%- assign before = pos | minus: 1 -%}
+    {%- assign after = pos | plus: 1 -%}
+    {%- assign prev = nil -%}
+    {%- assign next = nil -%}
+    {%- if pos > 0 -%}{%- assign prev = siblings[before] -%}{%- endif -%}
+    {%- if after < siblings.size -%}{%- assign next = siblings[after] -%}{%- endif -%}
+    {%- if prev or next -%}
+      {%- assign t = site.data.i18n[site.active_lang] -%}
+<nav class="pager" aria-label="{{ t.previous }} / {{ t.next }}">
+      {%- if prev %}
+  <a href="{{ prev.url | relative_url }}"><small>← {{ t.previous }}</small>{{ prev.title }}</a>
+      {%- endif %}
+      {%- if next %}
+  <a href="{{ next.url | relative_url }}" class="next"><small>{{ t.next }} →</small>{{ next.title }}</a>
+      {%- endif %}
+</nav>
+    {%- endif -%}
+  {%- endif -%}
+{%- endif -%}

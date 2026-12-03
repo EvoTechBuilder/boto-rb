@@ -1,0 +1,21 @@
+{% assign t = site.data.i18n[page.lang].home.solution %}
+<section class="home-solution">
+  <div>
+    <h2>{{ t.title }}</h2>
+    {{ t.text | markdownify }}
+    <a href="{{ site.data.i18n[page.lang].home.guide_url | relative_url }}">{{ t.link }}</a>
+  </div>
+  <div>
+    {% capture botofile %}
+```ruby
+solution "store"
+
+project "catalog",    template: :library
+project "sales",      template: :webapi, refs: %w[catalog]
+project "storefront", template: :spa,    refs: %w[sales]
+```
+{: data-file="Botofile" }
+    {% endcapture %}
+    {{ botofile | markdownify }}
+  </div>
+</section>

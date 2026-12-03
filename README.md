@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/boto-logo-dark.svg">
-  <img src="docs/assets/boto-logo.svg" alt="Boto" height="72">
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/boto-logo-dark.svg">
+  <img src="site/assets/boto-logo.svg" alt="Boto" height="72">
 </picture>
 
 **Framework Ruby para APIs e microservices, organizado em solutions.**
