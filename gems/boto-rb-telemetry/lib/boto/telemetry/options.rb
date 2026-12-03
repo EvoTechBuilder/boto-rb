@@ -4,7 +4,7 @@ module Boto
   module Telemetry
     # Checks the :telemetry plugin options when the plugin is built, so a wrong type fails at boot.
     module Options
-      PROPAGATIONS = [HttpSpans::ALL, HttpSpans::NONE].freeze
+      PROPAGATIONS = [Instrumentation::HttpSpans::ALL, Instrumentation::HttpSpans::NONE].freeze
       BROWSER_KEYS = %i[sample trace_sample routes].freeze
       DEVELOPMENT_SAMPLE = 1.0
       PRODUCTION_SAMPLE = 0.1

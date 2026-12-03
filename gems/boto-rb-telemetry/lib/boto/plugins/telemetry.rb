@@ -67,7 +67,7 @@ module Boto
       end
 
       # Called by the app for each plugin of its chains: the plugins inside this one get a span per request.
-      def wrap_plugin(plugin, app) = Boto::Telemetry::PluginSpans.wrap(plugin, app)
+      def wrap_plugin(plugin, app) = Boto::Telemetry::Instrumentation::PluginSpans.wrap(plugin, app)
 
       # The <meta> the spa reads for the browser side, as JSON; nil when browser: is off. base is the URL prefix the
       # browser sees ("/" for the spa at the root).
@@ -82,8 +82,8 @@ module Boto
       # transport: and output: are for tests and the benchmark. transport receives each batch (a Hash) instead of the
       # gateway; output receives the request log lines.
       def configure(filter: [], log: true, sample: DEFAULT_SAMPLE, slow: DEFAULT_SLOW, http: true, propagate: :all,
-                    n_plus_one: Boto::Telemetry::NPlusOnes::DEFAULT_THRESHOLD, transport: nil, output: $stdout,
-                    browser: nil, **options)
+                    n_plus_one: Boto::Telemetry::Instrumentation::NPlusOnes::DEFAULT_THRESHOLD,
+                    transport: nil, output: $stdout, browser: nil, **options)
         reject_options(options)
         @log = boolean(:log, log)
         @n_plus_one = threshold(:n_plus_one, n_plus_one)
@@ -91,8 +91,8 @@ module Boto
         @output = output
         @filter = Boto::Telemetry::Filter.new(extra: list(:filter, filter))
         @request_log = Boto::Telemetry::RequestLog.new(filter: @filter)
-        @sampler = Boto::Telemetry::Sampler.new(sample:, slow:, all: development?)
-        @destination = Boto::Telemetry::Destination.new(env:, env_name:, transport:)
+        @sampler = Boto::Telemetry::Tracing::Sampler.new(sample:, slow:, all: development?)
+        @destination = Boto::Telemetry::Delivery::Destination.new(env:, env_name:, transport:)
         @project = File.basename(project_dir.to_s)
         @browser = browser_settings(browser, development: development?)
         @operations = @browser ? Boto::Telemetry::Browser::Operations.read(operations_path) : nil
@@ -127,7 +127,7 @@ module Boto
         # Without a project dir (a benchmark, a bare console) the errors are grouped against the working directory.
         AGENT.new(
           service: @project, routes: @routes, sampler: @sampler, delivery:, project_dir: project_dir.to_s,
-          boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(@title), outbound: @outbound,
+          boto_version: Boto::VERSION, pool: Boto::Telemetry::Metrics::DatabasePool.new(@title), outbound: @outbound,
           n_plus_one: @n_plus_one, browser_routes: @browser&.fetch(:routes)
         )
       end
@@ -180,7 +180,7 @@ module Boto
         @output.flush
       end
 
-      def monotonic_now = Boto::Telemetry::Current::CLOCK.call
+      def monotonic_now = Boto::Telemetry::Tracing::Current::CLOCK.call
     end
   end
 end

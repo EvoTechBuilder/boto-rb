@@ -14,11 +14,11 @@ module Boto
         VIEWS = "views"
         OTHER_ROUTE = "(other)"
         MS = 1000.0
-        EMPTY_BUCKETS = Array.new(Histogram::BOUNDARIES.size + 1, 0).freeze
+        EMPTY_BUCKETS = Array.new(Metrics::Histogram::BOUNDARIES.size + 1, 0).freeze
 
         Page = Struct.new(:views, :vitals)
 
-        def initialize(routes:, traces:, clock: Batch::WALL_CLOCK)
+        def initialize(routes:, traces:, clock: Delivery::Batch::WALL_CLOCK)
           @routes_limit = routes
           @traces = traces
           @errors = ErrorGroups.new(clock:)
@@ -81,7 +81,7 @@ module Boto
         end
 
         def vital_histogram(metric)
-          Histogram.new(Boto::WebVitals.bounds(metric))
+          Metrics::Histogram.new(Boto::WebVitals.bounds(metric))
         end
 
         def record_vital(page, vital)
@@ -90,7 +90,7 @@ module Boto
         end
 
         def record_call(call, label)
-          (@calls[[call.ref, call.op, call.status]] ||= Histogram.new).record(call.ms / MS)
+          (@calls[[call.ref, call.op, call.status]] ||= Metrics::Histogram.new).record(call.ms / MS)
           @traces.push(CallTrace.build(call, label)) if call.trace
         end
 

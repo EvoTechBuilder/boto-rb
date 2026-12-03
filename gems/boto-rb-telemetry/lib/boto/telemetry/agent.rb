@@ -17,33 +17,34 @@ module Boto
       INTERNAL_ERROR = 500
       N_PLUS_ONE_REASON = "n_plus_one"
 
-      # outbound is the HTTP policy of the project (see HttpSpans); nil means the outgoing calls are not traced.
+      # outbound is the HTTP policy of the project (see Instrumentation::HttpSpans); nil means the outgoing calls
+      # are not traced.
       # n_plus_one is the repeats of one statement that make a request an N+1 (false turns the count off).
       # browser_routes is the route limit of the browser series; nil leaves the browser side off (see Browser::Collector).
       def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil,
-                     n_plus_one: NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil)
+                     n_plus_one: Instrumentation::NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil)
         @service = service
         @sampler = sampler
         @delivery = delivery
         @outbound = outbound
         @n_plus_one = n_plus_one
-        @collector = Collector.new(routes:)
-        @errors = Errors.new(project_dir:, clock: Batch::WALL_CLOCK)
-        @n_plus_ones = NPlusOnes.new(clock: Batch::WALL_CLOCK)
-        @traces = TraceBuffer.new
+        @collector = Metrics::Collector.new(routes:)
+        @errors = Metrics::Errors.new(project_dir:, clock: Delivery::Batch::WALL_CLOCK)
+        @n_plus_ones = Instrumentation::NPlusOnes.new(clock: Delivery::Batch::WALL_CLOCK)
+        @traces = Tracing::TraceBuffer.new
         @browser = Browser::Collector.new(routes: browser_routes, traces: @traces) if browser_routes
-        @batch = Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
+        @batch = Delivery::Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
                            collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
-                           runtime: Runtime.new(pool:), browser: @browser)
+                           runtime: Metrics::Runtime.new(pool:), browser: @browser)
         @built = false
         @skip_last_batch = false
       end
 
       def start
-        OperationTracing.install
-        OperationTracing.register(@service, self)
-        SqlSpans.retain
-        HttpSpans.install if @outbound
+        Instrumentation::OperationTracing.install
+        Instrumentation::OperationTracing.register(@service, self)
+        Instrumentation::SqlSpans.retain
+        Instrumentation::HttpSpans.install if @outbound
         @delivery.start { build_batch }
       end
 
@@ -53,8 +54,8 @@ module Boto
       def stop
         @skip_last_batch = !@built && !@collector.recorded?
         @delivery.stop
-        SqlSpans.release
-        OperationTracing.unregister(@service, self)
+        Instrumentation::SqlSpans.release
+        Instrumentation::OperationTracing.unregister(@service, self)
       end
 
       # Hands the current batch over now. Only the local deliveries have it (development and transports).
@@ -69,16 +70,16 @@ module Boto
       def request(env, app)
         @collector.request_started
         trace = start_trace(env)
-        previous = Current.set(trace)
-        counting = QueryCounter.start(env) if @n_plus_one
-        started = Current::CLOCK.call
+        previous = Tracing::Current.set(trace)
+        counting = Instrumentation::QueryCounter.start(env) if @n_plus_one
+        started = Tracing::Current::CLOCK.call
         response = app.call(env)
       rescue StandardError => failure
         raise
       ensure
-        queries = QueryCounter.finish(env, counting) if @n_plus_one
+        queries = Instrumentation::QueryCounter.finish(env, counting) if @n_plus_one
         finish(env, response, failure, trace, started, queries)
-        Current.set(previous)
+        Tracing::Current.set(previous)
         @collector.request_finished
       end
 
@@ -94,7 +95,7 @@ module Boto
       # Counts the request, and keeps its trace when the sampler says so. An error or a slow request gets a trace
       # here even when it was not drawn at the start, with the request span only.
       def finish(env, response, failure, trace, started, queries)
-        duration = Current::CLOCK.call - started
+        duration = Tracing::Current::CLOCK.call - started
         status = response ? response[0] : INTERNAL_ERROR
         error = failure || env[ERROR_KEY]
         route = env[ROUTE_KEY]
@@ -114,7 +115,7 @@ module Boto
       def reason_for(trace, status:, duration:, error:, repeated:)
         reason = @sampler.keep?(status:, duration:, error: !error.nil?, sampled: !trace.nil?,
                                 parent_sampled: trace&.parent_sampled || false)
-        return reason unless repeated && (reason.nil? || reason == Sampler::REASON_SAMPLE)
+        return reason unless repeated && (reason.nil? || reason == Tracing::Sampler::REASON_SAMPLE)
 
         N_PLUS_ONE_REASON
       end
@@ -134,7 +135,7 @@ module Boto
       end
 
       def start_trace(env)
-        context = TraceContext.parse(env[TRACEPARENT_KEY])
+        context = Tracing::TraceContext.parse(env[TRACEPARENT_KEY])
         return nil unless @sampler.start_trace?(parent_sampled: context&.last || false)
 
         env[TRACE_KEY] = new_trace(env, Time.now, context)
@@ -142,10 +143,10 @@ module Boto
 
       # A caller that sampled its request asks for this one to be kept too, so the chain of services stays whole; the
       # header is parsed once, at the start, and the trace keeps the flag for the end of the request.
-      def new_trace(env, started_at, context = TraceContext.parse(env[TRACEPARENT_KEY]))
-        trace_id, parent_id, parent_sampled = context || [TraceContext.new_trace_id, nil, false]
-        Trace.new(trace_id:, parent_id:, verb: env[METHOD_KEY], path: env[PATH_KEY],
-                  started_at:, clock: Current::CLOCK, outbound: @outbound, parent_sampled:)
+      def new_trace(env, started_at, context = Tracing::TraceContext.parse(env[TRACEPARENT_KEY]))
+        trace_id, parent_id, parent_sampled = context || [Tracing::TraceContext.new_trace_id, nil, false]
+        Tracing::Trace.new(trace_id:, parent_id:, verb: env[METHOD_KEY], path: env[PATH_KEY],
+                  started_at:, clock: Tracing::Current::CLOCK, outbound: @outbound, parent_sampled:)
       end
     end
   end

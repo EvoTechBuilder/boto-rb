@@ -9,7 +9,7 @@ class BrowserReceiverTest < Minitest::Test
   Receiver = Boto::Telemetry::Browser::Receiver
   Collector = Boto::Telemetry::Browser::Collector
   RateWindow = Boto::Telemetry::Browser::RateWindow
-  TraceBuffer = Boto::Telemetry::TraceBuffer
+  TraceBuffer = Boto::Telemetry::Tracing::TraceBuffer
   OPERATIONS = Set["pedidos.ordersShow"].freeze
   NOW = Time.utc(2026, 12, 1, 12, 0, 0)
   ORIGIN = "http://example.org"

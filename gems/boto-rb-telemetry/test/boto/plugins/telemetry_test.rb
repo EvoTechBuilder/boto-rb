@@ -236,7 +236,7 @@ class TelemetryPluginTest < Minitest::Test
   def test_http_true_by_default_installs_the_outgoing_spans_when_started
     collecting
 
-    assert_includes Net::HTTP.ancestors, Boto::Telemetry::HttpSpans::NetHttp
+    assert_includes Net::HTTP.ancestors, Boto::Telemetry::Instrumentation::HttpSpans::NetHttp
   end
 
   # The plugins declared after the telemetry (and the endpoint's auth) get a span; the one before it does not.

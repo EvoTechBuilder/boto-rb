@@ -65,9 +65,9 @@ module Boto
       # No server routes: the agent only carries the browser series of this spa.
       def build_agent
         Boto::Telemetry::Agent.new(
-          service: name, routes: [], sampler: Boto::Telemetry::Sampler.new(sample: 0.0, slow: SLOW),
-          delivery: Boto::Telemetry::Destination.new(env: {}, env_name: DEVELOPMENT).build, project_dir: "",
-          boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(nil),
+          service: name, routes: [], sampler: Boto::Telemetry::Tracing::Sampler.new(sample: 0.0, slow: SLOW),
+          delivery: Boto::Telemetry::Delivery::Destination.new(env: {}, env_name: DEVELOPMENT).build, project_dir: "",
+          boto_version: Boto::VERSION, pool: Boto::Telemetry::Metrics::DatabasePool.new(nil),
           browser_routes: Boto::Telemetry::Options::DEFAULT_ROUTES
         )
       end

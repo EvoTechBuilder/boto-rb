@@ -10,7 +10,7 @@ module Boto
       # parent, so the gateway nests it under the fetch.
       module CallTrace
         MS = 1000.0
-        REASON = Sampler::REASON_SAMPLE
+        REASON = Tracing::Sampler::REASON_SAMPLE
         BROWSER_KIND = "browser"
         FETCH_KIND = "fetch"
         ROOT_START = 0.0
@@ -27,7 +27,7 @@ module Boto
         end
 
         def span(kind, name, duration, id)
-          Span.new(kind:, name:, start: ROOT_START, duration:, id:).to_h
+          Tracing::Span.new(kind:, name:, start: ROOT_START, duration:, id:).to_h
         end
       end
     end

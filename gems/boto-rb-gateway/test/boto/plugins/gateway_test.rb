@@ -6,7 +6,7 @@ require "json"
 require "socket"
 require "sequel"
 require "boto/database"
-require "boto/telemetry/in_process"
+require "boto/telemetry/delivery/in_process"
 require "cgi/escape"
 require_relative "../gateway/monitor/batch_fixture"
 require_relative "../../support/canned_server"
@@ -278,16 +278,16 @@ module Boto
       def test_development_registers_the_in_process_receiver_until_stop
         gateway = started(env_name: "development")
 
-        refute_nil Boto::Telemetry::InProcess.receiver
+        refute_nil Boto::Telemetry::Delivery::InProcess.receiver
 
         gateway.stop
-        assert_nil Boto::Telemetry::InProcess.receiver
+        assert_nil Boto::Telemetry::Delivery::InProcess.receiver
       end
 
       def test_development_receives_batches_handed_over_in_process
         gateway = started(env_name: "development")
 
-        Boto::Telemetry::InProcess.deliver(batch, received_at: Time.now)
+        Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: Time.now)
 
         assert_equal ["pedidos"], gateway.monitor_store.services
       end
@@ -296,7 +296,7 @@ module Boto
         gateway = started(env_name: "test")
 
         assert_instance_of Boto::Gateway::Monitor::MemoryStore, gateway.monitor_store
-        assert_nil Boto::Telemetry::InProcess.receiver
+        assert_nil Boto::Telemetry::Delivery::InProcess.receiver
       end
 
       def test_development_takes_the_beacon_of_a_frontend_before_its_proxy

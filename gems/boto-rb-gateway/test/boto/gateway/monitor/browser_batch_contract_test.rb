@@ -77,9 +77,10 @@ class BrowserBatchContractTest < Minitest::Test
 
   def build_agent(transport)
     Boto::Telemetry::Agent.new(
-      service: SERVICE, routes: [], sampler: Boto::Telemetry::Sampler.new(sample: 0.0, slow: 0.5),
-      delivery: Boto::Telemetry::Destination.new(env: {}, env_name: "development", transport:).build,
-      project_dir: "", boto_version: Boto::VERSION, pool: Boto::Telemetry::DatabasePool.new(nil), browser_routes: 200
+      service: SERVICE, routes: [], sampler: Boto::Telemetry::Tracing::Sampler.new(sample: 0.0, slow: 0.5),
+      delivery: Boto::Telemetry::Delivery::Destination.new(env: {}, env_name: "development", transport:).build,
+      project_dir: "", boto_version: Boto::VERSION, pool: Boto::Telemetry::Metrics::DatabasePool.new(nil),
+      browser_routes: 200
     )
   end
 

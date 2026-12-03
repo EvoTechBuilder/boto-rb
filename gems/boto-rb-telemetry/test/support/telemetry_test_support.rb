@@ -24,8 +24,9 @@ module TelemetryTestSupport
   end
 
   def build_agent(routes: [["GET", "/users/:id"]], sample: 0, slow: 60, all: false, delivery: ManualDelivery.new,
-                  service: "pedidos", outbound: nil, n_plus_one: Boto::Telemetry::NPlusOnes::DEFAULT_THRESHOLD)
-    sampler = Boto::Telemetry::Sampler.new(sample:, slow:, all:)
+                  service: "pedidos", outbound: nil,
+                  n_plus_one: Boto::Telemetry::Instrumentation::NPlusOnes::DEFAULT_THRESHOLD)
+    sampler = Boto::Telemetry::Tracing::Sampler.new(sample:, slow:, all:)
     Boto::Telemetry::Agent.new(service:, routes:, sampler:, delivery:, project_dir: "/apps/#{service}",
                                boto_version: "0.27.0", pool: -> { nil }, outbound:, n_plus_one:)
   end

@@ -77,7 +77,7 @@ class AgentTest < Minitest::Test
   def test_outbound_policy_installs_the_http_spans_at_start
     started(outbound: :all)
 
-    assert_includes Net::HTTP.ancestors, Boto::Telemetry::HttpSpans::NetHttp
+    assert_includes Net::HTTP.ancestors, Boto::Telemetry::Instrumentation::HttpSpans::NetHttp
   end
 
   def test_counts_each_route_and_status_in_its_own_series
@@ -95,7 +95,8 @@ class AgentTest < Minitest::Test
   # The supervisor of --processes starts the app and stops it before forking, without serving.
   def test_stop_sends_no_last_batch_when_the_process_never_served
     batches = []
-    agent = build_agent(delivery: Boto::Telemetry::LocalSender.new(interval: 60, transport: ->(batch) { batches << batch }))
+    delivery = Boto::Telemetry::Delivery::LocalSender.new(interval: 60, transport: ->(batch) { batches << batch })
+    agent = build_agent(delivery:)
     agent.start
     agent.stop
 
@@ -104,7 +105,8 @@ class AgentTest < Minitest::Test
 
   def test_stop_sends_the_last_batch_after_a_request
     batches = []
-    agent = build_agent(delivery: Boto::Telemetry::LocalSender.new(interval: 60, transport: ->(batch) { batches << batch }))
+    delivery = Boto::Telemetry::Delivery::LocalSender.new(interval: 60, transport: ->(batch) { batches << batch })
+    agent = build_agent(delivery:)
     agent.start
     serve(agent, answering)
     agent.stop
@@ -239,16 +241,16 @@ class AgentTest < Minitest::Test
     env = request_env
     serve(agent, answering, env)
 
-    assert_kind_of Boto::Telemetry::Trace, env[Boto::Telemetry::Agent::TRACE_KEY]
+    assert_kind_of Boto::Telemetry::Tracing::Trace, env[Boto::Telemetry::Agent::TRACE_KEY]
   end
 
   def test_the_trace_of_the_request_is_the_current_one_while_the_app_runs
     agent = started(sample: 1)
     seen = nil
-    serve(agent, ->(_env) { seen = Boto::Telemetry::Current.trace && :inside; [200, {}, []] })
+    serve(agent, ->(_env) { seen = Boto::Telemetry::Tracing::Current.trace && :inside; [200, {}, []] })
 
     assert_equal :inside, seen
-    assert_nil Boto::Telemetry::Current.trace
+    assert_nil Boto::Telemetry::Tracing::Current.trace
   end
 
   def test_a_request_without_a_trace_does_not_touch_env

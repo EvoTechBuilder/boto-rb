@@ -4,7 +4,7 @@ require "test_helper"
 require "json"
 require "time"
 require "rack/mock"
-require "boto/telemetry/in_process"
+require "boto/telemetry/delivery/in_process"
 require_relative "monitor/batch_fixture"
 require_relative "../../support/panel_fakes"
 
@@ -124,7 +124,7 @@ module Boto
         n_plus_one = Monitor::BatchFixture.n_plus_one("first_at" => (now - 50).utc.iso8601,
                                                        "last_at" => (now - 5).utc.iso8601)
         batch = recent_batch(now).merge("n_plus_ones" => [n_plus_one])
-        Boto::Telemetry::InProcess.deliver(batch, received_at: now)
+        Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: now)
 
         response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/n_plus_ones.json")
 
@@ -263,7 +263,7 @@ module Boto
       end
 
       def deliver_recent_batch(now = Time.now)
-        Boto::Telemetry::InProcess.deliver(recent_batch(now), received_at: now)
+        Boto::Telemetry::Delivery::InProcess.deliver(recent_batch(now), received_at: now)
       end
 
       # Data inside the last hour, so the queries of the panel see it.

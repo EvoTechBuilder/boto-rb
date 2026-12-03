@@ -63,7 +63,7 @@ module Boto
       def stop
         @retention&.stop
         @browsers.each_value(&:stop)
-        Boto::Telemetry::InProcess.unregister(@receiver) if @receiver
+        Boto::Telemetry::Delivery::InProcess.unregister(@receiver) if @receiver
       end
 
       def call(env, app)
@@ -143,10 +143,10 @@ module Boto
 
       # The agent hands batches over in this process when the telemetry gem is loaded; without it, nothing is sent.
       def start_in_process
-        return unless defined?(Boto::Telemetry::InProcess)
+        return unless defined?(Boto::Telemetry::Delivery::InProcess)
 
         @receiver = Boto::Gateway::Routing::InProcessReceiver.new(store: monitor_store)
-        Boto::Telemetry::InProcess.register(@receiver)
+        Boto::Telemetry::Delivery::InProcess.register(@receiver)
       end
 
       # public_ingest: true lets a batch come through a public proxy (see Monitor::Ingest).
