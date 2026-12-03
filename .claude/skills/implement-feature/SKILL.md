@@ -64,6 +64,10 @@ Mostre o plano e espere a aprovação do usuário.
 - Rode a suíte completa.
 - Se mexeu no caminho quente, use a skill `benchmark`.
 - Atualize o `CHANGELOG.md` se a API pública mudou.
+- Atualize o site (`site/`, nas duas línguas; veja `.claude/rules/docs-site.md`):
+  a página do guia e a referência que a feature muda, e o tutorial
+  (`site/_tutorial/`) se ela muda um passo dele. O README não descreve
+  features; ele só aponta para o site.
 - Marque o plano como concluído.
 - Use a skill `sync-claude-context` para atualizar o `CLAUDE.md` e conferir
   as skills, rules e agentes de `.claude/`.

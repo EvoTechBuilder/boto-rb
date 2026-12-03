@@ -56,6 +56,11 @@ um arquivo novo:
 - **Agentes** (`.claude/agents/*.md`): o `task-runner` precisa conhecer uma
   convenção nova (comando de teste, pasta, regra)?
 
+- **Site** (`site/`): a página do guia, a referência (`reference/cli.md`,
+  `reference/plugins.md`, `configuration.md`, `environment.md`) e o tutorial
+  descrevem o que o plano mudou, nas duas línguas? Rode a prova da
+  `.claude/rules/docs-site.md`.
+
 Crie arquivo novo só quando houver uma convenção ou um fluxo que vai se
 repetir; uma mudança pontual não justifica.
 

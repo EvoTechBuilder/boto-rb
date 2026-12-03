@@ -27,7 +27,7 @@ description: Use ao criar ou alterar um plugin do Boto (auth, cors, rate_limit, 
 5. Não há ordem fixa: o plugin roda onde o usuário o declara, dentro do grupo
    do seu `scope`. Se ele depende de outro (ex.: precisa vir antes do
    `:auth`), escolha o `scope` certo e documente a posição recomendada no
-   README e no template.
+   site (`site/reference/plugins.md` e o guia, nas duas línguas) e no template.
 6. Com `scope :endpoint`, o `skip :<nome>` no `Boto::Endpoint` já funciona e
    vale só para aquele endpoint. Um plugin global não aceita `skip`.
 7. Se o plugin fizer parte do default de algum template, ligue-o no

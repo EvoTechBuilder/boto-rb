@@ -247,7 +247,8 @@ boto/
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
 │   └── boto-rb-gateway/  # template gateway, plugin :gateway, painel /_boto e monitor
 ├── benchmarks/          # Boto x Roda x Sinatra
-└── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
+├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
+└── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages
 ```
 
 Ainda não existe: `examples/` (solutions completas de exemplo).
@@ -538,7 +539,10 @@ planos em `docs/plans/`.
   pub/sub (propostas 0043 e 0044); falta o template `web`
   (Hotwire), com os plugins `:sessions`, `:csrf` e `:secure_headers` (já
   registrado, mas ainda sem conteúdo).
-- **Fase 4**: site de docs, exemplos e beta num serviço real da Evo antes do
+- **Fase 4 (em andamento)**: site de docs entregue (proposta 0045: `site/`,
+  inglês e português, tutorial de 11 capítulos rodado de verdade, guia e
+  referência; o README só aponta para ele) e geradores entre projetos
+  (proposta 0046); faltam exemplos e o beta num serviço real da Evo antes do
   lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
@@ -580,5 +584,8 @@ planos em `docs/plans/`.
   (skill `propose-api`), sempre; com ela aprovada, o plano, que é dividido em
   tasks, e cada task roda num subagente `task-runner` com o modelo Haiku.
 - **Código limpo e sempre testável** (veja `.claude/rules/clean-code.md`).
+- **Documentação no site**, não no README: toda mudança de comportamento
+  atualiza as páginas de `site/` nas duas línguas (veja
+  `.claude/rules/docs-site.md`).
 - **Ao concluir um plano**, a skill `sync-claude-context` atualiza este
   arquivo e confere as skills, rules e agentes de `.claude/`.
