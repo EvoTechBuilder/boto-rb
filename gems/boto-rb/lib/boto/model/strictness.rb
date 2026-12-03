@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "bigdecimal"
+
 module Boto
   class Model
     # The values each declared type accepts as they are. Nothing is converted: "12" is not an Integer here.
