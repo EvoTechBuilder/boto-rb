@@ -16,6 +16,7 @@ module Boto
         HOST_VARIABLE = "BOTO_HOST"
         DEFAULT_ENV = "development"
         ENV_VARIABLE = "BOTO_ENV"
+        PORT_VARIABLE = Server::RunPlan::PORT_VARIABLE
         VALID_PORTS = (1..65_535)
         DEFAULT_SHUTDOWN_TIMEOUT = 25
         DEFAULT_DRAIN_DELAY = 0
@@ -23,12 +24,6 @@ module Boto
         STOP_MESSAGE = "Stopping"
         RUNNING_MESSAGE = "Boto running (Ctrl-C to stop)"
         RUNNING_RELOAD_MESSAGE = "Boto running (Ctrl-C to stop, reload on)"
-        GEMFILE = "Gemfile"
-        GEMFILE_LOCK = "Gemfile.lock"
-        CONFIG_FOLDER = "config"
-        RUBY_TREE = "**/*.rb"
-        ENV_FILES_GLOB = ".env*"
-        PORT_VARIABLE = "PORT"
         OPTIONS = [
           Option.new(key: :port, flags: %w[--port], argument: "N", type: Integer,
                      description: "First port; each service gets the next one (default #{DEFAULT_PORT})"),
@@ -55,7 +50,6 @@ module Boto
         end
         DEFAULT_VITE_FACTORY = ->(**options) { Frontend::ViteProcess.new(**options) }
         DEFAULT_MONITOR_TOKEN = Server::MonitorToken.new
-        NO_API_MESSAGE = "%<name>s has no API to serve: add refs to it, or run `npm run dev` in %<path>s"
         PROCESSES_MESSAGE = "%d processes"
         # shortcut: the port is free when picked, not when bound; another process could take it in between (rare in dev, the boot then fails).
         DEFAULT_FREE_PORT = ->(host) { TCPServer.open(host, 0) { |server| server.addr[1] } }
@@ -79,14 +73,15 @@ module Boto
           plan = solution
           env_name = environment_name
           warn_without_gateway(plan) if env_name == DEFAULT_ENV
-          projects = select_projects(plan, options)
-          assignment = assign_ports(projects, options, env_name)
+          projects = run_plan.select_projects(plan, options)
+          assignment = run_plan.assign_ports(projects, options)
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
           process_env = monitor_process_env(process_env, projects, options, env_name)
           runtime = if reloading
                       regenerate = ->(fresh) { regenerate_clients(fresh, runtime, assignment, options, env_name) }
-                      build_reloader(plan, assignment.ports, env_name, process_env, after_reload: regenerate)
+                      reload_setup.build_reloader(plan, assignment.ports, env_name, process_env,
+                                                  after_reload: regenerate)
                     else
                       Boto::Boot.new(plan, root: cwd, env: env, process_env: process_env, ports: assignment.ports)
                     end
@@ -153,100 +148,28 @@ module Boto
                                               drain_delay: options[:drain_delay])
         end
 
-        def select_projects(plan, options)
-          return named_projects(plan, options[:project], explicit: options[:project_explicit]) if options[:project]
-
-          servable = plan.topological_order.select { |project| servable?(project) }
-          raise Error, "no servable projects (#{http_template_names.join(", ")})" if servable.none? { ruby_app?(_1) }
-
-          servable
-        end
-
-        # A gateway runs with the refs it mounts, a frontend with the APIs it refs; any other project runs alone.
-        def named_projects(plan, name, explicit:)
-          project = named_project(plan, name, explicit: explicit)
-          return [project] unless Boto::Templates.mounts_refs?(project.template) || frontend?(project)
-
-          names = [project.name, *project.refs]
-          selected = plan.topological_order.select { |candidate| names.include?(candidate.name) }
-          return selected if selected.any? { ruby_app?(_1) }
-
-          raise Error, format(NO_API_MESSAGE, name: project.name, path: project.path)
-        end
-
-        def named_project(plan, name, explicit:)
-          project = plan.projects.find { |declared| declared.name == name }
-          raise Error, self.class.unknown_project_message(name, explicit: explicit) unless project
-          raise Error, %(project "#{name}" (#{project.template}) cannot be served) unless servable?(project)
-
-          project
-        end
-
-        def servable?(project)
-          ruby_app?(project) || frontend?(project)
-        end
-
-        # Served by a Ruby process, one Boot app per port.
-        def ruby_app?(project)
-          Boto::Templates.http?(project.template) || site_app?(project)
-        end
-
-        def frontend?(project)
-          Boto::Templates.frontend?(project.template) && !site_app?(project)
-        end
-
-        # A spa with config/plugins.rb is an app outside development; in development Vite serves it, as before.
-        def site_app?(project)
-          !development? && Frontend::AppFile.with_app?(project, root: cwd)
-        end
-
         def environment_name = env.fetch(ENV_VARIABLE, DEFAULT_ENV)
 
-        def development? = environment_name == DEFAULT_ENV
-
-        def frontend_names(plan, ports)
-          plan.projects.filter_map { |project| project.name if ports.key?(project.name) && frontend?(project) }
+        def run_plan
+          Server::RunPlan.new(cwd: cwd, env: env, env_name: environment_name,
+                              development: environment_name == DEFAULT_ENV,
+                              free_port: free_port, default_port: DEFAULT_PORT)
         end
 
-        def ruby_ports(plan, ports)
-          frontends = frontend_names(plan, ports)
-          ports.reject { |name, _port| frontends.include?(name) }
-        end
-
-        def assign_ports(projects, options, env_name)
-          solo = options[:project] && projects.one?
-          entries = projects.map { |project| port_entry(project, options, env_name, solo: solo) }
-          base_port = options[:port] || DEFAULT_PORT
-          Server::PortPlan.new(entries: entries, base_port: base_port, host: options[:host], free_port: free_port).call
-        end
-
-        # Only the project's own .env files count, except for a lone named project (a service, or a gateway deployed
-        # without its refs): a PORT from the process or the root .env would otherwise hit every project.
-        def port_entry(project, options, env_name, solo:)
-          gateway = Boto::Templates.mounts_refs?(project.template)
-          declared = (solo && service_port(options)) || env_port(project, env_name)
-          Server::PortPlan::Entry.new(name: project.name, refs: project.refs, declared_port: declared, gateway: gateway)
-        end
-
-        # --port and the process PORT beat the service's own .env.
-        def service_port(options)
-          options[:port]&.to_s || env[PORT_VARIABLE]
-        end
-
-        def env_port(project, env_name)
-          Boto::Env::Files.read(File.join(cwd, project.path), env_name: env_name)[PORT_VARIABLE]
+        def reload_setup
+          Server::ReloadSetup.new(cwd: cwd, out: out, err: err, env: env, load_solution: -> { solution })
         end
 
         # Exit status 1 when a second signal cut the drain short, 0 otherwise. boot.shutdown still runs (ensure).
         # The frontends start with the server run and stop in ensure, so the Vite servers outlive neither the run.
         def serve(plan, runtime, assignment, options, env_name:, reloading:)
-          apps_by_port = build_apps(runtime, ruby_ports(plan, assignment.ports),
-                                    env_name: env_name, reloading: reloading)
+          ruby_ports = run_plan.ruby_ports(plan, assignment.ports)
+          apps_by_port = build_apps(runtime, ruby_ports, env_name: env_name, reloading: reloading)
           frontends = frontend_runner(plan, runtime, assignment, options, env_name)
           frontends.prepare
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
                                                processes: options[:processes],
-                                               frontends: frontend_names(plan, assignment.ports))
+                                               frontends: run_plan.frontend_names(plan, assignment.ports))
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
           service = service_loop(server, options)
           if options[:processes] > Server::ProcessCount::SINGLE
@@ -265,7 +188,7 @@ module Boto
 
         # After a reload the clients are written from the reloaded solution (its own sync), again with a warning on failure.
         def regenerate_clients(solution, runtime, assignment, options, env_name)
-          names = frontend_names(solution, assignment.ports).select { |name| refs_declared?(solution, name) }
+          names = run_plan.frontend_names(solution, assignment.ports).select { |name| refs_declared?(solution, name) }
           frontend_runner(solution, runtime, assignment, options, env_name, names: names).prepare
         end
 
@@ -275,7 +198,8 @@ module Boto
           solution.project(name).refs.all? { |ref| declared.include?(ref) }
         end
 
-        def frontend_runner(plan, runtime, assignment, options, env_name, names: frontend_names(plan, assignment.ports))
+        def frontend_runner(plan, runtime, assignment, options, env_name,
+                            names: run_plan.frontend_names(plan, assignment.ports))
           Frontend::Runner.new(
             plan: plan, names: names, ports: assignment.ports,
             gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
@@ -306,40 +230,6 @@ module Boto
           return ports.to_h { |_name, port| [port, runtime.app_for(port)] } if reloading
 
           ports.to_h { |name, port| [port, runtime.app(name, env_name: env_name)] }
-        end
-
-        def build_reloader(plan, ports, env_name, process_env, after_reload:)
-          Boto::CLI::Server::Reloader.new(
-            root: cwd, ports: ports, env_name: env_name, out: out, err: err,
-            load_solution: -> { solution },
-            watcher: Boto::CLI::Server::FileWatcher.new(code_patterns(plan)),
-            manifest_watchers: manifest_watchers, env: env, process_env: process_env, after_reload: after_reload
-          )
-        end
-
-        def code_patterns(plan)
-          plan.projects.flat_map do |project|
-            dir = File.join(cwd, project.path)
-            [*code_globs(project, dir), File.join(dir, CONFIG_FOLDER, RUBY_TREE), File.join(dir, ENV_FILES_GLOB)]
-          end
-        end
-
-        # The loaded top-level folders, plus the folder of each kind even before it exists, so a schemas/ created
-        # while boto run is up is watched. An ignore: nested under a loaded folder is still watched (at most a reload).
-        def code_globs(project, dir)
-          layout = Boto::ProjectLayout.new(project, dir: dir)
-          folders = layout.source_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(_1) }
-          folders.uniq.map { File.join(dir, _1, RUBY_TREE) }
-        end
-
-        def manifest_watchers
-          { BOTOFILE_NAME => manifest_watcher(BOTOFILE_NAME),
-            GEMFILE => manifest_watcher(GEMFILE, GEMFILE_LOCK),
-            Boto::CLI::Server::Reloader::SOLUTION_ENV => manifest_watcher(ENV_FILES_GLOB) }
-        end
-
-        def manifest_watcher(*names)
-          Boto::CLI::Server::FileWatcher.new(names.map { |name| File.join(cwd, name) })
         end
 
         def announce(assignment, host, env_name:, reloading:, processes:, frontends:)
