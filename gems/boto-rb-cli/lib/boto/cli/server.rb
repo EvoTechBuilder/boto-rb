@@ -12,6 +12,7 @@ module Boto
       MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
       NEVER = -> { false }
       POLL_INTERVAL = 0.02
+      CUT_MESSAGE = "Cut by shutdown"
 
       attr_reader :apps_by_port, :host
 
@@ -42,14 +43,14 @@ module Boto
         end
       end
 
-      # Stops accepting connections, then waits up to `timeout` for the requests in flight. Returns true when
-      # they all finished in time; otherwise cuts the ones still running. Call it inside the reactor.
+      # Stops accepting connections, then waits up to `timeout` for the requests and the SSE streams in flight.
+      # Returns true when they all finished in time; otherwise cuts the ones still running. Call it inside the reactor.
       def drain(delay:, timeout:, interrupted: NEVER)
         apps_by_port.each_value { |app| app.drain! if app.respond_to?(:drain!) }
         pause(delay, interrupted)
         close_listeners
-        drained = wait_for_requests(timeout, interrupted)
-        @tracker.cut_all unless drained
+        drained = wait_for_work(timeout, interrupted)
+        cut_all unless drained
         stop_servers
         # The monitor's run is a reactor task, so the reactor only ends once it stops.
         @monitor&.stop
@@ -104,11 +105,26 @@ module Boto
         sleep POLL_INTERVAL until interrupted.call || now >= deadline
       end
 
-      def wait_for_requests(timeout, interrupted)
+      def wait_for_work(timeout, interrupted)
         deadline = now + timeout
-        sleep POLL_INTERVAL until @tracker.count.zero? || interrupted.call || now >= deadline
-        @tracker.count.zero?
+        sleep POLL_INTERVAL until idle? || interrupted.call || now >= deadline
+        idle?
       end
+
+      def idle? = @tracker.count.zero? && stream_registries.sum(&:count).zero?
+
+      # The closers of the streams already ran at drain (they close the io), so cutting only has to end the fibers
+      # that are still inside the block; a stream that is not in the registry has no fiber to cut.
+      def cut_all
+        @tracker.cut_all
+        stream_registries.each { |registry| registry.fibers.each { |fiber| cut_stream(fiber) } }
+      end
+
+      def cut_stream(fiber)
+        Fiber.scheduler.raise(fiber, Async::Cancel, CUT_MESSAGE) if fiber.alive?
+      end
+
+      def stream_registries = apps_by_port.each_value.filter_map { |app| app.streams if app.respond_to?(:streams) }
 
       def now = @clock.call
     end
