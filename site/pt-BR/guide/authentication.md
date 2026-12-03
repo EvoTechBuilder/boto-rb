@@ -1,0 +1,103 @@
+---
+title: Autenticação
+parent: Guia
+lang: pt-BR
+permalink: /guide/authentication/
+nav_order: 12
+---
+
+# Autenticação
+
+O `:auth` não faz o login por você: ele entrega as peças, e o código de quem é
+o usuário, onde ele fica e o que ele pode fazer continua no projeto.
+
+**Estratégia do projeto.** Cada esquema é uma classe em `Boto::Authentication`
+(`Bearer`, `Basic`, `ApiKey`, `Jwt` e `Signature`). O esquema lê o header,
+valida o formato e a assinatura e compara em tempo constante. O projeto herda
+do esquema e escreve só a regra, em `authenticate`, que já recebe o dado
+extraído. O retorno vira o `principal` do endpoint, e `nil` responde `401`.
+
+```ruby
+class Pedidos::Middlewares::Auth::UserToken < Boto::Authentication::Jwt
+  # O Jwt já conferiu assinatura, exp, iss e aud.
+  def authenticate(claims)
+    Pedidos::UserRepository.find(claims["sub"])   # usuário apagado: nil, 401
+  end
+end
+```
+{: data-file="apps/pedidos/middlewares/auth/user_token.rb" }
+
+```ruby
+plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
+                  algorithms: %w[HS256], secret: -> { plugin.env.fetch("JWT_SECRET") }
+```
+{: data-file="apps/pedidos/config/plugins.rb" }
+
+| Esquema | `authenticate` recebe | Sem sobrescrever |
+|---|---|---|
+| `Bearer` | o token | confere contra `tokens:` |
+| `Basic` | `username, password` | confere contra `credentials:` |
+| `ApiKey` | a chave do `header:` | confere contra `keys:` |
+| `Jwt` | as claims verificadas | devolve as claims |
+| `Signature` | o corpo assinado | devolve o principal padrão |
+
+- `strategy: :jwt` é o atalho de `Boto::Authentication::Jwt`. Uma subclasse
+  entra pelo nome da classe, também no `authenticate` do endpoint.
+- Ao sobrescrever `authenticate`, `tokens:`, `credentials:` e `keys:` deixam de
+  ser obrigatórios. Opções próprias vão no `configure` privado, chamando
+  `super` com as do esquema.
+- A pasta recomendada é `middlewares/auth/`. A estratégia não é um
+  `Boto::Middleware`: não entra no `app.middleware`, só no `strategy:` e no
+  `authenticate`.
+- Os nomes antigos (`Boto::Plugins::Auth::Jwt` e os outros) funcionam com
+  aviso até a 1.0.
+
+**Autorização.** `authorize` roda depois do `:auth`, com o principal e os
+params que o bloco pedir:
+
+```ruby
+class Pedidos::Orders::Destroy < Boto::Endpoint
+  delete "/orders/:id"
+  param :id, Integer
+  authorize { |user, id:| user.admin? || user.owns_order?(id) }   # falso: 403
+
+  def call(id:) = Pedidos::OrderRepository.delete(id)
+end
+```
+
+Um `authorize` com `skip :auth`, sem `:auth` no projeto ou pedindo um param que
+não existe faz o boot falhar.
+
+**Login.** As partes fáceis de errar vêm prontas:
+
+```ruby
+class Pedidos::Sessions::Create < Boto::Endpoint
+  post "/sessions"
+  skip :auth
+  rate_limit limit: 5, period: 60, key: :email
+  body Pedidos::LoginSchema
+
+  def call(body:)
+    user = Pedidos::UserRepository.find_by(:email, body.email)
+    unauthorized unless user && Boto::Security::Password.verify(body.password, user.password_hash)
+
+    { token: app.plugin(:auth).issue_token({ sub: user.id }, expires_in: 3600) }
+  end
+end
+```
+{: data-file="apps/pedidos/endpoints/sessions/create.rb" }
+
+- `Boto::Security::Password.hash(senha)` e `.verify(senha, hash)`: scrypt do
+  OpenSSL, com sal aleatório e os custos gravados no hash. `verify` compara em
+  tempo constante e devolve `false` para um hash inválido. O hash custa ~50 ms
+  de CPU, então use `rate_limit` na rota de login.
+- `app.plugin(:auth).issue_token(claims, expires_in:)` assina com o mesmo `:jwt`
+  que verifica os requests, e acrescenta `iat`, `exp`, `iss` e `aud`. Com outra
+  estratégia, ou com um `:jwt` que só tem `public_key:`, é erro.
+  `Boto::Security::Token.issue(claims, expires_in:, algorithm:, secret:)` (ou
+  `private_key:`) serve sem o plugin.
+- `Boto::Security::Token.random` gera um token opaco, para quem guarda sessões
+  no banco.
+- `rate_limit` do endpoint usa o store do `:rate_limit` do projeto (memória ou
+  Redis), conta antes do `authorize` e grava a chave como digest, sem o email
+  em texto. O limite por IP do projeto continua valendo antes.

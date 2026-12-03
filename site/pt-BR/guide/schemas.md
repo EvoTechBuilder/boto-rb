@@ -3,25 +3,27 @@ title: Schemas
 parent: Guia
 lang: pt-BR
 permalink: /guide/schemas/
-nav_order: 2
+nav_order: 4
 ---
 
 # Schemas
 
-Um schema é uma classe que herda de `Boto::Schema`. Ele declara a forma de um valor uma única vez: converte a entrada, serializa a saída e alimenta o documento OpenAPI gerado.
-
-## Declarando um schema
-
-Cada campo é declarado com `field`, um nome e um tipo. Os campos são obrigatórios, a menos que você passe `required: false`.
+Os contratos de entrada e saída de um endpoint: tipos, restrições e como cada schema vira o OpenAPI.
 
 ```ruby
-class UserSchema < Boto::Schema
+class Pedidos::UserSchema < Boto::Schema
   field :id, Integer
-  field :name, String
-  field :alt, String, required: false
+  field :name, String, max: 80
+  field :email, String, pattern: /\A[^@\s]+@[^@\s]+\z/
+  field :role, String, enum: %w[admin customer]
+  field :tags, [String], required: false
+  field :address, Pedidos::AddressSchema, required: false
 end
 ```
+{: data-file="apps/pedidos/schemas/user_schema.rb" }
 
-## Usando um schema
-
-Os endpoints referem-se a um schema em `body` e em `returns`, da mesma forma que se referem aos tipos dos params.
+| | |
+|---|---|
+| **Tipos** | `String`, `Integer`, `Float`, `Boto::Boolean`, `Date`, `Time`, listas (`[Tipo]`) e outros schemas. |
+| **Restrições** | `min:` e `max:` (valor, tamanho do texto ou número de itens), `enum:`, `pattern:` (sempre ancorado com `\A` e `\z`) e `required: false`. |
+| **Usos** | Validar a entrada (`body`), serializar a saída (`returns`) e gerar os componentes do OpenAPI. |

@@ -1,0 +1,91 @@
+---
+title: Endpoints
+parent: Guia
+lang: pt-BR
+permalink: /guide/endpoints/
+nav_order: 3
+---
+
+# Endpoints
+
+Um endpoint por classe, herdando de `Boto::Endpoint`. A classe declara a rota,
+os params tipados e o retorno. A lógica fica em `call`, que recebe os params
+como keyword args. Não existe arquivo de rotas: tudo o que está em
+`endpoints/` é descoberto no boot.
+
+```ruby
+class Pedidos::Users::Show < Boto::Endpoint
+  get "/users/:id"
+  summary "Mostra um usuário"
+  param :id, Integer, min: 1
+  returns Pedidos::UserSchema
+  errors 404
+
+  USERS = { 1 => { id: 1, name: "Ana" } }.freeze
+
+  def call(id:)
+    USERS[id] or not_found("user #{id} not found")
+  end
+end
+```
+{: data-file="apps/pedidos/endpoints/users/show.rb" }
+
+| Declaração | O que faz |
+|---|---|
+| `get`, `post`, `put`, `patch`, `delete`, `query` | Verbo e rota. O `HEAD` responde a partir do `get`. |
+| `param :nome, Tipo, ...` | Param tipado. Os do path vêm da rota; os demais, da query string ou do corpo JSON. Opções: `required: false`, `default:`, `min:`, `max:`, `enum:` e `pattern:`. Listas usam colchetes: `[Integer]`. |
+| `body Schema` | Corpo validado pelo schema, entregue ao `call` como `body:`. |
+| `returns Schema` / `returns [Schema]` | Serializa a saída. Sem `returns`, o retorno vira JSON direto, e `nil` vira `204`. |
+| `status 201` | Status de sucesso. |
+| `summary "..."` / `errors 404, 409` | Documentação no OpenAPI. |
+| `skip :plugin` / `authenticate :estratégia, ...` | Exceções aos [plugins]({{ '/guide/plugins/' | relative_url }}) do projeto. `authenticate` também aceita uma [estratégia do projeto]({{ '/guide/authentication/' | relative_url }}). |
+| `authorize { \|principal, id:\| ... }` | Regra de acesso depois do `:auth`: falso responde `403`. O bloco recebe o principal e os params que declarar. |
+| `rate_limit limit:, period:, key:` | Limite próprio do endpoint, por um param, um campo do body ou um bloco (ex.: tentativas de login por email). Passou, `429`. |
+| `middleware Classe, ...` | [Middleware]({{ '/guide/middlewares/' | relative_url }}) só deste endpoint. |
+
+Só os params declarados chegam ao `call`, já convertidos para o tipo.
+
+**O verbo `query`** corresponde ao método HTTP
+[QUERY](https://datatracker.ietf.org/doc/draft-ietf-httpbis-safe-method-w-body/):
+seguro e idempotente como o GET, mas com a consulta no corpo. Serve para
+buscas que não cabem na query string.
+
+```ruby
+class Pedidos::Users::Search < Boto::Endpoint
+  query "/users/search"
+  body Pedidos::UserFilterSchema
+  returns [Pedidos::UserSchema]
+
+  def call(body:) = Dominio::SearchUsers.call(body)
+end
+```
+{: data-file="apps/pedidos/endpoints/users/search.rb" }
+
+## Versões da API
+
+```
+apps/catalogo/endpoints/
+├── v1/products/show.rb      # Catalogo::V1::Products::Show  ->  GET /v1/products/:id
+├── v2/products/show.rb      # Catalogo::V2::Products::Show  ->  GET /v2/products/:id
+└── sessions/create.rb       # sem versão                    ->  POST /sessions
+```
+
+```ruby
+class Catalogo::V2::Products::Show < Boto::Endpoint
+  get "/products/:id"        # a pasta v2/ acrescenta o /v2
+  returns Catalogo::V2::ProductSchema
+end
+```
+
+- **A pasta define a versão:** não há nada para declarar. Escrever `/v2` na
+  rota de um endpoint em `v2/` é erro no boot.
+- **Versão obsoleta:** `app.api_version :v1, deprecated: true, sunset: "2027-06-30"`
+  no `config/app.rb`. As respostas da v1 levam `Deprecation: true` e `Sunset`,
+  e as operações dela saem com `deprecated` no OpenAPI.
+- **OpenAPI por versão:** `/openapi/v1.json` e `/openapi/v2.json` (ao lado do
+  `path:` do `:openapi`, com o mesmo `auth:`) trazem a versão e os endpoints
+  sem versão; `/openapi.json` continua com tudo. O Swagger UI e o Scalar mostram
+  um seletor, com a versão mais nova primeiro.
+- **CLI:** `boto g endpoint catalogo v2/products/show` gera `GET /v2/products/:id`
+  e procura os schemas em `schemas/v2/` primeiro; `boto openapi catalogo --api v2`
+  grava só a v2.
