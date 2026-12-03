@@ -1,5 +1,7 @@
 # Plano: organização das gems (proposta 0042)
 
+Status: concluído (2026-12-03)
+
 Proposta: [0042](../proposals/0042-gem-layout.md) (aprovada).
 
 ## Objetivo

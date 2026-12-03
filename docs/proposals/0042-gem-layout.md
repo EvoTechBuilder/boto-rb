@@ -1,6 +1,6 @@
 # 0042: organização das pastas e dos arquivos das gems
 
-Status: proposta
+Status: implementada
 
 ## Problema
 

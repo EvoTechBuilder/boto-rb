@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The internal classes of `boto-rb-cli` moved out of `lib/boto/cli/support/` into folders that name their namespace (proposal 0042): `Boto::CLI::Gemfiles`, `Generators`, `Server`, `Frontend`, `Deployment`, `Db`, `Warnings` and `Workspace` (e.g. `Boto::CLI::FrontendClientSync` is now `Boto::CLI::Frontend::ClientSync` and `Boto::CLI::Generator` is `Boto::CLI::Generators::Base`). The commands and the public API are unchanged; a plugin that reached into these classes needs the new names.
+- The same reorganization in the other gems, with public names kept: the agent of `boto-rb-telemetry` is grouped under `Boto::Telemetry::Tracing`, `Instrumentation`, `Delivery` and `Metrics` (e.g. `Boto::Telemetry::Sampler` is now `Boto::Telemetry::Tracing::Sampler`); the gateway's panel pieces live under `Boto::Gateway::Panel::` and its routing under `Boto::Gateway::Routing::`, and the panel script and stylesheet are served from parts joined at boot (same `/_boto/monitor.js` and `/_boto/panel.css`); the migration DSL moves under `Boto::Migration::Dsl` and `Recorders`, and the repository's model mapping under `Boto::Repository::Mapping`. `Boto::App`, `Boto::Endpoint`, `Boto::Boot` and `Boto::Configuration` are split into smaller classes behind the same API.
 
 ### Fixed
 
