@@ -10,6 +10,8 @@ Sequel.default_timezone = :utc
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
 # Files that Boto::AutoPlugins loads by path; they define no constant.
 loader.ignore("#{__dir__}/auto_plugins")
+# The error classes stay Boto::Repository::NotFound and so on (public names), so their folder is collapsed.
+loader.collapse("#{__dir__}/repository/errors")
 loader.setup
 
 module Boto

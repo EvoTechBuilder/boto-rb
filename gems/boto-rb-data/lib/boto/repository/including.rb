@@ -45,7 +45,7 @@ module Boto
       def related_rows(association, column, keys)
         return [] if keys.empty?
 
-        ModelLookup.repository_for!(association.target).where(**{ column => keys })
+        Mapping::ModelLookup.repository_for!(association.target).where(**{ column => keys })
       end
     end
   end

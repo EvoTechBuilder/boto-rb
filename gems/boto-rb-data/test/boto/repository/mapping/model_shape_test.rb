@@ -16,7 +16,7 @@ class ModelShapeTest < Minitest::Test
     @db.run("CREATE TABLE links (product_id INTEGER, tag_id INTEGER)")
     model = fresh_model
 
-    Boto::Repository::ModelShape.infer!(model, :links, @db)
+    Boto::Repository::Mapping::ModelShape.infer!(model, :links, @db)
 
     refute_predicate model, :id?
     refute_predicate model, :timestamps?
@@ -26,7 +26,7 @@ class ModelShapeTest < Minitest::Test
     @db.run("CREATE TABLE things (id INTEGER PRIMARY KEY, created_at timestamp, updated_at timestamp)")
     model = fresh_model
 
-    Boto::Repository::ModelShape.infer!(model, :things, @db)
+    Boto::Repository::Mapping::ModelShape.infer!(model, :things, @db)
 
     assert_predicate model, :id?
     assert_predicate model, :timestamps?
@@ -36,7 +36,7 @@ class ModelShapeTest < Minitest::Test
     @db.run("CREATE TABLE drafts (id INTEGER PRIMARY KEY, created_at timestamp)")
     model = fresh_model
 
-    Boto::Repository::ModelShape.infer!(model, :drafts, @db)
+    Boto::Repository::Mapping::ModelShape.infer!(model, :drafts, @db)
 
     assert_predicate model, :timestamps?
   end
@@ -44,7 +44,7 @@ class ModelShapeTest < Minitest::Test
   def test_missing_table_leaves_the_model_as_it_is
     model = fresh_model
 
-    Boto::Repository::ModelShape.infer!(model, :nowhere, @db)
+    Boto::Repository::Mapping::ModelShape.infer!(model, :nowhere, @db)
 
     assert_predicate model, :id?
     assert_predicate model, :timestamps?
@@ -54,7 +54,7 @@ class ModelShapeTest < Minitest::Test
     @db.run("CREATE TABLE links (product_id INTEGER, tag_id INTEGER)")
     model = fresh_model.compile!
 
-    Boto::Repository::ModelShape.infer!(model, :links, @db)
+    Boto::Repository::Mapping::ModelShape.infer!(model, :links, @db)
 
     assert_predicate model, :id?
   end

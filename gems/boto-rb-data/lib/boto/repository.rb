@@ -33,7 +33,7 @@ module Boto
       # Called by the :database plugin on every model of the project before any check: the id and timestamps
       # come from the table, so the table columns are read first for all models, then they compile.
       def infer_shape!(database)
-        ModelShape.infer!(@entity_class, table_name, database) if model_entity?
+        Mapping::ModelShape.infer!(@entity_class, table_name, database) if model_entity?
       end
 
       # Compiles the model, then binds again: the columns and the finders depend on its shape.
@@ -61,7 +61,7 @@ module Boto
       private
 
       def mapper_for(entity_class)
-        return ModelMapper.new(entity_class) if entity_class < Boto::Model
+        return Mapping::ModelMapper.new(entity_class) if entity_class < Boto::Model
 
         Boto::Database::EntityMapper.new(entity_class)
       end

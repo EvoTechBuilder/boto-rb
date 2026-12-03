@@ -40,7 +40,7 @@ module Boto
 
       # Injected through id_generator=, so a test can fix the ids; the default follows the project's ids.
       def id_generator
-        @id_generator || IdGenerator.for(mapper.entity.compile!.ids)
+        @id_generator || Mapping::IdGenerator.for(mapper.entity.compile!.ids)
       end
     end
   end
