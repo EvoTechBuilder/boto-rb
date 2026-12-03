@@ -63,6 +63,9 @@ samp {
 
 // Botão de tema (◐) no topo.
 .theme-toggle {
+  box-sizing: border-box;
+  padding: 0;
+  line-height: 1;
   background: none;
   border: 1px solid $border-color;
   border-radius: 8px;
@@ -276,12 +279,24 @@ samp {
   border-radius: 8px;
 }
 
+// Idioma e tema no topo, centralizados na altura da barra.
+.header-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-right: $gutter-spacing;
+}
+
 // Seletor de idioma no topo (<details>, abre sem JS).
 .lang {
   position: relative;
 
   summary {
-    padding: 4px 10px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 34px;
+    padding: 0 10px;
     font-size: 13px;
     color: $grey-dk-100;
     cursor: pointer;
@@ -294,7 +309,7 @@ samp {
 
   [role="menu"] {
     position: absolute;
-    top: 36px;
+    top: 40px;
     right: 0;
     z-index: 10;
     min-width: 190px;
@@ -312,5 +327,23 @@ samp {
     border-radius: 7px;
 
     &:hover { text-decoration: none; background: $sidebar-color; }
+  }
+}
+
+// Layout em largura total: a barra lateral fica na esquerda e o conteúdo ocupa o resto da janela
+// (o tema centraliza tudo numa coluna de $content-width e deixa os lados em branco).
+@include mq(lg) {
+  .side-bar {
+    width: $nav-width;
+  }
+
+  .side-bar + .main {
+    margin-left: $nav-width;
+  }
+}
+
+@include mq(md) {
+  .main {
+    max-width: none;
   }
 }
