@@ -17,6 +17,7 @@ module Boto
 
         def returns(schema)
           raise ArgumentError, "returns already declared" if @return_schema
+          raise ArgumentError, EVENTS_CONFLICT_MESSAGE if events?
 
           @return_schema = single_return_schema(schema)
           @returns_list = schema.is_a?(Array)

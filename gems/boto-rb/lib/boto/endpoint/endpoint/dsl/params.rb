@@ -15,6 +15,7 @@ module Boto
 
         def body(schema)
           raise ArgumentError, "body already declared" if @body_schema
+          raise ArgumentError, EVENTS_CONFLICT_MESSAGE if events?
           raise ArgumentError, BODY_MESSAGE unless schema_class?(schema)
 
           @body_schema = schema

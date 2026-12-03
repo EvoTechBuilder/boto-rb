@@ -19,6 +19,15 @@ module Boto
     BODY_MESSAGE = "body must be a Boto::Schema subclass"
     RETURNS_MESSAGE = "returns must be a Boto::Schema subclass or [subclass]"
     SUMMARY_MESSAGE = "summary must be a non-empty String"
+    EVENTS_DUPLICATE_MESSAGE = "events already declared"
+    EVENTS_EMPTY_MESSAGE = "events needs at least one event"
+    EVENTS_CONFLICT_MESSAGE = "events cannot be combined with returns or body"
+    EVENT_DUPLICATE_MESSAGE = "events declares the same event name twice"
+    EVENT_NAME_MESSAGE = "event name %<name>s must be snake_case and must not start with boto"
+    EVENT_SCHEMA_MESSAGE = "event %<name>s must be a Boto::Schema subclass"
+    EVENT_NAME = /\A[a-z][a-z0-9_]*\z/
+    EVENT_RESERVED_PREFIX = "boto"
+    NO_EVENTS = {}.freeze
     PLUGIN_NAME = /\A[a-z][a-z0-9_]*\z/
     PRINCIPAL_KEY = "boto.principal"
     NO_SKIPS = [].freeze
@@ -44,6 +53,7 @@ module Boto
     extend Dsl::Security
     extend Dsl::RateLimit
     extend Dsl::Middlewares
+    extend Dsl::Events
 
     def self.compile!
       ensure_no_body_conflict!
@@ -54,6 +64,7 @@ module Boto
       params.freeze
       body_schema&.compile!
       return_schema&.compile!
+      event_schemas.each_value(&:compile!)
       self
     end
 

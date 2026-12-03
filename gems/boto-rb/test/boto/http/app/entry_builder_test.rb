@@ -9,6 +9,17 @@ module EntryBuilderFakes
     def call = { ok: true }
   end
 
+  class Status < Boto::Schema
+    field :state, String
+  end
+
+  class Updates < Boto::Endpoint
+    get "/updates"
+    events status: Status
+
+    def call = nil
+  end
+
   class Admin < Boto::Endpoint
     get "/admin"
     authorize { |user| user == "admin" }
@@ -29,6 +40,17 @@ class Boto::AppEntryBuilderTest < Minitest::Test
     assert_equal "/plain", entry.route
     assert_nil entry.guard
     assert_nil entry.handler
+  end
+
+  def test_entry_carries_the_event_schemas_of_a_streaming_endpoint
+    entry = build.entry_for(EntryBuilderFakes::Updates, [], ["GET", "/updates"], nil)
+
+    assert_equal({ status: EntryBuilderFakes::Status }, entry.events)
+    assert_predicate entry.events, :frozen?
+  end
+
+  def test_entry_has_no_events_without_events_declaration
+    assert_nil build.entry_for(EntryBuilderFakes::Plain, [], ["GET", "/plain"], nil).events
   end
 
   def test_authorize_without_the_auth_plugin_fails_at_boot

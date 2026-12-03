@@ -23,7 +23,7 @@ module Boto
           body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
           returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
           form_files: form_files_for(endpoint), route: route.last.freeze,
-          guard: guard_for(endpoint, plugins)
+          guard: guard_for(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil
         )
         return base if plugins.empty? && endpoint.middlewares.empty?
 
