@@ -85,8 +85,9 @@ module Boto
           [*association_notes, *(@skip_migration ? [] : @columns.notes)]
         end
 
+        # A model of a referenced project cannot point back: the project it lives in does not reference this one.
         def association_notes
-          references.map do |field|
+          references.reject { _1.spec.owner }.map do |field|
             target = ConstantName.new(field.name, namespace: @namespace).constant
             "note: add has_many :#{table} to #{target} if you need it"
           end

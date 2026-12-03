@@ -27,6 +27,7 @@ class Boto::CLI::GenerateModelReferencesTest < Minitest::Test
     assert_includes read(ORDER_MIGRATION_PATH), "    t.integer :product_id, null: true\n    t.index :product_id\n"
     refute_includes read(ORDER_MIGRATION_PATH), "t.references"
     assert_includes @out.string, "#{NOT_CREATED_NOTE}\n"
+    refute_includes @out.string, "has_many"
   end
 
   def test_required_reference_to_a_model_in_a_ref_is_a_not_null_column

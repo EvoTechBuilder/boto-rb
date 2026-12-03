@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Eager loading the core alone no longer raises `NameError` for `BigDecimal` in `Boto::Model::Strictness`.
 - `boto g model` in a library, worker or spa no longer writes a repository and migration that never run: it writes the model and its test and names the HTTP project that should store it.
 - `boto db migrate <project>` on a project that is not HTTP explains that it has no database instead of asking for `config/database.yml`.
+- A `belongs_to` to a model of a referenced project (`model: "Catalog::Product"`) finds the repository that stores it in the declaring project (`Sales::ProductRepository` with `entity Catalog::Product`) when the conventional `Catalog::ProductRepository` does not exist, so the boot no longer fails.
 - `boto run` and `boto deploy` write their output as it happens, so the banner and the request logs reach a pipe or `docker logs` without waiting for the buffer.
 
 ## [0.30.0] - 2026-12-02

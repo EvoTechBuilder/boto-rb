@@ -100,6 +100,13 @@ $ bin/boto g model sales order "product:references" "quantity:integer"
   `product_id`. A chave estrangeira entra só quando alguma migration do
   próprio projeto cria a tabela `products`; senão, a coluna fica com
   índice e sem FK, e o gerador avisa.
+- **No runtime** (acrescentado na implementação, pelo tutorial): a busca
+  do repository de um `belongs_to` era só por convenção
+  (`Catalog::ProductRepository`), que não existe numa library. Quando a
+  convenção não acha, o `boto-rb-data` procura no projeto de quem declara o
+  `belongs_to` o repository de mesmo nome (`Sales::ProductRepository`) com
+  `entity Catalog::Product`. A nota `add has_many` não sai para um model de
+  uma ref, que não pode apontar de volta.
 - **Nome ambíguo** (existe em duas refs): falha pedindo a forma explícita
   `catalog/product:references`, que também é aceita sempre.
 
