@@ -57,6 +57,7 @@ Open source, sob a licença [MIT](LICENSE), mantido pela
   - [Upload de arquivos](#upload-de-arquivos)
   - [Operations](#operations)
   - [Async e concorrência](#async-e-concorrência)
+  - [Tempo real (server-sent events)](#tempo-real-server-sent-events)
   - [Banco de dados](#banco-de-dados)
   - [Erros](#erros)
 - **Plugins**
@@ -581,6 +582,76 @@ conhecidos (`mysql2`: use o `trilogy`).
 
 <p align="right"><a href="#sumário">↑ voltar ao sumário</a></p>
 
+## Tempo real (server-sent events)
+
+Um endpoint declara os eventos que manda e devolve um `stream`. O
+`subscribe` vem antes do snapshot: o que for publicado entre os dois fica na
+fila, e o `after:` descarta o que o snapshot já mostrou.
+
+```ruby
+# apps/pedidos/endpoints/orders/updates.rb
+class Pedidos::Orders::Updates < Boto::Endpoint
+  get "/orders/:id/updates"
+  param :id, Integer
+  events status: OrderStatusSchema, item: ItemSchema
+
+  def call(id:)
+    updates = subscribe("orders:#{id}")
+    order = Orders.find(id) or not_found
+
+    stream(updates) do |events|
+      events.emit :status, order, id: order.version
+      events.forward updates, after: order.version
+    end
+  end
+end
+
+# qualquer endpoint, operation ou middleware do projeto
+publish("orders:#{order.id}", :status, order, id: order.version)
+```
+
+- **Peças:** `events.emit(evento, dado, id:)`, `events.forward(inscrição,
+  after:)` (repassa o que chega, com heartbeat enquanto espera),
+  `events.close(reconnect: false)` (manda `boto.end`) e `events.last_id` (o
+  `Last-Event-ID` de quem reconectou). `events` não combina com `returns`,
+  `body` nem `status`.
+- **Pub/sub:** `plugin.use :pubsub` no `config/plugins.rb`. Sem `store:`, a
+  fila fica em memória e serve a solution inteira num processo (dev, ou
+  produção com um processo). Com vários processos, use
+  `store: Boto::Redis::PubSubStore.new(url: ENV.fetch("REDIS_URL"), solution: "loja")`
+  (gem `boto-rb-redis`); o `boto check` avisa. `publish` dentro de
+  `transaction` levanta erro: publique depois do commit.
+- **Limites** (`config/app.rb`): `app.streams heartbeat: 15,
+  max_duration: 3600, max_connections: 1_000, max_per_client: 20,
+  queue_size: 100`. Acima deles, 503 ou 429 com `Retry-After`. Um cliente que
+  não lê enche a fila e é desligado (`overflow`); ele reconecta com o
+  `Last-Event-ID`.
+- **Shutdown:** o drain recusa streams novos, fecha os abertos e corta, no
+  prazo, os que não terminaram. O cliente reconecta noutro processo.
+- **Cliente TypeScript:** cada operação com eventos ganha um `subscribe`
+  tipado, que reconecta com backoff e para no `boto.end`.
+
+  ```ts
+  const sub = pedidos.ordersUpdates.subscribe({ id: 42 }, {
+    status: (order) => setStatus(order.status),
+    item: (item) => addItem(item),
+  });
+  sub.done.catch(showError); // 4xx: parou de vez
+  sub.stop();
+  ```
+
+**Garantias e limitações:**
+
+- Entrega no máximo uma vez: nem a memória nem o Redis Pub/Sub guardam
+  eventos. Replay depois de uma queda é do projeto (o snapshot com `after:`).
+- A autorização vale na abertura; uma permissão revogada dura até o
+  `max_duration`.
+- `max_connections` e `max_per_client` são por processo, não globais.
+- O padrão de 1 000 conexões é provisório: o benchmark `sse` mede cerca de
+  110 KiB por stream parado e o p99 de entrega cresce num canal com milhares
+  de assinantes (veja `benchmarks/README.md`).
+- WebSocket fica para depois.
+
 ## Banco de dados
 
 A gem [`boto-rb-data`](gems/boto-rb-data), que o `boto new` já coloca no
@@ -903,6 +974,7 @@ O Boto lê os arquivos `.env` sozinho. Vence o primeiro que tiver a chave:
 | Plugin | Gem | O que faz |
 |---|---|---|
 | `:health` | [`boto-rb`](gems/boto-rb) | `GET /health/live` e `GET /health/ready`. O ready roda os `checks:` do projeto e os dos plugins (como o Redis do rate limit) e responde `503` durante o shutdown. Não exige credencial. |
+| `:pubsub` | [`boto-rb`](gems/boto-rb) | Pub/sub dos [server-sent events](#tempo-real-server-sent-events): `publish` e `subscribe` no projeto. Em memória por padrão (um store para a solution no processo); `store: Boto::Redis::PubSubStore.new(...)` do [`boto-rb-redis`](gems/boto-rb-redis) entre processos. `on_publish_error:` (`:raise` ou `:log`) e um check `pubsub` no `:health`. |
 | `:openapi` | [`boto-rb`](gems/boto-rb) | Serve o documento OpenAPI em qualquer ambiente: `path:` (`/openapi.json`), `title:` (o namespace do projeto), `description:`, `version:` (`"0.0.0"`) e `auth:` (`true`, protegido pelo `:auth` do projeto). |
 | `:swagger_ui` | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | [Swagger UI](https://swagger.io/tools/swagger-ui/) em `/docs` (`path:`), com os arquivos embutidos na gem, sem CDN. Precisa do `:openapi`. |
 | `:scalar` | [`boto-rb-scalar`](gems/boto-rb-scalar) | [Scalar](https://github.com/scalar/scalar) em `/scalar` (`path:`), alternativa ao Swagger UI, com os arquivos embutidos na gem e sem telemetria, proxy ou IA da Scalar. Precisa do `:openapi` e convive com o `:swagger_ui`. |

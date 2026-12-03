@@ -1,6 +1,6 @@
 # Plano: Server-Sent Events
 
-Status: em andamento
+Status: concluído (2026-12-03)
 
 Propostas aprovadas: [0043](../proposals/0043-server-sent-events.md) e
 [0044](../proposals/0044-server-sent-events-review.md). Onde as duas divergem,
@@ -621,3 +621,23 @@ Os da §21 da 0044, mais:
 
 - a suíte de todas as gems verde com YJIT ligado e desligado;
 - `benchmarks/allocations.rb` sem mudança nos cenários atuais.
+
+## Resultado (2026-12-03)
+
+Todas as tasks entregues. Desvios e pendências:
+
+- **Correções no caminho:** o `Stream#close` chamado pelo Falcon enquanto o
+  bloco roda não solta mais a vaga (senão o drain não cortava o stream), e o
+  observador só recebe `closed` de um stream que abriu. `events` também
+  recusa `status`, porque o stream sempre responde 200.
+- **Chave do limite por cliente:** o principal ou, sem ele, o IP pela regra do
+  `:rate_limit` do projeto (sem ele, as redes privadas contam como proxies).
+- **Telemetria:** as métricas `pubsub_*` da §14 da 0044 (publicações, falhas,
+  inscrições, quedas e reconexões) ficaram de fora: as stores não têm gancho
+  para medir. A recusa com motivo `:pubsub` também não chega ao observador:
+  o `Unavailable` do `subscribe` vira 503 pela fronteira de erro do endpoint.
+- **Benchmark:** o cenário `sse` mede um processo com o store em memória;
+  vários processos com Redis, o `subscribe` de canal novo no Redis e a
+  recuperação depois de derrubar o Redis não foram medidos.
+- **Cliente TypeScript:** o `done` rejeita com `EventStreamError`, não com
+  `BotoApiError`, e o cliente gerado faz `handlers as EventHandlers`.

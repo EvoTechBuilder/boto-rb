@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Server-sent events (proposals 0043 and 0044). An endpoint declares `events status: StatusSchema, item: ItemSchema` and returns `stream(subscriptions) { |events| ... }`; the block calls `events.emit(:status, data, id:)`, `events.forward(subscription, after:)` (forwards what the channels receive, with a heartbeat while it waits) and `events.close(reconnect:)`. `events.last_id` is the client's `Last-Event-ID`. `events` cannot be combined with `returns`, `body` or `status`; an endpoint with `events` that returns anything but `stream` is a 500.
+- `subscribe(*channels)` and `publish(channel, event, data, id:)` in endpoints, operations and middlewares. Subscribe before reading the snapshot so nothing published in between is lost; a subscription the stream does not adopt is closed when the request ends. `publish` inside a transaction raises `Boto::PubSub::TransactionError`. Data is written as the schemas write it (Time, Date, BigDecimal, models).
+- The `:pubsub` plugin (`store:`, `on_publish_error: :raise | :log`, `error_output:`) with `Boto::PubSub::MemoryStore`, shared by every project of the solution in one process, and a `pubsub` health check.
+- `Boto::Redis::PubSubStore` in `boto-rb-redis` (`url:`, `solution:`) for several processes: one subscription connection per process, `subscribe` waits for Redis to confirm, channels prefixed with `boto:pubsub:<solution>:`, and after a connection loss the subscriptions close with `:pubsub` and the store reconnects with growing waits.
+- `app.streams heartbeat: 15, max_duration: 3600, max_connections: 1_000, max_per_client: 20, queue_size: 100` in `config/app.rb`. Past the limits a new stream gets 503 (`max_connections`, draining) or 429 (`max_per_client`, by principal or client IP) with `Retry-After`. `App#streams` is the registry of open streams and `App#stream_observer=` receives their events.
+- Shutdown with streams: `app.drain!` refuses new streams and closes the open ones; `Server#drain` waits for them within the same timeout and cuts the ones still running.
+- The OpenAPI document describes an events endpoint with a `text/event-stream` response, `x-boto-events` and the 429 and 503 errors.
+- The generated TypeScript client: `src/api/boto/events.ts` (a fetch reader that reconnects with backoff, sends `Last-Event-ID`, honors `Retry-After` and stops on `boto.end`), a typed `operation.subscribe(params, handlers, options)` for each events operation, and `createClient({ headers })` accepting a function read on every request.
+- `:telemetry` measures the streams of each route (opened, resumed, refusals and closings by reason, duration, events, failures, overflows) and the open streams of the process; the gateway stores them and the monitor panel shows a Streams section and a `stream` badge on the route.
+- `boto check` warns about an endpoint with `events` in a project without `:pubsub`, and about `:pubsub` in memory when production runs more than one process.
+- The `sse` benchmark (`benchmarks/sse.rb`).
+
 ### Changed
 
 - The internal classes of `boto-rb-cli` moved out of `lib/boto/cli/support/` into folders that name their namespace (proposal 0042): `Boto::CLI::Gemfiles`, `Generators`, `Server`, `Frontend`, `Deployment`, `Db`, `Warnings` and `Workspace` (e.g. `Boto::CLI::FrontendClientSync` is now `Boto::CLI::Frontend::ClientSync` and `Boto::CLI::Generator` is `Boto::CLI::Generators::Base`). The commands and the public API are unchanged; a plugin that reached into these classes needs the new names.

@@ -1,6 +1,6 @@
 # 0043: tempo real com Server-Sent Events
 
-Status: aprovada (revista pela 0044)
+Status: implementada (revista pela 0044)
 
 ## Problema
 

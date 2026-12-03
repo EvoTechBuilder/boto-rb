@@ -1,6 +1,6 @@
 # 0044: Server-Sent Events, revisão arquitetural
 
-Status: aprovada
+Status: implementada
 
 Predecessora: [0043](0043-server-sent-events.md). Esta proposta revê a
 decisão da 0043 depois de uma revisão arquitetural e de provas contra as
