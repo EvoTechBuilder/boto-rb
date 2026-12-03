@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The internal classes of `boto-rb-cli` moved out of `lib/boto/cli/support/` into folders that name their namespace (proposal 0042): `Boto::CLI::Gemfiles`, `Generators`, `Server`, `Frontend`, `Deployment`, `Db`, `Warnings` and `Workspace` (e.g. `Boto::CLI::FrontendClientSync` is now `Boto::CLI::Frontend::ClientSync` and `Boto::CLI::Generator` is `Boto::CLI::Generators::Base`). The commands and the public API are unchanged; a plugin that reached into these classes needs the new names.
+
+### Fixed
+
+- Eager loading the core alone no longer raises `NameError` for `BigDecimal` in `Boto::Model::Strictness`.
+
 ## [0.30.0] - 2026-12-02
 
 ### Added
