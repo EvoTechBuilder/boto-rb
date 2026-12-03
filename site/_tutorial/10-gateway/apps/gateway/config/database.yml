@@ -1,0 +1,10 @@
+# Database of gateway. Values come from the project env (.env files and the process); keep passwords out of this file.
+development:
+  url: "<%= env.fetch("DATABASE_URL", "sqlite://db/development.sqlite3") %>"
+  pool: 5
+test:
+  url: "<%= env.fetch("DATABASE_URL", "sqlite://db/test.sqlite3") %>"
+  pool: 5
+production:
+  url: "<%= env.fetch("DATABASE_URL") %>"
+  pool: <%= env.fetch("DB_POOL", "10") %>

@@ -1,0 +1,2 @@
+# Gems this project uses. Run `boto bundle` after changing this file.
+source "https://rubygems.org"

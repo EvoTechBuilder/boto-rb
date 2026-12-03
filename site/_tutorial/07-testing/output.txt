@@ -1,0 +1,134 @@
+$ bin/boto help test
+Usage: boto test [project] [--affected] [--base REF]
+
+Run the tests of the solution's projects
+
+Options:
+  --affected   Only projects affected by changes since the base ref
+  --base REF   Git ref to compare with (default main)
+# exit 0
+
+$ bin/boto test sales
+== sales
+Run options: --seed 22051
+
+# Running:
+
+............................
+
+Finished in 0.007064s, 3963.7599 runs/s, 5662.5142 assertions/s.
+
+28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+1 project tested, 0 failed
+# exit 0
+
+
+# passo manual: um teste que chama o endpoint direto, com call (sem servidor e sem Rack)
+$ cat apps/sales/test/endpoints/products/show_call_test.rb
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::Products::ShowCallTest < Minitest::Test
+  def test_call_returns_the_product
+    Sales::ProductRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+
+      assert_equal "Caneca", Sales::Products::Show.new.call(id: product.id).name
+    end
+  end
+
+  def test_call_raises_not_found_for_a_missing_product
+    assert_raises(Boto::Error::NotFound) { Sales::Products::Show.new.call(id: 999_999) }
+  end
+end
+# exit 0
+
+$ bin/boto test sales
+== sales
+Run options: --seed 42699
+
+# Running:
+
+..............................
+
+Finished in 0.013789s, 2175.6473 runs/s, 3045.9062 assertions/s.
+
+30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+1 project tested, 0 failed
+# exit 0
+
+$ bin/boto test
+== catalog
+Run options: --seed 63757
+
+# Running:
+
+.....
+
+Finished in 0.001438s, 3477.0514 runs/s, 3477.0514 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+== sales
+Run options: --seed 42428
+
+# Running:
+
+..............................
+
+Finished in 0.013440s, 2232.1429 runs/s, 3125.0000 assertions/s.
+
+30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+2 projects tested, 0 failed
+# exit 0
+
+
+# testes com e sem YJIT
+$ RUBY_YJIT_ENABLE=1 bin/boto test
+== catalog
+Run options: --seed 33384
+
+# Running:
+
+.....
+
+Finished in 0.001503s, 3326.6800 runs/s, 3326.6800 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+== sales
+Run options: --seed 56158
+
+# Running:
+
+..............................
+
+Finished in 0.066803s, 449.0816 runs/s, 628.7143 assertions/s.
+
+30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+2 projects tested, 0 failed
+# exit 0
+
+$ env -u RUBY_YJIT_ENABLE bin/boto test
+== catalog
+Run options: --seed 52969
+
+# Running:
+
+.....
+
+Finished in 0.001398s, 3576.5379 runs/s, 3576.5379 assertions/s.
+
+5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
+== sales
+Run options: --seed 24130
+
+# Running:
+
+..............................
+
+Finished in 0.014856s, 2019.3861 runs/s, 2827.1405 assertions/s.
+
+30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+2 projects tested, 0 failed
+# exit 0
+

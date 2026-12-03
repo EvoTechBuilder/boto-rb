@@ -6,7 +6,7 @@ BOTO_REPO=${BOTO_REPO:?set BOTO_REPO to the boto checkout}
 BOTO="ruby -I$BOTO_REPO/gems/boto-rb-cli/lib $BOTO_REPO/gems/boto-rb-cli/exe/boto"
 SNAP() { # snap NN: copia a solution (sem banco, log, bundle) para comparar capitulos
   rm -rf "$WORK/snap-$1"; mkdir -p "$WORK/snap-$1"
-  tar -C "$WORK/store" --exclude='*.sqlite3*' --exclude='./log' --exclude='./.bundle' --exclude='./tmp' -cf - . | tar -C "$WORK/snap-$1" -xf -
+  tar -C "$WORK/store" --exclude='*.sqlite3*' --exclude='./log' --exclude='./.bundle' --exclude='./tmp' --exclude='node_modules' --exclude='dist' -cf - . | tar -C "$WORK/snap-$1" -xf -
 }
 c() { printf '$ %s\n' "$1" >> "$LOG"; timeout 60 sh -c "$1" >> "$LOG" 2>&1; echo "" >> "$LOG"; echo "# exit $?" >> "$LOG"; echo >> "$LOG"; }
 
@@ -469,4 +469,225 @@ printf '\n# testes com e sem YJIT (o comando de teste do brief)\n' >> "$LOG"
 rec "$LOG" 'RUBY_YJIT_ENABLE=1 bin/boto test'
 rec "$LOG" 'env -u RUBY_YJIT_ENABLE bin/boto test'
 SNAP 06
+# ---------- capitulo 7
+cd "$WORK/store"
+LOG=$WORK/logs/07-testing.txt; : > "$LOG"
+rec "$LOG" 'bin/boto help test'
+rec "$LOG" 'bin/boto test sales'
+printf '\n# passo manual: um teste que chama o endpoint direto, com call (sem servidor e sem Rack)\n' >> "$LOG"
+cat > apps/sales/test/endpoints/products/show_call_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::Products::ShowCallTest < Minitest::Test
+  def test_call_returns_the_product
+    Sales::ProductRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+
+      assert_equal "Caneca", Sales::Products::Show.new.call(id: product.id).name
+    end
+  end
+
+  def test_call_raises_not_found_for_a_missing_product
+    assert_raises(Boto::Error::NotFound) { Sales::Products::Show.new.call(id: 999_999) }
+  end
+end
+EOF
+rec "$LOG" 'cat apps/sales/test/endpoints/products/show_call_test.rb'
+rec "$LOG" 'bin/boto test sales'
+rec "$LOG" 'bin/boto test'
+printf '\n# testes com e sem YJIT\n' >> "$LOG"
+rec "$LOG" 'RUBY_YJIT_ENABLE=1 bin/boto test'
+rec "$LOG" 'env -u RUBY_YJIT_ENABLE bin/boto test'
+SNAP 07
+# ---------- capitulo 8
+cd "$WORK/store"
+LOG=$WORK/logs/08-authentication.txt; : > "$LOG"
+rec "$LOG" 'cat apps/sales/config/plugins.rb'
+rec "$LOG" 'cat apps/sales/config/environments/development/plugins.rb'
+rec "$LOG" 'cat apps/sales/config/environments/test/plugins.rb'
+rec "$LOG" 'cat apps/sales/endpoints/products/index.rb'
+bin/dev > "$WORK/logs/dev-ch8.log" 2>&1 &
+PID=$!
+printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl\n$ bin/dev &\n' >> "$LOG"
+c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/health/live"
+c "curl -s -i 127.0.0.1:3000/products/1"
+c "curl -s -i -H \"Authorization: Bearer dev-token\" 127.0.0.1:3000/products/1"
+c "curl -s -i -H \"Authorization: Bearer token-errado\" 127.0.0.1:3000/products/1"
+c "curl -s -i -X POST -H \"Content-Type: application/json\" -d '{\"product_id\":1,\"quantity\":1}' 127.0.0.1:3000/orders"
+printf '\n# passo manual: a listagem de produtos e publica, com skip :auth no endpoint\n' >> "$LOG"
+c "curl -s -i 127.0.0.1:3000/products"
+cat > apps/sales/endpoints/products/index.rb <<'EOF'
+# frozen_string_literal: true
+
+class Sales::Products::Index < Boto::Endpoint
+  get "/products"
+  skip :auth
+  returns [Sales::ProductSchema]
+
+  def call
+    Sales::ProductRepository.all
+  end
+end
+EOF
+rec "$LOG" 'cat apps/sales/endpoints/products/index.rb'
+sleep 2
+c "curl -s -i 127.0.0.1:3000/products"
+c "curl -s -i 127.0.0.1:3000/products/1"
+kill $PID; wait $PID 2>/dev/null
+printf '$ kill %s   # encerra o bin/dev\n' "$PID" >> "$LOG"
+printf '# saida do bin/dev:\n' >> "$LOG"; cat "$WORK/logs/dev-ch8.log" >> "$LOG"; echo >> "$LOG"
+sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
+printf '\n# passo manual: testes do 401 sem token e da listagem publica\n' >> "$LOG"
+cat > apps/sales/test/endpoints/products/index_auth_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::Products::IndexAuthTest < Minitest::Test
+  def test_get_products_without_token_is_public
+    response = Rack::MockRequest.new(APP).get("/products")
+
+    assert_equal 200, response.status
+  end
+end
+EOF
+cat > apps/sales/test/endpoints/orders/create_auth_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::Orders::CreateAuthTest < Minitest::Test
+  def test_post_orders_without_token_is_401
+    response = Rack::MockRequest.new(APP).post("/orders", input: %({"product_id":1,"quantity":1}), "CONTENT_TYPE" => "application/json")
+
+    assert_equal 401, response.status
+  end
+end
+EOF
+rec "$LOG" 'bin/boto test sales'
+rec "$LOG" 'bin/boto check'
+SNAP 08
+# ---------- capitulo 9
+cd "$WORK/store"
+LOG=$WORK/logs/09-frontend.txt; : > "$LOG"
+rec "$LOG" 'bin/boto help add'
+rec "$LOG" 'bin/boto add spa storefront --refs sales'
+rec "$LOG" 'bin/boto bundle'
+rec "$LOG" 'cat Botofile'
+rec "$LOG" 'cat Gemfile.projects'
+rec "$LOG" 'cat apps/storefront/config/plugins.rb'
+rec "$LOG" 'cat apps/storefront/package.json'
+rec "$LOG" 'cd apps/storefront && timeout 500 npm install'
+rec "$LOG" 'cd "$WORK/store" && bin/boto client'
+rec "$LOG" 'cd "$WORK/store" && bin/boto client --check'
+printf '\n# passo manual: a pagina lista os produtos com o cliente gerado (sales.productsIndex), entao o build depende do contrato\n' >> "$LOG"
+cat > apps/storefront/src/App.tsx <<'EOF'
+import { useEffect, useState } from "react";
+import { sales } from "./api/sales/client";
+import type { ProductSchema } from "./api/sales/types";
+
+export function App() {
+  const [products, setProducts] = useState<ProductSchema[]>([]);
+
+  useEffect(() => {
+    sales.productsIndex().then(setProducts);
+  }, []);
+
+  return (
+    <main>
+      <h1>storefront</h1>
+      <ul>
+        {products.map((product) => (
+          <li key={product.id}>
+            {product.name} - {product.price}
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+EOF
+rec "$LOG" 'cat apps/storefront/src/App.tsx'
+rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
+printf '\n# passo manual: mudanca de contrato. Renomeio name para title no schema e regenero o cliente; o build tem que falhar\n' >> "$LOG"
+rec "$LOG" 'cat apps/sales/schemas/product_schema.rb'
+cat > apps/sales/schemas/product_schema.rb <<'EOF'
+# frozen_string_literal: true
+
+class Sales::ProductSchema < Boto::Schema
+  field :id, Integer
+  field :title, String
+  field :price, BigDecimal
+end
+EOF
+rec "$LOG" 'bin/boto client'
+rec "$LOG" 'grep -n "title\|name" apps/storefront/src/api/sales/types.ts'
+rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
+printf '\n# passo manual: volto ao contrato anterior (name), regenero o cliente e o build passa de novo\n' >> "$LOG"
+cat > apps/sales/schemas/product_schema.rb <<'EOF'
+# frozen_string_literal: true
+
+class Sales::ProductSchema < Boto::Schema
+  field :id, Integer
+  field :name, String
+  field :price, BigDecimal
+end
+EOF
+rec "$LOG" 'bin/boto client'
+rec "$LOG" 'bin/boto client --check'
+rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
+SNAP 09
+# ---------- capitulo 10
+cd "$WORK/store"
+LOG=$WORK/logs/10-gateway.txt; : > "$LOG"
+rec "$LOG" 'bin/boto help add'
+printf '\n# o template gateway vem da gem boto-rb-gateway, que nao esta no Gemfile da solution: instalo pelo CLI antes do add\n' >> "$LOG"
+rec "$LOG" 'bin/boto templates install boto-rb-gateway'
+rec "$LOG" 'bin/boto bundle'
+rec "$LOG" 'bin/boto templates list'
+rec "$LOG" 'bin/boto add gateway gateway --refs sales,storefront'
+rec "$LOG" 'cat apps/gateway/Gemfile'
+rec "$LOG" 'bin/boto bundle'
+rec "$LOG" 'cat Botofile'
+rec "$LOG" 'cat Gemfile.projects'
+rec "$LOG" 'cat apps/gateway/config/plugins.rb'
+for run in 1 2 3; do
+  printf '\n# checagem da solution inteira, rodada %s de 3\n' "$run" >> "$LOG"
+  rec "$LOG" 'bin/boto check'
+done
+bin/dev > "$WORK/logs/dev-ch10.log" 2>&1 &
+PID=$!
+printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl\n$ bin/dev &\n' >> "$LOG"
+c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/"
+c "curl -s -i 127.0.0.1:3000/sales/products"
+c "curl -s -i -H \"Authorization: Bearer dev-token\" 127.0.0.1:3000/sales/products/1"
+c "curl -s -i 127.0.0.1:3000/storefront/"
+kill $PID; wait $PID 2>/dev/null
+printf '$ kill %s   # encerra o bin/dev (o pai; o Vite e os servicos sao filhos dele)\n' "$PID" >> "$LOG"
+printf '# saida do bin/dev:\n' >> "$LOG"; cat "$WORK/logs/dev-ch10.log" >> "$LOG"; echo >> "$LOG"
+sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta do gateway depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
+printf '$ lsof -nP -iTCP -sTCP:LISTEN | grep -E "ruby|node"   # processos ruby/node ainda escutando (vazio = nenhum)\n' >> "$LOG"; lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -E "ruby|node" | sed "s/$(id -un)/user/g" >> "$LOG"; echo >> "$LOG"
+SNAP 10
+# ---------- capitulo 11
+cd "$WORK/store"
+LOG=$WORK/logs/11-deploy.txt; : > "$LOG"
+rec "$LOG" 'bin/boto help deploy'
+rec "$LOG" 'rm -rf "$WORK/deploy/sales" && bin/boto deploy prepare sales --out "$WORK/deploy/sales"'
+rec "$LOG" 'ls -l "$WORK/deploy/sales"'
+rec "$LOG" 'find "$WORK/deploy/sales" -path "*/vendor" -prune -o -type f -print | sort'
+rec "$LOG" 'cat "$WORK/deploy/sales/Botofile"'
+rec "$LOG" 'cat "$WORK/deploy/sales/Gemfile.projects"'
+rec "$LOG" 'cat "$WORK/deploy/sales/.bundle/config"'
+rec "$LOG" 'find "$WORK/deploy/sales" -name "*.sqlite3" | wc -l'
+rec "$LOG" 'timeout 30 docker info --format "{{.ServerVersion}}"'
+printf '$ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sales-tutorial .   # do raiz da solution\n' >> "$LOG"
+timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sales-tutorial . >> "$LOG" 2>&1; printf '# exit %s\n\n' "$?" >> "$LOG"
+rec "$LOG" 'timeout 30 docker image ls store-sales-tutorial'
+SNAP 11
+# sanitiza os logs: caminhos desta maquina viram $WORK e $BOTO_REPO, e o dono de ls -l vira user
+for f in "$WORK"/logs/*.txt; do
+  sed -e "s#$WORK#\$WORK#g" -e "s#$BOTO_REPO#\$BOTO_REPO#g" -e "s/ $(id -un)  / user  /g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+done
 echo REPLAY_DONE
