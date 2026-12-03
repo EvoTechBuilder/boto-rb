@@ -8,7 +8,7 @@ require "stringio"
 require "tmpdir"
 
 class Boto::ProjectAppTest < Minitest::Test
-  FIXTURE = File.expand_path("../fixtures/environment", __dir__)
+  FIXTURE = File.expand_path("../../fixtures/environment", __dir__)
   LOJA_URL = "https://loja.test"
   PEDIDOS_URL = "https://pedidos.test"
 
