@@ -38,7 +38,8 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
       write_solution(root)
       %w[apps/pedidos/test/order_test.rb apps/pedidos/.env apps/pedidos/.env.example
          apps/pedidos/config/.env.production apps/pedidos/tmp/cache apps/pedidos/log/dev.log
-         apps/pedidos/node_modules/vite/index.js apps/pedidos/dist/index.html].each do |file|
+         apps/pedidos/node_modules/vite/index.js apps/pedidos/dist/index.html
+         apps/pedidos/db/development.sqlite3 apps/pedidos/db/test.sqlite3-wal].each do |file|
         write(root, file, "x")
       end
 
@@ -46,7 +47,7 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
 
       assert_path_exists File.join(out, "apps/pedidos/config/app.rb")
       %w[test/order_test.rb .env .env.example config/.env.production tmp/cache log/dev.log node_modules/vite/index.js
-         dist/index.html].each do |file|
+         dist/index.html db/development.sqlite3 db/test.sqlite3-wal].each do |file|
         refute_path_exists File.join(out, "apps/pedidos", file)
       end
     end

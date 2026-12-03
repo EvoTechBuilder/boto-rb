@@ -16,6 +16,8 @@ module Boto
         EXCLUDED_DIRS = %w[test tmp log node_modules dist].freeze
         ENV_FILE = ".env"
         ENV_FILE_PREFIX = ".env."
+        # A local SQLite database (and its -wal, -shm, -journal) is data of this machine, never part of the deploy.
+        SQLITE_FILE = /\.sqlite3(-\w+)?\z/
         PARENT_DIR = ".."
         PATH_SOURCE = :path
         GATEWAY_TEMPLATE = :gateway
@@ -71,7 +73,8 @@ module Boto
         end
 
         def excluded?(relative)
-          EXCLUDED_DIRS.include?(relative.split("/").first) || env_file?(File.basename(relative))
+          EXCLUDED_DIRS.include?(relative.split("/").first) || env_file?(File.basename(relative)) ||
+            SQLITE_FILE.match?(relative)
         end
 
         def env_file?(name) = name == ENV_FILE || name.start_with?(ENV_FILE_PREFIX)
