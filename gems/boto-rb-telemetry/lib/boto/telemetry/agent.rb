@@ -21,8 +21,9 @@ module Boto
       # are not traced.
       # n_plus_one is the repeats of one statement that make a request an N+1 (false turns the count off).
       # browser_routes is the route limit of the browser series; nil leaves the browser side off (see Browser::Collector).
+      # streams is the stream observer of the app (Metrics::Streams); nil leaves the streams key out of the batch.
       def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil,
-                     n_plus_one: Instrumentation::NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil)
+                     n_plus_one: Instrumentation::NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil, streams: nil)
         @service = service
         @sampler = sampler
         @delivery = delivery
@@ -35,7 +36,7 @@ module Boto
         @browser = Browser::Collector.new(routes: browser_routes, traces: @traces) if browser_routes
         @batch = Delivery::Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
                            collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
-                           runtime: Metrics::Runtime.new(pool:), browser: @browser)
+                           runtime: Metrics::Runtime.new(pool:), browser: @browser, streams:)
         @built = false
         @skip_last_batch = false
       end

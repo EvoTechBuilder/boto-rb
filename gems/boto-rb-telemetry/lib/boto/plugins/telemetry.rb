@@ -33,6 +33,7 @@ module Boto
         @routes = app.endpoints.map { |endpoint| [*app.route_for(endpoint), Boto::OpenAPI.operation_id(endpoint)] }
         @title = app.title
         @rate_limit = rate_limit_of(app)
+        attach_stream_observer(app)
       end
 
       def call(env, app)
@@ -100,6 +101,7 @@ module Boto
         @title = nil
         @rate_limit = nil
         @rum = nil
+        @streams = nil
         @started = false
         @recording = false
       end
@@ -128,8 +130,16 @@ module Boto
         AGENT.new(
           service: @project, routes: @routes, sampler: @sampler, delivery:, project_dir: project_dir.to_s,
           boto_version: Boto::VERSION, pool: Boto::Telemetry::Metrics::DatabasePool.new(@title), outbound: @outbound,
-          n_plus_one: @n_plus_one, browser_routes: @browser&.fetch(:routes)
+          n_plus_one: @n_plus_one, browser_routes: @browser&.fetch(:routes), streams: @streams
         )
+      end
+
+      # The app calls the observer on each stream it opens; the series ride in this worker's batches.
+      def attach_stream_observer(app)
+        return unless app.respond_to?(:stream_observer=)
+
+        @streams = Boto::Telemetry::Metrics::Streams.new
+        app.stream_observer = @streams
       end
 
       # Only with an agent to ship to: without a monitor the browser has nowhere to go, so the path is not served.

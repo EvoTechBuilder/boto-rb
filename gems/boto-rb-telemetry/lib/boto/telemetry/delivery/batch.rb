@@ -14,8 +14,9 @@ module Boto
         WALL_CLOCK = -> { Time.now }
 
         # browser is the Browser::Collector of a project with browser: on; without it the batch has no browser keys.
+        # streams is the Metrics::Streams observer of the app; without it the batch has no streams key.
         def initialize(service:, process:, boto_version:, started_at:, collector:, traces:, errors:, n_plus_ones:,
-                       runtime:, browser: nil, instance: Socket.gethostname, clock: WALL_CLOCK)
+                       runtime:, browser: nil, streams: nil, instance: Socket.gethostname, clock: WALL_CLOCK)
           @service = service
           @instance = instance
           @process = process
@@ -27,6 +28,7 @@ module Boto
           @n_plus_ones = n_plus_ones
           @runtime = runtime
           @browser = browser
+          @streams = streams
           @clock = clock
           @from = started_at
         end
@@ -41,6 +43,7 @@ module Boto
             runtime: @runtime.read.merge(dropped:)
           )
           batch = batch.merge(@browser.drain) if @browser
+          batch = batch.merge(streams: @streams.drain) if @streams
           @from = to
           batch
         end

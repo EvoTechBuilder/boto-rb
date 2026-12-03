@@ -83,6 +83,24 @@ class TelemetryPluginTest < Minitest::Test
     def route_for(endpoint) = endpoint.route
   end
 
+  # An app with the stream observer slot of the core (App#stream_observer=), as the plugin sees it.
+  StreamingRoutesApp = Struct.new(:endpoints, :title, :stream_observer) do
+    def route_for(endpoint) = endpoint.route
+  end
+
+  def test_the_plugin_gives_the_app_its_stream_series_and_ships_them
+    app = StreamingRoutesApp.new([USERS_SHOW], "Pedidos")
+    telemetry = plugin(log: false, transport: ->(batch) { batches << batch })
+    telemetry.attach(app)
+    telemetry.start
+
+    app.stream_observer.opened("/users/:id", resumed: true)
+    telemetry.agent.flush
+
+    assert_equal 1, batches.last[:streams][:open]
+    assert_equal [["/users/:id", true]], batches.last[:streams][:routes].map { [_1[:route], _1[:resumed] == 1] }
+  end
+
   def collecting(**options)
     plugin(log: false, transport: ->(batch) { batches << batch }, **options).tap do |built|
       built.attach(RoutesApp.new([USERS_SHOW], "Pedidos"))

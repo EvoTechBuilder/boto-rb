@@ -77,14 +77,25 @@ class BatchTest < Minitest::Test
     assert_equal 1, batch["version"]
   end
 
+  def test_streams_key_comes_only_with_a_stream_observer
+    streams = Boto::Telemetry::Metrics::Streams.new
+    streams.opened("/ticks", resumed: false)
+
+    with = parsed(build_batch(streams:).build)
+
+    assert_equal 1, with["streams"]["open"]
+    assert_equal ["/ticks", 1], with["streams"]["routes"].first.values_at("route", "opened")
+    refute_includes parsed(build_batch.build).keys, "streams"
+  end
+
   private
 
   def build_batch(collector: Collector.new(routes: []), traces: TraceBuffer.new,
                   errors: Errors.new(project_dir: "/app", clock: -> { STARTED }),
-                  n_plus_ones: NPlusOnes.new(clock: -> { STARTED }), clock: -> { STARTED + 10 })
+                  n_plus_ones: NPlusOnes.new(clock: -> { STARTED }), clock: -> { STARTED + 10 }, streams: nil)
     Batch.new(
       service: "pedidos", instance: "pedidos-1", process: 4211, boto_version: "0.27.0", started_at: STARTED,
-      collector:, traces:, errors:, n_plus_ones:, runtime: runtime, clock:
+      collector:, traces:, errors:, n_plus_ones:, runtime: runtime, clock:, streams:
     )
   end
 
