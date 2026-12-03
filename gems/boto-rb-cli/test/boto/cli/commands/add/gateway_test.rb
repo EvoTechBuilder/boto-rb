@@ -27,6 +27,17 @@ class Boto::CLI::AddGatewayTest < Minitest::Test
     end
   end
 
+  # boto templates install writes the gem in the root Gemfile; declaring it again in the project's breaks bundle.
+  def test_gateway_project_gemfile_skips_a_gem_the_root_gemfile_declares
+    with_solution do |dir|
+      File.write(File.join(dir, "Gemfile"), %(gem "boto-rb-gateway"\n), mode: "a")
+
+      assert_equal 0, add_command(%w[gateway borda], cwd: dir).call
+
+      refute_includes read(dir, "apps/borda/Gemfile"), "boto-rb-gateway"
+    end
+  end
+
   def test_official_template_does_not_declare_a_template_gem
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call

@@ -58,10 +58,18 @@ module Boto
         def frontend?(template) = Boto::Templates.frontend?(template.name)
 
         # A template from a gem (boto-rb-gateway, or a third party's) is declared in the project's Gemfile; the official
-        # ones come with boto-rb, and one loaded from a folder has no gem to declare.
+        # ones come with boto-rb, and one loaded from a folder has no gem to declare. A gem the root Gemfile already
+        # declares (`boto templates install` puts it there) is not declared again: Bundler refuses the duplicate.
         def template_gem(template)
           source = template.source
-          source unless source == Boto::Template::OFFICIAL_SOURCE || source.include?(File::SEPARATOR)
+          return if source == Boto::Template::OFFICIAL_SOURCE || source.include?(File::SEPARATOR)
+
+          source unless root_declares?(source)
+        end
+
+        def root_declares?(gem_name)
+          File.file?(File.join(cwd, Gemfiles::GemfileEditor::FILE_NAME)) &&
+            Gemfiles::GemfileEditor.new(cwd).missing(gem_name => nil).empty?
         end
 
         def project_from_arguments
