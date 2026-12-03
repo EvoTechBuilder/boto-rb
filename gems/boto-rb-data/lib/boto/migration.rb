@@ -11,7 +11,7 @@ module Boto
 
     def self.define(&block)
       location = caller_locations(1, 1).first
-      definition = Definition.new(block: block, location: "#{location.path}:#{location.lineno}")
+      definition = Dsl::Definition.new(block: block, location: "#{location.path}:#{location.lineno}")
       Sequel::Migration.descendants << definition
       definition
     end

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "boto/migration/apply_helper"
+require "boto/migration/dsl/apply_helper"
 
 class CreateTableMigrationTest < Minitest::Test
   include ApplyHelper

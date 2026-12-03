@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+module Boto
+  module Migration
+    module Dsl
+      # The DSL a migration file runs in. It records steps before running any, so a bad option fails
+      # before the first statement.
+      class Script
+        def initialize(ids:)
+          @ids = ids
+          @steps = []
+          @up = nil
+          @down = nil
+        end
+
+        def create_table(name, id: nil, timestamps: true, &block)
+          @steps << CreateTable.new(name, ids: @ids, id: id, timestamps: timestamps, &block).step
+        end
+
+        def alter_table(name, &block)
+          table = AlterTable.new(name)
+          block.call(table)
+          @steps.concat(table.steps)
+        end
+
+        def drop_table(name)
+          table = Identifier.check!(name)
+          @steps << Plan::Step.new(description: "drop_table #{table}", up: ->(db) { db.drop_table(table) }, down: nil)
+        end
+
+        def execute(sql)
+          @steps << Plan::Step.new(description: "execute", up: ->(db) { db.run(sql) }, down: nil)
+        end
+
+        def up(&block)
+          @up = block
+        end
+
+        def down(&block)
+          @down = block
+        end
+
+        def run(db, direction)
+          raise ArgumentError, "up { } replaces the operations of the file; use one or the other" if @up && @steps.any?
+
+          direction == :up ? migrate_up(db) : migrate_down(db)
+        end
+
+        private
+
+        def migrate_up(db)
+          return RawContext.new(db).instance_exec(&@up) if @up
+
+          @steps.each { _1.up.call(db) }
+        end
+
+        def migrate_down(db)
+          return RawContext.new(db).instance_exec(&@down) if @down
+
+          reasons = irreversible_reasons
+          raise IrreversibleError, "rollback needs a down { } block " \
+                                   "(irreversible: #{reasons.join(", ")})" if reasons.any?
+
+          @steps.reverse_each { _1.down.call(db) }
+        end
+
+        def irreversible_reasons
+          reasons = @steps.reject(&:reversible?).map(&:description)
+          @up ? reasons << "up { }" : reasons
+        end
+      end
+    end
+  end
+end

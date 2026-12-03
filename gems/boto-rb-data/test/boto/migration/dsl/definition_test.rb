@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "boto/migration/apply_helper"
+require "boto/migration/dsl/apply_helper"
 
 class DefinitionMigrationTest < Minitest::Test
   include ApplyHelper
@@ -86,7 +86,7 @@ class DefinitionMigrationTest < Minitest::Test
   end
 
   def test_bound_definition_keeps_location_and_block
-    definition = Boto::Migration::Definition.new(block: proc {}, location: "a.rb:3")
+    definition = Boto::Migration::Dsl::Definition.new(block: proc {}, location: "a.rb:3")
 
     bound = definition.bind(:uuid_v7)
 

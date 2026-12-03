@@ -11,10 +11,10 @@ module Boto
       end
 
       def check_migrate!(names)
-        tables = TableState.new(@db)
+        tables = Recorders::TableState.new(@db)
         problems = names.flat_map do |name|
           definition = load_definition(name)
-          next migrate_problems(name, definition, tables) if definition.is_a?(Definition)
+          next migrate_problems(name, definition, tables) if definition.is_a?(Dsl::Definition)
 
           tables.unknown!
           []
@@ -25,9 +25,10 @@ module Boto
       def check_rollback!(names)
         problems = names.flat_map do |name|
           definition = load_definition(name)
-          next [] unless definition.is_a?(Definition)
+          next [] unless definition.is_a?(Dsl::Definition)
 
-          recorder(name, TableState.new(@db)).record(definition.block).rollback_problems.map { describe(name, _1) }
+          tables = Recorders::TableState.new(@db)
+          recorder(name, tables).record(definition.block).rollback_problems.map { describe(name, _1) }
         end
         raise IrreversibleError, problems.join("\n") if problems.any?
       end
@@ -57,7 +58,7 @@ module Boto
       end
 
       def recorder(name, tables)
-        Recorder.new(file: File.join(@dir, name), ids: @ids, tables: tables)
+        Recorders::Recorder.new(file: File.join(@dir, name), ids: @ids, tables: tables)
       end
 
       def describe(name, problem)

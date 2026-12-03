@@ -13,7 +13,7 @@ module Boto
 
       def load_migration_file(file)
         migration = super
-        migration.is_a?(Definition) ? migration.bind(@ids) : migration
+        migration.is_a?(Dsl::Definition) ? migration.bind(@ids) : migration
       end
     end
   end
