@@ -101,6 +101,7 @@ class StreamsTest < Minitest::Test
     end
     @streams.opened(ROUTE, resumed: false)
     record_events.call # the first events of the route create its series; the measured ones come after
+    3.times { allocations_during { nil } } # the first measurements allocate a little on their own
 
     allocated = allocations_during { 100.times { record_events.call } }
 
