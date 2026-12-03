@@ -7,6 +7,8 @@ module Boto
     # Pub/sub over Redis, shared by the processes of one solution. Needs a Fiber scheduler: start reads with Fiber.schedule.
     # The URL never reaches errors or inspect: only host:port is described.
     class PubSubStore
+      include Reconnection
+
       DEFAULT_TIMEOUT = 1
       DEFAULT_POOL_SIZE = 20
       # Messages published before Redis confirms a SUBSCRIBE are lost, so subscribe waits for it up to this long.
@@ -17,7 +19,7 @@ module Boto
       FAILURES = [::RedisClient::Error, ConnectionPool::TimeoutError].freeze
       PREFIX_TEMPLATE = "boto:pubsub:%s:"
 
-      def initialize(url:, solution:, timeout: DEFAULT_TIMEOUT, pool_size: DEFAULT_POOL_SIZE)
+      def initialize(url:, solution:, timeout: DEFAULT_TIMEOUT, pool_size: DEFAULT_POOL_SIZE, backoff: Backoff.new)
         url = url.call if url.respond_to?(:call)
         validate!(url, solution, timeout, pool_size)
 
@@ -25,25 +27,32 @@ module Boto
         @prefix = (PREFIX_TEMPLATE % solution).freeze
         @config = ::RedisClient.config(url: url, connect_timeout: timeout, write_timeout: timeout)
         @pool = @config.new_pool(size: pool_size, timeout: timeout)
+        @backoff = backoff
         @subscriptions = {}
         @pending = {}
         @subscriber = nil
-        @available = true
+        @reader = nil
+        @connected = false
+        @draining = false
+        # Closed by drain, so a reconnect waiting for its delay wakes up at once.
+        @drain_signal = Thread::Queue.new
         @mutex = Mutex.new
         @write_mutex = Mutex.new
       end
 
-      # Opens the subscription connection of this process and starts its reader.
+      # Opens the subscription connection of this process and starts its reader. Later calls do nothing, so
+      # every project that starts the shared store keeps a single reader.
       def start
-        return self if @subscriber
+        return self if @reader
 
         subscriber = open_subscriber
-        @subscriber = subscriber
-        Fiber.schedule { read_events(subscriber) }
+        adopt(subscriber)
+        @reader = Fiber.schedule { read_forever(subscriber) }
         self
       end
 
-      def available? = @available
+      # False while draining, and while the connection is lost and not back yet.
+      def available? = !@draining && @connected
 
       # Waits for Redis to confirm the SUBSCRIBE of the channels it does not already hear.
       def subscribe(channels, queue_size:)
@@ -66,14 +75,16 @@ module Boto
       end
 
       def drain
-        @mutex.synchronize { @available = false }
+        @mutex.synchronize { @draining = true }
+        @drain_signal.close
         nil
       end
 
       def stop
         drain
+        release(@subscriber)
         close_all(:shutdown)
-        close_connections
+        close_pool
         nil
       end
 
@@ -94,10 +105,29 @@ module Boto
         raise ArgumentError, "url is not a valid Redis URL"
       end
 
+      def draining? = @draining
+
       def open_subscriber
         @config.new_client.pubsub
       rescue ::RedisClient::Error
         raise PubSub::Unavailable, @endpoint
+      end
+
+      def adopt(subscriber)
+        @mutex.synchronize do
+          @subscriber = subscriber
+          @connected = true
+        end
+        subscriber
+      end
+
+      # Clears the subscriber before closing it, so the reader can tell the close was on purpose.
+      def release(subscriber)
+        @mutex.synchronize do
+          @subscriber = nil
+          @connected = false
+        end
+        subscriber&.close
       end
 
       def wire_name(channel) = "#{@prefix}#{channel}"
@@ -115,7 +145,7 @@ module Boto
 
       # Returns [channels that need a SUBSCRIBE, confirmations to wait for].
       def register(subscription)
-        raise PubSub::Unavailable, "not accepting subscriptions" unless @available
+        raise PubSub::Unavailable, "not accepting subscriptions" unless available?
 
         channels = subscription.channels
         fresh = channels.reject { |channel| @subscriptions.key?(channel) }
@@ -168,13 +198,6 @@ module Boto
         raise PubSub::Unavailable, @endpoint
       end
 
-      def read_events(subscriber)
-        loop { deliver(subscriber.next_event) }
-      rescue ::RedisClient::Error
-        # shortcut: sem reconexão, task 15b. A queda fecha tudo com :pubsub e a store fica indisponível.
-        lose_connection(subscriber)
-      end
-
       def deliver(event)
         case event
         in [MESSAGE_KIND, String => wire, String => payload] then dispatch_message(logical_name(wire), payload)
@@ -199,18 +222,8 @@ module Boto
         confirmation&.confirm
       end
 
-      def lose_connection(subscriber)
-        # stop closes the connection on purpose; that is not a loss.
-        return unless subscriber.equal?(@subscriber)
-
-        @subscriber = nil
-        subscriber.close
-        close_all(:pubsub)
-      end
-
       def close_all(reason)
         subscriptions = @mutex.synchronize do
-          @available = false
           @pending.each_value(&:abandon)
           @pending.clear
           @subscriptions.values.flatten.uniq
@@ -218,9 +231,7 @@ module Boto
         subscriptions.each { |subscription| subscription.close(reason) }
       end
 
-      def close_connections
-        subscriber, @subscriber = @subscriber, nil
-        subscriber&.close
+      def close_pool
         pool, @pool = @pool, nil
         pool&.close
       end

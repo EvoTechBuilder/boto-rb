@@ -10,6 +10,11 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   WAIT_ATTEMPTS = 100
   WAIT_STEP = 0.01
   CLOSED_PORT_URL = "redis://127.0.0.1:1/0"
+  OUTAGE_DELAY = 0.3
+  LONG_DELAY = 10
+  POLL_STEP = 0.05
+  WAIT_SECONDS = 3
+  STOP_SECONDS = 1
 
   def test_publish_reaches_the_subscription_and_counts_it
     url = redis_url_or_skip
@@ -152,9 +157,63 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
     end
   end
 
+  def test_connection_loss_closes_subscriptions_and_comes_back
+    url = redis_url_or_skip
+    store = Store.new(url: url, solution: unique_solution, backoff: Store::Backoff.new(initial: OUTAGE_DELAY))
+    probe = ::RedisClient.new(url: url)
+
+    in_reactor(store) do
+      subscription = store.subscribe(["orders"], queue_size: 10)
+      probe.call("CLIENT", "KILL", "TYPE", "pubsub")
+
+      wait_for { subscription.closed? }
+      assert_equal :pubsub, subscription.close_reason
+      refute_predicate store, :available?
+      assert_raises(PubSub::Unavailable) { store.subscribe(["orders"], queue_size: 1) }
+
+      wait_for { store.available? }
+      fresh = store.subscribe(["orders"], queue_size: 10)
+      assert_equal 1, store.publish("orders", PubSub.encode(:back, {}, nil))
+      assert_equal :back, fresh.pop(timeout: 1).event
+    end
+  end
+
+  def test_stop_during_the_reconnect_wait_ends_at_once_and_leaves_no_connection
+    url = redis_url_or_skip
+    probe = ::RedisClient.new(url: url)
+    baseline = client_count(probe)
+    store = Store.new(url: url, solution: unique_solution, backoff: Store::Backoff.new(initial: LONG_DELAY))
+
+    Sync do
+      store.start
+      store.subscribe(["orders"], queue_size: 10)
+      probe.call("CLIENT", "KILL", "TYPE", "pubsub")
+      wait_for { !store.available? }
+
+      started = monotonic_now
+      store.stop
+      store.stop
+
+      assert_operator monotonic_now - started, :<, STOP_SECONDS
+      assert_equal baseline, client_count_after_settling(probe, baseline)
+    end
+  end
+
   private
 
   def unique_solution = "test-#{SecureRandom.hex(4)}"
+
+  # Polls with short sleeps; the reactor runs the reader fiber in between.
+  def wait_for(seconds: WAIT_SECONDS)
+    deadline = monotonic_now + seconds
+    until yield
+      flunk "condition not reached" if monotonic_now > deadline
+
+      sleep(POLL_STEP)
+    end
+  end
+
+  def monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
   # Stops the stores before the reactor ends: the reader fiber would keep Sync waiting otherwise.
   def in_reactor(*stores)

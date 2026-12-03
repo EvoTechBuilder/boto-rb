@@ -9,6 +9,7 @@ module Boto
       ON_PUBLISH_ERRORS = %i[raise log].freeze
       DEFAULT_ON_PUBLISH_ERROR = :raise
       ON_PUBLISH_ERROR_MESSAGE = "pubsub: on_publish_error must be :raise or :log"
+      HEALTH_CHECK = :pubsub
 
       attr_reader :store, :on_publish_error, :error_output
 
@@ -19,6 +20,13 @@ module Boto
       def drain = store.drain
 
       def stop = store.stop
+
+      # Only stores that report their availability get the check (the Redis store and the memory one do).
+      def health_checks
+        return NO_HEALTH_CHECKS unless store.respond_to?(:available?)
+
+        { HEALTH_CHECK => -> { store.available? } }
+      end
 
       private
 

@@ -84,6 +84,30 @@ class Boto::Plugins::PubSubTest < Minitest::Test
     refute build.handles_requests?
   end
 
+  # Stands for a store whose Redis is down: it reports itself unavailable.
+  class DownStore
+    def available? = false
+  end
+
+  def test_health_check_follows_the_store_availability
+    store = Boto::PubSub::MemoryStore.new
+    check = build(store: store).health_checks.fetch(:pubsub)
+
+    assert check.call
+    store.drain
+    refute check.call
+  end
+
+  def test_health_check_reports_an_unavailable_store
+    check = build(store: DownStore.new).health_checks.fetch(:pubsub)
+
+    refute check.call
+  end
+
+  def test_no_health_check_for_a_store_that_does_not_report_availability
+    assert_equal({}, build(store: RecordingStore.new).health_checks)
+  end
+
   private
 
   def build(**options)
