@@ -11,6 +11,13 @@ class TypeScriptClientTest < Minitest::Test
   WEB_VITALS_TYPES = File.join(FIXTURES, "web-vitals.d.ts")
   ENV_TYPES = "interface ImportMeta { readonly env: Record<string, string | undefined>; }\n"
   TSC_OPTIONS = %w[--noEmit --strict --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom].freeze
+  HEADERS_USAGE = <<~TS
+    import { createClient } from "./pedidos/client";
+
+    createClient({ headers: { a: "1" } });
+    createClient({ headers: () => ({ a: "1" }) });
+    createClient({ headers: async () => ({ a: "1" }) });
+  TS
 
   def test_client_matches_golden
     assert_equal File.read(GOLDEN), client("pedidos")
@@ -75,6 +82,24 @@ class TypeScriptClientTest < Minitest::Test
     assert_includes source, "recordCall(ref, op, response.status, performance.now() - started, trace);"
   end
 
+  def test_client_exports_the_header_types
+    source = client("pedidos")
+
+    assert_includes source, "export type HeaderMap = Record<string, string>;"
+    assert_includes source, "export type HeadersSource = HeaderMap | (() => HeaderMap | Promise<HeaderMap>);"
+  end
+
+  def test_create_client_accepts_a_headers_source
+    assert_includes client("pedidos"), "export function createClient({ headers = {} }: { headers?: HeadersSource } = {}) {"
+  end
+
+  def test_request_resolves_the_headers_once_per_call
+    source = client("pedidos")
+
+    assert_includes source, "const base = await resolveHeaders(headers);"
+    assert_includes source, "return typeof source === \"function\" ? await source() : source;"
+  end
+
   def test_ref_with_underscore_gives_a_valid_constant_and_env_name
     source = client("pedidos_v2")
 
@@ -97,6 +122,19 @@ class TypeScriptClientTest < Minitest::Test
 
       assert system("npx", "--no-install", "tsc", *TSC_OPTIONS, "pedidos/client.ts", "pedidos/types.ts",
                     "boto/telemetry.ts", "web-vitals.d.ts", "env.d.ts",
+                    chdir: dir, out: File::NULL, err: File::NULL)
+    end
+  end
+
+  def test_headers_source_compiles_under_strict_typescript
+    skip "npx tsc indisponível (sem Node ou sem tsc instalado)" unless tsc_available?
+
+    Dir.mktmpdir do |dir|
+      write_project(dir)
+      File.write(File.join(dir, "usage.ts"), HEADERS_USAGE)
+
+      assert system("npx", "--no-install", "tsc", *TSC_OPTIONS, "pedidos/client.ts", "pedidos/types.ts",
+                    "boto/telemetry.ts", "web-vitals.d.ts", "env.d.ts", "usage.ts",
                     chdir: dir, out: File::NULL, err: File::NULL)
     end
   end

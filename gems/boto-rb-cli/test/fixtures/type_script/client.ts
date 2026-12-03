@@ -14,6 +14,9 @@ export class BotoApiError extends Error {
   }
 }
 
+export type HeaderMap = Record<string, string>;
+export type HeadersSource = HeaderMap | (() => HeaderMap | Promise<HeaderMap>);
+
 type RequestOptions = { query?: object; body?: unknown; form?: object };
 
 function queryString(query: object = {}): string {
@@ -31,19 +34,24 @@ function toFormData(fields: object): FormData {
   return form;
 }
 
+async function resolveHeaders(source: HeadersSource): Promise<HeaderMap> {
+  return typeof source === "function" ? await source() : source;
+}
+
 const ref = "pedidos";
 
 const baseUrl = import.meta.env.VITE_BOTO_API_PEDIDOS ?? "/pedidos";
 
-export function createClient({ headers = {} }: { headers?: Record<string, string> } = {}) {
+export function createClient({ headers = {} }: { headers?: HeadersSource } = {}) {
   async function request<T>(op: string, method: string, path: string, { query, body, form }: RequestOptions = {}): Promise<T> {
+    const base = await resolveHeaders(headers);
     const { headers: tracing, trace } = traceHeaders();
     const started = performance.now();
     let response: Response;
     try {
       response = await fetch(`${baseUrl}${path}${queryString(query)}`, {
         method,
-        headers: form ? { ...headers, ...tracing } : { "Content-Type": "application/json", ...headers, ...tracing },
+        headers: form ? { ...base, ...tracing } : { "Content-Type": "application/json", ...base, ...tracing },
         body: form ? toFormData(form) : JSON.stringify(body),
       });
     } catch (error) {
