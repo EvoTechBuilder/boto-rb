@@ -50,6 +50,7 @@ module Boto
           plan = solution
           tasks = CLI::Db::Tasks.new(plan, boot: Boto::Boot.new(plan, root: cwd, env: env), root: cwd,
                                      env_name: env_name)
+          warn_outside_http(plan) if project_name.nil?
           projects = select_projects(plan, tasks, project_name, explicit: argument_project)
           return report_no_projects if projects.empty?
 
@@ -95,12 +96,24 @@ module Boto
         end
 
         def named_database_project(plan, tasks, name, explicit:)
-          plan.project(name)
+          outside = outside_http(plan.project(name))
+          raise Error, outside.error_message if outside.outside_http?
           raise Error, format(NO_DATABASE_MESSAGE, name) unless tasks.database?(name)
 
           name
         rescue KeyError
           raise Error, self.class.unknown_project_message(name, explicit: explicit)
+        end
+
+        def warn_outside_http(plan)
+          plan.projects.each do |project|
+            note = outside_http(project).migrations_note
+            err.puts note if note
+          end
+        end
+
+        def outside_http(project)
+          Warnings::DatabaseOutsideHttp.new(project: project, dir: File.join(cwd, project.path))
         end
 
         def report_no_projects

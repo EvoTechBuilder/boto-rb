@@ -152,4 +152,19 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
       assert_empty err
     end
   end
+
+  def test_database_files_outside_http_warn_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "libs/domain/db/migrations/20261204120000_create_products.rb", "")
+      write(cwd, "libs/domain/config/database.yml", "")
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_includes err, "note: libs/domain has 1 migration but no :database; it is never applied."
+      assert_includes err, "note: libs/domain has config/database.yml but no :database; it is never read."
+    end
+  end
 end

@@ -17,6 +17,12 @@ class Boto::CLI::DbCommandTest < Minitest::Test
   CREATE_PRICES = "create_table(:prices) { primary_key :id }"
   DB_FILE = "db.sqlite3"
   DECLARED_MIGRATIONS = File.join("infra", "db", "migrations")
+  DATABASE_PATH = File.join("apps", DATABASE_PROJECT)
+  LIBRARY_PROJECT = "catalog"
+  LIBRARY_PATH = File.join("libs", LIBRARY_PROJECT)
+  LIBRARY_NOTE = "note: libs/catalog has 1 migration but no :database; it is never applied.\n" \
+                 "      Libraries do not own tables: move it to the project that owns the data.\n"
+  LIBRARY_ERROR = LIBRARY_NOTE.delete_prefix("note: ").chomp
 
   def setup
     @root = Dir.mktmpdir
@@ -284,7 +290,39 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     assert_equal "#{DATABASE_PROJECT}  down  #{FIRST_MIGRATION}\n", @out.string
   end
 
+  def test_status_notes_a_library_migration_and_goes_on
+    use_database
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS)
+    add_library
+    write_migration(FIRST_MIGRATION, CREATE_PRICES, project_path: LIBRARY_PATH)
+
+    assert_equal 0, db(%w[status]).call
+    assert_equal LIBRARY_NOTE, @err.string
+    assert_equal "#{DATABASE_PROJECT}  down  #{FIRST_MIGRATION}\n", @out.string
+  end
+
+  def test_status_without_library_migrations_prints_no_note
+    use_database
+    add_library
+
+    db(%w[status]).call
+    assert_empty @err.string
+  end
+
+  def test_migrate_on_a_library_fails_without_creating_config_database_yml
+    add_library
+    write_migration(FIRST_MIGRATION, CREATE_PRODUCTS, project_path: LIBRARY_PATH)
+
+    error = assert_raises(Boto::CLI::Error) { db(%w[migrate catalog]).call }
+    assert_equal LIBRARY_ERROR, error.message
+    refute_path_exists File.join(@dir, LIBRARY_PATH, "config", "database.yml")
+  end
+
   private
+
+  def add_library
+    Boto::CLI::Commands::Add.new(%w[library catalog], cwd: @dir, out: StringIO.new, err: StringIO.new).call
+  end
 
   # Rewrites the Botofile so that DATABASE_PROJECT declares the given paths, as `paths:` in the project line.
   def declare_paths(paths)
@@ -334,8 +372,8 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     File.write(path, text)
   end
 
-  def write_migration(name, body, folder: File.join("db", "migrations"))
-    dir = File.join(@dir, "apps", DATABASE_PROJECT, folder)
+  def write_migration(name, body, folder: File.join("db", "migrations"), project_path: DATABASE_PATH)
+    dir = File.join(@dir, project_path, folder)
     FileUtils.mkdir_p(dir)
     File.write(File.join(dir, name), <<~RUBY)
       # frozen_string_literal: true
