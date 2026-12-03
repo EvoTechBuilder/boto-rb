@@ -72,7 +72,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 33
+ratelimit-reset: 57
 vary: accept-encoding
 content-length: 39
 
@@ -126,34 +126,33 @@ end
 # exit 0
 
 $ curl -s -i 127.0.0.1:3000/products
-HTTP/1.1 500 Internal Server Error
-content-type: application/problem+json
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 300
+ratelimit-remaining: 299
+ratelimit-reset: 55
 vary: accept-encoding
-content-length: 253
+content-length: 83
 
-{"type":"about:blank","title":"Reload failed","status":500,"detail":"Boto::App::BootError: plugin :database failed to start: Boto::Repository::SchemaMismatch: Sales::OrderRepository: Sales::Order.product needs the repository Catalog::ProductRepository"}
+[{"id":1,"name":"Caneca","price":"19.9"},{"id":2,"name":"Camiseta","price":"49.9"}]
 # exit 0
 
 $ curl -s -i 127.0.0.1:3000/products/1
-HTTP/1.1 500 Internal Server Error
+HTTP/1.1 401 Unauthorized
 content-type: application/problem+json
+www-authenticate: Bearer realm="Boto"
 vary: accept-encoding
-content-length: 253
+content-length: 58
 
-{"type":"about:blank","title":"Reload failed","status":500,"detail":"Boto::App::BootError: plugin :database failed to start: Boto::Repository::SchemaMismatch: Sales::OrderRepository: Sales::Order.product needs the repository Catalog::ProductRepository"}
+{"type":"about:blank","title":"Unauthorized","status":401}
 # exit 0
 
-$ kill 16765   # encerra o bin/dev
+$ kill 26407   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
-Reload failed: Boto::App::BootError: plugin :database failed to start: Boto::Repository::SchemaMismatch: Sales::OrderRepository: Sales::Order.product needs the repository Catalog::ProductRepository
-  $WORK/gemhome/gems/boto-rb-0.30.0/lib/boto/http/app/plugin_lifecycle.rb:53:in 'Boto::App::PluginLifecycle#start_plugin'
-  $WORK/gemhome/gems/boto-rb-0.30.0/lib/boto/http/app/plugin_lifecycle.rb:27:in 'block in Boto::App::PluginLifecycle#start'
-  $WORK/gemhome/gems/boto-rb-0.30.0/lib/boto/http/app/plugin_lifecycle.rb:27:in 'Array#each'
-  $WORK/gemhome/gems/boto-rb-0.30.0/lib/boto/http/app/plugin_lifecycle.rb:27:in 'Boto::App::PluginLifecycle#start'
-  $WORK/gemhome/gems/boto-rb-0.30.0/lib/boto/http/app.rb:160:in 'Boto::App#start'
+Reloaded in 18 ms (1 file changed)
 Stopping (draining up to 25 s)
 
 $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
@@ -163,13 +162,13 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 # passo manual: testes do 401 sem token e da listagem publica
 $ bin/boto test sales
 == sales
-Run options: --seed 28935
+Run options: --seed 23987
 
 # Running:
 
 ................................
 
-Finished in 0.013279s, 2409.8200 runs/s, 3313.5025 assertions/s.
+Finished in 0.013392s, 2389.4863 runs/s, 3285.5436 assertions/s.
 
 32 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
