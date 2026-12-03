@@ -1,6 +1,6 @@
 # Plano: site de documentação
 
-Status: aprovado, em execução
+Status: concluído
 
 Proposta aprovada: [0045](../proposals/0045-documentation-site.md). Design:
 [`docs/design/docs-site.html`](../design/docs-site.html).
@@ -368,3 +368,14 @@ diferentes e rodam em paralelo, assim como as 10 a 12. Um commit por task.
     5b e 5c esperam por ela, e a 5a roda de novo depois;
   - a webapi do tutorial passa de `orders` para `sales`, para não gerar
     `Orders::Orders::Index`.
+- **Proposta 0046 (2026-12-03):** implementada antes da 5a rodar de novo,
+  com três correções que o tutorial achou depois (`belongs_to` para model de
+  ref acha o repository do projeto, também depois de um reload; o `boto add`
+  não duplica a gem de template que a raiz declara; o `deploy prepare` deixa
+  os bancos SQLite de fora).
+- **Task 14a (2026-12-03):** o tutorial em inglês, seguido do zero com as
+  gems do repositório, passou nos 11 capítulos sem correção nas páginas. Só
+  diferenças de ambiente: o `bin/setup` instalou gems num `GEM_HOME` vazio,
+  o aviso `IO::Buffer is experimental` do Ruby 4.0 no `bin/dev`, e uma
+  contagem de testes uma unidade menor dos capítulos 5 a 8 (depende dos
+  testes que o leitor escreve).

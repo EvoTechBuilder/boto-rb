@@ -1,6 +1,6 @@
 # 0045: site de documentação com Jekyll
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 
