@@ -48,12 +48,7 @@ module Boto
 
       def project_context = self.class.project_app
 
-      # shortcut: the streams settings come from task 8; until ProjectContext has them, the default queue size.
-      def subscription_queue_size
-        return project_context.streams.queue_size if project_context.respond_to?(:streams)
-
-        Boto::Configuration::Streams::DEFAULT_QUEUE_SIZE
-      end
+      def subscription_queue_size = project_context.streams.queue_size
 
       # Only an endpoint has a request env; the subscriptions it leaves open are closed when the response ends.
       def note_subscription(subscription)

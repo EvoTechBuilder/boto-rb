@@ -58,27 +58,29 @@ module Boto
     # api_versions: the options of each `app.api_version` declaration, by version name.
     # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
     # fallback: a Rack app that answers the paths no route claims (a spa's static files); nil keeps the 404.
+    # streams: the SSE settings of the project (heartbeat, limits); the open streams are App#streams.
     def initialize(namespace:, plugins: [], middlewares: NO_MIDDLEWARES,
                    env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
                    services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT,
-                   fallback: nil)
+                   fallback: nil, streams: Configuration::Streams::DEFAULTS)
       @env_name = env_name
-      @fallback = fallback
       @port = port
       @env = env
       @error_output = error_output
-      @upload_max_size = upload_max_size
-      @file_types = file_types
       @services = services.dup.freeze
       @frontends = frontends.dup.freeze
       @title = namespace.name.freeze
       @on_error = method(:error_response)
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @plugin_wrapper = plugins.find { |plugin| plugin.respond_to?(:wrap_plugin) }
+      @stream_response = StreamResponse.new(settings: streams, error_output: error_output,
+                                           client_ip: stream_client_ip(plugins))
+      @endpoint_runner = EndpointRunner.new(upload_max_size: upload_max_size, file_types: file_types,
+                                            stream_response: @stream_response)
       @entry_builder = EntryBuilder.new(
         endpoint_plugins: @endpoint_plugins, env_name: env_name, env: env, file_types: file_types,
-        plugin_wrapper: @plugin_wrapper, on_error: @on_error, runner: method(:run)
+        plugin_wrapper: @plugin_wrapper, on_error: @on_error, runner: @endpoint_runner
       )
       @router = Router.new
       @catalog = EndpointCatalog.new(
@@ -89,6 +91,7 @@ module Boto
       @router.compile
       @handler = build_handler(middlewares)
       @openapi = build_openapi
+      @unmatched = Unmatched.new(router: @router, openapi: @openapi, fallback: fallback)
       @lifecycle = PluginLifecycle.new(
         global_plugins: @global_plugins, endpoint_plugins: @endpoint_plugins,
         auth_by_endpoint: @catalog.auth_by_endpoint, log_error: method(:log_error)
@@ -101,7 +104,11 @@ module Boto
 
     def call(env)
       response = handle(env)
-      env["REQUEST_METHOD"] == HEAD ? [response[0], response[1], []] : response
+      return response unless env["REQUEST_METHOD"] == HEAD
+
+      # A HEAD never reads the body: closing it releases the stream's slot and subscriptions.
+      response[2].close if response[2].respond_to?(:close)
+      [response[0], response[1], []]
     end
 
     # The route the endpoint answers to: its declared route, with /vN in front when it lives in a version folder.
@@ -139,11 +146,18 @@ module Boto
       @lifecycle.plugins
     end
 
+    # The SSE streams open in this app: their count, and the limits and the drain that apply to them.
+    def streams
+      @stream_response.registry
+    end
+
     def start
       @lifecycle.start(self)
     end
 
+    # Streams close before the plugins drain, so their subscriptions leave the stores first.
     def drain!
+      @stream_response.drain!
       @lifecycle.drain!
     end
 
@@ -158,6 +172,13 @@ module Boto
     end
 
     private
+
+    # The IP rule of the project's :rate_limit; without it the private networks count as proxies, so the visitors
+    # behind an ingress keep one limit each instead of sharing the ingress address.
+    def stream_client_ip(plugins)
+      rate_limit = plugins.find { |plugin| plugin.respond_to?(:client_ip) }
+      rate_limit&.client_ip || ClientIp.new(trusted_proxies: ClientIp::PRIVATE_NETWORKS)
+    end
 
     def plugin_named?(plugins, name)
       plugins.any? { |plugin| plugin.class.plugin_name == name }
@@ -198,94 +219,18 @@ module Boto
       verb = env["REQUEST_METHOD"]
       path = request_path(env)
       match = @router.match(verb, path)
-      return unmatched_response(verb, path, env) unless match
+      return @unmatched.call(verb, path, env) unless match
 
-      respond(match, env)
+      @endpoint_runner.respond(match, env)
     rescue Boto::Error => e
       e.to_response
     rescue StandardError => e
       internal_error_response(ErrorBoundary.remember(env, e))
     end
 
-    def respond(match, env)
-      entry = match.target
-      return run_matched(entry, match, env) unless entry.deprecation
-
-      deprecated_response(entry, match, env)
-    end
-
-    def run_matched(entry, match, env)
-      env[ROUTE_KEY] = entry.route
-      return run(entry, match.params, env) unless entry.handler
-
-      env[PATH_PARAMS_KEY] = match.params
-      entry.handler.call(env)
-    end
-
-    # Errors raised by the endpoint or its plugins are answered here too, so they carry the headers as well.
-    def deprecated_response(entry, match, env)
-      with_headers(run_matched(entry, match, env), entry.deprecation)
-    rescue Boto::Error => e
-      with_headers(e.to_response, entry.deprecation)
-    end
-
-    def with_headers(response, headers)
-      [response[0], response[1].merge(headers), response[2]]
-    end
-
-    def openapi_entry(verb, path)
-      return nil unless @openapi && (verb == GET || verb == HEAD)
-
-      @openapi.find(path)
-    end
-
-    def openapi_response(entry, env)
-      [200, { "content-type" => JSON_HEADERS_TYPE }, [entry.prefixed.json_for(env["SCRIPT_NAME"])]]
-    end
-
     def request_path(env)
       path = env["PATH_INFO"].to_s
       path.empty? ? ROOT_PATH : path
-    end
-
-    # Runs only when no route matched, so a user endpoint on a document path wins and matched requests pay nothing.
-    def unmatched_response(verb, path, env)
-      entry = openapi_entry(verb, path)
-      return openapi_response(entry, env) if entry
-
-      allowed = @router.allowed_verbs(path)
-      return not_found(env) if allowed.empty?
-
-      Boto::Error::MethodNotAllowed.new(allowed).to_response
-    end
-
-    # Only a path no route claims reaches the fallback; a path with another verb is still 405.
-    def not_found(env)
-      return Boto::Error::NotFound.new.to_response unless @fallback
-
-      @fallback.call(env)
-    end
-
-    def run(entry, path_params, env)
-      return run_multipart(entry, path_params, env) if entry.form_files
-
-      args = if entry.body_schema
-               RequestInput.body_args(entry, path_params, env)
-             else
-               RequestInput.plain_args(entry, path_params, env)
-             end
-      entry.guard&.check!(env, args)
-      ResponseBuilder.success_response(entry, entry.endpoint.new(env).call(**args))
-    end
-
-    # The tempfiles outlive the endpoint call, so they are removed even when it raises.
-    def run_multipart(entry, path_params, env)
-      files, tempfiles = MultipartBody.parse(env, max_size: @upload_max_size, extra_types: @file_types.extra_types)
-      args = RequestInput.body_args(entry, path_params, env, files)
-      entry.guard&.check!(env, args)
-      ResponseBuilder.success_response(entry, entry.endpoint.new(env).call(**args))
-    ensure
-      MultipartBody.cleanup(tempfiles) if tempfiles
     end
 
     def internal_error_response(error)

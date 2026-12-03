@@ -102,12 +102,14 @@ module Boto
       # The configuration is read before the eager load: plugin.use :database requires boto-rb-data, whose
       # Boto::Repository the project's repositories inherit from. Constants named in config files still autoload.
       namespace = load(name) { config = configuration(name, env_name: env_name) }
-      context = ProjectContext.new(name: name, env_name: env_name, env: config.env, plugins: config.plugins)
+      context = ProjectContext.new(name: name, env_name: env_name, env: config.env, plugins: config.plugins,
+                                   streams: config.streams)
       namespace.extend(ProjectApp::Namespace).bind_app(context)
       app = App.new(**app_options, **mounts, **@mounts.site_options(project, context), env_name: env_name,
                     namespace: namespace, plugins: config.plugins, middlewares: config.middlewares,
                     port: @ports[name], env: config.env, api_versions: config.api_versions,
-                    upload_max_size: config.upload_max_size, file_types: config.file_type_registry)
+                    upload_max_size: config.upload_max_size, file_types: config.file_type_registry,
+                    streams: config.streams)
       app.start
       load_order(name).each { @project_loaders.compile_models(_1) }
       app

@@ -28,6 +28,7 @@ module Boto
     EVENT_NAME = /\A[a-z][a-z0-9_]*\z/
     EVENT_RESERVED_PREFIX = "boto"
     NO_EVENTS = {}.freeze
+    STREAM_BLOCK_MESSAGE = "stream needs a block: stream(*subscriptions) { |events| ... }"
     PLUGIN_NAME = /\A[a-z][a-z0-9_]*\z/
     PRINCIPAL_KEY = "boto.principal"
     NO_SKIPS = [].freeze
@@ -102,6 +103,13 @@ module Boto
 
     def unauthorized(detail = nil)
       raise Boto::Error::Unauthorized.new(nil, detail)
+    end
+
+    # Only marks the response: the App runs the block once a slot in the stream registry is reserved.
+    def stream(*subscriptions, &block)
+      raise ArgumentError, STREAM_BLOCK_MESSAGE unless block
+
+      Boto::Stream::Pending.new(subscriptions: subscriptions.freeze, block: block)
     end
   end
 end
