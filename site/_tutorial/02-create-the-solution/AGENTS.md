@@ -1,6 +1,6 @@
 # store
 
-This is a solution written using the Boto framework (Boto 0.32.0, Ruby 4.0.10).
+This is a solution written using the Boto framework (Boto 0.33.0, Ruby 4.0.10).
 A solution holds several Ruby projects (APIs, workers, shared libraries) in one
 repository, with explicit references between them. In development the whole
 solution runs in one process; in production each service runs on its own,
