@@ -228,7 +228,8 @@ no boot e no CLI. O `src/` de um spa (frontend) nunca entra nessa regra.
 - **library**: só `src/schemas/`, `src/operations/` e `src/models/`.
 - **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
   (controllers Stimulus e CSS).
-- **spa**: `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`,
+- **spa**: `package.json`, `vite.config.ts`, `tsconfig.json` (com
+  `tsconfig.app.json` e `tsconfig.node.json`), `index.html`,
   `src/` (com `src/api/<ref>/` e `src/api/boto/`, gerados, nunca editados à
   mão), `public/.boto/operations.json`, `config/plugins.rb`, `Gemfile` (em
   solution com `Gemfile.projects`) e `Dockerfile` (estágio Node com

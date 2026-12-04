@@ -46,6 +46,20 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     end
   end
 
+  def test_spa_type_checks_the_vite_config_with_the_node_types
+    with_solution do |dir|
+      add_command(%w[spa painel], cwd: dir).call
+
+      references = JSON.parse(read(dir, "apps/painel/tsconfig.json"))["references"].map { _1["path"] }
+      assert_equal %w[./tsconfig.app.json ./tsconfig.node.json], references
+      assert_equal ["src"], JSON.parse(read(dir, "apps/painel/tsconfig.app.json"))["include"]
+      node = JSON.parse(read(dir, "apps/painel/tsconfig.node.json"))
+      assert_equal ["vite.config.ts"], node["include"]
+      assert_equal ["node"], node.dig("compilerOptions", "types")
+      assert_equal "26.6.11", JSON.parse(read(dir, "apps/painel/package.json")).dig("devDependencies", "@types/node")
+    end
+  end
+
   def test_spa_has_no_project_bin_folder
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call

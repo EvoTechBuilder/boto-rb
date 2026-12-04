@@ -22,9 +22,10 @@ A spa only references HTTP projects, never `library` or gateway. It does not hav
 
 Inside the project folder (for example `apps/painel/`):
 
-- `package.json`: scripts `dev` (`vite`), `build` (`tsc -b && vite build`) and `preview`. The dependencies are React, `react-dom` and `web-vitals`; the development ones are Vite, `@vitejs/plugin-react`, TypeScript and the React types. The versions are pinned, without `^`.
+- `package.json`: scripts `dev` (`vite`), `build` (`tsc -b && vite build`) and `preview`. The dependencies are React, `react-dom` and `web-vitals`; the development ones are Vite, `@vitejs/plugin-react`, TypeScript, the React types and `@types/node`. The versions are pinned, without `^`.
 - `vite.config.ts`: reads from the environment the base path (`BOTO_BASE_PATH`), the HMR port (`BOTO_HMR_PORT`) and the proxy map (`BOTO_PROXY`), which `boto run` sets. Outside `boto run`, the app runs on its own, on its own port, without a proxy.
-- `tsconfig.json` and `index.html`.
+- `tsconfig.json`, which points to `tsconfig.app.json` (the `src/` code) and `tsconfig.node.json` (the `vite.config.ts`, with the Node types): `tsc -b` checks both, so an error in `vite.config.ts` also breaks the build.
+- `index.html`.
 - `src/main.tsx`: calls `startTelemetry()` before mounting the `App`.
 - `src/App.tsx`: an initial component, for you to replace.
 - `config/plugins.rb`: the spa's server, with `:health` (`GET /health/live` and `GET /health/ready`) and `:telemetry, browser: {}`. See the telemetry section below.

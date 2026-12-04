@@ -6,7 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- `boto add spa` pins newer frontend packages: React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, TypeScript 6.0.3 and `web-vitals` 6.2.3 (the telemetry agent uses only `onLCP`, `onINP`, `onCLS`, `onFCP` and `onTTFB`, which 6.x keeps). Existing spas keep their `package.json`; Vite 8 needs Node 20.19 or 22.12 and later.
+- `boto add spa` pins newer frontend packages: React 19.3.1, Vite 8.4.1, `@vitejs/plugin-react` 6.3.1, TypeScript 6.0.3, `@types/node` 26.6.11 and `web-vitals` 6.2.3 (the telemetry agent uses only `onLCP`, `onINP`, `onCLS`, `onFCP` and `onTTFB`, which 6.x keeps). The spa's `tsconfig.json` now references `tsconfig.app.json` (`src/`) and `tsconfig.node.json` (`vite.config.ts`, with the Node types), so `tsc -b` also type-checks the Vite config and keeps its build info in `node_modules/.tmp`. Existing spas keep their `package.json` and `tsconfig.json`; Vite 8 needs Node 20.19 or 22.12 and later.
 
 ## [0.33.0] - 2026-12-04
 
