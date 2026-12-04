@@ -146,6 +146,24 @@ class Boto::IsolationTest < Minitest::Test
     assert_equal ["apps/orders/utils/money.rb"], violations.map(&:path)
   end
 
+  def test_reference_in_src_layout_folder_is_a_violation
+    violations = check({ "apps/orders/src/operations/x.rb" => "Domain::Customer\n" })
+
+    assert_equal [Violation.new(project: "orders", path: "apps/orders/src/operations/x.rb", line: 1,
+                                constant: "Domain::Customer", missing_ref: "domain")],
+                 violations
+  end
+
+  def test_src_layout_keeps_config_and_test_scanned
+    files = {
+      "apps/orders/src/models/order.rb" => "Billing::Invoice\n",
+      "apps/orders/config/app.rb" => "Domain::Customer\n",
+      "apps/orders/test/checkout_test.rb" => "Domain::Customer\n"
+    }
+
+    assert_equal ["apps/orders/config/app.rb", "apps/orders/test/checkout_test.rb"], check(files).map(&:path)
+  end
+
   def test_reference_in_declared_paths_folder_is_a_violation
     violations = check({ "apps/orders/domain/models/order.rb" => "Domain::Customer\n" }, source: PATHS_SOURCE)
 

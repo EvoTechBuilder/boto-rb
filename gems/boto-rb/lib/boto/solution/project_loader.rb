@@ -76,9 +76,11 @@ module Boto
       parent.const_set(name, Module.new)
     end
 
-    # The project folder maps its folders to namespaces; the code roots nested in it are skipped there by Zeitwerk.
+    # The source root (the project folder, or its src/) maps its folders to namespaces; the code roots nested in it
+    # are skipped there by Zeitwerk.
     def push_dirs
-      @loader.push_dir(@project_dir, namespace: namespace) if File.directory?(@project_dir)
+      source_root = @layout.source_root
+      @loader.push_dir(source_root, namespace: namespace) if File.directory?(source_root)
       @layout.roots.each { |dir| @loader.push_dir(dir, namespace: root_namespace(dir)) }
     end
 

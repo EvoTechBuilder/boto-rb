@@ -225,6 +225,38 @@ class Boto::ProjectLoaderTest < Minitest::Test
     end
   end
 
+  def test_src_layout_eager_loads_each_source_folder_under_the_namespace
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/src/models/order.rb", "class Pedidos::Order\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/src/endpoints/users/show.rb", "class Pedidos::Users::Show\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/src/utils/money.rb", "class Pedidos::Utils::Money\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/src/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
+      @loader = load_project(root).eager_load
+
+      assert Pedidos::Order.ok
+      assert Pedidos::Users::Show.ok
+      assert Pedidos::Utils::Money.ok
+      assert Pedidos::Middlewares::RequestId.ok
+    end
+  end
+
+  def test_src_layout_does_not_load_code_outside_src
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/pedidos/src/models/order.rb", "class Pedidos::Order\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/config/settings.rb", "class Pedidos::Settings; end\n")
+      write_file(root, "apps/pedidos/test/order_test.rb", "class Pedidos::OrderTest; end\n")
+      write_file(root, "apps/pedidos/root_script.rb", "class Pedidos::RootScript; end\n")
+      write_file(root, "apps/pedidos/src/root_script.rb", "class Pedidos::SrcRootScript; end\n")
+      @loader = load_project(root).eager_load
+
+      assert Pedidos::Order.ok
+      refute Pedidos.const_defined?(:Settings, false)
+      refute Pedidos.const_defined?(:OrderTest, false)
+      refute Pedidos.const_defined?(:RootScript, false)
+      refute Pedidos.const_defined?(:SrcRootScript, false)
+    end
+  end
+
   def test_setup_refuses_a_root_linked_outside_the_project
     Dir.mktmpdir do |root|
       Dir.mktmpdir do |outside|
