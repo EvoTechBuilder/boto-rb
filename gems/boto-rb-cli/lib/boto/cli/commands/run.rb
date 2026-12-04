@@ -169,7 +169,7 @@ module Boto
           companions = companion_apps(plan, assignment, ruby_ports, apps_by_port, options, env_name)
           apps_by_port = apps_by_port.merge(companions.apps_by_port)
           start_companions(companions)
-          frontends = frontend_runner(plan, runtime, assignment, options, env_name)
+          frontends = frontend_runner(plan, runtime, assignment, options, env_name, companions: companions.ports)
           frontends.prepare
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
                                                processes: options[:processes],
@@ -205,13 +205,13 @@ module Boto
         end
 
         def frontend_runner(plan, runtime, assignment, options, env_name,
-                            names: run_plan.frontend_names(plan, assignment.ports))
+                            names: run_plan.frontend_names(plan, assignment.ports), companions: {})
           Frontend::Runner.new(
             plan: plan, names: names, ports: assignment.ports,
             gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
             enabled: frontends_allowed?(options, env_name),
             client_sync: client_sync_factory.call(root: cwd, solution: plan, err: err, apps: runtime),
-            vite_factory: vite_factory
+            vite_factory: vite_factory, companions: companions
           )
         end
 

@@ -29,10 +29,23 @@ class TypeScriptTelemetryTest < Minitest::Test
   def test_exports_the_agent_api
     source = Boto::CLI::Frontend::TypeScriptTelemetry.new.source
 
-    assert_includes source, "export function startTelemetry(): void"
+    assert_includes source, "export async function startTelemetry(): Promise<void>"
     assert_includes source, "export function setRoute(route: string): void"
     assert_includes source, "export function recordCall(ref: string, op: string, status: number, ms: number"
     assert_includes source, "export function traceHeaders(): { headers: Record<string, string>; trace?: TraceRef }"
+  end
+
+  def test_the_meta_wins_and_the_dev_server_config_is_only_a_fallback
+    source = Boto::CLI::Frontend::TypeScriptTelemetry.new.source
+
+    assert_includes source, "meta ? parseConfig(meta.content) : await devConfig()"
+  end
+
+  def test_the_dev_fallback_is_guarded_by_import_meta_env_dev
+    source = Boto::CLI::Frontend::TypeScriptTelemetry.new.source
+
+    assert_includes source, "if (!import.meta.env.DEV) return null;"
+    assert_includes source, "fetch(`${import.meta.env.BASE_URL}_boto/telemetry.json`)"
   end
 
   def test_the_route_leaves_out_the_vite_base

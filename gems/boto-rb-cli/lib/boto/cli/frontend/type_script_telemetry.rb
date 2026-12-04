@@ -30,9 +30,10 @@ module Boto
           let queuedRoute: string | undefined;
           const queue: TelemetryEvent[] = [];
 
-          export function startTelemetry(): void {
+          export async function startTelemetry(): Promise<void> {
             if (active) return;
-            const config = readConfig();
+            const meta = document.querySelector<HTMLMetaElement>('meta[name="boto-telemetry"]');
+            const config = meta ? parseConfig(meta.content) : await devConfig();
             if (!config || Math.random() >= config.sample) return;
             active = config;
             record({ t: "view" });
@@ -55,9 +56,18 @@ module Boto
             return { headers: { traceparent: `00-${trace.id}-${trace.span}-01` }, trace };
           }
 
-          function readConfig(): Config | null {
-            const content = document.querySelector<HTMLMetaElement>('meta[name="boto-telemetry"]')?.content;
-            if (!content) return null;
+          // Without the <meta> (development only) boto run serves the same config at <base>_boto/telemetry.json; 404 means off.
+          async function devConfig(): Promise<Config | null> {
+            if (!import.meta.env.DEV) return null;
+            try {
+              const response = await fetch(`${import.meta.env.BASE_URL}_boto/telemetry.json`);
+              return response.ok ? parseConfig(await response.text()) : null;
+            } catch {
+              return null;
+            }
+          }
+
+          function parseConfig(content: string): Config | null {
             try {
               return JSON.parse(content) as Config;
             } catch {
