@@ -45,15 +45,15 @@ module Boto
           explicit_name, out_option = parse(argv)
           project_name = resolve_project_name(explicit_name)
           plan = load_solution.call
-          project = deployable_project(plan, project_name, explicit: explicit_name)
+          project = deployable_project(plan, project_name, explicit: explicit_name) unless management_ui?(project_name)
           out_dir = File.expand_path(out_option, root)
           check_out(out_dir)
-          result = GemBundle.new(root: root, solution: plan, project_name: project.name, out: out_dir).copy
-          write_client(plan, project, out_dir) if Boto::Templates.frontend?(project.template)
+          result = GemBundle.new(root: root, solution: plan, project_name: project_name, out: out_dir).copy
+          write_client(plan, project, out_dir) if project && Boto::Templates.frontend?(project.template)
           Gemfiles::BundleConfig.new(without: without_groups(plan, result[:skipped])).write(out_dir)
           return fail_install(out_dir) unless install(out_dir)
 
-          report(project.name, out_dir, result)
+          report(project_name, out_dir, result)
           Command::SUCCESS
         end
 
@@ -131,10 +131,13 @@ module Boto
           Command::FAILURE
         end
 
+        def management_ui?(name) = name == Boto::Botofile::MANAGEMENT_UI_PROJECT
+
+        # The target comes first, and is left out when it ships no project (the management UI).
         def report(project_name, out_dir, result)
-          projects = [project_name, *(result[:projects] - [project_name])]
+          projects = [project_name, *(result[:projects] - [project_name])] & result[:projects]
           out.puts "Preparing #{project_name} in #{out_dir}"
-          out.puts row("projects", projects)
+          out.puts row("projects", projects) if projects.any?
           out.puts row("skipped", result[:skipped]) if result[:skipped].any?
           out.puts "Ready: run `boto deploy` in #{out_dir}"
         end

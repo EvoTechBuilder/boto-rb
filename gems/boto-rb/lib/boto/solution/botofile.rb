@@ -13,6 +13,8 @@ module Boto
     DATABASES = %i[postgres sqlite mysql].freeze
     DEFAULT_IDS = :integer
     DEFAULT_DATABASE = :sqlite
+    # The management UI runs in production as a service of its own, deployed by name (not a project of the solution).
+    MANAGEMENT_UI_PROJECT = "management-ui"
 
     def self.load(path)
       parse(File.read(path), path: path)
@@ -33,8 +35,11 @@ module Boto
     class DSL < BasicObject
       FRONTEND_NOT_HTTP = %(%s "%s" can only reference HTTP projects, "%s" is %s).freeze
       FRONTEND_GATEWAY = %(%s "%s" cannot reference the gateway "%s": reference its services).freeze
-      RESERVED_PROJECT_NAME = "boto"
-      RESERVED_PROJECT_MESSAGE = %(project "boto" is reserved: spas keep their telemetry agent in src/api/boto/).freeze
+      RESERVED_PROJECTS = {
+        "boto" => %(project "boto" is reserved: spas keep their telemetry agent in src/api/boto/).freeze,
+        MANAGEMENT_UI_PROJECT => (%(project "management-ui" is reserved: it names the management UI service ) +
+                                  "that `boto deploy` runs in production").freeze
+      }.freeze
 
       def initialize(path)
         @path = path
@@ -114,8 +119,9 @@ module Boto
       end
 
       def check_project(name, template, refs, line)
+        reserved = RESERVED_PROJECTS[name]
+        invalid!(reserved, line) if reserved
         invalid!(%(invalid project name "#{name}"), line) unless ::Boto::Botofile::NAME_FORMAT.match?(name)
-        invalid!(RESERVED_PROJECT_MESSAGE, line) if name == RESERVED_PROJECT_NAME
         invalid!(::Boto::Templates.unknown_message(template), line) unless ::Boto::Templates.key?(template)
         invalid!(%(duplicate project "#{name}"), line) if declared?(name)
         invalid!(%(project "#{name}" references itself), line) if refs.include?(name)

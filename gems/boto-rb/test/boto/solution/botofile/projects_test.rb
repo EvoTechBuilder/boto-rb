@@ -65,6 +65,14 @@ class Boto::BotofileProjectsTest < Minitest::Test
     BOTO
   end
 
+  def test_project_named_management_ui_is_reserved_for_the_service
+    assert_invalid %(Botofile:2: project "management-ui" is reserved: it names the management UI service ) +
+                   "that `boto deploy` runs in production", <<~BOTO
+                     solution "shop"
+                     project "management-ui", template: :library
+                   BOTO
+  end
+
   def test_duplicate_project_name_reports_second_declaration_line
     assert_invalid %(Botofile:3: duplicate project "domain"), <<~BOTO
       solution "shop"

@@ -44,10 +44,17 @@ module Boto
         private
 
         # A gateway's refs only route services in development; in production it only monitors. A frontend reads its
-        # APIs from the src/api/ it was built with. Both ship alone.
-        def closure = ships_alone? ? [@project_name] : [*@solution.dependencies_of(@project_name), @project_name]
+        # APIs from the src/api/ it was built with. Both ship alone. The management UI is no project: it ships none.
+        def closure
+          return [] if management_ui?
 
-        def ships_alone? = gateway? || frontend?
+          ships_alone? ? [@project_name] : [*@solution.dependencies_of(@project_name), @project_name]
+        end
+
+        def ships_alone? = !management_ui? && (gateway? || frontend?)
+
+        # Checked before any project lookup: the management UI has no project to look up.
+        def management_ui? = @project_name == Boto::Botofile::MANAGEMENT_UI_PROJECT
 
         def template = @solution.project(@project_name).template
 

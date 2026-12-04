@@ -4,6 +4,7 @@ require "test_helper"
 require "fileutils"
 require "stringio"
 require "support/inline_worker_pool"
+require "boto/security"
 require "tmpdir"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
@@ -353,6 +354,56 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_prepare_management_ui_ships_the_root_without_projects
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      calls = []
+      runner = lambda do |command, chdir:, env:|
+        calls << command
+        true
+      end
+
+      assert_equal 0, deploy(["prepare", "management-ui", "--out", out], root, runner: runner).call
+      assert_path_exists File.join(out, "Gemfile")
+      assert_empty Boto::Botofile.load(File.join(out, "Botofile")).projects
+      refute_path_exists File.join(out, "apps")
+      refute_path_exists File.join(out, "libs")
+      assert_includes File.read(File.join(out, ".bundle/config")), "boto_project_pedidos"
+      assert_equal [%w[bundle install]], calls
+    end
+  end
+
+  def test_deploy_management_ui_without_boto_project_has_no_service
+    Dir.mktmpdir do |base|
+      root = create_management_ui_solution(base)
+
+      error = assert_raises(Boto::CLI::Error) { serve(root) }
+      assert_equal Boto::CLI::Commands::Deploy::NO_SERVICE_MESSAGE, error.message
+    end
+  end
+
+  def test_deploy_serves_the_management_ui_on_the_process_port
+    Dir.mktmpdir do |base|
+      root = create_management_ui_solution(base)
+
+      assert_equal 0, serve(root, env: management_ui_env(base))
+      assert_equal [4567], @server.apps_by_port.keys
+      assert_equal DEPLOY_HOST, @server.host
+      assert_instance_of Boto::ManagementUi::App, @server.apps_by_port.values.first
+    end
+  end
+
+  def test_deploy_management_ui_without_production_variables_raises
+    Dir.mktmpdir do |base|
+      root = create_management_ui_solution(base)
+      env = management_ui_env(base).reject { |name, _| name == "BOTO_MONITOR_TOKEN" }
+
+      error = assert_raises(ArgumentError) { serve(root, env: env) }
+      assert_includes error.message, "BOTO_MONITOR_TOKEN"
+    end
+  end
+
   def test_help_documents_the_deploy_options
     assert_includes Boto::CLI::Commands::Deploy.help, "--shutdown-timeout N"
     assert_includes Boto::CLI::Commands::Deploy.help, "--drain-delay N"
@@ -386,6 +437,19 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     write(root, "apps/painel/dist/index.html", "<html>painel</html>") if dist
     write(root, "apps/painel/config/plugins.rb", HEALTH_PLUGINS) if plugins
     root
+  end
+
+  # The reduced solution `boto deploy prepare management-ui` writes: a Botofile with no projects.
+  def create_management_ui_solution(base)
+    root = File.join(base, "loja")
+    write(root, "Botofile", %(solution "loja"\n))
+    root
+  end
+
+  def management_ui_env(base)
+    hash = Boto::Security::Password.hash("segredo")
+    { "BOTO_PROJECT" => "management-ui", "PORT" => "4567", "BOTO_MONITOR_TOKEN" => "monitor-token",
+      "DATABASE_URL" => "sqlite://#{File.join(base, "monitor.sqlite3")}", "BOTO_MANAGEMENT_USERS" => "ana:#{hash}" }
   end
 
   def assert_serve_usage_error(argv, root)
