@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-04
+
 ### Added
 
 - The documentation site (proposal 0045) in `site/`, published to GitHub Pages: English by default and Portuguese under `/pt-BR/`, an 11-chapter getting started tutorial built from a real run (`site/_tutorial/`), the guide and a reference of every CLI command, plugin, `config/app.rb` method and environment variable. The README is now a short English page that points to it.
