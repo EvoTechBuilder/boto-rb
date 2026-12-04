@@ -36,7 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Removed
 
 - **BREAKING:** the `:gateway` options `panel:`, `retention:` and `public_ingest:`. Passing them fails at boot. Their replacements are `BOTO_MONITOR_RETENTION`, `BOTO_MONITOR_PUBLIC_INGEST` and the management UI's Basic auth (`BOTO_MANAGEMENT_USERS`).
-- `boto add gateway` no longer generates the panel's `:auth` in `config/environments/production/plugins.rb` (with `PANEL_USERS`) nor `config/database.yml`.
+- `boto add gateway` no longer generates the panel's `:auth` in `config/environments/production/plugins.rb` (with `PANEL_USERS`) nor `config/database.yml`, and the gateway's Gemfile no longer gets `boto-rb-security`, `boto-rb-data` and the database driver: a template that mounts its refs has no database (`Boto::Templates.database?`).
 
 ### Fixed
 

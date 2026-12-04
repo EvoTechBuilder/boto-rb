@@ -1,6 +1,6 @@
 # Plano: painel de gestão numa gem própria (`boto-rb-management-ui`)
 
-Status: aprovado, em execução
+Status: concluído (2026-12-04)
 
 Proposta aprovada: [0047](../proposals/0047-management-ui.md). Design das
 telas: canvas "Boto Management UI" (serviços com e sem gateway, aba Gateway e

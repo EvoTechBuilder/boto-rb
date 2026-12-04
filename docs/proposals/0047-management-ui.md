@@ -1,6 +1,6 @@
 # 0047: painel de gestão numa gem própria (`boto-rb-management-ui`)
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 
@@ -353,3 +353,19 @@ CHANGELOG registra em `Changed`:
   serviço e mistura rotas do Boto com as do projeto.
 - **Processo separado no development:** perde o `InProcess` e o acesso aos
   apps em memória (health, rotas, env), que é o que o painel mostra hoje.
+
+## Desvios na implementação
+
+- O `Companion::Context` ganhou `frontends` (nome => configuração do projeto,
+  lida sem carregar código): em development o spa roda só no Vite, sem
+  `Boto::App`, e sem isso o management-ui não achava a telemetria do
+  navegador dele.
+- O template do gateway não gera `config/database.yml` nem as gems de
+  segurança, de dados e o driver: um template que monta as refs não tem
+  banco (`Boto::Templates.database?`).
+- O gateway deixou de reservar o prefixo `/_boto`; os spas usam
+  `/<spa>/_boto`, que fica sob o prefixo do projeto.
+- `startTelemetry()` do agente gerado virou `async`, por causa da busca do
+  `telemetry.json` em development.
+- `boto deploy` do management-ui pede `BOTO_PROJECT=management-ui`: a
+  solution preparada não tem projetos de onde deduzir o alvo.
