@@ -37,7 +37,17 @@ module Boto
 
         # Companion names use dashes in the announcement, as the service names do in their URLs.
         def companion_line(name, port)
-          "  #{name.to_s.tr("_", "-")}  #{url(port)}"
+          "  #{companion_label(name).ljust(name_width)}  #{url(port)}"
+        end
+
+        def companion_label(name) = name.to_s.tr("_", "-")
+
+        # Services and companions share the name column of the gateway tables, so the companions' URLs line up with theirs.
+        def name_width
+          return 0 if result.gateways.empty?
+
+          names = result.gateways.values.flatten + companions.keys.map { companion_label(_1) }
+          @name_width ||= names.map(&:size).max || 0
         end
 
         def project_lines
@@ -72,7 +82,9 @@ module Boto
 
         # The last cell of a row is not padded, so rows with fewer cells end without trailing spaces.
         def table(rows)
-          widths = Array.new(COLUMN_GAPS.size) { |column| rows.map { |cells| cells[column].size }.max }
+          widths = Array.new(COLUMN_GAPS.size) do |column|
+            column.zero? ? name_width : rows.map { |cells| cells[column].size }.max
+          end
           rows.map do |cells|
             "  #{cells.each_with_index.map { |cell, column| pad(cell, cells, column, widths) }.join}"
           end

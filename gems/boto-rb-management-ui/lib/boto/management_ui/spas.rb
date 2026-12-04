@@ -17,7 +17,8 @@ module Boto
 
       Spa = Data.define(:browser, :config)
 
-      # apps: name => Boto::App of the run. Only the apps whose telemetry takes browser beacons get a Spa.
+      # apps: name => Boto::App (or a frontend's Configuration, which has plugins too) of the run. Only those whose
+      # telemetry takes browser beacons get a Spa.
       def initialize(apps:)
         @spas = apps.each_with_object({}) do |(name, app), spas|
           spas[name] = build_spa(name, app) if AppTraits.spa?(app)

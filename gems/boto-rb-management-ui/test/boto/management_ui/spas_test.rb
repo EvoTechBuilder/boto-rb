@@ -56,6 +56,18 @@ module Boto
         assert_nil spas.call(Rack::MockRequest.env_for("/services.json"))
       end
 
+      def test_a_frontend_on_vite_gets_its_config_and_beacon_route
+        spas = Spas.new(apps: { "storefront" => PanelFakes.frontend(browser: true) })
+        mock = Rack::MockRequest.new(spas)
+
+        config = mock.get("/spas/storefront/telemetry.json")
+        beacon = mock.post("/spas/storefront/rum", input: RUM_BODY, "CONTENT_TYPE" => "text/plain",
+                                                   "HTTP_SEC_FETCH_SITE" => "same-origin")
+
+        assert_equal({ "endpoint" => "/spas/storefront/rum" }, JSON.parse(config.body))
+        assert_equal 204, beacon.status
+      end
+
       def test_a_path_outside_spas_falls_through
         assert_nil @spas.call(Rack::MockRequest.env_for("/services.json"))
       end

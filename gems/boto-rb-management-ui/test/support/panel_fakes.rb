@@ -53,8 +53,10 @@ module PanelFakes
   end
 
   # Same fields as Boto::CLI::Companion::Context: the panel reads these and nothing else.
-  Context = Data.define(:solution, :apps, :ports, :gateways, :env_name, :host)
+  Context = Data.define(:solution, :apps, :frontends, :ports, :gateways, :env_name, :host)
   Solution = Data.define(:name)
+  # What a spa served by Vite gives the companions: its Configuration, which only answers plugins.
+  FrontendConfiguration = Data.define(:plugins)
 
   # The plugins below are found by their class name (Telemetry -> :telemetry), as the panel finds the real ones.
   class Telemetry < Boto::Plugin
@@ -153,9 +155,9 @@ module PanelFakes
   end
 
   # A run's context: apps by name, ports by name, and gateways (name => refs) as the companion receives them.
-  def context(apps:, ports: {}, gateways: {}, host: "127.0.0.1")
-    Context.new(solution: Solution.new(name: "loja"), apps: apps, ports: ports, gateways: gateways,
-                env_name: "development", host: host)
+  def context(apps:, frontends: {}, ports: {}, gateways: {}, host: "127.0.0.1")
+    Context.new(solution: Solution.new(name: "loja"), apps: apps, frontends: frontends, ports: ports,
+                gateways: gateways, env_name: "development", host: host)
   end
 
   # A run whose gateway (port 3000) mounts each service under /<name>, so the services' links go through it.
@@ -179,6 +181,8 @@ module PanelFakes
   end
 
   def telemetry(browser: false) = Telemetry.new(env_name: "development", browser: browser)
+
+  def frontend(browser: false) = FrontendConfiguration.new(plugins: [telemetry(browser: browser)])
 
   def database = Database.new(env_name: "development")
 

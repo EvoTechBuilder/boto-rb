@@ -172,7 +172,8 @@ module Boto
           ruby_ports = run_plan.ruby_ports(plan, assignment.ports)
           apps_by_port = build_apps(runtime, ruby_ports, env_name: env_name, reloading: reloading)
           served = companions.call(solution: plan, assignment: assignment, ruby_ports: ruby_ports,
-                                   apps_by_port: apps_by_port, env_name: env_name)
+                                   apps_by_port: apps_by_port, env_name: env_name,
+                                   frontends: companion_frontends(plan, assignment, env_name, companions))
           apps_by_port = apps_by_port.merge(served.apps_by_port)
           start_companions(served)
           frontends = frontend_runner(plan, runtime, assignment, options, env_name, companions: served.ports)
@@ -250,6 +251,15 @@ module Boto
           enabled = options[:project].nil? && frontends_allowed?(options, env_name)
           definitions = enabled ? Companion.all : []
           Server::CompanionApps.new(definitions:, env: env, free_port: free_port, host: options[:host], enabled:)
+        end
+
+        # Read only when a companion runs: the spas' browser routes come from their config, not from a Boto::App.
+        def companion_frontends(plan, assignment, env_name, companions)
+          return {} if companions.ports(assignment).empty?
+
+          boot = Boto::Boot.new(plan, root: cwd, env: env, ports: assignment.ports, warn_output: err)
+          Companion::Frontends.configurations(plan, run_plan.frontend_names(plan, assignment.ports),
+                                              boot: boot, root: cwd, env_name: env_name)
         end
 
         # A companion's app starts with the run and stops with it, as the projects' apps do at boot and shutdown.

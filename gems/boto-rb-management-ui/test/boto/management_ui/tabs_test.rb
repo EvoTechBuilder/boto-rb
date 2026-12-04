@@ -31,8 +31,21 @@ module Boto
         assert_equal %w[routes errors traces runtime], Tabs.service(run_app(telemetry: true))
       end
 
-      def test_n_plus_one_comes_only_with_the_database
-        assert_equal ["n_plus_one"], Tabs.service(run_app(database: true))
+      def test_a_frontend_with_telemetry_opens_the_monitor
+        frontends = { "storefront" => PanelFakes.frontend(browser: true) }
+
+        assert_equal %w[services monitor], Tabs.main(PanelFakes.context(apps: {}, frontends: frontends))
+      end
+
+      def test_a_frontend_without_telemetry_has_no_monitor
+        frontends = { "storefront" => PanelFakes::FrontendConfiguration.new(plugins: []) }
+
+        assert_equal %w[services], Tabs.main(PanelFakes.context(apps: {}, frontends: frontends))
+      end
+
+      def test_n_plus_one_comes_only_with_telemetry_and_the_database
+        assert_equal %w[routes errors traces runtime n_plus_one], Tabs.service(run_app(telemetry: true, database: true))
+        assert_equal [], Tabs.service(run_app(database: true))
         assert_equal [], Tabs.service(run_app(telemetry: false))
       end
 

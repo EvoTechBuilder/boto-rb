@@ -19,7 +19,7 @@ module Boto
         @lock = ::Monitor.new
         @auth = PasswordAuth.new(users: setup.users) if setup.production?
         @retention_days = setup.retention_days
-        @spas = Spas.new(apps: context.apps)
+        @spas = Spas.new(apps: context.apps.merge(context.frontends))
         @panel = Panel.new(context: context, env_name: context.env_name, base: "", retention: @retention_days,
                            monitor_api: -> { monitor_api })
       end

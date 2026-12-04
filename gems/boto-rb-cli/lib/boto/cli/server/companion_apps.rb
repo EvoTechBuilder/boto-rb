@@ -29,12 +29,13 @@ module Boto
         end
 
         # assignment: the PortPlan::Result of the projects. apps_by_port: port => app, as the projects are served.
-        def call(solution:, assignment:, ruby_ports:, apps_by_port:, env_name:)
+        # frontends: name => Configuration of the spas served by Vite (see Companion::Frontends).
+        def call(solution:, assignment:, ruby_ports:, apps_by_port:, env_name:, frontends: {})
           return NONE unless active?
 
           companion_ports = ports(assignment)
           context = Companion::Context.new(solution: solution, apps: apps_by_name(ruby_ports, apps_by_port),
-                                           ports: assignment.ports, gateways: assignment.gateways,
+                                           frontends: frontends, ports: assignment.ports, gateways: assignment.gateways,
                                            env_name: env_name, host: host)
           apps = definitions.to_h do |definition|
             [companion_ports.fetch(definition.name), definition.app_block.call(context)]

@@ -80,6 +80,23 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
     assert_includes context.solution.projects.map(&:name), LIBRARY
   end
 
+  def test_the_context_has_the_plugins_of_a_spa_served_by_vite
+    with_frontend_solution(plugins: true) do |dir|
+      run_with_fakes(["--no-reload"], cwd: dir)
+
+      plugins = @recorded.first.frontends.fetch(PAINEL).plugins
+      assert_includes plugins.map { _1.class.plugin_name }, :health
+    end
+  end
+
+  def test_a_spa_without_plugins_file_is_not_in_the_context
+    with_frontend_solution do |dir|
+      run_with_fakes(["--no-reload"], cwd: dir)
+
+      assert_empty @recorded.first.frontends
+    end
+  end
+
   def test_the_projects_env_gets_the_management_url_of_the_companion
     run_command([], env: { "BOTO_MANAGEMENT_PORT" => "4900" })
 

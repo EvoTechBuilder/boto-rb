@@ -121,8 +121,8 @@ module Boto
 
         def management_ui_app(plan)
           require_management_ui
-          context = Companion::Context.new(solution: plan, apps: {}, ports: {}, gateways: [], env_name: PRODUCTION_ENV,
-                                           host: DEPLOY_HOST)
+          context = Companion::Context.new(solution: plan, apps: {}, frontends: {}, ports: {}, gateways: [],
+                                           env_name: PRODUCTION_ENV, host: DEPLOY_HOST)
           setup = Boto::ManagementUi::Setup.new(env_name: PRODUCTION_ENV, env: env)
           Boto::ManagementUi::App.new(context, setup: setup)
         end

@@ -65,6 +65,14 @@ class Boto::CLI::CompanionAppsTest < Minitest::Test
     assert_equal %(companion :management_ui: invalid BOTO_MANAGEMENT_PORT "abc"), error.message
   end
 
+  def test_the_context_carries_the_frontends_configurations
+    received = []
+    frontends = { "painel" => :painel_configuration }
+    call(definitions: [definition(received: received)], frontends: frontends)
+
+    assert_equal frontends, received.first.frontends
+  end
+
   def test_disabled_serves_nothing_and_builds_no_app
     built = []
     served = call(definitions: [definition(received: built)], enabled: false)
@@ -84,10 +92,10 @@ class Boto::CLI::CompanionAppsTest < Minitest::Test
                                          app_block: ->(context) { received << context; RACK_APP })
   end
 
-  def call(definitions:, env: {}, free_port: ->(_host) { raise "no free port expected" }, enabled: true)
+  def call(definitions:, env: {}, free_port: ->(_host) { raise "no free port expected" }, enabled: true, frontends: {})
     Boto::CLI::Server::CompanionApps.new(definitions: definitions, env: env, free_port: free_port, host: HOST,
                                          enabled: enabled)
                                     .call(solution: :solution, assignment: ASSIGNMENT, ruby_ports: RUBY_PORTS,
-                                          apps_by_port: PROJECT_APPS, env_name: "development")
+                                          apps_by_port: PROJECT_APPS, env_name: "development", frontends: frontends)
   end
 end

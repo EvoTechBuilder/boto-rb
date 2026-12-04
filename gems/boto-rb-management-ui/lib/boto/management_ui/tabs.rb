@@ -20,7 +20,7 @@ module Boto
       def main(context)
         tabs = [SERVICES]
         tabs << GATEWAY if context.gateways.any?
-        tabs << MONITOR if context.apps.each_value.any? { |app| AppTraits.telemetry?(app) }
+        tabs << MONITOR if context.apps.merge(context.frontends).each_value.any? { |app| AppTraits.telemetry?(app) }
         tabs
       end
 
@@ -31,7 +31,7 @@ module Boto
         return SPA_SUBTABS if AppTraits.spa?(app)
 
         tabs = AppTraits.telemetry?(app) ? TELEMETRY_SUBTABS.dup : []
-        tabs << N_PLUS_ONE if AppTraits.database?(app)
+        tabs << N_PLUS_ONE if AppTraits.telemetry?(app) && AppTraits.database?(app)
         tabs << STREAMS if AppTraits.streams?(app)
         tabs
       end

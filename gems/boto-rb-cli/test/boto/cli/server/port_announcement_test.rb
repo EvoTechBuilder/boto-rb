@@ -31,6 +31,17 @@ class Boto::CLI::PortAnnouncementTest < Minitest::Test
     assert_equal expected, lines(GATEWAY_RESULT)
   end
 
+  def test_a_companion_url_lines_up_with_the_gateway_table
+    expected = [
+      "Gateway borda on http://localhost:3000",
+      "  catalogo       http://localhost:3000/catalogo   http://localhost:4101",
+      "  users          http://localhost:3000/users      http://localhost:6001 (random)",
+      "  management-ui  http://localhost:3900"
+    ]
+
+    assert_equal expected, lines(GATEWAY_RESULT, companions: { management_ui: 3900 })
+  end
+
   def test_without_gateways_each_project_is_one_line
     expected = ["  catalogo  http://localhost:4101", "  users  http://localhost:3000"]
 
@@ -55,7 +66,7 @@ class Boto::CLI::PortAnnouncementTest < Minitest::Test
 
   private
 
-  def lines(result, frontends: [])
-    Boto::CLI::Server::PortAnnouncement.new(result, host: HOST, frontends: frontends).lines
+  def lines(result, frontends: [], companions: {})
+    Boto::CLI::Server::PortAnnouncement.new(result, host: HOST, frontends: frontends, companions: companions).lines
   end
 end
