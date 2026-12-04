@@ -167,4 +167,18 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
       assert_includes err, "note: libs/domain has config/database.yml but no :database; it is never read."
     end
   end
+
+  def test_project_lockfile_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/billing/Gemfile.lock", "")
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_equal "billing: apps/billing/Gemfile.lock is never read: the solution has a single Gemfile.lock " \
+                   "at the root; delete it and run boto bundle\n", err
+    end
+  end
 end

@@ -30,6 +30,7 @@ module Boto
           warn_stream_pub_sub(plan, names)
           warn_memory_pub_sub(plan, names)
           warn_database_outside_http(plan, names)
+          warn_project_lockfile(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -129,6 +130,14 @@ module Boto
 
         def database_outside_http_warnings(project)
           Warnings::DatabaseOutsideHttp.new(project: project, dir: File.join(cwd, project.path)).warnings
+        end
+
+        def warn_project_lockfile(plan, names)
+          selected_projects(plan, names).flat_map { project_lockfile_warnings(_1) }.each { err.puts _1 }
+        end
+
+        def project_lockfile_warnings(project)
+          Warnings::ProjectLockfile.new(project: project, dir: File.join(cwd, project.path)).warnings
         end
 
         def gateway_root_warnings(plan, project)
