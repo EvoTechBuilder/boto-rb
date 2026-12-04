@@ -3,4 +3,5 @@
 
 require "boto/cli"
 
+Boto::CLI::Dispatch.new.call(dir: Dir.pwd, argv: ARGV)
 exit Boto::CLI::Runner.new(out: $stdout, err: $stderr, cwd: Dir.pwd).run(ARGV)
