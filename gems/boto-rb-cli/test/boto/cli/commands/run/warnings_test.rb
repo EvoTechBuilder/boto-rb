@@ -7,14 +7,14 @@ require "support/run_command_helpers"
 class Boto::CLI::RunWarningsTest < Minitest::Test
   include RunCommandHelpers
 
-  def test_telemetry_without_a_gateway_warns_once_in_development
+  def test_telemetry_without_the_management_ui_warns_once_in_development
     with_solution([["webapi", "telemetered"]]) do |dir|
       write_telemetry(dir, "telemetered")
       err = StringIO.new
 
       run_command([], cwd: dir, err: err)
 
-      assert_equal 1, err.string.scan(Boto::CLI::Warnings::TelemetryGateway::MESSAGE).size
+      assert_equal 1, err.string.scan(Boto::CLI::Warnings::TelemetryManagementUi::MESSAGE).size
     end
   end
 

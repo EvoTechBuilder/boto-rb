@@ -6,8 +6,6 @@ module Boto
       # The lines `boto run` prints under its header: one block per gateway, or one line per project without gateways.
       class PortAnnouncement
         GATEWAY_LINE = "Gateway %<name>s on %<url>s"
-        PANEL_NAME = "panel"
-        PANEL_PATH = "/_boto"
         RANDOM_TAG = " (random)"
         VITE_TAG = "(vite)"
         VITE_TARGET = "(vite %<url>s)"
@@ -16,10 +14,9 @@ module Boto
 
         # frontends: names of the projects that run Vite, so the announcement marks them.
         # companions: name => port of the companions a run serves beside the solution (one line each).
-        def initialize(result, host:, development:, frontends: [], companions: {})
+        def initialize(result, host:, frontends: [], companions: {})
           @result = result
           @host = host
-          @development = development
           @frontends = frontends
           @companions = companions
         end
@@ -30,7 +27,7 @@ module Boto
 
         private
 
-        attr_reader :result, :host, :development, :frontends, :companions
+        attr_reader :result, :host, :frontends, :companions
 
         def service_lines
           return project_lines if result.gateways.empty?
@@ -55,7 +52,6 @@ module Boto
         def gateway_block(name, refs)
           port = result.ports.fetch(name)
           rows = refs.map { |ref| service_row(port, ref) }
-          rows << [PANEL_NAME, url(port, PANEL_PATH)] if development
           [format(GATEWAY_LINE, name: name, url: url(port)), *table(rows)]
         end
 

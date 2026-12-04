@@ -72,7 +72,7 @@ module Boto
           options = parse_options
           plan = solution
           env_name = environment_name
-          warn_without_gateway(plan) if env_name == DEFAULT_ENV
+          warn_without_management_ui(plan) if env_name == DEFAULT_ENV
           projects = run_plan.select_projects(plan, options)
           assignment = run_plan.assign_ports(projects, options)
           reloading = reload?(options, env_name)
@@ -129,10 +129,12 @@ module Boto
           host.nil? || host.empty? ? Boto::CLI::Server::DEFAULT_HOST : host
         end
 
-        def warn_without_gateway(plan)
+        def warn_without_management_ui(plan)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
           configuration_for = ->(name) { boot.configuration(name, env_name: DEFAULT_ENV) }
-          Warnings::TelemetryGateway.new(plan: plan, configuration_for: configuration_for).warnings.each { err.puts _1 }
+          companions = Companion.all.map(&:name)
+          Warnings::TelemetryManagementUi.new(plan: plan, companions: companions, configuration_for: configuration_for)
+                                         .warnings.each { err.puts _1 }
         end
 
         # Reload is a development convenience; other environments always boot the solution once.
@@ -175,7 +177,7 @@ module Boto
           start_companions(served)
           frontends = frontend_runner(plan, runtime, assignment, options, env_name, companions: served.ports)
           frontends.prepare
-          announce(assignment, options[:host], env_name: env_name, reloading: reloading,
+          announce(assignment, options[:host], reloading: reloading,
                                                processes: options[:processes],
                                                frontends: run_plan.frontend_names(plan, assignment.ports),
                                                companions: served.ports)
@@ -259,11 +261,11 @@ module Boto
           served&.apps_by_port&.each_value { |app| app.stop if app.respond_to?(:stop) }
         end
 
-        def announce(assignment, host, env_name:, reloading:, processes:, frontends:, companions:)
+        def announce(assignment, host, reloading:, processes:, frontends:, companions:)
           out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
           out.puts format(PROCESSES_MESSAGE, processes) if processes > Server::ProcessCount::SINGLE
-          Server::PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV,
-                                           frontends: frontends, companions: companions).lines.each do |line|
+          Server::PortAnnouncement.new(assignment, host: host, frontends: frontends,
+                                                   companions: companions).lines.each do |line|
             out.puts line
           end
         end

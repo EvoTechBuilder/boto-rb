@@ -45,13 +45,12 @@ class Boto::CLI::RunGatewayTest < Minitest::Test
     end
   end
 
-  def test_gateway_announces_its_services_and_the_panel
+  def test_gateway_announces_its_services
     out = StringIO.new
     lines = [
       "Gateway #{GATEWAY} on http://127.0.0.1:3000",
       "  #{CATALOG}  http://127.0.0.1:3000/#{CATALOG}   http://127.0.0.1:4101",
-      "  #{USERS}     http://127.0.0.1:3000/#{USERS}      http://127.0.0.1:6001 (random)",
-      "  panel     http://127.0.0.1:3000/_boto"
+      "  #{USERS}     http://127.0.0.1:3000/#{USERS}      http://127.0.0.1:6001 (random)"
     ]
     with_gateway_solution do |dir|
       run_command([], cwd: dir, out: out, free_port: free_ports(6001))

@@ -3,13 +3,13 @@
 module Boto
   module CLI
     module Warnings
-      # Warning for `boto check`: a project that uses :telemetry sends its batches to the gateway only when production
-      # sets BOTO_MONITOR_URL. Without it the agent collects nothing, so this warns and the check still passes.
+      # Warning for `boto check`: a project that uses :telemetry sends its batches to the management ui only when
+      # production sets BOTO_MONITOR_URL. Without it the agent collects nothing, so this warns and the check still passes.
       class MonitorUrl
         TELEMETRY = :telemetry
         URL_VARIABLE = "BOTO_MONITOR_URL"
         MESSAGE = "[boto] %<project>s: uses :telemetry but production has no %<variable>s, so it collects nothing; " \
-                  "set the gateway address (e.g. BOTO_MONITOR_URL=http://gateway:3000)"
+                  "set the management ui address (e.g. BOTO_MONITOR_URL=http://management-ui:3000)"
 
         # configuration: the project's production Boto::Configuration; nil when it could not be evaluated.
         def initialize(project:, configuration:)
