@@ -24,16 +24,25 @@ module Boto
 
         def unlisted_folders
           # An empty folder (the .keep the templates create) loads nothing, so it is not worth a warning.
-          (@layout.source_dirs - declared_folders).select { |folder| @layout.ruby_files?(folder) }
+          @layout.source_dirs.reject { declared?(_1) }.select { |folder| @layout.ruby_files?(folder) }
         end
 
         # A declared folder such as domain/models is loaded through its parent, so the parent is not unlisted.
+        def declared?(folder)
+          declared_folders.any? { |declared| declared == folder || declared.start_with?("#{folder}/") }
+        end
+
         def declared_folders
-          (ProjectLayout::CODE_KINDS + [:migrations]).map { |kind| @layout.folder(kind).split("/").first }
+          (ProjectLayout::CODE_KINDS + [:migrations]).map { |kind| @layout.folder(kind) }
         end
 
         def namespace_of(folder)
-          "#{@project.namespace_name}::#{Boto::Project.namespace_for(folder)}"
+          "#{@project.namespace_name}::#{Boto::Project.namespace_for(namespace_path(folder))}"
+        end
+
+        # In the src layout the namespace is the folder's name under src/, as the loader names it.
+        def namespace_path(folder)
+          @layout.src? ? folder.delete_prefix(ProjectLayout::SRC_PREFIX) : folder
         end
       end
     end

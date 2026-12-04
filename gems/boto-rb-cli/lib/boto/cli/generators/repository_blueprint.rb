@@ -29,6 +29,7 @@ module Boto
           raise Error, NAME_MESSAGE if name.end_with?("_#{SUFFIX}")
 
           @folder = layout.folder(LAYOUT_KIND)
+          @test_folder = layout.test_folder(LAYOUT_KIND)
           @model = model || own_model(name, namespace)
           @repository = ConstantName.new("#{name}_#{SUFFIX}", namespace: namespace)
           @table = table || self.class.table_for(@model.name)
@@ -59,7 +60,7 @@ module Boto
         end
 
         def test_file
-          path = File.join(TEST_DIR, @folder, "#{@repository.relative_path}#{TEST_SUFFIX}.rb")
+          path = File.join(TEST_DIR, @test_folder, "#{@repository.relative_path}#{TEST_SUFFIX}.rb")
           GeneratedFile.new(path: path, content: render("test.rb.erb"))
         end
 

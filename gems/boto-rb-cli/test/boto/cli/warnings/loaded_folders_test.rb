@@ -7,6 +7,7 @@ require "tmpdir"
 class Boto::CLI::Warnings::LoadedFoldersTest < Minitest::Test
   PROJECT = "pedidos"
   UTILS_MESSAGE = "pedidos: utils/ is loaded as Pedidos::Utils (0.28); add it to paths ignore: if it is not code"
+  SRC_UTILS_MESSAGE = "pedidos: src/utils/ is loaded as Pedidos::Utils (0.28); add it to paths ignore: if it is not code"
 
   def test_unlisted_top_level_folder_warns
     assert_equal [UTILS_MESSAGE], warnings_for(%w[endpoints utils])
@@ -42,6 +43,14 @@ class Boto::CLI::Warnings::LoadedFoldersTest < Minitest::Test
 
   def test_project_without_extra_folders_does_not_warn
     assert_empty warnings_for([])
+  end
+
+  def test_default_folders_under_src_do_not_warn
+    assert_empty warnings_for(%w[src/models src/endpoints src/operations src/schemas])
+  end
+
+  def test_extra_folder_under_src_warns_with_its_path
+    assert_equal [SRC_UTILS_MESSAGE], warnings_for(%w[src/models src/utils])
   end
 
   private

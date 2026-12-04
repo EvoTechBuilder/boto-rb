@@ -62,7 +62,7 @@ module Boto
         end
 
         def test_file
-          path = File.join(TEST_DIR, folder, "#{item.relative_path}#{TEST_SUFFIX}.rb")
+          path = File.join(TEST_DIR, @layout.test_folder(@settings.fetch(:layout)), "#{item.relative_path}#{TEST_SUFFIX}.rb")
           GeneratedFile.new(path: path, content: render(TEST_TEMPLATE))
         end
 

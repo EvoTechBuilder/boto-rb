@@ -78,6 +78,27 @@ class Boto::CLI::ProjectFolderTest < Minitest::Test
     assert folder(paths: { schemas: "contracts" }).schema?("product_schema")
   end
 
+  def test_schema_and_model_are_found_under_src
+    write("src/schemas/product_schema.rb")
+    write("src/models/product.rb")
+
+    assert folder.schema?("product_schema")
+    assert folder.model?("product")
+    refute folder.model?("tag")
+  end
+
+  def test_same_path_under_src_in_another_code_folder_is_a_clash
+    write("src/models/create_product.rb")
+
+    assert_equal "src/models/create_product.rb", folder.clashing_path(file("src/operations/create_product.rb"))
+  end
+
+  def test_same_path_under_src_in_the_same_folder_is_not_a_clash
+    write("src/operations/create_product.rb")
+
+    assert_nil folder.clashing_path(file("src/operations/create_product.rb"))
+  end
+
   private
 
   def folder(paths: {})

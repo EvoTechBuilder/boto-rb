@@ -84,7 +84,7 @@ module Boto
           return value if value.nil? || schema?(value)
 
           raise Error, "unknown schema \"#{schema_name(value)}\" for --#{option} " \
-                       "(no schemas/#{schema_reference(value)}.rb in #{@project.name})"
+                       "(no #{schema_path(value)} in #{@project.name})"
         end
 
         # A deduced schema is kept only if its file exists; otherwise it is left out and the output says so.
@@ -96,7 +96,7 @@ module Boto
           found = candidates.find { schema?(_1) }
           return found if found
 
-          @notices << %(skip --#{option} #{deduced} (no #{candidates.map { missing_path(_1) }.join(" or ")}))
+          @notices << %(skip --#{option} #{deduced} (no #{candidates.map { schema_path(_1) }.join(" or ")}))
           nil
         end
 
@@ -107,7 +107,7 @@ module Boto
           ["#{api_version}/#{deduced}", deduced]
         end
 
-        def missing_path(value) = "schemas/#{schema_reference(value)}.rb"
+        def schema_path(value) = File.join(@layout.folder(:schemas), "#{schema_reference(value)}.rb")
 
         def schema?(value) = @folder.schema?(schema_reference(value))
 
