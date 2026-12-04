@@ -4,8 +4,10 @@ module Boto
   module ManagementUi
     class Panel
       # What the panel shows of one service. Route paths have no prefix; the prefix is added to the links.
+      # type: gateway, spa or service (context only); via: the address behind a gateway; tabs: the subtabs
+      # (context only).
       ServiceInfo = Data.define(:name, :prefix, :kind, :port, :random_port, :health, :routes, :openapi, :swagger,
-                                :scalar, :env)
+                                :scalar, :env, :type, :via, :tabs)
 
       class ServiceInfo
         Route = Data.define(:verb, :path, :endpoint)
@@ -28,16 +30,18 @@ module Boto
         def self.frontend(name, prefix)
           no_check = HealthProbe::Result.new(status: HealthProbe::NONE, detail: nil)
           new(name: name, prefix: prefix, kind: FRONTEND, port: nil, random_port: false,
-              health: no_check, routes: [], openapi: nil, swagger: nil, scalar: nil, env: [])
+              health: no_check, routes: [], openapi: nil, swagger: nil, scalar: nil, env: [],
+              type: nil, via: nil, tabs: nil)
         end
 
         # host: the panel request's host, so a service with :hosts accepts the probe as it accepts the panel.
-        def self.build(name, prefix, app, solution_keys, host: nil)
+        # origin: where the doc links point (the panel's own mount by default, a gateway or the service's port otherwise).
+        def self.build(name, prefix, app, solution_keys, host: nil, origin: prefix)
           new(name: name, prefix: prefix, kind: SERVICE, port: app.port, random_port: random_port?(app),
               health: HealthProbe.check(app, host: host), routes: routes_of(app),
-              openapi: "#{prefix}#{openapi_path(app)}", swagger: doc_link(app, prefix, SWAGGER_PLUGIN),
-              scalar: doc_link(app, prefix, SCALAR_PLUGIN),
-              env: EnvRows.project(app.env, solution_keys))
+              openapi: "#{origin}#{openapi_path(app)}", swagger: doc_link(app, origin, SWAGGER_PLUGIN),
+              scalar: doc_link(app, origin, SCALAR_PLUGIN),
+              env: EnvRows.project(app.env, solution_keys), type: nil, via: nil, tabs: nil)
         end
 
         def self.random_port?(app)

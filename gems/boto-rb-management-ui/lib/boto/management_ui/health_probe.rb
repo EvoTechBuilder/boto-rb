@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "net/http"
 require "rack/mock_request"
 
 module Boto
@@ -15,6 +16,10 @@ module Boto
       READY = :ready
       FAILING = :failing
       NONE = :none
+      UNKNOWN = :unknown
+      LOOPBACK = "127.0.0.1"
+      VITE_TIMEOUT = 1
+      UNREACHABLE = [SystemCallError, SocketError, Timeout::Error, IOError].freeze
 
       module_function
 
@@ -33,6 +38,16 @@ module Boto
         return Result.new(status: READY, detail: nil) if status == OK
 
         failing(read_body(body))
+      end
+
+      # A frontend answers for itself (Vite): any HTTP answer is up, no answer is unknown, not failing.
+      def frontend(port)
+        Net::HTTP.start(LOOPBACK, port, open_timeout: VITE_TIMEOUT, read_timeout: VITE_TIMEOUT) do |http|
+          http.head("/")
+        end
+        Result.new(status: READY, detail: nil)
+      rescue *UNREACHABLE
+        Result.new(status: UNKNOWN, detail: nil)
       end
 
       def health_plugin?(plugin)

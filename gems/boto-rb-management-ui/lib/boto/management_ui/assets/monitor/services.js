@@ -99,6 +99,9 @@
   function renderService(service, counts, pages) {
     if (!service) return fill(content, note(MESSAGES.noService));
     state.sub = state.sub || (isSpa(service) ? SPA_DEFAULT_SUB : DEFAULT_SUB);
+    // The default subtab may be one the service does not list: open the first it does.
+    var listed = subtabs[service.name];
+    if (listed && listed.length && listed.indexOf(state.sub) === -1) state.sub = listed[0];
     fill(content, [el("div", { className: "card" }, [serviceHead(service, pages), subTabs(service, counts), el("div", { className: "pane" })])]);
     return showSub(state.sub);
   }
@@ -126,9 +129,15 @@
     ].join(" · ");
   }
 
+  // Only the subtabs the panel lists for the service (its tabs in services.json); without a list, all of them.
+  function listedSubTabs(service, all) {
+    var listed = subtabs[service.name];
+    return listed ? all.filter(function (tab) { return listed.indexOf(tab[0]) !== -1; }) : all;
+  }
+
   // counts: the number shown next to a sub tab's name, when it has any (errors, N+1 and a spa's JS errors).
   function subTabs(service, counts) {
-    var tabs = isSpa(service) ? SPA_SUB_TABS : SUB_TABS;
+    var tabs = listedSubTabs(service, isSpa(service) ? SPA_SUB_TABS : SUB_TABS);
     return el("div", { className: "subtabs", role: "tablist" }, tabs.map(function (tab) {
       var label = [tab[1]];
       if (counts[tab[0]]) label.push(el("span", { className: "count" }, String(counts[tab[0]])));

@@ -5,6 +5,8 @@
   var content = $("[data-content]", root);
   var base = root.dataset.base;
   var production = root.dataset.env === "production";
+  // The subtabs each service lists (the panel's tabs); a service without a list keeps every subtab.
+  var subtabs = JSON.parse(root.dataset.subtabs || "{}");
   var state = { period: DEFAULT_PERIOD, service: null, sub: DEFAULT_SUB, traceId: null };
   var sequence = 0;
 

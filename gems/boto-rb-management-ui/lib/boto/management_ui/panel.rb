@@ -14,7 +14,8 @@ module Boto
       ASSETS_DIR = File.join(__dir__, "assets")
       # Fixed lists, never built from a request: the order is the order the code runs in the browser.
       SCRIPT_PARTS = %w[constants dom format api services panes traces runtime spa charts main].freeze
-      STYLESHEET_PARTS = %w[base layout services tables tabs monitor_layout monitor_tables service_view errors traces spa].freeze
+      STYLESHEET_PARTS = %w[base layout services tables tabs monitor_layout monitor_tables service_view errors traces spa
+                            gateway].freeze
       TEMPLATE_FILE = File.join(__dir__, "panel.html.erb")
       READ_METHODS = %w[GET HEAD].freeze
       ALLOW = "GET, HEAD"
@@ -25,12 +26,15 @@ module Boto
       TEXT_TYPE = "text/plain; charset=utf-8"
       NO_STORE = "no-store"
 
-      def initialize(gateway:, mounts:, env_name:, monitor_api:, retention: MonitorSetup::DEFAULT_RETENTION,
+      # Either the gateway's own panel (gateway: and mounts:) or a run's panel (context:, every app of the run).
+      def initialize(gateway: nil, mounts: nil, context: nil, env_name:, monitor_api:,
+                     retention: MonitorSetup::DEFAULT_RETENTION,
                      stylesheet: Panel.stylesheet,
                      script: Panel.script,
                      html: HtmlView.new(HtmlView.template))
         @gateway = gateway
         @mounts = mounts
+        @context = context
         @env_name = env_name
         @monitor_api = monitor_api
         @retention = retention
@@ -81,8 +85,15 @@ module Boto
       end
 
       def page(env)
-        Page.build(gateway_app: @gateway, mounts: @mounts, env_name: @env_name,
-                   host: env["HTTP_HOST"], base: env["SCRIPT_NAME"].to_s, retention: @retention)
+        host = env["HTTP_HOST"]
+        base = env["SCRIPT_NAME"].to_s
+        if @context
+          return Page.for_context(context: @context, env_name: @env_name, host: host, base: base,
+                                  retention: @retention)
+        end
+
+        Page.build(gateway_app: @gateway, mounts: @mounts, env_name: @env_name, host: host, base: base,
+                   retention: @retention)
       end
 
       def monitor_or_not_found(env)

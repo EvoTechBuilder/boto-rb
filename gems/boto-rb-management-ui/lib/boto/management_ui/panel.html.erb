@@ -13,7 +13,7 @@
       <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><polygon points="16,10 48,10 60,24 4,24" fill="#e0473f"></polygon><polygon points="4,24 60,24 32,56" fill="#cc342d"></polygon><path d="M16 10 L24 24 L32 56 L40 24 L48 10" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round" fill="none"></path></svg>
       <span class="brand">Boto</span>
       <span class="muted">/</span>
-      <span class="gateway-name">gateway</span>
+      <span class="gateway-name"><%= h(page.title) %></span>
       <span class="env-badge"><%= h(page.env_name) %></span>
     </div>
     <nav class="topbar__nav" aria-label="Panel links">
@@ -22,13 +22,14 @@
     </nav>
   </div>
   <div class="tabs" role="tablist" aria-label="Panel">
-    <button type="button" role="tab" data-main="services" aria-selected="false">Serviços</button>
-    <button type="button" role="tab" data-main="monitor" aria-selected="true">Monitor</button>
+    <% page.main_tabs.each do |tab| %>
+    <button type="button" role="tab" data-main="<%= h(tab) %>" aria-selected="<%= tab == page.default_main %>"><%= h(tab_label(tab)) %></button>
+    <% end %>
   </div>
 </header>
 
 <main class="panel">
-  <div id="services-view" class="panel-view" hidden>
+  <div id="services-view" class="panel-view"<% if page.default_main != Tabs::SERVICES %> hidden<% end %>>
   <section class="summary" aria-label="Summary">
     <div class="stat"><div class="stat__label">Services</div><div class="stat__value"><%= page.service_count %></div></div>
     <div class="stat"><div class="stat__label">Ready</div><div class="stat__value stat__value--ready"><%= page.ready_count %></div></div>
@@ -84,6 +85,9 @@
         <div class="service__identity">
           <h2 class="service__name"><%= h(service.name) %></h2>
           <code class="prefix"><%= h(service.prefix) %></code>
+          <% if service.type == ServiceList::TYPE_GATEWAY %><span class="badge badge--gateway">gateway</span><% end %>
+          <% if service.type == ServiceList::TYPE_SPA %><span class="badge badge--spa">spa</span><% end %>
+          <% if service.via %><span class="muted">via gateway <a class="port-link" href="<%= h(service.via) %>"><%= h(service.via) %></a></span><% end %>
           <% if service.port %>
           <a class="port-link" href="<%= h("http://localhost:#{service.port}") %>">localhost:<%= h(service.port) %></a>
           <span class="muted"><%= service.random_port ? "random port" : "fixed PORT" %></span>
@@ -148,7 +152,36 @@
   </section>
   </div>
 
-  <section id="monitor-view" class="monitor" data-base="<%= h(page.link(Panel::MONITOR_PATH)) %>" data-env="<%= h(page.env_name) %>" aria-label="Monitor">
+  <% if page.gateway_view %>
+  <div id="gateway-view" class="panel-view" hidden>
+  <section class="card gateway" aria-labelledby="gateway-title">
+    <div class="section-head">
+      <h1 id="gateway-title" class="section-title">Gateway</h1>
+      <span class="muted">Mount table of the gateway, the destinations health checked at page load</span>
+    </div>
+    <div class="table-wrap">
+      <table class="gateway-table">
+        <thead>
+          <tr><th scope="col">Prefixo</th><th scope="col">Tipo</th><th scope="col">Destino</th><th scope="col">Endereço</th><th scope="col">Health do destino</th></tr>
+        </thead>
+        <tbody>
+          <% page.gateway_view.each do |entry| %>
+          <tr>
+            <td><code class="prefix"><%= h(entry.prefix) %></code></td>
+            <td><span class="badge<%= " badge--spa" if entry.kind == GatewayView::SPA_KIND %>"><%= h(kind_label(entry.kind)) %></span></td>
+            <td><%= h(entry.target) %> <span class="muted">:<%= h(entry.port) %></span></td>
+            <td class="route-path"><a href="<%= h(entry.address) %>"><%= h(entry.address) %></a></td>
+            <td><span class="health health--<%= h(entry.health.status) %>"><%= health_label(entry.health.status) %></span></td>
+          </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+  <% end %>
+
+  <section id="monitor-view" class="monitor" data-base="<%= h(page.link(Panel::MONITOR_PATH)) %>" data-env="<%= h(page.env_name) %>" data-subtabs="<%= h(subtabs_json(page)) %>"<% if page.default_main != Tabs::MONITOR %> hidden<% end %> aria-label="Monitor">
     <div class="section-head monitor__head">
       <h1 class="section-title" id="view-title">Solution</h1>
       <div class="segmented" role="group" aria-label="Período">

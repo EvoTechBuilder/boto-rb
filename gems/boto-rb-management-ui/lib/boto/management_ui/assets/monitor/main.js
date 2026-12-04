@@ -3,11 +3,15 @@
   function showMainTab(name) {
     $$("[data-main]").forEach(function (tab) { tab.setAttribute("aria-selected", String(tab.dataset.main === name)); });
     $("#services-view").hidden = name !== "services";
+    var gatewayView = $("#gateway-view");
+    if (gatewayView) gatewayView.hidden = name !== "gateway";
     root.hidden = name !== "monitor";
     if (name === "monitor") refresh();
   }
 
   function refresh() {
+    // A panel without the monitor (no :telemetry in the run) keeps its section hidden: nothing to load.
+    if (root.hidden) return;
     if (state.service) openService(state.service, state.sub);
     else openSolution();
   }

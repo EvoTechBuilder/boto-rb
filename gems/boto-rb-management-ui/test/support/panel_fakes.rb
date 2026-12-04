@@ -53,6 +53,54 @@ module PanelFakes
     def path = "/scalar"
   end
 
+  # Same fields as Boto::CLI::Companion::Context: the panel reads these and nothing else.
+  Context = Data.define(:solution, :apps, :ports, :gateways, :env_name, :host)
+  Solution = Data.define(:name)
+
+  # The plugins below are found by their class name (Telemetry -> :telemetry), as the panel finds the real ones.
+  class Telemetry < Boto::Plugin
+    scope :global
+
+    def initialize(browser: false, **options)
+      super(**options)
+      @browser = browser
+    end
+
+    # Like the real plugin: a browser meta only when browser: is on.
+    def browser_meta(base:) = @browser ? "{\"endpoint\":\"#{base}_boto/rum\"}" : nil
+  end
+
+  class Database < Boto::Plugin
+    scope :global
+  end
+
+  # Stands in for the gateway plugin: the panel reads its mounts and nothing else.
+  class GatewayPlugin < Boto::Plugin
+    scope :global
+
+    def self.plugin_name = :gateway
+
+    attr_reader :mounts
+
+    def initialize(mounts:, **options)
+      super(**options)
+      @mounts = mounts
+    end
+  end
+
+  class TickSchema < Boto::Schema
+    field :tick, Integer
+  end
+
+  # An endpoint that streams events, so the panel shows the Streams subtab for its app.
+  module Streams
+    class Ticks < Boto::Endpoint
+      get "/ticks"
+      events tick: TickSchema
+      def call = nil
+    end
+  end
+
   module_function
 
   def gateway_env
@@ -122,4 +170,22 @@ module PanelFakes
     Boto::ManagementUi::Panel::Page.build(gateway_app: gateway, mounts: mounts(services:),
                                           env_name: "development", host: "localhost:3000", base: base)
   end
+
+  # A run's context: apps by name, ports by name, and gateways (name => refs) as the companion receives them.
+  def context(apps:, ports: {}, gateways: {}, host: "127.0.0.1")
+    Context.new(solution: Solution.new(name: "loja"), apps: apps, ports: ports, gateways: gateways,
+                env_name: "development", host: host)
+  end
+
+  # An app of the run with the given plugins; the namespace decides its endpoints.
+  def run_app(namespace, port:, plugins: [], env: nil)
+    started(Boto::App.new(namespace: namespace, plugins: plugins, env_name: "development", port: port, env: env))
+  end
+
+  def telemetry(browser: false) = Telemetry.new(env_name: "development", browser: browser)
+
+  def database = Database.new(env_name: "development")
+
+  # entries: [name, prefix, app] as the gateway plugin's mounts list them.
+  def gateway_plugin(entries) = GatewayPlugin.new(mounts: Mounts.new(entries: entries), env_name: "development")
 end

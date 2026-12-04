@@ -18,14 +18,16 @@ module Boto
             services: page.services.map { |service| service_hash(service, page) } }
         end
 
+        # tabs is listed only for a run's services (the context); the gateway's own panel keeps its shape.
         def service_hash(service, page)
-          { name: service.name, prefix: service.prefix, kind: service.kind.to_s, port: service.port,
-            health: { status: service.health.status.to_s, detail: service.health.detail },
-            routes: service.routes.map { |route| route_hash(route) },
-            openapi: service.openapi && page.link(service.openapi),
-            swagger: service.swagger && page.link(service.swagger),
-            scalar: service.scalar && page.link(service.scalar),
-            env: service.env.map { |row| row_hash(row) } }
+          hash = { name: service.name, prefix: service.prefix, kind: service.kind.to_s, port: service.port,
+                   health: { status: service.health.status.to_s, detail: service.health.detail },
+                   routes: service.routes.map { |route| route_hash(route) },
+                   openapi: service.openapi && page.link(service.openapi),
+                   swagger: service.swagger && page.link(service.swagger),
+                   scalar: service.scalar && page.link(service.scalar),
+                   env: service.env.map { |row| row_hash(row) } }
+          service.tabs ? hash.merge(tabs: service.tabs) : hash
         end
 
         def route_hash(route)
