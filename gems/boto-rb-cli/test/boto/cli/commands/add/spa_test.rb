@@ -19,7 +19,7 @@ class Boto::CLI::AddSpaTest < Minitest::Test
       package = JSON.parse(read(dir, "apps/painel/package.json"))
       assert_equal "painel", package["name"]
       assert_equal "tsc -b && vite build", package.dig("scripts", "build")
-      assert_equal "6.3.5", package.dig("devDependencies", "vite")
+      assert_equal "8.4.1", package.dig("devDependencies", "vite")
       assert_includes read(dir, "apps/painel/Dockerfile"), "boto deploy prepare ${PROJECT} --out /prepared"
       assert_includes read(dir, "apps/painel/src/App.tsx"), "<h1>painel</h1>"
     end
@@ -33,7 +33,7 @@ class Boto::CLI::AddSpaTest < Minitest::Test
       assert_includes main, %(import { startTelemetry } from "./api/boto/telemetry";)
       assert main.index("startTelemetry();") < main.index("createRoot("), "startTelemetry runs before the render"
       package = JSON.parse(read(dir, "apps/painel/package.json"))
-      assert_equal "4.2.4", package.dig("dependencies", "web-vitals")
+      assert_equal "6.2.3", package.dig("dependencies", "web-vitals")
     end
   end
 
