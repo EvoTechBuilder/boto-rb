@@ -80,6 +80,18 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
     assert_includes context.solution.projects.map(&:name), LIBRARY
   end
 
+  def test_the_projects_env_gets_the_management_url_of_the_companion
+    run_command([], env: { "BOTO_MANAGEMENT_PORT" => "4900" })
+
+    assert_equal "http://127.0.0.1:4900", @server.apps_by_port.fetch(3000).env["BOTO_MANAGEMENT_URL"]
+  end
+
+  def test_the_projects_env_has_no_management_url_without_the_companion
+    run_command([WEBAPI])
+
+    assert_nil @server.apps_by_port.fetch(3000).env["BOTO_MANAGEMENT_URL"]
+  end
+
   def test_an_explicit_project_serves_no_companion
     run_command([WEBAPI])
 

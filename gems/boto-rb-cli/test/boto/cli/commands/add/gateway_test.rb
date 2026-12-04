@@ -7,14 +7,13 @@ require "support/add_command_helpers"
 class Boto::CLI::AddGatewayTest < Minitest::Test
   include AddCommandHelpers
 
-  def test_gateway_generates_the_dockerfile_and_the_production_auth
+  def test_gateway_generates_the_dockerfile_and_no_production_plugins
     with_solution do |dir|
       out = StringIO.new
       assert_equal 0, add_command(%w[gateway borda], cwd: dir, out: out).call
 
       assert_includes out.string, "create apps/borda/Dockerfile"
-      assert_includes read(dir, "apps/borda/config/environments/production/plugins.rb"),
-                      "plugin.use :auth, strategy: :basic"
+      refute File.exist?(File.join(dir, "apps/borda/config/environments/production/plugins.rb"))
     end
   end
 

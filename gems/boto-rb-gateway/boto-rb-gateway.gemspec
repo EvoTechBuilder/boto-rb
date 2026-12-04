@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = Boto::Gateway::VERSION
   spec.authors = ["Evo Tech Builder"]
   spec.license = "MIT"
-  spec.summary = "Single entry point for a Boto solution in development, with the /_boto panel."
+  spec.summary = "Single entry point for a Boto solution: routes its HTTP services under one port."
   spec.homepage = "https://github.com/EvoTechBuilder/boto-rb"
   spec.required_ruby_version = ">= 3.4"
   spec.metadata["rubygems_mfa_required"] = "true"
@@ -18,6 +18,4 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "boto-rb", "= #{Boto::Gateway::VERSION}"
-  # Temporary: the panel still uses the monitor that moved to this gem; it goes away when the gateway only routes.
-  spec.add_dependency "boto-rb-management-ui", "= #{Boto::Gateway::VERSION}"
 end

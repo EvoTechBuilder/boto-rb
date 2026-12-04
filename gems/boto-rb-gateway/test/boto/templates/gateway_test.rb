@@ -21,18 +21,8 @@ class GatewayTemplateTest < Minitest::Test
     assert File.file?(File.join(@files, "Dockerfile.erb"))
   end
 
-  def test_production_plugins_hold_the_panel_auth
-    source = File.read(production_plugins)
-
-    assert_includes source, "plugin.use :auth, strategy: :basic"
-    assert_includes source, "BOTO_MONITOR_TOKEN"
+  # The gateway only routes: the monitor and its auth live in the management ui, so no production plugins ship.
+  def test_ships_no_production_plugins
+    refute File.exist?(File.join(@files, "config", "environments", "production", "plugins.rb"))
   end
-
-  def test_production_plugins_are_valid_ruby
-    assert RubyVM::InstructionSequence.compile_file(production_plugins)
-  end
-
-  private
-
-  def production_plugins = File.join(@files, "config", "environments", "production", "plugins.rb")
 end

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "cgi/escape"
 require "json"
 require "socket"
 require "zlib"
@@ -12,8 +11,6 @@ module Boto
   module Gateway
     class FrontendProxyTest < Minitest::Test
       HTML = "<!doctype html><html><head><title>x</title></head><body></body></html>"
-      META = '{"endpoint":"/painel/_boto/rum","sample":1.0,"traceSample":0.01}'
-      META_TAG = %(<meta name="boto-telemetry" content="#{CGI.escapeHTML(META)}">)
 
       # Answers every request with the method, target, headers and body it received, as JSON.
       class EchoServer
@@ -151,71 +148,17 @@ module Boto
         assert_equal({ "error" => "frontend unavailable", "url" => url }, JSON.parse(read_body(body)))
       end
 
-      def test_html_gets_the_meta_before_head_end_with_the_length_recomputed
-        with_canned_server(body: HTML, content_type: "text/html") do |url|
-          proxy = Routing::FrontendProxy.new(url, meta: META)
-          status, headers, body = proxy.call(Rack::MockRequest.env_for("/painel/"))
-          text = read_body(body)
-
-          assert_equal 200, status
-          assert_includes text, "<title>x</title>#{META_TAG}</head>"
-          assert_includes text, "content=\"{&quot;endpoint&quot;:"
-          assert_equal text.bytesize.to_s, headers["content-length"]
-        end
-      end
-
-      def test_html_without_meta_is_left_alone
+      def test_html_is_passed_as_it_is
         with_canned_server(body: HTML, content_type: "text/html") do |url|
           assert_equal HTML, read_body(Routing::FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[2])
         end
       end
 
-      def test_scripts_and_styles_are_never_touched
-        %w[application/javascript text/css].each do |type|
-          with_canned_server(body: HTML, content_type: type) do |url|
-            response = Routing::FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/src/a.js"))
-
-            assert_equal HTML, read_body(response[2]), type
-          end
-        end
-      end
-
-      # The browser asks for gzip, but with the meta the proxy leaves Accept-Encoding to Net::HTTP, which decodes it.
-      def test_html_the_browser_asked_compressed_still_gets_the_meta
-        env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip, br")
-        with_canned_server(body: Zlib.gzip(HTML), content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
-          _status, headers, body = Routing::FrontendProxy.new(url, meta: META).call(env)
-
-          assert_includes read_body(body), "#{META_TAG}</head>"
-          refute headers.key?("content-encoding")
-        end
-      end
-
-      def test_compressed_html_without_meta_passes_as_it_is
+      def test_compressed_html_passes_as_it_is
         gzipped = Zlib.gzip(HTML)
         env = Rack::MockRequest.env_for("/painel/", "HTTP_ACCEPT_ENCODING" => "gzip")
         with_canned_server(body: gzipped, content_type: "text/html", headers: ["Content-Encoding: gzip"]) do |url|
           assert_equal gzipped, read_body(Routing::FrontendProxy.new(url).call(env)[2]).b
-        end
-      end
-
-      def test_with_the_meta_revalidation_headers_are_not_forwarded
-        env = Rack::MockRequest.env_for("/painel/", "HTTP_IF_NONE_MATCH" => 'W/"1"', "HTTP_ACCEPT_ENCODING" => "br")
-        with_echo_server do |url|
-          headers = JSON.parse(read_body(Routing::FrontendProxy.new(url, meta: META).call(env)[2]))["headers"]
-
-          refute headers.key?("if-none-match")
-          refute_equal "br", headers["accept-encoding"]
-        end
-      end
-
-      def test_html_with_the_meta_drops_the_etag_of_the_original
-        with_canned_server(body: HTML, content_type: "text/html", headers: ['ETag: W/"23b-abc"']) do |url|
-          with_meta = Routing::FrontendProxy.new(url, meta: META).call(Rack::MockRequest.env_for("/painel/"))[1]
-          without = Routing::FrontendProxy.new(url).call(Rack::MockRequest.env_for("/painel/"))[1]
-
-          refute with_meta.key?("etag")
-          assert without.key?("etag")
         end
       end
 
