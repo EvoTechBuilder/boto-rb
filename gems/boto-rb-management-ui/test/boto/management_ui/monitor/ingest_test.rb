@@ -11,7 +11,7 @@ module Boto
     module Monitor
       class IngestTest < Minitest::Test
         TOKEN = "secret-token"
-        PATH = "/_boto/ingest"
+        PATH = "/ingest"
         NOW = Time.utc(2026, 12, 1, 14, 0, 10)
         MAX_BYTES = 2048
 

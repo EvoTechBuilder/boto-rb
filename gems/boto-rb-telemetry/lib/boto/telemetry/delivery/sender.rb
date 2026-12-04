@@ -12,7 +12,7 @@ module Boto
       # Start it after the fork in each worker (the plugin's start), never before: threads do not survive fork.
       # A failed batch is dropped, not retried: the next batch carries fresh data and a retry only grows the backlog.
       class Sender
-        INGEST_PATH = "/_boto/ingest"
+        INGEST_PATH = "/ingest"
         SUCCESS = 200..299
         DEFAULT_INTERVAL = 10
         DEFAULT_TIMEOUT = 2

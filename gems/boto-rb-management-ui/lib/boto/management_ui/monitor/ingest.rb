@@ -8,7 +8,7 @@ require "zlib"
 module Boto
   module ManagementUi
     module Monitor
-      # Rack app for POST /_boto/ingest. Checks the token, the size and the shape of a batch before the store gets it.
+      # Rack app for POST /ingest. Checks the token, the size and the shape of a batch before the store gets it.
       # token: nil turns authentication off; that is only meant for development, in the same process.
       # public: false refuses (403) a batch forwarded for a public address: the ingest belongs on the internal network,
       # and the one token of the solution must not travel through a public ingress.

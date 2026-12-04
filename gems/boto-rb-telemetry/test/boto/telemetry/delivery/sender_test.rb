@@ -41,7 +41,7 @@ class SenderTest < Minitest::Test
     sender(http:, interval: 60).start { { version: 1 } }.stop
     call = http.calls.first
 
-    assert_equal "http://gateway.test/_boto/ingest", call[:uri]
+    assert_equal "http://gateway.test/ingest", call[:uri]
     assert_equal "application/json", call[:headers]["Content-Type"]
     assert_equal "gzip", call[:headers]["Content-Encoding"]
     assert_equal "Bearer secret", call[:headers]["Authorization"]
