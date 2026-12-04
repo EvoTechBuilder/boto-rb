@@ -104,23 +104,33 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto run [projeto]` (sem argumento, sobe a solution inteira). `PORT` no
   `.env` do próprio projeto fixa a porta (`0` = livre); com um projeto
   `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço
-  segue na própria porta (o `GET /` do gateway responde, em todo ambiente,
-  `{"status":"up","panel":"<url>/_boto"}`). `PORT` sempre existe no `app.env` do projeto servido.
+  segue na própria porta (o `GET /` do gateway responde
+  `{"status":"up","panel":"<BOTO_MANAGEMENT_URL>"}`, sem `panel` quando a
+  variável falta). `PORT` sempre existe no `app.env` do projeto servido.
+  Companions (`Boto::CLI::Companion.define`, descobertos em
+  `boto/companions/*.rb` das gems) sobem ao lado, só com a solution inteira,
+  em development e com um processo: o `:management_ui` (gem
+  `boto-rb-management-ui`) na porta de `BOTO_MANAGEMENT_PORT` (3900), com o
+  `BOTO_MANAGEMENT_URL` exportado aos projetos; o `Companion::Context` traz
+  `solution`, `apps`, `frontends` (a configuração dos spas do Vite),
+  `ports`, `gateways`, `env_name` e `host`.
   Escuta em `127.0.0.1`; `--host` ou `BOTO_HOST` trocam (o dev container usa
   `0.0.0.0` e encaminha as portas 3000 a 3004); fora do loopback em
   development, sem `BOTO_MONITOR_TOKEN`, gera um token por execução para o
-  ingest do gateway não ficar aberto na rede.
+  ingest do management-ui não ficar aberto na rede.
   Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
   workers que dividem a porta (um worker que cai logo volta com espera
   crescente; 10 quedas seguidas param o pool); em development avisa quando o reactor fica
-  bloqueado e quando há `:telemetry` sem projeto gateway. Um spa servido
+  bloqueado e quando há `:telemetry` sem a gem do management-ui. Um spa servido
   ganha um Vite (`npm run dev`, só em development com um processo), com
-  `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env; o cliente é escrito
+  `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env (com o
+  management-ui, `<base>_boto` vai a `/spas/<nome>` dele); o cliente é escrito
   antes e de novo depois de cada reload, a partir dos apps já carregados
 - `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
   (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`,
   o leitor de SSE `src/api/boto/events.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
-  arquivos desatualizados. O Botofile recusa um projeto chamado `boto`
+  arquivos desatualizados. O Botofile recusa os projetos `boto` e
+  `management-ui` (`RESERVED_PROJECTS`)
 - `boto test [projeto] [--affected] [--base REF]`
 - `boto openapi <projeto> [-o arquivo] [--api vN]`
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
@@ -141,7 +151,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
   sozinho, sem as refs, e o spa leva o `src/api/` fresco) e `boto deploy`
   (sobe o único projeto HTTP ou spa em produção: `0.0.0.0`, `PORT` do
-  ambiente, sem reload, um processo por núcleo por padrão, proposta 0031)
+  ambiente, sem reload, um processo por núcleo por padrão, proposta 0031);
+  `deploy prepare management-ui` gera a solution sem projetos e
+  `BOTO_PROJECT=management-ui boto deploy` serve o `Boto::ManagementUi::App`
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
   `generate`, `console` e `deploy prepare`; o explícito vence (proposta 0030)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
@@ -245,7 +257,8 @@ boto/
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
-│   └── boto-rb-gateway/  # template gateway, plugin :gateway, painel /_boto e monitor
+│   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
+│   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra
 ├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
 └── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages
@@ -370,14 +383,20 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   pelo `Boto::Database::QueryHook`) e runtime (CPU, memória, GC, pool), com
   séries pré-alocadas (sem alocar por request) e uma linha JSON de log por
   request. Opções: `filter:`, `log:`, `sample:`, `slow:`. Manda um lote por
-  worker a cada intervalo ao gateway (`BOTO_MONITOR_URL` e
-  `BOTO_MONITOR_TOKEN`); em development entrega no mesmo processo. O gateway
-  recebe em `POST /_boto/ingest` e mostra na aba Monitor do `/_boto`: em
-  development guarda em memória; em produção não roteia (o ingress roteia),
-  guarda no banco do projeto (`boto-rb-data`, SQLite ou Postgres, tabelas
-  `boto_monitor_*` aplicadas sozinhas), tem `retention:`, recusa (403) um
-  lote repassado por proxy público (`public_ingest: true` libera) e o painel fica
-  atrás do `:auth` do projeto (o boot falha sem ele ou sem o token).
+  worker a cada intervalo a `<BOTO_MONITOR_URL>/ingest` (com
+  `BOTO_MONITOR_TOKEN`); em development entrega no mesmo processo
+  (`Delivery::InProcess`). Quem recebe é o management-ui (proposta 0047,
+  gem `boto-rb-management-ui`, `Boto::ManagementUi::App`): painel em `/`
+  com abas só do que existe (Serviços sempre; Gateway com projeto gateway;
+  Monitor com `:telemetry`; N+1 com `:database`; as do spa com `browser:`,
+  em `Tabs`). Em development guarda em memória; em produção é um serviço
+  próprio, lê só o env (`Setup`: `BOTO_MONITOR_TOKEN`, `DATABASE_URL`,
+  `BOTO_MANAGEMENT_USERS` obrigatórias; `BOTO_MONITOR_RETENTION` e
+  `BOTO_MONITOR_PUBLIC_INGEST`), guarda no banco (SQLite ou Postgres,
+  tabelas `boto_monitor_*` aplicadas sozinhas), recusa (403) um lote
+  repassado por proxy público e põe tudo menos `/ingest` atrás de Basic
+  auth com hashes scrypt (`PasswordAuth`). O gateway não tem mais painel
+  nem monitor.
   Proposta 0037:
   - **Spans de plugin:** tempo próprio de cada plugin depois do `:telemetry`,
     pelo gancho `wrap_plugin(plugin, app)` do core.
@@ -390,7 +409,7 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
     aninhado sob o span `http`. Alertas ficam para a v2.
   - **Streams SSE:** o agente é o `App#stream_observer`
     (`Metrics::Streams`: abertos, retomados, recusas e fechamentos por motivo,
-    duração, eventos), manda a chave `streams` no lote; o gateway guarda em
+    duração, eventos), manda a chave `streams` no lote; o management-ui guarda em
     `boto_monitor_streams` e o painel mostra a seção Streams e o selo `stream`.
   Proposta 0041 (telemetria do frontend):
   - **No navegador:** o `src/api/boto/telemetry.ts` gerado (`startTelemetry()`
@@ -405,12 +424,15 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
     token, e-mail e números longos, só operações do `operations.json`) e
     `Browser::Collector` (séries `pages` e `browser_calls`, erros por
     fingerprint; as fronteiras dos vitals, com os limites oficiais, ficam em
-    `Boto::WebVitals`, no core, lidas pelo agente e pelo gateway). Em development, o gateway recebe o `/<spa>/_boto/rum` antes do
-    proxy do Vite e injeta a `<meta>` no HTML.
+    `Boto::WebVitals`, no core, lidas pelo agente e pelo management-ui). Em
+    development, o proxy do Vite leva `<base>_boto/rum` e
+    `<base>_boto/telemetry.json` ao management-ui (`/spas/<nome>/...`,
+    `ManagementUi::Spas`), e o agente, sem `<meta>`, busca o `telemetry.json`
+    (`startTelemetry()` é `async`).
   - **No painel:** o spa tem Páginas (p75 com selos e ⓘ), Erros de JS, APIs
     (p95 no navegador e no serviço, casado pelo `operationId` que o agente
     grava nas séries de rota), Traces e Runtime. Um teste de contrato no
-    gateway monta o lote com o agente real.
+    management-ui monta o lote com o agente real.
 - **OpenAPI em produção**: sem plugin, `/openapi.json` só existe em
   development. `plugin.use :openapi` (core) serve o documento em qualquer
   ambiente (`path:`, `version:`, `auth:`), protegido pelo `:auth` do projeto
@@ -530,7 +552,7 @@ planos em `docs/plans/`.
   `bin/`, `BOTO_PROJECT`, `boto console` e async por padrão (`concurrently`,
   workers por fork, `:health` em fibers), `config/plugins.rb` com a ordem
   de declaração (proposta 0034) e monitoramento próprio (agente no
-  `:telemetry` e monitor no gateway, propostas 0036 e 0037) e pastas livres
+  `:telemetry` e monitor, hoje no management-ui, propostas 0036 e 0037) e pastas livres
   no projeto (`paths:`, proposta 0038) e peças de autenticação (esquemas para
   herdar, `authorize`, `rate_limit` no endpoint, senha e token, proposta 0039).
 - **Fase 3 (em andamento)**: template `spa` entregue (React com Vite,
@@ -542,7 +564,8 @@ planos em `docs/plans/`.
 - **Fase 4 (em andamento)**: site de docs entregue (proposta 0045: `site/`,
   inglês e português, tutorial de 11 capítulos rodado de verdade, guia e
   referência; o README só aponta para ele) e geradores entre projetos
-  (proposta 0046); faltam exemplos e o beta num serviço real da Evo antes do
+  (proposta 0046) e o management-ui (proposta 0047: painel e monitor fora
+  do gateway); faltam exemplos e o beta num serviço real da Evo antes do
   lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
