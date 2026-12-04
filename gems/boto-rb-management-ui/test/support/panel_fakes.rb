@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 # Real Boto::App instances for the panel tests: two services and a gateway that mounts them.
-# The panel gets its mounts as a plain object with entries, so these tests need no gateway plugin.
 module PanelFakes
   STARTED_APPS = []
 
-  # Stands in for the gateway's FrontendProxy: the panel lists a mount that answers frontend? as a frontend.
+  # Stands in for the gateway's FrontendProxy: the gateway view shows a mount that answers frontend? as a spa.
   class Frontend
     def frontend? = true
   end
@@ -149,32 +148,29 @@ module PanelFakes
     STARTED_APPS.clear
   end
 
-  def gateway_app(services:, plugins: [], namespace: Gateway, frontends: {})
-    started(Boto::App.new(namespace: namespace, plugins: plugins, env_name: "development", env: gateway_env,
-                          services: services, frontends: frontends))
-  end
-
-  # The mounts the panel reads: each service under /<name>, then each frontend, as the gateway lists them.
-  def mounts(services:, frontends: {})
-    entries = services.map { |name, app| [name, "/#{name}", app] }
-    frontend_entries = frontends.keys.map { |name| [name, "/#{name}", Frontend.new] }
-    Mounts.new(entries: entries + frontend_entries)
-  end
-
   def default_services
     { "catalogo" => catalogo_app, "pedidos" => pedidos_app }
-  end
-
-  def page(services: default_services, base: "")
-    gateway = gateway_app(services: services)
-    Boto::ManagementUi::Panel::Page.build(gateway_app: gateway, mounts: mounts(services:),
-                                          env_name: "development", host: "localhost:3000", base: base)
   end
 
   # A run's context: apps by name, ports by name, and gateways (name => refs) as the companion receives them.
   def context(apps:, ports: {}, gateways: {}, host: "127.0.0.1")
     Context.new(solution: Solution.new(name: "loja"), apps: apps, ports: ports, gateways: gateways,
                 env_name: "development", host: host)
+  end
+
+  # A run whose gateway (port 3000) mounts each service under /<name>, so the services' links go through it.
+  def gateway_context(services:)
+    mounts = services.map { |name, app| [name, "/#{name}", app] }
+    gateway = run_app(Gateway, port: 3000, plugins: [gateway_plugin(mounts)], env: gateway_env)
+    context(apps: { "gateway" => gateway, **services }, ports: { "gateway" => 3000 },
+            gateways: { "gateway" => services.keys })
+  end
+
+  # The page of gateway_context. Its panel links stay under /_boto, as the page's paths did before.
+  def page(services: default_services, base: "")
+    Boto::ManagementUi::Panel::Page.for_context(context: gateway_context(services: services), env_name: "development",
+                                                host: "localhost:3000", base: base,
+                                                paths: Boto::ManagementUi::Panel::Paths.for("/_boto"))
   end
 
   # An app of the run with the given plugins; the namespace decides its endpoints.

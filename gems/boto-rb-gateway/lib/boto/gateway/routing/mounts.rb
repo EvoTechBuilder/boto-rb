@@ -6,7 +6,6 @@ module Boto
       # Decides the prefix of each referenced service and checks the result, once at boot.
       class Mounts
         ROOT = "/"
-        RESERVED_PREFIX = "/_boto"
         ERROR_PREFIX = "gateway: "
 
         # [name, prefix, app] for every service, then every frontend (mounted at /<name> by FrontendProxy).
@@ -64,7 +63,6 @@ module Boto
           return "must start with \"/\"" unless prefix.start_with?(ROOT)
           return "cannot be \"/\"" if prefix == ROOT
           return "cannot end with \"/\"" if prefix.end_with?(ROOT)
-          return "cannot start with \"/_boto\", which is reserved for the panel" if prefix.start_with?(RESERVED_PREFIX)
 
           nil
         end

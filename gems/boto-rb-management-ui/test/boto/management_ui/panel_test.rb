@@ -25,7 +25,7 @@ module Boto
       def test_json_has_the_same_services
         data = JSON.parse(mock.get("/_boto/services.json").body)
 
-        assert_equal %w[catalogo pedidos], data["services"].map { |service| service["name"] }
+        assert_equal %w[gateway catalogo pedidos], data["services"].map { |service| service["name"] }
       end
 
       def test_stylesheet_is_served_as_css
@@ -78,12 +78,12 @@ module Boto
         assert_includes response.body, "href=\"/gw/_boto/services.json\""
       end
 
-      def test_both_tabs_are_rendered_and_the_gateway_is_named_only_gateway
+      def test_both_tabs_are_rendered_and_the_top_bar_names_the_run_not_the_gateway_namespace
         html = mock(namespace: PanelFakes::Borda).get("/_boto").body
 
         assert_includes html, "data-main=\"services\""
         assert_includes html, "data-main=\"monitor\""
-        assert_includes html, "<span class=\"gateway-name\">gateway</span>"
+        assert_includes html, "<span class=\"gateway-name\">loja</span>"
         refute_includes html, "borda"
       end
 
@@ -189,17 +189,6 @@ module Boto
         assert_equal 0, solution["requests"]
       end
 
-      def test_frontend_is_listed_as_vite_without_routes_and_not_counted_as_service
-        request = Rack::MockRequest.new(gateway_app(frontends: { "painel" => "http://127.0.0.1:1" }))
-        frontend = JSON.parse(request.get("/_boto/services.json").body)["services"].last
-        html = request.get("/_boto").body
-
-        assert_equal ["painel", "frontend", "/painel", []],
-                     [frontend["name"], frontend["kind"], frontend["prefix"], frontend["routes"]]
-        assert_includes html, "<span class=\"muted\">vite</span>"
-        assert_includes html, "<div class=\"stat__value\">2</div>"
-      end
-
       def test_monitor_root_without_a_resource_is_not_found
         assert_equal 404, mock.get("/_boto/monitor").status
       end
@@ -262,19 +251,22 @@ module Boto
         Rack::MockRequest.new(gateway_app(namespace: namespace))
       end
 
-      # The panel alone, as the gateway plugin mounts it in development, over the store of this test. Rack::Head
-      # stands for the HEAD handling the app gives the panel.
-      def gateway_app(namespace: PanelFakes::Gateway, frontends: {})
-        services = { "catalogo" => PanelFakes.catalogo_app, "pedidos" => PanelFakes.pedidos_app }
-        gateway = PanelFakes.gateway_app(services: services, namespace: namespace, frontends: frontends)
-        Rack::Head.new(Boto::ManagementUi::Panel.new(gateway: gateway, mounts: PanelFakes.mounts(services:, frontends:),
-                                                     env_name: "development", monitor_api: -> { monitor_api }))
+      # The panel of the run below, over the store of this test. Rack::Head stands for the HEAD handling the app
+      # gives the panel.
+      def gateway_app(namespace: PanelFakes::Gateway)
+        Rack::Head.new(panel(monitor_api: -> { monitor_api }, namespace: namespace))
       end
 
-      def panel(monitor_api:, base: Boto::ManagementUi::Panel::PATH)
-        gateway = PanelFakes.gateway_app(services: {})
-        Boto::ManagementUi::Panel.new(gateway: gateway, mounts: PanelFakes.mounts(services: {}),
-                                      env_name: "development", monitor_api: monitor_api, base: base)
+      # A run: a gateway (of the namespace given) that mounts catalogo under /catalogo, and pedidos on its own port
+      # with telemetry, so the run has the Gateway and Monitor tabs.
+      def panel(monitor_api:, base: "/_boto", namespace: PanelFakes::Gateway)
+        catalogo = PanelFakes.catalogo_app
+        pedidos = PanelFakes.run_app(PanelFakes::Pedidos, port: nil, plugins: [PanelFakes.telemetry])
+        gateway = PanelFakes.run_app(namespace, port: 3000,
+                                     plugins: [PanelFakes.gateway_plugin([["catalogo", "/catalogo", catalogo]])])
+        context = PanelFakes.context(apps: { "gateway" => gateway, "catalogo" => catalogo, "pedidos" => pedidos },
+                                     ports: { "gateway" => 3000 }, gateways: { "gateway" => ["catalogo"] })
+        Boto::ManagementUi::Panel.new(context: context, env_name: "development", monitor_api: monitor_api, base: base)
       end
 
       # Answers with the SCRIPT_NAME and PATH_INFO it received, so a test can check how the panel rewrote them.

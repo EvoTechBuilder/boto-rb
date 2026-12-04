@@ -17,10 +17,7 @@ module Boto
 
       module_function
 
-      # Without a context (the gateway's own panel) the tabs are Serviços and Monitor, as they always were.
-      def main(context = nil)
-        return [SERVICES, MONITOR] unless context
-
+      def main(context)
         tabs = [SERVICES]
         tabs << GATEWAY if context.gateways.any?
         tabs << MONITOR if context.apps.each_value.any? { |app| AppTraits.telemetry?(app) }

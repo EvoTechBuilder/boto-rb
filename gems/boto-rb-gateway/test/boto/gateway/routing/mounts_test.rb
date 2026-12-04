@@ -42,14 +42,6 @@ module Boto
         assert_invalid(prefixes: { "catalogo" => "/loja/" }, message: "cannot end with \"/\", got \"/loja/\"")
       end
 
-      def test_prefix_cannot_use_the_panel_namespace
-        assert_invalid(prefixes: { "catalogo" => "/_boto/loja" }, message: "reserved for the panel")
-      end
-
-      def test_default_prefix_cannot_use_the_panel_namespace
-        assert_invalid(services: { "_boto" => CATALOGO }, message: "prefix of \"_boto\" cannot start with \"/_boto\"")
-      end
-
       def test_prefixes_cannot_repeat_between_services
         assert_invalid(prefixes: { "pedidos" => "/catalogo" },
                        message: "prefix \"/catalogo\" of \"pedidos\" is used by another service")
@@ -74,10 +66,6 @@ module Boto
       def test_prefix_cannot_name_a_frontend
         assert_invalid(frontends: { "painel" => VITE_URL }, prefixes: { "painel" => "/loja" },
                        message: "prefixes names \"painel\", which is a frontend: it always mounts at its name")
-      end
-
-      def test_frontend_name_cannot_use_the_panel_namespace
-        assert_invalid(frontends: { "_boto" => VITE_URL }, message: "prefix of \"_boto\" cannot start with \"/_boto\"")
       end
 
       def test_frontend_prefix_cannot_repeat_a_service_prefix

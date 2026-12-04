@@ -7,7 +7,7 @@ require_relative "../../../support/panel_fakes"
 module Boto
   module ManagementUi
     class JsonViewTest < Minitest::Test
-      SERVICE_KEYS = %w[name prefix kind port health routes openapi swagger scalar env].freeze
+      SERVICE_KEYS = %w[name prefix kind port health routes openapi swagger scalar env tabs].freeze
 
       def test_top_level_shape
         data = parsed(PanelFakes.page)
@@ -36,7 +36,7 @@ module Boto
       def test_links_keep_the_prefix_and_the_script_name
         catalogo = service(PanelFakes.page(base: "/gw"), "catalogo")
 
-        assert_equal "/gw/catalogo/openapi.json", catalogo["openapi"]
+        assert_equal "http://127.0.0.1:3000/catalogo/openapi.json", catalogo["openapi"]
       end
 
       def test_values_are_masked_and_secrets_are_not_in_the_body

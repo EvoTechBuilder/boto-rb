@@ -68,7 +68,8 @@ module Boto
           gateways = { "gateway" => ["catalogo"] }
         end
         context = PanelFakes.context(apps: apps, ports: ports, gateways: gateways)
-        Boto::ManagementUi::Panel.new(context: context, env_name: "development", monitor_api: -> { nil })
+        Boto::ManagementUi::Panel.new(context: context, env_name: "development", monitor_api: -> { nil },
+                                      base: "/_boto")
       end
 
       def pedidos_plugins(telemetry)

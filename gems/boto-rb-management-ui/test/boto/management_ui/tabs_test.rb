@@ -8,17 +8,16 @@ module Boto
     class TabsTest < Minitest::Test
       def teardown = PanelFakes.stop_started
 
-      def test_without_a_context_the_tabs_are_services_and_monitor
-        assert_equal %w[services monitor], Tabs.main
-        assert_equal "monitor", Tabs.default_main(Tabs.main)
-      end
-
       def test_without_a_gateway_there_is_no_gateway_tab
         refute_includes Tabs.main(context(gateway: nil, telemetry: true)), "gateway"
       end
 
       def test_with_a_gateway_the_gateway_tab_comes_after_the_services
         assert_equal %w[services gateway monitor], Tabs.main(context(gateway: "gateway", telemetry: true))
+      end
+
+      def test_with_telemetry_the_monitor_opens_first
+        assert_equal "monitor", Tabs.default_main(Tabs.main(context(gateway: nil, telemetry: true)))
       end
 
       def test_without_telemetry_there_is_no_monitor_tab_and_the_services_open

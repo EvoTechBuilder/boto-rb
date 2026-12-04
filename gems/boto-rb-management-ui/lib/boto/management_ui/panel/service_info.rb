@@ -4,8 +4,7 @@ module Boto
   module ManagementUi
     class Panel
       # What the panel shows of one service. Route paths have no prefix; the prefix is added to the links.
-      # type: gateway, spa or service (context only); via: the address behind a gateway; tabs: the subtabs
-      # (context only).
+      # type: gateway, spa or service; via: the address behind a gateway; tabs: the subtabs.
       ServiceInfo = Data.define(:name, :prefix, :kind, :port, :random_port, :health, :routes, :openapi, :swagger,
                                 :scalar, :env, :type, :via, :tabs)
 
@@ -17,22 +16,6 @@ module Boto
         SWAGGER_PLUGIN = :swagger_ui
         SCALAR_PLUGIN = :scalar
         SERVICE = :service
-        FRONTEND = :frontend
-
-        # A frontend has no app of its own in the gateway: its mount answers frontend? (the gateway's FrontendProxy),
-        # and it is shown as "vite" with no routes. Duck typing: this gem does not depend on the gateway.
-        def self.for_entry(name, prefix, mounted, solution_keys, host: nil)
-          return frontend(name, prefix) if mounted.respond_to?(:frontend?)
-
-          build(name, prefix, mounted, solution_keys, host: host)
-        end
-
-        def self.frontend(name, prefix)
-          no_check = HealthProbe::Result.new(status: HealthProbe::NONE, detail: nil)
-          new(name: name, prefix: prefix, kind: FRONTEND, port: nil, random_port: false,
-              health: no_check, routes: [], openapi: nil, swagger: nil, scalar: nil, env: [],
-              type: nil, via: nil, tabs: nil)
-        end
 
         # host: the panel request's host, so a service with :hosts accepts the probe as it accepts the panel.
         # origin: where the doc links point (the panel's own mount by default, a gateway or the service's port otherwise).
@@ -69,8 +52,6 @@ module Boto
         def self.plugin_named(app, name)
           app.plugins.find { |plugin| plugin.class.plugin_name == name }
         end
-
-        def frontend? = kind == FRONTEND
 
         def ready? = health.status == HealthProbe::READY
 

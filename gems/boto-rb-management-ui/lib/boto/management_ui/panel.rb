@@ -3,10 +3,9 @@
 module Boto
   module ManagementUi
     # Rack app for the panel. Read-only: GET and HEAD, the page is built on each request.
-    # base is where the panel lives: "/_boto" under the gateway (the default), "" at the root of the management UI.
+    # base is where the panel lives: "" at the root of the management UI (the default).
     # The monitor's JSON api sits under <base>/monitor; monitor_api is called per request, so the store opens on use.
     class Panel
-      PATH = "/_boto"
       ASSETS_DIR = File.join(__dir__, "assets")
       # Fixed lists, never built from a request: the order is the order the code runs in the browser.
       SCRIPT_PARTS = %w[constants dom format api services panes traces runtime spa charts main].freeze
@@ -30,14 +29,11 @@ module Boto
         end
       end
 
-      # Either the gateway's own panel (gateway: and mounts:) or a run's panel (context:, every app of the run).
-      def initialize(gateway: nil, mounts: nil, context: nil, env_name:, monitor_api:,
-                     retention: MonitorSetup::DEFAULT_RETENTION, base: PATH,
+      # context: the run (every app of it, and the gateway's table when there is one).
+      def initialize(context:, env_name:, monitor_api:, retention: Setup::DEFAULT_RETENTION, base: "",
                      stylesheet: Panel.stylesheet,
                      script: Panel.script,
                      html: HtmlView.new(HtmlView.template))
-        @gateway = gateway
-        @mounts = mounts
         @context = context
         @env_name = env_name
         @monitor_api = monitor_api
@@ -90,15 +86,8 @@ module Boto
       end
 
       def page(env)
-        host = env["HTTP_HOST"]
-        base = env["SCRIPT_NAME"].to_s
-        if @context
-          return Page.for_context(context: @context, env_name: @env_name, host: host, base: base,
-                                  retention: @retention, paths: @paths)
-        end
-
-        Page.build(gateway_app: @gateway, mounts: @mounts, env_name: @env_name, host: host, base: base,
-                   retention: @retention, paths: @paths)
+        Page.for_context(context: @context, env_name: @env_name, host: env["HTTP_HOST"],
+                         base: env["SCRIPT_NAME"].to_s, retention: @retention, paths: @paths)
       end
 
       def monitor_or_not_found(env)

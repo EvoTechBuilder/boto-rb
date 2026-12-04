@@ -9,7 +9,7 @@ module Boto
       def test_shows_gateway_environment_host_and_summary
         html = render(PanelFakes.page)
 
-        assert_includes html, "<span class=\"gateway-name\">gateway</span>"
+        assert_includes html, "<span class=\"gateway-name\">loja</span>"
         assert_includes html, "development"
         assert_includes html, "localhost:3000"
         assert_includes html, "Health checked in-process at page load"
@@ -43,8 +43,8 @@ module Boto
       def test_links_to_openapi_have_the_prefix
         html = render(PanelFakes.page)
 
-        assert_includes html, "href=\"/catalogo/openapi.json\""
-        assert_includes html, "href=\"/pedidos/openapi.json\""
+        assert_includes html, "href=\"http://127.0.0.1:3000/catalogo/openapi.json\""
+        assert_includes html, "href=\"http://127.0.0.1:3000/pedidos/openapi.json\""
       end
 
       def test_panel_and_service_links_follow_script_name
@@ -52,7 +52,7 @@ module Boto
 
         assert_includes html, "href=\"/gw/_boto/panel.css\""
         assert_includes html, "href=\"/gw/_boto/services.json\""
-        assert_includes html, "href=\"/gw/catalogo/openapi.json\""
+        assert_includes html, "href=\"http://127.0.0.1:3000/catalogo/openapi.json\""
       end
 
       def test_variables_are_masked_and_secret_values_never_appear
@@ -92,7 +92,7 @@ module Boto
         html = render(PanelFakes.page)
 
         assert_equal 1, html.scan(/<details class="service__env" open>/).size
-        assert_equal 1, html.scan(/<details class="service__env">/).size
+        assert_equal 2, html.scan(/<details class="service__env">/).size
       end
 
       private
