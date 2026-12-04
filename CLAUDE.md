@@ -100,6 +100,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   dados; campos com `string{n}`, `decimal{p,s}`, `references`, entre aspas
   por causa do shell; `references` procura nas refs, `ref/nome:references`
   quando ambíguo, e a FK só entra se uma migration do projeto cria a tabela)
+  (schema: escreve `max:` de `string{n}` e `precision:`/`scale:` de
+  `decimal{p,s}`, como o model; proposta 0049)
   (repository: `--model <projeto>/<model>` para um model de uma ref)
   (migration: campos quando o nome é `create_<tabela>` ou com `--table`;
   proposta 0046)
@@ -297,6 +299,11 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   benchmarks mostrarem o Falcon como gargalo medido.
 - Roteador radix compilado no boot, mínimo de alocação por request.
 - Schemas declarados uma vez: validam entrada, serializam saída, geram OpenAPI.
+- **Decimais** (proposta 0049): `field`/`param` `BigDecimal` com
+  `precision:`/`scale:` (`Boto::Types::DecimalDigits`) dão 422 com casas ou
+  dígitos a mais, sem arredondar; o OpenAPI ganha `pattern`,
+  `x-boto-precision` e `x-boto-scale`. O `Boto::Model` confere as mesmas
+  opções, além de moldar a coluna.
 - **Upload**: campo `Boto::FormFile` (só no primeiro nível do schema do
   `body`) faz o endpoint aceitar `multipart/form-data`. `types:` obrigatório,
   conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
