@@ -107,13 +107,13 @@ The generated `main.tsx` calls `startTelemetry()` before mounting the page. The 
 - the JavaScript errors, with the origin and the stack;
 - the latency of each call made by the generated client, with the `traceparent` when sampling picks the call.
 
-The agent only turns on when the page has `<meta name="boto-telemetry">`, with the endpoint and the sampling rates. The spa's server puts this tag in the HTML (and, in development, the gateway injects it). Without it, `startTelemetry()` does nothing.
+The agent only turns on when the page has `<meta name="boto-telemetry">`, with the endpoint and the sampling rates. The spa's server puts this tag in the HTML. In development, without the tag, the agent reads the same settings from `<base>_boto/telemetry.json`, which `boto run` serves; a 404 there means off. Without the tag and without that file, `startTelemetry()` does nothing.
 
 - `setRoute(route)` says which route of the page the measurements belong to; your application calls this function when the route changes.
 - `recordCall` and `traceHeaders` are used by the generated client; you do not need to call them.
 - The events sit in a queue of up to 200 and are sent every 30 seconds, in a batch. The queue is sent before the route changes, so no event falls into the next page.
 
-The events arrive at `POST <base>_boto/rum`, on the spa's own server. The server filters the origin, limits the size and the rate per IP, masks tokens, emails and long numbers, and only accepts operation names that are in `operations.json`. Then it aggregates and forwards to the gateway, with the monitor's token (see {{ '/guide/running/' | relative_url }}). The browser never talks to the gateway directly.
+The events arrive at `POST <base>_boto/rum`, on the spa's own server. The server filters the origin, limits the size and the rate per IP, masks tokens, emails and long numbers, and only accepts operation names that are in `operations.json`. Then it aggregates and forwards to the management UI, with the monitor's token (see {{ '/guide/running/' | relative_url }}). The browser never talks to the management UI directly. In development, with the management UI in the bundle, the same beacons go through the `boto run` proxy to the management UI (`/spas/<name>/rum`).
 
 The settings live in the spa's `config/plugins.rb`, in `:telemetry`:
 

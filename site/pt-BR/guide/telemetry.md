@@ -33,37 +33,23 @@ end
 A gem depende do `boto-rb` na mesma versão. Logo depois do `:health`, o
 `/health` não gera linha de log nem trace.
 
-O agente envia os lotes ao gateway (a gem `boto-rb-gateway`), que guarda os
-dados e mostra tudo na aba Monitor do painel `/_boto`:
+O agente envia os lotes ao management UI (a gem `boto-rb-management-ui`), que
+guarda os dados e mostra tudo na aba Monitor do painel:
 
-- **Development:** o gateway da solution roda no mesmo processo. Sem a
-  variável de envio, nada é preciso; os dados ficam em memória, na última hora.
-- **Production:** o projeto gateway recebe os lotes em `/_boto/ingest` e guarda
-  no banco (SQLite por padrão, ou Postgres), com retenção configurável. O
-  serviço define `BOTO_MONITOR_URL` (o endereço do gateway) e
-  `BOTO_MONITOR_TOKEN` (o token que o gateway confere). Sem `BOTO_MONITOR_URL`,
-  o agente não coleta nada em production.
+- **Development:** o agente entrega os lotes ao management UI no mesmo processo,
+  sem variável de envio. O management UI roda ao lado do `boto run`, na própria
+  porta (`BOTO_MANAGEMENT_PORT`, 3900 por padrão), e os dados ficam em memória, na última hora.
+- **Production:** o management UI é um serviço próprio. Ele recebe os lotes em
+  `/ingest` e guarda no banco (SQLite por padrão, ou Postgres), com retenção
+  configurável. O serviço define `BOTO_MONITOR_URL` (o endereço do management UI)
+  e `BOTO_MONITOR_TOKEN` (o token que o management UI confere). Sem
+  `BOTO_MONITOR_URL`, o agente não coleta nada em production.
 
-```ruby
-Boto::Plugin.configure do |plugin|
-  plugin.use :health
-  plugin.use :gateway, retention: { metrics: 7, traces: 3 }   # dias
-end
-```
-{: data-file="apps/borda/config/plugins.rb" }
-
-O `:auth` do painel, no ambiente production:
-
-```ruby
-Boto::Plugin.configure do |plugin|
-  plugin.use :auth, strategy: :basic,
-                    credentials: -> { plugin.env.fetch("PANEL_USERS").split(",").to_h { _1.split(":", 2) } }
-end
-```
-{: data-file="apps/borda/config/environments/production/plugins.rb" }
+As variáveis do management UI, os usuários e a retenção estão em
+{{ '/guide/running/' | relative_url }}.
 
 O exemplo de log abaixo mostra a linha de um request com trace; o `trace_id`
-leva ao trace no painel:
+leva ao trace no management UI:
 
 ```json
 {"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"00f067aa0ba902b7"}
@@ -73,14 +59,14 @@ Corpo e headers nunca entram no log nem nos traces, e os valores de parâmetros
 sensíveis da query saem como `[FILTERED]`.
 
 Os traces ligam os serviços: quando um request de `pedidos` chama `catalogo` por
-HTTP (`Net::HTTP`), o header `traceparent` leva o trace adiante, e o painel mostra
-o trace de `catalogo` abaixo do span da chamada. A opção `propagate:` escolhe
+HTTP (`Net::HTTP`), o header `traceparent` leva o trace adiante, e o management UI
+mostra o trace de `catalogo` abaixo do span da chamada. A opção `propagate:` escolhe
 para quais hosts o header vai. O N+1 aparece na aba N+1 do serviço e como selo
 nas rotas.
 
 O restante desta página detalha as opções, as variáveis `BOTO_MONITOR_*`, o
 formato do lote e a migração da 0.26. O monitor e o painel estão no
-[README do gateway](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-gateway).
+[README do management UI](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-management-ui).
 
 ## Opções
 
@@ -113,20 +99,20 @@ migração (veja [Migração da 0.26](#migração-da-026)).
 
 Lidas do ambiente e dos arquivos `.env` do projeto:
 
-- `BOTO_MONITOR_URL`: endereço do gateway em production, como
-  `http://borda:3000`. Sem ela, o agente não envia nada.
+- `BOTO_MONITOR_URL`: endereço do management UI em production, como
+  `http://management-ui:3000`. Sem ela, o agente não envia nada.
 - `BOTO_MONITOR_TOKEN`: token para o envio. Obrigatório quando
-  `BOTO_MONITOR_URL` está definida (sem ele, o boot falha). O gateway recusa
+  `BOTO_MONITOR_URL` está definida (sem ele, o boot falha). O management UI recusa
   lotes sem o mesmo token.
 - `BOTO_MONITOR_INTERVAL`: segundos entre os lotes. Padrão: `10`. Não se aplica
   em development.
 
 Para onde vão os lotes, por ambiente:
 
-| Ambiente | Destino do lote | O que acontece sem gateway |
+| Ambiente | Destino do lote | O que acontece sem management UI |
 |---|---|---|
-| development | o gateway do mesmo processo, sem HTTP, sem token, a cada 2 s | o agente continua coletando, mas nenhum lote é guardado; o `boto run` avisa |
-| production com `BOTO_MONITOR_URL` | HTTP para `<url>/_boto/ingest`, com `Authorization: Bearer` e gzip | não se aplica |
+| development | o management UI do mesmo processo, sem HTTP, sem token, a cada 2 s | o agente continua coletando, mas nenhum lote é guardado; o `boto run` avisa |
+| production com `BOTO_MONITOR_URL` | HTTP para `<url>/ingest`, com `Authorization: Bearer` e gzip | não se aplica |
 | production sem `BOTO_MONITOR_URL` | nenhum | o agente não coleta; só o log, se ligado |
 
 Em production, sem `BOTO_MONITOR_URL` e com `log: false`, o request passa direto,
@@ -169,7 +155,7 @@ Um trace guarda o request e, dentro dele, spans de:
 
 Chamadas de saída para um host permitido por `propagate:` mandam o header
 `traceparent`, com o pai no span `http`. Quando o serviço chamado também é um
-serviço da solution, o trace dele fica pendurado sob esse span no painel. O
+serviço da solution, o trace dele fica pendurado sob esse span no management UI. O
 trace dele também é guardado, com o motivo `parent`, quando o chamador amostrou
 o request.
 
@@ -248,18 +234,18 @@ depois do fork de cada worker, e o request nunca espera a rede.
 - Cada falha vira uma linha no `stderr` com o motivo, no máximo uma por minuto.
 - O `stop` do processo envia o último lote, esperando até 5 s.
 
-Uma falha de envio não chega ao painel nesta versão: a contagem fica no processo,
-mas não vai no lote nem é enviada ao gateway.
+Uma falha de envio não chega ao management UI nesta versão: a contagem fica no processo,
+mas não vai no lote nem é enviada ao management UI.
 
 ## Lote
 
-O lote é JSON com gzip, enviado por `POST` para `<url>/_boto/ingest`. As chaves de
+O lote é JSON com gzip, enviado por `POST` para `<url>/ingest`. As chaves de
 primeiro nível são `version`, `service` (o nome da pasta do projeto), `instance`
 (o hostname do processo), `process` (o pid), `boto`, `started_at`, `from`, `to`,
 `routes`, `operations`, `in_flight`, `errors`, `n_plus_ones`, `traces` e
 `runtime`. As durações vêm em segundos, como floats. Os histogramas têm 15
 faixas: de 5 ms a 10 s, mais uma acima de 10 s. Um span `http` leva um `id`, o id
-pai enviado no header `traceparent`; o gateway usa esse id para ligar os traces
+pai enviado no header `traceparent`; o management UI usa esse id para ligar os traces
 dos serviços.
 
 `routes` e `operations` trazem só o que mudou desde o lote anterior. O formato

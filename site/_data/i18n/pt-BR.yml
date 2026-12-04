@@ -27,7 +27,7 @@ home:
       text: "Server-sent events com pub/sub em memória ou Redis, retomados por `Last-Event-ID`."
     - icon: "📈"
       title: "Monitor embutido"
-      text: "Rotas, traces, N+1, Web Vitals e streams no painel `/_boto`, sem OpenTelemetry."
+      text: "Rotas, traces, N+1, Web Vitals e streams no management UI, sem OpenTelemetry."
   solution:
     title: "Uma solution, muitos projetos"
     text: "O `Botofile` descreve a solution. `boto run` sobe tudo num processo só; `boto deploy` gera uma imagem por serviço, só com o código e as gems dele."

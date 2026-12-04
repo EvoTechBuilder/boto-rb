@@ -22,11 +22,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto g migration` accepts fields with the model's syntax when its name is `create_<table>` or it gets `--table`.
 - `references` in `boto g model` and `boto g migration` finds the model in the project or its refs, in Botofile order; a model from a ref gets `belongs_to :name, model: "Ref::Name"`, and `ref/name:references` picks one when the name is in two refs. The foreign key is written only when a migration of the project creates the table; otherwise the column gets an index and a note.
 - `boto db` notes the migrations of a project that is not HTTP (they are never applied), and `boto check` warns about `db/migrations/` or `config/database.yml` in such a project.
+- The management UI (proposal 0047), in the new gem `boto-rb-management-ui`: the panel of the services and the monitor, moved out of the gateway. In development it is a companion of `boto run`, on `BOTO_MANAGEMENT_PORT` (`3900` by default), once the gem is in the bundle. In production, `boto deploy prepare management-ui` and `BOTO_PROJECT=management-ui boto deploy` serve it on its own, behind Basic auth (`BOTO_MANAGEMENT_USERS`), with the monitor's database (`DATABASE_URL`) and the variables `BOTO_MONITOR_TOKEN`, `BOTO_MONITOR_RETENTION` and `BOTO_MONITOR_PUBLIC_INGEST`.
+- `boto run` exports `BOTO_MANAGEMENT_URL` to the projects; the gateway's `GET /` answers `{"status":"up","panel":"<url>"}` when it is set.
+- `boto run` warns in development when a service uses `:telemetry` and the bundle has no management UI, since nothing would be monitored.
 
 ### Changed
 
 - The internal classes of `boto-rb-cli` moved out of `lib/boto/cli/support/` into folders that name their namespace (proposal 0042): `Boto::CLI::Gemfiles`, `Generators`, `Server`, `Frontend`, `Deployment`, `Db`, `Warnings` and `Workspace` (e.g. `Boto::CLI::FrontendClientSync` is now `Boto::CLI::Frontend::ClientSync` and `Boto::CLI::Generator` is `Boto::CLI::Generators::Base`). The commands and the public API are unchanged; a plugin that reached into these classes needs the new names.
 - The same reorganization in the other gems, with public names kept: the agent of `boto-rb-telemetry` is grouped under `Boto::Telemetry::Tracing`, `Instrumentation`, `Delivery` and `Metrics` (e.g. `Boto::Telemetry::Sampler` is now `Boto::Telemetry::Tracing::Sampler`); the gateway's panel pieces live under `Boto::Gateway::Panel::` and its routing under `Boto::Gateway::Routing::`, and the panel script and stylesheet are served from parts joined at boot (same `/_boto/monitor.js` and `/_boto/panel.css`); the migration DSL moves under `Boto::Migration::Dsl` and `Recorders`, and the repository's model mapping under `Boto::Repository::Mapping`. `Boto::App`, `Boto::Endpoint`, `Boto::Boot` and `Boto::Configuration` are split into smaller classes behind the same API.
+- **BREAKING:** the gateway only routes in development. In production it mounts nothing and its `GET /` only answers the status. The panel (`/_boto`) and the monitor (`/_boto/monitor/...`) are the management UI's, and `:telemetry` sends its batches to `<BOTO_MONITOR_URL>/ingest` (it was `<url>/_boto/ingest`).
+- **BREAKING:** `startTelemetry()` in the generated `src/api/boto/telemetry.ts` is `async` and returns a `Promise<void>`.
+
+### Removed
+
+- **BREAKING:** the `:gateway` options `panel:`, `retention:` and `public_ingest:`. Passing them fails at boot. Their replacements are `BOTO_MONITOR_RETENTION`, `BOTO_MONITOR_PUBLIC_INGEST` and the management UI's Basic auth (`BOTO_MANAGEMENT_USERS`).
+- `boto add gateway` no longer generates the panel's `:auth` in `config/environments/production/plugins.rb` (with `PANEL_USERS`) nor `config/database.yml`.
 
 ### Fixed
 

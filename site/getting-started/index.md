@@ -45,5 +45,5 @@ The examples show the real CLI output. Yours may show different dates, migration
 7. [Testing]({{ '/getting-started/testing/' | relative_url }}): `boto test`, tests that call the endpoint directly.
 8. [Securing the API]({{ '/getting-started/securing-the-api/' | relative_url }}): bearer authentication, `skip :auth` and the 401 tests.
 9. [A frontend]({{ '/getting-started/a-frontend/' | relative_url }}): the `storefront` spa, the typed client and a contract change breaking the build.
-10. [Gateway and monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}): the gateway, everything on one port and the `/_boto` panel.
+10. [Gateway and monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}): the gateway, everything on one port, and the management UI (the panel and the monitor).
 11. [Deploy]({{ '/getting-started/deploy/' | relative_url }}): `boto deploy prepare`, the Dockerfile and the `sales` image.

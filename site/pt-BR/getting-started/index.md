@@ -45,5 +45,5 @@ Os exemplos mostram a saída real do CLI. A sua pode ter datas, nomes de migrati
 7. [Testes]({{ '/getting-started/testing/' | relative_url }}): `boto test`, testes que chamam o endpoint direto.
 8. [Protegendo a API]({{ '/getting-started/securing-the-api/' | relative_url }}): autenticação bearer, `skip :auth` e os testes de 401.
 9. [Um frontend]({{ '/getting-started/a-frontend/' | relative_url }}): o spa `storefront`, o cliente tipado e uma mudança de contrato quebrando o build.
-10. [Gateway e monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}): o gateway, tudo numa porta e o painel `/_boto`.
+10. [Gateway e monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}): o gateway, tudo numa porta, e o management UI (o painel e o monitor).
 11. [Deploy]({{ '/getting-started/deploy/' | relative_url }}): `boto deploy prepare`, o Dockerfile e a imagem do `sales`.

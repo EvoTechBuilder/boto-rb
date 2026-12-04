@@ -16,9 +16,15 @@ As variáveis que o Boto lê do ambiente do processo, com o módulo que as lê, 
 | `BOTO_ENV` | `Boto::Boot`; `boto run`, `console` e `db` | `production` no boot; `development` em `run`, `console` e `db` | Ambiente do projeto: escolhe `config/environments/<env>/`, o `.env.<env>` e as opções por ambiente. Só letras minúsculas, dígitos e `_`. `boto deploy` define `production` quando ela não existe. |
 | `BOTO_HOST` | `boto run` | `127.0.0.1` | Endereço em que o `run` escuta. A opção `--host` vence. O dev container usa `0.0.0.0`. |
 | `BOTO_PROCESSES` | `boto run` e `boto deploy` (contagem de processos); `boto check` (aviso de `:pubsub` em memória) | `1` no `run`; `auto` no `deploy` | Número de processos, `auto` ou um inteiro positivo. A opção `--processes` vence. Com reload em `development`, fica em 1. |
-| `BOTO_MONITOR_URL` | `:telemetry` (envio dos lotes); `boto check` (aviso) | nil | URL do gateway que recebe os lotes do agente. Sem ela, o agente não envia nada. Com ela, `BOTO_MONITOR_TOKEN` é obrigatório. |
-| `BOTO_MONITOR_TOKEN` | `:telemetry` (token enviado em cada lote); `:gateway` (exigido em `production`); `boto run` (gera um por execução em `development` fora do loopback) | nil | Token de autenticação do ingest do gateway. Vazio conta como ausente. |
-| `BOTO_MONITOR_INTERVAL` | `:telemetry` (`Delivery::Sender`) | `10` | Segundos entre os envios de lote ao gateway. Número; outro valor falha no boot. |
+| `BOTO_MONITOR_URL` | `:telemetry` (envio dos lotes); `boto check` (aviso) | nil | URL do management UI que recebe os lotes do agente (`<url>/ingest`). Sem ela, o agente não envia nada. Com ela, `BOTO_MONITOR_TOKEN` é obrigatório. |
+| `BOTO_MONITOR_TOKEN` | `:telemetry` (token enviado em cada lote); `boto-rb-management-ui` (exigido em `production`); `boto run` (gera um por execução em `development` fora do loopback) | nil | Token de autenticação do ingest do management UI. Vazio conta como ausente. |
+| `BOTO_MONITOR_INTERVAL` | `:telemetry` (`Delivery::Sender`) | `10` | Segundos entre os envios de lote ao management UI. Número; outro valor falha no boot. |
+| `BOTO_MONITOR_RETENTION` | `boto-rb-management-ui` (`production`) | `7,3` | Dias guardados, como dois inteiros positivos `metrics,traces` (`7,3`). Outro valor falha no boot. |
+| `BOTO_MONITOR_PUBLIC_INGEST` | `boto-rb-management-ui` (`production`) | não definida | `1` aceita lotes repassados por proxy público. Sem ela, o ingest os recusa com `403`. |
+| `BOTO_MANAGEMENT_USERS` | `boto-rb-management-ui` (`production`) | nil | Usuários do Basic auth do painel e do monitor, como pares `nome:hash` separados por vírgula. O hash vem de `Boto::Security::Password`. Exigido em `production`. |
+| `DATABASE_URL` | `boto-rb-management-ui` (`production`, o banco do monitor) | nil | Banco onde o management UI guarda os dados do monitor. Exigido em `production`. |
+| `BOTO_MANAGEMENT_PORT` | `boto run` (o management UI ao lado da solution) | `3900` | Porta do management UI em `development`. |
+| `BOTO_MANAGEMENT_URL` | escrita pelo `boto run` para o gateway e os projetos | não definida | Endereço do management UI na execução. O `GET /` do gateway mostra como `panel`. |
 | `BOTO_SKIP_ISOLATION` | `Boto::Boot` (checagem de isolamento) | não definida | `1` pula a checagem de isolamento no boot, com um aviso. Use só para depurar. |
 | `PORT` | `boto run` (porta do serviço); `boto deploy` (porta de produção); `Boto::Boot` | `3000` | Porta do serviço. A opção `--port` do `run` vence. Pode ficar no `.env` do projeto, que o `run` lê. `0` pede uma porta livre. |
 | `BOTO_BASE_PATH` | escrita pelo `boto run` para o Vite; lida pelo `vite.config.ts` do spa | `/` | Caminho base em que o spa é servido. Atrás do gateway, vale `/<projeto>/`. |

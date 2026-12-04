@@ -236,7 +236,7 @@ plugin.use :pubsub, on_publish_error: :log
 
 **Gem:** `boto-rb-telemetry`. **Scope:** global. Preferably right after `:health`.
 
-The monitoring agent: counts requests per route and status, operations, grouped errors, sampled traces, N+1 and runtime. Sends the batches to the gateway (`BOTO_MONITOR_URL`, with `BOTO_MONITOR_TOKEN`), or to the gateway in the same process in `development`. Without a destination and without `log:`, requests pass straight through.
+The monitoring agent: counts requests per route and status, operations, grouped errors, sampled traces, N+1 and runtime. Sends the batches to the management UI (`BOTO_MONITOR_URL`, with `BOTO_MONITOR_TOKEN`), or to the management UI in the same process in `development`. Without a destination and without `log:`, requests pass straight through.
 
 ```ruby
 plugin.use :health
@@ -259,19 +259,15 @@ plugin.use :telemetry, sample: 0.1, slow: 1, filter: %w[cpf], browser: { sample:
 
 ## `:gateway`
 
-**Gem:** `boto-rb-gateway`. **Scope:** global. A `gateway` project mounts the services of its refs, and in `production` it only receives and stores the monitor. It does not route traffic in `production`: the ingress does the routing.
+**Gem:** `boto-rb-gateway`. **Scope:** global. A `gateway` project mounts the services of its refs under their prefixes in `development`. In `production` it mounts nothing: the ingress does the routing, and each service is its own deploy. The panel and the monitor belong to the management UI (see {{ '/guide/running/' | relative_url }}).
 
 ```ruby
 plugin.use :health
-plugin.use :gateway, retention: { metrics: 7, traces: 3 }
 plugin.use :gateway, prefixes: { "users" => "/contas" }
 ```
 
 | Option | Default | Description |
 |---|---|---|
-| `prefixes:` | `{}` | Hash `service => prefix`, with the prefix each service appears under in the gateway. Without an entry, the project name is used. |
-| `panel:` | `nil` | Enables the `/_boto` panel. `nil` enables it in `development` and `production`, and leaves it off in the other environments. `true` or `false` force it. |
-| `retention:` | `{ metrics: 7, traces: 3 }` | Days of retention for metrics and traces, in `production`. Only the keys `metrics:` and `traces:`, with positive integers. |
-| `public_ingest:` | `false` | Allows `POST /_boto/ingest` for a batch forwarded by a public proxy. Without it, the gateway refuses with `403`. |
+| `prefixes:` | `{}` | Hash `service => prefix`, with the prefix each service appears under in the gateway. Without an entry, the project name is used. Only applies in `development`. |
 
-In `production`, the gateway requires the project's `:auth` to protect the panel, the `BOTO_MONITOR_TOKEN` variable in the gateway's environment, and a database in `config/database.yml`, where the monitor is stored. Without them, the boot fails.
+`GET /` answers `{"status":"up"}`, and adds `panel` with the management UI's address when the run sets `BOTO_MANAGEMENT_URL`. The `retention:`, `panel:` and `public_ingest:` options moved to the management UI (`BOTO_MONITOR_RETENTION`, `BOTO_MONITOR_PUBLIC_INGEST`); passing them to `:gateway` fails at boot.

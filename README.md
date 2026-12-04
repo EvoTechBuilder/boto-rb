@@ -66,7 +66,8 @@ tutorial builds a full solution step by step.
 | [`boto-rb-swaggerui`](gems/boto-rb-swaggerui) | The `:swagger_ui` plugin. |
 | [`boto-rb-scalar`](gems/boto-rb-scalar) | The `:scalar` plugin. |
 | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | The `:telemetry` plugin: metrics, errors, traces and a JSON log line per request. |
-| [`boto-rb-gateway`](gems/boto-rb-gateway) | The `gateway` template, the `:gateway` plugin, the `/_boto` panel and the monitor. |
+| [`boto-rb-gateway`](gems/boto-rb-gateway) | The `gateway` template and the `:gateway` plugin: one port for the solution's services in development. |
+| [`boto-rb-management-ui`](gems/boto-rb-management-ui) | The panel of the services and the monitor: beside `boto run` in development, its own service in production. |
 
 The Ruby module is always `Boto` and the executable is `boto`. The gems are
 named `boto-rb-*` because `boto` was already taken on RubyGems.

@@ -107,13 +107,13 @@ O `main.tsx` gerado chama `startTelemetry()` antes de montar a página. O agente
 - os erros de JavaScript, com a origem e o stack;
 - a latência de cada chamada feita pelo cliente gerado, com o `traceparent` quando a amostragem escolhe a chamada.
 
-O agente só liga quando a página traz `<meta name="boto-telemetry">`, com o endpoint e as taxas de amostragem. O servidor do spa põe essa tag no HTML (e, em development, o gateway a injeta). Sem ela, `startTelemetry()` não faz nada.
+O agente só liga quando a página traz `<meta name="boto-telemetry">`, com o endpoint e as taxas de amostragem. O servidor do spa põe essa tag no HTML. Em development, sem a tag, o agente lê as mesmas configurações em `<base>_boto/telemetry.json`, que o `boto run` serve; um 404 nessa rota quer dizer desligado. Sem a tag e sem esse arquivo, `startTelemetry()` não faz nada.
 
 - `setRoute(route)` diz a qual rota da página as medidas pertencem; a sua aplicação chama essa função quando a rota muda.
 - `recordCall` e `traceHeaders` são usados pelo cliente gerado; você não precisa chamá-las.
 - Os eventos ficam numa fila de até 200 e são enviados a cada 30 segundos, em lote. A fila é enviada antes de a rota mudar, para que nenhum evento caia na página seguinte.
 
-Os eventos chegam em `POST <base>_boto/rum`, no próprio servidor do spa. O servidor filtra a origem, limita o tamanho e a taxa por IP, mascara tokens, e-mails e números longos, e só aceita nomes de operação que estão em `operations.json`. Depois agrega e repassa ao gateway, com o token do monitor (veja {{ '/guide/running/' | relative_url }}). O navegador nunca fala com o gateway direto.
+Os eventos chegam em `POST <base>_boto/rum`, no próprio servidor do spa. O servidor filtra a origem, limita o tamanho e a taxa por IP, mascara tokens, e-mails e números longos, e só aceita nomes de operação que estão em `operations.json`. Depois agrega e repassa ao management UI, com o token do monitor (veja {{ '/guide/running/' | relative_url }}). O navegador nunca fala com o management UI direto. Em development, com o management UI no bundle, os mesmos beacons passam pelo proxy do `boto run` até o management UI (`/spas/<nome>/rum`).
 
 As configurações ficam em `config/plugins.rb` do spa, no `:telemetry`:
 

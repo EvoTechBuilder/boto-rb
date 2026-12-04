@@ -108,12 +108,12 @@ Aplica, desfaz ou lista as migrations dos projetos com `:database`. Precisa da g
 
 Sinopse: `boto run [projeto] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--no-reload]`
 
-Sobe os serviços da solution, ou só o projeto e as refs dele, num processo. Com um projeto `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço segue na própria porta. Um spa servido ganha o Vite (`npm run dev`) com proxy para as APIs. Fora de `development`, sem reload.
+Sobe os serviços da solution, ou só o projeto e as refs dele, num processo. Com um projeto `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço segue na própria porta. Um spa servido ganha o Vite (`npm run dev`) com proxy para as APIs. Com a gem `boto-rb-management-ui` no bundle, o management UI também sobe ao lado da solution, em `BOTO_MANAGEMENT_PORT` (`3900` por padrão), e a telemetria dos serviços vai para ele. Fora de `development`, sem reload.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
 | `--port N` | `3000` | Primeira porta; cada serviço ganha a seguinte. `0` pede uma porta livre. Vence a variável `PORT` e o `.env` do projeto. |
-| `--host H` | `BOTO_HOST`, ou `127.0.0.1` | Endereço de bind. Fora do loopback em `development`, sem `BOTO_MONITOR_TOKEN`, gera um token por execução. |
+| `--host H` | `BOTO_HOST`, ou `127.0.0.1` | Endereço de bind. Fora do loopback em `development`, sem `BOTO_MONITOR_TOKEN`, gera um token por execução, para o ingest do management UI. |
 | `--shutdown-timeout N` | `25` | Segundos para esperar as requisições em andamento no shutdown. |
 | `--drain-delay N` | `0` | Segundos de atendimento depois de o readiness virar `503`. |
 | `--processes N\|auto` | `1` | Processos por fork: `N`, ou `auto` para o número de núcleos. Com reload em `development`, fica em 1. |
@@ -204,7 +204,7 @@ Não tem flags.
 
 Sinopse: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
 
-Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos.
+Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos. Com `BOTO_PROJECT=management-ui`, sobe o management UI no lugar: o painel e o monitor, sem projeto próprio, e precisa da gem `boto-rb-management-ui` no bundle.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -216,7 +216,7 @@ Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produç
 
 Sinopse: `boto deploy prepare <projeto> --out DIR`
 
-Monta a solution reduzida de um serviço: o fecho das refs, um Botofile só com eles e só as gems desses grupos. Um spa sem refs leva o `src/api/` fresco. O `DIR` precisa estar fora da solution e vazio. Sem projeto, usa `BOTO_PROJECT`.
+Monta a solution reduzida de um serviço: o fecho das refs, um Botofile só com eles e só as gems desses grupos. Um spa sem refs leva o `src/api/` fresco. O `DIR` precisa estar fora da solution e vazio. Sem projeto, usa `BOTO_PROJECT`. O management UI é preparado com `boto deploy prepare management-ui --out DIR`: ele não tem pasta de projeto, então o comando não leva projeto nenhum.
 
 | Flag | Padrão | Descrição |
 |---|---|---|

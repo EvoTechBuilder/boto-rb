@@ -1,9 +1,9 @@
 # boto-rb-gateway
 
-Entry point and monitor of a Boto solution. In development, the `gateway`
-template mounts the solution's HTTP services in one process, each under
-`/<project>`. In production, the gateway receives batches from the agent
-(`boto-rb-telemetry`), stores the monitor data and serves the `/_boto` panel.
+Entry point of a Boto solution. In development, the `gateway` template mounts
+the solution's HTTP services in one process, each under `/<project>`. In
+production, each service is its own deploy behind the ingress, and the gateway
+mounts nothing. The panel and the monitor live in `boto-rb-management-ui`.
 
 ## Installation
 
@@ -21,12 +21,12 @@ bin/dev
 # apps/gateway/config/plugins.rb
 Boto::Plugin.configure do |plugin|
   plugin.use :health
-  plugin.use :gateway, prefixes: { "users" => "/accounts" }, retention: { metrics: 7, traces: 3 }
+  plugin.use :gateway, prefixes: { "users" => "/accounts" }
 end
 ```
 
 ## Documentation
 
-Options, the ingest endpoint, storage, retention and the panel:
+Prefixes, the status at `GET /` and how the gateway runs in production:
 [Running the solution](https://evotechbuilder.github.io/boto-rb/guide/running/)
 and [`:gateway` in the plugin reference](https://evotechbuilder.github.io/boto-rb/reference/plugins/).

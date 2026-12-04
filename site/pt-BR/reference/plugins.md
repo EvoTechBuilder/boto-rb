@@ -236,7 +236,7 @@ plugin.use :pubsub, on_publish_error: :log
 
 **Gem:** `boto-rb-telemetry`. **Escopo:** global. De preferência logo depois do `:health`.
 
-O agente de monitoramento: conta requisições por rota e status, operations, erros agrupados, traces amostrados, N+1 e runtime. Envia os lotes ao gateway (`BOTO_MONITOR_URL`, com `BOTO_MONITOR_TOKEN`), ou ao gateway do mesmo processo em `development`. Sem destino e sem `log:`, as requisições passam direto.
+O agente de monitoramento: conta requisições por rota e status, operations, erros agrupados, traces amostrados, N+1 e runtime. Envia os lotes ao management UI (`BOTO_MONITOR_URL`, com `BOTO_MONITOR_TOKEN`), ou ao management UI do mesmo processo em `development`. Sem destino e sem `log:`, as requisições passam direto.
 
 ```ruby
 plugin.use :health
@@ -259,19 +259,15 @@ plugin.use :telemetry, sample: 0.1, slow: 1, filter: %w[cpf], browser: { sample:
 
 ## `:gateway`
 
-**Gem:** `boto-rb-gateway`. **Escopo:** global. Um projeto `gateway` monta os serviços das refs dele, e em `production` só recebe e guarda o monitor. Não roteia tráfego em `production`: quem roteia é o ingress.
+**Gem:** `boto-rb-gateway`. **Escopo:** global. Um projeto `gateway` monta os serviços das refs dele, sob os prefixos, em `development`. Em `production` não monta nada: quem roteia é o ingress, e cada serviço é um deploy próprio. O painel e o monitor ficam no management UI (veja {{ '/guide/running/' | relative_url }}).
 
 ```ruby
 plugin.use :health
-plugin.use :gateway, retention: { metrics: 7, traces: 3 }
 plugin.use :gateway, prefixes: { "users" => "/contas" }
 ```
 
 | Opção | Padrão | Descrição |
 |---|---|---|
-| `prefixes:` | `{}` | Hash `serviço => prefixo`, com o prefixo com que cada serviço aparece no gateway. Sem entrada, vale o nome do projeto. |
-| `panel:` | `nil` | Liga o painel `/_boto`. `nil` liga em `development` e `production`, e fica desligado nos outros ambientes. `true` ou `false` forçam. |
-| `retention:` | `{ metrics: 7, traces: 3 }` | Dias de guarda das métricas e dos traces, em `production`. Só as chaves `metrics:` e `traces:`, com inteiros positivos. |
-| `public_ingest:` | `false` | Libera o `POST /_boto/ingest` para um lote repassado por proxy público. Sem isso, o gateway recusa com `403`. |
+| `prefixes:` | `{}` | Hash `serviço => prefixo`, com o prefixo com que cada serviço aparece no gateway. Sem entrada, vale o nome do projeto. Só se aplica em `development`. |
 
-Em `production`, o gateway exige o `:auth` do projeto para proteger o painel, a variável `BOTO_MONITOR_TOKEN` no ambiente do gateway e um banco em `config/database.yml`, onde fica o monitor. Sem eles, o boot falha.
+`GET /` responde `{"status":"up"}`, e acrescenta `panel` com o endereço do management UI quando a execução define `BOTO_MANAGEMENT_URL`. As opções `retention:`, `panel:` e `public_ingest:` foram para o management UI (`BOTO_MONITOR_RETENTION`, `BOTO_MONITOR_PUBLIC_INGEST`); passá-las ao `:gateway` falha no boot.

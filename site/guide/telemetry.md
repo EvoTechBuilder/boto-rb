@@ -33,37 +33,23 @@ end
 The gem depends on `boto-rb` at the same version. Right after `:health`,
 `/health` does not generate a log line or a trace.
 
-The agent sends the batches to the gateway (the `boto-rb-gateway` gem), which stores
-the data and shows everything in the Monitor tab of the `/_boto` panel:
+The agent sends the batches to the management UI (the `boto-rb-management-ui` gem), which
+stores the data and shows everything in the Monitor tab of the panel:
 
-- **Development:** the solution's gateway runs in the same process. Nothing is needed
-  without the sending variable; the data stays in memory, for the last hour.
-- **Production:** the gateway project receives the batches at `/_boto/ingest` and stores
-  them in the database (SQLite by default, or Postgres), with configurable retention. The
-  service sets `BOTO_MONITOR_URL` (the gateway's address) and
-  `BOTO_MONITOR_TOKEN` (the token the gateway checks). Without `BOTO_MONITOR_URL`,
+- **Development:** the agent hands the batches to the management UI in the same process,
+  with no sending variable. The management UI runs beside `boto run`, on its own port
+  (`BOTO_MANAGEMENT_PORT`, 3900 by default), and the data stays in memory, for the last hour.
+- **Production:** the management UI is a service of its own. It receives the batches at
+  `/ingest` and stores them in the database (SQLite by default, or Postgres), with
+  configurable retention. The service sets `BOTO_MONITOR_URL` (the management UI's address)
+  and `BOTO_MONITOR_TOKEN` (the token the management UI checks). Without `BOTO_MONITOR_URL`,
   the agent collects nothing in production.
 
-```ruby
-Boto::Plugin.configure do |plugin|
-  plugin.use :health
-  plugin.use :gateway, retention: { metrics: 7, traces: 3 }   # days
-end
-```
-{: data-file="apps/borda/config/plugins.rb" }
-
-The panel's `:auth`, in the production environment:
-
-```ruby
-Boto::Plugin.configure do |plugin|
-  plugin.use :auth, strategy: :basic,
-                    credentials: -> { plugin.env.fetch("PANEL_USERS").split(",").to_h { _1.split(":", 2) } }
-end
-```
-{: data-file="apps/borda/config/environments/production/plugins.rb" }
+The management UI's variables, its users and its retention are in
+{{ '/guide/running/' | relative_url }}.
 
 The log example below shows the line of a request with a trace; the `trace_id`
-leads to the trace in the panel:
+leads to the trace in the management UI:
 
 ```json
 {"time":"2026-12-01T12:00:00.123Z","level":"info","project":"pedidos","method":"GET","route":"/users/:id","path":"/users/42","status":200,"duration_ms":12.4,"trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"00f067aa0ba902b7"}
@@ -73,14 +59,14 @@ The body and headers never go into the log or the traces, and the values of sens
 query parameters come out as `[FILTERED]`.
 
 Traces link the services: when a request to `pedidos` calls `catalogo` over
-HTTP (`Net::HTTP`), the `traceparent` header carries the trace onward, and the panel
+HTTP (`Net::HTTP`), the `traceparent` header carries the trace onward, and the management UI
 shows the `catalogo` trace below the span of the call. The `propagate:` option chooses
 which hosts get the header. The N+1 shows up in the service's N+1 tab and as a badge
 on the routes.
 
 The rest of this page details the options, the `BOTO_MONITOR_*` variables, the
 batch format and the migration from 0.26. The monitor and the panel are described in the
-[gateway README](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-gateway).
+[management UI README](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-management-ui).
 
 ## Options
 
@@ -113,20 +99,20 @@ message (see [Migration from 0.26](#migration-from-026)).
 
 Read from the environment and from the project's `.env` files:
 
-- `BOTO_MONITOR_URL`: the gateway's address in production, such as
-  `http://borda:3000`. Without it, the agent sends nothing.
+- `BOTO_MONITOR_URL`: the management UI's address in production, such as
+  `http://management-ui:3000`. Without it, the agent sends nothing.
 - `BOTO_MONITOR_TOKEN`: token for sending. Required when
-  `BOTO_MONITOR_URL` is set (without it, the boot fails). The gateway refuses
+  `BOTO_MONITOR_URL` is set (without it, the boot fails). The management UI refuses
   batches without the same token.
 - `BOTO_MONITOR_INTERVAL`: seconds between batches. Default: `10`. Does not apply
   in development.
 
 Where the batches go, per environment:
 
-| Environment | Batch destination | What happens without a gateway |
+| Environment | Batch destination | What happens without a management UI |
 |---|---|---|
-| development | the gateway of the same process, without HTTP, without a token, every 2 s | the agent keeps collecting, but no batch is stored; `boto run` warns |
-| production with `BOTO_MONITOR_URL` | HTTP to `<url>/_boto/ingest`, with `Authorization: Bearer` and gzip | not applicable |
+| development | the management UI of the same process, without HTTP, without a token, every 2 s | the agent keeps collecting, but no batch is stored; `boto run` warns |
+| production with `BOTO_MONITOR_URL` | HTTP to `<url>/ingest`, with `Authorization: Bearer` and gzip | not applicable |
 | production without `BOTO_MONITOR_URL` | none | the agent does not collect; only the log, if on |
 
 In production, without `BOTO_MONITOR_URL` and with `log: false`, the request goes straight through,
@@ -168,7 +154,7 @@ A trace keeps the request and, inside it, spans of:
 
 Outgoing calls to a host allowed by `propagate:` send the `traceparent` header,
 with the parent in the `http` span. When the called service is also a service in the
-solution, its trace hangs under that span in the panel. Its trace is also stored, with the
+solution, its trace hangs under that span in the management UI. Its trace is also stored, with the
 reason `parent`, when the caller sampled the request.
 
 The SQL comes out without values: string and number literals become `?`, `IN (...)` becomes
@@ -246,18 +232,18 @@ after each worker's fork, and the request never waits for the network.
 - Each failure becomes a line on `stderr` with the reason, at most one per minute.
 - The process's `stop` sends the last batch, waiting up to 5 s.
 
-A sending failure does not reach the panel in this version: the count stays in the process,
-but it does not go into the batch nor is it sent to the gateway.
+A sending failure does not reach the management UI in this version: the count stays in the process,
+but it does not go into the batch nor is it sent to the management UI.
 
 ## Batch
 
-The batch is JSON with gzip, sent by `POST` to `<url>/_boto/ingest`. The top-level keys are
+The batch is JSON with gzip, sent by `POST` to `<url>/ingest`. The top-level keys are
 `version`, `service` (the project folder's name), `instance`
 (the process hostname), `process` (the pid), `boto`, `started_at`, `from`, `to`,
 `routes`, `operations`, `in_flight`, `errors`, `n_plus_ones`, `traces` and
 `runtime`. The durations come in seconds, as floats. The histograms have 15
 buckets: from 5 ms to 10 s, plus one above 10 s. An `http` span carries an `id`, the
-parent id sent in the `traceparent` header; the gateway uses this id to link the traces
+parent id sent in the `traceparent` header; the management UI uses this id to link the traces
 of the services.
 
 `routes` and `operations` only carry what changed since the previous batch. The full format
