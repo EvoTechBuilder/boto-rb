@@ -122,7 +122,7 @@ gem "sqlite3", "~> 2.0", group: [:boto_project_sales]
 Boto::Plugin.configure do |plugin|
   # Probes: GET /health/live (always 200) and GET /health/ready (503 while a check fails). No token needed.
   plugin.use :health
-  # Browser telemetry: the page's vitals and errors go to POST <base>_boto/rum and are relayed to the gateway.
+  # Browser telemetry: the page's vitals and errors go to POST <base>_boto/rum and are relayed to the management ui.
   plugin.use :telemetry, browser: {}
 end
 ```
@@ -138,7 +138,7 @@ npm install
 ```
 
 ```text
-added 69 packages, and audited 70 packages in 4s
+added 69 packages, and audited 70 packages in 5s
 
 9 packages are looking for funding
   run `npm fund` for details
@@ -228,9 +228,9 @@ transforming...
 ✓ 31 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                  0.32 kB │ gzip:  0.24 kB
-dist/assets/index-Bl8XJ2Iz.js  197.02 kB │ gzip: 62.66 kB
-✓ built in 293ms
+dist/index.html                  0.32 kB │ gzip:  0.23 kB
+dist/assets/index-K7HwftoL.js  197.02 kB │ gzip: 62.67 kB
+✓ built in 332ms
 ```
 
 The build passes, and the `dist/` folder is ready.
@@ -324,9 +324,9 @@ transforming...
 ✓ 31 modules transformed.
 rendering chunks...
 computing gzip size...
-dist/index.html                  0.32 kB │ gzip:  0.24 kB
-dist/assets/index-Bl8XJ2Iz.js  197.02 kB │ gzip: 62.66 kB
-✓ built in 297ms
+dist/index.html                  0.32 kB │ gzip:  0.23 kB
+dist/assets/index-K7HwftoL.js  197.02 kB │ gzip: 62.67 kB
+✓ built in 312ms
 ```
 
 The build passes again.

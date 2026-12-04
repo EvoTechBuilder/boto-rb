@@ -653,6 +653,10 @@ rec "$LOG" 'bin/boto bundle'
 rec "$LOG" 'cat Botofile'
 rec "$LOG" 'cat Gemfile.projects'
 rec "$LOG" 'cat apps/gateway/config/plugins.rb'
+printf '\n# passo manual: o painel e o monitor vem da gem boto-rb-management-ui; adiciono ao Gemfile da raiz e rodo o boto bundle\n' >> "$LOG"
+ruby -i -pe 'print "gem \"boto-rb-management-ui\"\n\n" if $_.start_with?("# Gems of each project")' Gemfile
+rec "$LOG" 'cat Gemfile'
+rec "$LOG" 'bin/boto bundle'
 for run in 1 2 3; do
   printf '\n# checagem da solution inteira, rodada %s de 3\n' "$run" >> "$LOG"
   rec "$LOG" 'bin/boto check'
@@ -664,8 +668,11 @@ c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/"
 c "curl -s -i 127.0.0.1:3000/sales/products"
 c "curl -s -i -H \"Authorization: Bearer dev-token\" 127.0.0.1:3000/sales/products/1"
 c "curl -s -i 127.0.0.1:3000/storefront/"
+c "curl -s -i 127.0.0.1:3000/storefront/_boto/telemetry.json"
+c "curl -s -o /dev/null -w '%{http_code} %{content_type}\\n' 127.0.0.1:3900/"
+c "curl -s 127.0.0.1:3900/services.json"
 kill $PID; wait $PID 2>/dev/null
-printf '$ kill %s   # encerra o bin/dev (o pai; o Vite e os servicos sao filhos dele)\n' "$PID" >> "$LOG"
+printf '$ kill %s   # encerra o bin/dev (o pai; o Vite, os servicos e o management UI sao filhos dele)\n' "$PID" >> "$LOG"
 printf '# saida do bin/dev:\n' >> "$LOG"; cat "$WORK/logs/dev-ch10.log" >> "$LOG"; echo >> "$LOG"
 sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta do gateway depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
 printf '$ lsof -nP -iTCP -sTCP:LISTEN | grep -E "ruby|node"   # processos ruby/node ainda escutando (vazio = nenhum)\n' >> "$LOG"; lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -E "ruby|node" | sed "s/$(id -un)/user/g" >> "$LOG"; echo >> "$LOG"

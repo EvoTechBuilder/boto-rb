@@ -46,7 +46,7 @@ done
 
 cd "$WORK/gems"
 for g in boto-rb boto-rb-data boto-rb-security boto-rb-redis boto-rb-swaggerui \
-         boto-rb-scalar boto-rb-telemetry boto-rb-gateway boto-rb-cli; do
+         boto-rb-scalar boto-rb-telemetry boto-rb-management-ui boto-rb-gateway boto-rb-cli; do
   gem install --no-document "$g.gem"
 done
 
@@ -115,8 +115,10 @@ Observações:
     bin/boto client --check; npm run build (passa)
 10  bin/boto help add; bin/boto templates install boto-rb-gateway; bin/boto bundle; bin/boto templates list;
     bin/boto add gateway gateway --refs sales,storefront; cat apps/gateway/Gemfile; bin/boto bundle;
-    cat Botofile, Gemfile.projects, plugins.rb; bin/boto check (3 rodadas, solution inteira);
-    bin/dev & + curl / (gateway), /sales/products, /sales/products/1 com token, /storefront/ + kill; lsof
+    cat Botofile, Gemfile.projects, plugins.rb; gem "boto-rb-management-ui" no Gemfile da raiz; cat Gemfile;
+    bin/boto bundle; bin/boto check (3 rodadas, solution inteira);
+    bin/dev & + curl / (gateway), /sales/products, /sales/products/1 com token, /storefront/,
+    /storefront/_boto/telemetry.json, :3900/ e :3900/services.json (management UI) + kill; lsof
 11  bin/boto help deploy; bin/boto deploy prepare sales --out $WORK/deploy/sales; ls -l; find; cat Botofile,
     Gemfile.projects, .bundle/config; find ... -name "*.sqlite3" | wc -l (0); docker info;
     docker build -f apps/sales/Dockerfile -t store-sales-tutorial .; docker image ls store-sales-tutorial

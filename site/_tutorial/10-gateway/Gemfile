@@ -8,6 +8,8 @@ group :test do
   gem "minitest", "~> 6.0"
 end
 
+gem "boto-rb-management-ui"
+
 # Gems of each project (apps/*/Gemfile, libs/*/Gemfile, workers/*/Gemfile), written by `boto bundle`.
 eval_gemfile "Gemfile.projects"
 gem "boto-rb-gateway"

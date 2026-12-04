@@ -43,6 +43,10 @@ GEM
       sequel (~> 5.0)
     boto-rb-gateway (0.30.0)
       boto-rb (= 0.30.0)
+    boto-rb-management-ui (0.30.0)
+      boto-rb (= 0.30.0)
+      boto-rb-data (= 0.30.0)
+      boto-rb-security (= 0.30.0)
     boto-rb-security (0.30.0)
       boto-rb (= 0.30.0)
       jwt (~> 3.0)
@@ -138,6 +142,7 @@ DEPENDENCIES
   boto-rb-cli (~> 0.30.0)
   boto-rb-data (~> 0.30.0)
   boto-rb-gateway
+  boto-rb-management-ui
   boto-rb-security (~> 0.30.0)
   boto-rb-telemetry (~> 0.30.0)
   minitest (~> 6.0)
@@ -158,6 +163,7 @@ CHECKSUMS
   boto-rb-cli (0.30.0) sha256=94ff53f634a66af3d9249152e8e023b006d0815368de28d93851261873cbd025
   boto-rb-data (0.30.0) sha256=82feb98038e926b0b755e9695b19151079989b25b1409d8505d2a9ec92219123
   boto-rb-gateway (0.30.0) sha256=f2880dde234c538e575333a4fd7d08e5019684de4dd726e4f713993d5b9e2ada
+  boto-rb-management-ui (0.30.0)
   boto-rb-security (0.30.0) sha256=b94fbf36bede7d8521ba3a31d8610abaa74174d0633a5cb500fc45e4e88904f9
   boto-rb-telemetry (0.30.0) sha256=62d8924e9b521ce74b8fdefd6af292ba07bec04962031aa8cf7d4ca5906c5dc5
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
