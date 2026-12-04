@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "sequel"
+
 module Boto
   module Database
     # Databases of the running projects, keyed by namespace. The :database plugin fills it at start and
@@ -24,6 +26,16 @@ module Boto
         def for(namespace)
           database = @lock.synchronize { @registry[namespace] }
           database || raise(MissingDatabaseError, namespace)
+        end
+
+        # Opens a database with no project behind it, e.g. the management UI in production. A new
+        # Sequel::Database on every call, not registered: the caller owns it and must disconnect it.
+        def open(url, max_connections:, logger: nil)
+          Boto::Database::SqliteUrl.prepare(url)
+          Sequel.connect(url, max_connections: max_connections, test: true, logger: logger)
+        rescue StandardError => error
+          # cause: nil keeps the driver error, which may print the URL, out of the boot report.
+          raise Boto::Database::ConnectionError, "database: could not connect (#{error.class})", cause: nil
         end
       end
     end

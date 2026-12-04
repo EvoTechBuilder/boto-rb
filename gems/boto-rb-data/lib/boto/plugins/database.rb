@@ -52,13 +52,8 @@ module Boto
         "#<#{self.class.name} target=#{masked_target} pool=#{@pool}>"
       end
 
-      # A new Sequel::Database on every call, not registered: the caller owns it and must disconnect it.
       def open_connection
-        Boto::Database::SqliteUrl.prepare(@target)
-        Sequel.connect(@target, max_connections: @pool, test: true, logger: @logger)
-      rescue StandardError => error
-        # cause: nil keeps the driver error, which may print the URL, out of the boot report.
-        raise Boto::Database::ConnectionError, "database: could not connect (#{error.class})", cause: nil
+        Boto::Database::Connections.open(@target, max_connections: @pool, logger: @logger)
       end
 
       private

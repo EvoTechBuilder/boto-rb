@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "sequel"
+require "tmpdir"
 
 class ConnectionsTest < Minitest::Test
   module CatalogoTestShop; end
@@ -36,5 +37,25 @@ class ConnectionsTest < Minitest::Test
 
     assert_equal "#{CatalogoTestShop} has no database: create config/database.yml, or add plugin.use :database to its config/plugins.rb",
                  error.message
+  end
+
+  def test_open_connects_to_a_sqlite_file_in_a_new_folder
+    Dir.mktmpdir do |dir|
+      database = Boto::Database::Connections.open("sqlite://#{dir}/nova/x.sqlite3", max_connections: 1)
+
+      assert database.test_connection
+    ensure
+      database&.disconnect
+    end
+  end
+
+  def test_open_failure_raises_connection_error_without_the_url
+    error = assert_raises(Boto::Database::ConnectionError) do
+      Boto::Database::Connections.open("postgres://app:s3cret@127.0.0.1:1/nada", max_connections: 1)
+    end
+
+    assert_match(/\Adatabase: could not connect \(\w+(::\w+)*\)\z/, error.message)
+    refute_includes error.message, "s3cret"
+    assert_nil error.cause
   end
 end
