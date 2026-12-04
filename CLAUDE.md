@@ -553,7 +553,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 ## Roadmap
 
-Versão atual: 0.33.0. As propostas aprovadas ficam em `docs/proposals/` e os
+Versão atual: 0.33.1. As propostas aprovadas ficam em `docs/proposals/` e os
 planos em `docs/plans/`.
 
 - **Fase 0 (concluída)**: monorepo com as gems `boto-rb` (core) e
