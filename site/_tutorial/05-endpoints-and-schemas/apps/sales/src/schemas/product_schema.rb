@@ -2,6 +2,6 @@
 
 class Sales::ProductSchema < Boto::Schema
   field :id, Integer
-  field :name, String
-  field :price, BigDecimal
+  field :name, String, max: 120
+  field :price, BigDecimal, precision: 10, scale: 2
 end

@@ -151,8 +151,8 @@ create apps/sales/test/schemas/product_schema_test.rb
 # frozen_string_literal: true
 
 class Sales::ProductInputSchema < Boto::Schema
-  field :name, String
-  field :price, BigDecimal
+  field :name, String, max: 120
+  field :price, BigDecimal, precision: 10, scale: 2
 end
 ```
 {: data-file="apps/sales/src/schemas/product_input_schema.rb" }
@@ -162,8 +162,8 @@ end
 
 class Sales::ProductSchema < Boto::Schema
   field :id, Integer
-  field :name, String
-  field :price, BigDecimal
+  field :name, String, max: 120
+  field :price, BigDecimal, precision: 10, scale: 2
 end
 ```
 {: data-file="apps/sales/src/schemas/product_schema.rb" }

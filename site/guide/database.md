@@ -61,8 +61,8 @@ end
 
 - **Typed and strict:** the same `field` as the schemas (`String`, `Integer`,
   `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::Uuid`,
-  `Boto::Json`, with `required:`, `min:`, `max:`, `pattern:` and `enum:`). The `new`
-  and the `with` validate everything, without converting, and raise `Boto::Model::Invalid` with
+  `Boto::Json`, with `required:`, `min:`, `max:`, `pattern:`, `enum:`, `precision:` and
+  `scale:`). The `new` and the `with` validate everything, without converting, and raise `Boto::Model::Invalid` with
   all the errors.
 - **Immutable and by value**, like a `Data`: `with`, `==`, `to_h` and pattern
   matching.

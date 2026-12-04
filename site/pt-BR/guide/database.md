@@ -61,8 +61,8 @@ end
 
 - **Tipados e estritos:** o mesmo `field` dos schemas (`String`, `Integer`,
   `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::Uuid`,
-  `Boto::Json`, com `required:`, `min:`, `max:`, `pattern:` e `enum:`). O `new`
-  e o `with` validam tudo, sem converter, e levantam `Boto::Model::Invalid` com
+  `Boto::Json`, com `required:`, `min:`, `max:`, `pattern:`, `enum:`, `precision:` e
+  `scale:`). O `new` e o `with` validam tudo, sem converter, e levantam `Boto::Model::Invalid` com
   todos os erros.
 - **Imutáveis e por valor**, como um `Data`: `with`, `==`, `to_h` e pattern
   matching.

@@ -620,8 +620,8 @@ cat > apps/sales/src/schemas/product_schema.rb <<'EOF'
 
 class Sales::ProductSchema < Boto::Schema
   field :id, Integer
-  field :title, String
-  field :price, BigDecimal
+  field :title, String, max: 120
+  field :price, BigDecimal, precision: 10, scale: 2
 end
 EOF
 rec "$LOG" 'bin/boto client'
@@ -633,8 +633,8 @@ cat > apps/sales/src/schemas/product_schema.rb <<'EOF'
 
 class Sales::ProductSchema < Boto::Schema
   field :id, Integer
-  field :name, String
-  field :price, BigDecimal
+  field :name, String, max: 120
+  field :price, BigDecimal, precision: 10, scale: 2
 end
 EOF
 rec "$LOG" 'bin/boto client'

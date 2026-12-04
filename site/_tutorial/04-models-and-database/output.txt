@@ -33,19 +33,19 @@ create apps/sales/test/repositories/product_repository_test.rb
 # exit 0
 
 $ bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,2}"
-create apps/sales/db/migrations/20261204063002_create_products.rb
+create apps/sales/db/migrations/20261204065329_create_products.rb
 # exit 0
 
 $ bin/boto db status
-sales  down  20261204063002_create_products.rb
+sales  down  20261204065329_create_products.rb
 # exit 0
 
 $ bin/boto db migrate
-sales: migrated 20261204063002_create_products.rb
+sales: migrated 20261204065329_create_products.rb
 # exit 0
 
 $ bin/boto db status
-sales  up    20261204063002_create_products.rb
+sales  up    20261204065329_create_products.rb
 # exit 0
 
 $ cat libs/catalog/src/models/product.rb
@@ -82,7 +82,7 @@ create apps/sales/src/models/order.rb
 create apps/sales/test/models/order_test.rb
 create apps/sales/src/repositories/order_repository.rb
 create apps/sales/test/repositories/order_repository_test.rb
-create apps/sales/db/migrations/20261204063003_create_orders.rb
+create apps/sales/db/migrations/20261204065330_create_orders.rb
 model Sales::Order  table orders  id: integer  belongs_to: product
 # exit 0
 
@@ -107,12 +107,12 @@ end
 # exit 0
 
 $ bin/boto db migrate
-sales: migrated 20261204063003_create_orders.rb
+sales: migrated 20261204065330_create_orders.rb
 # exit 0
 
 $ bin/boto db status
-sales  up    20261204063002_create_products.rb
-sales  up    20261204063003_create_orders.rb
+sales  up    20261204065329_create_products.rb
+sales  up    20261204065330_create_orders.rb
 # exit 0
 
 $ bin/boto check
@@ -120,16 +120,16 @@ No isolation violations in 2 projects
 # exit 0
 
 $ bin/boto test sales
-sales: migrated 20261204063002_create_products.rb
-sales: migrated 20261204063003_create_orders.rb
+sales: migrated 20261204065329_create_products.rb
+sales: migrated 20261204065330_create_orders.rb
 == sales
-Run options: --seed 27862
+Run options: --seed 5867
 
 # Running:
 
-.F..F....
+..F.....F
 
-Finished in 0.003591s, 2506.2657 runs/s, 2784.7396 assertions/s.
+Finished in 0.003673s, 2450.3131 runs/s, 2722.5701 assertions/s.
 
   1) Failure:
 Sales::OrderRepositoryTest#test_create_and_find [test/repositories/order_repository_test.rb:7]:
@@ -181,13 +181,13 @@ end
 
 $ bin/boto test sales
 == sales
-Run options: --seed 25009
+Run options: --seed 34168
 
 # Running:
 
 .........
 
-Finished in 0.004000s, 2250.0000 runs/s, 2500.0000 assertions/s.
+Finished in 0.005684s, 1583.3920 runs/s, 1759.3244 assertions/s.
 
 9 runs, 10 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -195,13 +195,13 @@ Finished in 0.004000s, 2250.0000 runs/s, 2500.0000 assertions/s.
 
 $ bin/boto test catalog
 == catalog
-Run options: --seed 55468
+Run options: --seed 47581
 
 # Running:
 
 .....
 
-Finished in 0.002027s, 2466.6995 runs/s, 2466.6995 assertions/s.
+Finished in 0.001682s, 2972.6516 runs/s, 2972.6516 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -211,13 +211,13 @@ Finished in 0.002027s, 2466.6995 runs/s, 2466.6995 assertions/s.
 # o boto roda de qualquer pasta da solution: dentro de apps/sales, o projeto padrao e o sales
 $ cd apps/sales && boto test
 == sales
-Run options: --seed 45620
+Run options: --seed 44405
 
 # Running:
 
 .........
 
-Finished in 0.002921s, 3081.1366 runs/s, 3423.4851 assertions/s.
+Finished in 0.005525s, 1628.9593 runs/s, 1809.9548 assertions/s.
 
 9 runs, 10 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
