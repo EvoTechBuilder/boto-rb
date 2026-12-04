@@ -14,9 +14,9 @@ module Boto
       def self.build(name, type, required:, existing:, precision: nil, scale: nil, text: false, **constraints)
         symbol = validate_name!(name, existing)
         validate_type!(type)
-        DatabaseOptions.validate!(type, precision:, scale:, text:)
+        DatabaseOptions.validate!(type, text:)
         Definition.new(
-          name: symbol, type:, scalar: Types.build(type, **constraints), required:,
+          name: symbol, type:, scalar: Types.build(type, precision:, scale:, **constraints), required:,
           constraints: constraints.freeze, precision:, scale:, text:
         )
       end

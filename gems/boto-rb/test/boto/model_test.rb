@@ -108,6 +108,20 @@ module Boto
       assert_equal [[:price, "must be a BigDecimal"]], invalid_errors(ModelTestShop::Product, name: "a", price: 12.5)
     end
 
+    def test_bigdecimal_rejects_more_decimal_places_than_scale
+      assert_equal [[:price, "must have at most 2 decimal places"]],
+                   invalid_errors(ModelTestShop::Product, name: "a", price: BigDecimal("1.234"))
+    end
+
+    def test_bigdecimal_rejects_more_integer_digits_than_precision_allows
+      assert_equal [[:price, "must have at most 8 digits before the decimal point"]],
+                   invalid_errors(ModelTestShop::Product, name: "a", price: BigDecimal("123456789"))
+    end
+
+    def test_bigdecimal_accepts_the_largest_value_precision_and_scale_allow
+      assert_equal BigDecimal("12345678.99"), product(price: BigDecimal("12345678.99")).price
+    end
+
     def test_float_rejects_integer
       assert_equal [[:score, "must be a Float"]], invalid_errors(ModelTestShop::Event, on: Date.today, at: Time.now, score: 1)
     end
