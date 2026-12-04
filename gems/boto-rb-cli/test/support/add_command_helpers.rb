@@ -61,7 +61,7 @@ module AddCommandHelpers
   end
 
   def write_ping(dir)
-    File.write(File.join(dir, "apps/api/endpoints/ping.rb"), <<~RUBY)
+    File.write(File.join(dir, "apps/api/src/endpoints/ping.rb"), <<~RUBY)
       # frozen_string_literal: true
 
       class Api::Ping < Boto::Endpoint

@@ -26,8 +26,8 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
       result = copy(root, out, "pedidos")
 
       assert_equal({ projects: %w[dominio pedidos], skipped: %w[clientes] }, result)
-      assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
-      assert_path_exists File.join(out, "libs/dominio/endpoints/customer.rb")
+      assert_path_exists File.join(out, "apps/pedidos/src/endpoints/order.rb")
+      assert_path_exists File.join(out, "libs/dominio/src/endpoints/customer.rb")
       refute_path_exists File.join(out, "apps/clientes")
     end
   end
@@ -144,12 +144,12 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
 
   def write_solution(root, pedidos_gemfile: nil)
     write(root, "Botofile", BOTOFILE)
-    write(root, "libs/dominio/endpoints/customer.rb", "class Dominio::Customer; end\n")
+    write(root, "libs/dominio/src/endpoints/customer.rb", "class Dominio::Customer; end\n")
     write(root, "libs/dominio/test/customer_test.rb", "x")
-    write(root, "apps/pedidos/endpoints/order.rb", "class Pedidos::Order; end\n")
+    write(root, "apps/pedidos/src/endpoints/order.rb", "class Pedidos::Order; end\n")
     write(root, "apps/pedidos/config/app.rb", "Boto.configure {}\n")
     write(root, "apps/pedidos/Gemfile", pedidos_gemfile) if pedidos_gemfile
-    write(root, "apps/clientes/endpoints/client.rb", "class Clientes::Client; end\n")
+    write(root, "apps/clientes/src/endpoints/client.rb", "class Clientes::Client; end\n")
     %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, _1, "x") }
     write(root, "config/credentials/x.yml.enc", "x")
   end

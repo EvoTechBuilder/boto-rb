@@ -1,8 +1,5 @@
 # frozen_string_literal: true
 
-require "erb"
-require "fileutils"
-
 module Boto
   module CLI
     module Gemfiles
@@ -34,8 +31,6 @@ module Boto
           return [] if @legacy
 
           gems = ProjectGems.new(http: @http, driver: @driver, template_gem: @template_gem, frontend: frontend?).lines
-          return write_frontend_gemfile(gems) if frontend?
-
           Generators::Base.new(Generators::Base.official_dir(PROJECT_TEMPLATE))
                           .generate(project_dir, gems: gems, name: @project.name)
         end
@@ -58,18 +53,6 @@ module Boto
         end
 
         private
-
-        # The project template's bin/ would overwrite the frontend's own, so a frontend gets only the Gemfile rendered.
-        def write_frontend_gemfile(gems)
-          FileUtils.mkdir_p(project_dir)
-          File.write(File.join(project_dir, "Gemfile"), render_project_gemfile(gems))
-          ["Gemfile"]
-        end
-
-        def render_project_gemfile(gems)
-          source = File.read(File.join(Generators::Base.official_dir(PROJECT_TEMPLATE), "Gemfile.erb"))
-          ERB.new(source, trim_mode: Generators::Base::ERB_TRIM_MODE).result_with_hash(gems: gems, name: @project.name)
-        end
 
         def project_dir = File.join(@root, @project.path)
 

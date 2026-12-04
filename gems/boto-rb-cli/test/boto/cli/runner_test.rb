@@ -110,8 +110,8 @@ class Boto::CLI::RunnerTest < Minitest::Test
       project "billing", template: :library
       project "orders", template: :webapi
     BOTO
-    FileUtils.mkdir_p(File.join(@cwd, "apps/orders/endpoints"))
-    File.write(File.join(@cwd, "apps/orders/endpoints/receipt.rb"), "Billing::Invoice\n")
+    FileUtils.mkdir_p(File.join(@cwd, "apps/orders/src/endpoints"))
+    File.write(File.join(@cwd, "apps/orders/src/endpoints/receipt.rb"), "Billing::Invoice\n")
 
     status = runner.run(%w[run])
 
@@ -134,9 +134,9 @@ class Boto::CLI::RunnerTest < Minitest::Test
 
   def test_read_only_command_runs_from_a_folder_inside_the_solution
     write_orders_solution
-    FileUtils.mkdir_p(File.join(@cwd, "apps/orders/endpoints"))
+    FileUtils.mkdir_p(File.join(@cwd, "apps/orders/src/endpoints"))
 
-    status = runner_in(File.join(@cwd, "apps/orders/endpoints")).run(%w[graph])
+    status = runner_in(File.join(@cwd, "apps/orders/src/endpoints")).run(%w[graph])
 
     assert_equal 0, status
     assert_includes @out.string, "orders [webapi]"

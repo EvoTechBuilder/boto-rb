@@ -12,14 +12,25 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
       out = StringIO.new
       assert_equal 0, add_command(%w[webapi api], cwd: dir, out: out).call
 
-      %w[endpoints schemas test/endpoints test/schemas].each do |folder|
+      %w[src/endpoints src/models src/operations src/schemas test/endpoints test/schemas].each do |folder|
         assert File.file?(File.join(dir, "apps/api", folder, ".keep")), folder
       end
-      refute File.exist?(File.join(dir, "apps/api/endpoints/health.rb"))
-      refute File.exist?(File.join(dir, "apps/api/schemas/health_schema.rb"))
+      refute File.exist?(File.join(dir, "apps/api/endpoints"))
+      refute File.exist?(File.join(dir, "apps/api/bin"))
+      refute File.exist?(File.join(dir, "apps/api/src/endpoints/health.rb"))
+      refute File.exist?(File.join(dir, "apps/api/src/schemas/health_schema.rb"))
       assert_includes read(dir, "apps/api/test/test_helper.rb"), %(BOOT.app("api", env_name: "test"))
       assert_includes out.string, "create apps/api/test/config/health_test.rb"
       assert_includes out.string, "update Botofile"
+    end
+  end
+
+  def test_generated_api_passes_boto_check
+    with_solution do |dir|
+      add_command(%w[webapi api], cwd: dir).call
+      err = StringIO.new
+
+      assert_equal 0, Boto::CLI::Commands::Check.new([], out: StringIO.new, err: err, cwd: dir, env: {}).call, err.string
     end
   end
 

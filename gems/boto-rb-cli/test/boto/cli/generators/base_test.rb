@@ -44,7 +44,7 @@ class Boto::CLI::Generators::BaseTest < Minitest::Test
   def test_gemspec_packages_dotfile_templates
     spec = Gem::Specification.load(File.expand_path("../../../../boto-rb-cli.gemspec", __dir__))
     assert_includes spec.files, "templates/solution/.gitignore"
-    assert_includes spec.files, "templates/webapi/models/.keep"
+    assert_includes spec.files, "templates/webapi/src/models/.keep"
   end
 
   def test_leaves_no_erb_files_behind

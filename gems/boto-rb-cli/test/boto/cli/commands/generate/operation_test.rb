@@ -51,7 +51,7 @@ class Boto::CLI::GenerateOperationTest < Minitest::Test
 
     generate(%w[operation dominio create_product --skip-tests])
 
-    assert File.exist?(File.join(@dir, "libs/dominio/operations/create_product.rb"))
+    assert File.exist?(File.join(@dir, "libs/dominio/src/operations/create_product.rb"))
   end
 
   def test_operation_is_refused_when_a_model_has_the_same_constant
@@ -59,19 +59,19 @@ class Boto::CLI::GenerateOperationTest < Minitest::Test
 
     error = assert_raises(Boto::CLI::Error) { generate(%w[operation catalogo create_product]) }
 
-    assert_equal "Catalogo::CreateProduct already exists in apps/catalogo/models/create_product.rb", error.message
+    assert_equal "Catalogo::CreateProduct already exists in apps/catalogo/src/models/create_product.rb", error.message
     refute File.exist?(File.join(@dir, OPERATION_PATH))
   end
 
   def test_operation_is_refused_when_a_repository_has_the_same_constant
-    path = "apps/catalogo/repositories/thing_repository.rb"
+    path = "apps/catalogo/src/repositories/thing_repository.rb"
     FileUtils.mkdir_p(File.dirname(File.join(@dir, path)))
     File.write(File.join(@dir, path), "class Catalogo::ThingRepository; end\n")
 
     error = assert_raises(Boto::CLI::Error) { generate(%w[operation catalogo thing_repository]) }
 
     assert_equal "Catalogo::ThingRepository already exists in #{path}", error.message
-    refute File.exist?(File.join(@dir, "apps/catalogo/operations/thing_repository.rb"))
+    refute File.exist?(File.join(@dir, "apps/catalogo/src/operations/thing_repository.rb"))
   end
 
   def test_endpoint_is_refused_when_an_operation_has_the_same_constant
@@ -79,7 +79,7 @@ class Boto::CLI::GenerateOperationTest < Minitest::Test
 
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo create_product get /x]) }
 
-    assert_equal "Catalogo::CreateProduct already exists in apps/catalogo/operations/create_product.rb", error.message
+    assert_equal "Catalogo::CreateProduct already exists in apps/catalogo/src/operations/create_product.rb", error.message
   end
 
   def test_force_replaces_the_operation_but_not_a_clash_in_another_folder
@@ -90,6 +90,6 @@ class Boto::CLI::GenerateOperationTest < Minitest::Test
 
     error = assert_raises(Boto::CLI::Error) { generate(%w[operation catalogo create_product --force]) }
 
-    assert_equal "Catalogo::CreateProduct already exists in apps/catalogo/models/create_product.rb", error.message
+    assert_equal "Catalogo::CreateProduct already exists in apps/catalogo/src/models/create_product.rb", error.message
   end
 end

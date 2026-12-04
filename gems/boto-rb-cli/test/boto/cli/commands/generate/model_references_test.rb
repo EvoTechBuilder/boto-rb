@@ -6,7 +6,7 @@ require "support/generate_command_helpers"
 class Boto::CLI::GenerateModelReferencesTest < Minitest::Test
   include GenerateCommandHelpers
 
-  ORDER_MODEL_PATH = "apps/sales/models/order.rb"
+  ORDER_MODEL_PATH = "apps/sales/src/models/order.rb"
   ORDER_MIGRATION_PATH = "apps/sales/db/migrations/20261127130509_create_orders.rb"
   NOT_CREATED_NOTE = "note: products is not created by a migration of sales, so product_id has an index and no foreign key"
 
@@ -60,7 +60,7 @@ class Boto::CLI::GenerateModelReferencesTest < Minitest::Test
 
     error = assert_raises(Boto::CLI::Error) { generate(%w[model sales order stock/product:references]) }
 
-    assert_equal "stock is not referenced by sales (bin/boto ref sales stock)", error.message
+    assert_equal "stock is not referenced by sales (boto ref sales stock)", error.message
   end
 
   def test_explicit_reference_refuses_a_model_that_was_not_generated

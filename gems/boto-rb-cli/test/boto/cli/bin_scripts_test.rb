@@ -20,15 +20,13 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
     end
   end
 
-  def test_project_scripts_have_valid_syntax
+  def test_project_template_generates_only_the_gemfile
     Dir.mktmpdir do |project|
       generator = Boto::CLI::Generators::Base
       generator.new(generator.official_dir("project")).generate(project, PROJECT_LOCALS)
 
-      scripts = Dir.glob(File.join(project, "bin", "*"))
-
-      assert_equal 2, scripts.size
-      scripts.each { |script| assert_valid_syntax(script) }
+      refute File.exist?(File.join(project, "bin"))
+      assert_valid_syntax(File.join(project, "Gemfile"))
     end
   end
 

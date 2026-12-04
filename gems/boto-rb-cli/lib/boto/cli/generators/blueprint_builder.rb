@@ -17,11 +17,11 @@ module Boto
         MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
         MODEL_REFERENCE = %r{\A([^/]+)/(.+)\z}
         MODEL_REFERENCE_MESSAGE = "--model takes <project>/<model>, like catalog/product"
-        NOT_REFERENCED_MESSAGE = "%{project} is not referenced by %{owner} (bin/boto ref %{owner} %{project})"
+        NOT_REFERENCED_MESSAGE = "%{project} is not referenced by %{owner} (boto ref %{owner} %{project})"
         UNKNOWN_MODEL_MESSAGE = %(unknown model "%s" (generate it first))
         MODEL_SHAPE_FLAGS = { no_id: "--no-id", no_timestamps: "--no-timestamps" }.freeze
         SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
-        TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema in schemas/"
+        TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema of the project"
 
         # gemfile and project_gemfile tell whether a model can have its repository and migration.
         # layout tells where each kind of file goes; folder checks what is already there.

@@ -43,7 +43,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
   def test_endpoint_path_param_defaults_to_integer_for_id_and_foreign_keys
     generate(%w[endpoint catalogo shops/products/show get /shops/:shop_id/products/:id])
 
-    source = read("apps/catalogo/endpoints/shops/products/show.rb")
+    source = read("apps/catalogo/src/endpoints/shops/products/show.rb")
     assert_includes source, %(  param :shop_id, Integer\n)
     assert_includes source, %(  param :id, Integer\n)
   end
@@ -83,7 +83,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
   def test_endpoint_without_params_or_schemas_has_a_bare_call
     generate(%w[endpoint catalogo ping get /ping])
 
-    assert_equal <<~RUBY, read("apps/catalogo/endpoints/ping.rb")
+    assert_equal <<~RUBY, read("apps/catalogo/src/endpoints/ping.rb")
       # frozen_string_literal: true
 
       class Catalogo::Ping < Boto::Endpoint
@@ -136,7 +136,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
   def test_endpoint_refuses_an_unknown_body_schema_before_writing
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/create post /products --body prodcut]) }
 
-    assert_equal %(unknown schema "prodcut" for --body (no schemas/prodcut_schema.rb in catalogo)), error.message
+    assert_equal %(unknown schema "prodcut" for --body (no src/schemas/prodcut_schema.rb in catalogo)), error.message
     refute File.exist?(File.join(@dir, CREATE_ENDPOINT_PATH))
     assert_empty @out.string
   end
@@ -144,7 +144,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
   def test_endpoint_refuses_an_unknown_list_schema_for_returns_before_writing
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/show get /products/:id --returns [prodcut]]) }
 
-    assert_equal %(unknown schema "prodcut" for --returns (no schemas/prodcut_schema.rb in catalogo)), error.message
+    assert_equal %(unknown schema "prodcut" for --returns (no src/schemas/prodcut_schema.rb in catalogo)), error.message
     refute File.exist?(File.join(@dir, ENDPOINT_PATH))
     assert_empty @out.string
   end

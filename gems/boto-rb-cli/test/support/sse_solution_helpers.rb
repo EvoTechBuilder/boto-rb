@@ -97,9 +97,9 @@ module SseSolutionHelpers
     write(project_dir, "config/plugins.rb", PLUGINS)
     write(project_dir, "config/environments/development/plugins.rb", DEVELOPMENT_PLUGINS)
     write(project_dir, "config/app.rb", app_config(streams))
-    write(project_dir, "schemas/order_status.rb", SCHEMA)
-    write(project_dir, "endpoints/orders/events.rb", EVENTS)
-    write(project_dir, "endpoints/orders/status.rb", STATUS)
+    write(project_dir, "src/schemas/order_status.rb", SCHEMA)
+    write(project_dir, "src/endpoints/orders/events.rb", EVENTS)
+    write(project_dir, "src/endpoints/orders/status.rb", STATUS)
   end
 
   def app_config(streams)

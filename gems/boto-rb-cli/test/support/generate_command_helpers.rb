@@ -26,16 +26,16 @@ module GenerateCommandHelpers
     project "catalogo", template: :webapi
     project "pedidos", template: :webapi
   BOTOFILE
-  SCHEMA_PATH = "apps/catalogo/schemas/product_schema.rb"
+  SCHEMA_PATH = "apps/catalogo/src/schemas/product_schema.rb"
   SCHEMA_TEST_PATH = "apps/catalogo/test/schemas/product_schema_test.rb"
-  MODEL_PATH = "apps/catalogo/models/product.rb"
+  MODEL_PATH = "apps/catalogo/src/models/product.rb"
   MODEL_TEST_PATH = "apps/catalogo/test/models/product_test.rb"
-  ENDPOINT_PATH = "apps/catalogo/endpoints/products/show.rb"
+  ENDPOINT_PATH = "apps/catalogo/src/endpoints/products/show.rb"
   ENDPOINT_TEST_PATH = "apps/catalogo/test/endpoints/products/show_test.rb"
-  CREATE_ENDPOINT_PATH = "apps/catalogo/endpoints/products/create.rb"
+  CREATE_ENDPOINT_PATH = "apps/catalogo/src/endpoints/products/create.rb"
   CREATE_ENDPOINT_TEST_PATH = "apps/catalogo/test/endpoints/products/create_test.rb"
   SEARCH_ENDPOINT_TEST_PATH = "apps/catalogo/test/endpoints/products/search_test.rb"
-  OPERATION_PATH = "apps/catalogo/operations/create_product.rb"
+  OPERATION_PATH = "apps/catalogo/src/operations/create_product.rb"
   OPERATION_TEST_PATH = "apps/catalogo/test/operations/create_product_test.rb"
 
   def setup

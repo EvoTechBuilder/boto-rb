@@ -11,7 +11,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     action_lines.each do |action, lines|
       generate(["endpoint", PROJECT, "products/#{action}", "--skip-tests"])
 
-      source = read("apps/catalogo/endpoints/products/#{action}.rb")
+      source = read("apps/catalogo/src/endpoints/products/#{action}.rb")
       lines.each { assert_includes source, "#{_1}\n", "#{action} should have #{_1}" }
     end
   end
@@ -20,16 +20,16 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     generate_product_schemas
     generate(%w[endpoint catalogo products/destroy --skip-tests])
 
-    refute_match(/^  (body|returns) /, read("apps/catalogo/endpoints/products/destroy.rb"))
-    assert_equal "create apps/catalogo/endpoints/products/destroy.rb\nendpoint DELETE /products/:id\n", @out.string
+    refute_match(/^  (body|returns) /, read("apps/catalogo/src/endpoints/products/destroy.rb"))
+    assert_equal "create apps/catalogo/src/endpoints/products/destroy.rb\nendpoint DELETE /products/:id\n", @out.string
   end
 
   def test_missing_schemas_are_left_out_with_a_notice
     generate(%w[endpoint catalogo products/create --skip-tests])
 
-    refute_match(/^  (body|returns) /, read("apps/catalogo/endpoints/products/create.rb"))
-    assert_includes @out.string, "skip --body product_input (no schemas/product_input_schema.rb)\n"
-    assert_includes @out.string, "skip --returns product (no schemas/product_schema.rb)\n"
+    refute_match(/^  (body|returns) /, read("apps/catalogo/src/endpoints/products/create.rb"))
+    assert_includes @out.string, "skip --body product_input (no src/schemas/product_input_schema.rb)\n"
+    assert_includes @out.string, "skip --returns product (no src/schemas/product_schema.rb)\n"
     assert_includes @out.string, "endpoint POST /products\n"
   end
 
@@ -38,7 +38,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     generate(%w[schema catalogo other --skip-tests])
     generate(%w[endpoint catalogo products/show --returns other --skip-tests])
 
-    assert_includes read("apps/catalogo/endpoints/products/show.rb"), "  returns Catalogo::OtherSchema\n"
+    assert_includes read("apps/catalogo/src/endpoints/products/show.rb"), "  returns Catalogo::OtherSchema\n"
     refute_includes @out.string, "skip"
   end
 
@@ -47,7 +47,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     generate(%w[endpoint catalogo products/create --no-body --no-returns --skip-tests])
 
     refute_match(/^  (body|returns) /, read(CREATE_ENDPOINT_PATH))
-    assert_equal "create apps/catalogo/endpoints/products/create.rb\nendpoint POST /products\n", @out.string
+    assert_equal "create apps/catalogo/src/endpoints/products/create.rb\nendpoint POST /products\n", @out.string
   end
 
   def test_explicit_form_deduces_no_schemas
@@ -55,7 +55,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     generate(%w[endpoint catalogo products/show get /products/:id --skip-tests])
 
     refute_match(/^  (body|returns) /, read(ENDPOINT_PATH))
-    assert_equal "create apps/catalogo/endpoints/products/show.rb\nendpoint GET /products/:id\n", @out.string
+    assert_equal "create apps/catalogo/src/endpoints/products/show.rb\nendpoint GET /products/:id\n", @out.string
   end
 
   def test_convention_prints_the_summary_line_with_its_schemas
@@ -71,7 +71,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     assert_equal 'unknown action "publish" for products/publish; known actions: index, show, create, update, ' \
                  "destroy, search. Otherwise pass the verb and path: " \
                  "boto g endpoint catalogo products/publish post /products/publish", error.message
-    refute File.exist?(File.join(@dir, "apps/catalogo/endpoints/products/publish.rb"))
+    refute File.exist?(File.join(@dir, "apps/catalogo/src/endpoints/products/publish.rb"))
   end
 
   def test_explicit_form_without_a_path_shows_the_endpoint_usage

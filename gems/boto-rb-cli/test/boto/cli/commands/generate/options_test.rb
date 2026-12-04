@@ -9,15 +9,15 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
   def test_boto_project_is_the_project_when_it_is_left_out
     generate(%w[model order total:decimal{10,2}], env: { "BOTO_PROJECT" => PROJECT })
 
-    assert_path_exists File.join(@dir, "apps/catalogo/models/order.rb")
-    refute_path_exists File.join(@dir, "apps/pedidos/models/order.rb")
+    assert_path_exists File.join(@dir, "apps/catalogo/src/models/order.rb")
+    refute_path_exists File.join(@dir, "apps/pedidos/src/models/order.rb")
   end
 
   def test_project_argument_wins_over_boto_project
     generate(%w[schema pedidos product id:integer], env: { "BOTO_PROJECT" => PROJECT })
 
-    assert_path_exists File.join(@dir, "apps/pedidos/schemas/product_schema.rb")
-    refute_path_exists File.join(@dir, "apps/catalogo/schemas/product_schema.rb")
+    assert_path_exists File.join(@dir, "apps/pedidos/src/schemas/product_schema.rb")
+    refute_path_exists File.join(@dir, "apps/catalogo/src/schemas/product_schema.rb")
   end
 
   def test_unknown_boto_project_is_an_error
@@ -111,7 +111,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
   def test_unknown_field_type_is_refused_before_anything_is_written
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product price:money]) }
 
-    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid, [type] or the name of a schema in schemas/)), error.message
+    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid, [type] or the name of a schema of the project)), error.message
     refute File.exist?(File.join(@dir, SCHEMA_PATH))
   end
 end

@@ -73,7 +73,7 @@ class Boto::CLI::CheckFrontendTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
       write(cwd, "Botofile", GATEWAY_BOTOFILE)
-      write(cwd, "apps/gateway/endpoints/root.rb", ROOT_ENDPOINT)
+      write(cwd, "apps/gateway/src/endpoints/root.rb", ROOT_ENDPOINT)
 
       status, _out, err = check_result(cwd)
 

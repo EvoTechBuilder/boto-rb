@@ -91,7 +91,7 @@ module RunCommandHelpers
       project_dir = File.join(dir, "apps", RELOAD_API)
       File.write(File.join(dir, "Botofile"), FOLDERS_PATHS_BOTOFILE)
       write_ping(dir, ping_source(1))
-      %w[utils domain/models scripts].each { |folder| write_file(project_dir, "#{folder}/.keep", "") }
+      %w[src/utils domain/models scripts].each { |folder| write_file(project_dir, "#{folder}/.keep", "") }
       script = lambda do |apps_by_port|
         ping_version(apps_by_port.fetch(3000))
         write_file(project_dir, relative_path, source)
@@ -247,7 +247,7 @@ module RunCommandHelpers
 
 
   def write_ping(dir, source)
-    path = File.join(dir, "apps", RELOAD_API, "endpoints", "ping.rb")
+    path = File.join(dir, "apps", RELOAD_API, "src", "endpoints", "ping.rb")
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, source)
     path

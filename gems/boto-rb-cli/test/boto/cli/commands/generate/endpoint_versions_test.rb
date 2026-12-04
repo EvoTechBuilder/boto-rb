@@ -9,18 +9,18 @@ class Boto::CLI::GenerateEndpointVersionsTest < Minitest::Test
   def test_schema_in_a_version_folder_goes_to_its_schemas_folder
     generate(%w[schema catalogo v2/product name:string])
 
-    assert_equal "create apps/catalogo/schemas/v2/product_schema.rb\ncreate apps/catalogo/test/schemas/v2/product_schema_test.rb\n",
+    assert_equal "create apps/catalogo/src/schemas/v2/product_schema.rb\ncreate apps/catalogo/test/schemas/v2/product_schema_test.rb\n",
                  @out.string
-    assert_includes read("apps/catalogo/schemas/v2/product_schema.rb"), "class Catalogo::V2::ProductSchema < Boto::Schema\n"
+    assert_includes read("apps/catalogo/src/schemas/v2/product_schema.rb"), "class Catalogo::V2::ProductSchema < Boto::Schema\n"
   end
 
   def test_versioned_endpoint_declares_the_route_without_the_version
     generate(%w[endpoint catalogo v2/products/show --skip-tests])
 
-    source = read("apps/catalogo/endpoints/v2/products/show.rb")
+    source = read("apps/catalogo/src/endpoints/v2/products/show.rb")
     assert_includes source, "class Catalogo::V2::Products::Show < Boto::Endpoint\n  get \"/products/:id\"\n"
-    assert_equal "create apps/catalogo/endpoints/v2/products/show.rb\n" \
-                 "skip --returns product (no schemas/v2/product_schema.rb or schemas/product_schema.rb)\n" \
+    assert_equal "create apps/catalogo/src/endpoints/v2/products/show.rb\n" \
+                 "skip --returns product (no src/schemas/v2/product_schema.rb or src/schemas/product_schema.rb)\n" \
                  "endpoint GET /v2/products/:id\n", @out.string
   end
 
@@ -43,7 +43,7 @@ class Boto::CLI::GenerateEndpointVersionsTest < Minitest::Test
     generate(%w[schema catalogo v2/product --skip-tests])
     generate(%w[endpoint catalogo v2/products/show --skip-tests])
 
-    assert_includes read("apps/catalogo/endpoints/v2/products/show.rb"), "  returns Catalogo::V2::ProductSchema\n"
+    assert_includes read("apps/catalogo/src/endpoints/v2/products/show.rb"), "  returns Catalogo::V2::ProductSchema\n"
     assert_includes @out.string, "endpoint GET /v2/products/:id  returns: v2/product\n"
   end
 
@@ -51,14 +51,14 @@ class Boto::CLI::GenerateEndpointVersionsTest < Minitest::Test
     generate_product_schemas
     generate(%w[endpoint catalogo v2/products/show --skip-tests])
 
-    assert_includes read("apps/catalogo/endpoints/v2/products/show.rb"), "  returns Catalogo::ProductSchema\n"
+    assert_includes read("apps/catalogo/src/endpoints/v2/products/show.rb"), "  returns Catalogo::ProductSchema\n"
   end
 
   def test_versioned_endpoint_notice_lists_both_schema_paths
     generate(%w[endpoint catalogo v2/products/show --skip-tests])
 
     assert_includes @out.string,
-                    "skip --returns product (no schemas/v2/product_schema.rb or schemas/product_schema.rb)\n"
+                    "skip --returns product (no src/schemas/v2/product_schema.rb or src/schemas/product_schema.rb)\n"
   end
 
   def test_explicit_schema_of_a_version_folder_is_accepted

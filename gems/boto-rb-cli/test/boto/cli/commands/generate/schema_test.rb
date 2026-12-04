@@ -57,8 +57,8 @@ class Boto::CLI::GenerateSchemaTest < Minitest::Test
   def test_schema_name_with_folder_goes_to_a_nested_constant
     generate(%w[schema catalogo orders/item])
 
-    assert_includes @out.string, "create apps/catalogo/schemas/orders/item_schema.rb\n"
-    assert_includes read("apps/catalogo/schemas/orders/item_schema.rb"), "class Catalogo::Orders::ItemSchema < Boto::Schema"
+    assert_includes @out.string, "create apps/catalogo/src/schemas/orders/item_schema.rb\n"
+    assert_includes read("apps/catalogo/src/schemas/orders/item_schema.rb"), "class Catalogo::Orders::ItemSchema < Boto::Schema"
     assert_includes read("apps/catalogo/test/schemas/orders/item_schema_test.rb"), "class Catalogo::Orders::ItemSchemaTest"
   end
 

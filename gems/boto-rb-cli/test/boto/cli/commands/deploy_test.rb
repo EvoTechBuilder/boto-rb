@@ -63,7 +63,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       assert_equal BUNDLE_CONFIG, File.read(File.join(out, ".bundle/config"))
       env = { "BUNDLE_GEMFILE" => File.join(out, "Gemfile"), "BUNDLE_APP_CONFIG" => File.join(out, ".bundle") }
       assert_equal [[%w[bundle install], out, env]], calls
-      assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
+      assert_path_exists File.join(out, "apps/pedidos/src/endpoints/order.rb")
       refute_path_exists File.join(out, "apps/clientes")
     end
   end
@@ -92,7 +92,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       write_solution(root)
 
       assert_equal 0, deploy(["prepare", "--out", out], root, env: { "BOTO_PROJECT" => "pedidos" }).call
-      assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
+      assert_path_exists File.join(out, "apps/pedidos/src/endpoints/order.rb")
       refute_path_exists File.join(out, "apps/clientes")
     end
   end
@@ -103,7 +103,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       write_solution(root)
 
       assert_equal 0, deploy(["prepare", "pedidos", "--out", out], root, env: { "BOTO_PROJECT" => "ghost" }).call
-      assert_path_exists File.join(out, "apps/pedidos/endpoints/order.rb")
+      assert_path_exists File.join(out, "apps/pedidos/src/endpoints/order.rb")
     end
   end
 
@@ -463,9 +463,9 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def write_solution(root)
     write(root, "Botofile", BOTOFILE)
-    write(root, "libs/dominio/endpoints/customer.rb", "class Dominio::Customer; end\n")
-    write(root, "apps/pedidos/endpoints/order.rb", "class Pedidos::Order; end\n")
-    write(root, "apps/clientes/endpoints/client.rb", "class Clientes::Client; end\n")
+    write(root, "libs/dominio/src/endpoints/customer.rb", "class Dominio::Customer; end\n")
+    write(root, "apps/pedidos/src/endpoints/order.rb", "class Pedidos::Order; end\n")
+    write(root, "apps/clientes/src/endpoints/client.rb", "class Clientes::Client; end\n")
     %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, _1, "x") }
   end
 

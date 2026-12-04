@@ -12,7 +12,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     assert_equal <<~OUT, @out.string
       create #{MODEL_PATH}
       create #{MODEL_TEST_PATH}
-      create apps/catalogo/repositories/product_repository.rb
+      create apps/catalogo/src/repositories/product_repository.rb
       create apps/catalogo/test/repositories/product_repository_test.rb
       create #{PRODUCT_MIGRATION_PATH}
       model Catalogo::Product  table products  id: integer
@@ -89,7 +89,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
   def test_model_without_fields_is_an_empty_model
     generate(%w[model catalogo orders/item --skip-repository --skip-migration])
 
-    assert_includes read("apps/catalogo/models/orders/item.rb"), "class Catalogo::Orders::Item < Boto::Model\nend\n"
+    assert_includes read("apps/catalogo/src/models/orders/item.rb"), "class Catalogo::Orders::Item < Boto::Model\nend\n"
   end
 
   def test_model_references_an_existing_model_and_points_back_with_a_note
@@ -100,7 +100,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     assert_equal <<~OUT, @out.string
       create #{MODEL_PATH}
       create #{MODEL_TEST_PATH}
-      create apps/catalogo/repositories/product_repository.rb
+      create apps/catalogo/src/repositories/product_repository.rb
       create apps/catalogo/test/repositories/product_repository_test.rb
       create #{PRODUCT_MIGRATION_NEXT_PATH}
       model Catalogo::Product  table products  id: integer  belongs_to: category
@@ -134,7 +134,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\n" \
                  'skip repository and migration: boto-rb-data is not in the Gemfile ' \
                  '(add gem "boto-rb-data" and run bundle install)' + "\n", @out.string
-    refute File.exist?(File.join(@dir, "apps/catalogo/repositories/product_repository.rb"))
+    refute File.exist?(File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb"))
     refute File.exist?(File.join(@dir, PRODUCT_MIGRATION_PATH))
   end
 
@@ -143,7 +143,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
 
     assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\nmodel Catalogo::Product  table products  id: integer\n",
                  @out.string
-    refute File.exist?(File.join(@dir, "apps/catalogo/repositories/product_repository.rb"))
+    refute File.exist?(File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb"))
     refute File.exist?(File.join(@dir, "apps/catalogo/db/migrations"))
   end
 
@@ -215,7 +215,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model catalogo product_tag price:integer --no-id --no-timestamps],
              clock: clock_at(CLOCK_TIME))
 
-    assert_equal <<~RUBY, read("apps/catalogo/models/product_tag.rb")
+    assert_equal <<~RUBY, read("apps/catalogo/src/models/product_tag.rb")
       # frozen_string_literal: true
 
       class Catalogo::ProductTag < Boto::Model
@@ -230,7 +230,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model catalogo product_tag price:integer --no-id --no-timestamps],
              clock: clock_at(CLOCK_TIME))
 
-    model = read("apps/catalogo/models/product_tag.rb")
+    model = read("apps/catalogo/src/models/product_tag.rb")
     refute_includes model, "id false"
     refute_includes model, "timestamps false"
   end
@@ -240,7 +240,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model catalogo product_tag product:references tag:references --no-id],
              clock: clock_at(CLOCK_TIME))
 
-    assert_equal <<~RUBY, read("apps/catalogo/models/product_tag.rb")
+    assert_equal <<~RUBY, read("apps/catalogo/src/models/product_tag.rb")
       # frozen_string_literal: true
 
       class Catalogo::ProductTag < Boto::Model
@@ -311,7 +311,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
   def test_no_id_without_a_repository_keeps_the_declarations_in_the_model
     generate(%w[model catalogo label name:string --no-id --no-timestamps --skip-repository])
 
-    model = File.read(File.join(@dir, "apps", "catalogo", "models", "label.rb"))
+    model = File.read(File.join(@dir, "apps", "catalogo", "src", "models", "label.rb"))
     assert_includes model, "  id false\n  timestamps false\n"
   end
 
@@ -323,13 +323,13 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model dominio product name:string{120}], clock: clock_at(CLOCK_TIME))
 
     assert_equal <<~OUT, @out.string
-      create libs/dominio/models/product.rb
+      create libs/dominio/src/models/product.rb
       create libs/dominio/test/models/product_test.rb
       note: dominio is a library, so its models have no table. Store them in the
             project that owns the data:
-              bin/boto g repository <project> product --model dominio/product
+              boto g repository <project> product --model dominio/product
     OUT
-    refute File.exist?(File.join(@dir, "libs/dominio/repositories/product_repository.rb"))
+    refute File.exist?(File.join(@dir, "libs/dominio/src/repositories/product_repository.rb"))
     refute File.exist?(File.join(@dir, "libs/dominio/db/migrations"))
   end
 
@@ -341,11 +341,11 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model catalog product name:string{120}], clock: clock_at(CLOCK_TIME))
 
     assert_equal <<~OUT, @out.string
-      create libs/catalog/models/product.rb
+      create libs/catalog/src/models/product.rb
       create libs/catalog/test/models/product_test.rb
       note: catalog is a library, so its models have no table. Store them in the
             project that owns the data:
-              bin/boto g repository sales product --model catalog/product
+              boto g repository sales product --model catalog/product
     OUT
   end
 
@@ -356,11 +356,11 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model dominio product name:string{120}], clock: clock_at(CLOCK_TIME))
 
     assert_equal <<~OUT, @out.string
-      create libs/dominio/models/product.rb
+      create libs/dominio/src/models/product.rb
       create libs/dominio/test/models/product_test.rb
       note: dominio is a library, so its models have no table. Store them in the
             project that owns the data:
-              bin/boto g repository <project> product --model dominio/product
+              boto g repository <project> product --model dominio/product
     OUT
   end
 end

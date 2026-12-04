@@ -46,17 +46,11 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     end
   end
 
-  def test_spa_bin_scripts_are_executable_and_valid_ruby
+  def test_spa_has_no_project_bin_folder
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call
 
-      assert_includes read(dir, "apps/painel/bin/boto"), %(ENV["BOTO_PROJECT"] = "painel")
-      %w[boto console].each do |script|
-        file = File.join(dir, "apps/painel/bin", script)
-        assert_equal 0o755, File.stat(file).mode & 0o777, script
-        out, status = Open3.capture2e(RbConfig.ruby, "-c", file)
-        assert status.success?, "#{file}: #{out}"
-      end
+      refute File.exist?(File.join(dir, "apps/painel/bin"))
     end
   end
 
@@ -85,11 +79,10 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     end
   end
 
-  def test_new_spa_keeps_its_own_bin_scripts_and_passes_the_gem_check
+  def test_new_spa_passes_the_gem_check
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call
 
-      assert_includes read(dir, "apps/painel/bin/boto"), %(ENV["BOTO_PROJECT"] = "painel")
       assert_includes read(dir, "apps/painel/Gemfile"), %(gem "boto-rb-telemetry")
       gems = Boto::CLI::Gemfiles::GemCheck.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir)
       assert_empty gems.gemfile_problems

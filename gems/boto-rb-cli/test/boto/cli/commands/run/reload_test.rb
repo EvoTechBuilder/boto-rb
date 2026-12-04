@@ -8,7 +8,7 @@ class Boto::CLI::RunReloadTest < Minitest::Test
   include RunCommandHelpers
 
   def test_development_reload_watches_extra_top_level_folders
-    assert_includes reload_output("utils/label.rb", "class #{FOLDERS_NAMESPACE}::Utils::Label; end\n"),
+    assert_includes reload_output("src/utils/label.rb", "class #{FOLDERS_NAMESPACE}::Utils::Label; end\n"),
                     "(1 file changed)"
   end
 

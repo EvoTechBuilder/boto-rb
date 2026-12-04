@@ -35,13 +35,13 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
   def test_old_middleware_name_warns_without_changing_the_status
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
-      write(cwd, "apps/orders/middlewares/request_id.rb", "class Orders::RequestId; end\n")
+      write(cwd, "apps/orders/src/middlewares/request_id.rb", "class Orders::RequestId; end\n")
 
       status, out, err = check_result(cwd)
 
       assert_equal 0, status
       assert_equal "No isolation violations in 3 projects\n", out
-      assert_equal "orders: middlewares/request_id.rb:1 defines Orders::RequestId; " \
+      assert_equal "orders: src/middlewares/request_id.rb:1 defines Orders::RequestId; " \
                    "rename it to Orders::Middlewares::RequestId (0.29)\n", err
     end
   end
@@ -132,7 +132,7 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
   def test_loaded_folder_warns_without_failing
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
-      write(cwd, "apps/orders/utils/money.rb", "class Orders::Utils::Money; end\n")
+      write(cwd, "apps/orders/src/utils/money.rb", "class Orders::Utils::Money; end\n")
 
       status, out, err = check_result(cwd)
 
@@ -145,7 +145,7 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
   def test_loaded_folder_warning_follows_the_named_project
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
-      write(cwd, "apps/orders/utils/money.rb", "class Orders::Utils::Money; end\n")
+      write(cwd, "apps/orders/src/utils/money.rb", "class Orders::Utils::Money; end\n")
 
       _status, _out, err = check_result(cwd, ["billing"])
 

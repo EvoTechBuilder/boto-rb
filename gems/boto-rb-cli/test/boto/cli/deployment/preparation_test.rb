@@ -119,7 +119,7 @@ class Boto::CLI::Deployment::PreparationTest < Minitest::Test
 
   def write_solution(root)
     write(root, "Botofile", BOTOFILE)
-    write(root, "apps/pedidos/endpoints/order.rb", "class Pedidos::Order; end\n")
+    write(root, "apps/pedidos/src/endpoints/order.rb", "class Pedidos::Order; end\n")
     write(root, "apps/painel/package.json", "{}")
     write(root, "apps/painel/src/main.tsx", "x")
     write(root, "apps/painel/src/api/pedidos/client.ts", STALE_CLIENT)

@@ -36,7 +36,7 @@ module CheckCommandHelpers
     end
   RUBY
 
-  ORDERS_PATH = "apps/orders/endpoints/order.rb"
+  ORDERS_PATH = "apps/orders/src/endpoints/order.rb"
 
   ROOT_GEMFILE = <<~RUBY
     source "https://rubygems.org"
@@ -136,7 +136,7 @@ module CheckCommandHelpers
 
   MONITOR_URL_WARNING = "[boto] orders: uses :telemetry but production has no BOTO_MONITOR_URL"
 
-  LOADED_UTILS_MESSAGE = "orders: utils/ is loaded as Orders::Utils (0.28); add it to paths ignore: if it is not code"
+  LOADED_UTILS_MESSAGE = "orders: src/utils/ is loaded as Orders::Utils (0.28); add it to paths ignore: if it is not code"
 
   SPA_BOTOFILE = "#{BOTOFILE}project \"painel\", template: :spa, refs: [\"billing\"]\n"
 
@@ -188,8 +188,8 @@ module CheckCommandHelpers
 
   def write_solution(cwd, orders: ORDERS_SOURCE)
     write(cwd, "Botofile", BOTOFILE)
-    write(cwd, "libs/domain/endpoints/customer.rb", DOMAIN_SOURCE)
-    write(cwd, "apps/billing/endpoints/invoice.rb", BILLING_SOURCE)
+    write(cwd, "libs/domain/src/endpoints/customer.rb", DOMAIN_SOURCE)
+    write(cwd, "apps/billing/src/endpoints/invoice.rb", BILLING_SOURCE)
     write(cwd, ORDERS_PATH, orders)
   end
 

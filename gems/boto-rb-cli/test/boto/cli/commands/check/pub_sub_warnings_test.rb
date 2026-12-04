@@ -119,8 +119,8 @@ class Boto::CLI::CheckPubSubWarningsTest < Minitest::Test
 
   def write_streaming_orders(cwd)
     write_solution(cwd)
-    write(cwd, "apps/orders/schemas/tick.rb", TICK_SCHEMA)
-    write(cwd, "apps/orders/endpoints/ticks.rb", TICKS_ENDPOINT)
+    write(cwd, "apps/orders/src/schemas/tick.rb", TICK_SCHEMA)
+    write(cwd, "apps/orders/src/endpoints/ticks.rb", TICKS_ENDPOINT)
   end
 
   def write_pub_sub_orders(cwd, plugins, processes: nil)

@@ -71,7 +71,7 @@ module Boto
         def no_table_note
           "note: #{@project} is a #{@template}, so its models have no table. Store them in the\n" \
             "      project that owns the data:\n" \
-            "        bin/boto g repository #{@consumer} #{@name} --model #{@project}/#{@name}"
+            "        boto g repository #{@consumer} #{@name} --model #{@project}/#{@name}"
         end
 
         def summary

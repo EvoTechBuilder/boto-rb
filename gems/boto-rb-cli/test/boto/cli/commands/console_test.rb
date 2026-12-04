@@ -114,8 +114,8 @@ class Boto::CLI::ConsoleCommandTest < Minitest::Test
   # Gives each project one constant under its namespace, so the console has code to show.
   def add_marker(dir, name)
     project_dir = Dir.glob(File.join(dir, "{apps,libs}", name)).first
-    FileUtils.mkdir_p(File.join(project_dir, "operations"))
-    File.write(File.join(project_dir, "operations", "marker.rb"),
+    FileUtils.mkdir_p(File.join(project_dir, "src", "operations"))
+    File.write(File.join(project_dir, "src", "operations", "marker.rb"),
                "module #{name.capitalize}\n  class #{MARKER}; end\nend\n")
   end
 end

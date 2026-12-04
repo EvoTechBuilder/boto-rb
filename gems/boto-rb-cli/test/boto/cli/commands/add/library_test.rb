@@ -11,9 +11,11 @@ class Boto::CLI::AddLibraryTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[library domain], cwd: dir).call
 
-      assert File.file?(File.join(dir, "libs/domain/operations/.keep"))
-      assert File.file?(File.join(dir, "libs/domain/models/.keep"))
-      assert File.file?(File.join(dir, "libs/domain/schemas/.keep"))
+      assert File.file?(File.join(dir, "libs/domain/src/operations/.keep"))
+      assert File.file?(File.join(dir, "libs/domain/src/models/.keep"))
+      assert File.file?(File.join(dir, "libs/domain/src/schemas/.keep"))
+      refute File.exist?(File.join(dir, "libs/domain/bin"))
+      refute File.exist?(File.join(dir, "libs/domain/models"))
       helper = read(dir, "libs/domain/test/test_helper.rb")
       assert_includes helper, %(BOOT.load("domain"))
       refute_includes helper, "rack/mock"

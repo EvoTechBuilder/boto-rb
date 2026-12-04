@@ -300,7 +300,7 @@ class Boto::CLI::ReloaderTest < Minitest::Test
   end
 
   def write_ping(source)
-    File.write(File.join(@dir, "apps", API, "endpoints", "ping.rb"), source)
+    File.write(File.join(@dir, "apps", API, "src", "endpoints", "ping.rb"), source)
   end
 
   def ping_source(version)
