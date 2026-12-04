@@ -8,7 +8,7 @@ nav_order: 3
 
 # Endpoints
 
-One endpoint per class, inheriting from `Boto::Endpoint`. The class declares the route, the typed params and the return value. The logic lives in `call`, which receives the params as keyword args. There is no routes file: everything in `endpoints/` is discovered at boot.
+One endpoint per class, inheriting from `Boto::Endpoint`. The class declares the route, the typed params and the return value. The logic lives in `call`, which receives the params as keyword args. There is no routes file: everything in `src/endpoints/` is discovered at boot.
 
 ```ruby
 class Pedidos::Users::Show < Boto::Endpoint
@@ -25,7 +25,7 @@ class Pedidos::Users::Show < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/pedidos/endpoints/users/show.rb" }
+{: data-file="apps/pedidos/src/endpoints/users/show.rb" }
 
 | Declaration | What it does |
 |---|---|
@@ -56,12 +56,12 @@ class Pedidos::Users::Search < Boto::Endpoint
   def call(body:) = Dominio::SearchUsers.call(body)
 end
 ```
-{: data-file="apps/pedidos/endpoints/users/search.rb" }
+{: data-file="apps/pedidos/src/endpoints/users/search.rb" }
 
 ## API versions
 
 ```
-apps/catalogo/endpoints/
+apps/catalogo/src/endpoints/
 ├── v1/products/show.rb      # Catalogo::V1::Products::Show  ->  GET /v1/products/:id
 ├── v2/products/show.rb      # Catalogo::V2::Products::Show  ->  GET /v2/products/:id
 └── sessions/create.rb       # no version                    ->  POST /sessions
@@ -84,5 +84,5 @@ end
   endpoints; `/openapi.json` keeps everything. Swagger UI and Scalar show a selector,
   with the newest version first.
 - **CLI:** `boto g endpoint catalogo v2/products/show` generates `GET /v2/products/:id`
-  and looks for schemas in `schemas/v2/` first; `boto openapi catalogo --api v2`
+  and looks for schemas in `src/schemas/v2/` first; `boto openapi catalogo --api v2`
   writes only v2.

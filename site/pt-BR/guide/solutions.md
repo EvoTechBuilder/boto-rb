@@ -50,26 +50,61 @@ loja/
 │       │   ├── app.rb           # ajustes do projeto (api_version, middleware, uploads...)
 │       │   ├── plugins.rb       # plugins do projeto, na ordem em que rodam
 │       │   └── environments/    # <env>/app.rb e <env>/plugins.rb, por ambiente
-│       ├── endpoints/        # um endpoint por classe
-│       ├── middlewares/      # middlewares próprios do projeto
-│       ├── schemas/          # contratos de entrada e saída
-│       ├── operations/       # regras de negócio (casos de uso)
-│       ├── models/           # persistência
-│       └── test/             # testes do projeto
-└── libs/                     # projetos library: schemas/, operations/, models/ e test/
+│       ├── db/migrations/    # migrations do projeto
+│       ├── src/              # o código do projeto
+│       │   ├── endpoints/       # um endpoint por classe
+│       │   ├── middlewares/     # middlewares próprios do projeto
+│       │   ├── schemas/         # contratos de entrada e saída
+│       │   ├── operations/      # regras de negócio (casos de uso)
+│       │   ├── models/          # modelos tipados
+│       │   └── repositories/    # persistência
+│       └── test/             # testes do projeto, espelhando o src/
+└── libs/                     # projetos library: src/ (schemas/, operations/, models/) e test/
 ```
+
+O código fica em `src/`; em volta dele ficam a configuração, as migrations, os
+testes e o build. O `test/` espelha o `src/` sem repetir o nome:
+`src/models/order.rb` é testado em `test/models/order_test.rb`.
+
+Um projeto sem a pasta `src/`, com `endpoints/`, `models/` e as demais no topo,
+segue funcionando do mesmo jeito: é o layout das solutions criadas antes da
+0.32. Um projeto com `src/` e também uma pasta de código no topo (por exemplo
+`src/` e `endpoints/`) faz o boot e o `boto check` falharem, com a mensagem que
+manda mover a pasta para `src/`. O `src/` de um spa é o frontend e não muda nada.
+
+## O `boto` de qualquer pasta
+
+O `boto` procura o `Botofile` na pasta atual e nas de cima, então funciona em
+qualquer pasta da solution. Dentro da pasta de um projeto, esse é o projeto
+padrão dos comandos que aceitam um projeto:
+
+```bash
+cd apps/pedidos
+boto test               # testa o pedidos
+boto g model pedidos Invoice "number:string"
+boto run                # sobe só o pedidos
+```
+
+- **Ordem:** o projeto escrito no comando vence; depois vem o da pasta atual e,
+  por último, o `BOTO_PROJECT`.
+- **Caminhos nos argumentos:** caminhos relativos, como o `-o` do
+  `boto openapi`, partem da pasta onde o comando foi digitado.
+- **A solution inteira:** na raiz, `boto run` e `boto test` sem projeto sobem e
+  testam todos os projetos.
+- **Versão do framework:** o `boto` instalado como gem repassa o comando ao
+  `bin/boto` da raiz, que usa as gems do `Gemfile.lock` da solution.
 
 ## Namespaces e isolamento
 
 Cada projeto tem um namespace derivado do nome. O
-[Zeitwerk](https://github.com/fxn/zeitwerk) carrega `endpoints/`, `schemas/`,
-`operations/` e `models/` sob ele:
+[Zeitwerk](https://github.com/fxn/zeitwerk) carrega o `src/` sob ele, sem
+acrescentar `Src` ao nome:
 
 | Arquivo | Constante |
 |---|---|
-| `apps/pedidos/endpoints/users/show.rb` | `Pedidos::Users::Show` |
-| `apps/pedidos/schemas/user_schema.rb` | `Pedidos::UserSchema` |
-| `libs/dominio/operations/search_users.rb` | `Dominio::SearchUsers` |
+| `apps/pedidos/src/endpoints/users/show.rb` | `Pedidos::Users::Show` |
+| `apps/pedidos/src/schemas/user_schema.rb` | `Pedidos::UserSchema` |
+| `libs/dominio/src/operations/search_users.rb` | `Dominio::SearchUsers` |
 
 Isso evita colisões quando a solution roda num processo só e reforça o
 isolamento: `pedidos` usa `Dominio::` porque referencia `dominio`. O
@@ -77,8 +112,8 @@ isolamento: `pedidos` usa `Dominio::` porque referencia `dominio`. O
 
 ## Organizando o projeto
 
-As pastas padrão são as que o `boto add` cria: `endpoints/`, `middlewares/`,
-`operations/`, `models/`, `repositories/`, `schemas/` e `db/migrations/`. Para
+As pastas padrão são as que o `boto add` cria: `src/endpoints/`, `src/middlewares/`,
+`src/operations/`, `src/models/`, `src/repositories/`, `src/schemas/` e `db/migrations/`. Para
 outra arquitetura, declare as pastas no `Botofile`, com `paths:` ou com o bloco
 `paths` do projeto:
 
@@ -96,19 +131,22 @@ end
 
 - **Pastas declaradas:** as chaves `endpoints`, `middlewares`, `operations`,
   `models`, `repositories`, `schemas` e `migrations` aceitam uma pasta
-  relativa ao projeto. A pasta declarada ocupa o lugar da padrão e é raiz:
+  relativa ao projeto, inclusive num projeto com `src/` (escreva
+  `src/domain/models`). A pasta declarada ocupa o lugar da padrão e é raiz:
   `domain/models/order.rb` vira `Pedidos::Order`.
 - **Middlewares:** a pasta de middlewares (a padrão ou a declarada) é a
-  exceção: carrega sob `Pedidos::Middlewares`. `middlewares/request_id.rb`
-  vira `Pedidos::Middlewares::RequestId`, e `middlewares/auth/user_token.rb`
+  exceção: carrega sob `Pedidos::Middlewares`. `src/middlewares/request_id.rb`
+  vira `Pedidos::Middlewares::RequestId`, e `src/middlewares/auth/user_token.rb`
   vira `Pedidos::Middlewares::Auth::UserToken`.
-- **Pastas extras:** qualquer outra pasta do projeto com `.rb` é carregada sob o
-  namespace do projeto, com o nome da pasta. `utils/money.rb` vira
-  `Pedidos::Utils::Money`, e `domain/services/pricing.rb` vira
+- **Pastas extras:** qualquer outra pasta do `src/` (ou do projeto, no layout
+  sem `src/`) com `.rb` é carregada sob o namespace do projeto, com o nome da
+  pasta. `src/utils/money.rb` vira `Pedidos::Utils::Money`, e
+  `src/domain/services/pricing.rb` vira
   `Pedidos::Domain::Services::Pricing`.
 - **Nunca carregadas:** as pastas reservadas (`config`, `db`, `test`, `bin`,
   `tmp`, `log`, `vendor`, `public`, `node_modules`, `script` e `scripts`), as
-  que começam com ponto, os `.rb` soltos na raiz do projeto e as de `ignore:`.
+  que começam com ponto, os `.rb` soltos na raiz do projeto ou do `src/` e as
+  de `ignore:`. Num projeto com `src/`, nada fora dele é carregado.
   `ignore:` lista pastas que não são código, como scripts.
 - **Caminhos:** `paths:` fica dentro do projeto. Caminho com `..`, absoluto ou
   vazio é recusado pelo `Botofile`, com a linha do erro. Um link simbólico para

@@ -12,7 +12,8 @@ The variables Boto reads from the process environment, with the module that read
 
 | Variable | Read by | Default | Description |
 |---|---|---|---|
-| `BOTO_PROJECT` | commands that take a project: `run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare` | empty | Default project for these commands. A project passed in the command wins. |
+| `BOTO_PROJECT` | commands that take a project: `run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare` | empty | Default project for these commands, outside a project folder. A project passed in the command or the folder you are in wins. |
+| `BOTO_DISPATCHED` | the `boto` executable (`Boto::CLI::Dispatch`) and the solution's `bin/boto` | empty | Set when the command already runs through the solution's `bin/boto`: the `boto` installed as a gem hands the command over to that script only when it is empty. Do not set it by hand. |
 | `BOTO_ENV` | `Boto::Boot`; `boto run`, `console` and `db` | `production` at boot; `development` in `run`, `console` and `db` | Project environment: selects `config/environments/<env>/`, the `.env.<env>` and the per-environment options. Only lowercase letters, digits and `_`. `boto deploy` sets `production` when it is not set. |
 | `BOTO_HOST` | `boto run` | `127.0.0.1` | Address the `run` listens on. The `--host` option wins. The dev container uses `0.0.0.0`. |
 | `BOTO_PROCESSES` | `boto run` and `boto deploy` (process count); `boto check` (warning for in-memory `:pubsub`) | `1` in `run`; `auto` in `deploy` | Number of processes, `auto` or a positive integer. The `--processes` option wins. With reload in `development`, stays at 1. |

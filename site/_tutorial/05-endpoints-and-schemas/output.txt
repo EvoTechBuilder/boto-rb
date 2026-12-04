@@ -35,28 +35,28 @@ boto: Usage: boto generate endpoint <project> <name> [<verb> <path>] [param:type
 # exit 1
 
 $ bin/boto g endpoint sales products/index
-create apps/sales/endpoints/products/index.rb
+create apps/sales/src/endpoints/products/index.rb
 create apps/sales/test/endpoints/products/index_test.rb
-skip --returns [product] (no schemas/product_schema.rb)
+skip --returns [product] (no src/schemas/product_schema.rb)
 endpoint GET /products
 # exit 0
 
 $ bin/boto g endpoint sales products/show
-create apps/sales/endpoints/products/show.rb
+create apps/sales/src/endpoints/products/show.rb
 create apps/sales/test/endpoints/products/show_test.rb
-skip --returns product (no schemas/product_schema.rb)
+skip --returns product (no src/schemas/product_schema.rb)
 endpoint GET /products/:id
 # exit 0
 
 $ bin/boto g endpoint sales products/create
-create apps/sales/endpoints/products/create.rb
+create apps/sales/src/endpoints/products/create.rb
 create apps/sales/test/endpoints/products/create_test.rb
-skip --body product_input (no schemas/product_input_schema.rb)
-skip --returns product (no schemas/product_schema.rb)
+skip --body product_input (no src/schemas/product_input_schema.rb)
+skip --returns product (no src/schemas/product_schema.rb)
 endpoint POST /products
 # exit 0
 
-$ cat apps/sales/endpoints/products/index.rb
+$ cat apps/sales/src/endpoints/products/index.rb
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
@@ -68,7 +68,7 @@ class Sales::Products::Index < Boto::Endpoint
 end
 # exit 0
 
-$ cat apps/sales/endpoints/products/create.rb
+$ cat apps/sales/src/endpoints/products/create.rb
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
@@ -82,8 +82,12 @@ end
 
 $ bin/boto test sales
 == sales
-NotImplementedError: Sales::Products::Create#call
-$WORK/store/apps/sales/endpoints/products/create.rb:7:in 'Sales::Products::Create#call'
+Run options: --seed 4563
+
+# Running:
+
+........NotImplementedError: Sales::Products::Create#call
+$WORK/store/apps/sales/src/endpoints/products/create.rb:7:in 'Sales::Products::Create#call'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/endpoint_runner.rb:68:in 'Boto::App::EndpointRunner#invoke'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/endpoint_runner.rb:33:in 'Boto::App::EndpointRunner#call'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/entry_builder.rb:101:in 'block in Boto::App::EntryBuilder#endpoint_handler'
@@ -127,12 +131,8 @@ $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
-Run options: --seed 6170
-
-# Running:
-
-F....NotImplementedError: Sales::Products::Index#call
-$WORK/store/apps/sales/endpoints/products/index.rb:7:in 'Sales::Products::Index#call'
+FNotImplementedError: Sales::Products::Index#call
+$WORK/store/apps/sales/src/endpoints/products/index.rb:7:in 'Sales::Products::Index#call'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/endpoint_runner.rb:68:in 'Boto::App::EndpointRunner#invoke'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/endpoint_runner.rb:33:in 'Boto::App::EndpointRunner#call'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/entry_builder.rb:101:in 'block in Boto::App::EntryBuilder#endpoint_handler'
@@ -176,8 +176,8 @@ $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
-F.....NotImplementedError: Sales::Products::Show#call
-$WORK/store/apps/sales/endpoints/products/show.rb:8:in 'Sales::Products::Show#call'
+F.NotImplementedError: Sales::Products::Show#call
+$WORK/store/apps/sales/src/endpoints/products/show.rb:8:in 'Sales::Products::Show#call'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/endpoint_runner.rb:68:in 'Boto::App::EndpointRunner#invoke'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/endpoint_runner.rb:33:in 'Boto::App::EndpointRunner#call'
 $WORK/gemhome/gems/boto-rb-0.31.0/lib/boto/http/app/entry_builder.rb:101:in 'block in Boto::App::EntryBuilder#endpoint_handler'
@@ -223,7 +223,7 @@ $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
 F
 
-Finished in 0.006302s, 1904.1574 runs/s, 2062.8372 assertions/s.
+Finished in 0.007176s, 1672.2408 runs/s, 1811.5942 assertions/s.
 
   1) Failure:
 Sales::Products::CreateTest#test_post_products [test/endpoints/products/create_test.rb:8]:
@@ -243,16 +243,16 @@ failed: sales
 # exit 1
 
 $ bin/boto g schema sales product_input "name:string{120}" "price:decimal{10,2}"
-create apps/sales/schemas/product_input_schema.rb
+create apps/sales/src/schemas/product_input_schema.rb
 create apps/sales/test/schemas/product_input_schema_test.rb
 # exit 0
 
 $ bin/boto g schema sales product "id:integer" "name:string{120}" "price:decimal{10,2}"
-create apps/sales/schemas/product_schema.rb
+create apps/sales/src/schemas/product_schema.rb
 create apps/sales/test/schemas/product_schema_test.rb
 # exit 0
 
-$ cat apps/sales/schemas/product_input_schema.rb
+$ cat apps/sales/src/schemas/product_input_schema.rb
 # frozen_string_literal: true
 
 class Sales::ProductInputSchema < Boto::Schema
@@ -261,7 +261,7 @@ class Sales::ProductInputSchema < Boto::Schema
 end
 # exit 0
 
-$ cat apps/sales/schemas/product_schema.rb
+$ cat apps/sales/src/schemas/product_schema.rb
 # frozen_string_literal: true
 
 class Sales::ProductSchema < Boto::Schema
@@ -272,24 +272,24 @@ end
 # exit 0
 
 $ bin/boto g endpoint sales products/index --force
-create apps/sales/endpoints/products/index.rb
+create apps/sales/src/endpoints/products/index.rb
 create apps/sales/test/endpoints/products/index_test.rb
 endpoint GET /products  returns: [product]
 # exit 0
 
 $ bin/boto g endpoint sales products/show --force
-create apps/sales/endpoints/products/show.rb
+create apps/sales/src/endpoints/products/show.rb
 create apps/sales/test/endpoints/products/show_test.rb
 endpoint GET /products/:id  returns: product
 # exit 0
 
 $ bin/boto g endpoint sales products/create --force
-create apps/sales/endpoints/products/create.rb
+create apps/sales/src/endpoints/products/create.rb
 create apps/sales/test/endpoints/products/create_test.rb
 endpoint POST /products  body: product_input  returns: product
 # exit 0
 
-$ cat apps/sales/endpoints/products/create.rb
+$ cat apps/sales/src/endpoints/products/create.rb
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
@@ -305,7 +305,7 @@ end
 
 
 # passo manual: o corpo de cada endpoint (o gerador deixa NotImplementedError)
-$ cat apps/sales/endpoints/products/show.rb
+$ cat apps/sales/src/endpoints/products/show.rb
 # frozen_string_literal: true
 
 class Sales::Products::Show < Boto::Endpoint
@@ -319,7 +319,7 @@ class Sales::Products::Show < Boto::Endpoint
 end
 # exit 0
 
-$ cat apps/sales/endpoints/products/create.rb
+$ cat apps/sales/src/endpoints/products/create.rb
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
@@ -333,7 +333,7 @@ class Sales::Products::Create < Boto::Endpoint
 end
 # exit 0
 
-$ cat apps/sales/endpoints/products/index.rb
+$ cat apps/sales/src/endpoints/products/index.rb
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
@@ -363,7 +363,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 2
 
@@ -375,7 +375,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 39
 
@@ -387,7 +387,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 297
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 41
 
@@ -399,7 +399,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 296
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 83
 
@@ -411,7 +411,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 295
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 39
 
@@ -423,7 +423,7 @@ HTTP/1.1 404 Not Found
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 294
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 55
 
@@ -435,7 +435,7 @@ HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 293
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 167
 
@@ -447,14 +447,14 @@ HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 292
-ratelimit-reset: 11
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 124
 
 {"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"param":"id","message":"must be an Integer"}]}
 # exit 0
 
-$ kill 59979   # encerra o bin/dev
+$ kill 58595   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
@@ -470,13 +470,13 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 # passo manual: os testes de schema gerados tambem tem flunk
 $ bin/boto test sales
 == sales
-Run options: --seed 34935
+Run options: --seed 41041
 
 # Running:
 
 ..................
 
-Finished in 0.008821s, 2040.5850 runs/s, 2834.1458 assertions/s.
+Finished in 0.006400s, 2812.5000 runs/s, 3906.2500 assertions/s.
 
 18 runs, 25 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -484,13 +484,13 @@ Finished in 0.008821s, 2040.5850 runs/s, 2834.1458 assertions/s.
 
 $ bin/boto test catalog
 == catalog
-Run options: --seed 62956
+Run options: --seed 8895
 
 # Running:
 
 .....
 
-Finished in 0.001449s, 3450.6556 runs/s, 3450.6556 assertions/s.
+Finished in 0.001289s, 3878.9758 runs/s, 3878.9758 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed

@@ -60,11 +60,11 @@ rec "$LOG" 'bin/boto g migration sales create_products "name:string{120}" "price
 rec "$LOG" 'bin/boto db status'
 rec "$LOG" 'bin/boto db migrate'
 rec "$LOG" 'bin/boto db status'
-rec "$LOG" 'cat libs/catalog/models/product.rb'
-rec "$LOG" 'cat apps/sales/repositories/product_repository.rb'
+rec "$LOG" 'cat libs/catalog/src/models/product.rb'
+rec "$LOG" 'cat apps/sales/src/repositories/product_repository.rb'
 rec "$LOG" 'cat apps/sales/db/migrations/*_create_products.rb'
 rec "$LOG" 'bin/boto g model sales order "product:references" "quantity:integer"'
-rec "$LOG" 'cat apps/sales/models/order.rb'
+rec "$LOG" 'cat apps/sales/src/models/order.rb'
 rec "$LOG" 'cat apps/sales/db/migrations/*_create_orders.rb'
 rec "$LOG" 'bin/boto db migrate'
 rec "$LOG" 'bin/boto db status'
@@ -106,10 +106,12 @@ rec "$LOG" 'cat apps/sales/test/repositories/product_repository_test.rb'
 rec "$LOG" 'cat apps/sales/test/repositories/order_repository_test.rb'
 rec "$LOG" 'bin/boto test sales'
 rec "$LOG" 'bin/boto test catalog'
+printf '\n# o boto roda de qualquer pasta da solution: dentro de apps/sales, o projeto padrao e o sales\n' >> "$LOG"
+rec "$LOG" 'cd apps/sales && boto test'
 printf '\n# isolamento na pratica: uma violacao temporaria na library\n' >> "$LOG"
-rec "$LOG" 'printf "%s\n" "# frozen_string_literal: true" "" "class Catalog::Leak" "  REPO = Sales::ProductRepository" "end" > libs/catalog/models/leak.rb && cat libs/catalog/models/leak.rb'
+rec "$LOG" 'printf "%s\n" "# frozen_string_literal: true" "" "class Catalog::Leak" "  REPO = Sales::ProductRepository" "end" > libs/catalog/src/models/leak.rb && cat libs/catalog/src/models/leak.rb'
 rec "$LOG" 'bin/boto check'
-rec "$LOG" 'rm libs/catalog/models/leak.rb'
+rec "$LOG" 'rm libs/catalog/src/models/leak.rb'
 rec "$LOG" 'bin/boto check'
 SNAP 04
 # ---------- capitulo 5
@@ -120,19 +122,19 @@ rec "$LOG" 'bin/boto g endpoint sales products index'
 rec "$LOG" 'bin/boto g endpoint sales products/index'
 rec "$LOG" 'bin/boto g endpoint sales products/show'
 rec "$LOG" 'bin/boto g endpoint sales products/create'
-rec "$LOG" 'cat apps/sales/endpoints/products/index.rb'
-rec "$LOG" 'cat apps/sales/endpoints/products/create.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/index.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/create.rb'
 rec "$LOG" 'bin/boto test sales'
 rec "$LOG" 'bin/boto g schema sales product_input "name:string{120}" "price:decimal{10,2}"'
 rec "$LOG" 'bin/boto g schema sales product "id:integer" "name:string{120}" "price:decimal{10,2}"'
-rec "$LOG" 'cat apps/sales/schemas/product_input_schema.rb'
-rec "$LOG" 'cat apps/sales/schemas/product_schema.rb'
+rec "$LOG" 'cat apps/sales/src/schemas/product_input_schema.rb'
+rec "$LOG" 'cat apps/sales/src/schemas/product_schema.rb'
 rec "$LOG" 'bin/boto g endpoint sales products/index --force'
 rec "$LOG" 'bin/boto g endpoint sales products/show --force'
 rec "$LOG" 'bin/boto g endpoint sales products/create --force'
-rec "$LOG" 'cat apps/sales/endpoints/products/create.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/create.rb'
 printf '\n# passo manual: o corpo de cada endpoint (o gerador deixa NotImplementedError)\n' >> "$LOG"
-cat > apps/sales/endpoints/products/index.rb <<'EOF'
+cat > apps/sales/src/endpoints/products/index.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
@@ -144,7 +146,7 @@ class Sales::Products::Index < Boto::Endpoint
   end
 end
 EOF
-cat > apps/sales/endpoints/products/show.rb <<'EOF'
+cat > apps/sales/src/endpoints/products/show.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Show < Boto::Endpoint
@@ -157,7 +159,7 @@ class Sales::Products::Show < Boto::Endpoint
   end
 end
 EOF
-cat > apps/sales/endpoints/products/create.rb <<'EOF'
+cat > apps/sales/src/endpoints/products/create.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
@@ -170,9 +172,9 @@ class Sales::Products::Create < Boto::Endpoint
   end
 end
 EOF
-rec "$LOG" 'cat apps/sales/endpoints/products/show.rb'
-rec "$LOG" 'cat apps/sales/endpoints/products/create.rb'
-rec "$LOG" 'cat apps/sales/endpoints/products/index.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/show.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/create.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/index.rb'
 rec "$LOG" 'cat apps/sales/config/environments/development/plugins.rb'
 bin/dev > "$WORK/logs/dev-ch5.log" 2>&1 &
 PID=$!
@@ -302,14 +304,14 @@ SNAP 05
 cd "$WORK/store"
 LOG=$WORK/logs/06-business-rules.txt; : > "$LOG"
 rec "$LOG" 'bin/boto g operation sales place_order'
-rec "$LOG" 'cat apps/sales/operations/place_order.rb'
+rec "$LOG" 'cat apps/sales/src/operations/place_order.rb'
 rec "$LOG" 'bin/boto g schema sales order_input "product_id:integer" "quantity:integer"'
 rec "$LOG" 'bin/boto g schema sales order "id:integer" "product_id:integer" "quantity:integer"'
 rec "$LOG" 'bin/boto g endpoint sales orders/create'
-rec "$LOG" 'cat apps/sales/endpoints/orders/create.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/orders/create.rb'
 rec "$LOG" 'bin/boto test sales'
 printf '\n# passo manual: a regra de negocio (produto existe, quantidade maior que zero) e o endpoint que chama a operation\n' >> "$LOG"
-cat > apps/sales/operations/place_order.rb <<'EOF'
+cat > apps/sales/src/operations/place_order.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::PlaceOrder < Boto::Operation
@@ -321,7 +323,7 @@ class Sales::PlaceOrder < Boto::Operation
   end
 end
 EOF
-cat > apps/sales/endpoints/orders/create.rb <<'EOF'
+cat > apps/sales/src/endpoints/orders/create.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Orders::Create < Boto::Endpoint
@@ -507,7 +509,7 @@ LOG=$WORK/logs/08-authentication.txt; : > "$LOG"
 rec "$LOG" 'cat apps/sales/config/plugins.rb'
 rec "$LOG" 'cat apps/sales/config/environments/development/plugins.rb'
 rec "$LOG" 'cat apps/sales/config/environments/test/plugins.rb'
-rec "$LOG" 'cat apps/sales/endpoints/products/index.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/index.rb'
 bin/dev > "$WORK/logs/dev-ch8.log" 2>&1 &
 PID=$!
 printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl\n$ bin/dev &\n' >> "$LOG"
@@ -518,7 +520,7 @@ c "curl -s -i -H \"Authorization: Bearer token-errado\" 127.0.0.1:3000/products/
 c "curl -s -i -X POST -H \"Content-Type: application/json\" -d '{\"product_id\":1,\"quantity\":1}' 127.0.0.1:3000/orders"
 printf '\n# passo manual: a listagem de produtos e publica, com skip :auth no endpoint\n' >> "$LOG"
 c "curl -s -i 127.0.0.1:3000/products"
-cat > apps/sales/endpoints/products/index.rb <<'EOF'
+cat > apps/sales/src/endpoints/products/index.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
@@ -531,7 +533,7 @@ class Sales::Products::Index < Boto::Endpoint
   end
 end
 EOF
-rec "$LOG" 'cat apps/sales/endpoints/products/index.rb'
+rec "$LOG" 'cat apps/sales/src/endpoints/products/index.rb'
 sleep 2
 c "curl -s -i 127.0.0.1:3000/products"
 c "curl -s -i 127.0.0.1:3000/products/1"
@@ -612,8 +614,8 @@ EOF
 rec "$LOG" 'cat apps/storefront/src/App.tsx'
 rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
 printf '\n# passo manual: mudanca de contrato. Renomeio name para title no schema e regenero o cliente; o build tem que falhar\n' >> "$LOG"
-rec "$LOG" 'cat apps/sales/schemas/product_schema.rb'
-cat > apps/sales/schemas/product_schema.rb <<'EOF'
+rec "$LOG" 'cat apps/sales/src/schemas/product_schema.rb'
+cat > apps/sales/src/schemas/product_schema.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::ProductSchema < Boto::Schema
@@ -626,7 +628,7 @@ rec "$LOG" 'bin/boto client'
 rec "$LOG" 'grep -n "title\|name" apps/storefront/src/api/sales/types.ts'
 rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
 printf '\n# passo manual: volto ao contrato anterior (name), regenero o cliente e o build passa de novo\n' >> "$LOG"
-cat > apps/sales/schemas/product_schema.rb <<'EOF'
+cat > apps/sales/src/schemas/product_schema.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::ProductSchema < Boto::Schema

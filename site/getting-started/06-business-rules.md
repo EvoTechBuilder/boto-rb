@@ -17,7 +17,7 @@ bin/boto g operation sales place_order
 ```
 
 ```text
-create apps/sales/operations/place_order.rb
+create apps/sales/src/operations/place_order.rb
 create apps/sales/test/operations/place_order_test.rb
 ```
 
@@ -42,7 +42,7 @@ bin/boto g schema sales order_input "product_id:integer" "quantity:integer"
 ```
 
 ```text
-create apps/sales/schemas/order_input_schema.rb
+create apps/sales/src/schemas/order_input_schema.rb
 create apps/sales/test/schemas/order_input_schema_test.rb
 ```
 
@@ -53,7 +53,7 @@ bin/boto g schema sales order "id:integer" "product_id:integer" "quantity:intege
 ```
 
 ```text
-create apps/sales/schemas/order_schema.rb
+create apps/sales/src/schemas/order_schema.rb
 create apps/sales/test/schemas/order_schema_test.rb
 ```
 
@@ -64,7 +64,7 @@ bin/boto g endpoint sales orders/create
 ```
 
 ```text
-create apps/sales/endpoints/orders/create.rb
+create apps/sales/src/endpoints/orders/create.rb
 create apps/sales/test/endpoints/orders/create_test.rb
 endpoint POST /orders  body: order_input  returns: order
 ```
@@ -114,7 +114,7 @@ class Sales::PlaceOrder < Boto::Operation
   end
 end
 ```
-{: data-file="apps/sales/operations/place_order.rb" }
+{: data-file="apps/sales/src/operations/place_order.rb" }
 
 An operation returns a `Result`: `success` with the value, or `failure` with a code and a message. It knows nothing about HTTP. The endpoint decides the status, in the next step.
 
@@ -139,7 +139,7 @@ class Sales::Orders::Create < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/sales/endpoints/orders/create.rb" }
+{: data-file="apps/sales/src/endpoints/orders/create.rb" }
 
 The endpoint keeps the declared `body`: Boto validates the input first, so the operation receives an already typed value.
 

@@ -39,15 +39,15 @@ project's database first (`createdb loja_pedidos_development` or
 | `bin/dev` | `bin/boto run`, passing the arguments through. |
 | `bin/console` | IRB with the whole solution loaded. |
 
-Each project also has its own `bin/`, which already fills in the project in the
-commands:
+`boto` also works from a project's folder, with that project filled in the
+commands (see [`boto` from any folder]({{ '/guide/solutions/' | relative_url }})):
 
 ```bash
 cd apps/pedidos
-bin/boto test                  # = boto test pedidos
-bin/boto db migrate            # = boto db migrate pedidos
-bin/boto generate model order "total:decimal{10,2}"
-bin/console                    # IRB with only pedidos and its refs
+boto test                      # = boto test pedidos
+boto db migrate                # = boto db migrate pedidos
+boto generate model order "total:decimal{10,2}"
+boto console                   # IRB with only pedidos and its refs
 ```
 
 The `apps/`, `libs/` and `workers/` folders are not empty after `boto new`: each one

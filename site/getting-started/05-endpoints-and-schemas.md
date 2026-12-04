@@ -58,9 +58,9 @@ bin/boto g endpoint sales products/index
 ```
 
 ```text
-create apps/sales/endpoints/products/index.rb
+create apps/sales/src/endpoints/products/index.rb
 create apps/sales/test/endpoints/products/index_test.rb
-skip --returns [product] (no schemas/product_schema.rb)
+skip --returns [product] (no src/schemas/product_schema.rb)
 endpoint GET /products
 ```
 
@@ -69,9 +69,9 @@ bin/boto g endpoint sales products/show
 ```
 
 ```text
-create apps/sales/endpoints/products/show.rb
+create apps/sales/src/endpoints/products/show.rb
 create apps/sales/test/endpoints/products/show_test.rb
-skip --returns product (no schemas/product_schema.rb)
+skip --returns product (no src/schemas/product_schema.rb)
 endpoint GET /products/:id
 ```
 
@@ -80,14 +80,14 @@ bin/boto g endpoint sales products/create
 ```
 
 ```text
-create apps/sales/endpoints/products/create.rb
+create apps/sales/src/endpoints/products/create.rb
 create apps/sales/test/endpoints/products/create_test.rb
-skip --body product_input (no schemas/product_input_schema.rb)
-skip --returns product (no schemas/product_schema.rb)
+skip --body product_input (no src/schemas/product_input_schema.rb)
+skip --returns product (no src/schemas/product_schema.rb)
 endpoint POST /products
 ```
 
-The `skip` warnings appear because the schemas do not exist yet. The generator only links `returns` and `body` to schemas that are already in `schemas/`. Step 5 creates those schemas, and step 6 generates the endpoints again with them.
+The `skip` warnings appear because the schemas do not exist yet. The generator only links `returns` and `body` to schemas that are already in `src/schemas/`. Step 5 creates those schemas, and step 6 generates the endpoints again with them.
 
 The generated endpoint looks like this, with the `raise` in place of the body:
 
@@ -102,7 +102,7 @@ class Sales::Products::Create < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/sales/endpoints/products/create.rb" }
+{: data-file="apps/sales/src/endpoints/products/create.rb" }
 
 ## Step 4: run the generated tests
 
@@ -134,7 +134,7 @@ bin/boto g schema sales product_input "name:string{120}" "price:decimal{10,2}"
 ```
 
 ```text
-create apps/sales/schemas/product_input_schema.rb
+create apps/sales/src/schemas/product_input_schema.rb
 create apps/sales/test/schemas/product_input_schema_test.rb
 ```
 
@@ -143,7 +143,7 @@ bin/boto g schema sales product "id:integer" "name:string{120}" "price:decimal{1
 ```
 
 ```text
-create apps/sales/schemas/product_schema.rb
+create apps/sales/src/schemas/product_schema.rb
 create apps/sales/test/schemas/product_schema_test.rb
 ```
 
@@ -155,7 +155,7 @@ class Sales::ProductInputSchema < Boto::Schema
   field :price, BigDecimal
 end
 ```
-{: data-file="apps/sales/schemas/product_input_schema.rb" }
+{: data-file="apps/sales/src/schemas/product_input_schema.rb" }
 
 ```ruby
 # frozen_string_literal: true
@@ -166,7 +166,7 @@ class Sales::ProductSchema < Boto::Schema
   field :price, BigDecimal
 end
 ```
-{: data-file="apps/sales/schemas/product_schema.rb" }
+{: data-file="apps/sales/src/schemas/product_schema.rb" }
 
 ## Step 6: generate the endpoints again
 
@@ -177,7 +177,7 @@ bin/boto g endpoint sales products/index --force
 ```
 
 ```text
-create apps/sales/endpoints/products/index.rb
+create apps/sales/src/endpoints/products/index.rb
 create apps/sales/test/endpoints/products/index_test.rb
 endpoint GET /products  returns: [product]
 ```
@@ -187,7 +187,7 @@ bin/boto g endpoint sales products/show --force
 ```
 
 ```text
-create apps/sales/endpoints/products/show.rb
+create apps/sales/src/endpoints/products/show.rb
 create apps/sales/test/endpoints/products/show_test.rb
 endpoint GET /products/:id  returns: product
 ```
@@ -197,7 +197,7 @@ bin/boto g endpoint sales products/create --force
 ```
 
 ```text
-create apps/sales/endpoints/products/create.rb
+create apps/sales/src/endpoints/products/create.rb
 create apps/sales/test/endpoints/products/create_test.rb
 endpoint POST /products  body: product_input  returns: product
 ```
@@ -226,7 +226,7 @@ class Sales::Products::Show < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/sales/endpoints/products/show.rb" }
+{: data-file="apps/sales/src/endpoints/products/show.rb" }
 
 Create a product, with the `body` already validated by the input schema:
 
@@ -243,7 +243,7 @@ class Sales::Products::Create < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/sales/endpoints/products/create.rb" }
+{: data-file="apps/sales/src/endpoints/products/create.rb" }
 
 List the products:
 
@@ -259,7 +259,7 @@ class Sales::Products::Index < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/sales/endpoints/products/index.rb" }
+{: data-file="apps/sales/src/endpoints/products/index.rb" }
 
 The `call` receives the params as keyword args: `id:` in `show`, `body:` in `create`. Boto validates the input before `call`: an `id` that is not an integer or a `body` without `name` never reaches your logic.
 

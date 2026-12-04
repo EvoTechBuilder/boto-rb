@@ -19,7 +19,7 @@ Each `boto` command, with its synopsis, what it does and the options the code ac
 
 `boto help <command>` shows the options of a command, and `boto g` is the shortcut for `boto generate`.
 
-In the commands that take a project (`run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare`), the `BOTO_PROJECT` variable works as the default project. A project passed in the command wins. See [Environment variables]({{ '/reference/environment/' | relative_url }}).
+`boto` runs from any folder of the solution: it looks for the `Botofile` in the current folder and in the ones above it. In the commands that take a project (`run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare`), the default project is the one whose folder you are in and, outside a project folder, the one in the `BOTO_PROJECT` variable. A project passed in the command wins. Relative paths in the arguments (`openapi -o`, `deploy prepare --out`) start from the folder where the command was typed. Inside a solution, the `boto` installed as a gem hands the command over to the solution's `bin/boto`, which runs the framework version of its `Gemfile.lock`. See [Environment variables]({{ '/reference/environment/' | relative_url }}).
 
 ## `boto new`
 
@@ -68,7 +68,7 @@ Shows the solution and each project with its template, in topological order, wit
 
 Synopsis: `boto check [project]`
 
-Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa and `:telemetry` without `BOTO_MONITOR_URL`. Isolation, Gemfile, plugin gem and outdated client problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
+Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa, `:telemetry` without `BOTO_MONITOR_URL` and a `Gemfile.lock` inside a project (only the root's is read). Isolation, Gemfile, plugin gem and outdated client problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
 
 Has no options.
 

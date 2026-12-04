@@ -28,7 +28,7 @@ Inside the project folder (for example `apps/painel/`):
 - `src/main.tsx`: calls `startTelemetry()` before mounting the `App`.
 - `src/App.tsx`: an initial component, for you to replace.
 - `config/plugins.rb`: the spa's server, with `:health` (`GET /health/live` and `GET /health/ready`) and `:telemetry, browser: {}`. See the telemetry section below.
-- `Dockerfile`, `.env.example`, `.gitignore` (ignores `node_modules/`, `dist/` and `*.tsbuildinfo`), `bin/boto` and `bin/console`.
+- `Dockerfile`, `.env.example`, `.gitignore` (ignores `node_modules/`, `dist/` and `*.tsbuildinfo`).
 - `README.md`, with the project's commands.
 
 Boto also writes, from the referenced APIs, the `src/api/` folder, which is explained in the next section. It does not exist in the template: Boto itself writes it, and only Boto does.

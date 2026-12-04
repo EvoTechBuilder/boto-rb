@@ -25,7 +25,7 @@ class Pedidos::Middlewares::Auth::UserToken < Boto::Authentication::Jwt
   end
 end
 ```
-{: data-file="apps/pedidos/middlewares/auth/user_token.rb" }
+{: data-file="apps/pedidos/src/middlewares/auth/user_token.rb" }
 
 ```ruby
 plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
@@ -46,7 +46,7 @@ plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
 - Ao sobrescrever `authenticate`, `tokens:`, `credentials:` e `keys:` deixam de
   ser obrigatórios. Opções próprias vão no `configure` privado, chamando
   `super` com as do esquema.
-- A pasta recomendada é `middlewares/auth/`. A estratégia não é um
+- A pasta recomendada é `src/middlewares/auth/`. A estratégia não é um
   `Boto::Middleware`: não entra no `app.middleware`, só no `strategy:` e no
   `authenticate`.
 - Os nomes antigos (`Boto::Plugins::Auth::Jwt` e os outros) funcionam com
@@ -85,7 +85,7 @@ class Pedidos::Sessions::Create < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/pedidos/endpoints/sessions/create.rb" }
+{: data-file="apps/pedidos/src/endpoints/sessions/create.rb" }
 
 - `Boto::Security::Password.hash(senha)` e `.verify(senha, hash)`: scrypt do
   OpenSSL, com sal aleatório e os custos gravados no hash. `verify` compara em

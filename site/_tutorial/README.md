@@ -84,10 +84,11 @@ Observações:
     bin/boto ref sales catalog; bin/boto bundle; bin/boto g repository sales product --model catalog/product;
     bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,2}";
     bin/boto db status | migrate | status; cat dos arquivos gerados;
-    bin/boto g model sales order "product:references" "quantity:integer"; cat models/order.rb e a migration;
+    bin/boto g model sales order "product:references" "quantity:integer"; cat src/models/order.rb e a migration;
     bin/boto db migrate; db status; bin/boto check; bin/boto test sales (falha: testes gerados com flunk);
     escrita manual dos testes de repository; bin/boto test sales; bin/boto test catalog;
-    libs/catalog/models/leak.rb temporário; bin/boto check (falha); rm leak.rb; bin/boto check
+    cd apps/sales && boto test (o boto de dentro da pasta do projeto);
+    libs/catalog/src/models/leak.rb temporário; bin/boto check (falha); rm leak.rb; bin/boto check
 05  bin/boto help generate; bin/boto g endpoint sales products index (falha: nome);
     bin/boto g endpoint sales products/index|show|create; cat dos endpoints; bin/boto test sales (500: NotImplementedError);
     bin/boto g schema sales product_input ...; bin/boto g schema sales product ...;

@@ -40,8 +40,6 @@ create apps/storefront/.env.example
 create apps/storefront/.gitignore
 create apps/storefront/Dockerfile
 create apps/storefront/README.md
-create apps/storefront/bin/boto
-create apps/storefront/bin/console
 create apps/storefront/config/plugins.rb
 create apps/storefront/index.html
 create apps/storefront/package.json
@@ -237,7 +235,7 @@ The build passes, and the `dist/` folder is ready.
 
 ## Step 6: break the contract on purpose
 
-Now change the API. In `apps/sales/schemas/product_schema.rb`, the output schema has the `name` field:
+Now change the API. In `apps/sales/src/schemas/product_schema.rb`, the output schema has the `name` field:
 
 ```ruby
 # frozen_string_literal: true
@@ -248,7 +246,7 @@ class Sales::ProductSchema < Boto::Schema
   field :price, BigDecimal
 end
 ```
-{: data-file="apps/sales/schemas/product_schema.rb" }
+{: data-file="apps/sales/src/schemas/product_schema.rb" }
 
 Replace `field :name, String` with `field :title, String` and save. Then regenerate the client and check the generated type:
 

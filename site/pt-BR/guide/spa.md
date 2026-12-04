@@ -28,7 +28,7 @@ Dentro da pasta do projeto (por exemplo `apps/painel/`):
 - `src/main.tsx`: chama `startTelemetry()` antes de montar o `App`.
 - `src/App.tsx`: um componente inicial, para você substituir.
 - `config/plugins.rb`: o servidor do spa, com `:health` (`GET /health/live` e `GET /health/ready`) e `:telemetry, browser: {}`. Veja a seção de telemetria abaixo.
-- `Dockerfile`, `.env.example`, `.gitignore` (ignora `node_modules/`, `dist/` e `*.tsbuildinfo`), `bin/boto` e `bin/console`.
+- `Dockerfile`, `.env.example`, `.gitignore` (ignora `node_modules/`, `dist/` e `*.tsbuildinfo`).
 - `README.md`, com os comandos do projeto.
 
 O Boto também escreve, a partir das APIs referenciadas, a pasta `src/api/`, que é explicada na seção seguinte. Ela não existe no template: quem a escreve é o próprio Boto, e só ele.

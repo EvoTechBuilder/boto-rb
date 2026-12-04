@@ -40,15 +40,15 @@ projeto antes (`createdb loja_pedidos_development` ou
 | `bin/dev` | `bin/boto run`, repassando os argumentos. |
 | `bin/console` | IRB com a solution inteira carregada. |
 
-Cada projeto tem também o seu `bin/`, que já preenche o projeto nos
-comandos:
+O `boto` também funciona na pasta de um projeto, já com o projeto nos comandos
+(veja [O `boto` de qualquer pasta]({{ '/guide/solutions/' | relative_url }})):
 
 ```bash
 cd apps/pedidos
-bin/boto test                  # = boto test pedidos
-bin/boto db migrate            # = boto db migrate pedidos
-bin/boto generate model order "total:decimal{10,2}"
-bin/console                    # IRB só com pedidos e suas refs
+boto test                      # = boto test pedidos
+boto db migrate                # = boto db migrate pedidos
+boto generate model order "total:decimal{10,2}"
+boto console                   # IRB só com pedidos e suas refs
 ```
 
 As pastas `apps/`, `libs/` e `workers/` não vêm vazias no `boto new`: cada

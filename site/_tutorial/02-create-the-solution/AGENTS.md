@@ -9,7 +9,7 @@ without code changes.
 ## Solution guidelines
 
 - The `Botofile` at the root declares every project, its template and its `refs`. It is the source of truth for the dependency graph
-- Run commands through `bin/boto` (no `bundle exec`). Inside a project folder, `bin/boto` already targets that project (`apps/pedidos/bin/boto test`). `bin/setup` prepares a fresh clone, `bin/console` opens IRB with the code loaded
+- Run commands through `boto` (or `bin/boto`) from any folder of the solution, with no `bundle exec`. The project is the one of the folder you are in: `cd apps/pedidos && boto test`. `bin/setup` prepares a fresh clone, `bin/console` opens IRB with the code loaded
 - Projects live in `apps/` (HTTP: `webapi`, `gateway`...), `libs/` (`library`) and `workers/`
 - Every project has its **own namespace**, derived from its name: `apps/catalogo` is `Catalogo::`
 - A project may **only** use the namespaces of the projects in its `refs`. Using any other one is an error caught by `boto check`
@@ -25,7 +25,7 @@ without code changes.
 ## Ruby guidelines
 
 - **Always** start every `.rb` file with `# frozen_string_literal: true`
-- Code is loaded by Zeitwerk: **one constant per file**, and the path **must** match the constant. `apps/catalogo/endpoints/products/show.rb` defines `Catalogo::Products::Show`
+- Code is loaded by Zeitwerk: **one constant per file**, and the path **must** match the constant. `apps/catalogo/src/endpoints/products/show.rb` defines `Catalogo::Products::Show`
 - **Never** `require` or `require_relative` files of the project itself; Zeitwerk loads them. `require` is only for gems
 - File, folder, class, method and variable names are **always** snake_case/CamelCase English
 - **Never** call `send`, `public_send`, `constantize`-like lookups or `instance_variable_get` with user input
@@ -48,7 +48,7 @@ without code changes.
 
 ## Boto endpoint guidelines
 
-- There is **one endpoint per class**, inheriting from `Boto::Endpoint`, in `endpoints/`. Routes are discovered automatically: **there is no routes file**, never create one
+- There is **one endpoint per class**, inheriting from `Boto::Endpoint`, in `src/endpoints/`. Routes are discovered automatically: **there is no routes file**, never create one
 - Each endpoint declares its verb and route, typed params, `body` and `returns` schemas, and keeps the logic in `call`, with params as keyword args:
 
       class Catalogo::Products::Show < Boto::Endpoint
@@ -88,9 +88,9 @@ without code changes.
 
 ### API versions
 
-- An endpoint in `endpoints/v2/` answers at `/v2/...`. The declared route **never** repeats the version: inside `endpoints/v2/`, `get "/v2/products"` is a boot error. **Always** declare `get "/products"`
-- Every `endpoints/vN/` folder is an active version without any declaration. Use `app.api_version :v1, deprecated: true, sunset: "2027-06-30"` in `config/app.rb` only to mark an old version
-- Schemas of a version may live in `schemas/v2/` (`Catalogo::V2::ProductSchema`)
+- An endpoint in `src/endpoints/v2/` answers at `/v2/...`. The declared route **never** repeats the version: inside `src/endpoints/v2/`, `get "/v2/products"` is a boot error. **Always** declare `get "/products"`
+- Every `src/endpoints/vN/` folder is an active version without any declaration. Use `app.api_version :v1, deprecated: true, sunset: "2027-06-30"` in `config/app.rb` only to mark an old version
+- Schemas of a version may live in `src/schemas/v2/` (`Catalogo::V2::ProductSchema`)
 
 ### File uploads
 
@@ -103,13 +103,13 @@ without code changes.
 
 - Plugins (auth, cors, rate_limit, openapi, swagger_ui...) are **always** turned on in the project's `config/plugins.rb` with `Boto::Plugin.configure` and `plugin.use`, in the order they run (the order of the lines), and `config/environments/<env>/plugins.rb` changes their options or removes them per environment. **Never** configure a plugin inside an endpoint
 - An endpoint may only opt out of a plugin with `skip :auth` or ask for a strategy with `authenticate`
-- Project code that wraps requests (request id, timing, audit) is a `Boto::Middleware` subclass in the project's `middlewares/` folder, named `<Project>::Middlewares::<Name>` (e.g. `Pedidos::Middlewares::RequestId`), turned on with `app.middleware [A, B]` (runs in array order, before routing) or with `middleware A, **options` in one endpoint (after `:auth`). Its `call(env)` returns `call_next(env)` or a `[status, headers, body]` triple; **never** keep request state in instance variables
+- Project code that wraps requests (request id, timing, audit) is a `Boto::Middleware` subclass in the project's `src/middlewares/` folder, named `<Project>::Middlewares::<Name>` (e.g. `Pedidos::Middlewares::RequestId`), turned on with `app.middleware [A, B]` (runs in array order, before routing) or with `middleware A, **options` in one endpoint (after `:auth`). Its `call(env)` returns `call_next(env)` or a `[status, headers, body]` triple; **never** keep request state in instance variables
 - Read settings with `app.env.fetch("NAME")`. Variables come from the project's `.env*` files or the process; `PORT` always exists
 - **Never** commit `.env*` files (except `.env.example`), `*.key` files or decrypted credentials, and **never** hardcode secrets
 
 ## Boto model guidelines
 
-- Models are `Boto::Model` classes in `models/`: typed, strict and immutable. `id`, `created_at` and `updated_at` are implicit; **never** declare them
+- Models are `Boto::Model` classes in `src/models/`: typed, strict and immutable. `id`, `created_at` and `updated_at` are implicit; **never** declare them
 
       class Catalogo::Product < Boto::Model
         field :name, String, max: 120
@@ -133,7 +133,7 @@ without code changes.
 
 ## Boto repository and migration guidelines
 
-- Database access goes **only** through `Boto::Repository` classes in `repositories/` (`entity` and `table`). **Never** query the database from endpoints or operations directly
+- Database access goes **only** through `Boto::Repository` classes in `src/repositories/` (`entity` and `table`). **Never** query the database from endpoints or operations directly
 - Repositories offer `find`, `find!`, `find_by`, `all`, `where`, `create`, `update`, `delete`, `delete_where` and `transaction`; reads take `order:`, `limit:`, `offset:` and `includes:`
 - The schema changes **only** through migrations in `db/migrations/`, written with `Boto::Migration.define` and generated by `boto g migration` or `boto g model`
 - **Never** edit or delete a migration that has already run; write a new one
@@ -141,13 +141,13 @@ without code changes.
 
 ## Operation guidelines
 
-- Business rules live in `Boto::Operation` subclasses in `operations/`. Call them with `.call(input)`; they **always** return a `Result`
+- Business rules live in `Boto::Operation` subclasses in `src/operations/`. Call them with `.call(input)`; they **always** return a `Result`
 - Return `success(value)` or `failure(:code, "message")`, and check with `result.success?` / `result.failure?`. **Never** raise for an expected business failure
 - Operations do no HTTP work: they never read the request and never build responses
 
 ## Test guidelines
 
-- Tests use Minitest and live in each project's `test/`, mirroring its folders (`endpoints/products/show.rb` -> `test/endpoints/products/show_test.rb`)
+- Tests use Minitest and live in each project's `test/`, mirroring its `src/` folders without the `src` (`src/endpoints/products/show.rb` -> `test/endpoints/products/show_test.rb`)
 - Generated tests start with `flunk`. **Always** replace it with real assertions; **never** delete the test or leave the `flunk`
 - Test operations, models and repositories without HTTP; test endpoints through the request helper the generated test already uses, without starting a server
 - **Never** use the network or `sleep` in tests, and never depend on test order

@@ -12,7 +12,8 @@ As variáveis que o Boto lê do ambiente do processo, com o módulo que as lê, 
 
 | Variável | Lida por | Padrão | Descrição |
 |---|---|---|---|
-| `BOTO_PROJECT` | comandos com projeto: `run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare` | vazio | Projeto padrão desses comandos. Um projeto passado no comando vence. |
+| `BOTO_PROJECT` | comandos com projeto: `run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare` | vazio | Projeto padrão desses comandos, fora da pasta de um projeto. Um projeto passado no comando ou a pasta em que você está vencem. |
+| `BOTO_DISPATCHED` | o executável `boto` (`Boto::CLI::Dispatch`) e o `bin/boto` da solution | vazio | Definida quando o comando já roda pelo `bin/boto` da solution: o `boto` instalado como gem só repassa o comando a esse script quando ela está vazia. Não defina à mão. |
 | `BOTO_ENV` | `Boto::Boot`; `boto run`, `console` e `db` | `production` no boot; `development` em `run`, `console` e `db` | Ambiente do projeto: escolhe `config/environments/<env>/`, o `.env.<env>` e as opções por ambiente. Só letras minúsculas, dígitos e `_`. `boto deploy` define `production` quando ela não existe. |
 | `BOTO_HOST` | `boto run` | `127.0.0.1` | Endereço em que o `run` escuta. A opção `--host` vence. O dev container usa `0.0.0.0`. |
 | `BOTO_PROCESSES` | `boto run` e `boto deploy` (contagem de processos); `boto check` (aviso de `:pubsub` em memória) | `1` no `run`; `auto` no `deploy` | Número de processos, `auto` ou um inteiro positivo. A opção `--processes` vence. Com reload em `development`, fica em 1. |

@@ -31,7 +31,7 @@ class Pedidos::Orders::Updates < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/pedidos/endpoints/orders/updates.rb" }
+{: data-file="apps/pedidos/src/endpoints/orders/updates.rb" }
 
 Any endpoint, operation or middleware in the project publishes to the channel:
 

@@ -50,25 +50,60 @@ loja/
 │       │   ├── app.rb           # project settings (api_version, middleware, uploads...)
 │       │   ├── plugins.rb       # project plugins, in the order they run
 │       │   └── environments/    # <env>/app.rb and <env>/plugins.rb, per environment
-│       ├── endpoints/        # one endpoint per class
-│       ├── middlewares/      # the project's own middlewares
-│       ├── schemas/          # input and output contracts
-│       ├── operations/       # business rules (use cases)
-│       ├── models/           # persistence
-│       └── test/             # project tests
-└── libs/                     # library projects: schemas/, operations/, models/ and test/
+│       ├── db/migrations/    # migrations of the project
+│       ├── src/              # the project's code
+│       │   ├── endpoints/       # one endpoint per class
+│       │   ├── middlewares/     # the project's own middlewares
+│       │   ├── schemas/         # input and output contracts
+│       │   ├── operations/      # business rules (use cases)
+│       │   ├── models/          # typed models
+│       │   └── repositories/    # persistence
+│       └── test/             # project tests, mirroring src/
+└── libs/                     # library projects: src/ (schemas/, operations/, models/) and test/
 ```
+
+The code lives in `src/`; around it are the configuration, the migrations, the
+tests and the build. `test/` mirrors `src/` without repeating its name:
+`src/models/order.rb` is tested in `test/models/order_test.rb`.
+
+A project without a `src/` folder, with `endpoints/`, `models/` and the others at
+its top, keeps working the same way: it is the layout of the solutions created
+before 0.32. A project with `src/` and also a code folder at its top (for example
+`src/` and `endpoints/`) makes the boot and `boto check` fail, with a message that
+says to move the folder into `src/`. A spa's `src/` is the frontend and changes nothing.
+
+## `boto` from any folder
+
+`boto` looks for the `Botofile` in the current folder and the ones above it, so it
+works from any folder of the solution. Inside a project's folder, that is the
+default project of the commands that take a project:
+
+```bash
+cd apps/pedidos
+boto test               # tests pedidos
+boto g model pedidos Invoice "number:string"
+boto run                # starts only pedidos
+```
+
+- **Order:** the project written in the command wins; then comes the one of the
+  current folder and, last, `BOTO_PROJECT`.
+- **Paths in the arguments:** relative paths, such as the `-o` of
+  `boto openapi`, start from the folder where the command was typed.
+- **The whole solution:** at the root, `boto run` and `boto test` without a project
+  start and test every project.
+- **Framework version:** the `boto` installed as a gem hands the command over to the
+  root's `bin/boto`, which uses the gems of the solution's `Gemfile.lock`.
 
 ## Namespaces and isolation
 
 Each project has a namespace derived from its name. [Zeitwerk](https://github.com/fxn/zeitwerk)
-loads `endpoints/`, `schemas/`, `operations/` and `models/` under it:
+loads `src/` under it, without adding `Src` to the name:
 
 | File | Constant |
 |---|---|
-| `apps/pedidos/endpoints/users/show.rb` | `Pedidos::Users::Show` |
-| `apps/pedidos/schemas/user_schema.rb` | `Pedidos::UserSchema` |
-| `libs/dominio/operations/search_users.rb` | `Dominio::SearchUsers` |
+| `apps/pedidos/src/endpoints/users/show.rb` | `Pedidos::Users::Show` |
+| `apps/pedidos/src/schemas/user_schema.rb` | `Pedidos::UserSchema` |
+| `libs/dominio/src/operations/search_users.rb` | `Dominio::SearchUsers` |
 
 This avoids collisions when the solution runs in a single process, and it enforces
 isolation: `pedidos` uses `Dominio::` because it references `dominio`. `boto check`
@@ -76,8 +111,8 @@ flags use of a project's namespace without the reference.
 
 ## Organizing the project
 
-The default folders are the ones `boto add` creates: `endpoints/`, `middlewares/`,
-`operations/`, `models/`, `repositories/`, `schemas/` and `db/migrations/`. For
+The default folders are the ones `boto add` creates: `src/endpoints/`, `src/middlewares/`,
+`src/operations/`, `src/models/`, `src/repositories/`, `src/schemas/` and `db/migrations/`. For
 another architecture, declare the folders in the `Botofile`, with `paths:` or with the
 project's `paths` block:
 
@@ -95,19 +130,22 @@ end
 
 - **Declared folders:** the keys `endpoints`, `middlewares`, `operations`,
   `models`, `repositories`, `schemas` and `migrations` accept a folder relative to the
-  project. The declared folder takes the place of the default one and is a root:
+  project, also in a project with `src/` (write `src/domain/models`). The declared
+  folder takes the place of the default one and is a root:
   `domain/models/order.rb` becomes `Pedidos::Order`.
 - **Middlewares:** the middlewares folder (the default or the declared one) is the
-  exception: it loads under `Pedidos::Middlewares`. `middlewares/request_id.rb`
-  becomes `Pedidos::Middlewares::RequestId`, and `middlewares/auth/user_token.rb`
+  exception: it loads under `Pedidos::Middlewares`. `src/middlewares/request_id.rb`
+  becomes `Pedidos::Middlewares::RequestId`, and `src/middlewares/auth/user_token.rb`
   becomes `Pedidos::Middlewares::Auth::UserToken`.
-- **Extra folders:** any other folder in the project with `.rb` files is loaded under the
-  project's namespace, using the folder name. `utils/money.rb` becomes
-  `Pedidos::Utils::Money`, and `domain/services/pricing.rb` becomes
+- **Extra folders:** any other folder of `src/` (or of the project, in the layout
+  without `src/`) with `.rb` files is loaded under the project's namespace, using the
+  folder name. `src/utils/money.rb` becomes `Pedidos::Utils::Money`, and
+  `src/domain/services/pricing.rb` becomes
   `Pedidos::Domain::Services::Pricing`.
 - **Never loaded:** the reserved folders (`config`, `db`, `test`, `bin`,
   `tmp`, `log`, `vendor`, `public`, `node_modules`, `script` and `scripts`), the ones
-  that start with a dot, the loose `.rb` files at the project root and the ones in `ignore:`.
+  that start with a dot, the loose `.rb` files at the root of the project or of `src/` and
+  the ones in `ignore:`. In a project with `src/`, nothing outside it is loaded.
   `ignore:` lists folders that are not code, such as scripts.
 - **Paths:** `paths:` stays inside the project. A path with `..`, an absolute path or an
   empty one is refused by the `Botofile`, with the line of the error. A symbolic link

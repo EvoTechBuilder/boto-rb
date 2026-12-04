@@ -131,7 +131,7 @@ drwxr-xr-x@ 29 user  staff    928 Dec  3 15:59 ..
 -rw-r--r--@  1 user  staff     86 Dec  3 15:59 .dockerignore
 -rw-r--r--@  1 user  staff    141 Dec  3 15:59 .gitignore
 -rw-r--r--@  1 user  staff      7 Dec  3 15:59 .ruby-version
--rw-r--r--@  1 user  staff  11614 Dec  3 15:59 AGENTS.md
+-rw-r--r--@  1 user  staff  11715 Dec  3 15:59 AGENTS.md
 -rw-r--r--@  1 user  staff    130 Dec  3 15:59 Botofile
 -rw-r--r--@  1 user  staff    406 Dec  3 15:59 Gemfile
 -rw-r--r--@  1 user  staff   6951 Dec  3 15:59 Gemfile.lock

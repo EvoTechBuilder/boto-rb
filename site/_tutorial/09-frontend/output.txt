@@ -14,8 +14,6 @@ create apps/storefront/.env.example
 create apps/storefront/.gitignore
 create apps/storefront/Dockerfile
 create apps/storefront/README.md
-create apps/storefront/bin/boto
-create apps/storefront/bin/console
 create apps/storefront/config/plugins.rb
 create apps/storefront/index.html
 create apps/storefront/package.json
@@ -38,7 +36,6 @@ next: cd apps/storefront && npm install
 $ bin/boto bundle
 Gemfile.projects is up to date
 Fetching gem metadata from https://rubygems.org/.......
-Resolving dependencies...
 Bundle complete! 7 Gemfile dependencies, 43 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
@@ -103,7 +100,7 @@ $ cat apps/storefront/package.json
 
 $ cd apps/storefront && timeout 500 npm install
 
-added 69 packages, and audited 70 packages in 5s
+added 69 packages, and audited 70 packages in 2s
 
 9 packages are looking for funding
   run `npm fund` for details
@@ -169,12 +166,12 @@ rendering chunks...
 computing gzip size...
 dist/index.html                  0.32 kB │ gzip:  0.23 kB
 dist/assets/index-K7HwftoL.js  197.02 kB │ gzip: 62.67 kB
-✓ built in 314ms
+✓ built in 329ms
 # exit 0
 
 
 # passo manual: mudanca de contrato. Renomeio name para title no schema e regenero o cliente; o build tem que falhar
-$ cat apps/sales/schemas/product_schema.rb
+$ cat apps/sales/src/schemas/product_schema.rb
 # frozen_string_literal: true
 
 class Sales::ProductSchema < Boto::Schema
@@ -224,6 +221,6 @@ rendering chunks...
 computing gzip size...
 dist/index.html                  0.32 kB │ gzip:  0.23 kB
 dist/assets/index-K7HwftoL.js  197.02 kB │ gzip: 62.67 kB
-✓ built in 310ms
+✓ built in 324ms
 # exit 0
 

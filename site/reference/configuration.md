@@ -29,7 +29,7 @@ The `config/environments/<env>/app.rb` loads afterwards and can change the optio
 app.api_version(name, deprecated: false, sunset: nil)
 ```
 
-Declares an API version. The endpoints in `endpoints/vN/` answer on `/vN/...`, and each version gets its own `/openapi/vN.json`.
+Declares an API version. The endpoints in `src/endpoints/vN/` answer on `/vN/...`, and each version gets its own `/openapi/vN.json`.
 
 | Option | Default | Description |
 |---|---|---|

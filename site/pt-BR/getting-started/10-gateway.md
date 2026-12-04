@@ -83,8 +83,6 @@ create apps/gateway/config/plugins.rb
 create apps/gateway/test/config/gateway_test.rb
 create apps/gateway/test/test_helper.rb
 create apps/gateway/Gemfile
-create apps/gateway/bin/boto
-create apps/gateway/bin/console
 update Botofile
 update Gemfile.projects
 Run boto bundle to install the project's gems.

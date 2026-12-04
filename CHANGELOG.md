@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The src layout (proposal 0048): a project with a `src/` folder keeps its code there (`src/endpoints`, `src/models`, `src/operations`, `src/repositories`, `src/schemas`, `src/middlewares`), under the same namespaces (`src/models/order.rb` is still `Sales::Order`); `config/`, `db/` and `test/` stay at the project root, and `test/` mirrors `src/` without its name. `boto add webapi` and `boto add library` generate it, and `boto g` writes the code in `src/` and the test in `test/<kind>/`. A project without `src/` keeps the flat layout, with no warning; a project with `src/` and a code folder at its top (`endpoints/`, `models/`...) fails with `Boto::MixedLayoutError`. A spa's `src/` is unchanged.
+- `boto` runs from any folder of the solution: it finds the `Botofile` in the folder or its parents, and inside a project's folder that project is the default project of `run`, `test`, `check`, `openapi`, `db`, `generate`, `console` and `deploy prepare`. The order is the project named in the command, then the folder, then `BOTO_PROJECT`. Relative paths in the arguments (`openapi -o`, `deploy prepare --out`) start from the folder the command was typed in; `boto run` prints the solution root it uses when started from another folder.
+- The `boto` installed as a gem hands the command over to the solution's `bin/boto`, so it runs the framework version of the solution's `Gemfile.lock` (`BOTO_DISPATCHED` marks the handover).
+- `boto check` warns about a `Gemfile.lock` inside a project: the solution reads only the one at the root.
+
+### Changed
+
+- `boto add` no longer writes `bin/boto` and `bin/console` in the project (webapi, library, spa and gateway): `boto` works from the project's folder. The scripts of existing projects keep working.
+- The `bin/boto` of a new solution sets `BOTO_DISPATCHED`.
+
 ### Fixed
 
 - `boto bundle` installs the gems a project adds: the child `bundle install` no longer inherits

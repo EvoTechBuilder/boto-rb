@@ -8,9 +8,9 @@ nav_order: 6
 
 # Operations
 
-Como escrever regras de negócio em `operations/` e tratar o sucesso e a falha do resultado.
+Como escrever regras de negócio em `src/operations/` e tratar o sucesso e a falha do resultado.
 
-Regras de negócio ficam em `operations/`, como subclasses de
+Regras de negócio ficam em `src/operations/`, como subclasses de
 `Boto::Operation`. A operation é chamada com `.call`, que sempre devolve um
 `Boto::Operation::Result`:
 
@@ -28,7 +28,7 @@ class Catalogo::CreateProduct < Boto::Operation
   end
 end
 ```
-{: data-file="apps/catalogo/operations/create_product.rb" }
+{: data-file="apps/catalogo/src/operations/create_product.rb" }
 
 ```ruby
 result = Catalogo::CreateProduct.call(input)

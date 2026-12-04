@@ -17,13 +17,11 @@ bin/boto add library catalog
 ```
 
 ```text
-create libs/catalog/models/.keep
-create libs/catalog/operations/.keep
-create libs/catalog/schemas/.keep
+create libs/catalog/src/models/.keep
+create libs/catalog/src/operations/.keep
+create libs/catalog/src/schemas/.keep
 create libs/catalog/test/test_helper.rb
 create libs/catalog/Gemfile
-create libs/catalog/bin/boto
-create libs/catalog/bin/console
 update Botofile
 update Gemfile.projects
 Run boto bundle to install the project's gems.
@@ -38,11 +36,11 @@ bin/boto g model catalog product "name:string{120}" "price:decimal{10,2}"
 ```
 
 ```text
-create libs/catalog/models/product.rb
+create libs/catalog/src/models/product.rb
 create libs/catalog/test/models/product_test.rb
 note: catalog is a library, so its models have no table. Store them in the
       project that owns the data:
-        bin/boto g repository <project> product --model catalog/product
+        boto g repository <project> product --model catalog/product
 ```
 
 O aviso é o ponto central: o `catalog` define o produto, mas quem guarda os dados é o projeto dono do banco, o `sales`.
@@ -55,7 +53,7 @@ class Catalog::Product < Boto::Model
   field :price, BigDecimal, precision: 10, scale: 2
 end
 ```
-{: data-file="libs/catalog/models/product.rb" }
+{: data-file="libs/catalog/src/models/product.rb" }
 
 ## Passo 3: referenciar o catalog no sales
 
@@ -86,7 +84,7 @@ bin/boto g repository sales product --model catalog/product
 ```
 
 ```text
-create apps/sales/repositories/product_repository.rb
+create apps/sales/src/repositories/product_repository.rb
 create apps/sales/test/repositories/product_repository_test.rb
 ```
 
@@ -100,7 +98,7 @@ class Sales::ProductRepository < Boto::Repository
   table :products
 end
 ```
-{: data-file="apps/sales/repositories/product_repository.rb" }
+{: data-file="apps/sales/src/repositories/product_repository.rb" }
 
 ## Passo 5: criar a migration da tabela de produtos
 
@@ -109,7 +107,7 @@ bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,
 ```
 
 ```text
-create apps/sales/db/migrations/20261204051347_create_products.rb
+create apps/sales/db/migrations/20261204063002_create_products.rb
 ```
 
 O nome do arquivo tem a data e a hora da geração. A sua vai ter outro número, mas o nome segue o mesmo padrão.
@@ -124,7 +122,7 @@ Boto::Migration.define do
   end
 end
 ```
-{: data-file="apps/sales/db/migrations/20261204051347_create_products.rb" }
+{: data-file="apps/sales/db/migrations/20261204063002_create_products.rb" }
 
 Antes de rodar, confira o estado das migrations:
 
@@ -133,7 +131,7 @@ bin/boto db status
 ```
 
 ```text
-sales  down  20261204051347_create_products.rb
+sales  down  20261204063002_create_products.rb
 ```
 
 ```bash
@@ -141,7 +139,7 @@ bin/boto db migrate
 ```
 
 ```text
-sales: migrated 20261204051347_create_products.rb
+sales: migrated 20261204063002_create_products.rb
 ```
 
 ```bash
@@ -149,7 +147,7 @@ bin/boto db status
 ```
 
 ```text
-sales  up    20261204051347_create_products.rb
+sales  up    20261204063002_create_products.rb
 ```
 
 ## Passo 6: criar o model de pedido
@@ -161,11 +159,11 @@ bin/boto g model sales order "product:references" "quantity:integer"
 ```
 
 ```text
-create apps/sales/models/order.rb
+create apps/sales/src/models/order.rb
 create apps/sales/test/models/order_test.rb
-create apps/sales/repositories/order_repository.rb
+create apps/sales/src/repositories/order_repository.rb
 create apps/sales/test/repositories/order_repository_test.rb
-create apps/sales/db/migrations/20261204051348_create_orders.rb
+create apps/sales/db/migrations/20261204063003_create_orders.rb
 model Sales::Order  table orders  id: integer  belongs_to: product
 ```
 
@@ -177,7 +175,7 @@ class Sales::Order < Boto::Model
   field :quantity, Integer
 end
 ```
-{: data-file="apps/sales/models/order.rb" }
+{: data-file="apps/sales/src/models/order.rb" }
 
 Repare em `model: "Catalog::Product"`: a associação aponta para o model do `catalog`, que o `sales` referencia.
 
@@ -191,14 +189,14 @@ Boto::Migration.define do
   end
 end
 ```
-{: data-file="apps/sales/db/migrations/20261204051348_create_orders.rb" }
+{: data-file="apps/sales/db/migrations/20261204063003_create_orders.rb" }
 
 ```bash
 bin/boto db migrate
 ```
 
 ```text
-sales: migrated 20261204051348_create_orders.rb
+sales: migrated 20261204063003_create_orders.rb
 ```
 
 ```bash
@@ -206,8 +204,8 @@ bin/boto db status
 ```
 
 ```text
-sales  up    20261204051347_create_products.rb
-sales  up    20261204051348_create_orders.rb
+sales  up    20261204063002_create_products.rb
+sales  up    20261204063003_create_orders.rb
 ```
 
 ## Passo 7: checar o isolamento
@@ -227,8 +225,8 @@ bin/boto test sales
 ```
 
 ```text
-sales: migrated 20261204051347_create_products.rb
-sales: migrated 20261204051348_create_orders.rb
+sales: migrated 20261204063002_create_products.rb
+sales: migrated 20261204063003_create_orders.rb
 == sales
 Run options: --seed 33762
 
@@ -329,12 +327,32 @@ Finished in 0.001644s, 3041.3625 runs/s, 3041.3625 assertions/s.
 1 project tested, 0 failed
 ```
 
+O `boto` também roda de dentro da pasta de um projeto. Lá, o projeto padrão é o da pasta, então `boto test` sem argumento testa só o `sales`:
+
+```bash
+cd apps/sales && boto test
+```
+
+```text
+== sales
+Run options: --seed 45620
+
+# Running:
+
+.........
+
+Finished in 0.002921s, 3081.1366 runs/s, 3423.4851 assertions/s.
+
+9 runs, 10 assertions, 0 failures, 0 errors, 0 skips
+1 project tested, 0 failed
+```
+
 ## Passo 9: ver o isolamento quebrar
 
 Para ver o isolamento na prática, crie temporariamente um arquivo na library `catalog` que usa o repository do `sales`:
 
 ```bash
-printf "%s\n" "# frozen_string_literal: true" "" "class Catalog::Leak" "  REPO = Sales::ProductRepository" "end" > libs/catalog/models/leak.rb
+printf "%s\n" "# frozen_string_literal: true" "" "class Catalog::Leak" "  REPO = Sales::ProductRepository" "end" > libs/catalog/src/models/leak.rb
 ```
 
 ```bash
@@ -343,14 +361,14 @@ bin/boto check
 
 ```text
 project "catalog" uses projects it does not reference:
-  libs/catalog/models/leak.rb:4  Sales::ProductRepository  (sales is not in refs)
+  libs/catalog/src/models/leak.rb:4  Sales::ProductRepository  (sales is not in refs)
 Fix: boto ref catalog sales
 ```
 
 O `check` falhou com exit 1, porque o `catalog` não declarou o `sales` como referência. Apague o arquivo e rode de novo:
 
 ```bash
-rm libs/catalog/models/leak.rb
+rm libs/catalog/src/models/leak.rb
 bin/boto check
 ```
 

@@ -47,7 +47,7 @@ class Catalogo::Category < Boto::Model
   has_many :products
 end
 ```
-{: data-file="apps/catalogo/models/category.rb" }
+{: data-file="apps/catalogo/src/models/category.rb" }
 
 ```ruby
 class Catalogo::Product < Boto::Model
@@ -57,7 +57,7 @@ class Catalogo::Product < Boto::Model
   belongs_to :category
 end
 ```
-{: data-file="apps/catalogo/models/product.rb" }
+{: data-file="apps/catalogo/src/models/product.rb" }
 
 - **Tipados e estritos:** o mesmo `field` dos schemas (`String`, `Integer`,
   `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::Uuid`,

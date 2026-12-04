@@ -40,8 +40,6 @@ create apps/storefront/.env.example
 create apps/storefront/.gitignore
 create apps/storefront/Dockerfile
 create apps/storefront/README.md
-create apps/storefront/bin/boto
-create apps/storefront/bin/console
 create apps/storefront/config/plugins.rb
 create apps/storefront/index.html
 create apps/storefront/package.json
@@ -237,7 +235,7 @@ O build passa, e a pasta `dist/` fica pronta.
 
 ## Passo 6: quebrar o contrato de propósito
 
-Agora mude a API. Em `apps/sales/schemas/product_schema.rb`, o schema de saída tem o campo `name`:
+Agora mude a API. Em `apps/sales/src/schemas/product_schema.rb`, o schema de saída tem o campo `name`:
 
 ```ruby
 # frozen_string_literal: true
@@ -248,7 +246,7 @@ class Sales::ProductSchema < Boto::Schema
   field :price, BigDecimal
 end
 ```
-{: data-file="apps/sales/schemas/product_schema.rb" }
+{: data-file="apps/sales/src/schemas/product_schema.rb" }
 
 Troque `field :name, String` por `field :title, String` e salve. Depois regere o cliente e confira o tipo gerado:
 

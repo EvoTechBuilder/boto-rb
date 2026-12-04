@@ -20,7 +20,6 @@ Then: boto templates list
 $ bin/boto bundle
 Gemfile.projects is up to date
 Fetching gem metadata from https://rubygems.org/.......
-Resolving dependencies...
 Bundle complete! 8 Gemfile dependencies, 44 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
@@ -42,8 +41,6 @@ create apps/gateway/config/plugins.rb
 create apps/gateway/test/config/gateway_test.rb
 create apps/gateway/test/test_helper.rb
 create apps/gateway/Gemfile
-create apps/gateway/bin/boto
-create apps/gateway/bin/console
 update Botofile
 update Gemfile.projects
 Run boto bundle to install the project's gems.
@@ -56,8 +53,6 @@ source "https://rubygems.org"
 
 $ bin/boto bundle
 Gemfile.projects is up to date
-Fetching gem metadata from https://rubygems.org/.......
-Resolving dependencies...
 Bundle complete! 8 Gemfile dependencies, 44 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
@@ -116,7 +111,6 @@ gem "boto-rb-gateway"
 $ bin/boto bundle
 Gemfile.projects is up to date
 Fetching gem metadata from https://rubygems.org/.......
-Resolving dependencies...
 Bundle complete! 9 Gemfile dependencies, 45 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
@@ -160,7 +154,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 32
+ratelimit-reset: 20
 vary: accept-encoding
 content-length: 83
 
@@ -172,7 +166,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 32
+ratelimit-reset: 20
 vary: accept-encoding
 content-length: 39
 
@@ -185,7 +179,7 @@ vary: Origin
 content-type: text/html
 cache-control: no-cache
 etag: W/"24b-3mtb7iJDy+EbZXK0TwqC5n8RfhE"
-date: Fri, 04 Dec 2026 05:14:34 GMT
+date: Fri, 04 Dec 2026 06:30:45 GMT
 vary: accept-encoding
 content-length: 587
 
@@ -216,7 +210,7 @@ HTTP/1.1 200 OK
 vary: accept-encoding
 content-type: application/json; charset=utf-8
 cache-control: no-store
-date: Fri, 04 Dec 2026 05:14:34 GMT
+date: Fri, 04 Dec 2026 06:30:45 GMT
 vary: accept-encoding
 content-length: 67
 
@@ -229,24 +223,24 @@ $ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' 127.0.0.1:3900/
 # exit 0
 
 $ curl -s 127.0.0.1:3900/services.json
-{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":60864,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"60864","source":"boto run","masked":false}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
+{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":58303,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"58303","source":"boto run","masked":false}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
 # exit 0
 
-$ kill 61193   # encerra o bin/dev (o pai; o Vite, os servicos e o management UI sao filhos dele)
+$ kill 60193   # encerra o bin/dev (o pai; o Vite, os servicos e o management UI sao filhos dele)
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
 Gateway gateway on http://127.0.0.1:3000
-  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:60864 (random)
-  storefront     http://127.0.0.1:3000/storefront   (vite http://127.0.0.1:60865)
+  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:58303 (random)
+  storefront     http://127.0.0.1:3000/storefront   (vite http://127.0.0.1:58304)
   management-ui  http://127.0.0.1:3900
 
 > dev
-> vite --port 60865 --strictPort --host 127.0.0.1
+> vite --port 58304 --strictPort --host 127.0.0.1
 
 
-  VITE v6.3.5  ready in 72 ms
+  VITE v6.3.5  ready in 65 ms
 
-  ➜  Local:   http://127.0.0.1:60865/storefront/
+  ➜  Local:   http://127.0.0.1:58304/storefront/
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
 Stopping (draining up to 25 s)
 

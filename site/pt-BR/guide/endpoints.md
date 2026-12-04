@@ -11,7 +11,7 @@ nav_order: 3
 Um endpoint por classe, herdando de `Boto::Endpoint`. A classe declara a rota,
 os params tipados e o retorno. A lógica fica em `call`, que recebe os params
 como keyword args. Não existe arquivo de rotas: tudo o que está em
-`endpoints/` é descoberto no boot.
+`src/endpoints/` é descoberto no boot.
 
 ```ruby
 class Pedidos::Users::Show < Boto::Endpoint
@@ -28,7 +28,7 @@ class Pedidos::Users::Show < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/pedidos/endpoints/users/show.rb" }
+{: data-file="apps/pedidos/src/endpoints/users/show.rb" }
 
 | Declaração | O que faz |
 |---|---|
@@ -59,12 +59,12 @@ class Pedidos::Users::Search < Boto::Endpoint
   def call(body:) = Dominio::SearchUsers.call(body)
 end
 ```
-{: data-file="apps/pedidos/endpoints/users/search.rb" }
+{: data-file="apps/pedidos/src/endpoints/users/search.rb" }
 
 ## Versões da API
 
 ```
-apps/catalogo/endpoints/
+apps/catalogo/src/endpoints/
 ├── v1/products/show.rb      # Catalogo::V1::Products::Show  ->  GET /v1/products/:id
 ├── v2/products/show.rb      # Catalogo::V2::Products::Show  ->  GET /v2/products/:id
 └── sessions/create.rb       # sem versão                    ->  POST /sessions
@@ -87,5 +87,5 @@ end
   sem versão; `/openapi.json` continua com tudo. O Swagger UI e o Scalar mostram
   um seletor, com a versão mais nova primeiro.
 - **CLI:** `boto g endpoint catalogo v2/products/show` gera `GET /v2/products/:id`
-  e procura os schemas em `schemas/v2/` primeiro; `boto openapi catalogo --api v2`
+  e procura os schemas em `src/schemas/v2/` primeiro; `boto openapi catalogo --api v2`
   grava só a v2.

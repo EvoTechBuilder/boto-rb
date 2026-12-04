@@ -20,7 +20,7 @@ class Catalogo::ProductImageSchema < Boto::Schema
   field :alt, String, max: 120, required: false
 end
 ```
-{: data-file="apps/catalogo/schemas/product_image_schema.rb" }
+{: data-file="apps/catalogo/src/schemas/product_image_schema.rb" }
 
 ```ruby
 class Catalogo::Products::Images::Create < Boto::Endpoint
@@ -33,7 +33,7 @@ class Catalogo::Products::Images::Create < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/catalogo/endpoints/products/images/create.rb" }
+{: data-file="apps/catalogo/src/endpoints/products/images/create.rb" }
 
 | | |
 |---|---|

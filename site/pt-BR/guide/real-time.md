@@ -31,7 +31,7 @@ class Pedidos::Orders::Updates < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/pedidos/endpoints/orders/updates.rb" }
+{: data-file="apps/pedidos/src/endpoints/orders/updates.rb" }
 
 Qualquer endpoint, operation ou middleware do projeto publica no canal:
 

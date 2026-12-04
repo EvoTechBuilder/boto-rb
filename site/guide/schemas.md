@@ -20,7 +20,7 @@ class Pedidos::UserSchema < Boto::Schema
   field :address, Pedidos::AddressSchema, required: false
 end
 ```
-{: data-file="apps/pedidos/schemas/user_schema.rb" }
+{: data-file="apps/pedidos/src/schemas/user_schema.rb" }
 
 | | |
 |---|---|

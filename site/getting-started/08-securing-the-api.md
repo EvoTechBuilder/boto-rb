@@ -119,7 +119,7 @@ content-length: 58
 {"type":"about:blank","title":"Unauthorized","status":401}
 ```
 
-Before the change, the list also asks for a token. Now edit `apps/sales/endpoints/products/index.rb`, adding the `skip :auth` line:
+Before the change, the list also asks for a token. Now edit `apps/sales/src/endpoints/products/index.rb`, adding the `skip :auth` line:
 
 ```ruby
 # frozen_string_literal: true
@@ -134,7 +134,7 @@ class Sales::Products::Index < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/sales/endpoints/products/index.rb" }
+{: data-file="apps/sales/src/endpoints/products/index.rb" }
 
 The `skip :auth` applies only to this endpoint. `show` still requires a token, because it doesn't have the line.
 

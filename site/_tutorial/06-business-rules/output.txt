@@ -1,9 +1,9 @@
 $ bin/boto g operation sales place_order
-create apps/sales/operations/place_order.rb
+create apps/sales/src/operations/place_order.rb
 create apps/sales/test/operations/place_order_test.rb
 # exit 0
 
-$ cat apps/sales/operations/place_order.rb
+$ cat apps/sales/src/operations/place_order.rb
 # frozen_string_literal: true
 
 class Sales::PlaceOrder < Boto::Operation
@@ -14,22 +14,22 @@ end
 # exit 0
 
 $ bin/boto g schema sales order_input "product_id:integer" "quantity:integer"
-create apps/sales/schemas/order_input_schema.rb
+create apps/sales/src/schemas/order_input_schema.rb
 create apps/sales/test/schemas/order_input_schema_test.rb
 # exit 0
 
 $ bin/boto g schema sales order "id:integer" "product_id:integer" "quantity:integer"
-create apps/sales/schemas/order_schema.rb
+create apps/sales/src/schemas/order_schema.rb
 create apps/sales/test/schemas/order_schema_test.rb
 # exit 0
 
 $ bin/boto g endpoint sales orders/create
-create apps/sales/endpoints/orders/create.rb
+create apps/sales/src/endpoints/orders/create.rb
 create apps/sales/test/endpoints/orders/create_test.rb
 endpoint POST /orders  body: order_input  returns: order
 # exit 0
 
-$ cat apps/sales/endpoints/orders/create.rb
+$ cat apps/sales/src/endpoints/orders/create.rb
 # frozen_string_literal: true
 
 class Sales::Orders::Create < Boto::Endpoint
@@ -45,21 +45,21 @@ end
 
 $ bin/boto test sales
 == sales
-Run options: --seed 38373
+Run options: --seed 25950
 
 # Running:
 
-........FFF......FFF....
+FF....FF..............FF
 
-Finished in 0.006309s, 3804.0894 runs/s, 4913.6155 assertions/s.
+Finished in 0.006598s, 3637.4659 runs/s, 4698.3935 assertions/s.
 
   1) Failure:
-Sales::OrderInputSchemaTest#test_rejects_an_invalid_input [test/schemas/order_input_schema_test.rb:11]:
-assert_raises(Boto::Types::Invalid) { Sales::OrderInputSchema.coerce(...) } with an invalid input
-
-  2) Failure:
 Sales::OrderInputSchemaTest#test_coerces_a_valid_input [test/schemas/order_input_schema_test.rb:7]:
 write a valid input for Sales::OrderInputSchema.coerce and assert the result
+
+  2) Failure:
+Sales::OrderInputSchemaTest#test_rejects_an_invalid_input [test/schemas/order_input_schema_test.rb:11]:
+assert_raises(Boto::Types::Invalid) { Sales::OrderInputSchema.coerce(...) } with an invalid input
 
   3) Failure:
 Sales::Orders::CreateTest#test_post_orders [test/endpoints/orders/create_test.rb:8]:
@@ -70,12 +70,12 @@ Sales::PlaceOrderTest#test_call [test/operations/place_order_test.rb:7]:
 call Sales::PlaceOrder.call(input) and assert result.success? and result.value
 
   5) Failure:
-Sales::OrderSchemaTest#test_rejects_an_invalid_input [test/schemas/order_schema_test.rb:11]:
-assert_raises(Boto::Types::Invalid) { Sales::OrderSchema.coerce(...) } with an invalid input
-
-  6) Failure:
 Sales::OrderSchemaTest#test_coerces_a_valid_input [test/schemas/order_schema_test.rb:7]:
 write a valid input for Sales::OrderSchema.coerce and assert the result
+
+  6) Failure:
+Sales::OrderSchemaTest#test_rejects_an_invalid_input [test/schemas/order_schema_test.rb:11]:
+assert_raises(Boto::Types::Invalid) { Sales::OrderSchema.coerce(...) } with an invalid input
 
 24 runs, 31 assertions, 6 failures, 0 errors, 0 skips
 1 project tested, 1 failed
@@ -86,13 +86,13 @@ failed: sales
 # passo manual: a regra de negocio (produto existe, quantidade maior que zero) e o endpoint que chama a operation
 $ bin/boto test sales
 == sales
-Run options: --seed 43230
+Run options: --seed 61415
 
 # Running:
 
 ............................
 
-Finished in 0.007085s, 3952.0113 runs/s, 5645.7304 assertions/s.
+Finished in 0.007092s, 3948.1106 runs/s, 5640.1579 assertions/s.
 
 28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -106,7 +106,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 5
+ratelimit-reset: 49
 vary: accept-encoding
 content-length: 36
 
@@ -118,7 +118,7 @@ HTTP/1.1 404 Not Found
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 5
+ratelimit-reset: 49
 vary: accept-encoding
 content-length: 93
 
@@ -130,14 +130,14 @@ HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 297
-ratelimit-reset: 5
+ratelimit-reset: 49
 vary: accept-encoding
 content-length: 139
 
 {"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"param":"quantity","message":"quantity must be at least 1"}]}
 # exit 0
 
-$ kill 60176   # encerra o bin/dev
+$ kill 58908   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
@@ -149,23 +149,23 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 
 $ bin/boto test
 == catalog
-Run options: --seed 19349
+Run options: --seed 7606
 
 # Running:
 
 .....
 
-Finished in 0.001510s, 3311.2583 runs/s, 3311.2583 assertions/s.
+Finished in 0.001266s, 3949.4470 runs/s, 3949.4470 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 41189
+Run options: --seed 23304
 
 # Running:
 
 ............................
 
-Finished in 0.007931s, 3530.4501 runs/s, 5043.5002 assertions/s.
+Finished in 0.007380s, 3794.0379 runs/s, 5420.0542 assertions/s.
 
 28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
@@ -179,23 +179,23 @@ No isolation violations in 2 projects
 # testes com e sem YJIT (o comando de teste do brief)
 $ RUBY_YJIT_ENABLE=1 bin/boto test
 == catalog
-Run options: --seed 59321
+Run options: --seed 36528
 
 # Running:
 
 .....
 
-Finished in 0.001940s, 2577.3196 runs/s, 2577.3196 assertions/s.
+Finished in 0.001246s, 4012.8411 runs/s, 4012.8411 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 61878
+Run options: --seed 15190
 
 # Running:
 
 ............................
 
-Finished in 0.061702s, 453.7940 runs/s, 648.2772 assertions/s.
+Finished in 0.068019s, 411.6497 runs/s, 588.0710 assertions/s.
 
 28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
@@ -203,23 +203,23 @@ Finished in 0.061702s, 453.7940 runs/s, 648.2772 assertions/s.
 
 $ env -u RUBY_YJIT_ENABLE bin/boto test
 == catalog
-Run options: --seed 31439
+Run options: --seed 21312
 
 # Running:
 
 .....
 
-Finished in 0.001414s, 3536.0679 runs/s, 3536.0679 assertions/s.
+Finished in 0.001221s, 4095.0041 runs/s, 4095.0041 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 4355
+Run options: --seed 767
 
 # Running:
 
 ............................
 
-Finished in 0.006775s, 4132.8413 runs/s, 5904.0591 assertions/s.
+Finished in 0.006785s, 4126.7502 runs/s, 5895.3574 assertions/s.
 
 28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed

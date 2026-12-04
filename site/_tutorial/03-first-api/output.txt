@@ -16,18 +16,16 @@ create apps/sales/config/environments/development/plugins.rb
 create apps/sales/config/environments/production/plugins.rb
 create apps/sales/config/environments/test/plugins.rb
 create apps/sales/config/plugins.rb
-create apps/sales/endpoints/.keep
-create apps/sales/models/.keep
-create apps/sales/operations/.keep
-create apps/sales/schemas/.keep
+create apps/sales/src/endpoints/.keep
+create apps/sales/src/models/.keep
+create apps/sales/src/operations/.keep
+create apps/sales/src/schemas/.keep
 create apps/sales/test/config/health_test.rb
 create apps/sales/test/config/security_test.rb
 create apps/sales/test/endpoints/.keep
 create apps/sales/test/schemas/.keep
 create apps/sales/test/test_helper.rb
 create apps/sales/Gemfile
-create apps/sales/bin/boto
-create apps/sales/bin/console
 create apps/sales/config/database.yml
 update Botofile
 update Gemfile.projects
@@ -37,8 +35,6 @@ Run boto bundle to install the project's gems.
 $ bin/boto bundle
 Fetching gem metadata from https://rubygems.org/........
 Resolving dependencies...
-Fetching sqlite3 2.10.2 (arm64-darwin)
-Installing sqlite3 2.10.2 (arm64-darwin)
 Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 Gemfile.projects is up to date
@@ -129,7 +125,7 @@ content-length: 55
 {"type":"about:blank","title":"Not Found","status":404}
 # exit 0
 
-$ kill 59525   # encerra o bin/dev
+$ kill 58019   # encerra o bin/dev
 # saida do bin/dev (stdout e stderr):
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000

@@ -25,7 +25,7 @@ class Pedidos::Middlewares::Auth::UserToken < Boto::Authentication::Jwt
   end
 end
 ```
-{: data-file="apps/pedidos/middlewares/auth/user_token.rb" }
+{: data-file="apps/pedidos/src/middlewares/auth/user_token.rb" }
 
 ```ruby
 plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
@@ -46,7 +46,7 @@ plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
 - When you override `authenticate`, `tokens:`, `credentials:` and `keys:` are no longer
   required. Your own options go in the private `configure`, calling
   `super` with the scheme's ones.
-- The recommended folder is `middlewares/auth/`. The strategy is not a
+- The recommended folder is `src/middlewares/auth/`. The strategy is not a
   `Boto::Middleware`: it does not go into `app.middleware`, only into `strategy:` and
   `authenticate`.
 - The old names (`Boto::Plugins::Auth::Jwt` and the others) work with a
@@ -85,7 +85,7 @@ class Pedidos::Sessions::Create < Boto::Endpoint
   end
 end
 ```
-{: data-file="apps/pedidos/endpoints/sessions/create.rb" }
+{: data-file="apps/pedidos/src/endpoints/sessions/create.rb" }
 
 - `Boto::Security::Password.hash(password)` and `.verify(password, hash)`: scrypt from
   OpenSSL, with a random salt and the costs stored in the hash. `verify` compares in

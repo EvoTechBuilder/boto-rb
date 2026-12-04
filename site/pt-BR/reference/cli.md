@@ -19,7 +19,7 @@ Cada comando do `boto`, com a sinopse, o que faz e as opções que o código ace
 
 `boto help <comando>` mostra as opções de um comando, e `boto g` é o atalho de `boto generate`.
 
-Nos comandos que recebem projeto (`run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare`), a variável `BOTO_PROJECT` vale como projeto padrão. Um projeto passado no comando vence. Veja [Variáveis de ambiente]({{ '/reference/environment/' | relative_url }}).
+O `boto` roda de qualquer pasta da solution: ele procura o `Botofile` na pasta atual e nas de cima. Nos comandos que recebem projeto (`run`, `test`, `check`, `openapi`, `db`, `generate`, `console`, `client`, `deploy prepare`), o projeto padrão é o da pasta em que você está e, fora da pasta de um projeto, o da variável `BOTO_PROJECT`. Um projeto passado no comando vence. Caminhos relativos nos argumentos (`openapi -o`, `deploy prepare --out`) partem da pasta onde o comando foi digitado. Dentro de uma solution, o `boto` instalado como gem repassa o comando ao `bin/boto` da solution, que roda a versão do framework do `Gemfile.lock` dela. Veja [Variáveis de ambiente]({{ '/reference/environment/' | relative_url }}).
 
 ## `boto new`
 
@@ -68,7 +68,7 @@ Mostra a solution e cada projeto com o template, na ordem topológica, com as re
 
 Sinopse: `boto check [projeto]`
 
-Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa e o `:telemetry` sem `BOTO_MONITOR_URL`. Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
+Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa, o `:telemetry` sem `BOTO_MONITOR_URL` e um `Gemfile.lock` dentro de um projeto (só o da raiz é lido). Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
 
 Não tem opções.
 

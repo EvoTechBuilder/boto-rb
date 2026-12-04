@@ -25,27 +25,25 @@ create apps/sales/config/environments/development/plugins.rb
 create apps/sales/config/environments/production/plugins.rb
 create apps/sales/config/environments/test/plugins.rb
 create apps/sales/config/plugins.rb
-create apps/sales/endpoints/.keep
-create apps/sales/models/.keep
-create apps/sales/operations/.keep
-create apps/sales/schemas/.keep
+create apps/sales/src/endpoints/.keep
+create apps/sales/src/models/.keep
+create apps/sales/src/operations/.keep
+create apps/sales/src/schemas/.keep
 create apps/sales/test/config/health_test.rb
 create apps/sales/test/config/security_test.rb
 create apps/sales/test/endpoints/.keep
 create apps/sales/test/schemas/.keep
 create apps/sales/test/test_helper.rb
 create apps/sales/Gemfile
-create apps/sales/bin/boto
-create apps/sales/bin/console
 create apps/sales/config/database.yml
 update Botofile
 update Gemfile.projects
 Run boto bundle to install the project's gems.
 ```
 
-Você usa `bin/boto` e não `boto` a partir daqui. O `bin/boto` da solution usa as gems que ela declara, então todos os projetos rodam com as mesmas versões.
+Você usa `bin/boto` e não `boto` a partir daqui. O `bin/boto` da solution usa as gems que ela declara, então todos os projetos rodam com as mesmas versões. O `boto` instalado como gem faz o mesmo: dentro de uma solution, ele repassa o comando ao `bin/boto`.
 
-Repare nas pastas: `endpoints/`, `models/`, `operations/` e `schemas/` estão vazias (só com um `.keep`). Os próximos capítulos as enchem.
+Repare nas pastas: o código fica em `src/`, e `src/endpoints/`, `src/models/`, `src/operations/` e `src/schemas/` estão vazias (só com um `.keep`). Os próximos capítulos as enchem.
 
 ## Passo 2: instalar as gems do projeto
 

@@ -22,7 +22,7 @@ class Pedidos::Middlewares::RequestId < Boto::Middleware
   end
 end
 ```
-{: data-file="apps/pedidos/middlewares/request_id.rb" }
+{: data-file="apps/pedidos/src/middlewares/request_id.rb" }
 
 ```ruby
 Boto.configure do |app|
@@ -38,7 +38,7 @@ class Pedidos::Orders::Create < Boto::Endpoint
   # ...
 end
 ```
-{: data-file="apps/pedidos/endpoints/orders/create.rb" }
+{: data-file="apps/pedidos/src/endpoints/orders/create.rb" }
 
 - `app.middleware` recebe um array e roda os middlewares na ordem dele: o
   primeiro vê o request primeiro e a resposta por último. Uma nova chamada em
@@ -57,7 +57,7 @@ end
   um `Boto::Error`, que vira resposta JSON como em qualquer endpoint.
 - A mesma instância atende todos os requests: não guarde estado do request
   em variáveis de instância.
-- Os arquivos de `middlewares/` carregam sob `Pedidos::Middlewares` (0.29).
+- Os arquivos de `src/middlewares/` carregam sob `Pedidos::Middlewares` (0.29).
   Referências ao nome antigo (`Pedidos::RequestId`) funcionam com aviso até a
   1.0, mas a classe do arquivo precisa ter o nome novo; senão o boot falha e
   diz a correção. O `boto check` aponta os arquivos antes de atualizar.

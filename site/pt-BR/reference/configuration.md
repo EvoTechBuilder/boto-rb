@@ -29,7 +29,7 @@ O `config/environments/<env>/app.rb` carrega depois e pode trocar as opções do
 app.api_version(name, deprecated: false, sunset: nil)
 ```
 
-Declara uma versão da API. Os endpoints de `endpoints/vN/` respondem em `/vN/...`, e cada versão ganha o seu `/openapi/vN.json`.
+Declara uma versão da API. Os endpoints de `src/endpoints/vN/` respondem em `/vN/...`, e cada versão ganha o seu `/openapi/vN.json`.
 
 | Opção | Padrão | Descrição |
 |---|---|---|
