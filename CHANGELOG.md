@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-04
+
 ### Added
 
 - `precision:` and `scale:` on `BigDecimal` fields of `Boto::Schema` and on endpoint params (proposal 0049): `field :price, BigDecimal, precision: 10, scale: 2` answers 422 for a value with more decimal places ("must have at most 2 decimal places") or more digits before the decimal point ("must have at most 8 digits before the decimal point"), without rounding; trailing zeros do not count. `precision:` without `scale:` means `scale: 0`. The OpenAPI field gains the matching `pattern` and the `x-boto-precision` and `x-boto-scale` extensions.
