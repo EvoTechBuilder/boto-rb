@@ -46,6 +46,13 @@ module Boto
       assert_equal({ price: 3.5 }, call(params, query: { "price" => "3.5" }))
     end
 
+    def test_big_decimal_precision_and_scale_reject_extra_digits
+      params = Params.new.declare(:max_price, BigDecimal, precision: 10, scale: 2)
+      assert_equal({ max_price: BigDecimal("19.9") }, call(params, query: { "max_price" => "19.9" }))
+      assert_equal [{ param: "max_price", message: "must have at most 2 decimal places" }],
+                   unprocessable_errors(params, query: { "max_price" => "1.234" })
+    end
+
     def test_float_rejects_invalid_values
       params = Params.new.declare(:price, Float)
       assert_equal [{ param: "price", message: "must be a Float" }],

@@ -37,7 +37,7 @@ module Boto
       JSON_ANCHOR_START = "^"
       JSON_ANCHOR_END = "$"
 
-      def initialize(unit:, min: nil, max: nil, pattern: nil, enum: nil)
+      def initialize(unit:, min: nil, max: nil, pattern: nil, enum: nil, digits: nil)
         @unit = unit
         @rule = RULES[unit]
         validate_bounds!(min, max)
@@ -47,6 +47,7 @@ module Boto
         @min_message = min && format(@rule.min_message, min)
         @max_message = max && format(@rule.max_message, max)
         @pattern = pattern
+        @digits = digits
         @enum = enum
         validate_enum!(enum)
         @json_keywords = build_json_keywords.freeze
@@ -56,7 +57,7 @@ module Boto
       attr_reader :json_keywords
 
       def violation(value)
-        bound_violation(value) || enum_violation(value) || pattern_violation(value)
+        bound_violation(value) || digits_violation(value) || enum_violation(value) || pattern_violation(value)
       end
 
       private
@@ -106,9 +107,13 @@ module Boto
       end
 
       def validate_enum_value!(value)
-        return unless bound_violation(value) || pattern_violation(value)
+        return unless bound_violation(value) || digits_violation(value) || pattern_violation(value)
 
         raise ArgumentError, "enum value #{value.inspect} does not satisfy the other constraints"
+      end
+
+      def digits_violation(value)
+        @digits&.violation(value)
       end
 
       def bound_violation(value)
@@ -146,6 +151,7 @@ module Boto
         keywords[@rule.keywords.last] = @max if @max
         keywords["pattern"] = json_pattern if @pattern
         keywords["enum"] = @enum.json if @enum
+        keywords.merge!(@digits.json_keywords) if @digits
         keywords
       end
 

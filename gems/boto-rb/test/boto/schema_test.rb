@@ -31,6 +31,10 @@ module SchemaTestShop
     field :price, BigDecimal
   end
 
+  class LimitedPriceSchema < Boto::Schema
+    field :price, BigDecimal, precision: 10, scale: 2
+  end
+
   class PointSchema < Boto::Schema
     field :x, Integer
     field :y, Integer
@@ -406,6 +410,17 @@ module Boto
     def test_big_decimal_field_rejects_scientific_notation
       error = assert_raises(Boto::Types::Invalid) { SchemaTestShop::PriceSchema.coerce("price" => "1e3") }
       assert_equal [["price", "must be a decimal"]], error.errors.map { |item| [item[:path], item[:message]] }
+    end
+
+    def test_decimal_field_with_precision_and_scale_checks_digits
+      assert_equal BigDecimal("19.90"), SchemaTestShop::LimitedPriceSchema.coerce(price: "19.90").price
+      assert_equal [["price", "must have at most 2 decimal places"]],
+                   coerce_errors(SchemaTestShop::LimitedPriceSchema, price: "1.234")
+    end
+
+    def test_precision_on_a_non_decimal_field_fails_at_declaration
+      error = assert_raises(ArgumentError) { Class.new(Boto::Schema) { field :name, String, precision: 2 } }
+      assert_equal "precision and scale are only supported for BigDecimal", error.message
     end
   end
 end

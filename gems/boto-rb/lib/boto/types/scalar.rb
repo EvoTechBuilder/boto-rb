@@ -62,9 +62,9 @@ module Boto
 
       attr_reader :json_schema
 
-      def self.build(definition, min: nil, max: nil, enum: nil, pattern: nil)
+      def self.build(definition, min: nil, max: nil, enum: nil, pattern: nil, digits: nil)
         enum_rules = enum.nil? ? nil : Enum.new(enum, definition)
-        constraints = Constraints.new(unit: definition.unit, min:, max:, pattern:, enum: enum_rules)
+        constraints = Constraints.new(unit: definition.unit, min:, max:, pattern:, enum: enum_rules, digits:)
         new(definition, constraints)
       end
 
