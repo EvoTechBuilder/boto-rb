@@ -29,10 +29,12 @@ class Boto::CLI::CompanionTest < Minitest::Test
     Dir.mktmpdir do |dir|
       write_companion_file(dir)
       $LOAD_PATH.unshift(dir)
+      Boto::CLI::Companion.gem_files = nil
       begin
         assert_includes Boto::CLI::Companion.all.map(&:name), :gem_companion
       ensure
         $LOAD_PATH.delete(dir)
+        Boto::CLI::Companion.gem_files = []
       end
     end
   end

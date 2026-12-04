@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boto gateway panel</title>
-<link rel="stylesheet" href="<%= h(page.link(Panel::CSS_PATH)) %>">
+<link rel="stylesheet" href="<%= h(page.link(page.paths.css)) %>">
 </head>
 <body>
 <header class="topbar">
@@ -18,7 +18,7 @@
     </div>
     <nav class="topbar__nav" aria-label="Panel links">
       <span class="host"><%= h(page.host) %></span>
-      <a href="<%= h(page.link(Panel::JSON_PATH)) %>">services.json</a>
+      <a href="<%= h(page.link(page.paths.json)) %>">services.json</a>
     </nav>
   </div>
   <div class="tabs" role="tablist" aria-label="Panel">
@@ -181,7 +181,7 @@
   </div>
   <% end %>
 
-  <section id="monitor-view" class="monitor" data-base="<%= h(page.link(Panel::MONITOR_PATH)) %>" data-env="<%= h(page.env_name) %>" data-subtabs="<%= h(subtabs_json(page)) %>"<% if page.default_main != Tabs::MONITOR %> hidden<% end %> aria-label="Monitor">
+  <section id="monitor-view" class="monitor" data-base="<%= h(page.link(page.paths.monitor)) %>" data-env="<%= h(page.env_name) %>" data-subtabs="<%= h(subtabs_json(page)) %>"<% if page.default_main != Tabs::MONITOR %> hidden<% end %> aria-label="Monitor">
     <div class="section-head monitor__head">
       <h1 class="section-title" id="view-title">Solution</h1>
       <div class="segmented" role="group" aria-label="Período">
@@ -214,6 +214,6 @@
     <span>boto-rb-management-ui <%= h(Boto::ManagementUi::VERSION) %></span>
   </footer>
 </main>
-<script src="<%= h(page.link(Panel::SCRIPT_PATH)) %>"></script>
+<script src="<%= h(page.link(page.paths.script)) %>"></script>
 </body>
 </html>

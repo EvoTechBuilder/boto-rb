@@ -11,12 +11,22 @@ module Boto
         end
 
         def call(env)
-          @reloader.current(@port).call(env)
+          current.call(env)
         end
+
+        # The app of the boot the reloader has now for this port.
+        def current = @reloader.current(@port)
 
         def drain!
           @reloader.drain!
         end
+
+        # Companions read the app (plugins, endpoints, env): the reads go to the current boot, so a reload shows.
+        def method_missing(name, ...)
+          current.respond_to?(name) ? current.public_send(name, ...) : super
+        end
+
+        def respond_to_missing?(name, include_private = false) = current.respond_to?(name) || super
       end
     end
   end

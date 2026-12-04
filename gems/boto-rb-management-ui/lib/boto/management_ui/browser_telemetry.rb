@@ -27,6 +27,9 @@ module Boto
       # The spa's operations.json sits beside the gateway's project dir (apps/<gateway> and apps/<spa>).
       def self.operations_path(gateway_dir, name) = File.join(File.dirname(gateway_dir), name, *OPERATIONS_FILE)
 
+      # The spa's own project dir, as the run's telemetry plugin knows it; nil when the app has none.
+      def self.project_operations_path(project_dir) = project_dir && File.join(project_dir.to_s, *OPERATIONS_FILE)
+
       attr_reader :name, :agent, :receiver
 
       def initialize(name:, operations_path: nil)

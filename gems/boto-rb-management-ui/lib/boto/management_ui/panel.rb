@@ -2,15 +2,11 @@
 
 module Boto
   module ManagementUi
-    # Rack app for the panel under /_boto. Read-only: GET and HEAD, the page is built on each request.
-    # /_boto/monitor/* goes to the monitor's JSON api; monitor_api is called per request, so the store opens on use.
+    # Rack app for the panel. Read-only: GET and HEAD, the page is built on each request.
+    # base is where the panel lives: "/_boto" under the gateway (the default), "" at the root of the management UI.
+    # The monitor's JSON api sits under <base>/monitor; monitor_api is called per request, so the store opens on use.
     class Panel
       PATH = "/_boto"
-      HTML_PATH = PATH
-      JSON_PATH = "/_boto/services.json"
-      CSS_PATH = "/_boto/panel.css"
-      SCRIPT_PATH = "/_boto/monitor.js"
-      MONITOR_PATH = "/_boto/monitor"
       ASSETS_DIR = File.join(__dir__, "assets")
       # Fixed lists, never built from a request: the order is the order the code runs in the browser.
       SCRIPT_PARTS = %w[constants dom format api services panes traces runtime spa charts main].freeze
@@ -26,9 +22,17 @@ module Boto
       TEXT_TYPE = "text/plain; charset=utf-8"
       NO_STORE = "no-store"
 
+      # Every path the panel answers, built from its base. An empty base serves the HTML at "/".
+      Paths = Data.define(:html, :json, :css, :script, :monitor) do
+        def self.for(base)
+          new(html: base.empty? ? "/" : base, json: "#{base}/services.json", css: "#{base}/panel.css",
+              script: "#{base}/monitor.js", monitor: "#{base}/monitor")
+        end
+      end
+
       # Either the gateway's own panel (gateway: and mounts:) or a run's panel (context:, every app of the run).
       def initialize(gateway: nil, mounts: nil, context: nil, env_name:, monitor_api:,
-                     retention: MonitorSetup::DEFAULT_RETENTION,
+                     retention: MonitorSetup::DEFAULT_RETENTION, base: PATH,
                      stylesheet: Panel.stylesheet,
                      script: Panel.script,
                      html: HtmlView.new(HtmlView.template))
@@ -38,6 +42,7 @@ module Boto
         @env_name = env_name
         @monitor_api = monitor_api
         @retention = retention
+        @paths = Paths.for(base)
         @stylesheet = stylesheet.freeze
         @script = script.freeze
         @html = html
@@ -47,10 +52,10 @@ module Boto
         return method_not_allowed unless READ_METHODS.include?(env["REQUEST_METHOD"])
 
         case env["PATH_INFO"]
-        when HTML_PATH then html(env)
-        when JSON_PATH then json(env)
-        when CSS_PATH then asset(CSS_TYPE, @stylesheet)
-        when SCRIPT_PATH then asset(SCRIPT_TYPE, @script)
+        when @paths.html then html(env)
+        when @paths.json then json(env)
+        when @paths.css then asset(CSS_TYPE, @stylesheet)
+        when @paths.script then asset(SCRIPT_TYPE, @script)
         else monitor_or_not_found(env)
         end
       end
@@ -89,24 +94,24 @@ module Boto
         base = env["SCRIPT_NAME"].to_s
         if @context
           return Page.for_context(context: @context, env_name: @env_name, host: host, base: base,
-                                  retention: @retention)
+                                  retention: @retention, paths: @paths)
         end
 
         Page.build(gateway_app: @gateway, mounts: @mounts, env_name: @env_name, host: host, base: base,
-                   retention: @retention)
+                   retention: @retention, paths: @paths)
       end
 
       def monitor_or_not_found(env)
         path = env["PATH_INFO"].to_s
-        return text(404, "Not Found") unless path.start_with?("#{MONITOR_PATH}/")
+        return text(404, "Not Found") unless path.start_with?("#{@paths.monitor}/")
 
         @monitor_api.call.call(monitor_env(env, path))
       end
 
       # The monitor api takes PATH_INFO relative to its mount point and SCRIPT_NAME as the mount point.
       def monitor_env(env, path)
-        env.merge("SCRIPT_NAME" => "#{env["SCRIPT_NAME"]}#{MONITOR_PATH}",
-                  "PATH_INFO" => path.delete_prefix(MONITOR_PATH))
+        env.merge("SCRIPT_NAME" => "#{env["SCRIPT_NAME"]}#{@paths.monitor}",
+                  "PATH_INFO" => path.delete_prefix(@paths.monitor))
       end
 
       def method_not_allowed

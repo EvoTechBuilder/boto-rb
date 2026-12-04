@@ -44,4 +44,13 @@ class Boto::CLI::ReloadingAppTest < Minitest::Test
 
     assert @reloader.drained
   end
+
+  def test_reads_go_to_the_app_of_the_current_boot
+    booted = Struct.new(:plugins).new(%i[telemetry])
+    reloading_app = Boto::CLI::Server::ReloadingApp.new(FakeReloader.new(booted), 3000)
+
+    assert_equal %i[telemetry], reloading_app.plugins
+    assert_respond_to reloading_app, :plugins
+    refute_respond_to reloading_app, :endpoints
+  end
 end

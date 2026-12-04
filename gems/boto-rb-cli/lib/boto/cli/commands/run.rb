@@ -168,6 +168,7 @@ module Boto
           apps_by_port = build_apps(runtime, ruby_ports, env_name: env_name, reloading: reloading)
           companions = companion_apps(plan, assignment, ruby_ports, apps_by_port, options, env_name)
           apps_by_port = apps_by_port.merge(companions.apps_by_port)
+          start_companions(companions)
           frontends = frontend_runner(plan, runtime, assignment, options, env_name)
           frontends.prepare
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
@@ -188,6 +189,7 @@ module Boto
           SUCCESS
         ensure
           frontends&.stop
+          stop_companions(companions)
         end
 
         # After a reload the clients are written from the reloaded solution (its own sync), again with a warning on failure.
@@ -243,6 +245,15 @@ module Boto
           definitions = enabled ? Companion.all : []
           Server::CompanionApps.new(definitions:, env: env, free_port: free_port, host: options[:host], enabled:)
                                .call(solution: plan, assignment:, ruby_ports:, apps_by_port:, env_name:)
+        end
+
+        # A companion's app starts with the run and stops with it, as the projects' apps do at boot and shutdown.
+        def start_companions(served)
+          served.apps_by_port.each_value { |app| app.start if app.respond_to?(:start) }
+        end
+
+        def stop_companions(served)
+          served&.apps_by_port&.each_value { |app| app.stop if app.respond_to?(:stop) }
         end
 
         def announce(assignment, host, env_name:, reloading:, processes:, frontends:, companions:)

@@ -9,6 +9,9 @@ module Boto
       LOCK = Mutex.new
 
       class << self
+        # nil means the files the gems ship; tests set it to keep the bundle's companions out of their runs.
+        attr_writer :gem_files
+
         def define(name, &block)
           raise ArgumentError, "companion name must be a Symbol, got #{name.inspect}" unless name.is_a?(Symbol)
           raise ArgumentError, "companion :#{name} needs a define block" unless block
@@ -42,7 +45,7 @@ module Boto
         # load, not require: a reset! must run the registrations again.
         # realpath + uniq: the same file can be on $LOAD_PATH twice.
         def load_gem_files
-          Gem.find_files(GEM_PATTERN).map { File.realpath(_1) }.uniq.sort.each { load(_1) }
+          (@gem_files || Gem.find_files(GEM_PATTERN)).map { File.realpath(_1) }.uniq.sort.each { load(_1) }
           @loaded = true
         end
       end

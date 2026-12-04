@@ -43,6 +43,17 @@ module Boto
         assert_includes body, ".badge--parent"
       end
 
+      def test_panel_at_the_root_links_its_assets_and_monitor_without_a_prefix
+        request = Rack::MockRequest.new(panel(monitor_api: -> { echo_api }, base: ""))
+
+        response = request.get("/")
+
+        assert_equal 200, response.status
+        assert_includes response.body, %(href="/panel.css")
+        assert_includes response.body, %(data-base="/monitor")
+        assert_equal 200, request.get("/monitor/services.json").status
+      end
+
       def test_unknown_path_under_panel_is_not_found
         assert_equal 404, mock.get("/_boto/x").status
       end
@@ -260,10 +271,10 @@ module Boto
                                                      env_name: "development", monitor_api: -> { monitor_api }))
       end
 
-      def panel(monitor_api:)
+      def panel(monitor_api:, base: Boto::ManagementUi::Panel::PATH)
         gateway = PanelFakes.gateway_app(services: {})
         Boto::ManagementUi::Panel.new(gateway: gateway, mounts: PanelFakes.mounts(services: {}),
-                                      env_name: "development", monitor_api: monitor_api)
+                                      env_name: "development", monitor_api: monitor_api, base: base)
       end
 
       # Answers with the SCRIPT_NAME and PATH_INFO it received, so a test can check how the panel rewrote them.

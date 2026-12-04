@@ -12,6 +12,14 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
   PRODUCTION_ENV = { "BOTO_ENV" => "production", "API_TOKENS" => "t",
                      "DATABASE_URL" => "sqlite://db/production.sqlite3" }.freeze
 
+  # A companion app that records its lifecycle in the events list, as a Boto::App-like object does.
+  class CompanionLifecycle
+    def initialize(events) = @events = events
+    def call(_env) = [200, {}, []]
+    def start = @events << :start
+    def stop = @events << :stop
+  end
+
   def setup
     Boto::CLI::Companion.reset!
     @recorded = []
@@ -19,6 +27,14 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
     Boto::CLI::Companion.define(:management_ui) do |companion|
       companion.port env: "BOTO_MANAGEMENT_PORT", default: 3900
       companion.app { |context| recorded << context; RACK_APP }
+    end
+  end
+
+  def define_companion(app)
+    Boto::CLI::Companion.reset!
+    Boto::CLI::Companion.define(:management_ui) do |companion|
+      companion.port env: "BOTO_MANAGEMENT_PORT", default: 3900
+      companion.app { app }
     end
   end
 
@@ -76,6 +92,16 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
 
     assert_equal [3000], @server.apps_by_port.keys
     assert_empty @recorded
+  end
+
+  def test_the_companion_app_starts_before_the_server_and_stops_after_it
+    events = []
+    define_companion(CompanionLifecycle.new(events))
+    server_class = Class.new(RunCommandFakes::FakeServer) { define_method(:run) { events << :run } }
+
+    run_command([], server_class: server_class)
+
+    assert_equal %i[start run stop], events
   end
 
   def test_production_serves_no_companion
