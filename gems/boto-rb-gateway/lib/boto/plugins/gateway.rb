@@ -50,8 +50,8 @@ module Boto
       # The JSON api of the panel's monitor tab, built on the first request to it so the store opens on use.
       def monitor_api
         @lock.synchronize do
-          queries = Boto::Gateway::Monitor::Queries.new(store: monitor_store)
-          @monitor_api ||= Boto::Gateway::Monitor::Api.new(queries: queries)
+          queries = Boto::ManagementUi::Monitor::Queries.new(store: monitor_store)
+          @monitor_api ||= Boto::ManagementUi::Monitor::Api.new(queries: queries)
         end
       end
 
@@ -125,7 +125,7 @@ module Boto
 
       def ingest_app
         @lock.synchronize do
-          @ingest ||= Boto::Gateway::Monitor::Ingest.new(store: monitor_store, token: @setup.token, public: @public_ingest)
+          @ingest ||= Boto::ManagementUi::Monitor::Ingest.new(store: monitor_store, token: @setup.token, public: @public_ingest)
         end
       end
 
@@ -137,7 +137,7 @@ module Boto
 
       def start_retention(store)
         days = @retention_days
-        @retention = Boto::Gateway::Monitor::Retention.new(store: store, metrics_days: days[:metrics],
+        @retention = Boto::ManagementUi::Monitor::Retention.new(store: store, metrics_days: days[:metrics],
                                                            traces_days: days[:traces]).start
       end
 
@@ -149,7 +149,7 @@ module Boto
         Boto::Telemetry::Delivery::InProcess.register(@receiver)
       end
 
-      # public_ingest: true lets a batch come through a public proxy (see Monitor::Ingest).
+      # public_ingest: true lets a batch come through a public proxy (see Boto::ManagementUi::Monitor::Ingest).
       def configure(prefixes: {}, panel: nil, retention: nil, public_ingest: false)
         @prefixes = validate_prefixes(prefixes)
         @public_ingest = validate_public_ingest(public_ingest)

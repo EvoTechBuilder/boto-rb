@@ -11,7 +11,7 @@ module Boto
         end
 
         def ingest(batch, received_at:)
-          @store.ingest(Monitor::BatchSchema.validate(batch), received_at:)
+          @store.ingest(Boto::ManagementUi::Monitor::BatchSchema.validate(batch), received_at:)
         end
       end
     end

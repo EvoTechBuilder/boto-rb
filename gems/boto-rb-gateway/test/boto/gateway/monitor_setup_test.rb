@@ -68,11 +68,11 @@ module Boto
       end
 
       def test_development_store_is_in_memory
-        assert_instance_of Monitor::MemoryStore, setup_for(env_name: "development").store(namespace: @namespace)
+        assert_instance_of Boto::ManagementUi::Monitor::MemoryStore, setup_for(env_name: "development").store(namespace: @namespace)
       end
 
       def test_test_env_store_is_in_memory
-        assert_instance_of Monitor::MemoryStore, setup_for(env_name: "test").store(namespace: @namespace)
+        assert_instance_of Boto::ManagementUi::Monitor::MemoryStore, setup_for(env_name: "test").store(namespace: @namespace)
       end
 
       def test_production_store_is_sql_on_the_project_database_with_the_schema_applied
@@ -81,7 +81,7 @@ module Boto
 
         store = setup_for(env_name: "production").store(namespace: @namespace)
 
-        assert_instance_of Monitor::SqlStore, store
+        assert_instance_of Boto::ManagementUi::Monitor::SqlStore, store
         assert database.table_exists?(:boto_monitor_series)
       end
 

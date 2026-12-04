@@ -1,0 +1,118 @@
+# frozen_string_literal: true
+
+require "time"
+
+module Boto
+  module ManagementUi
+    module Monitor
+      # In-memory Store for development. Keeps only the last window and sums series across instances.
+      class MemoryStore
+        include Store
+
+        DEFAULT_WINDOW = 3600
+        DEFAULT_MAX_TRACES = 500
+        DEFAULT_MAX_ERRORS = 200
+        SECONDS_PER_MINUTE = 60
+
+        def initialize(window: DEFAULT_WINDOW, max_traces: DEFAULT_MAX_TRACES, max_errors: DEFAULT_MAX_ERRORS,
+                       clock: Time)
+          @window = window
+          @clock = clock
+          @mutex = Mutex.new
+          @series = SeriesTable.new
+          @runtime = RuntimeTable.new
+          @streams = StreamTable.new
+          @traces = TraceTable.new(max_traces:)
+          @errors = ErrorTable.new(max_errors:)
+          @n_plus_ones = NPlusOneTable.new
+          @instances = InstanceTable.new
+        end
+
+        def ingest(batch, received_at:)
+          @mutex.synchronize do
+            prune(@clock.now)
+            service = batch["service"]
+            minute = minute_of(batch["to"])
+            @series.add(service, minute, batch)
+            @runtime.add(service, minute, batch)
+            @streams.add(service, minute, batch["streams"]) if batch["streams"]
+            @traces.add(service, batch["traces"])
+            BatchSchema::ERROR_SOURCES.each { |key, source| @errors.add(service, batch[key], source) }
+            @n_plus_ones.add(service, batch["n_plus_ones"])
+            @instances.record(service, batch, received_at)
+          end
+          nil
+        end
+
+        def services
+          read { @instances.services }
+        end
+
+        def instances(service)
+          read { @instances.list(service) }
+        end
+
+        def series(service:, from:, to:)
+          read { @series.rows(service:, from:, to:) }
+        end
+
+        def runtime_series(service:, from:, to:)
+          read { @runtime.rows(service:, from:, to:) }
+        end
+
+        def streams(service:, from:, to:)
+          read { @streams.rows(service:, from:, to:) }
+        end
+
+        def errors(service, source: DEFAULT_ERROR_SOURCE)
+          read { @errors.get(service, source:) }
+        end
+
+        def n_plus_ones(service)
+          read { @n_plus_ones.get(service) }
+        end
+
+        def traces_by_id(trace_id)
+          read { @traces.by_id(trace_id) }
+        end
+
+        def traces(service, limit:)
+          read { @traces.recent(service, limit:) }
+        end
+
+        def trace(service, trace_id)
+          read { @traces.find(service, trace_id) }
+        end
+
+        def runtime(service)
+          read { @instances.runtime(service) }
+        end
+
+        private
+
+        def read
+          @mutex.synchronize do
+            prune(@clock.now)
+            yield
+          end
+        end
+
+        def prune(now)
+          cutoff = now - @window
+          @series.prune(cutoff)
+          @runtime.prune(cutoff)
+          @streams.prune(cutoff)
+          @traces.prune(cutoff)
+          @errors.prune(cutoff)
+          @n_plus_ones.prune(cutoff)
+          @instances.prune(cutoff)
+        end
+
+        def minute_of(time)
+          seconds = Time.iso8601(time).to_i
+          seconds - (seconds % SECONDS_PER_MINUTE)
+        end
+      end
+    end
+  end
+end

@@ -5,7 +5,7 @@ require "json"
 require "time"
 require "rack/mock"
 require "boto/telemetry/delivery/in_process"
-require_relative "monitor/batch_fixture"
+require_relative "../../support/batch_fixture"
 require_relative "../../support/panel_fakes"
 
 module Boto
@@ -121,7 +121,7 @@ module Boto
         app = gateway_app
         now = Time.now
         # Stamped from now: the panel answers only the last period, so a fixed time would pass for an hour only.
-        n_plus_one = Monitor::BatchFixture.n_plus_one("first_at" => (now - 50).utc.iso8601,
+        n_plus_one = Boto::ManagementUi::Monitor::BatchFixture.n_plus_one("first_at" => (now - 50).utc.iso8601,
                                                        "last_at" => (now - 5).utc.iso8601)
         batch = recent_batch(now).merge("n_plus_ones" => [n_plus_one])
         Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: now)
@@ -146,7 +146,7 @@ module Boto
       def test_monitor_streams_json_is_answered_through_the_panel
         app = gateway_app
         now = Time.now
-        batch = recent_batch(now).merge("streams" => Monitor::BatchFixture.streams)
+        batch = recent_batch(now).merge("streams" => Boto::ManagementUi::Monitor::BatchFixture.streams)
         Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: now)
 
         response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/streams.json")
@@ -291,7 +291,7 @@ module Boto
       # Data inside the last hour, so the queries of the panel see it.
       def recent_batch(now)
         stamp = ->(seconds_ago) { (now - seconds_ago).utc.iso8601 }
-        batch = Monitor::BatchFixture
+        batch = Boto::ManagementUi::Monitor::BatchFixture
         batch.batch("from" => stamp.(30), "to" => stamp.(20), "started_at" => stamp.(60),
                     "errors" => [batch.error("first_at" => stamp.(50), "last_at" => stamp.(5))],
                     "traces" => [batch.trace("started_at" => stamp.(10))])

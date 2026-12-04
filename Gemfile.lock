@@ -17,6 +17,7 @@ PATH
   specs:
     boto-rb-gateway (0.30.0)
       boto-rb (= 0.30.0)
+      boto-rb-management-ui (= 0.30.0)
 
 PATH
   remote: gems/boto-rb-management-ui

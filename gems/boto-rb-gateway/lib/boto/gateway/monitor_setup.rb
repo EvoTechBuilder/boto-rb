@@ -39,11 +39,11 @@ module Boto
       end
 
       def store(namespace:, clock: Time)
-        return Monitor::MemoryStore.new(clock:) unless production?
+        return Boto::ManagementUi::Monitor::MemoryStore.new(clock:) unless production?
 
         database = Boto::Database::Connections.for(namespace)
-        Monitor::Schema.apply(database)
-        Monitor::SqlStore.new(database:, clock:)
+        Boto::ManagementUi::Monitor::Schema.apply(database)
+        Boto::ManagementUi::Monitor::SqlStore.new(database:, clock:)
       end
 
       # Days kept per kind. Missing kinds take their default; anything else is refused at boot.

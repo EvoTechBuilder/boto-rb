@@ -8,7 +8,7 @@ require "sequel"
 require "boto/database"
 require "boto/telemetry/delivery/in_process"
 require "cgi/escape"
-require_relative "../gateway/monitor/batch_fixture"
+require_relative "../../support/batch_fixture"
 require_relative "../../support/canned_server"
 
 # Stand-ins for the :auth and :database plugins, plus an endpoint of the gateway's own.
@@ -264,7 +264,7 @@ module Boto
         gateway = production_started(retention: { metrics: 2 })
 
         assert_nil gateway.retention
-        assert_instance_of Boto::Gateway::Monitor::SqlStore, gateway.monitor_store
+        assert_instance_of Boto::ManagementUi::Monitor::SqlStore, gateway.monitor_store
         refute_nil gateway.retention
         gateway.stop
       end
@@ -272,7 +272,7 @@ module Boto
       def test_development_uses_the_memory_store
         gateway = started(env_name: "development")
 
-        assert_instance_of Boto::Gateway::Monitor::MemoryStore, gateway.monitor_store
+        assert_instance_of Boto::ManagementUi::Monitor::MemoryStore, gateway.monitor_store
       end
 
       def test_development_registers_the_in_process_receiver_until_stop
@@ -295,7 +295,7 @@ module Boto
       def test_test_env_keeps_the_memory_store_and_no_in_process_receiver
         gateway = started(env_name: "test")
 
-        assert_instance_of Boto::Gateway::Monitor::MemoryStore, gateway.monitor_store
+        assert_instance_of Boto::ManagementUi::Monitor::MemoryStore, gateway.monitor_store
         assert_nil Boto::Telemetry::Delivery::InProcess.receiver
       end
 
@@ -307,7 +307,7 @@ module Boto
         assert_equal 204, gateway.call(rum_env, GATEWAY)[0]
         assert_empty vite.requests
         gateway.browsers.fetch("painel").flush
-        pages = Boto::Gateway::Monitor::Queries.new(store: gateway.monitor_store).pages(service: "painel", period: "1h")
+        pages = Boto::ManagementUi::Monitor::Queries.new(store: gateway.monitor_store).pages(service: "painel", period: "1h")
         assert_equal [1, "/pedidos/:id"], [pages["routes"].first["views"], pages["routes"].first["route"]]
       end
 
@@ -358,7 +358,7 @@ module Boto
         ->(env) { [200, {}, ["#{name}|#{env["SCRIPT_NAME"]}|#{env["PATH_INFO"]}"]] }
       end
 
-      def batch = Boto::Gateway::Monitor::BatchFixture.batch
+      def batch = Boto::ManagementUi::Monitor::BatchFixture.batch
 
       def auth = GatewayPluginFakes::Guard.new(env_name: "production")
 

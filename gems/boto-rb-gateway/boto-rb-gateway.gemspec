@@ -18,4 +18,6 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "boto-rb", "= #{Boto::Gateway::VERSION}"
+  # Temporary: the panel still uses the monitor that moved to this gem; it goes away when the gateway only routes.
+  spec.add_dependency "boto-rb-management-ui", "= #{Boto::Gateway::VERSION}"
 end
