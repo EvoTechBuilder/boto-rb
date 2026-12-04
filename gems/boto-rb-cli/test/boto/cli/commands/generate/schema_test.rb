@@ -69,4 +69,11 @@ class Boto::CLI::GenerateSchemaTest < Minitest::Test
     assert_includes read(SCHEMA_PATH), "field :category, Catalogo::CategorySchema"
     assert_includes read(SCHEMA_PATH), "field :categories, [Catalogo::CategorySchema]"
   end
+
+  def test_string_size_and_decimal_precision_are_declared
+    generate(%w[schema catalogo product name:string{120} price:decimal{10,2}])
+
+    assert_includes read(SCHEMA_PATH), "field :name, String, max: 120"
+    assert_includes read(SCHEMA_PATH), "field :price, BigDecimal, precision: 10, scale: 2"
+  end
 end

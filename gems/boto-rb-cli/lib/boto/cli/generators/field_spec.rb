@@ -68,8 +68,19 @@ module Boto
         def references? = type.references?
 
         def declaration
-          line = "field :#{name}, #{type_source}"
-          required ? line : "#{line}, required: false"
+          arguments = [("required: false" unless required), *constraints].compact
+          ["field :#{name}, #{type_source}", *arguments].join(", ")
+        end
+
+        # The keyword arguments the schema declares: a string's max, a decimal's precision and scale.
+        def constraints
+          return [] if type.list
+
+          case type.word
+          when "string" then type.options[:size] ? ["max: #{type.options[:size]}"] : []
+          when "decimal" then type.options.map { |key, value| "#{key}: #{value}" }
+          else []
+          end
         end
 
         def scalar? = TYPES.value?(type_source)

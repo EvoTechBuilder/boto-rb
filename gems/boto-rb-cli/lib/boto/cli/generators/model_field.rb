@@ -43,13 +43,9 @@ module Boto
 
         def declaration_arguments = [("required: false" unless required?), *constraints].compact
 
+        # The text flag is the model's own: the schema declares a text field as a plain String.
         def constraints
-          case spec.type.word
-          when "string" then size ? ["max: #{size}"] : []
-          when "text" then ["text: true"]
-          when "decimal" then options_arguments
-          else []
-          end
+          spec.type.word == "text" ? [*spec.constraints, "text: true"] : spec.constraints
         end
 
         def column_type = references? ? FieldType::REFERENCES : spec.type.word

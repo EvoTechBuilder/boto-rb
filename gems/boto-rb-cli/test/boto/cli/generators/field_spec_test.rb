@@ -64,6 +64,34 @@ class Boto::CLI::FieldSpecTest < Minitest::Test
     assert_equal "field :available_on, Date, required: false", parse("available_on:date?").declaration
   end
 
+  def test_declaration_of_string_with_size_has_max
+    assert_equal "field :name, String, max: 120", parse("name:string{120}").declaration
+  end
+
+  def test_declaration_of_decimal_has_precision_and_scale
+    assert_equal "field :price, BigDecimal, precision: 10, scale: 2", parse("price:decimal{10,2}").declaration
+  end
+
+  def test_declaration_of_optional_decimal_puts_required_first
+    assert_equal "field :price, BigDecimal, required: false, precision: 10, scale: 2",
+                 parse("price:decimal{10,2}?").declaration
+  end
+
+  def test_declaration_of_text_and_plain_string_has_no_constraints
+    assert_equal "field :note, String", parse("note:text").declaration
+    assert_equal "field :code, String", parse("code:string").declaration
+    assert_equal "field :code, String, required: false", parse("code:string?").declaration
+  end
+
+  def test_constraints_of_each_field
+    assert_equal ["max: 120"], parse("name:string{120}").constraints
+    assert_equal ["precision: 10", "scale: 2"], parse("price:decimal{10,2}").constraints
+    assert_equal [], parse("note:text").constraints
+    assert_equal [], parse("code:string").constraints
+    assert_equal [], parse("tags:[string]").constraints
+    assert_equal [], parse("category:references").constraints
+  end
+
   def test_instances_are_immutable
     assert_predicate parse("price:float"), :frozen?
   end
