@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-04
+
 ### Added
 
 - The src layout (proposal 0048): a project with a `src/` folder keeps its code there (`src/endpoints`, `src/models`, `src/operations`, `src/repositories`, `src/schemas`, `src/middlewares`), under the same namespaces (`src/models/order.rb` is still `Sales::Order`); `config/`, `db/` and `test/` stay at the project root, and `test/` mirrors `src/` without its name. `boto add webapi` and `boto add library` generate it, and `boto g` writes the code in `src/` and the test in `test/<kind>/`. A project without `src/` keeps the flat layout, with no warning; a project with `src/` and a code folder at its top (`endpoints/`, `models/`...) fails with `Boto::MixedLayoutError`. A spa's `src/` is unchanged.
