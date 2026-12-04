@@ -19,8 +19,9 @@ module Boto
           @frontend = frontend
         end
 
-        # Only HTTP templates use the security plugins and the database, so a library gets no gems. A template that
-        # comes from a gem needs that gem too: its plugins (like :gateway) live there.
+        # http: the project owns a database (Boto::Templates.database?), so it gets the security plugins and the driver.
+        # A library gets no gems, and a gateway gets none of these. A template that comes from a gem needs that gem
+        # too: its plugins (like :gateway) live there.
         def lines
           [*template_line, *http_lines, *frontend_lines]
         end

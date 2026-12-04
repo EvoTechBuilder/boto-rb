@@ -64,7 +64,14 @@ class Boto::TemplatesTest < Minitest::Test
     refute Boto::Templates.http?(:spa)
   end
 
-  def test_only_spa_has_frontend
+  def test_only_http_templates_that_do_not_mount_refs_own_a_database
+assert Boto::Templates.database?(:webapi)
+assert Boto::Templates.database?(:web)
+refute Boto::Templates.database?(:library)
+refute Boto::Templates.database?(:spa)
+end
+
+def test_only_spa_has_frontend
     assert Boto::Templates.frontend?(:spa)
     refute Boto::Templates.frontend?(:webapi)
   end

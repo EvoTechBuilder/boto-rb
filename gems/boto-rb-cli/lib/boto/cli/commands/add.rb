@@ -29,7 +29,7 @@ module Boto
           parsed = Boto::Botofile.parse(source, path: botofile_path)
           driver = parsed.project(project.name).database
           database = database_setup(template, project, parsed, driver)
-          gemfiles = Gemfiles::ProjectGemfileSetup.new(root: cwd, project: project, http: Boto::Templates.http?(template.name),
+          gemfiles = Gemfiles::ProjectGemfileSetup.new(root: cwd, project: project, http: owns_database?(template),
                                              driver: driver, template_gem: template_gem(template))
           missing = gemfiles.missing_root_gems(database)
           files = generate(template, project, driver) + gemfiles.write_project_gemfile
@@ -149,12 +149,14 @@ module Boto
           %(project "#{project.name}", template: :#{project.template}#{refs}\n)
         end
 
-        # Only HTTP templates talk to a database; the driver is the one the solution declares, default included.
+        # Only templates that own tables get a database; the driver is the one the solution declares, default included.
         def database_setup(template, project, parsed, driver)
-          return unless Boto::Templates.http?(template.name)
+          return unless owns_database?(template)
 
           CLI::Db::Setup.new(solution: parsed.name, project: project.name, driver: driver)
         end
+
+        def owns_database?(template) = Boto::Templates.database?(template.name)
 
         def botofile_path = File.join(cwd, BOTOFILE_NAME)
       end

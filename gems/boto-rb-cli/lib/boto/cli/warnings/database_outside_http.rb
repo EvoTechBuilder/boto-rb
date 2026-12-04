@@ -3,7 +3,7 @@
 module Boto
   module CLI
     module Warnings
-      # A project that is not HTTP never starts :database, so its migrations are never applied and its
+      # A project that owns no database never starts :database, so its migrations are never applied and its
       # config/database.yml is never read. Used by `boto db` (the note, or the error for a named project)
       # and by `boto check` (the warning). Only warns; nothing here fails.
       class DatabaseOutsideHttp
@@ -21,7 +21,7 @@ module Boto
           @layout = Boto::ProjectLayout.new(project, dir: dir)
         end
 
-        def outside_http? = !Boto::Templates.http?(@project.template)
+        def outside_http? = !Boto::Templates.database?(@project.template)
 
         # The note `boto db` prints for a project with migrations; nil when there is nothing to say.
         def migrations_note

@@ -37,6 +37,28 @@ class Boto::CLI::AddGatewayTest < Minitest::Test
     end
   end
 
+  # The gateway only routes to its refs: it owns no tables, so no database.yml and no security, data or driver gems.
+  def test_gateway_gets_no_database_config
+    with_solution do |dir|
+      out = StringIO.new
+      add_command(%w[gateway borda], cwd: dir, out: out).call
+
+      refute_includes out.string, "config/database.yml"
+      refute File.exist?(File.join(dir, "apps/borda/config/database.yml"))
+    end
+  end
+
+  def test_gateway_project_gemfile_has_no_database_or_security_gems
+    with_solution do |dir|
+      add_command(%w[gateway borda], cwd: dir).call
+
+      gemfile = read(dir, "apps/borda/Gemfile")
+      refute_includes gemfile, "boto-rb-security"
+      refute_includes gemfile, "boto-rb-data"
+      refute_includes gemfile, "sqlite3"
+    end
+  end
+
   def test_official_template_does_not_declare_a_template_gem
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call

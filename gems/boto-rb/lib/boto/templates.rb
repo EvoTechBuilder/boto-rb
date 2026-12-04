@@ -27,6 +27,9 @@ module Boto
 
       def mounts_refs?(name) = fetch(name).mounts_refs
 
+      # A mounts_refs template routes to its refs and owns no tables, so it gets no database.
+      def database?(name) = http?(name) && !mounts_refs?(name)
+
       def frontend?(name) = fetch(name).frontend
 
       def all = registry.values.sort_by(&:name)

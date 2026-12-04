@@ -5,6 +5,6 @@
 Boto::Plugin.configure do |plugin|
   # Probes: GET /health/live (always 200) and GET /health/ready (503 while a check fails). No token needed.
   plugin.use :health
-  # Browser telemetry: the page's vitals and errors go to POST <base>_boto/rum and are relayed to the gateway.
+  # Browser telemetry: the page's vitals and errors go to POST <base>_boto/rum and are relayed to the management ui.
   plugin.use :telemetry, browser: {}
 end
