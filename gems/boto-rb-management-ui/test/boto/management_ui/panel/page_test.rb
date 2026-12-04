@@ -3,7 +3,7 @@
 require "test_helper"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class PageTest < Minitest::Test
       def test_project_name_comes_from_the_namespace
         assert_equal "borda", Panel::Page.project_name("Borda")

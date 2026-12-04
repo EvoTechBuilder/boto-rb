@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # What the panel shows of one service. Route paths have no prefix; the prefix is added to the links.
       ServiceInfo = Data.define(:name, :prefix, :kind, :port, :random_port, :health, :routes, :openapi, :swagger,
@@ -17,15 +17,16 @@ module Boto
         SERVICE = :service
         FRONTEND = :frontend
 
-        # A frontend has no app of its own in the gateway: it is a FrontendProxy, shown as "vite" with no routes.
+        # A frontend has no app of its own in the gateway: its mount answers frontend? (the gateway's FrontendProxy),
+        # and it is shown as "vite" with no routes. Duck typing: this gem does not depend on the gateway.
         def self.for_entry(name, prefix, mounted, solution_keys, host: nil)
-          return frontend(name, prefix) if mounted.is_a?(Routing::FrontendProxy)
+          return frontend(name, prefix) if mounted.respond_to?(:frontend?)
 
           build(name, prefix, mounted, solution_keys, host: host)
         end
 
         def self.frontend(name, prefix)
-          no_check = Routing::Health::Result.new(status: Routing::Health::NONE, detail: nil)
+          no_check = HealthProbe::Result.new(status: HealthProbe::NONE, detail: nil)
           new(name: name, prefix: prefix, kind: FRONTEND, port: nil, random_port: false,
               health: no_check, routes: [], openapi: nil, swagger: nil, scalar: nil, env: [])
         end
@@ -33,7 +34,7 @@ module Boto
         # host: the panel request's host, so a service with :hosts accepts the probe as it accepts the panel.
         def self.build(name, prefix, app, solution_keys, host: nil)
           new(name: name, prefix: prefix, kind: SERVICE, port: app.port, random_port: random_port?(app),
-              health: Routing::Health.check(app, host: host), routes: routes_of(app),
+              health: HealthProbe.check(app, host: host), routes: routes_of(app),
               openapi: "#{prefix}#{openapi_path(app)}", swagger: doc_link(app, prefix, SWAGGER_PLUGIN),
               scalar: doc_link(app, prefix, SCALAR_PLUGIN),
               env: EnvRows.project(app.env, solution_keys))
@@ -67,9 +68,9 @@ module Boto
 
         def frontend? = kind == FRONTEND
 
-        def ready? = health.status == Routing::Health::READY
+        def ready? = health.status == HealthProbe::READY
 
-        def failing? = health.status == Routing::Health::FAILING
+        def failing? = health.status == HealthProbe::FAILING
       end
     end
   end

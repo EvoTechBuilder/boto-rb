@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Boto
-  module Gateway
+  module ManagementUi
     # Rack app for the panel under /_boto. Read-only: GET and HEAD, the page is built on each request.
     # /_boto/monitor/* goes to the monitor's JSON api; monitor_api is called per request, so the store opens on use.
     class Panel

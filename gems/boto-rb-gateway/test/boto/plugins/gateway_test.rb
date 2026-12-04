@@ -46,7 +46,7 @@ module Boto
       TITLE = "GatewayPluginFakes::Gate"
       NAMESPACE = GatewayPluginFakes::Gate
       TOKEN = "monitor-token"
-      TOKEN_ENV = Boto::Env.new({ Boto::Gateway::MonitorSetup::TOKEN_VARIABLE => TOKEN })
+      TOKEN_ENV = Boto::Env.new({ Boto::ManagementUi::MonitorSetup::TOKEN_VARIABLE => TOKEN })
       HTML = "<!doctype html><html><head><title>painel</title></head><body></body></html>"
       RUM_BODY = JSON.generate(v: 1, route: "/pedidos/:id", browser: "Chrome 131", events: [{ t: "view" }])
 
@@ -202,19 +202,19 @@ module Boto
       def test_production_needs_the_auth_plugin
         error = assert_raises(ArgumentError) { production(plugins: [database]) }
 
-        assert_equal Boto::Gateway::MonitorSetup::AUTH_MESSAGE, error.message
+        assert_equal Boto::ManagementUi::MonitorSetup::AUTH_MESSAGE, error.message
       end
 
       def test_production_needs_the_monitor_token
         error = assert_raises(ArgumentError) { production(env: Boto::Env.new({})) }
 
-        assert_equal Boto::Gateway::MonitorSetup::TOKEN_MESSAGE, error.message
+        assert_equal Boto::ManagementUi::MonitorSetup::TOKEN_MESSAGE, error.message
       end
 
       def test_production_needs_the_database_plugin
         error = assert_raises(ArgumentError) { production(plugins: [auth]) }
 
-        assert_equal Boto::Gateway::MonitorSetup::DATABASE_MESSAGE, error.message
+        assert_equal Boto::ManagementUi::MonitorSetup::DATABASE_MESSAGE, error.message
       end
 
       def test_production_store_waits_for_the_database_to_be_open

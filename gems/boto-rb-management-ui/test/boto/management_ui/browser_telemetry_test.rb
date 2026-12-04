@@ -5,7 +5,7 @@ require "json"
 require "boto/telemetry"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class BrowserTelemetryTest < Minitest::Test
       def test_operations_file_is_beside_the_gateway_dir_under_the_frontend_name
         path = BrowserTelemetry.operations_path("/loja/apps/gateway", "painel")

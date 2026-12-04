@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Boto
-  module Gateway
+  module ManagementUi
     # What the monitor needs from the environment. Production refuses to boot without the :auth that guards the
     # panel, the token that checks the batches and the :database that keeps them; the other environments use memory.
     class MonitorSetup

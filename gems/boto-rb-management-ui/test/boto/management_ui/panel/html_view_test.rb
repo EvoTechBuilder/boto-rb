@@ -4,7 +4,7 @@ require "test_helper"
 require_relative "../../../support/panel_fakes"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class HtmlViewTest < Minitest::Test
       def test_shows_gateway_environment_host_and_summary
         html = render(PanelFakes.page)

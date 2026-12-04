@@ -5,7 +5,7 @@ require "json"
 require_relative "../../../support/panel_fakes"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class JsonViewTest < Minitest::Test
       SERVICE_KEYS = %w[name prefix kind port health routes openapi swagger scalar env].freeze
 

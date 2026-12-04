@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # Everything the panel shows, built on each request so the health checks run at page load.
       # base is the SCRIPT_NAME of the request, so links work behind a mount point.

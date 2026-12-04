@@ -4,7 +4,7 @@ require "json"
 require "rack/request"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # GET / of the gateway, answered before routing: a status document, with the panel link when the panel is on.
       class Home

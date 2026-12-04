@@ -3,7 +3,7 @@
 require "test_helper"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class EnvRowsTest < Minitest::Test
       SOLUTION = Boto::Env.new({ "REDIS_URL" => "redis://localhost:6379/0", "BOTO_ENV" => "development",
                                  "SENTRY_DSN" => "https://key@sentry.example/1", "PORT" => "4101" },

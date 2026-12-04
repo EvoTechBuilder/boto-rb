@@ -3,7 +3,7 @@
 require "json"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # The panel's data as JSON, for /_boto/services.json. Same values as the HTML page.
       module JsonView

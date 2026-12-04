@@ -1,10 +1,17 @@
 # frozen_string_literal: true
 
-require "boto/gateway"
-
 # Real Boto::App instances for the panel tests: two services and a gateway that mounts them.
+# The panel gets its mounts as a plain object with entries, so these tests need no gateway plugin.
 module PanelFakes
   STARTED_APPS = []
+
+  # Stands in for the gateway's FrontendProxy: the panel lists a mount that answers frontend? as a frontend.
+  class Frontend
+    def frontend? = true
+  end
+
+  # Stands in for Routing::Mounts of the gateway: the panel only reads [name, prefix, app] entries.
+  Mounts = Data.define(:entries)
 
   module Gateway
   end
@@ -82,7 +89,7 @@ module PanelFakes
     started(Boto::App.new(namespace: Pedidos, env_name: "development", port: port, env: env))
   end
 
-  # A started gateway joins the in-process monitor, so every app started here must be stopped by its test.
+  # A started app may join the in-process monitor, so every app started here must be stopped by its test.
   def started(app)
     app.start
     STARTED_APPS << app
@@ -94,10 +101,16 @@ module PanelFakes
     STARTED_APPS.clear
   end
 
-  def gateway_app(services:, plugins: [Boto::Plugins::Gateway.new(env_name: "development")], namespace: Gateway,
-                  frontends: {})
+  def gateway_app(services:, plugins: [], namespace: Gateway, frontends: {})
     started(Boto::App.new(namespace: namespace, plugins: plugins, env_name: "development", env: gateway_env,
                           services: services, frontends: frontends))
+  end
+
+  # The mounts the panel reads: each service under /<name>, then each frontend, as the gateway lists them.
+  def mounts(services:, frontends: {})
+    entries = services.map { |name, app| [name, "/#{name}", app] }
+    frontend_entries = frontends.keys.map { |name| [name, "/#{name}", Frontend.new] }
+    Mounts.new(entries: entries + frontend_entries)
   end
 
   def default_services
@@ -105,9 +118,8 @@ module PanelFakes
   end
 
   def page(services: default_services, base: "")
-    gateway = gateway_app(services: services, plugins: [])
-    Boto::Gateway::Panel::Page.build(gateway_app: gateway,
-                                     mounts: Boto::Gateway::Routing::Mounts.new(services: services),
-                                     env_name: "development", host: "localhost:3000", base: base)
+    gateway = gateway_app(services: services)
+    Boto::ManagementUi::Panel::Page.build(gateway_app: gateway, mounts: mounts(services:),
+                                          env_name: "development", host: "localhost:3000", base: base)
   end
 end

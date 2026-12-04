@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # The variables the panel lists: the solution's root files first, then what each project adds.
       module EnvRows

@@ -38,6 +38,9 @@ module Boto
           @meta_tag = meta && meta_tag(meta)
         end
 
+        # The management ui lists a mount that answers this as a frontend, without asking for its class.
+        def frontend? = true
+
         def call(env)
           return slash_redirect(env) if env["PATH_INFO"].to_s.empty?
 

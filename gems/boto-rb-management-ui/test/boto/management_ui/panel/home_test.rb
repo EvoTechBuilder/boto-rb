@@ -5,7 +5,7 @@ require "json"
 require "rack/mock_request"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class HomeTest < Minitest::Test
       def test_get_and_head_on_the_exact_root_are_home_requests
         assert Panel::Home.request?(Rack::MockRequest.env_for("/"))

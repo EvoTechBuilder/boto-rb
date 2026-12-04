@@ -3,7 +3,7 @@
 require "erb"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # Renders the panel page from panel.html.erb. Every value goes through h (ERB::Util.html_escape).
       class HtmlView

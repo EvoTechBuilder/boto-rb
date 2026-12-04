@@ -3,7 +3,7 @@
 require "uri"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class Panel
       # Hides secrets before the panel or its JSON shows a variable. Pure: it returns the value to show and a flag.
       module Masking

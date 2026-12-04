@@ -64,6 +64,10 @@ module Boto
         end
       end
 
+      def test_answers_frontend_so_the_management_ui_lists_it_as_a_frontend
+        assert Routing::FrontendProxy.new("http://127.0.0.1:1").frontend?
+      end
+
       def test_forwards_the_whole_path_and_query
         with_echo_server do |url|
           env = Rack::MockRequest.env_for("/painel/src/App.tsx?v=2")

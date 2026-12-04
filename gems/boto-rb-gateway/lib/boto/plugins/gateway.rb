@@ -27,15 +27,15 @@ module Boto
         @app = app
         @namespace = Object.const_get(app.title)
         @setup.check!(app.plugins.map { |plugin| plugin.class.plugin_name })
-        @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::Gateway::MonitorSetup::AUTH_PLUGIN }
+        @auth = app.plugins.find { |plugin| plugin.class.plugin_name == Boto::ManagementUi::MonitorSetup::AUTH_PLUGIN }
         @frontends = app.frontends.transform_keys(&:to_s)
         @mounts = Boto::Gateway::Routing::Mounts.new(services: mounted_services(app), prefixes: mounted_prefixes,
                                                      frontends: app.frontends)
         attach_browsers
         @router = production? ? nil : Rack::URLMap.new(router_apps)
-        @panel = Boto::Gateway::Panel.new(gateway: app, mounts: @mounts, env_name: env_name,
+        @panel = Boto::ManagementUi::Panel.new(gateway: app, mounts: @mounts, env_name: env_name,
                                           monitor_api: -> { monitor_api }, retention: @retention_days) if panel?
-        @home = Boto::Gateway::Panel::Home.new(panel: panel?)
+        @home = Boto::ManagementUi::Panel::Home.new(panel: panel?)
       end
 
       # Panel is on in development and production; test keeps it off. An explicit true or false wins.
@@ -67,7 +67,7 @@ module Boto
       end
 
       def call(env, app)
-        return @home.call(env) if Boto::Gateway::Panel::Home.request?(env)
+        return @home.call(env) if Boto::ManagementUi::Panel::Home.request?(env)
         return ingest_app.call(env) if ingest_request?(env)
         return panel_guard.call(env, @panel) if panel_request?(env)
         return @rum_paths[env["PATH_INFO"]].call(env) if @rum_paths.key?(env["PATH_INFO"])
@@ -94,7 +94,7 @@ module Boto
         return false unless @panel
 
         path = env["PATH_INFO"].to_s
-        path == Boto::Gateway::Panel::PATH || path.start_with?("#{Boto::Gateway::Panel::PATH}/")
+        path == Boto::ManagementUi::Panel::PATH || path.start_with?("#{Boto::ManagementUi::Panel::PATH}/")
       end
 
       def ingest_request?(env) = env["PATH_INFO"] == INGEST_PATH
@@ -105,12 +105,12 @@ module Boto
         @rum_paths = @browsers.to_h { |name, browser| [browser.rum_path, browser.receiver] }
       end
 
-      def telemetry? = Boto::Gateway::BrowserTelemetry.available?
+      def telemetry? = Boto::ManagementUi::BrowserTelemetry.available?
 
       def browser_telemetries
         @frontends.keys.to_h do |name|
-          operations = project_dir && Boto::Gateway::BrowserTelemetry.operations_path(project_dir.to_s, name)
-          [name, Boto::Gateway::BrowserTelemetry.new(name: name, operations_path: operations)]
+          operations = project_dir && Boto::ManagementUi::BrowserTelemetry.operations_path(project_dir.to_s, name)
+          [name, Boto::ManagementUi::BrowserTelemetry.new(name: name, operations_path: operations)]
         end
       end
 
@@ -145,7 +145,7 @@ module Boto
       def start_in_process
         return unless defined?(Boto::Telemetry::Delivery::InProcess)
 
-        @receiver = Boto::Gateway::Routing::InProcessReceiver.new(store: monitor_store)
+        @receiver = Boto::ManagementUi::InProcessReceiver.new(store: monitor_store)
         Boto::Telemetry::Delivery::InProcess.register(@receiver)
       end
 
@@ -154,7 +154,7 @@ module Boto
         @prefixes = validate_prefixes(prefixes)
         @public_ingest = validate_public_ingest(public_ingest)
         @panel = validate_panel(panel)
-        @setup = Boto::Gateway::MonitorSetup.new(env_name: env_name, env: env)
+        @setup = Boto::ManagementUi::MonitorSetup.new(env_name: env_name, env: env)
         @retention_days = @setup.retention_days(retention)
         # Reentrant: the ingest app opens the store through the same lock. ::Monitor, not the gem's Monitor module.
         @lock = ::Monitor.new

@@ -15,7 +15,7 @@ module PanelVersions
 end
 
 module Boto
-  module Gateway
+  module ManagementUi
     class ServiceInfoTest < Minitest::Test
       def teardown = PanelFakes.stop_started
 

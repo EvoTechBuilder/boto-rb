@@ -3,7 +3,7 @@
 require "test_helper"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class MaskingTest < Minitest::Test
       def test_each_sensitive_word_masks_the_whole_value
         %w[DB_PASSWORD JWT_SECRET API_TOKEN STRIPE_KEY SENTRY_DSN AWS_CREDENTIAL].each do |name|

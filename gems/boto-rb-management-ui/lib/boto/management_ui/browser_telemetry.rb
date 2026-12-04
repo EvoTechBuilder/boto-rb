@@ -3,7 +3,7 @@
 require "json"
 
 module Boto
-  module Gateway
+  module ManagementUi
     # The browser side of a frontend in development. Its beacons (POST /<name>/_boto/rum) are taken by a receiver of
     # this process and handed to the gateway's monitor, as the services' agents do. Built only with the telemetry gem.
     class BrowserTelemetry

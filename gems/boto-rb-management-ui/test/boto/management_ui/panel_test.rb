@@ -3,13 +3,13 @@
 require "test_helper"
 require "json"
 require "time"
+require "rack/head"
 require "rack/mock"
-require "boto/telemetry/delivery/in_process"
-require_relative "../../support/batch_fixture"
+require_relative "monitor/batch_fixture"
 require_relative "../../support/panel_fakes"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class PanelTest < Minitest::Test
       def teardown = PanelFakes.stop_started
 
@@ -67,22 +67,6 @@ module Boto
         assert_includes response.body, "href=\"/gw/_boto/services.json\""
       end
 
-      def test_panel_is_on_by_default_in_development
-        assert_equal 200, mock.get("/_boto").status
-      end
-
-      def test_panel_false_leaves_the_path_to_the_gateway
-        plugin = Boto::Plugins::Gateway.new(env_name: "development", panel: false)
-
-        assert_equal 404, mock(plugin: plugin).get("/_boto").status
-      end
-
-      def test_panel_is_off_outside_development
-        plugin = Boto::Plugins::Gateway.new(env_name: "test")
-
-        assert_equal 404, mock(plugin: plugin).get("/_boto").status
-      end
-
       def test_both_tabs_are_rendered_and_the_gateway_is_named_only_gateway
         html = mock(namespace: PanelFakes::Borda).get("/_boto").body
 
@@ -124,7 +108,7 @@ module Boto
         n_plus_one = Boto::ManagementUi::Monitor::BatchFixture.n_plus_one("first_at" => (now - 50).utc.iso8601,
                                                        "last_at" => (now - 5).utc.iso8601)
         batch = recent_batch(now).merge("n_plus_ones" => [n_plus_one])
-        Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: now)
+        InProcessReceiver.new(store: store).ingest(batch, received_at: now)
 
         response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/n_plus_ones.json")
 
@@ -147,7 +131,7 @@ module Boto
         app = gateway_app
         now = Time.now
         batch = recent_batch(now).merge("streams" => Boto::ManagementUi::Monitor::BatchFixture.streams)
-        Boto::Telemetry::Delivery::InProcess.deliver(batch, received_at: now)
+        InProcessReceiver.new(store: store).ingest(batch, received_at: now)
 
         response = Rack::MockRequest.new(app).get("/_boto/monitor/services/pedidos/streams.json")
 
@@ -263,20 +247,23 @@ module Boto
 
       private
 
-      def mock(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway)
-        Rack::MockRequest.new(gateway_app(plugin: plugin, namespace: namespace))
+      def mock(namespace: PanelFakes::Gateway)
+        Rack::MockRequest.new(gateway_app(namespace: namespace))
       end
 
-      def gateway_app(plugin: Boto::Plugins::Gateway.new(env_name: "development"), namespace: PanelFakes::Gateway,
-                      frontends: {})
+      # The panel alone, as the gateway plugin mounts it in development, over the store of this test. Rack::Head
+      # stands for the HEAD handling the app gives the panel.
+      def gateway_app(namespace: PanelFakes::Gateway, frontends: {})
         services = { "catalogo" => PanelFakes.catalogo_app, "pedidos" => PanelFakes.pedidos_app }
-        PanelFakes.gateway_app(services: services, plugins: [plugin], namespace: namespace, frontends: frontends)
+        gateway = PanelFakes.gateway_app(services: services, namespace: namespace, frontends: frontends)
+        Rack::Head.new(Boto::ManagementUi::Panel.new(gateway: gateway, mounts: PanelFakes.mounts(services:, frontends:),
+                                                     env_name: "development", monitor_api: -> { monitor_api }))
       end
 
       def panel(monitor_api:)
-        gateway = PanelFakes.gateway_app(services: {}, plugins: [])
-        Boto::Gateway::Panel.new(gateway: gateway, mounts: Routing::Mounts.new(services: {}),
-                                 env_name: "development", monitor_api: monitor_api)
+        gateway = PanelFakes.gateway_app(services: {})
+        Boto::ManagementUi::Panel.new(gateway: gateway, mounts: PanelFakes.mounts(services: {}),
+                                      env_name: "development", monitor_api: monitor_api)
       end
 
       # Answers with the SCRIPT_NAME and PATH_INFO it received, so a test can check how the panel rewrote them.
@@ -285,7 +272,14 @@ module Boto
       end
 
       def deliver_recent_batch(now = Time.now)
-        Boto::Telemetry::Delivery::InProcess.deliver(recent_batch(now), received_at: now)
+        InProcessReceiver.new(store: store).ingest(recent_batch(now), received_at: now)
+      end
+
+      # The store the batches of this test go to and the monitor api reads from.
+      def store = @store ||= Boto::ManagementUi::Monitor::MemoryStore.new
+
+      def monitor_api
+        Boto::ManagementUi::Monitor::Api.new(queries: Boto::ManagementUi::Monitor::Queries.new(store: store))
       end
 
       # Data inside the last hour, so the queries of the panel see it.

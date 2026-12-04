@@ -5,7 +5,7 @@ require "sequel"
 require "boto/database"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class MonitorSetupTest < Minitest::Test
       TOKEN_VARIABLE = MonitorSetup::TOKEN_VARIABLE
 

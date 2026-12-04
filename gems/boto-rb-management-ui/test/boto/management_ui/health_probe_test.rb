@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require_relative "../../../support/panel_fakes"
+require_relative "../../support/panel_fakes"
 
 module Boto
-  module Gateway
+  module ManagementUi
     class HealthTest < Minitest::Test
       # Answers the probe with whatever it is given; stands in for an app whose probe misbehaves.
       FakeApp = Struct.new(:plugins, :response) do
@@ -24,7 +24,7 @@ module Boto
       end
 
       def test_failing_probe_carries_its_body_as_detail
-        result = Routing::Health.check(PanelFakes.catalogo_app(checks: { "database" => -> { false } }))
+        result = HealthProbe.check(PanelFakes.catalogo_app(checks: { "database" => -> { false } }))
 
         assert_equal :failing, result.status
         assert_includes result.detail, "database"
@@ -34,22 +34,22 @@ module Boto
         seen = nil
         app = FakeApp.new([health_plugin], [200, {}, []])
         app.define_singleton_method(:call) { |env| (seen = env["HTTP_HOST"]) && response }
-        Routing::Health.check(app, host: "localhost:3000")
+        HealthProbe.check(app, host: "localhost:3000")
 
         assert_equal "localhost:3000", seen
       end
 
       def test_failing_probe_detail_is_cut_to_the_limit
         app = FakeApp.new([health_plugin], [503, {}, ["x" * 500]])
-        result = Routing::Health.check(app)
+        result = HealthProbe.check(app)
 
-        assert_equal Routing::Health::DETAIL_LIMIT, result.detail.size
+        assert_equal HealthProbe::DETAIL_LIMIT, result.detail.size
       end
 
       def test_exception_becomes_a_failing_status_with_class_and_message
-        result = Routing::Health.check(RaisingApp.new([health_plugin]))
+        result = HealthProbe.check(RaisingApp.new([health_plugin]))
 
-        assert_equal Routing::Health::Result.new(status: :failing, detail: "IOError: database is down"), result
+        assert_equal HealthProbe::Result.new(status: :failing, detail: "IOError: database is down"), result
       end
 
       private
@@ -57,7 +57,7 @@ module Boto
       def health_plugin = PanelFakes.health
 
       def status_of(app)
-        result = Routing::Health.check(app)
+        result = HealthProbe.check(app)
         [result.status, result.detail]
       end
     end
