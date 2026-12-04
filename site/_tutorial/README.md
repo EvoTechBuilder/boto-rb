@@ -215,7 +215,7 @@ Pontos que continuam abertos:
    os grupos do gateway). O bundle avisa `Gems in the groups ... were not
    installed` e não as instala. Cosmético.
 4. **A imagem usa as gems publicadas.** O `bundle install` do Dockerfile baixa
-   `boto-rb*` 0.30.0 do rubygems (`Fetching boto-rb 0.30.0`), não as gems deste
+   `boto-rb*` 0.31.0 do rubygems (`Fetching boto-rb 0.31.0`), não as gems deste
    checkout. Mudanças locais no core não aparecem na imagem.
 5. **`npm install` (capítulo 9):** `npm audit` reporta 1 vulnerabilidade de
    severidade alta, e o npm avisa que o script do `esbuild` não está aprovado. Não

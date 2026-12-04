@@ -1,12 +1,14 @@
 source "https://rubygems.org"
 
-gem "boto-rb", "~> 0.30.0", require: "boto"
-gem "boto-rb-cli", "~> 0.30.0", require: "boto/cli"
+gem "boto-rb", "~> 0.31.0", require: "boto"
+gem "boto-rb-cli", "~> 0.31.0", require: "boto/cli"
 
 # Project tests run on Minitest, a bundled gem: Bundler only loads it when the Gemfile lists it.
 group :test do
   gem "minitest", "~> 6.0"
 end
+
+gem "boto-rb-management-ui"
 
 # Gems of each project (apps/*/Gemfile, libs/*/Gemfile, workers/*/Gemfile), written by `boto bundle`.
 eval_gemfile "Gemfile.projects"

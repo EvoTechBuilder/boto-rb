@@ -72,7 +72,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 57
+ratelimit-reset: 56
 vary: accept-encoding
 content-length: 39
 
@@ -130,7 +130,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 55
+ratelimit-reset: 54
 vary: accept-encoding
 content-length: 83
 
@@ -147,7 +147,7 @@ content-length: 58
 {"type":"about:blank","title":"Unauthorized","status":401}
 # exit 0
 
-$ kill 26407   # encerra o bin/dev
+$ kill 60418   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
@@ -162,13 +162,13 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 # passo manual: testes do 401 sem token e da listagem publica
 $ bin/boto test sales
 == sales
-Run options: --seed 23987
+Run options: --seed 62392
 
 # Running:
 
 ................................
 
-Finished in 0.013392s, 2389.4863 runs/s, 3285.5436 assertions/s.
+Finished in 0.012918s, 2477.1636 runs/s, 3406.1000 assertions/s.
 
 32 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed

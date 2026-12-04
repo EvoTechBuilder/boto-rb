@@ -34,7 +34,27 @@ database :sqlite
 $ bin/setup
 Fetching gem metadata from https://rubygems.org/.........
 Resolving dependencies...
-The Gemfile's dependencies are satisfied
+The following gems are missing
+ * minitest (6.1.0)
+ * drb (2.2.3)
+ * prism (2.1.0)
+ * prism (2.1.0)
+ * json (3.2.0)
+Install missing gems with `bundle install`
+Fetching gem metadata from https://rubygems.org/.........
+Resolving dependencies...
+Fetching drb 2.2.3
+Fetching openssl 4.0.2
+Fetching prism 2.1.0 (arm64-darwin)
+Fetching minitest 6.1.0
+Fetching json 3.2.0
+Installing drb 2.2.3
+Installing minitest 6.1.0
+Installing json 3.2.0 with native extensions
+Installing openssl 4.0.2 with native extensions
+Installing prism 2.1.0 (arm64-darwin)
+Bundle complete! 3 Gemfile dependencies, 36 gems now installed.
+Use `bundle info [gemname]` to see where a bundled gem is installed.
 Done. Run bin/dev to start the solution.
 # exit 0
 
@@ -45,16 +65,16 @@ $ cat Gemfile.projects
 
 $ ls -la
 total 88
-drwxr-xr-x@ 11 user  staff    352 Dec  3 15:59 .
-drwxr-xr-x@ 29 user  staff    928 Dec  3 15:59 ..
--rw-r--r--@  1 user  staff     86 Dec  3 15:59 .dockerignore
--rw-r--r--@  1 user  staff    141 Dec  3 15:59 .gitignore
--rw-r--r--@  1 user  staff      7 Dec  3 15:59 .ruby-version
--rw-r--r--@  1 user  staff  11614 Dec  3 15:59 AGENTS.md
--rw-r--r--@  1 user  staff    130 Dec  3 15:59 Botofile
--rw-r--r--@  1 user  staff    406 Dec  3 15:59 Gemfile
--rw-r--r--@  1 user  staff   6951 Dec  3 15:59 Gemfile.lock
--rw-r--r--@  1 user  staff    157 Dec  3 15:59 Gemfile.projects
-drwxr-xr-x@  6 user  staff    192 Dec  3 15:59 bin
+drwxr-xr-x@ 11 user  wheel    352 Dec  4 01:13 .
+drwxr-xr-x@  9 user  wheel    288 Dec  4 01:13 ..
+-rw-r--r--@  1 user  wheel     86 Dec  4 01:13 .dockerignore
+-rw-r--r--@  1 user  wheel    141 Dec  4 01:13 .gitignore
+-rw-r--r--@  1 user  wheel      7 Dec  4 01:13 .ruby-version
+-rw-r--r--@  1 user  wheel  11614 Dec  4 01:13 AGENTS.md
+-rw-r--r--@  1 user  wheel    130 Dec  4 01:13 Botofile
+-rw-r--r--@  1 user  wheel    406 Dec  4 01:13 Gemfile
+-rw-r--r--@  1 user  wheel   6951 Dec  4 01:13 Gemfile.lock
+-rw-r--r--@  1 user  wheel    157 Dec  4 01:13 Gemfile.projects
+drwxr-xr-x@  6 user  wheel    192 Dec  4 01:13 bin
 # exit 0
 

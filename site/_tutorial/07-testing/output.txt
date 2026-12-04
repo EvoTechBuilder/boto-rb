@@ -10,13 +10,13 @@ Options:
 
 $ bin/boto test sales
 == sales
-Run options: --seed 22714
+Run options: --seed 17172
 
 # Running:
 
 ............................
 
-Finished in 0.007140s, 3921.5686 runs/s, 5602.2409 assertions/s.
+Finished in 0.006930s, 4040.4040 runs/s, 5772.0058 assertions/s.
 
 28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -46,13 +46,13 @@ end
 
 $ bin/boto test sales
 == sales
-Run options: --seed 54861
+Run options: --seed 1343
 
 # Running:
 
 ..............................
 
-Finished in 0.007395s, 4056.7951 runs/s, 5679.5132 assertions/s.
+Finished in 0.012885s, 2328.2887 runs/s, 3259.6042 assertions/s.
 
 30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -60,23 +60,23 @@ Finished in 0.007395s, 4056.7951 runs/s, 5679.5132 assertions/s.
 
 $ bin/boto test
 == catalog
-Run options: --seed 53745
+Run options: --seed 64154
 
 # Running:
 
 .....
 
-Finished in 0.001400s, 3571.4286 runs/s, 3571.4286 assertions/s.
+Finished in 0.001355s, 3690.0369 runs/s, 3690.0369 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 11815
+Run options: --seed 14275
 
 # Running:
 
 ..............................
 
-Finished in 0.013594s, 2206.8560 runs/s, 3089.5983 assertions/s.
+Finished in 0.012681s, 2365.7440 runs/s, 3312.0416 assertions/s.
 
 30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
@@ -86,23 +86,23 @@ Finished in 0.013594s, 2206.8560 runs/s, 3089.5983 assertions/s.
 # testes com e sem YJIT
 $ RUBY_YJIT_ENABLE=1 bin/boto test
 == catalog
-Run options: --seed 49171
+Run options: --seed 24582
 
 # Running:
 
 .....
 
-Finished in 0.001490s, 3355.7046 runs/s, 3355.7046 assertions/s.
+Finished in 0.001398s, 3576.5379 runs/s, 3576.5379 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 664
+Run options: --seed 51374
 
 # Running:
 
 ..............................
 
-Finished in 0.060856s, 492.9670 runs/s, 690.1538 assertions/s.
+Finished in 0.076335s, 393.0045 runs/s, 550.2063 assertions/s.
 
 30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
@@ -110,23 +110,23 @@ Finished in 0.060856s, 492.9670 runs/s, 690.1538 assertions/s.
 
 $ env -u RUBY_YJIT_ENABLE bin/boto test
 == catalog
-Run options: --seed 35671
+Run options: --seed 1920
 
 # Running:
 
 .....
 
-Finished in 0.001400s, 3571.4286 runs/s, 3571.4286 assertions/s.
+Finished in 0.001382s, 3617.9450 runs/s, 3617.9450 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 37418
+Run options: --seed 20400
 
 # Running:
 
 ..............................
 
-Finished in 0.007560s, 3968.2540 runs/s, 5555.5556 assertions/s.
+Finished in 0.013140s, 2283.1050 runs/s, 3196.3470 assertions/s.
 
 30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed

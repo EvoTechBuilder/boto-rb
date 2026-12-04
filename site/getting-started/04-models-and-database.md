@@ -109,7 +109,7 @@ bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,
 ```
 
 ```text
-create apps/sales/db/migrations/20261203195938_create_products.rb
+create apps/sales/db/migrations/20261204051347_create_products.rb
 ```
 
 The file name has the date and time of generation. Yours will have another number, but the name follows the same pattern.
@@ -124,7 +124,7 @@ Boto::Migration.define do
   end
 end
 ```
-{: data-file="apps/sales/db/migrations/20261203195938_create_products.rb" }
+{: data-file="apps/sales/db/migrations/20261204051347_create_products.rb" }
 
 Before running it, check the state of the migrations:
 
@@ -133,7 +133,7 @@ bin/boto db status
 ```
 
 ```text
-sales  down  20261203195938_create_products.rb
+sales  down  20261204051347_create_products.rb
 ```
 
 ```bash
@@ -141,7 +141,7 @@ bin/boto db migrate
 ```
 
 ```text
-sales: migrated 20261203195938_create_products.rb
+sales: migrated 20261204051347_create_products.rb
 ```
 
 ```bash
@@ -149,7 +149,7 @@ bin/boto db status
 ```
 
 ```text
-sales  up    20261203195938_create_products.rb
+sales  up    20261204051347_create_products.rb
 ```
 
 ## Step 6: create the order model
@@ -165,7 +165,7 @@ create apps/sales/models/order.rb
 create apps/sales/test/models/order_test.rb
 create apps/sales/repositories/order_repository.rb
 create apps/sales/test/repositories/order_repository_test.rb
-create apps/sales/db/migrations/20261203195939_create_orders.rb
+create apps/sales/db/migrations/20261204051348_create_orders.rb
 model Sales::Order  table orders  id: integer  belongs_to: product
 ```
 
@@ -191,14 +191,14 @@ Boto::Migration.define do
   end
 end
 ```
-{: data-file="apps/sales/db/migrations/20261203195939_create_orders.rb" }
+{: data-file="apps/sales/db/migrations/20261204051348_create_orders.rb" }
 
 ```bash
 bin/boto db migrate
 ```
 
 ```text
-sales: migrated 20261203195939_create_orders.rb
+sales: migrated 20261204051348_create_orders.rb
 ```
 
 ```bash
@@ -206,8 +206,8 @@ bin/boto db status
 ```
 
 ```text
-sales  up    20261203195938_create_products.rb
-sales  up    20261203195939_create_orders.rb
+sales  up    20261204051347_create_products.rb
+sales  up    20261204051348_create_orders.rb
 ```
 
 ## Step 7: check isolation
@@ -227,8 +227,8 @@ bin/boto test sales
 ```
 
 ```text
-sales: migrated 20261203195938_create_products.rb
-sales: migrated 20261203195939_create_orders.rb
+sales: migrated 20261204051347_create_products.rb
+sales: migrated 20261204051348_create_orders.rb
 == sales
 Run options: --seed 33762
 
