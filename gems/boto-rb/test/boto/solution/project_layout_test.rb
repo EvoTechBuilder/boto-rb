@@ -5,8 +5,12 @@ require "tmpdir"
 require "fileutils"
 
 class Boto::ProjectLayoutTest < Minitest::Test
-  def project(paths: {})
-    Boto::Project.new(name: "pedidos", template: :webapi, refs: [], line: 1, paths: paths)
+  def project(paths: {}, template: :webapi)
+    Boto::Project.new(name: "pedidos", template: template, refs: [], line: 1, paths: paths)
+  end
+
+  def layout_for(dir, paths: {}, template: :webapi)
+    Boto::ProjectLayout.new(project(paths: paths, template: template), dir: dir)
   end
 
   def with_project_dir(*folders)
@@ -14,6 +18,11 @@ class Boto::ProjectLayoutTest < Minitest::Test
       folders.each { |folder| FileUtils.mkdir_p(File.join(dir, folder)) }
       yield dir
     end
+  end
+
+  def write_file(dir, relative, content = "")
+    FileUtils.mkdir_p(File.dirname(File.join(dir, relative)))
+    File.write(File.join(dir, relative), content)
   end
 
   def test_folder_defaults_to_the_default_path
@@ -80,5 +89,94 @@ class Boto::ProjectLayoutTest < Minitest::Test
 
   def test_source_dirs_are_empty_when_project_dir_is_missing
     assert_empty Boto::ProjectLayout.new(project, dir: "/nonexistent/pedidos").source_dirs
+  end
+
+  def test_plain_layout_keeps_test_folder_equal_to_folder
+    layout = layout_for("/unused")
+
+    assert_equal "models", layout.test_folder(:models)
+    assert_equal layout.folder(:models), layout.test_folder(:models)
+  end
+
+  def test_src_layout_puts_default_folders_under_src
+    with_project_dir("src") do |dir|
+      layout = layout_for(dir)
+
+      assert_predicate layout, :src?
+      assert_equal "src/models", layout.folder(:models)
+      assert_equal "db/migrations", layout.folder(:migrations)
+      assert_equal File.join(dir, "src"), layout.source_root
+    end
+  end
+
+  def test_declared_path_wins_over_the_src_default
+    with_project_dir("src") do |dir|
+      layout = layout_for(dir, paths: { models: "src/domain/models" })
+
+      assert_equal "src/domain/models", layout.folder(:models)
+    end
+  end
+
+  def test_src_layout_test_folder_drops_the_src_prefix
+    with_project_dir("src") do |dir|
+      layout = layout_for(dir)
+
+      assert_equal "models", layout.test_folder(:models)
+      assert_equal "db/migrations", layout.test_folder(:migrations)
+    end
+  end
+
+  def test_plain_layout_source_root_is_the_project_dir
+    with_project_dir("endpoints") do |dir|
+      layout = layout_for(dir)
+
+      refute_predicate layout, :src?
+      assert_equal dir, layout.source_root
+    end
+  end
+
+  def test_src_layout_lists_source_dirs_relative_to_the_project
+    with_project_dir("src/endpoints", "src/utils", "src/legacy", "src/.git", "config") do |dir|
+      layout = layout_for(dir, paths: { ignore: %w[src/legacy] })
+
+      assert_equal %w[src/endpoints src/utils], layout.source_dirs
+    end
+  end
+
+  def test_src_layout_ignores_ruby_files_at_the_root_of_src
+    with_project_dir("src") do |dir|
+      write_file(dir, "src/seed.rb")
+      layout = layout_for(dir)
+
+      assert_includes layout.ignored, File.join(dir, "src", "seed.rb")
+    end
+  end
+
+  def test_frontend_template_with_src_stays_plain
+    with_project_dir("src") do |dir|
+      layout = layout_for(dir, template: :spa)
+
+      refute_predicate layout, :src?
+      assert_equal "models", layout.folder(:models)
+      assert_equal dir, layout.source_root
+    end
+  end
+
+  def test_mixed_folders_is_empty_in_the_plain_layout
+    with_project_dir("endpoints") do |dir|
+      write_file(dir, "endpoints/index.rb")
+
+      assert_empty layout_for(dir).mixed_folders
+    end
+  end
+
+  def test_mixed_folders_lists_top_code_folders_with_ruby_files
+    with_project_dir("src", "models") do |dir|
+      write_file(dir, "endpoints/x/index.rb")
+      write_file(dir, "models/.keep")
+      layout = layout_for(dir)
+
+      assert_equal %w[endpoints], layout.mixed_folders
+    end
   end
 end

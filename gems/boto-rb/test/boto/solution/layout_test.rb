@@ -25,6 +25,12 @@ class Boto::LayoutTest < Minitest::Test
     FileUtils.mkdir_p(File.join(@root, *parts))
   end
 
+  def write_file(*parts)
+    path = File.join(@root, *parts)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, "")
+  end
+
   def test_passes_without_legacy_directories
     make_dir("apps", "pedidos")
 
@@ -73,5 +79,26 @@ class Boto::LayoutTest < Minitest::Test
     make_dir("services", "dominio")
 
     assert_nil Boto::Layout.check!(solution(project("dominio", template: :library)), root: @root)
+  end
+
+  def test_passes_with_a_clean_src_layout
+    make_dir("apps", "pedidos", "src", "models")
+
+    assert_nil Boto::Layout.check!(solution(project("pedidos")), root: @root)
+  end
+
+  def test_raises_when_src_project_keeps_code_outside_it
+    make_dir("apps", "vendas", "src")
+    write_file("apps", "vendas", "endpoints", "index.rb")
+    write_file("apps", "vendas", "models", "order.rb")
+
+    error = assert_raises(Boto::MixedLayoutError) do
+      Boto::Layout.check!(solution(project("vendas")), root: @root)
+    end
+
+    assert_equal ["vendas"], error.projects
+    assert_equal <<~MESSAGE.chomp, error.message
+      project "vendas" has src/ and code outside it (endpoints, models): move these folders into apps/vendas/src/
+    MESSAGE
   end
 end
