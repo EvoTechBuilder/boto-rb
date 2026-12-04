@@ -216,7 +216,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
         new_command(["shop", "--dev-container", "--database", driver], cwd: cwd).call
         devcontainer = JSON.parse(read_dev_container(cwd, "devcontainer.json"))
 
-        assert_equal [3000, 3001, 3002, 3003, 3004], devcontainer["forwardPorts"], driver
+        assert_equal [3000, 3001, 3002, 3003, 3004, 3900], devcontainer["forwardPorts"], driver
         assert_includes read_dev_container(cwd, "Dockerfile"), "ENV BOTO_HOST=0.0.0.0"
       end
     end

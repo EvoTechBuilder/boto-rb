@@ -166,11 +166,14 @@ module Boto
           out.sync = true if out.respond_to?(:sync=) # the banner and the request logs reach a pipe as they happen
           ruby_ports = run_plan.ruby_ports(plan, assignment.ports)
           apps_by_port = build_apps(runtime, ruby_ports, env_name: env_name, reloading: reloading)
+          companions = companion_apps(plan, assignment, ruby_ports, apps_by_port, options, env_name)
+          apps_by_port = apps_by_port.merge(companions.apps_by_port)
           frontends = frontend_runner(plan, runtime, assignment, options, env_name)
           frontends.prepare
           announce(assignment, options[:host], env_name: env_name, reloading: reloading,
                                                processes: options[:processes],
-                                               frontends: run_plan.frontend_names(plan, assignment.ports))
+                                               frontends: run_plan.frontend_names(plan, assignment.ports),
+                                               companions: companions.ports)
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
           service = service_loop(server, options)
           if options[:processes] > Server::ProcessCount::SINGLE
@@ -233,11 +236,20 @@ module Boto
           ports.to_h { |name, port| [port, runtime.app(name, env_name: env_name)] }
         end
 
-        def announce(assignment, host, env_name:, reloading:, processes:, frontends:)
+        # Companions join only the whole solution in development with one process (the frontends rule, here too); their
+        # files load only then, so a broken one never stops a production run.
+        def companion_apps(plan, assignment, ruby_ports, apps_by_port, options, env_name)
+          enabled = options[:project].nil? && frontends_allowed?(options, env_name)
+          definitions = enabled ? Companion.all : []
+          Server::CompanionApps.new(definitions:, env: env, free_port: free_port, host: options[:host], enabled:)
+                               .call(solution: plan, assignment:, ruby_ports:, apps_by_port:, env_name:)
+        end
+
+        def announce(assignment, host, env_name:, reloading:, processes:, frontends:, companions:)
           out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
           out.puts format(PROCESSES_MESSAGE, processes) if processes > Server::ProcessCount::SINGLE
           Server::PortAnnouncement.new(assignment, host: host, development: env_name == DEFAULT_ENV,
-                                           frontends: frontends).lines.each do |line|
+                                           frontends: frontends, companions: companions).lines.each do |line|
             out.puts line
           end
         end

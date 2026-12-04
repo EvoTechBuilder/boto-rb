@@ -15,22 +15,33 @@ module Boto
         COLUMN_GAPS = [2, 3].freeze
 
         # frontends: names of the projects that run Vite, so the announcement marks them.
-        def initialize(result, host:, development:, frontends: [])
+        # companions: name => port of the companions a run serves beside the solution (one line each).
+        def initialize(result, host:, development:, frontends: [], companions: {})
           @result = result
           @host = host
           @development = development
           @frontends = frontends
+          @companions = companions
         end
 
         def lines
+          service_lines + companions.map { |name, port| companion_line(name, port) }
+        end
+
+        private
+
+        attr_reader :result, :host, :development, :frontends, :companions
+
+        def service_lines
           return project_lines if result.gateways.empty?
 
           result.gateways.flat_map { |name, refs| gateway_block(name, refs) }
         end
 
-        private
-
-        attr_reader :result, :host, :development, :frontends
+        # Companion names use dashes in the announcement, as the service names do in their URLs.
+        def companion_line(name, port)
+          "  #{name.to_s.tr("_", "-")}  #{url(port)}"
+        end
 
         def project_lines
           result.ports.map { |name, port| project_line(name, port) }
