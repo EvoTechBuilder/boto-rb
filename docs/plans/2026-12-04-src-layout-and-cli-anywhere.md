@@ -1,6 +1,6 @@
 # Plano: código em `src/` e `boto` de qualquer pasta da solution
 
-Status: aprovado, em execução
+Status: concluído (2026-12-04)
 
 Proposta aprovada: [0048](../proposals/0048-src-layout-and-cli-anywhere.md).
 

@@ -80,8 +80,15 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto new <solution>` (solution vazia, com `bin/`, Gemfiles e
   `.dockerignore`; `--dev-container` gera `.devcontainer/` com a imagem
   `ruby` e, com postgres ou mysql, um `compose.yaml` com o banco)
-- `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`,
-  `bin/` e, no webapi e no spa, `Dockerfile` do projeto; o spa ganha o
+- **De qualquer pasta (proposta 0048):** o `boto` acha o `Botofile` subindo
+  as pastas (`Workspace::SolutionRoot`) e roda da raiz; dentro da pasta de um
+  projeto, ele é o projeto padrão; caminhos dos argumentos (`openapi -o`,
+  `deploy prepare --out`) partem da pasta digitada (`invoked_from`); `new` e
+  `plugin new` ficam na pasta digitada (`USES_INVOKED_DIR`). O `boto`
+  instalado como gem repassa ao `bin/boto` da raiz (`Boto::CLI::Dispatch`,
+  `BOTO_DISPATCHED` evita o laço). Os projetos não têm mais `bin/`
+- `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`
+  e, no webapi e no spa, `Dockerfile` do projeto; o spa ganha o
   cliente dos refs, o agente de telemetria e pede `npm install`)
 - `boto bundle [args do bundler]`: regenera o `Gemfile.projects` (junta os
   Gemfiles dos projetos, recusa conflitos com arquivo e linha) e roda
@@ -145,7 +152,7 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   e avisa sobre endpoint `GET /` num gateway; avisa sobre endpoint com
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
   em produção; avisa sobre `db/migrations` ou `config/database.yml` num
-  projeto que não é HTTP)
+  projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
@@ -155,7 +162,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `deploy prepare management-ui` gera a solution sem projetos e
   `BOTO_PROJECT=management-ui boto deploy` serve o `Boto::ManagementUi::App`
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
-  `generate`, `console` e `deploy prepare`; o explícito vence (proposta 0030)
+  `generate`, `console` e `deploy prepare`; o explícito vence, depois o da
+  pasta atual e por último a variável (propostas 0030 e 0048)
 - `boto db migrate|rollback|status [projeto]` (gem `boto-rb-data`; banco em
   `config/database.yml`, o `:database` liga sozinho; `database` e `ids` no
   Botofile, SQLite por padrão; só projetos HTTP: migrations de uma library
@@ -192,32 +200,36 @@ que o move para `apps/`.
 apps/pedidos/
 ├── Gemfile              # gems externas do projeto; depois de mudar, `boto bundle`
 ├── Dockerfile           # build a partir da raiz; do usuário depois de gerado
-├── bin/                 # boto e console, já com BOTO_PROJECT=pedidos
 ├── config/
 │   ├── app.rb           # Boto.configure: api_version, middleware, uploads (todos os ambientes)
 │   ├── plugins.rb       # Boto::Plugin.configure: plugins, na ordem em que rodam
 │   ├── environments/    # <env>/app.rb e <env>/plugins.rb: mudam opções ou removem
 │   └── database.yml     # banco por ambiente (ERB com o env do projeto); liga o :database
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
-├── endpoints/           # um endpoint por classe
-├── middlewares/         # Boto::Middleware do projeto
-├── schemas/             # contratos de entrada/saída
-├── operations/          # regras de negócio: subclasses de Boto::Operation, .call devolve Result
-├── models/              # Boto::Model (tipados, estritos, belongs_to/has_many)
-├── repositories/        # Boto::Repository (gem boto-rb-data)
+├── src/                 # o código (proposta 0048); raiz do namespace
+│   ├── endpoints/       # um endpoint por classe
+│   ├── middlewares/     # Boto::Middleware do projeto
+│   ├── schemas/         # contratos de entrada/saída
+│   ├── operations/      # regras de negócio: subclasses de Boto::Operation, .call devolve Result
+│   ├── models/          # Boto::Model (tipados, estritos, belongs_to/has_many)
+│   └── repositories/    # Boto::Repository (gem boto-rb-data)
 ├── db/migrations/       # Boto::Migration.define (validadas antes de rodar)
-└── test/                # espelha as pastas acima
+└── test/                # espelha o src/ sem o nome (test/models/...)
 ```
+
+Sem `src/`, o layout plano (as pastas de código no topo) segue valendo, sem
+aviso. `src/` com uma pasta de código no topo levanta `Boto::MixedLayoutError`
+no boot e no CLI. O `src/` de um spa (frontend) nunca entra nessa regra.
 
 ### Variações por template
 - **worker**: `jobs/` no lugar de `endpoints/`.
-- **library**: só `schemas/`, `operations/` e `models/`.
+- **library**: só `src/schemas/`, `src/operations/` e `src/models/`.
 - **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
   (controllers Stimulus e CSS).
 - **spa**: `package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`,
   `src/` (com `src/api/<ref>/` e `src/api/boto/`, gerados, nunca editados à
   mão), `public/.boto/operations.json`, `config/plugins.rb`, `Gemfile` (em
-  solution com `Gemfile.projects`), `bin/` e `Dockerfile` (estágio Node com
+  solution com `Gemfile.projects`) e `Dockerfile` (estágio Node com
   `npm ci` e `npm run build`); sem pastas Ruby de código.
 
 ### Regra de namespace
@@ -230,18 +242,21 @@ isolamento: um projeto só enxerga o namespace dos projetos que referencia
 ### Pastas livres (proposta 0038)
 A estrutura acima é a padrão (o `boto add` a cria), não a única:
 
-- **Pastas padrão e as de `paths:`** são raiz do namespace (`models/order.rb`
+- **Pastas padrão e as de `paths:`** são raiz do namespace (`src/models/order.rb`
   -> `Pedidos::Order`), exceto a de middlewares, que carrega sob
   `Pedidos::Middlewares` (proposta 0039; o nome antigo resolve com aviso até
   a 1.0, mas o arquivo precisa definir o nome novo). O Botofile declara o `paths:`, por exemplo
   `project "pedidos", template: :webapi, paths: { models: "domain/models" }`,
   com as chaves `endpoints`, `middlewares`, `operations`, `models`,
-  `repositories`, `schemas`, `migrations` e `ignore`.
-- **Qualquer outra pasta com `.rb`** vira namespace com o próprio nome
-  (`utils/money.rb` -> `Pedidos::Utils::Money`).
+  `repositories`, `schemas`, `migrations` e `ignore`, sempre relativas à pasta
+  do projeto (num projeto com `src/`, `src/domain/models`).
+- **Qualquer outra pasta com `.rb`** do `source_root` (`src/`, ou o projeto
+  no layout plano) vira namespace com o próprio nome
+  (`src/utils/money.rb` -> `Pedidos::Utils::Money`).
 - **Nunca carregadas:** as reservadas (`Boto::Project::RESERVED_DIRS`), as de
-  `ignore:`, as com ponto e os `.rb` soltos na raiz.
-- **`Boto::ProjectLayout`** responde onde fica cada coisa. O loader, o
+  `ignore:`, as com ponto e os `.rb` soltos na raiz (do projeto e do `src/`).
+- **`Boto::ProjectLayout`** responde onde fica cada coisa (`src?`,
+  `source_root`, `folder`, `test_folder`, `mixed_folders`). O loader, o
   isolamento, o `boto g`, o `boto db`, o reload e o `boto check` (que avisa
   sobre as pastas extras) a usam.
 

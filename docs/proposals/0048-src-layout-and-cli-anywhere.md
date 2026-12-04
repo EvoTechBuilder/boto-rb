@@ -1,6 +1,6 @@
 # 0048: código em `src/` e `boto` de qualquer pasta da solution
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 
@@ -194,3 +194,20 @@ Fase 4, antes do beta num serviço real: muda a forma de todo projeto novo, e
   migrar sem ganho de comportamento; dá para decidir depois da 1.0.
 - **Deixar o `bin/` do projeto e só documentar:** não resolve o topo cheio
   nem o `boto` fora dele.
+
+## Desvios na implementação
+
+- O boot também levanta `Boto::MixedLayoutError`: o `Boto::Layout.check!`
+  já roda no `Boot#load`, além do `Command#solution`.
+- O layout misto só olha as pastas padrão de código no topo do projeto
+  (`endpoints/`, `models/`...), não as pastas de `paths:`.
+- `ProjectLayout#test_folder` tira o `src/` também de uma pasta de `paths:`
+  (`src/domain/models` é testada em `test/domain/models`).
+- O `bin/boto` da raiz das solutions novas define `BOTO_DISPATCHED`: sem
+  isso, um `bin/boto` rodado direto carregaria o `exe/boto`, que repassaria
+  de volta ao mesmo script uma vez.
+- O `boto new` e o `boto plugin new` continuam na pasta digitada
+  (`USES_INVOKED_DIR`), e o `--affected` do `boto test` segue comparando
+  caminhos a partir da raiz.
+- A mensagem de tipo desconhecido do `boto g` deixou de citar `schemas/`
+  ("the name of a schema of the project").

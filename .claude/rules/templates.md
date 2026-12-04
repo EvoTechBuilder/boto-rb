@@ -20,10 +20,13 @@ usuários. Um erro aqui se espalha para toda solution nova.
   opções diferentes entre projetos viram conflito. Plugin ligado no
   `config/plugins.rb` de um template precisa da gem dele no Gemfile do projeto
   (`gemfiles/project_gems.rb`), senão o `boto check` acusa.
-- **Scripts de `bin/`** começam com `#!/usr/bin/env ruby` e
-  `# frozen_string_literal: true`, saem executáveis (o `Generators::Base` aplica
-  `0755` em `bin/`) e delegam ao `bin/boto` da raiz em vez de repetir lógica
-  do CLI.
+- **Scripts de `bin/`** só existem na raiz da solution (proposta 0048: os
+  projetos não têm `bin/`, o `boto` roda de qualquer pasta). Começam com
+  `#!/usr/bin/env ruby` e `# frozen_string_literal: true`, saem executáveis (o
+  `Generators::Base` aplica `0755` em `bin/`) e delegam ao `bin/boto` em vez
+  de repetir lógica do CLI.
+- **Código dos templates Ruby (webapi, library) em `src/`** (`src/endpoints/`,
+  `src/models/`...); `config/`, `db/` e `test/` ficam na raiz do projeto.
 - **Dockerfile:**
   - build a partir da raiz da solution; `ARG` repetido dentro do estágio que
     o usa;
