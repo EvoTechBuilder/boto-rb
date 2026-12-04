@@ -9,6 +9,7 @@ gemspec path: "gems/boto-rb-redis"
 gemspec path: "gems/boto-rb-swaggerui"
 gemspec path: "gems/boto-rb-data"
 gemspec path: "gems/boto-rb-gateway"
+gemspec path: "gems/boto-rb-management-ui"
 gemspec path: "gems/boto-rb-scalar"
 gemspec path: "gems/boto-rb-telemetry"
 

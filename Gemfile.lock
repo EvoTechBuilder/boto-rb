@@ -19,6 +19,14 @@ PATH
       boto-rb (= 0.30.0)
 
 PATH
+  remote: gems/boto-rb-management-ui
+  specs:
+    boto-rb-management-ui (0.30.0)
+      boto-rb (= 0.30.0)
+      boto-rb-data (= 0.30.0)
+      boto-rb-security (= 0.30.0)
+
+PATH
   remote: gems/boto-rb-redis
   specs:
     boto-rb-redis (0.30.0)
@@ -191,11 +199,12 @@ DEPENDENCIES
   boto-rb-cli!
   boto-rb-data!
   boto-rb-gateway!
+  boto-rb-management-ui!
   boto-rb-redis!
   boto-rb-scalar!
   boto-rb-security!
   boto-rb-swaggerui!
-  boto-rb-telemetry!
+  boto-rb-telemetry (>= 0, = 0.30.0)!
   minitest (~> 6.0)
   rake (~> 13.0)
   sqlite3 (~> 2.0)
@@ -215,6 +224,7 @@ CHECKSUMS
   boto-rb-cli (0.30.0)
   boto-rb-data (0.30.0)
   boto-rb-gateway (0.30.0)
+  boto-rb-management-ui (0.30.0)
   boto-rb-redis (0.30.0)
   boto-rb-scalar (0.30.0)
   boto-rb-security (0.30.0)
