@@ -291,7 +291,51 @@ end
 ```
 {: data-file="apps/sales/test/endpoints/products/create_test.rb" }
 
-Os outros testes de endpoint e de schema seguem o mesmo padrão. Troque o `flunk` de cada um por uma asserção desse tipo.
+Os testes de schema conferem o schema sozinho, sem HTTP: o `coerce` transforma a entrada no objeto do schema, ou levanta `Boto::Types::Invalid`. O schema de entrada, em `apps/sales/test/schemas/product_input_schema_test.rb`:
+
+```ruby
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::ProductInputSchemaTest < Minitest::Test
+  def test_coerces_a_valid_input
+    input = Sales::ProductInputSchema.coerce("name" => "Caneca", "price" => "19.90")
+
+    assert_equal "Caneca", input.name
+    assert_equal BigDecimal("19.90"), input.price
+  end
+
+  def test_rejects_an_invalid_input
+    assert_raises(Boto::Types::Invalid) { Sales::ProductInputSchema.coerce("price" => "abc") }
+  end
+end
+```
+{: data-file="apps/sales/test/schemas/product_input_schema_test.rb" }
+
+E o de saída, em `apps/sales/test/schemas/product_schema_test.rb`:
+
+```ruby
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Sales::ProductSchemaTest < Minitest::Test
+  def test_coerces_a_valid_input
+    product = Sales::ProductSchema.coerce("id" => 1, "name" => "Caneca", "price" => "19.90")
+
+    assert_equal 1, product.id
+    assert_equal "Caneca", product.name
+  end
+
+  def test_rejects_an_invalid_input
+    assert_raises(Boto::Types::Invalid) { Sales::ProductSchema.coerce("id" => "abc", "name" => "Caneca", "price" => "19.90") }
+  end
+end
+```
+{: data-file="apps/sales/test/schemas/product_schema_test.rb" }
+
+Os outros testes de endpoint (`index` e `show`) seguem o mesmo padrão. Troque o `flunk` de cada um por uma asserção desse tipo.
 
 ## Passo 8: subir a solution e chamar a API
 
