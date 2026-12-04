@@ -23,7 +23,7 @@ module Boto
         CHALLENGE = 'Bearer realm="boto-monitor"'
         FORWARDED_FOR = /for="?\[?([^\]";,\s]+)/i
         PUBLIC_MESSAGE = "ingest reached through a public proxy; keep it on the internal network " \
-                         "(or set public_ingest: true on :gateway)"
+                         "(or set BOTO_MONITOR_PUBLIC_INGEST=1 on the management ui)"
 
         def initialize(store:, token:, max_bytes: DEFAULT_MAX_BYTES, queue_limit: DEFAULT_QUEUE_LIMIT, clock: Time,
                        public: false)
