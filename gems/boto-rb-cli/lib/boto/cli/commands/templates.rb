@@ -18,8 +18,8 @@ module Boto
         # shortcut: the official files are only checked by folder name, not by content, upgrade if that gets ambiguous
         DEFAULT_OFFICIAL_ROOT = Generators::Base::TEMPLATES_ROOT
 
-        def initialize(argv, out:, err:, cwd:, official_root: DEFAULT_OFFICIAL_ROOT)
-          super(argv, out: out, err: err, cwd: cwd)
+        def initialize(argv, out:, err:, cwd:, invoked_from: nil, official_root: DEFAULT_OFFICIAL_ROOT)
+          super(argv, out: out, err: err, cwd: cwd, invoked_from: invoked_from)
           @official_root = official_root
         end
 

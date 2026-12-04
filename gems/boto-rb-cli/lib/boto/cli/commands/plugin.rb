@@ -11,6 +11,7 @@ module Boto
         SUMMARY = "Create a gem that extends Boto (plugin, template or both)"
         USAGE = "Usage: boto plugin new <gem> [--plugin NAME] [--template NAME] [--http] [--folder FOLDER] [--name NAME]"
         POSITION = 12
+        USES_INVOKED_DIR = true
         NEW = "new"
         RESERVED_PLUGINS = %w[health openapi swagger_ui database auth cors hosts rate_limit secure_headers sessions
                               csrf].freeze
@@ -26,8 +27,8 @@ module Boto
                      description: "Extension name, instead of the one derived from the gem name")
         ].freeze
 
-        def initialize(argv, out:, err:, cwd:, year: Time.now.year)
-          super(argv, out: out, err: err, cwd: cwd)
+        def initialize(argv, year: Time.now.year, **options)
+          super(argv, **options)
           @year = year
         end
 

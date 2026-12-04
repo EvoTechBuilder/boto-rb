@@ -29,12 +29,14 @@ module Boto
           Frontend::ClientSync.new(root: root, solution: solution, err: err)
         end
 
-        def initialize(argv, out:, err:, cwd:, load_solution:, process_runner: DEFAULT_PROCESS_RUNNER,
-                       default_project: nil, client_sync_factory: DEFAULT_CLIENT_SYNC)
+        def initialize(argv, out:, err:, cwd:, load_solution:, invoked_from: nil,
+                       process_runner: DEFAULT_PROCESS_RUNNER, default_project: nil,
+                       client_sync_factory: DEFAULT_CLIENT_SYNC)
           @argv = argv
           @out = out
           @err = err
           @cwd = cwd
+          @invoked_from = invoked_from || cwd
           @load_solution = load_solution
           @process_runner = process_runner
           @default_project = default_project
@@ -46,7 +48,7 @@ module Boto
           project_name = resolve_project_name(explicit_name)
           plan = load_solution.call
           project = deployable_project(plan, project_name, explicit: explicit_name) unless management_ui?(project_name)
-          out_dir = File.expand_path(out_option, root)
+          out_dir = File.expand_path(out_option, invoked_from)
           check_out(out_dir)
           result = GemBundle.new(root: root, solution: plan, project_name: project_name, out: out_dir).copy
           write_client(plan, project, out_dir) if project && Boto::Templates.frontend?(project.template)
@@ -59,7 +61,8 @@ module Boto
 
         private
 
-        attr_reader :argv, :out, :err, :cwd, :load_solution, :process_runner, :default_project, :client_sync_factory
+        attr_reader :argv, :out, :err, :cwd, :invoked_from, :load_solution, :process_runner, :default_project,
+                    :client_sync_factory
 
         # The copy brings the project's src/api/ as it was last committed; the fresh one replaces it whole.
         def write_client(plan, project, out_dir)

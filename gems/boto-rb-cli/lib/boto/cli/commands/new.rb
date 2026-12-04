@@ -10,6 +10,7 @@ module Boto
         TEMPLATE = "solution"
         USAGE = "Usage: boto new <name>"
         POSITION = 1
+        USES_INVOKED_DIR = true
         DATABASE_KEY = :database
         DEV_CONTAINER_KEY = :dev_container
         DEV_CONTAINER_DIR = ".devcontainer"

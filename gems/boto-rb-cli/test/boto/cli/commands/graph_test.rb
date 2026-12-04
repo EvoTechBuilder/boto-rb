@@ -65,7 +65,7 @@ class Boto::CLI::GraphCommandTest < Minitest::Test
   def test_missing_botofile_raises
     Dir.mktmpdir do |cwd|
       error = assert_raises(Boto::CLI::Error) { graph_command([], cwd: cwd).call }
-      assert_equal "Botofile not found in #{cwd}", error.message
+      assert_equal "Botofile not found in #{cwd} or its parents", error.message
     end
   end
 

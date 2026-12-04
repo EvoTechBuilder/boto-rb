@@ -42,7 +42,7 @@ module Boto
         return run_help(rest.first) if name == HELP_COMMAND
 
         run_command(name, rest)
-      rescue Error, Botofile::InvalidError, IsolationError, LegacyLayoutError, Boto::App::BootError, *TEMPLATE_ERRORS => error
+      rescue Error, Botofile::InvalidError, IsolationError, LegacyLayoutError, MixedLayoutError, Boto::App::BootError, *TEMPLATE_ERRORS => error
         @err.puts "boto: #{error.message}"
         Command::FAILURE
       end
@@ -61,7 +61,14 @@ module Boto
         return report_unknown(name) unless command_class
         return print_command_help(command_class) if args.intersect?(HELP_FLAGS)
 
-        command_class.new(args, out: @out, err: @err, cwd: @cwd).call
+        command_class.new(args, out: @out, err: @err, cwd: working_dir(command_class), invoked_from: @cwd).call
+      end
+
+      # Commands run from the solution root, so they work from any of its folders; new and plugin stay where typed.
+      def working_dir(command_class)
+        return @cwd if command_class::USES_INVOKED_DIR
+
+        Workspace::SolutionRoot.find(@cwd) || @cwd
       end
 
       def print_help

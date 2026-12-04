@@ -28,8 +28,8 @@ module Boto
 
         def initialize(argv, out:, err:, cwd:, process_runner: Deployment::Preparation::DEFAULT_PROCESS_RUNNER,
                        server_factory: Run::DEFAULT_SERVER_FACTORY,
-                       worker_pool_factory: Run::DEFAULT_WORKER_POOL_FACTORY, env: ENV)
-          super(argv, out: out, err: err, cwd: cwd, env: env)
+                       worker_pool_factory: Run::DEFAULT_WORKER_POOL_FACTORY, env: ENV, invoked_from: nil)
+          super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)
           @process_runner = process_runner
           @server_factory = server_factory
           @worker_pool_factory = worker_pool_factory
@@ -47,8 +47,9 @@ module Boto
         attr_reader :process_runner, :server_factory, :worker_pool_factory
 
         def prepare(args)
-          Deployment::Preparation.new(args, out: out, err: err, cwd: cwd, process_runner: process_runner,
-                                      load_solution: -> { solution }, default_project: default_project).call
+          Deployment::Preparation.new(args, out: out, err: err, cwd: cwd, invoked_from: invoked_from,
+                                      process_runner: process_runner, load_solution: -> { solution },
+                                      default_project: default_project).call
         end
 
         def serve(args)

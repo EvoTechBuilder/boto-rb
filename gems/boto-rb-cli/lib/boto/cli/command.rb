@@ -12,6 +12,8 @@ module Boto
       HELP_INDENT = "  "
       HELP_GAP = "   "
       OPTIONS = [].freeze
+      # new and plugin create files in the folder typed by the user; the other commands run from the solution root.
+      USES_INVOKED_DIR = false
 
       # flags: names in display order, the last one is the long form the parser switch uses.
       # given: the value a switch without argument stores (e.g. false for --no-reload).
@@ -51,12 +53,14 @@ module Boto
         %(unknown project "#{name}"#{source})
       end
 
-      def initialize(argv, out:, err:, cwd:, env: ENV)
+      # invoked_from: the folder the user typed the command in, when it differs from cwd (the solution root).
+      def initialize(argv, out:, err:, cwd:, env: ENV, invoked_from: nil)
         @argv = argv
         @out = out
         @err = err
         @cwd = cwd
         @env = env
+        @invoked_from = invoked_from || cwd
       end
 
       def call
@@ -65,10 +69,18 @@ module Boto
 
       private
 
-      attr_reader :env
+      attr_reader :env, :invoked_from
 
-      # Commands that take a project use it when the arguments do not name one.
-      def default_project
+      # Commands that take a project use it when the arguments do not name one: the folder's project first.
+      def default_project = project_from_folder || project_from_environment
+
+      def project_from_folder
+        return if invoked_from == cwd
+
+        Workspace::SolutionRoot.project_for(solution.projects, root: cwd, dir: invoked_from)
+      end
+
+      def project_from_environment
         value = env[PROJECT_VARIABLE]
         value unless value.nil? || value.empty?
       end
@@ -76,12 +88,17 @@ module Boto
       def http_template_names = Boto::Templates.all.select(&:http).map(&:name)
 
       def solution
-        path = File.join(cwd, BOTOFILE_NAME)
-        raise Error, "Botofile not found in #{cwd}" unless File.file?(path)
-
-        loaded = Botofile.load(path)
+        loaded = Botofile.load(solution_file)
         Boto::Layout.check!(loaded, root: cwd)
         loaded
+      end
+
+      # Named apart from Add#botofile_path, which Add uses for a Botofile that may not exist yet.
+      def solution_file
+        path = File.join(cwd, BOTOFILE_NAME)
+        raise Error, "Botofile not found in #{invoked_from} or its parents" unless File.file?(path)
+
+        path
       end
 
       # Builds the parser from the command's OPTIONS, so the parser and the help cannot diverge.

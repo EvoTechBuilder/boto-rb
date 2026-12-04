@@ -48,6 +48,18 @@ class Boto::CLI::Deployment::PreparationTest < Minitest::Test
     end
   end
 
+  def test_relative_out_is_resolved_from_the_folder_typed_in
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+
+      status = prepare(root, out, client_calls: [], out_argument: "deploy", invoked_from: base)
+
+      assert_equal 0, status
+      assert_path_exists File.join(out, "Botofile")
+    end
+  end
+
   def test_prepare_frontend_with_gemfile_installs_its_group
     Dir.mktmpdir do |base|
       root, out = paths(base)
@@ -79,15 +91,15 @@ class Boto::CLI::Deployment::PreparationTest < Minitest::Test
 
   private
 
-  def prepare(root, out, client_calls:, runner: SUCCEEDING_RUNNER)
-    argv = ["painel", "--out", out]
+  def prepare(root, out, client_calls:, runner: SUCCEEDING_RUNNER, out_argument: out, invoked_from: nil)
+    argv = ["painel", "--out", out_argument]
     solution = Boto::Botofile.load(File.join(root, "Botofile"))
     factory = lambda do |root:, solution:, err:|
       FakeClientSync.new(client_calls, root: root, solution: solution, err: err)
     end
     Boto::CLI::Deployment::Preparation.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
-                                           load_solution: -> { solution }, process_runner: runner,
-                                           client_sync_factory: factory).call
+                                           invoked_from: invoked_from, load_solution: -> { solution },
+                                           process_runner: runner, client_sync_factory: factory).call
   end
 
   def recording(calls)

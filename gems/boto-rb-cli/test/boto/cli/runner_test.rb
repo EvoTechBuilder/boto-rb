@@ -132,10 +132,47 @@ class Boto::CLI::RunnerTest < Minitest::Test
     assert_includes @err.string, "dist directory not found"
   end
 
+  def test_read_only_command_runs_from_a_folder_inside_the_solution
+    write_orders_solution
+    FileUtils.mkdir_p(File.join(@cwd, "apps/orders/endpoints"))
+
+    status = runner_in(File.join(@cwd, "apps/orders/endpoints")).run(%w[graph])
+
+    assert_equal 0, status
+    assert_includes @out.string, "orders [webapi]"
+  end
+
+  def test_new_creates_the_solution_in_the_folder_typed_in
+    write_orders_solution
+    folder = File.join(@cwd, "apps/orders")
+
+    assert_equal 0, runner_in(folder).run(%w[new shop])
+
+    assert_path_exists File.join(folder, "shop", "Botofile")
+    refute_path_exists File.join(@cwd, "shop")
+  end
+
+  def test_outside_a_solution_the_error_names_the_folder_and_its_parents
+    assert_equal 1, runner.run(%w[graph])
+    assert_equal "boto: Botofile not found in #{@cwd} or its parents\n", @err.string
+  end
+
   private
 
   def runner
     Boto::CLI::Runner.new(out: @out, err: @err, cwd: @cwd)
+  end
+
+  def runner_in(folder)
+    Boto::CLI::Runner.new(out: @out, err: @err, cwd: folder)
+  end
+
+  def write_orders_solution
+    File.write(File.join(@cwd, "Botofile"), <<~BOTO)
+      solution "shop"
+      project "billing", template: :library
+      project "orders", template: :webapi
+    BOTO
   end
 
   def assert_general_help(text)

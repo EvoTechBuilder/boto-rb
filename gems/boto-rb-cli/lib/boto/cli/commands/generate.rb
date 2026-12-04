@@ -53,8 +53,8 @@ module Boto
           "  #{action.ljust(8)}#{rule.verb.upcase.ljust(8)}#{rule.path}"
         end
 
-        def initialize(argv, out:, err:, cwd:, clock: Time, env: ENV)
-          super(argv, out: out, err: err, cwd: cwd, env: env)
+        def initialize(argv, out:, err:, cwd:, clock: Time, env: ENV, invoked_from: nil)
+          super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)
           @clock = clock
         end
 

@@ -28,8 +28,8 @@ module Boto
         ].freeze
         DEFAULT_REQUIRE_LIBRARY = -> { require CLI::Db::Tasks::LIBRARY }
 
-        def initialize(argv, out:, err:, cwd:, env: ENV, require_library: DEFAULT_REQUIRE_LIBRARY)
-          super(argv, out: out, err: err, cwd: cwd, env: env)
+        def initialize(argv, out:, err:, cwd:, env: ENV, invoked_from: nil, require_library: DEFAULT_REQUIRE_LIBRARY)
+          super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)
           @require_library = require_library
         end
 

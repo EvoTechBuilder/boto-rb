@@ -41,8 +41,8 @@ module Boto
 
         def initialize(argv, out:, err:, cwd:, process_runner: DEFAULT_PROCESS_RUNNER,
                        changed_files: DEFAULT_CHANGED_FILES, env: ENV,
-                       database_library: DEFAULT_DATABASE_LIBRARY)
-          super(argv, out: out, err: err, cwd: cwd, env: env)
+                       database_library: DEFAULT_DATABASE_LIBRARY, invoked_from: nil)
+          super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)
           @process_runner = process_runner
           @changed_files = changed_files
           @database_library = database_library

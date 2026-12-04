@@ -20,8 +20,8 @@ module Boto
           Bundler.with_original_env { system(*command, chdir: chdir) }
         end
 
-        def initialize(argv, out:, err:, cwd:, process_runner: DEFAULT_PROCESS_RUNNER)
-          super(argv, out: out, err: err, cwd: cwd)
+        def initialize(argv, out:, err:, cwd:, invoked_from: nil, process_runner: DEFAULT_PROCESS_RUNNER)
+          super(argv, out: out, err: err, cwd: cwd, invoked_from: invoked_from)
           @process_runner = process_runner
         end
 

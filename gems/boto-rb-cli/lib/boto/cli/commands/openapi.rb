@@ -93,7 +93,7 @@ module Boto
         def emit(json, output)
           return out.puts(json) unless output
 
-          File.write(File.expand_path(output, cwd), "#{json}\n")
+          File.write(File.expand_path(output, invoked_from), "#{json}\n")
           out.puts "write #{output}"
         rescue SystemCallError => e
           raise Error, "cannot write #{output}: #{e.message}"

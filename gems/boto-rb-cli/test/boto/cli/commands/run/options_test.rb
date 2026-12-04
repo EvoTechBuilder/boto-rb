@@ -25,6 +25,21 @@ class Boto::CLI::RunOptionsTest < Minitest::Test
     assert_equal "0.0.0.0", @server.host
   end
 
+  def test_first_line_names_the_solution_root_when_run_from_a_folder_inside_it
+    out = StringIO.new
+    root = self.class.solution_dir
+
+    assert_equal 0, run_command([], cwd: root, out: out, invoked_from: File.join(root, "notes"))
+    assert_equal "Solution at #{root}\n", out.string.lines.first
+  end
+
+  def test_no_root_line_when_run_from_the_root
+    out = StringIO.new
+
+    assert_equal 0, run_command([], cwd: self.class.solution_dir, out: out)
+    refute_includes out.string, "Solution at"
+  end
+
   def test_invalid_option_raises
     error = assert_raises(Boto::CLI::Error) { run_command(["--bogus"]) }
     assert_includes error.message, "--bogus"

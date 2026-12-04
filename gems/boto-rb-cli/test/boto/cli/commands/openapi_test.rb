@@ -77,6 +77,15 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
     assert_equal WEBAPI, document.dig("info", "title")
   end
 
+  def test_output_option_writes_the_file_relative_to_the_folder_typed_in
+    folder = File.join(self.class.solution_dir, "apps", WEBAPI)
+    assert_equal 0, run_command([WEBAPI, "-o", OUTPUT_FILE], invoked_from: folder)
+
+    assert File.exist?(File.join(folder, OUTPUT_FILE))
+  ensure
+    FileUtils.rm_f(File.join(folder, OUTPUT_FILE))
+  end
+
   def test_library_project_has_no_endpoints
     error = assert_raises(Boto::CLI::Error) { run_command([LIBRARY]) }
     assert_equal %(project "#{LIBRARY}" (library) has no endpoints), error.message
@@ -181,8 +190,9 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
 
   private
 
-  def run_command(argv, out: StringIO.new, cwd: self.class.solution_dir, env: {})
-    Boto::CLI::Commands::Openapi.new(argv, out: out, err: StringIO.new, cwd: cwd, env: env).call
+  def run_command(argv, out: StringIO.new, cwd: self.class.solution_dir, env: {}, invoked_from: nil)
+    Boto::CLI::Commands::Openapi.new(argv, out: out, err: StringIO.new, cwd: cwd, env: env,
+                                           invoked_from: invoked_from).call
   end
 
   # A fresh solution with one project from a fake gem template ("gemjobs" when not http), named "gemdoc".

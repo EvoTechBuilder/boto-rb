@@ -22,6 +22,7 @@ module Boto
         DEFAULT_DRAIN_DELAY = 0
         DEFAULT_PROCESSES = "1"
         STOP_MESSAGE = "Stopping"
+        SOLUTION_AT_MESSAGE = "Solution at %s"
         RUNNING_MESSAGE = "Boto running (Ctrl-C to stop)"
         RUNNING_RELOAD_MESSAGE = "Boto running (Ctrl-C to stop, reload on)"
         OPTIONS = [
@@ -57,8 +58,8 @@ module Boto
         def initialize(argv, out:, err:, cwd:, server_factory: DEFAULT_SERVER_FACTORY, env: ENV,
                        free_port: DEFAULT_FREE_PORT, worker_pool_factory: DEFAULT_WORKER_POOL_FACTORY,
                        client_sync_factory: DEFAULT_CLIENT_SYNC_FACTORY, vite_factory: DEFAULT_VITE_FACTORY,
-                       monitor_token: DEFAULT_MONITOR_TOKEN)
-          super(argv, out: out, err: err, cwd: cwd, env: env)
+                       monitor_token: DEFAULT_MONITOR_TOKEN, invoked_from: nil)
+          super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)
           @server_factory = server_factory
           @free_port = free_port
           @worker_pool_factory = worker_pool_factory
@@ -68,6 +69,7 @@ module Boto
         end
 
         def call
+          out.puts format(SOLUTION_AT_MESSAGE, cwd) if invoked_from != cwd
           process_env = env.to_h.dup.freeze
           options = parse_options
           plan = solution
