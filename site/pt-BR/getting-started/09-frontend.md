@@ -45,7 +45,9 @@ create apps/storefront/index.html
 create apps/storefront/package.json
 create apps/storefront/src/App.tsx
 create apps/storefront/src/main.tsx
+create apps/storefront/tsconfig.app.json
 create apps/storefront/tsconfig.json
+create apps/storefront/tsconfig.node.json
 create apps/storefront/vite.config.ts
 create apps/storefront/Gemfile
 create apps/storefront/src/api/sales/types.ts
@@ -284,7 +286,7 @@ npm run build
 src/App.tsx(18,22): error TS2339: Property 'name' does not exist on type 'ProductSchema'.
 ```
 
-O build falhou com exit 1. A mudança no backend quebrou o frontend na compilação, e não em produção: é o que o cliente tipado garante.
+O build falhou com exit 2. A mudança no backend quebrou o frontend na compilação, e não em produção: é o que o cliente tipado garante.
 
 ## Passo 7: voltar o contrato
 

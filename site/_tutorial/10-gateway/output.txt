@@ -154,7 +154,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 43
+ratelimit-reset: 8
 vary: accept-encoding
 content-length: 83
 
@@ -166,7 +166,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 43
+ratelimit-reset: 8
 vary: accept-encoding
 content-length: 39
 
@@ -179,7 +179,7 @@ vary: Origin
 content-type: text/html
 cache-control: no-cache
 etag: W/"24c-MrLp5rjeI/RD01yciiVEzzLFEy0"
-date: Fri, 04 Dec 2026 07:34:22 GMT
+date: Fri, 04 Dec 2026 07:44:57 GMT
 vary: accept-encoding
 content-length: 588
 
@@ -210,7 +210,7 @@ HTTP/1.1 200 OK
 vary: accept-encoding
 content-type: application/json; charset=utf-8
 cache-control: no-store
-date: Fri, 04 Dec 2026 07:34:22 GMT
+date: Fri, 04 Dec 2026 07:44:57 GMT
 vary: accept-encoding
 content-length: 67
 
@@ -223,24 +223,24 @@ $ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' 127.0.0.1:3900/
 # exit 0
 
 $ curl -s 127.0.0.1:3900/services.json
-{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":53499,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"53499","source":"boto run","masked":false}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
+{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":63843,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"63843","source":"boto run","masked":false}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
 # exit 0
 
-$ kill 66970   # encerra o bin/dev (o pai; o Vite, os servicos e o management UI sao filhos dele)
+$ kill 90395   # encerra o bin/dev (o pai; o Vite, os servicos e o management UI sao filhos dele)
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
 Gateway gateway on http://127.0.0.1:3000
-  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:53499 (random)
-  storefront     http://127.0.0.1:3000/storefront   (vite http://127.0.0.1:53500)
+  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:63843 (random)
+  storefront     http://127.0.0.1:3000/storefront   (vite http://127.0.0.1:63844)
   management-ui  http://127.0.0.1:3900
 
 > dev
-> vite --port 53500 --strictPort --host 127.0.0.1
+> vite --port 63844 --strictPort --host 127.0.0.1
 
 
-  VITE v8.4.1  ready in 84 ms
+  VITE v8.4.1  ready in 80 ms
 
-  ➜  Local:   http://127.0.0.1:53500/storefront/
+  ➜  Local:   http://127.0.0.1:63844/storefront/
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
 Stopping (draining up to 25 s)
 

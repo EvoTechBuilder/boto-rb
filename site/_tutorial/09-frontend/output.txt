@@ -19,7 +19,9 @@ create apps/storefront/index.html
 create apps/storefront/package.json
 create apps/storefront/src/App.tsx
 create apps/storefront/src/main.tsx
+create apps/storefront/tsconfig.app.json
 create apps/storefront/tsconfig.json
+create apps/storefront/tsconfig.node.json
 create apps/storefront/vite.config.ts
 create apps/storefront/Gemfile
 create apps/storefront/src/api/sales/types.ts
@@ -89,6 +91,7 @@ $ cat apps/storefront/package.json
     "web-vitals": "6.2.3"
   },
   "devDependencies": {
+    "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
@@ -100,7 +103,7 @@ $ cat apps/storefront/package.json
 
 $ cd apps/storefront && timeout 500 npm install
 
-added 24 packages, and audited 25 packages in 2s
+added 26 packages, and audited 27 packages in 1s
 
 8 packages are looking for funding
   run `npm fund` for details
@@ -158,7 +161,7 @@ computing gzip size...
 dist/index.html                  0.32 kB │ gzip:  0.23 kB
 dist/assets/index-96Z_Czhh.js  231.06 kB │ gzip: 72.88 kB
 
-✓ built in 62ms
+✓ built in 55ms
 # exit 0
 
 
@@ -189,7 +192,7 @@ $ cd apps/storefront && timeout 300 npm run build
 > tsc -b && vite build
 
 src/App.tsx(18,22): error TS2339: Property 'name' does not exist on type 'ProductSchema'.
-# exit 1
+# exit 2
 
 
 # passo manual: volto ao contrato anterior (name), regenero o cliente e o build passa de novo
@@ -214,6 +217,6 @@ computing gzip size...
 dist/index.html                  0.32 kB │ gzip:  0.23 kB
 dist/assets/index-96Z_Czhh.js  231.06 kB │ gzip: 72.88 kB
 
-✓ built in 62ms
+✓ built in 53ms
 # exit 0
 

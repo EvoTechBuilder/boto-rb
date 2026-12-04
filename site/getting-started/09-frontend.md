@@ -45,7 +45,9 @@ create apps/storefront/index.html
 create apps/storefront/package.json
 create apps/storefront/src/App.tsx
 create apps/storefront/src/main.tsx
+create apps/storefront/tsconfig.app.json
 create apps/storefront/tsconfig.json
+create apps/storefront/tsconfig.node.json
 create apps/storefront/vite.config.ts
 create apps/storefront/Gemfile
 create apps/storefront/src/api/sales/types.ts
@@ -284,7 +286,7 @@ npm run build
 src/App.tsx(18,22): error TS2339: Property 'name' does not exist on type 'ProductSchema'.
 ```
 
-The build failed with exit 1. The backend change broke the frontend at compile time, not in production: that is what the typed client guarantees.
+The build failed with exit 2. The backend change broke the frontend at compile time, not in production: that is what the typed client guarantees.
 
 ## Step 7: restore the contract
 

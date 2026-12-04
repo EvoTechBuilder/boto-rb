@@ -125,7 +125,7 @@ content-length: 55
 {"type":"about:blank","title":"Not Found","status":404}
 # exit 0
 
-$ kill 64496   # encerra o bin/dev
+$ kill 87916   # encerra o bin/dev
 # saida do bin/dev (stdout e stderr):
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
