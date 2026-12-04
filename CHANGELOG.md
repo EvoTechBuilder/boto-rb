@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto bundle` installs the gems a project adds: the child `bundle install` no longer inherits
+  `RUBYOPT=-rbundler/setup` from the CLI, which made it resolve against the installed gems only and
+  fail with "Could not find gems matching ... in locally installed gems".
+
 ## [0.31.0] - 2026-12-04
 
 ### Added

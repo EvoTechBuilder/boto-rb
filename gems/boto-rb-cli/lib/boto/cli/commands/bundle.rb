@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "bundler"
+
 module Boto
   module CLI
     module Commands
@@ -12,7 +14,11 @@ module Boto
         UPDATED_MESSAGE = "Gemfile.projects updated:"
         UP_TO_DATE_MESSAGE = "Gemfile.projects is up to date"
         CHANGE_INDENT = "  "
-        DEFAULT_PROCESS_RUNNER = ->(command, chdir:) { system(*command, chdir: chdir) }
+        # The child bundle must not inherit RUBYOPT=-rbundler/setup from this process: it would resolve
+        # the new Gemfile.projects against the installed gems only, and fail before installing them.
+        DEFAULT_PROCESS_RUNNER = lambda do |command, chdir:|
+          Bundler.with_original_env { system(*command, chdir: chdir) }
+        end
 
         def initialize(argv, out:, err:, cwd:, process_runner: DEFAULT_PROCESS_RUNNER)
           super(argv, out: out, err: err, cwd: cwd)

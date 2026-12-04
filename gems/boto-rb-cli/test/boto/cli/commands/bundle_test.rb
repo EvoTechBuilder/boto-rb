@@ -85,6 +85,15 @@ class Boto::CLI::BundleCommandTest < Minitest::Test
     assert_equal 1, bundle([], FakeRunner.new(result: false)).call
   end
 
+  # The tests run under bundle exec, so RUBYOPT loads bundler/setup; the child bundle must start without it.
+  def test_default_runner_drops_the_bundler_setup_of_this_process
+    probe = ["ruby", "-e", 'exit(!ENV["RUBYOPT"].to_s.include?("bundler/setup"))']
+
+    Dir.mktmpdir do |dir|
+      assert Boto::CLI::Commands::Bundle::DEFAULT_PROCESS_RUNNER.call(probe, chdir: dir)
+    end
+  end
+
   private
 
   def bundle(argv, runner)
