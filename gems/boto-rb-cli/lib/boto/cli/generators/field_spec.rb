@@ -11,6 +11,7 @@ module Boto
         NAME = %r{\A(?:(?<owner>[a-z][a-z0-9_]*)/)?(?<name>[a-z][a-z0-9_]*)\z}
         LIST = FieldType::LIST
         SCHEMA_SUFFIX = "schema"
+        DEFAULT_MACRO = "field"
         DEFAULT_HINT = "use name:type, e.g. price:float"
         DECIMAL_HINT = "decimal needs precision and scale, e.g. %s:decimal{10,2}"
         OWNER_HINT = "only references names a project, e.g. catalog/product:references"
@@ -67,9 +68,10 @@ module Boto
 
         def references? = type.references?
 
-        def declaration
+        # macro is the DSL call the line declares: field for a schema, state for a component.
+        def declaration(macro = DEFAULT_MACRO)
           arguments = [("required: false" unless required), *constraints].compact
-          ["field :#{name}, #{type_source}", *arguments].join(", ")
+          ["#{macro} :#{name}, #{type_source}", *arguments].join(", ")
         end
 
         # The keyword arguments the schema declares: a string's max, a decimal's precision and scale.

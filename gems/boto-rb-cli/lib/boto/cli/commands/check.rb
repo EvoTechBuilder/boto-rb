@@ -31,6 +31,7 @@ module Boto
           warn_memory_pub_sub(plan, names)
           warn_database_outside_http(plan, names)
           warn_project_lockfile(plan, names)
+          warn_web(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
 
@@ -138,6 +139,37 @@ module Boto
 
         def project_lockfile_warnings(project)
           Warnings::ProjectLockfile.new(project: project, dir: File.join(cwd, project.path)).warnings
+        end
+
+        # The configuration is read before the code loads: a second boot inside the first would load the constants twice.
+        # boto/web is required only here: a solution without a web project may not have the gem.
+        def warn_web(plan, names)
+          projects = selected_projects(plan, names).select { Boto::Templates.web?(_1.template) }
+          return if projects.empty?
+
+          require "boto/web"
+          projects.each do |project|
+            configuration = configuration_for(plan, project.name)
+            with_loaded_namespace(plan, project.name) do |namespace|
+              Warnings::WebProject.new(project: project, dir: File.join(cwd, project.path),
+                                       configuration: configuration, namespace: namespace).warnings
+                                  .each { err.puts _1 }
+            end
+          end
+        end
+
+        # The namespace of the project as it loads (nil when it does not), inside the boot that the block needs.
+        def with_loaded_namespace(plan, name)
+          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
+          yield(load_namespace(boot, name))
+        ensure
+          boot&.shutdown
+        end
+
+        def load_namespace(boot, name)
+          boot.load(name)
+        rescue StandardError
+          nil # the boot itself reports a project that does not load
         end
 
         def gateway_root_warnings(plan, project)

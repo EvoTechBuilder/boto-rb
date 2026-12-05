@@ -11,6 +11,7 @@ require "support/templates/analysis_cart"
 require "support/templates/analysis_page"
 require "support/templates/analysis_open_child"
 require "support/templates/analysis_accents"
+require "support/templates/analysis_server_reads"
 
 class AnalysisTest < Minitest::Test
   Analysis = Boto::Web::Compiler::Analysis
@@ -82,6 +83,13 @@ class AnalysisTest < Minitest::Test
     assert_equal "b1", root.id
     assert_instance_of Array, root.node
     assert_equal [:items], root.deps
+  end
+
+  def test_a_read_the_browser_cannot_run_is_listed_with_its_line
+    reads = analyze(AnalysisServerReads).server_reads
+
+    assert_equal [1, 2, 6], reads.map(&:line)
+    assert_equal "AnalysisShipping.quote(item)", reads.last.source
   end
 
   def test_a_tag_with_no_registered_selector_is_plain_html

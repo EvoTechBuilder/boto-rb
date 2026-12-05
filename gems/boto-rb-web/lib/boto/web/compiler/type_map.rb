@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# The scalar constants below are read when the file loads, so their libraries are required here, not by the app.
+require "bigdecimal"
+require "date"
+
 module Boto
   module Web
     module Compiler

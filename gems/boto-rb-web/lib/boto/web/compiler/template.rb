@@ -8,7 +8,7 @@ module Boto
       class Template
         Text = Data.define(:html, :line)
         Output = Data.define(:source, :line, :block)
-        If = Data.define(:branches, :negate, :block)
+        If = Data.define(:branches, :negate, :block, :line)
         Each = Data.define(:collection, :vars, :with_index, :children, :line, :block)
 
         ERB_TAG = /<%(=|#)?(.*?)%>/m
@@ -113,7 +113,7 @@ module Boto
         end
 
         def build_if(frame)
-          If.new(branches: frame.branches, negate: frame.negate, block: nil)
+          If.new(branches: frame.branches, negate: frame.negate, block: nil, line: frame.line)
         end
 
         def build_each(frame)

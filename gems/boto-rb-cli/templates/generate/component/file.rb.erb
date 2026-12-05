@@ -1,0 +1,8 @@
+# frozen_string_literal: true
+
+class <%= constant %> < Boto::Component
+  selector "<%= selector %>"
+<% states.each do |declaration| -%>
+  <%= declaration %>
+<% end -%>
+end

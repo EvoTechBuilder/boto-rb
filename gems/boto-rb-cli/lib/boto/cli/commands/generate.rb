@@ -7,8 +7,8 @@ module Boto
     module Commands
       class Generate < Command
         SUMMARY = "Generate a schema, model, endpoint, operation, repository or migration with its test"
-        USAGE = "Usage: boto generate <schema|model|endpoint|operation|repository|migration> <project> <name> " \
-                "[args] [--skip-tests] [--force]"
+        USAGE = "Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component> " \
+                "<project> <name> [args] [--skip-tests] [--force]"
         POSITION = 4
         OPTIONS = [
           Option.new(key: :skip_tests, flags: %w[--skip-tests], description: "Do not generate the test file"),

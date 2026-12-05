@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= test_class %> < Minitest::Test
+  def test_<%= test_name %>
+    flunk "assert the states and the render of <%= constant %>"
+  end
+end

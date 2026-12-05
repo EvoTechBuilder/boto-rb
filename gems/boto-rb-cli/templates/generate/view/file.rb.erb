@@ -1,0 +1,8 @@
+# frozen_string_literal: true
+
+class <%= constant %> < Boto::View
+  <%= verb %> "<%= path %>"
+<% params.each do |param| -%>
+  param :<%= param.name %>, <%= param.type_source %>
+<% end -%>
+end

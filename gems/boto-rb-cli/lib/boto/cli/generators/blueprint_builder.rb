@@ -9,6 +9,8 @@ module Boto
         MODEL_KIND = "model"
         REPOSITORY_KIND = "repository"
         MIGRATION_KIND = "migration"
+        VIEW_KIND = "view"
+        COMPONENT_KIND = "component"
         TABLE_KINDS = [REPOSITORY_KIND, MIGRATION_KIND].freeze
         KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND].freeze
         NO_FIELD_KINDS = ["operation", REPOSITORY_KIND].freeze
@@ -48,6 +50,8 @@ module Boto
           return repository(name, options) if kind == REPOSITORY_KIND
           return migration(name, args, options) if kind == MIGRATION_KIND
           return model(name, args, options) if kind == MODEL_KIND
+          return view(name, args, options) if kind == VIEW_KIND
+          return component(name, args) if kind == COMPONENT_KIND
 
           Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace, layout: @layout)
         end
@@ -193,6 +197,27 @@ module Boto
           return if Boto::Templates.http?(@project.template)
 
           raise Error, "endpoints are only generated for HTTP projects (#{@project.name} uses :#{@project.template})"
+        end
+
+        # The route and params come from the endpoint generator, so a view deduces them as an endpoint does.
+        def view(name, args, options)
+          ensure_web!
+          endpoint = EndpointBuilder.new(project: @project, folder: @folder, layout: @layout, fields: method(:fields))
+                                    .build(name, args, options)
+          ViewBlueprint.new(name: name, namespace: namespace, route: endpoint.route, fields: endpoint.fields,
+                            layout: @layout)
+        end
+
+        def component(name, args)
+          ensure_web!
+          ComponentBlueprint.new(name: name, namespace: namespace, fields: schema_fields(args), layout: @layout)
+        end
+
+        def ensure_web!
+          return if Boto::Templates.web?(@project.template)
+
+          raise Error, "views and components are only generated for web projects " \
+                       "(#{@project.name} uses :#{@project.template})"
         end
       end
     end

@@ -1,0 +1,7 @@
+<p>Total: <%= AnalysisShipping.quote(items, 0) %></p>
+<% if AnalysisShipping.open?(items) %>
+  <b>open</b>
+<% end %>
+<% items.each do |item| %>
+  <%= AnalysisShipping.quote(item) %>
+<% end %>

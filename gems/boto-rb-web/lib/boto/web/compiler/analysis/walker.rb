@@ -10,7 +10,7 @@ module Boto
           # seq is the pre-order position (0 is the root); marked is true when a server expression is inside.
           Frame = Struct.new(:seq, :kind, :deps, :marked, :node)
 
-          attr_reader :handlers
+          attr_reader :handlers, :server_reads
 
           # Every state, input and computed the template reads, handlers included.
           def deps = @root.deps
@@ -21,6 +21,7 @@ module Boto
             @path = path
             @scope = TypeScope.new(component, helpers:)
             @handlers = {}
+            @server_reads = []
             @handlers_check = Handlers.new(component, path:)
             @frames = []
             @closed = []
@@ -57,7 +58,7 @@ module Boto
           # An output outside an each is a block of its own: its frame is the innermost owner.
           def output(node, locals)
             scoped(:output) do
-              read(node.source, locals)
+              read(node.source, locals, node.line)
               node
             end
           end
@@ -95,7 +96,7 @@ module Boto
             return attr if attr.is_a?(Directives::Static)
             return attr.with(handler: register(attr, tag, locals)) if attr.kind == :event
 
-            read(attr.source, locals)
+            read(attr.source, locals, tag.line)
             check_model!(attr, tag, locals) if attr.kind == :model
             attr
           end
@@ -120,7 +121,7 @@ module Boto
           def if_node(node, locals)
             scoped(:if) do
               branches = node.branches.map do |condition, children|
-                read(condition, locals) if condition
+                read(condition, locals, node.line) if condition
                 [condition, visit_all(children, locals)]
               end
               node.with(branches:)
@@ -129,7 +130,7 @@ module Boto
 
           def each_node(node, locals)
             scoped(:each) do
-              type = type_of(read(node.collection, locals))
+              type = type_of(read(node.collection, locals, node.line))
               inner = locals.merge(node.vars.zip([TypeMap.element(type), :integer]).to_h)
               node.with(children: visit_all(node.children, inner))
             end
@@ -144,12 +145,16 @@ module Boto
             frame.node = frame.marked ? node.with(block: frame.seq) : node
           end
 
-          def read(source, locals)
+          # line is where the read is in the template: the server reads are listed with it (boto check).
+          def read(source, locals, line)
             scope = scope_for(locals)
             reads = Deps.of(source, scope)
             [@root, *@frames].each { _1.deps |= reads }
             result = Expression.compile(source, scope)
-            mark_owner if result.equal?(Expression::SERVER)
+            return result unless result.equal?(Expression::SERVER)
+
+            mark_owner
+            @server_reads << Analysis::ServerRead.new(line:, source:)
             result
           end
 
