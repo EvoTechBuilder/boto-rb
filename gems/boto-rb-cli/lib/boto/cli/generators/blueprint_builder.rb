@@ -36,7 +36,7 @@ module Boto
           @layout = layout
           @gemfile = gemfile
           @project_gemfile = project_gemfile
-          @clock = clock
+          @clock = MigrationClock.new(clock, latest: folder.latest_migration_time)
         end
 
         def build(kind, name, args, options)

@@ -8,6 +8,9 @@ module Boto
         # config/plugins.rb, or config/app.rb in projects made before it.
         CONFIG_FILES = [File.join("config", "plugins.rb"), File.join("config", "app.rb")].freeze
         AUTH_PLUGIN = /^\s*(?:plugin|app)\.use\s+:auth\b/
+        MIGRATION_GLOB = "*.rb"
+        MIGRATION_VERSION = /\A\d{14}(?=_)/
+        VERSION_PARTS = "a4a2a2a2a2a2"
 
         def initialize(dir, layout:)
           @dir = dir
@@ -21,11 +24,18 @@ module Boto
         # Whether a migration of the project creates the table, which is where a foreign key can point.
         def table_created?(table)
           pattern = /^\s*create_table :#{table}\b/
-          Dir.glob(File.join(@dir, @layout.folder(:migrations), "*.rb")).any? { pattern.match?(File.read(_1)) }
+          Dir.glob(File.join(@dir, @layout.folder(:migrations), "*.rb")).any? { pattern.match?(File.read(_1, encoding: Encoding::UTF_8)) }
+        end
+
+        # The time of the newest migration, from the version that starts its file name; nil without migrations.
+        def latest_migration_time
+          version = Dir.glob(MIGRATION_GLOB, base: File.join(@dir, @layout.folder(:migrations)))
+                       .filter_map { _1[MIGRATION_VERSION] }.max
+          version && Time.utc(*version.unpack(VERSION_PARTS).map(&:to_i))
         end
 
         def auth_enabled?
-          CONFIG_FILES.map { File.join(@dir, _1) }.any? { File.file?(_1) && AUTH_PLUGIN.match?(File.read(_1)) }
+          CONFIG_FILES.map { File.join(@dir, _1) }.any? { File.file?(_1) && AUTH_PLUGIN.match?(File.read(_1, encoding: Encoding::UTF_8)) }
         end
 
         # The path, under the project, of a file in another code folder that would define the same constant.

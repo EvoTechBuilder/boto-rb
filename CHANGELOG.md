@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-web`: a `<select [(model)]>` shows the option of its state and keeps the one the user picks; it used to jump back to the first option, so the screen showed one option while the state held another.
 - `boto-rb-web`: the actions, refreshes and server blocks of one component go one at a time, each built from the snapshot the previous answer brought; two quick clicks no longer start from the same state and lose the first change.
 - `boto-rb-cli`, `boto-rb`, `boto-rb-data`: the Botofile, the Gemfiles, the `.env*`, the `database.yml` and the generated files are read as UTF-8; under a US-ASCII locale, an accented Gemfile broke `boto add` with `invalid byte sequence in US-ASCII`.
+- `boto-rb-cli`: a migration generated in the same second as the latest one of the project gets the next second, so `create_orders` no longer shares the version of `create_products` and runs before it.
 
 ## [0.34.1] - 2026-12-05
 

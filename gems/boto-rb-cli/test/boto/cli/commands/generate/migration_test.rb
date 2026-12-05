@@ -37,6 +37,15 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
     refute File.exist?(File.join(@dir, "apps/catalogo/test/db"))
   end
 
+  def test_migrations_generated_in_the_same_second_keep_their_order
+    clock = FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9))
+    generate(%w[migration catalogo create_products], clock:)
+    generate(%w[migration catalogo create_orders], clock:)
+
+    assert_equal %w[20261127130509_create_products.rb 20261127130510_create_orders.rb],
+                 Dir.children(File.join(@dir, "apps/catalogo/db/migrations")).sort
+  end
+
   def test_migration_with_fields_creates_the_table_with_its_columns
     generate(["migration", PROJECT, "create_products", "name:string{120}", "price:decimal{10,2}"],
              clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))
@@ -106,7 +115,7 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
   end
 
   def test_migration_reference_to_a_local_model_keeps_the_foreign_key
-    generate(%w[model catalogo category name:string --skip-repository])
+    generate(%w[model catalogo category name:string --skip-repository], clock: clock_at(CLOCK_TIME - 1))
     generate(["migration", PROJECT, "create_products", "category:references?"], clock: clock_at(CLOCK_TIME))
 
     assert_includes read(PRODUCT_MIGRATION_PATH), "    t.references :category, null: true\n"
