@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "boto"
+require "boto/security"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)

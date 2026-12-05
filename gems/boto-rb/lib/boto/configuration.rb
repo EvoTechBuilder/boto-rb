@@ -76,6 +76,7 @@ module Boto
       @api_versions = {}
       @uploads = Uploads.new
       @streams = Streams.new
+      @web_options = {}.freeze
       @middlewares = MiddlewareList.new
       @loaded_phases = []
       @legacy_use = false
@@ -146,6 +147,15 @@ module Boto
 
       ensure_not_built!
       @streams.declare(**options)
+      self
+    end
+
+    # app.web(**options) declares the boto-rb-web settings. The core keeps them raw; the gem validates them at boot.
+    def web(**options)
+      return @web_options if options.empty?
+
+      ensure_not_built!
+      @web_options = @web_options.merge(options).freeze
       self
     end
 
