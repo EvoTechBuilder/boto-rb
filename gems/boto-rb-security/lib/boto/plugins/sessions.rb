@@ -10,6 +10,8 @@ module Boto
       scope :global
 
       SESSION_ENV = "boto.session"
+      # The session cookie's name, so the page cookies can refuse to overwrite it.
+      COOKIE_NAME_ENV = "boto.session.cookie"
       # Rack's own name for the session, so request.session returns the same Hash in endpoints and views.
       RACK_SESSION_ENV = "rack.session"
       SET_COOKIE = "set-cookie"
@@ -56,6 +58,7 @@ module Boto
 
       def load_session(env)
         token = Rack::Request.new(env).cookies[@cookie_name]
+        env[COOKIE_NAME_ENV] = @cookie_name
         session = (token && @cipher.unseal(token)) || {}
         env[SESSION_ENV] = env[RACK_SESSION_ENV] = session
       end

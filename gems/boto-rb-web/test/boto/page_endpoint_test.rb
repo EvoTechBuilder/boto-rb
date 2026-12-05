@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "rack/mock"
 
 class PageEndpointTest < Minitest::Test
   class OrderPage < Boto::PageEndpoint
@@ -110,6 +111,51 @@ class PageEndpointTest < Minitest::Test
     assert_equal 7, page.id
     assert_equal 1, page.page
     assert_nil page.label
+  end
+
+  class CurrencyPage < Boto::PageEndpoint
+    get "/currency"
+    state :currency, String, required: false
+
+    def mount = self.currency = request.cookies["currency"].to_s
+
+    def remember(value) = set_cookie("currency", value, max_age: 60)
+  end
+
+  def test_request_cookies_come_from_the_env_of_the_build
+    page = CurrencyPage.build(env: Rack::MockRequest.env_for("/", "HTTP_COOKIE" => "currency=USD"))
+
+    assert_equal "USD", page.currency
+  end
+
+  def test_build_without_env_has_no_cookies_and_no_principal
+    page = CurrencyPage.build
+
+    assert_equal "", page.currency
+    assert_nil page.principal
+  end
+
+  def test_principal_is_read_from_the_env
+    env = Rack::MockRequest.env_for("/")
+    env[Boto::Endpoint::PRINCIPAL_KEY] = "ana"
+
+    assert_equal "ana", CurrencyPage.build(env:).principal
+  end
+
+  def test_set_cookie_queues_the_cookie_in_the_env
+    env = Rack::MockRequest.env_for("/")
+    CurrencyPage.build(env:).remember("BRL")
+
+    assert_equal [[:set, "currency"]], env["boto.web.cookies"].map { |action, name, _options| [action, name] }
+  end
+
+  def test_set_cookie_without_request_raises
+    assert_raises(ArgumentError) { CurrencyPage.build.remember("BRL") }
+  end
+
+  def test_param_and_state_cannot_be_named_env
+    assert_raises(ArgumentError) { Class.new(Boto::PageEndpoint) { param :env, String } }
+    assert_raises(ArgumentError) { Class.new(Boto::PageEndpoint) { state :env, String } }
   end
 
   def test_component_has_no_route_methods

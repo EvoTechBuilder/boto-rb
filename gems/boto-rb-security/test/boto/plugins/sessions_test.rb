@@ -50,6 +50,13 @@ class SessionsTest < Minitest::Test
     assert_equal :sessions, Boto::Plugins::Sessions.plugin_name
   end
 
+  def test_exposes_the_cookie_name_in_the_env_for_the_page_cookies
+    env = Rack::MockRequest.env_for("/")
+    build(key: "_loja_session").call(env, PLAIN_APP)
+
+    assert_equal "_loja_session", env["boto.session.cookie"]
+  end
+
   def test_round_trip_keeps_the_session_for_the_next_request
     headers = writing(build)[1]
 
