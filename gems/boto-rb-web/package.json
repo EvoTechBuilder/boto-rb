@@ -1,0 +1,8 @@
+{
+  "name": "boto-rb-web-runtime",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/js/"
+  }
+}

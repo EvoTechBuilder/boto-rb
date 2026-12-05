@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-GEM_DIRS = %w[gems/boto-rb gems/boto-rb-telemetry gems/boto-rb-cli gems/boto-rb-security gems/boto-rb-redis gems/boto-rb-swaggerui gems/boto-rb-data gems/boto-rb-gateway gems/boto-rb-management-ui gems/boto-rb-scalar].freeze
+GEM_DIRS = %w[gems/boto-rb gems/boto-rb-telemetry gems/boto-rb-cli gems/boto-rb-security gems/boto-rb-web gems/boto-rb-redis gems/boto-rb-swaggerui gems/boto-rb-data gems/boto-rb-gateway gems/boto-rb-management-ui gems/boto-rb-scalar].freeze
 
 task default: :test
 
