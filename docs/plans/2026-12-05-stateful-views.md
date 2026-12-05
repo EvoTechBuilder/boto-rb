@@ -497,11 +497,12 @@ experimental até a 1.0.
   18.800 req/s pelo servidor.
 - **Encoding:** o runtime e o CSS dos componentes são lidos como UTF-8; com
   `LANG=C` o runtime respondia 500 (task 28).
-- **Ficaram de fora da proposta, por decisão na execução:** `boto run` com
-  `tailwindcss --watch`; `Boto::Component.render` (os testes usam `build` e
-  `Rack::MockRequest`); `app.web transport:` (o `app.web` só tem
-  `snapshot_ttl:`). Views e componentes não chamam `publish`: quem publica é
-  endpoint, operation ou middleware.
+- **Ficou de fora da proposta, por decisão na execução:** `boto run` com
+  `tailwindcss --watch` (o reload cobre). Views e componentes não chamam
+  `publish`: quem publica é endpoint, operation ou middleware.
+- **Feitos depois do fechamento:** `Boto::Component.render(instance)` (o
+  plano não tinha task para ele; `Boto::Web::TemplatePreview`) e
+  `app.web transport:`, que aceita só `:http` (reservado para o WebSocket).
 - **Pendências para depois:** texto digitado antes do mount do componente é
   trocado pelo state do servidor (o e2e espera a rede parar); o e2e do
   Tailwind fica pulado sem a `tailwindcss-ruby` no bundle da raiz.

@@ -62,6 +62,9 @@ Escolhidos no `boto add <template>`:
   pasta `views`; o template carrega a gem com `require "boto/web"` no
   `config/app.rb`. Cada template vira um método de uma classe de contexto
   montada uma vez: nada de `instance_eval` ou `extend` por request.
+  `app.web snapshot_ttl:, transport:` (só `:http`, reservado para o
+  WebSocket). Nos testes, `build` monta a instância (roda o `mount`) e
+  `Boto::Component.render(instancia)` devolve o HTML do template, sem app.
 - **spa** (propostas 0040 e 0041): frontend React com Vite e TypeScript
   (`Boto::Templates.frontend?`, `t.frontend true`), com `config/plugins.rb`
   (`:health` e `:telemetry, browser: {}`) e, em solution com
