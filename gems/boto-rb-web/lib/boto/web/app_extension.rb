@@ -20,8 +20,11 @@ module Boto
       CSS_TYPE = "text/css; charset=utf-8"
       DEVELOPMENT = "development"
 
+      # A project without a views folder (a webapi in the same process) gets no route and needs no secret key.
       def call(builder)
         layout = builder.project_layout
+        return unless File.directory?(layout.views_root)
+
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
                                 options: builder.options.fetch(:web, {}), layouts_dir: layout.layouts_root)
         pages = runtime.registry.views.to_h { |view| [view, builder.endpoint(PageEndpoint.for(view, runtime))] }
