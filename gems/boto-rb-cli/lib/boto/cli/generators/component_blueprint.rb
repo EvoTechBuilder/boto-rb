@@ -3,8 +3,8 @@
 module Boto
   module CLI
     module Generators
-      # A component: its class with one selector and its states, the template beside it and its test. Components
-      # live in views/_components/, the private folder that is not a page.
+      # A component: its class with one selector and its states in components/, the template beside its mirror in
+      # views/_components/ (the private folder that is not a page) and the test of the component.
       class ComponentBlueprint < Blueprint
         KIND = "component"
         COMPONENTS_MODULE = "Components"
@@ -25,17 +25,10 @@ module Boto
 
         private
 
-        def folder = File.join(super, COMPONENTS_FOLDER)
-
         def template_file
-          path = File.join(folder, "#{item.relative_path}#{TEMPLATE_SUFFIX}")
+          path = File.join(@layout.folder(ProjectLayout::VIEWS_KIND), COMPONENTS_FOLDER,
+                           "#{item.relative_path}#{TEMPLATE_SUFFIX}")
           GeneratedFile.new(path: path, content: render(TEMPLATE))
-        end
-
-        def test_file
-          name = "#{item.relative_path}#{TEST_SUFFIX}.rb"
-          GeneratedFile.new(path: File.join(TEST_DIR, @layout.test_folder(:views), COMPONENTS_FOLDER, name),
-                            content: render(TEST_TEMPLATE))
         end
 
         def locals

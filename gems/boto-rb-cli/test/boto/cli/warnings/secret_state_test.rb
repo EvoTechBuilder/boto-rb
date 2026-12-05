@@ -7,33 +7,33 @@ class Boto::CLI::Warnings::SecretStateTest < Minitest::Test
   include WebWarningsHelpers
 
   def test_a_state_named_like_a_secret_is_pointed_out_with_its_file_and_line
-    login = "class Login < Boto::View\n  state :password, String\n  state :name, String\nend\n"
-    warnings = warnings_for("views/login.rb" => login)
+    login = "class Login < Boto::PageEndpoint\n  state :password, String\n  state :name, String\nend\n"
+    warnings = warnings_for("endpoints/login.rb" => login)
 
     assert_equal 1, warnings.size
-    assert_includes warnings.first, "painel: views/login.rb:2 declares the state :password, which looks like a secret"
+    assert_includes warnings.first, "painel: endpoints/login.rb:2 declares the state :password, which looks like a secret"
   end
 
   def test_a_secret_state_in_a_component_is_pointed_out_too
-    warnings = warnings_for("views/_components/key.rb" => "class Key < Boto::Component\n  state :api_key, String\nend\n")
+    warnings = warnings_for("components/key.rb" => "class Key < Boto::Component\n  state :api_key, String\nend\n")
 
     assert_equal 1, warnings.size
     assert_includes warnings.first, "declares the state :api_key"
   end
 
   def test_an_ordinary_state_is_not_pointed_out
-    assert_empty warnings_for("views/cart.rb" => "class Cart < Boto::Component\n  state :count, Integer\nend\n")
+    assert_empty warnings_for("components/cart.rb" => "class Cart < Boto::Component\n  state :count, Integer\nend\n")
   end
 
   def test_a_state_read_from_a_call_with_another_receiver_is_not_pointed_out
-    assert_empty warnings_for("views/cart.rb" => "class Cart\n  store.state :password\nend\n")
+    assert_empty warnings_for("components/cart.rb" => "class Cart\n  store.state :password\nend\n")
   end
 
   private
 
   def warnings_for(files)
-    with_web_project(files) do |layout, _dir|
-      source = Boto::CLI::Warnings::ViewSource.new(layout)
+    with_web_project(files) do |layout, dir|
+      source = Boto::CLI::Warnings::ViewSource.new(layout, dir: dir)
       Boto::CLI::Warnings::SecretState.new(project: PROJECT, source: source).warnings
     end
   end

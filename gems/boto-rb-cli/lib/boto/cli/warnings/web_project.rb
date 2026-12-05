@@ -5,8 +5,9 @@ require "boto/web"
 module Boto
   module CLI
     module Warnings
-      # The web warnings of one project. The ones read from its views folder always run; the ones that need the
-      # compiler run only when the project's code loads (namespace is nil otherwise, and they are skipped).
+      # The web warnings of one project. The ones read from its files always run; the ones that need the compiler
+      # (and the templates the loaded pages render) run only when the project's code loads (namespace is nil
+      # otherwise, and they are skipped).
       class WebProject
         GEMFILE = "Gemfile"
         HELPERS = :Helpers
@@ -28,22 +29,22 @@ module Boto
 
         def layout = @layout ||= Boto::ProjectLayout.new(@project, dir: @dir)
 
-        def source = @source ||= ViewSource.new(layout)
+        def source = @source ||= ViewSource.new(layout, dir: @dir)
 
         def source_warnings
           [
             ViewRoute.new(project: name, source:).warnings,
-            ComponentsFolder.new(project: name, layout:).warnings,
             TailwindInterpolation.new(project: name, source:, gemfile: File.join(@dir, GEMFILE)).warnings,
             SecretState.new(project: name, source:).warnings,
-            ViewPubSub.new(project: name, source:, configuration: @configuration).warnings
+            ViewPubSub.new(project: name, source:, configuration: @configuration).warnings,
+            OrphanTemplate.new(project: name, source:, layout:).warnings
           ].flatten
         end
 
         def loaded_warnings
           return [] unless @namespace
 
-          registry = Boto::Web::Registry.from_namespace(@namespace)
+          registry = Boto::Web::Registry.from_namespace(@namespace, locator: Boto::Web::TemplateLocator.new(layout))
           modules = helper_modules
           [
             ServerReads.new(project: name, dir: @dir, registry:, helper_names: modules.flat_map(&:client_helper_names))

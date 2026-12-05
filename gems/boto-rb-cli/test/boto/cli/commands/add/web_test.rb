@@ -20,10 +20,10 @@ class Boto::CLI::AddWebTest < Minitest::Test
     boot.shutdown
   RUBY
   WEB_FILES = %w[
-    src/views/home/index.rb src/views/home/index.html.erb src/views/_layouts/application.html.erb
-    src/views/_components/.keep src/helpers/.keep src/assets/application.css src/assets/hooks/.keep
+    src/endpoints/home/index.rb src/views/home/index.html.erb src/views/_layouts/application.html.erb
+    src/components/.keep src/helpers/.keep src/assets/application.css src/assets/hooks/.keep
     config/app.rb config/plugins.rb config/environments/test/plugins.rb Dockerfile .gitignore
-    test/test_helper.rb test/views/home/index_test.rb
+    test/test_helper.rb test/endpoints/home/index_test.rb
   ].freeze
 
   def test_web_generates_the_project_files
@@ -32,8 +32,8 @@ class Boto::CLI::AddWebTest < Minitest::Test
       assert_equal 0, add_command(%w[web painel], cwd: dir, out: out).call
 
       WEB_FILES.each { |file| assert File.file?(File.join(dir, "apps/painel", file)), file }
-      assert_includes out.string, "create apps/painel/src/views/home/index.rb"
-      refute File.exist?(File.join(dir, "apps/painel/src/endpoints"))
+      assert_includes out.string, "create apps/painel/src/endpoints/home/index.rb"
+      refute File.exist?(File.join(dir, "apps/painel/src/views/home/index.rb"))
     end
   end
 
@@ -150,7 +150,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[web painel], cwd: dir).call
 
-      out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-Itest", "test/views/home/index_test.rb",
+      out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-Itest", "test/endpoints/home/index_test.rb",
                                     chdir: File.join(dir, "apps/painel"))
 
       assert status.success?, out

@@ -24,9 +24,9 @@ module Boto
             layout: :operations, suffix: nil,
             flat_message: "operation names are verbs without folders, e.g. create_product"
           },
-          "view" => { layout: :views, suffix: nil },
+          "view" => { layout: :endpoints, suffix: nil },
           "component" => {
-            layout: :views, suffix: nil,
+            layout: :components, suffix: nil,
             flat_message: "component names are flat, one selector each, e.g. cart"
           }
         }.freeze

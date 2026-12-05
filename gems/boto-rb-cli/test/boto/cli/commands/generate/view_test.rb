@@ -7,23 +7,23 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
   include GenerateCommandHelpers
 
   WEB_PROJECT = "painel"
-  VIEW_PATH = "apps/painel/src/views/orders/index.rb"
+  VIEW_PATH = "apps/painel/src/endpoints/orders/index.rb"
   VIEW_TEMPLATE_PATH = "apps/painel/src/views/orders/index.html.erb"
-  VIEW_TEST_PATH = "apps/painel/test/views/orders/index_test.rb"
-  SHOW_PATH = "apps/painel/src/views/orders/show.rb"
+  VIEW_TEST_PATH = "apps/painel/test/endpoints/orders/index_test.rb"
+  SHOW_PATH = "apps/painel/src/endpoints/orders/show.rb"
 
   def setup
     super
     Boto::CLI::Commands::Add.new(["web", WEB_PROJECT], cwd: @dir, out: @out, err: @err).call
   end
 
-  def test_view_index_is_a_get_route_under_the_views_namespace
+  def test_view_index_is_a_page_endpoint_with_a_get_route
     generate(%w[view painel orders/index --skip-tests])
 
     assert_equal <<~RUBY, read(VIEW_PATH)
       # frozen_string_literal: true
 
-      class Painel::Views::Orders::Index < Boto::View
+      class Painel::Orders::Index < Boto::PageEndpoint
         get "/orders"
       end
     RUBY
@@ -52,7 +52,7 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
   def test_view_writes_the_test_of_its_route_next_to_the_view_tests
     generate(%w[view painel orders/index])
 
-    assert_includes read(VIEW_TEST_PATH), %(class Painel::Views::Orders::IndexTest < Minitest::Test\n)
+    assert_includes read(VIEW_TEST_PATH), %(class Painel::Orders::IndexTest < Minitest::Test\n)
     assert_includes read(VIEW_TEST_PATH), %(Rack::MockRequest.new(APP).get("/orders"))
   end
 
@@ -67,7 +67,13 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[view painel orders/create post /orders]) }
 
     assert_includes error.message, "views are pages: only get routes"
-    refute File.exist?(File.join(@dir, "apps/painel/src/views/orders/create.rb"))
+    refute File.exist?(File.join(@dir, "apps/painel/src/endpoints/orders/create.rb"))
+  end
+
+  def test_endpoint_in_a_web_project_stays_a_json_endpoint_beside_the_pages
+    generate(%w[endpoint painel orders/export get /orders/export --skip-tests])
+
+    assert_includes read("apps/painel/src/endpoints/orders/export.rb"), "< Boto::Endpoint\n"
   end
 
   def test_view_refuses_a_project_that_is_not_web

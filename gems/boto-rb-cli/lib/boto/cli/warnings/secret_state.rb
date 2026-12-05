@@ -16,7 +16,7 @@ module Boto
           @source = source
         end
 
-        def warnings = @source.ruby_files.flat_map { secret_states(_1) }
+        def warnings = @source.view_ruby_files.flat_map { secret_states(_1) }
 
         private
 
@@ -25,7 +25,7 @@ module Boto
             name = state_name(call)
             next unless name && SECRET_NAME.match?(name)
 
-            format(MESSAGE, project: @project, file: @source.display(relative), name: name,
+            format(MESSAGE, project: @project, file: relative, name: name,
                             line: call.location.start_line)
           end
         end

@@ -34,7 +34,7 @@ class Boto::CLI::Warnings::TailwindInterpolationTest < Minitest::Test
 
   def warnings_for(files)
     with_web_project(files) do |layout, dir|
-      source = Boto::CLI::Warnings::ViewSource.new(layout)
+      source = Boto::CLI::Warnings::ViewSource.new(layout, dir: dir)
       Boto::CLI::Warnings::TailwindInterpolation.new(project: PROJECT, source: source,
                                                      gemfile: File.join(dir, "Gemfile")).warnings
     end

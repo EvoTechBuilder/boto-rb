@@ -32,7 +32,7 @@ module Boto
           @source.read(relative).each_line.with_index(1).filter_map do |line, number|
             next unless INTERPOLATED_CLASS.match?(line)
 
-            format(MESSAGE, project: @project, file: @source.display(relative), line: number)
+            format(MESSAGE, project: @project, file: relative, line: number)
           end
         end
       end

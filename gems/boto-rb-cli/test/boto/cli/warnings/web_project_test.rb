@@ -6,17 +6,17 @@ require "support/web_warnings_helpers"
 class Boto::CLI::Warnings::WebProjectTest < Minitest::Test
   include WebWarningsHelpers
 
-  PAGE_WITHOUT_ROUTE = "class Painel::Views::Home::Index < Boto::View\nend\n"
+  PAGE_WITHOUT_ROUTE = "class Painel::Home::Index < Boto::PageEndpoint\nend\n"
 
-  def test_the_views_folder_warnings_run_without_the_loaded_code
-    warnings = warnings_for("views/home/index.rb" => PAGE_WITHOUT_ROUTE)
+  def test_the_page_warnings_run_without_the_loaded_code
+    warnings = warnings_for("endpoints/home/index.rb" => PAGE_WITHOUT_ROUTE)
 
     assert_equal 1, warnings.size
-    assert_includes warnings.first, "views/home/index.rb defines a view without a route"
+    assert_includes warnings.first, "endpoints/home/index.rb defines a view without a route"
   end
 
-  def test_a_project_with_a_clean_views_folder_has_no_warning
-    assert_empty warnings_for("views/home/index.rb" => "class Painel::Views::Home::Index < Boto::View\n  get \"/\"\nend\n")
+  def test_a_project_with_a_clean_page_has_no_warning
+    assert_empty warnings_for("endpoints/home/index.rb" => "class Painel::Home::Index < Boto::PageEndpoint\n  get \"/\"\nend\n")
   end
 
   private

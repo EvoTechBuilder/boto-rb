@@ -7,9 +7,9 @@ class Boto::CLI::GenerateComponentTest < Minitest::Test
   include GenerateCommandHelpers
 
   WEB_PROJECT = "painel"
-  COMPONENT_PATH = "apps/painel/src/views/_components/cart.rb"
+  COMPONENT_PATH = "apps/painel/src/components/cart.rb"
   COMPONENT_TEMPLATE_PATH = "apps/painel/src/views/_components/cart.html.erb"
-  COMPONENT_TEST_PATH = "apps/painel/test/views/_components/cart_test.rb"
+  COMPONENT_TEST_PATH = "apps/painel/test/components/cart_test.rb"
 
   def setup
     super
@@ -36,14 +36,14 @@ class Boto::CLI::GenerateComponentTest < Minitest::Test
     assert_includes read(COMPONENT_PATH.sub("cart", "stock_badge")), 'selector "boto-stock-badge"'
   end
 
-  def test_component_lives_in_the_private_components_folder_with_its_template
+  def test_component_lives_in_components_and_its_template_in_views_components
     generate(%w[component painel cart --skip-tests])
 
     assert File.exist?(File.join(@dir, COMPONENT_PATH))
     assert_equal "<div></div>\n", read(COMPONENT_TEMPLATE_PATH)
   end
 
-  def test_component_writes_its_test_under_the_views_test_folder
+  def test_component_writes_its_test_under_the_components_test_folder
     generate(%w[component painel cart])
 
     assert_includes read(COMPONENT_TEST_PATH), "class Painel::Components::CartTest < Minitest::Test\n"

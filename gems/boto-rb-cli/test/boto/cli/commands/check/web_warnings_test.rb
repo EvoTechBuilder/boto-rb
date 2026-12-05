@@ -12,22 +12,22 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
     project "painel", template: :web
   BOTOFILE
 
-  HOME_PATH = "apps/painel/src/views/home/index.rb"
+  HOME_PATH = "apps/painel/src/endpoints/home/index.rb"
   HOME_TEMPLATE_PATH = "apps/painel/src/views/home/index.html.erb"
 
   ROUTED_HOME = <<~RUBY
-    class Painel::Views::Home::Index < Boto::View
+    class Painel::Home::Index < Boto::PageEndpoint
       get "/"
     end
   RUBY
 
   UNROUTED_HOME = <<~RUBY
-    class Painel::Views::Home::Index < Boto::View
+    class Painel::Home::Index < Boto::PageEndpoint
     end
   RUBY
 
   SERVER_READ_HOME = <<~RUBY
-    class Painel::Views::Home::Index < Boto::View
+    class Painel::Home::Index < Boto::PageEndpoint
       get "/"
       state :items, [Integer], default: []
     end
@@ -41,7 +41,7 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
 
       assert_equal 0, status
       assert_equal "No isolation violations in 1 project\n", out
-      assert_includes err, "painel: src/views/home/index.rb defines a view without a route"
+      assert_includes err, "painel: src/endpoints/home/index.rb defines a view without a route"
     end
   end
 
@@ -63,6 +63,17 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
       _status, _out, err = check_result(cwd)
 
       assert_includes err, "painel: src/views/home/index.html.erb:1 reads Painel::Shipping.quote(items) on the server"
+    end
+  end
+
+  def test_a_template_no_page_renders_is_pointed_out_by_check
+    Dir.mktmpdir do |cwd|
+      write_web_solution(cwd, ROUTED_HOME)
+      write(cwd, "apps/painel/src/views/old/index.html.erb", "<p>Old</p>\n")
+
+      _status, _out, err = check_result(cwd)
+
+      assert_includes err, "painel: src/views/old/index.html.erb is a template that no page renders"
     end
   end
 

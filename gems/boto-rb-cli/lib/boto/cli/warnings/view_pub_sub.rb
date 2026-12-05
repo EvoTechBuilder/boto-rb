@@ -21,7 +21,7 @@ module Boto
         def warnings
           return [] unless @configuration && !@configuration.declared?(PUB_SUB)
 
-          @source.pages.select { subscribes?(_1) }.map { format(MESSAGE, project: @project, file: @source.display(_1)) }
+          @source.pages.select { subscribes?(_1) }.map { format(MESSAGE, project: @project, file: _1) }
         end
 
         private

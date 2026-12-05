@@ -25,7 +25,7 @@ module Boto
         private
 
         def reads_of(klass)
-          path = Boto::Web::Compiler::Template.path_for(klass)
+          path = @registry.template_path(klass)
           analysis = Boto::Web::Compiler::Analysis.new(klass, registry: @registry, path:, helpers: @helper_names)
           analysis.call.server_reads.map do |read|
             format(READ_MESSAGE, project: @project, file: shown(path), line: read.line, source: read.source)

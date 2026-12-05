@@ -3,7 +3,7 @@
 require "fileutils"
 require "tmpdir"
 
-# A web project in a temporary folder, flat (views/ at its root) unless a src/ folder is written. The files are
+# A web project in a temporary folder, flat (its folders at the root) unless a src/ folder is written. The files are
 # relative to the project folder.
 module WebWarningsHelpers
   PROJECT = "painel"

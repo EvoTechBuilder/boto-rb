@@ -3,11 +3,11 @@
 module Boto
   module CLI
     module Generators
-      # A page: its view class with the route and params an endpoint would have, the template beside it and the test
-      # of the route. Views are pages, so only GET is generated; the other verbs belong to endpoints.
+      # A page: its endpoint class (Boto::PageEndpoint) with the route and params an endpoint would have, the template
+      # in views/ at the path that mirrors it and the test of the route. Pages are GET only; the other verbs are
+      # endpoints.
       class ViewBlueprint < Blueprint
         KIND = "view"
-        VIEWS_MODULE = "Views"
         PAGE_VERB = "get"
         PAGE_VERB_MESSAGE = "views are pages: only get routes (other verbs are endpoints, boto g endpoint)"
         TEMPLATE = "template.html.erb"
@@ -21,7 +21,7 @@ module Boto
           raise Error, PAGE_VERB_MESSAGE unless route.verb == PAGE_VERB
 
           @route = route
-          super(KIND, name: name, fields: fields, namespace: "#{namespace}::#{VIEWS_MODULE}", layout: layout)
+          super(KIND, name: name, fields: fields, namespace: namespace, layout: layout)
         end
 
         def files(with_test:) = [*super, template_file]
@@ -29,7 +29,7 @@ module Boto
         private
 
         def template_file
-          path = File.join(folder, "#{item.relative_path}#{TEMPLATE_SUFFIX}")
+          path = File.join(@layout.folder(ProjectLayout::VIEWS_KIND), "#{item.relative_path}#{TEMPLATE_SUFFIX}")
           GeneratedFile.new(path: path, content: render(TEMPLATE))
         end
 

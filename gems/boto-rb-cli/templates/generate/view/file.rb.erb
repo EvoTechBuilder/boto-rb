@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-class <%= constant %> < Boto::View
+class <%= constant %> < Boto::PageEndpoint
   <%= verb %> "<%= path %>"
 <% params.each do |param| -%>
   param :<%= param.name %>, <%= param.type_source %>
