@@ -57,14 +57,23 @@ class Boto::CLI::Warnings::LoadedFoldersTest < Minitest::Test
     assert_equal [SRC_UTILS_MESSAGE], warnings_for(%w[src/models src/utils])
   end
 
+  def test_helpers_of_a_web_project_do_not_warn
+    assert_empty warnings_for(%w[src/endpoints src/helpers], template: :web)
+  end
+
+  def test_helpers_of_a_webapi_project_warn
+    assert_equal ["pedidos: src/helpers/ is loaded as Pedidos::Helpers (0.28); add it to paths ignore: if it is not code"],
+                 warnings_for(%w[src/endpoints src/helpers])
+  end
+
   private
 
   # Each folder gets a Ruby file; the ones in empty: stay as the templates leave them, with a .keep only.
-  def warnings_for(folders, paths: {}, empty: [])
+  def warnings_for(folders, paths: {}, empty: [], template: :webapi)
     Dir.mktmpdir do |dir|
       folders.each { write_ruby_file(dir, _1) }
       empty.each { FileUtils.mkdir_p(File.join(dir, _1)) }
-      project = Boto::Project.new(name: PROJECT, template: :webapi, refs: [], line: 1, paths: paths)
+      project = Boto::Project.new(name: PROJECT, template:, refs: [], line: 1, paths: paths)
       layout = Boto::ProjectLayout.new(project, dir: dir)
 
       Boto::CLI::Warnings::LoadedFolders.new(project: project, layout: layout).warnings

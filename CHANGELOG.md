@@ -26,6 +26,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-cli`, `boto-rb`, `boto-rb-data`: the Botofile, the Gemfiles, the `.env*`, the `database.yml` and the generated files are read as UTF-8; under a US-ASCII locale, an accented Gemfile broke `boto add` with `invalid byte sequence in US-ASCII`.
 - `boto-rb-cli`: a migration generated in the same second as the latest one of the project gets the next second, so `create_orders` no longer shares the version of `create_products` and runs before it.
 - `boto-rb-cli`: the test `boto g view` generates sends `HTTP_HOST`, so the page answers 200 instead of the 403 of `:hosts`.
+- `boto-rb-cli`: `src/helpers/` of a web project no longer shows as an extra loaded folder in `boto check`.
 
 ## [0.34.1] - 2026-12-05
 

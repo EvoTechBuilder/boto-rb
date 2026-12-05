@@ -8,6 +8,8 @@ module Boto
       class LoadedFolders
         MESSAGE = "%<project>s: %<folder>s/ is loaded as %<namespace>s (0.28); " \
                   "add it to paths ignore: if it is not code"
+        # Folders a template creates as a namespace of their own: the web template's helpers/ is Projeto::Helpers.
+        TEMPLATE_NAMESPACES = { web: %w[helpers] }.freeze
 
         def initialize(project:, layout:)
           @project = project
@@ -33,7 +35,12 @@ module Boto
         end
 
         def declared_folders
-          (ProjectLayout::CODE_KINDS + [:migrations]).map { |kind| @layout.folder(kind) }
+          [*(ProjectLayout::CODE_KINDS + [:migrations]).map { |kind| @layout.folder(kind) }, *template_namespaces]
+        end
+
+        def template_namespaces
+          prefix = @layout.src? ? ProjectLayout::SRC_PREFIX : ""
+          TEMPLATE_NAMESPACES.fetch(@project.template, []).map { "#{prefix}#{_1}" }
         end
 
         def namespace_of(folder)
