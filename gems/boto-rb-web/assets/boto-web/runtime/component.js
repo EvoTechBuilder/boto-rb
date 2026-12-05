@@ -86,9 +86,11 @@ async function mountShell(el, doc, runtime) {
   if (!el.isConnected) return;
   const template = doc.createElement("template");
   template.innerHTML = response.html;
+  // Filled in place: the attributes the parent rendered and the clicks held on the shell stay with it.
   const fresh = template.content.firstElementChild;
-  el.replaceWith(fresh);
-  await runtime.mount(fresh);
+  el.dataset.snapshot = fresh.dataset.snapshot;
+  el.replaceChildren(...fresh.childNodes);
+  await runtime.mount(el);
 }
 
 // An action is pending while the server answers; the answer is applied before the flag goes down.

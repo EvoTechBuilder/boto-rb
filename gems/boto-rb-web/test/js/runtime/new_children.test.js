@@ -5,13 +5,13 @@ import { MemoryTransport } from "../../../assets/boto-web/net/transport.js";
 
 const ANSWER = { v: 1, kind: "mounted", html: '<stock-badge data-snapshot="SNAP"></stock-badge>' };
 
-// The template the runtime parses the answer with: its content's first element stands for the fresh node.
+// The template the runtime parses the answer with: its first element carries the snapshot and the content.
 const fakeDocument = () => ({
   createElement: () => {
     const template = {
       content: null,
       set innerHTML(html) {
-        template.content = { firstElementChild: { html } };
+        template.content = { firstElementChild: { dataset: { snapshot: "SNAP" }, childNodes: [html] } };
       },
     };
     return template;
@@ -44,9 +44,8 @@ function shell({ parent = null, path, inputs = {}, snapshot }) {
     parentElement: parent,
     isConnected: true,
     hasAttribute: (name) => name === "data-component",
-    replaceWith(node) {
-      this.isConnected = false;
-      this.replacement = node;
+    replaceChildren(...nodes) {
+      this.children = nodes;
     },
   };
 }
@@ -64,7 +63,7 @@ function fakeRuntime(transport) {
   };
 }
 
-test("a shell without a snapshot sends one mount with its path and inputs, then is replaced and mounted", async () => {
+test("a shell without a snapshot sends one mount with its path and inputs, then is filled in place and mounted", async () => {
   const sent = [];
   const transport = new MemoryTransport((envelope) => {
     sent.push(envelope);
@@ -79,9 +78,9 @@ test("a shell without a snapshot sends one mount with its path and inputs, then 
   assert.deepEqual(sent, [
     { v: 1, kind: "mount", view: "VIEW", path: ["stock-badge:7"], changed: {}, inputs: { product_id: 7, stock: 12 } },
   ]);
-  assert.equal(el.isConnected, false);
-  assert.equal(el.replacement.html, ANSWER.html);
-  assert.deepEqual(runtime.mounted, [el.replacement]);
+  assert.equal(el.dataset.snapshot, "SNAP");
+  assert.deepEqual(el.children, [ANSWER.html]);
+  assert.deepEqual(runtime.mounted, [el]);
 });
 
 test("a child that already has a snapshot sends no mount", async () => {
