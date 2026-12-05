@@ -1,9 +1,10 @@
-// Binds each data-hook element to the project's module at /boto-web/hooks/<name>.js and calls its mounted, updated and removed.
+// Binds each data-hook element to the project's module at boto-web/hooks/<name>.js and calls its mounted, updated and removed.
 
 import { ownerOf } from "./morph.js";
 
 const NAME = /^[a-z0-9_-]+$/;
-const defaultLoad = (name) => import(`/boto-web/hooks/${name}.js`);
+export const hookUrl = (name, moduleUrl = import.meta.url) => new URL(`hooks/${name}.js`, moduleUrl).href;
+const defaultLoad = (name) => import(hookUrl(name));
 
 // The name is in the path of the import, so anything else is refused before it gets there.
 export function hookName(el) {

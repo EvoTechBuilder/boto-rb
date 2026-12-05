@@ -27,7 +27,8 @@ module Boto
         # Names are defined on this object, so a state called open wins over Kernel#open.
         def delegate_names
           definition = @instance.class.definition
-          names = [*definition.state_names, *definition.input_names, *definition.computeds]
+          names = [*definition.state_names, *definition.input_names, *definition.computeds,
+                   *@instance.class.declared_params.keys]
           names.each { |name| define_singleton_method(name) { @instance.public_send(name) } }
           define_singleton_method(:pending?) { |name| @instance.pending?(name) }
         end

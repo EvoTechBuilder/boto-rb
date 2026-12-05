@@ -36,12 +36,16 @@ module Boto
           definition = @component.definition
           return { kind: :state, type: declared_type(definition.states[name]) } if definition.states.key?(name)
           return { kind: :input, type: declared_type(definition.inputs[name]) } if definition.inputs.key?(name)
+          return param_entry(name) if @component.declared_params.key?(name)
           return { kind: :computed, type: computed_type(name) } if definition.computeds.include?(name)
 
           nil
         end
 
         def declared_type(item) = TypeMap.of(item.declared_type)
+
+        # A view's param is read like an input, typed by the declaration the view keeps.
+        def param_entry(name) = { kind: :input, type: TypeMap.of(@component.declared_params.fetch(name)) }
 
         def computed_type(name)
           return @cache[name] if @cache.key?(name)

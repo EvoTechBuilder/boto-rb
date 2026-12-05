@@ -4,12 +4,14 @@ require "test_helper"
 require "json"
 require "open3"
 require "tmpdir"
+require "fileutils"
 require "support/templates/renderer_cart"
 require "support/templates/renderer_page"
 require "support/templates/renderer_badge"
 require "support/templates/scoped_badge"
 require "support/templates/writer_unbound_page"
 require "support/templates/renderer_helper"
+require "support/templates/writer_param_page"
 
 # The browser module must render the same HTML as the server, byte for byte, once the server's block contents
 # and the children's contents and snapshots are left out (the browser keeps those).
@@ -17,7 +19,7 @@ class ModuleParityTest < Minitest::Test
   SECRET = "0123456789abcdef0123456789abcdef-parity"
   KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: SECRET)
   ROOT = File.expand_path("../../../..", __dir__)
-  ASSETS = "file://#{ROOT}/assets/boto-web/"
+  ASSETS = File.join(ROOT, "assets", "boto-web")
   REGISTRY = Boto::Web::Registry.new(components: [RendererBadge, ScopedBadge])
   NODE = system("node", "--version", out: File::NULL, err: File::NULL) == true
   TAG = %r{<(/?)([a-zA-Z][\w-]*)([^<>]*)>}
@@ -85,6 +87,10 @@ class ModuleParityTest < Minitest::Test
     assert_parity WriterUnboundPage.build
   end
 
+  def test_a_view_param_renders_the_same_in_the_browser
+    assert_parity WriterParamPage.build(id: 7)
+  end
+
   private
 
   def assert_parity(instance, renderer: @renderer, client_helpers: {})
@@ -95,12 +101,16 @@ class ModuleParityTest < Minitest::Test
     assert_equal expected, render_in_browser(instance, client_helpers:)
   end
 
+  # The app's layout: the module sits in boto-web/components/, so its relative imports reach the runtime's files.
   def render_in_browser(instance, client_helpers: {})
     Dir.mktmpdir do |dir|
-      path = File.join(dir, "component.mjs")
+      FileUtils.cp_r(ASSETS, File.join(dir, "boto-web"))
+      path = File.join(dir, "boto-web", "components", "component.mjs")
+      FileUtils.mkdir_p(File.dirname(path))
       File.write(path, module_source(instance.class, client_helpers:))
+      hydrate = "file://#{File.join(dir, 'boto-web', 'hydrate.js')}"
       stdout, stderr, status = Open3.capture3("node", "--input-type=module", "-e", SCRIPT, path,
-                                              JSON.generate(dumped(instance)), "#{ASSETS}hydrate.js")
+                                              JSON.generate(dumped(instance)), hydrate)
       assert status.success?, stderr
       stdout.force_encoding(Encoding::UTF_8)
     end
@@ -108,13 +118,13 @@ class ModuleParityTest < Minitest::Test
 
   def module_source(klass, client_helpers: {})
     Boto::Web::Compiler::ModuleWriter.new(klass, registry: REGISTRY, scope: Boto::Web::ScopedCss.attribute(klass),
-                                                 base: ASSETS, client_helpers:).source
+                                                 client_helpers:).source
   end
 
-  # The values as the snapshot dumps them: what the browser receives.
+  # The values as the snapshot dumps them: what the browser receives, params included.
   def dumped(instance)
     definition = instance.class.definition
-    [*definition.inputs.values, *definition.states.values].to_h do |item|
+    [*Boto::Web::Snapshot::Inputs.items(instance.class), *definition.states.values].to_h do |item|
       value = instance.public_send(item.name)
       [item.name.to_s, value.nil? ? nil : item.type.dump(value)]
     end

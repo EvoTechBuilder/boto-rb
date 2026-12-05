@@ -10,7 +10,8 @@ module Boto
       class ModuleWriter
         # scope is the CSS attribute of the class (nil: none); client_helpers maps each project helper that runs in
         # the browser to its compiled arrow (see ClientHelper).
-        def initialize(component_class, registry: Registry.new, scope: nil, base: "/boto-web/", client_helpers: {})
+        # base is relative to the module's URL: components are served at <app>/boto-web/components/<Class>.js.
+        def initialize(component_class, registry: Registry.new, scope: nil, base: "../", client_helpers: {})
           @component = component_class
           @base = base
           @client_helpers = client_helpers
@@ -66,7 +67,8 @@ module Boto
         def types_export
           declared = [*@component.definition.inputs.values, *@component.definition.states.values]
           types = declared.to_h { [_1.name.to_s, TypeShape.describe(TypeMap.of(_1.declared_type))] }
-          "export const types = #{JSON.generate(types)};\n"
+          params = @component.declared_params.to_h { |name, type| [name.to_s, TypeShape.describe(TypeMap.of(type))] }
+          "export const types = #{JSON.generate(types.merge(params))};\n"
         end
 
         # A view that subscribes is live: the runtime asks it to refresh on each channel event.

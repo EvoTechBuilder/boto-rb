@@ -7,6 +7,7 @@ require "json"
 require "support/app/views/counter"
 require "support/app/views/open"
 require "support/app/views/ticket"
+require "support/app/views/label"
 require "support/app/components/badge"
 
 # Views inside a real Boto::App: each view runs the pipeline of an endpoint, and /_boto/web runs the view's pipeline.
@@ -26,6 +27,13 @@ class Boto::Web::AppTest < Minitest::Test
     assert_includes response.body, 'src="/boto-web/boot.js"'
     assert_includes response.body, '<boto-view data-component="WebAppProject::Views::Counter"'
     assert_includes response.body, "<p>Count: 0</p>"
+  end
+
+  def test_a_view_reads_its_param_in_the_template
+    response = get(build_app, "/labels/7", bearer)
+
+    assert_equal 200, response.status
+    assert_includes response.body, "<p>7</p>"
   end
 
   def test_page_without_a_token_is_refused_by_the_view_auth

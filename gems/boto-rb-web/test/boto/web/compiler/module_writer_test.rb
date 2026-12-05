@@ -24,7 +24,19 @@ class ModuleWriterTest < Minitest::Test
     %w[render handlers computeds blocks deps types live].each do |name|
       assert_includes @source, "export const #{name} = "
     end
-    assert_includes @source, %(import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "/boto-web/html.js";)
+    assert_includes @source, %(import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "../html.js";)
+  end
+
+  def test_the_imports_are_relative_so_the_app_can_be_mounted_under_a_prefix
+    refute_includes @source, %("/boto-web/)
+  end
+
+  def test_a_view_param_is_read_by_the_template_and_typed_in_the_module
+    source = ModuleWriter.new(WriterParamPage).source
+    types = JSON.parse(source[/export const types = (.*);$/, 1])
+
+    assert_equal ModuleWriter::TypeShape.describe(:integer), types.fetch("id")
+    assert_includes source, %(<p>${esc($.id)}</p>)
   end
 
   def test_live_is_true_only_for_a_view_that_subscribes
@@ -84,7 +96,7 @@ class ModuleWriterTest < Minitest::Test
   def test_a_child_writes_its_inputs_as_the_server_does
     source = ModuleWriter.new(RendererPage, registry: REGISTRY).source
 
-    assert_includes source, %(import { dehydrate } from "/boto-web/hydrate.js";)
+    assert_includes source, %(import { dehydrate } from "../hydrate.js";)
     assert_includes source, %(JSON.stringify({ "count": dehydrate("integer", (2)) }))
   end
 

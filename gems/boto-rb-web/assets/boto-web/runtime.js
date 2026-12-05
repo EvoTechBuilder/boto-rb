@@ -5,7 +5,9 @@ import { createHooks } from "./hooks.js";
 import { liveRefresh } from "./live.js";
 import { ProtocolError } from "./protocol.js";
 
-const componentUrl = (name) => `/boto-web/components/${name.replaceAll("::", "--")}.js`;
+// The components sit next to the runtime, so the URL is resolved from its module (wherever the app is mounted).
+export const componentUrl = (name, moduleUrl = import.meta.url) =>
+  new URL(`components/${name.replaceAll("::", "--")}.js`, moduleUrl).href;
 const isExpired = (error) => error instanceof ProtocolError && error.reason === "expired";
 
 // The snapshots of a freshly rendered page: the view's (under the key of an empty path) and each component's.

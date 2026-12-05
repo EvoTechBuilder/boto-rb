@@ -12,6 +12,10 @@ class TypeScopeTest < Minitest::Test
     assert_equal({ kind: :computed, type: :decimal }, scope.lookup(:total))
   end
 
+  def test_lookup_of_a_view_param_is_an_input_with_its_declared_type
+    assert_equal({ kind: :input, type: :integer }, Boto::Web::Compiler::TypeScope.new(WriterParamPage).lookup(:id))
+  end
+
   def test_lookup_of_a_list_of_schemas
     assert_equal({ kind: :state, type: [:list, [:schema, ExpressionTestItem]] }, scope.lookup(:items))
   end

@@ -17,8 +17,12 @@ module Boto
       # Each param is read from the path (or query) by Boto::Params, and gets a reader like an input.
       def param(name, type, **options)
         super
+        declared_params[name] = type
         define_method(name) { @inputs.fetch(name) }
       end
+
+      # Kept with the declared type (Boto::Params::Definition has only the built one), for the compiler's types.
+      def declared_params = @declared_params ||= {}
 
       # Coerces the params the way an endpoint does, then builds the page and runs its mount.
       def build(**attrs)

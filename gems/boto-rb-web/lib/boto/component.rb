@@ -26,6 +26,9 @@ module Boto
 
       def computed(name) = definition.add_computed(name)
 
+      # The declared types of the params a view reads like inputs; a component has none.
+      def declared_params = {}
+
       def action(name) = definition.add_action(name, check_action_arguments!(name))
 
       def action?(name) = definition.action?(name)
