@@ -669,7 +669,7 @@ printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl\n$ bin/d
 c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/"
 c "curl -s -i 127.0.0.1:3000/sales/products"
 c "curl -s -i -H \"Authorization: Bearer dev-token\" 127.0.0.1:3000/sales/products/1"
-c "curl -s -i 127.0.0.1:3000/storefront/"
+c "curl -s -i --retry 30 --retry-delay 1 127.0.0.1:3000/storefront/"
 c "curl -s -i 127.0.0.1:3000/storefront/_boto/telemetry.json"
 c "curl -s -o /dev/null -w '%{http_code} %{content_type}\\n' 127.0.0.1:3900/"
 c "curl -s 127.0.0.1:3900/services.json"

@@ -274,7 +274,7 @@ HTTP/1.1 200 OK
 The storefront answers at `/storefront/` with the Vite HTML:
 
 ```bash
-curl -s -i 127.0.0.1:3000/storefront/
+curl -s -i --retry 30 --retry-delay 1 127.0.0.1:3000/storefront/
 ```
 
 ```text
