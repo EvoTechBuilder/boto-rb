@@ -1,0 +1,6 @@
+<main data-test="rows-page">
+  <button data-test="add-row" (click)="add_row">Adicionar linha</button>
+  <% rows.each do |row| %>
+    <shop-counter [track]="row" [start]="row"></shop-counter>
+  <% end %>
+</main>
