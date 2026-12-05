@@ -22,7 +22,7 @@ module Boto
 
       def self.component_css(klass)
         path = css_path(klass)
-        path && File.read(path)
+        path && File.read(path, encoding: Encoding::UTF_8)
       end
 
       def self.rewrite(css, scope_id) = rewrite_rules(css, "data-#{scope_id}")

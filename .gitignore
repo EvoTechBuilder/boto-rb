@@ -20,3 +20,10 @@ site/vendor/
 
 # spikes: experimentos descartáveis, fora do repositório
 /spikes/
+
+# boto-rb-web e2e: dependencies and reports, and the output of the fixture run (tmp/, .env*.local)
+/gems/boto-rb-web/node_modules/
+/gems/boto-rb-web/test-results/
+/gems/boto-rb-web/playwright-report/
+/gems/boto-rb-web/test/e2e/fixture/**/tmp/
+/gems/boto-rb-web/test/e2e/fixture/**/.env*.local

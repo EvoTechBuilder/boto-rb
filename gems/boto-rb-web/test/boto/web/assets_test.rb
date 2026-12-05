@@ -2,6 +2,8 @@
 
 require "test_helper"
 require "rack/mock"
+require "open3"
+require "rbconfig"
 require "stringio"
 require "support/app/views/counter"
 require "support/app/components/badge"
@@ -22,6 +24,15 @@ class Boto::Web::AssetsTest < Minitest::Test
     assert_empty body.split("\n").grep(COMMENT_LINE)
     assert_equal served_source("runtime/runtime.js"), body
     assert_operator body.bytesize, :<, File.read(File.join(BUNDLE, "runtime/runtime.js")).bytesize
+  end
+
+  # The runtime has accents, and a process under LANG=C reads files as US-ASCII: the read must not depend on the locale.
+  def test_runtime_with_accents_is_read_as_utf8_under_a_us_ascii_locale
+    script = "print Boto::Web::Assets.new(modules: {}).send(:read, 'net/sse.js', 'js').encoding.name"
+    out, status = Open3.capture2e(RbConfig.ruby, "-E", "US-ASCII","-r", "boto/web", "-e", script)
+
+    assert status.success?, out
+    assert_equal "UTF-8", out
   end
 
   def test_stylesheet_is_served_untouched

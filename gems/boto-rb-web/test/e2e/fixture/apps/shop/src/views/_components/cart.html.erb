@@ -1,0 +1,30 @@
+<section data-test="cart">
+  <div data-test="catalog">
+    <button data-test="add-1" (click)="add(id: 1)">Café</button>
+    <button data-test="add-2" (click)="add(id: 2)">Pão de queijo</button>
+    <button data-test="add-3" (click)="add(id: 3)">Suco</button>
+  </div>
+
+  <ul data-test="cart-items">
+    <% items.each_with_index do |item, i| %>
+      <li [track]="item.id" animate.enter="fade-in" animate.leave="fade-out" data-test="cart-item">
+        <%= item.name %> - <%= currency(item.price) %>
+        <button data-test="remove-item" (click)="remove(index: i)">Remover</button>
+      </li>
+    <% end %>
+  </ul>
+
+  <% if items.empty? %>
+    <p data-test="cart-empty">Carrinho vazio</p>
+  <% end %>
+
+  <input data-test="coupon" [(model)]="coupon" placeholder="Cupom">
+  <button data-test="apply-coupon" (click)="apply_coupon" [disabled]="pending?(:apply_coupon)">Aplicar</button>
+
+  <% if error %>
+    <p data-test="coupon-error" class="error"><%= error %></p>
+  <% end %>
+
+  <p data-test="discount">Desconto: <%= currency(discount) %></p>
+  <strong data-test="total">Total: <%= currency(total) %></strong>
+</section>

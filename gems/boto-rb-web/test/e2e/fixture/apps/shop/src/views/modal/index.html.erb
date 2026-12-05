@@ -1,0 +1,25 @@
+<main data-test="modal-page">
+  <button data-test="open-modal" (click)="open = true">Abrir modal</button>
+
+  <% if open %>
+    <div data-test="modal" class="modal" animate.enter="fade-in" animate.leave="fade-out">
+      <div class="dialog" role="dialog">
+        <button data-test="close-modal" (click)="open = false">Fechar</button>
+
+        <nav>
+          <button data-test="tab-a" (click)="tab = 'a'" [class.active]="tab == 'a'">Aba A</button>
+          <button data-test="tab-b" (click)="tab = 'b'" [class.active]="tab == 'b'">Aba B</button>
+          <button data-test="tab-c" (click)="tab = 'c'" [class.active]="tab == 'c'">Aba C</button>
+        </nav>
+
+        <% if tab == "a" %>
+          <p data-test="tab-content">Conteúdo da aba A</p>
+        <% elsif tab == "b" %>
+          <p data-test="tab-content">Conteúdo da aba B</p>
+        <% else %>
+          <p data-test="tab-content">Conteúdo da aba C</p>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</main>

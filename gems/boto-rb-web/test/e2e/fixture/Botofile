@@ -1,0 +1,6 @@
+solution "shop_solution"
+database :sqlite
+
+# project "domain", template: :library
+# project "api",    template: :webapi, refs: %w[domain]
+project "shop", template: :web

@@ -1,0 +1,6 @@
+<main data-test="form-page">
+  <label>Nome <input data-test="name" [(model)]="name" (input.debounce.300)="save"></label>
+  <label>Bio <textarea data-test="bio" [(model)]="bio" (input.debounce.300)="save"></textarea></label>
+  <p data-test="saved-at"><% if saved_at %>Salvo às <%= saved_at %><% end %></p>
+  <span data-test="spinner" class="spin">◐</span>
+</main>

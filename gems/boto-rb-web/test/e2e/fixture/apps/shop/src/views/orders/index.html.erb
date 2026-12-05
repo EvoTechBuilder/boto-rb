@@ -1,0 +1,9 @@
+<main data-test="orders-page">
+  <ul data-test="orders">
+    <% orders.each do |order| %>
+      <li [track]="order.id" animate.enter="fade-in" animate.leave="fade-out" data-test="order"><%= order.number %></li>
+    <% end %>
+  </ul>
+  <p data-test="orders-count"><%= pluralize(orders.size, "pedido") %></p>
+  <shop-orders-panel></shop-orders-panel>
+</main>

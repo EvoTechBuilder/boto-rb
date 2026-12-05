@@ -1,0 +1,5 @@
+<main data-test="server-block-page">
+  <button data-test="add-item" (click)="count = count + 1">Adicionar item</button>
+  <p data-test="count">Itens: <%= count %></p>
+  <p data-test="shipping">Frete: <%= Shop::Shipping::Fee.quote(count) %></p>
+</main>

@@ -44,7 +44,8 @@ module Boto
       private
 
       def read(name, ext)
-        text = File.read(File.join(@directory, name)).freeze
+        # UTF-8 whatever the locale: under LANG=C the default external encoding is US-ASCII and the runtime has accents.
+        text = File.read(File.join(@directory, name), encoding: Encoding::UTF_8).freeze
         ext == "js" ? without_comment_lines(text).freeze : text
       end
 
