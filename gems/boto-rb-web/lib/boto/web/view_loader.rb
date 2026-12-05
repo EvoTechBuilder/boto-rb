@@ -1,0 +1,21 @@
+# frozen_string_literal: true
+
+module Boto
+  module Web
+    # Loads a page from its snapshot. Only the views of the registry are pages: a component's snapshot is
+    # not a page, and a class the registry does not know is refused even when its snapshot is signed.
+    class ViewLoader
+      def initialize(snapshot:, registry:)
+        @snapshot = snapshot
+        @registry = registry
+      end
+
+      def call(token, changed: {})
+        view = @snapshot.load(token, changed:)
+        raise Snapshot::Invalid, "#{view.class.name} is not a view of this project" unless @registry.views.include?(view.class)
+
+        view
+      end
+    end
+  end
+end

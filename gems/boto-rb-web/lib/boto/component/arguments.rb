@@ -31,7 +31,7 @@ module Boto
 
       # Returns the pending args once they match the keywords of the action; raises otherwise.
       def check_action_arguments!(action_name)
-        keywords = keyword_names(action_name)
+        keywords = action_keyword_names(action_name)
         pending = definition.pending_args
         missing = keywords - pending.keys
         raise ArgumentError, "#{action_name} has keywords without arg: #{list(missing)}" if missing.any?
@@ -43,7 +43,7 @@ module Boto
       end
 
       # An action with no method yet has no keywords; the name check of the definition reports that case.
-      def keyword_names(action_name)
+      def action_keyword_names(action_name)
         return [] unless method_defined?(action_name) || private_method_defined?(action_name)
 
         parameters = instance_method(action_name).parameters

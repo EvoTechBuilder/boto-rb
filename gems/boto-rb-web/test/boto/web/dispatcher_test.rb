@@ -1,0 +1,221 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/dispatch/page"
+require "support/dispatch/fresh"
+require "support/dispatch/panel"
+require "support/dispatch/badge"
+
+class DispatcherTest < Minitest::Test
+  KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: "0123456789abcdef0123456789abcdef-dispatch")
+  TTL = 12 * 3600
+  REGISTRY = Boto::Web::Registry.new(components: [DispatchBadge], views: [DispatchPage, DispatchFresh, DispatchPanel])
+  BUMP = { "by" => 1 }.freeze
+
+  def setup
+    @snapshot = Boto::Web::Snapshot.new(key: KEY, ttl: TTL)
+    @renderer = Boto::Web::Renderer.new(snapshot: @snapshot, registry: REGISTRY)
+    @dispatcher = dispatcher
+  end
+
+  def dispatcher(registry: REGISTRY, snapshot: @snapshot)
+    Boto::Web::Dispatcher.new(snapshot:, renderer: @renderer, registry:)
+  end
+
+  def page_token(**attrs) = @snapshot.dump(DispatchPage.build(id: 1, page: 1, **attrs))
+
+  def action(name, args: {}, changed: {}, view: page_token)
+    { "v" => 1, "kind" => "action", "view" => view, "path" => [], "changed" => changed, "action" => name, "args" => args }
+  end
+
+  def refresh(view:)
+    { "v" => 1, "kind" => "refresh", "view" => view, "path" => [], "changed" => {} }
+  end
+
+  def block(id, view: page_token)
+    { "v" => 1, "kind" => "block", "view" => view, "path" => [], "changed" => {}, "block" => id }
+  end
+
+  def child(kind: "action", view: @snapshot.dump(DispatchPanel.build), component: @snapshot.dump(DispatchBadge.build(count: 1)), **extra)
+    { "v" => 1, "kind" => kind, "view" => view, "path" => ["dispatch-badge:0"], "component" => component,
+      "changed" => {}, "action" => "hit", "args" => {} }.merge(extra.transform_keys(&:to_s))
+  end
+
+  def reason(body) = body["reason"]
+
+  def test_an_action_moves_the_state_and_answers_only_what_changed
+    status, body = @dispatcher.call(action("bump", args: { "by" => 2 }))
+
+    assert_equal 200, status
+    assert_equal({ "count" => 3 }, body["states"])
+    assert_equal [{ "name" => "bumped", "data" => { total: 3 } }], body["events"]
+  end
+
+  def test_a_browser_change_reaches_the_action_and_is_not_sent_back
+    _, body = @dispatcher.call(action("save", changed: { "draft" => "oi" }))
+
+    assert_equal({ "saved" => "OI" }, body["states"])
+  end
+
+  def test_an_unknown_action_and_a_common_method_are_refused
+    assert_equal "unknown_action", reason(@dispatcher.call(action("nope")).last)
+    assert_equal [400, "unknown_action"], @dispatcher.call(action("mount")).then { [_1[0], reason(_1[1])] }
+  end
+
+  def test_an_argument_the_action_does_not_take_is_ignored
+    status, body = @dispatcher.call(action("bump", args: BUMP.merge("zzz" => 1)))
+
+    assert_equal 200, status
+    assert_equal({ "count" => 2 }, body["states"])
+  end
+
+  def test_an_argument_that_does_not_fit_its_type_is_a_422_with_its_path
+    status, body = @dispatcher.call(action("bump", args: { "by" => "abc" }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal ["by"], body["errors"].map { _1[:path] }
+  end
+
+  def test_a_missing_declared_argument_is_a_422
+    status, body = @dispatcher.call(action("bump", args: {}))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal ["by"], body["errors"].map { _1[:path] }
+  end
+
+  def test_refresh_runs_the_mount_and_keeps_a_state_the_mount_does_not_assign
+    token = @snapshot.dump(DispatchPage.build(id: 1, page: 1, note: "rascunho"))
+
+    status, body = @dispatcher.call(refresh(view: token))
+
+    assert_equal 200, status
+    assert_equal 1, body["states"]["count"]
+    assert_equal "rascunho", @snapshot.load(body["view"]).note
+  end
+
+  def test_a_refresh_defined_in_the_view_replaces_the_mount
+    _, body = @dispatcher.call(refresh(view: @snapshot.dump(DispatchFresh.build)))
+
+    assert_equal({ "refreshed" => true }, body["states"])
+  end
+
+  def test_a_tampered_snapshot_is_an_invalid_snapshot
+    token = page_token
+    tampered = token[0..-2] + (token[-1] == "A" ? "B" : "A")
+
+    status, body = @dispatcher.call(action("bump", args: BUMP, view: tampered))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_an_expired_snapshot_is_refused
+    old = Boto::Web::Snapshot.new(key: KEY, ttl: 60, clock: -> { Time.at(0) })
+    late = Boto::Web::Snapshot.new(key: KEY, ttl: 60, clock: -> { Time.at(120) })
+    token = old.dump(DispatchPage.build(id: 1, page: 1))
+
+    status, body = dispatcher(snapshot: late).call(action("bump", args: BUMP, view: token))
+
+    assert_equal [400, "expired"], [status, reason(body)]
+  end
+
+  def test_a_change_to_a_readonly_state_is_refused
+    status, body = @dispatcher.call(action("bump", args: BUMP, changed: { "total" => 5 }))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_browser_value_that_the_type_refuses_is_a_422
+    status, body = @dispatcher.call(action("bump", args: BUMP, changed: { "count" => "abc" }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+  end
+
+  def test_an_action_on_a_child_uses_its_path_and_its_snapshot
+    status, body = @dispatcher.call(child)
+
+    assert_equal 200, status
+    assert_equal 1, @snapshot.load(body["component"]).hits
+  end
+
+  def test_a_component_that_is_not_a_child_of_the_view_is_refused
+    status, body = @dispatcher.call(child.merge("path" => ["dispatch-other:0"]))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_snapshot_of_another_class_on_a_child_path_is_refused
+    status, body = @dispatcher.call(child(component: page_token))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_component_snapshot_is_not_accepted_as_the_view
+    status, body = @dispatcher.call(action("hit", view: @snapshot.dump(DispatchBadge.build(count: 1))))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_refresh_of_a_child_with_a_new_input_runs_its_refresh
+    status, body = @dispatcher.call(child(kind: "refresh", inputs: { "count" => "3" }))
+
+    assert_equal 200, status
+    assert_equal({ "total" => 30 }, body["states"])
+    assert_equal 3, @snapshot.load(body["component"]).count
+  end
+
+  def test_a_refresh_of_a_child_with_an_input_that_does_not_fit_is_a_422
+    status, body = @dispatcher.call(child(kind: "refresh", inputs: { "count" => "abc" }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal ["count"], body["errors"].map { _1[:path] }
+  end
+
+  def test_a_refresh_of_a_child_with_an_input_it_does_not_have_is_a_422
+    status, body = @dispatcher.call(child(kind: "refresh", inputs: { "zzz" => "1" }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+  end
+
+  def test_a_child_class_outside_the_registry_is_an_invalid_snapshot
+    status, body = dispatcher(registry: Boto::Web::Registry.new(views: [DispatchPanel])).call(child)
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_view_class_outside_the_registry_is_an_invalid_snapshot
+    status, body = dispatcher(registry: Boto::Web::Registry.new(components: [DispatchBadge])).call(action("bump", args: BUMP))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_block_request_answers_only_that_block_html
+    status, body = @dispatcher.call(block("b1"))
+
+    assert_equal 200, status
+    assert_equal({ "b1" => "2" }, body["blocks"])
+  end
+
+  def test_an_unknown_block_is_a_bad_request
+    status, body = @dispatcher.call(block("b9"))
+
+    assert_equal [400, "bad_request"], [status, reason(body)]
+  end
+
+  def test_an_action_that_moves_a_state_read_by_a_server_block_returns_that_block
+    _, body = @dispatcher.call(action("bump", args: BUMP))
+
+    assert_equal "4", body["blocks"]["b1"]
+  end
+
+  def test_an_action_that_moves_no_block_dependency_returns_no_block
+    _, body = @dispatcher.call(action("save", changed: { "draft" => "x" }))
+
+    assert_equal({}, body["blocks"])
+  end
+
+  def test_the_new_snapshots_come_back_and_carry_the_state
+    _, body = @dispatcher.call(action("bump", args: BUMP))
+
+    assert_equal 2, @snapshot.load(body["view"]).count
+  end
+end

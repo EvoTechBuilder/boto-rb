@@ -1,0 +1,113 @@
+# frozen_string_literal: true
+
+module Boto
+  module Web
+    # Runs one request of the protocol over the snapshots. It knows nothing of Rack, so the tests call it directly.
+    # Every class it instantiates comes from the registry, never from a name the browser sent.
+    class Dispatcher
+      class UnknownAction < Boto::Error::BadRequest; end
+
+      def initialize(snapshot:, renderer:, registry:)
+        @snapshot = snapshot
+        @renderer = renderer
+        @views = ViewLoader.new(snapshot:, registry:)
+        @children = ChildPath.new(renderer:, registry:)
+      end
+
+      def call(envelope)
+        view, component = load_targets(envelope)
+        instance = component || view
+        blocks = run(instance, envelope)
+        body = Protocol.result(
+          view: @snapshot.dump(view), component: component && @snapshot.dump(component),
+          states: states_of(instance), events: events_of(instance), blocks:
+        )
+        [200, body]
+      rescue *Failure::HANDLED => error
+        Failure.response(error)
+      end
+
+      private
+
+      def load_targets(envelope)
+        return [@views.call(envelope["view"], changed: envelope["changed"]), nil] if envelope["path"].empty?
+
+        view = @views.call(envelope["view"])
+        [view, load_component(view, envelope)]
+      end
+
+      def load_component(view, envelope)
+        klass = @children.class_at(view.class, envelope["path"])
+        @snapshot.load(envelope["component"], component: klass, changed: envelope["changed"], inputs: refresh_inputs(envelope))
+      end
+
+      # Only a child's refresh carries inputs: they are coerced by the input types before the refresh runs.
+      def refresh_inputs(envelope)
+        envelope["kind"] == "refresh" ? envelope.fetch("inputs", {}) : {}
+      end
+
+      def run(instance, envelope)
+        return render_block(instance, envelope["block"]) if envelope["kind"] == "block"
+
+        envelope["kind"] == "action" ? invoke(instance, envelope) : instance.refresh
+        changed_blocks(instance, envelope["changed"])
+      end
+
+      def invoke(instance, envelope)
+        method_name = action_name(instance.class, envelope["action"])
+        instance.public_send(method_name, **action_arguments(instance.class, method_name, envelope["args"]))
+      end
+
+      def action_name(klass, name)
+        klass.definition.actions.find { _1.to_s == name } or raise UnknownAction, "unknown action #{name}"
+      end
+
+      # Only the args the action declares are read from the browser: any other key is ignored, and no key becomes a Symbol.
+      def action_arguments(klass, action, given)
+        picked = klass.definition.action_args(action).keys.each_with_object({}) do |name, args|
+          args[name] = given[name.to_s] if given.key?(name.to_s)
+        end
+        klass.coerce_args(action, picked)
+      end
+
+      def render_block(instance, id)
+        raise Protocol::BadRequest, "unknown block #{id}" unless block_ids(instance).include?(id)
+
+        { id => @renderer.render_block(instance, id) }
+      end
+
+      def block_ids(instance) = @renderer.analysis(instance.class).blocks.values.map(&:id)
+
+      # Re-renders the server blocks whose deps cross a changed state.
+      def changed_blocks(instance, browser_changed)
+        names = dependency_names(instance, browser_changed)
+        return {} if names.empty?
+
+        @renderer.analysis(instance.class).blocks.values
+                 .select { |block| block.deps.any? { names.include?(_1.to_s) } }
+                 .to_h { |block| [block.id, @renderer.render_block(instance, block.id)] }
+      end
+
+      # When anything changed, the computeds count too: a block that reads one lists only its name, not the states behind it.
+      def dependency_names(instance, browser_changed)
+        changed = instance.changed_states.map(&:to_s) | browser_changed.keys
+        return changed if changed.empty?
+
+        changed | instance.class.definition.computeds.map(&:to_s)
+      end
+
+      def states_of(instance)
+        definition = instance.class.definition
+        instance.changed_states.to_h do |name|
+          state = definition.states.fetch(name)
+          value = instance.public_send(name)
+          [name.to_s, value.nil? ? nil : state.type.dump(value)]
+        end
+      end
+
+      def events_of(instance)
+        instance.events.map { { "name" => _1[:name].to_s, "data" => _1[:data] } }
+      end
+    end
+  end
+end
