@@ -5,9 +5,11 @@ import { createScope } from "./scope.js";
 import { readPayload } from "../net/token.js";
 import { morph, ownerOf } from "../dom/morph.js";
 import { MODEL_EVENTS, declaredTypes, dispatch, eventData, listen, typedModels } from "./events.js";
-import { actionEnvelope, blockEnvelope, refreshEnvelope } from "../net/protocol.js";
+import { actionEnvelope, blockEnvelope, mountEnvelope, refreshEnvelope } from "../net/protocol.js";
 
 const INPUT_DELAY_MS = 100;
+// The shells already asked for: a morph can run again before the answer comes back.
+const requested = new WeakSet();
 
 // The data-path of each component from the view down to this one (the view has none).
 export function pathOf(root) {
@@ -30,6 +32,7 @@ export function mountComponent(root, { module, runtime }) {
     // Deferred, so this effect does not track the children's signals.
     queueMicrotask(() => {
       syncChildInputs(root, runtime);
+      mountNewChildren(root, runtime);
       runtime.hooks.sync(root, { owner: root, update: true });
     });
     for (const type of declaredTypes(root)) listen(context, type, invokeHandler);
@@ -63,6 +66,29 @@ export function syncChildInputs(root, runtime) {
     if (ownerOf(el) !== root) continue;
     runtime.componentOf(el)?.setInputs(JSON.parse(el.dataset.inputs));
   }
+}
+
+// A child the browser rendered is a bare shell: the server answers its HTML with the snapshot, then it mounts.
+// Only the direct children are asked here; a grandchild is asked by its own parent's mount.
+// The shells go at once: each child is its own exchange.
+export function mountNewChildren(root, runtime) {
+  const shells = [...root.querySelectorAll("[data-component]:not([data-snapshot])")]
+    .filter((el) => ownerOf(el) === root && !requested.has(el));
+  return Promise.all(shells.map((el) => mountShell(el, root.ownerDocument, runtime)));
+}
+
+async function mountShell(el, doc, runtime) {
+  requested.add(el);
+  const response = await runtime.send(() =>
+    mountEnvelope({ view: runtime.viewToken(), path: pathOf(el), inputs: JSON.parse(el.dataset.inputs ?? "{}") }),
+  );
+  // The parent may have re-rendered while the answer was on the way: then the shell is gone.
+  if (!el.isConnected) return;
+  const template = doc.createElement("template");
+  template.innerHTML = response.html;
+  const fresh = template.content.firstElementChild;
+  el.replaceWith(fresh);
+  await runtime.mount(fresh);
 }
 
 // An action is pending while the server answers; the answer is applied before the flag goes down.

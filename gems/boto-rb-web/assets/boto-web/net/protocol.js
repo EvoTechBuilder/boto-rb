@@ -36,11 +36,18 @@ export function blockEnvelope({ block, ...rest }) {
   return envelope("block", rest, { block });
 }
 
+// A child rendered in the browser has no snapshot yet: the mount has no component, the server answers its shell filled in.
+export function mountEnvelope({ view, path, inputs }) {
+  return { v: PROTOCOL_VERSION, kind: "mount", view, path, changed: {}, inputs };
+}
+
+const ANSWERS = ["result", "mounted"];
+
 export function parseResponse(json) {
   if (json?.v !== PROTOCOL_VERSION) {
     throw new ProtocolError({ status: 400, reason: "unsupported_version" });
   }
   if (json.kind === "error") throw new ProtocolError(json);
-  if (json.kind !== "result") throw new ProtocolError({ status: 500, reason: "invalid_response" });
+  if (!ANSWERS.includes(json.kind)) throw new ProtocolError({ status: 500, reason: "invalid_response" });
   return json;
 }
