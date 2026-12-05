@@ -454,3 +454,22 @@ experimental até a 1.0.
 - Ao fim: suíte completa, benchmark (skill `benchmark`), plano concluído e a
   skill `sync-claude-context` (o `CLAUDE.md` troca o template `web` com
   Hotwire por este desenho).
+
+## Notas da execução
+
+- **Task 8 dividida:** 8a (render, HTML e helpers de série) e 8b
+  (`Boto::Helper`, `src/helpers/` e `client def`), esta depois da task 9.
+- **`data-inputs`:** o render do pai escreve em cada filho direto o JSON dos
+  inputs no formato do `i` do snapshot; o runtime (`syncChildInputs`) lê
+  depois de cada morph e manda um `refresh` com `inputs`.
+- **Task 12:** a compilação de rota do endpoint lê `body_schema`, que a
+  `View` não define; os assets são servidos sem as linhas que são só
+  comentário (a mesma regra do `servedSource` de `scripts/size.js`, que mede
+  essa forma).
+- **Morph:** a identidade de um `boto-view` sem `data-path` é a mesma entre
+  views diferentes; a navegação remove a view antiga antes do morph. Incluir
+  o `data-component` na identidade (task 18).
+- **SSE:** um 4xx (exceto 408 e 429) para a reconexão; 408, 429 e 503
+  respeitam o `Retry-After`.
+- **Chave:** `Boto::Security::SecretKey` (task 20); em development sem
+  `BOTO_SECRET_KEY` a chave é gerada por processo.
