@@ -1,6 +1,6 @@
 # 0050: views com estado e o template `web`
 
-Status: aprovada (fase 1, spike, em plano)
+Status: aprovada (spike da fase 1 concluído; fases 2 a 4 a planejar, depois de decidir os achados 1 a 3 do [spike](../plans/2026-12-04-web-spike.md#resultado-do-spike))
 
 ## Problema
 
