@@ -13,12 +13,14 @@ module Boto
       attr_reader :helpers
 
       # registry finds the child components; scope maps a class to its CSS scope attribute (nil: none);
-      # helpers are modules whose methods the templates can call, next to the series helpers.
-      def initialize(snapshot:, registry: Registry.new, scope: nil, helpers: [])
+      # helpers are modules whose methods the templates can call, next to the series helpers;
+      # client_helper_names are the ones that also run in the browser, so the analysis splits blocks the same way.
+      def initialize(snapshot:, registry: Registry.new, scope: nil, helpers: [], client_helper_names: [])
         @snapshot = snapshot
         @registry = registry
         @scope = scope
         @helpers = helpers.freeze
+        @client_helper_names = client_helper_names.freeze
         @compiled = {}
         @block_code = {}
       end
@@ -54,7 +56,8 @@ module Boto
 
       def compiled(klass)
         @compiled[klass] ||= begin
-          result = Compiler::Analysis.new(klass, registry: @registry, scope: scope_for(klass)).call
+          result = Compiler::Analysis.new(klass, registry: @registry, scope: scope_for(klass),
+                                                 helpers: @client_helper_names).call
           Compiled.new(result:, code: ERB.new(ErbSource.new(result).component).src)
         end
       end
@@ -69,13 +72,7 @@ module Boto
       end
 
       # The same values the snapshot's "i" holds, so the browser reads them back with the same types.
-      def inputs_json(instance)
-        values = Snapshot::Inputs.items(instance.class).to_h do |item|
-          value = instance.public_send(item.name)
-          [item.name.to_s, value.nil? ? nil : item.type.dump(value)]
-        end
-        JSON.generate(values)
-      end
+      def inputs_json(instance) = JSON.generate(Snapshot::Inputs.dump(instance))
     end
   end
 end

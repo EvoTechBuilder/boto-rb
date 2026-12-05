@@ -16,18 +16,21 @@ module Boto
         # scope is the attribute every tag gets when the component has a .css (nil otherwise), given by the caller.
         Result = Data.define(:tree, :handlers, :blocks, :deps, :scope)
 
-        # registry finds the child components by their selector; path is the component's template.
-        def initialize(component_class, registry: Registry.new, path: Template.path_for(component_class), scope: nil)
+        # registry finds the child components by their selector; path is the component's template;
+        # helpers are the names of the project's client helpers, which an expression may call in the browser.
+        def initialize(component_class, registry: Registry.new, path: Template.path_for(component_class), scope: nil,
+                       helpers: [])
           @component = component_class
           @registry = registry
           @path = path
           @scope = scope
+          @helpers = helpers
         end
 
         def call
           # The template is UTF-8 whatever the locale says: a US-ASCII read fails on any accented text.
           tree = Template.parse(File.read(@path, encoding: "UTF-8"), path: @path)
-          walker = Walker.new(@component, registry: @registry, path: @path)
+          walker = Walker.new(@component, registry: @registry, path: @path, helpers: @helpers)
           nodes = walker.call(tree)
           Result.new(tree: nodes, handlers: walker.handlers, blocks: walker.blocks, deps: walker.deps, scope: @scope)
         end

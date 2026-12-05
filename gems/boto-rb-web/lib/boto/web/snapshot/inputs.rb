@@ -15,6 +15,14 @@ module Boto
           items(klass).to_h { |item| [item.name, coerce_value(item, dumped.fetch(item.name.to_s))] }
         end
 
+        # The values as the snapshot's "i" holds them: each one dumped by its type, nil when missing.
+        def self.dump(instance)
+          items(instance.class).to_h do |item|
+            value = instance.public_send(item.name)
+            [item.name.to_s, value.nil? ? nil : item.type.dump(value)]
+          end
+        end
+
         # A missing value stays nil, as the constructor leaves it.
         def self.coerce_value(item, value) = value.nil? ? nil : item.type.coerce(value)
 

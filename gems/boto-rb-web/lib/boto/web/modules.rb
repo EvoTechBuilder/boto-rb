@@ -4,9 +4,11 @@ module Boto
   module Web
     # The browser module of each component and view of a project: compiled on the first request, kept per class.
     class Modules
-      def initialize(registry:, scope: nil)
+      # client_helpers: the project's client helpers, name => compiled arrow (ProjectHelpers#client_helpers).
+      def initialize(registry:, scope: nil, client_helpers: {})
         @registry = registry
         @scope = scope
+        @client_helpers = client_helpers
         @classes = (registry.components + registry.views).to_h { [_1.name, _1] }.freeze
         @sources = {}
         @mutex = Mutex.new
@@ -27,7 +29,8 @@ module Boto
       private
 
       def compile(klass)
-        Compiler::ModuleWriter.new(klass, registry: @registry, scope: @scope&.call(klass)).source
+        Compiler::ModuleWriter.new(klass, registry: @registry, scope: @scope&.call(klass),
+                                          client_helpers: @client_helpers).source
       end
     end
   end

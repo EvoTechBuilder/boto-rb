@@ -29,3 +29,9 @@ test("truncate cuts at the length, with three dots, and counts characters", () =
   assert.equal(H.truncate("short"), "short");
   assert.equal(H.truncate("ááááá", { length: 4 }), "á...");
 });
+
+test("date keeps the day of the ISO text, and time the clock as it is written", () => {
+  assert.equal(H.date("2026-12-05"), "2026-12-05");
+  assert.equal(H.date("2026-12-05T23:30:00.000-03:00"), "2026-12-05");
+  assert.equal(H.time("2026-12-05T14:30:00.000-03:00"), "14:30");
+});

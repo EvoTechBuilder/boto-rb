@@ -9,6 +9,7 @@ require "support/templates/renderer_page"
 require "support/templates/renderer_badge"
 require "support/templates/scoped_badge"
 require "support/templates/writer_unbound_page"
+require "support/templates/renderer_helper"
 
 # The browser module must render the same HTML as the server, byte for byte, once the server's block contents
 # and the children's contents and snapshots are left out (the browser keeps those).
@@ -36,6 +37,14 @@ class ModuleParityTest < Minitest::Test
     $.$pending = () => false;
     process.stdout.write(mod.render($));
   JS
+
+  def test_a_client_helper_renders_the_same_in_the_browser
+    helpers = Boto::Web::ProjectHelpers.new([RendererClientShout])
+    renderer = Boto::Web::Renderer.new(snapshot: Boto::Web::Snapshot.new(key: KEY, ttl: 12 * 3600), registry: REGISTRY,
+                                       helpers: helpers.modules, client_helper_names: helpers.client_helper_names)
+
+    assert_parity RendererHelper.build(word: "oi"), renderer:, client_helpers: helpers.client_helpers
+  end
 
   def setup
     @renderer = Boto::Web::Renderer.new(snapshot: Boto::Web::Snapshot.new(key: KEY, ttl: 12 * 3600),
@@ -78,18 +87,18 @@ class ModuleParityTest < Minitest::Test
 
   private
 
-  def assert_parity(instance)
+  def assert_parity(instance, renderer: @renderer, client_helpers: {})
     skip "node is not installed" unless NODE
 
-    expected = normalize(@renderer.render(instance))
+    expected = normalize(renderer.render(instance))
 
-    assert_equal expected, render_in_browser(instance)
+    assert_equal expected, render_in_browser(instance, client_helpers:)
   end
 
-  def render_in_browser(instance)
+  def render_in_browser(instance, client_helpers: {})
     Dir.mktmpdir do |dir|
       path = File.join(dir, "component.mjs")
-      File.write(path, module_source(instance.class))
+      File.write(path, module_source(instance.class, client_helpers:))
       stdout, stderr, status = Open3.capture3("node", "--input-type=module", "-e", SCRIPT, path,
                                               JSON.generate(dumped(instance)), "#{ASSETS}hydrate.js")
       assert status.success?, stderr
@@ -97,9 +106,9 @@ class ModuleParityTest < Minitest::Test
     end
   end
 
-  def module_source(klass)
+  def module_source(klass, client_helpers: {})
     Boto::Web::Compiler::ModuleWriter.new(klass, registry: REGISTRY, scope: Boto::Web::ScopedCss.attribute(klass),
-                                                 base: ASSETS).source
+                                                 base: ASSETS, client_helpers:).source
   end
 
   # The values as the snapshot dumps them: what the browser receives.

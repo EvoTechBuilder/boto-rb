@@ -6,7 +6,7 @@ module Boto
       class Expression
         # Method calls: bare names, `pending?` and the client helpers, and calls on a value (fields, operators, ...).
         module Calls
-          HELPERS = %i[currency number pluralize truncate].freeze
+          HELPERS = Boto::Web::Helpers::NAMES
           IDENTIFIER = /\A[a-z_][a-z0-9_]*\z/
 
           private
@@ -23,14 +23,21 @@ module Boto
           end
 
           def bare_call(node)
-            return read_name(node.name) if plain?(node)
+            return plain_name(node.name) if plain?(node)
             return SERVER if node.block || node.arguments.nil?
 
             args = node.arguments.arguments
             return pending(args) if node.name == :pending?
-            return helper(node.name, args) if HELPERS.include?(node.name)
+            return helper(node.name, args) if HELPERS.include?(node.name) || @scope.client_helper?(node.name)
 
             SERVER
+          end
+
+          # A name is a local or a component name first; without either, a client helper with no argument.
+          def plain_name(name)
+            return client_helper(name, []) if !@scope.lookup(name) && @scope.client_helper?(name)
+
+            read_name(name)
           end
 
           def pending(args)
@@ -40,10 +47,22 @@ module Boto
           end
 
           def helper(name, args)
+            return client_helper(name, args) unless HELPERS.include?(name)
+
             values = visit_all(args)
             return SERVER unless values
 
             result("H.#{name}(#{values.map(&:js).join(", ")})", :string, deps_of(*values))
+          end
+
+          # The browser's copy takes positional arguments only, and its type is unknown, so nothing is operated on it.
+          def client_helper(name, args)
+            return SERVER if args.any?(Prism::KeywordHashNode)
+
+            values = visit_all(args)
+            return SERVER unless values
+
+            result("P.#{name}(#{values.map(&:js).join(", ")})", :any, deps_of(*values))
           end
 
           def plain?(node) = node.arguments.nil? && node.block.nil?

@@ -157,6 +157,13 @@ class RendererTest < Minitest::Test
     assert_includes html, "BOA!"
   end
 
+  def test_a_client_helper_is_called_on_the_server_too
+    renderer = Boto::Web::Renderer.new(snapshot: @snapshot, registry: REGISTRY, helpers: [RendererClientShout],
+                                       client_helper_names: [:shout])
+
+    assert_includes renderer.render(RendererHelper.build(word: "boa")), "boa!"
+  end
+
   def test_a_static_value_with_the_erb_closing_tag_is_written_as_is
     html = @renderer.render(RendererQuirks.build(n: 2))
 

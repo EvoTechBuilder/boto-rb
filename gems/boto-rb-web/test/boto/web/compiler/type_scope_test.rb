@@ -43,6 +43,21 @@ class TypeScopeTest < Minitest::Test
     assert_equal({ kind: :state, type: :boolean }, scope.lookup(:open))
   end
 
+  def test_a_client_helper_is_known_by_its_name
+    helpers = Boto::Web::Compiler::TypeScope.new(ExpressionTestCart, helpers: %i[money])
+
+    assert helpers.client_helper?(:money)
+    refute helpers.client_helper?(:open)
+    assert helpers.with_local(:x, :string).client_helper?(:money)
+  end
+
+  def test_without_a_component_only_the_locals_are_known
+    params = Boto::Web::Compiler::TypeScope.new(nil, locals: { value: :any })
+
+    assert_equal({ kind: :local, type: :any }, params.lookup(:value))
+    assert_nil params.lookup(:open)
+  end
+
   def test_with_local_keeps_the_other_names
     item = scope.with_local(:item, [:schema, ExpressionTestItem])
 

@@ -8,19 +8,20 @@ module Boto
       # The browser module of a component: render produces the HTML the server renders, and the other exports
       # are what the runtime needs to keep it in step (handlers, computeds, server blocks, deps and types).
       class ModuleWriter
-        # scope is the CSS attribute of the class (nil: none); helpers are the project's client helpers, task 8b.
-        def initialize(component_class, registry: Registry.new, scope: nil, base: "/boto-web/", helpers: [])
-          raise ArgumentError, "client helpers are not supported yet (task 8b)" if helpers.any?
-
+        # scope is the CSS attribute of the class (nil: none); client_helpers maps each project helper that runs in
+        # the browser to its compiled arrow (see ClientHelper).
+        def initialize(component_class, registry: Registry.new, scope: nil, base: "/boto-web/", client_helpers: {})
           @component = component_class
           @base = base
-          @scope = TypeScope.new(component_class)
-          @result = Analysis.new(component_class, registry:, scope:).call
+          @client_helpers = client_helpers
+          @helper_names = client_helpers.keys.freeze
+          @scope = TypeScope.new(component_class, helpers: @helper_names)
+          @result = Analysis.new(component_class, registry:, scope:, helpers: @helper_names).call
         end
 
         def source
-          [imports, render_export, handlers_export, computeds_export, blocks_export, deps_export, types_export,
-           live_export].join("\n") + "\n"
+          [imports, helpers_export, render_export, handlers_export, computeds_export, blocks_export, deps_export,
+           types_export, live_export].join("\n") + "\n"
         end
 
         private
@@ -35,6 +36,12 @@ module Boto
           JS
         end
 
+        # P is the project's client helpers, called by the template as P.name(...), as H holds the series ones.
+        def helpers_export
+          entries = @client_helpers.map { |name, js| "#{name}: #{js}" }
+          "const P = Object.freeze({ #{entries.join(", ")} });\n"
+        end
+
         def render_export = "export const render = ($) => `#{TemplateJs.new(@result, @scope).call}`;\n"
 
         def handlers_export = "export const handlers = #{HandlersJs.new(@result).call};\n"
@@ -43,7 +50,7 @@ module Boto
           entries = @component.definition.computeds.filter_map do |name|
             node = ComputedBody.of(@component, name) or next
 
-            result = Expression.compile_node(node, TypeScope.new(@component))
+            result = Expression.compile_node(node, TypeScope.new(@component, helpers: @helper_names))
             "#{name}: ($) => #{result.js}" unless result.equal?(Expression::SERVER)
           end
           "export const computeds = { #{entries.join(", ")} };\n"

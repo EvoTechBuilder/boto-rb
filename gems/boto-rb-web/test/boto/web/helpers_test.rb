@@ -24,6 +24,14 @@ class HelpersTest < Minitest::Test
     assert_equal "2 items", Helpers.pluralize(2, "item")
   end
 
+  def test_date_and_time_write_the_iso_day_and_the_clock
+    moment = Time.new(2026, 12, 5, 14, 30, 0, "-03:00")
+
+    assert_equal "2026-12-05", Helpers.date(Date.new(2026, 12, 5))
+    assert_equal "2026-12-05", Helpers.date(moment)
+    assert_equal "14:30", Helpers.time(moment)
+  end
+
   def test_truncate_keeps_the_length_with_the_dots
     assert_equal "abcde...", Helpers.truncate("abcdefghij", length: 8)
     assert_equal "abc", Helpers.truncate("abc", length: 8)

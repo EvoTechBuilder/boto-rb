@@ -15,11 +15,11 @@ module Boto
           # Every state, input and computed the template reads, handlers included.
           def deps = @root.deps
 
-          def initialize(component, registry:, path:)
+          def initialize(component, registry:, path:, helpers: [])
             @component = component
             @registry = registry
             @path = path
-            @scope = TypeScope.new(component)
+            @scope = TypeScope.new(component, helpers:)
             @handlers = {}
             @handlers_check = Handlers.new(component, path:)
             @frames = []

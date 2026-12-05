@@ -266,6 +266,23 @@ class ExpressionTest < Minitest::Test
                                               deps: [:coupon]
   end
 
+  def test_series_helpers_for_dates_and_times
+    assert_js "time(coupon)", js: "H.time($.coupon)", type: :string, deps: [:coupon]
+    assert_js "date(coupon)", js: "H.date($.coupon)", type: :string, deps: [:coupon]
+  end
+
+  def test_client_helper_calls_go_to_the_project_const
+    helper_scope = Boto::Web::Compiler::TypeScope.new(ExpressionTestCart, helpers: %i[money])
+
+    assert_js "money(discount)", js: "P.money($.discount)", type: :any, deps: [:discount], scope: helper_scope
+    assert_js "money", js: "P.money()", type: :any, scope: helper_scope
+    assert_server "money(discount, precision: 2)", scope: helper_scope
+  end
+
+  def test_a_name_that_is_not_a_client_helper_stays_on_the_server
+    assert_server "money(discount)"
+  end
+
   def test_pending_takes_a_literal_name
     assert_js "pending?(:checkout)", js: '$.$pending("checkout")', type: :boolean
     assert_server "pending?(name)"

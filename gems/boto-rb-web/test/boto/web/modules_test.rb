@@ -40,6 +40,13 @@ class ModulesTest < Minitest::Test
     refute_same first, @modules.fetch("RendererBadge")
   end
 
+  def test_the_client_helpers_reach_the_module_of_each_class
+    helpers = { shout: "(text) => text" }
+    modules = Boto::Web::Modules.new(registry: REGISTRY, client_helpers: helpers)
+
+    assert_includes modules.fetch("RendererBadge"), "const P = Object.freeze({ shout: (text) => text });"
+  end
+
   def test_the_scope_of_each_class_reaches_its_module
     modules = Boto::Web::Modules.new(registry: REGISTRY, scope: ->(_klass) { "data-scoped" })
 

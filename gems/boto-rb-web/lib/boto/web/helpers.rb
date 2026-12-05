@@ -6,6 +6,9 @@ module Boto
   module Web
     # Display helpers for templates. The browser's helpers.js mirrors these rules: keep them in step.
     module Helpers
+      # The series helpers: a project's helper cannot reuse one of these names.
+      NAMES = %i[number currency date time pluralize truncate].freeze
+
       module_function
 
       # Rounds half up, groups thousands with "." and writes the decimals with ",".
@@ -20,6 +23,12 @@ module Boto
       end
 
       def currency(value) = "R$ #{number(value, precision: 2)}"
+
+      # The ISO day, as the snapshot writes a date (2026-12-05).
+      def date(value) = value.strftime("%Y-%m-%d")
+
+      # The hour and minute on the clock of the value, as the snapshot writes it (14:30).
+      def time(value) = value.strftime("%H:%M")
 
       def pluralize(count, word) = "#{count} #{count == 1 ? word : "#{word}s"}"
 

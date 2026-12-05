@@ -9,6 +9,7 @@ require "support/templates/writer_server_handler"
 require "support/templates/writer_live_page"
 require "support/templates/writer_unbound_page"
 require "support/templates/scoped_badge"
+require "support/templates/renderer_helper"
 
 class ModuleWriterTest < Minitest::Test
   ModuleWriter = Boto::Web::Compiler::ModuleWriter
@@ -99,9 +100,18 @@ class ModuleWriterTest < Minitest::Test
     assert_includes source, "<span data-sab12cd34"
   end
 
-  def test_client_helpers_are_refused_until_they_are_supported
-    error = assert_raises(ArgumentError) { ModuleWriter.new(RendererCart, helpers: %w[Money]) }
+  def test_a_client_helper_is_a_const_of_the_module_that_the_template_calls
+    helpers = Boto::Web::ProjectHelpers.new([RendererClientShout]).client_helpers
+    source = ModuleWriter.new(RendererHelper, client_helpers: helpers).source
 
-    assert_includes error.message, "task 8b"
+    assert_includes source, %(const P = Object.freeze({ shout: (text) => `${R.str(text)}!` });)
+    assert_includes source, "${esc(P.shout($.word))}"
+  end
+
+  def test_a_helper_that_is_not_a_client_one_stays_on_the_server
+    source = ModuleWriter.new(RendererHelper).source
+
+    refute_includes source, "P.shout"
+    assert_includes source, %(data-block="b1")
   end
 end

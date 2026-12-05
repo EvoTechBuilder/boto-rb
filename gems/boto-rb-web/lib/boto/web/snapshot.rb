@@ -35,7 +35,7 @@ module Boto
       def dump(instance)
         json = JSON.generate(
           "c" => instance.class.name,
-          "i" => dump_values(instance, Inputs.items(instance.class)),
+          "i" => Inputs.dump(instance),
           "s" => dump_values(instance, instance.class.definition.states.values),
           "t" => @clock.call.to_i
         )
