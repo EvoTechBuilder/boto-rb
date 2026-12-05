@@ -82,6 +82,17 @@ class Boto::App::BuilderTest < Minitest::Test
     assert_includes error.message, __FILE__
   end
 
+  def test_unrouted_entry_runs_through_run_without_a_route_of_its_own
+    extension = lambda do |builder|
+      entry = builder.unrouted_entry(BuilderTestExtra::Page, ["GET", "/unrouted"])
+      builder.raw("POST", "/run-unrouted", ->(env) { builder.run(entry, {}, env) })
+    end
+    app = build_app(extensions: [extension])
+
+    assert_equal({ "ok" => true }, json(app, "POST", "/run-unrouted"))
+    assert_equal 404, Rack::MockRequest.new(app).get("/extra").status
+  end
+
   def test_without_extensions_the_app_is_unchanged
     app = build_app(extensions: [])
 

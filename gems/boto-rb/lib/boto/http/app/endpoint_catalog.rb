@@ -31,6 +31,15 @@ module Boto
         register(endpoint, @namespace)
       end
 
+      # An endpoint an app extension runs with no route of its own: the same checks and plugins as a routed one, and
+      # the route only names the entry (metrics, stream limits). The router does not know it.
+      def unrouted_entry(endpoint, route)
+        prepare!(endpoint)
+        @entry_builder.entry_for(endpoint, endpoint_plugins_for(endpoint), route, nil)
+      rescue ArgumentError => e
+        raise BootError, "#{endpoint.name}: #{e.message}"
+      end
+
       private
 
       def discover(namespace)
@@ -57,10 +66,14 @@ module Boto
         value < Boto::Endpoint && !value.route.nil?
       end
 
-      def register(endpoint, namespace)
+      def prepare!(endpoint)
         check_path_params!(endpoint)
         endpoint.compile!
         check_skips!(endpoint)
+      end
+
+      def register(endpoint, namespace)
+        prepare!(endpoint)
         version = @versions[ApiVersion.of(endpoint, namespace)]
         route = route_for_version(endpoint, version)
         claim_route!(endpoint, route)

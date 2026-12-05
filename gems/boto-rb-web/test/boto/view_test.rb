@@ -90,6 +90,14 @@ class ViewTest < Minitest::Test
     assert_raises(ArgumentError) { Class.new(Boto::View) { layout "print" } }
   end
 
+  def test_instance_for_coerces_the_params_and_skips_the_mount
+    page = OrderPage.instance_for(id: "7")
+
+    assert_equal 7, page.id
+    assert_equal 1, page.page
+    assert_nil page.label
+  end
+
   def test_component_has_no_route_methods
     refute Boto::Component.respond_to?(:get)
     refute Boto::Component.respond_to?(:post)

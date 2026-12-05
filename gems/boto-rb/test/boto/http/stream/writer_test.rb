@@ -275,6 +275,24 @@ class StreamWriterTest < Minitest::Test
     assert_equal "event: status\ndata: {\"status\":\"ok\"}\n\n", io.text
   end
 
+  def test_forward_with_a_frame_writes_any_event_with_the_frame_data_and_skips_the_declared_check
+    io = FakeIO.new
+    writer = build_writer(io:, events: {})
+    sub = subscription
+    sub.push(channel_message(:order_placed, { "secret" => "x" }, id: 4))
+    sub.push(channel_message(:order_placed, { "secret" => "y" }))
+    frame = ->(message) { { channel: message.channel } }
+    assert_raises(Boto::Stream::Closed) do
+      Sync do |task|
+        task.async { sleep CLOSE_DELAY; sub.close(:closed) }
+        writer.forward(sub, after: 3, frame:)
+      end
+    end
+
+    assert_equal "id: 4\nevent: order_placed\ndata: {\"channel\":\"c\"}\n\n" \
+                 "event: order_placed\ndata: {\"channel\":\"c\"}\n\n", io.text.delete_prefix("retry: 3000\n\n")
+  end
+
   def test_forward_coerces_json_times_back_to_the_same_iso_8601
     io = FakeIO.new
     writer = build_writer(io:, events: { at: CLOCK_TIME })

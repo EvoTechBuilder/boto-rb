@@ -48,9 +48,11 @@ module Boto
         nil
       end
 
-      def forward(subscription, after: nil)
+      # frame: turns each message into the data of an event named after the message itself, for streams without
+      # declared events (the views); without it, the message's event must be declared and its schema encodes the data.
+      def forward(subscription, after: nil, frame: nil)
         subscription.each(idle: -> { heartbeat }, idle_every: @heartbeat_seconds) do |message|
-          forward_message(message, after)
+          forward_message(message, after, frame)
         end
         @observer.overflow(@route) if subscription.close_reason == :overflow
         close_with(SUBSCRIPTION_REASONS.fetch(subscription.close_reason, END_REASON))
@@ -77,10 +79,12 @@ module Boto
       private
 
       # Channel messages carry JSON (String keys, ISO 8601 times), so they are coerced before serializing.
-      def forward_message(message, after)
+      def forward_message(message, after, frame)
+        return if after_cursor?(message.id, after)
+        return deliver_frame(message.event, message.id) { frame.call(message) } if frame
+
         # The channel contract belongs to the project: an undeclared event is skipped, not an error.
         return unless @events.key?(message.event)
-        return if after_cursor?(message.id, after)
 
         schema = @events.fetch(message.event)
         deliver_event(message.event, message.id) { schema.serialize(schema.coerce(message.data)) }
@@ -90,9 +94,15 @@ module Boto
         after.is_a?(Integer) && id.is_a?(Integer) && id <= after
       end
 
-      def deliver_event(name, id)
+      def deliver_event(name, id, &)
         check_open!
         raise ArgumentError, "undeclared event: #{name.inspect}" unless @events.key?(name)
+
+        deliver_frame(name, id, &)
+      end
+
+      def deliver_frame(name, id)
+        check_open!
         raise ArgumentError, "invalid event id: #{id.inspect}" unless Format.valid_id?(id)
 
         json = encode { yield }

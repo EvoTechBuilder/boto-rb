@@ -26,11 +26,16 @@ module Boto
 
       # Coerces the params the way an endpoint does, then builds the page and runs its mount.
       def build(**attrs)
-        ensure_known_attributes!(attrs)
-        page = new(params.call(path: attrs, query: NO_INPUT, body: NO_INPUT), attrs.slice(*definition.state_names))
+        page = instance_for(**attrs)
         page.mount
         page.clear_changes!
         page
+      end
+
+      # The page with its params coerced and no mount: what reads the page without loading its data (the channels).
+      def instance_for(**attrs)
+        ensure_known_attributes!(attrs)
+        new(params.call(path: attrs, query: NO_INPUT, body: NO_INPUT), attrs.slice(*definition.state_names))
       end
 
       # Symbol name of the layout in _layouts/, or false for a page without one. Inherited by subclasses.

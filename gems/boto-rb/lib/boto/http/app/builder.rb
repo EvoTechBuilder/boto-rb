@@ -28,6 +28,11 @@ module Boto
         @catalog.register_extra(klass)
       end
 
+      # An endpoint run without a route of its own, for an extension's own route to call through #run.
+      def unrouted_entry(endpoint, route)
+        @catalog.unrouted_entry(endpoint, route)
+      end
+
       # A route answered by a Rack handler. The global plugins still wrap it; no endpoint plugin does.
       def raw(verb, path, handler)
         entry = raw_entry(path, handler)

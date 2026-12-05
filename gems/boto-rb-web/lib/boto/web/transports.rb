@@ -13,6 +13,9 @@ module Boto
       def json(status, body)
         App::RackResponse.new(status: status, headers: { "content-type" => JSON_TYPE }, body: [JSON.generate(body)])
       end
+
+      # The signed values, dumped as the snapshot holds them; the params coerce them back, as they do from a URL.
+      def path_params(view) = Snapshot::Inputs.dump(view).transform_keys(&:to_sym)
     end
   end
 end
