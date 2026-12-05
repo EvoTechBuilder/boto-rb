@@ -10,6 +10,9 @@ module Boto
         COMPONENTS_MODULE = "Components"
         COMPONENTS_FOLDER = ProjectLayout::COMPONENTS_FOLDER
         SELECTOR_PREFIX = "boto-"
+        # A custom element name reads with hyphens: stock_badge becomes boto-stock-badge.
+        WORD_SEPARATOR = "_"
+        TAG_SEPARATOR = "-"
         STATE_MACRO = "state"
         TEMPLATE = "template.html.erb"
         TEMPLATE_SUFFIX = ".html.erb"
@@ -37,7 +40,7 @@ module Boto
 
         def locals
           super.merge(
-            selector: "#{SELECTOR_PREFIX}#{item.relative_path}", test_name: item.relative_path,
+            selector: "#{SELECTOR_PREFIX}#{item.relative_path.tr(WORD_SEPARATOR, TAG_SEPARATOR)}", test_name: item.relative_path,
             states: fields.map { _1.declaration(STATE_MACRO) }
           )
         end

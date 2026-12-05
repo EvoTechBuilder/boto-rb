@@ -30,6 +30,12 @@ class Boto::CLI::GenerateComponentTest < Minitest::Test
     RUBY
   end
 
+  def test_a_name_with_underscores_gets_a_hyphenated_selector
+    generate(%w[component painel stock_badge --skip-tests])
+
+    assert_includes read(COMPONENT_PATH.sub("cart", "stock_badge")), 'selector "boto-stock-badge"'
+  end
+
   def test_component_lives_in_the_private_components_folder_with_its_template
     generate(%w[component painel cart --skip-tests])
 

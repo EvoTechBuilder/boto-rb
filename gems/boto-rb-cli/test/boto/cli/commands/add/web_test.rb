@@ -53,7 +53,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
       add_command(%w[web painel], cwd: dir).call
 
       plugins = read(dir, "apps/painel/config/plugins.rb")
-      assert_equal %w[health hosts sessions csrf secure_headers], plugins.scan(/plugin\.use :(\w+)/).flatten
+      assert_equal %w[health hosts secure_headers sessions csrf], plugins.scan(/plugin\.use :(\w+)/).flatten
       refute_match(/\bif\b/, plugins)
     end
   end

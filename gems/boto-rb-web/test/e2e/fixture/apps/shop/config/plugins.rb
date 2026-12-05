@@ -5,9 +5,9 @@
 Boto::Plugin.configure do |plugin|
   plugin.use :health
   plugin.use :hosts, allow: plugin.env.fetch("ALLOWED_HOSTS", "").split(",").reject(&:empty?)
+  plugin.use :secure_headers
   plugin.use :sessions
   plugin.use :csrf
-  plugin.use :secure_headers
   # The orders page follows a channel, and the operations publish on it.
   plugin.use :pubsub
 end
