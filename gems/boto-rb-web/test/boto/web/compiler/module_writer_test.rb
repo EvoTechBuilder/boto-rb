@@ -24,7 +24,7 @@ class ModuleWriterTest < Minitest::Test
     %w[render handlers computeds blocks deps types live].each do |name|
       assert_includes @source, "export const #{name} = "
     end
-    assert_includes @source, %(import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "../html.js";)
+    assert_includes @source, %(import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "../template/html.js";)
   end
 
   def test_the_imports_are_relative_so_the_app_can_be_mounted_under_a_prefix
@@ -96,7 +96,7 @@ class ModuleWriterTest < Minitest::Test
   def test_a_child_writes_its_inputs_as_the_server_does
     source = ModuleWriter.new(RendererPage, registry: REGISTRY).source
 
-    assert_includes source, %(import { dehydrate } from "../hydrate.js";)
+    assert_includes source, %(import { dehydrate } from "../template/hydrate.js";)
     assert_includes source, %(JSON.stringify({ "count": dehydrate("integer", (2)) }))
   end
 

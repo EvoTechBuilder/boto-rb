@@ -13,14 +13,14 @@ class Boto::Web::AssetsTest < Minitest::Test
   BUNDLE = File.expand_path("../../../assets/boto-web", __dir__)
 
   def test_runtime_script_is_served_as_javascript_without_its_comment_lines
-    response = get("/boto-web/runtime.js")
+    response = get("/boto-web/runtime/runtime.js")
     body = response.body
 
     assert_equal 200, response.status
     assert_equal "text/javascript; charset=utf-8", response.headers["content-type"]
     assert_empty body.split("\n").grep(COMMENT_LINE)
-    assert_equal served_source("runtime.js"), body
-    assert_operator body.bytesize, :<, File.read(File.join(BUNDLE, "runtime.js")).bytesize
+    assert_equal served_source("runtime/runtime.js"), body
+    assert_operator body.bytesize, :<, File.read(File.join(BUNDLE, "runtime/runtime.js")).bytesize
   end
 
   def test_stylesheet_is_served_untouched
@@ -35,6 +35,19 @@ class Boto::Web::AssetsTest < Minitest::Test
     assert_equal 404, get("/boto-web/..%2Fapp.rb").status
     assert_equal 404, get("/boto-web/..").status
     assert_equal 404, get("/boto-web/missing.js").status
+  end
+
+  def test_a_file_in_a_known_folder_is_served
+    response = get("/boto-web/dom/morph.js")
+
+    assert_equal 200, response.status
+    assert_equal "text/javascript; charset=utf-8", response.headers["content-type"]
+  end
+
+  def test_a_path_outside_the_known_folders_is_not_a_file
+    assert_equal 404, get("/boto-web/dom/../boot.js").status
+    assert_equal 404, get("/boto-web/x/y/z.js").status
+    assert_equal 404, get("/boto-web/runtime/dom/morph.js").status
   end
 
   def test_component_module_is_served_by_its_class_name

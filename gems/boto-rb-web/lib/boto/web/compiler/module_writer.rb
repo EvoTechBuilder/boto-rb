@@ -29,11 +29,11 @@ module Boto
 
         def imports
           <<~JS
-            import { D } from "#{@base}decimal.js";
-            import { R } from "#{@base}ruby.js";
-            import { H } from "#{@base}helpers.js";
-            import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "#{@base}html.js";
-            import { dehydrate } from "#{@base}hydrate.js";
+            import { D } from "#{@base}template/decimal.js";
+            import { R } from "#{@base}template/ruby.js";
+            import { H } from "#{@base}template/helpers.js";
+            import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "#{@base}template/html.js";
+            import { dehydrate } from "#{@base}template/hydrate.js";
           JS
         end
 

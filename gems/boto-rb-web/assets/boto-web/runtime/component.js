@@ -1,0 +1,138 @@
+// A component in the browser: its scope, its render, its events, [(model)] and its server blocks.
+
+import { batch, effect } from "./signals.js";
+import { createScope } from "./scope.js";
+import { readPayload } from "../net/token.js";
+import { morph, ownerOf } from "../dom/morph.js";
+import { MODEL_EVENTS, declaredTypes, eventData, listen } from "./events.js";
+import { actionEnvelope, blockEnvelope, refreshEnvelope } from "../net/protocol.js";
+
+const INPUT_DELAY_MS = 100;
+
+// The data-path of each component from the view down to this one (the view has none).
+export function pathOf(root) {
+  const path = [];
+  for (let el = root; el; el = ownerOf(el)) {
+    if (el.dataset.path) path.unshift(el.dataset.path);
+  }
+  return path;
+}
+
+export function mountComponent(root, { module, runtime }) {
+  const scope = createScope({ module, payload: readPayload(root.dataset.snapshot) });
+  const context = { root, module, scope, runtime, timers: new WeakMap(), listened: new Set() };
+
+  effect(() => {
+    morph(root, module.render(scope.$));
+    // Deferred, so this effect does not track the children's signals.
+    queueMicrotask(() => {
+      syncChildInputs(root, runtime);
+      runtime.hooks.sync(root, { owner: root, update: true });
+    });
+    for (const type of declaredTypes(root)) listen(context, type, invokeHandler);
+  });
+  for (const type of MODEL_EVENTS) listen(context, type, invokeHandler);
+  for (const [id, deps] of Object.entries(module.blocks ?? {})) watchBlock(context, id, deps);
+
+  // A burst of input changes sends one refresh, INPUT_DELAY_MS after the last one.
+  const refreshInputs = () => exchange(context, (params) => refreshEnvelope({ ...params, inputs: scope.inputs() }));
+  let inputTimer;
+  return {
+    scope,
+    refresh: () => exchange(context, refreshEnvelope),
+    setInputs(values) {
+      if (!scope.setInputs(values)) return;
+      clearTimeout(inputTimer);
+      inputTimer = setTimeout(refreshInputs, INPUT_DELAY_MS);
+    },
+  };
+}
+
+// The data-inputs the parent's render writes on each direct child reach that child.
+export function syncChildInputs(root, runtime) {
+  for (const el of root.querySelectorAll("[data-component][data-inputs]")) {
+    if (ownerOf(el) !== root) continue;
+    runtime.componentOf(el)?.setInputs(JSON.parse(el.dataset.inputs));
+  }
+}
+
+// An action is pending while the server answers; the answer is applied before the flag goes down.
+export async function runAction(context, action, args) {
+  context.scope.setPending(action, true);
+  try {
+    return await exchange(context, (params) => actionEnvelope({ ...params, action, args }));
+  } finally {
+    context.scope.setPending(action, false);
+  }
+}
+
+// The view and the component are read when the envelope is built, so a retry sends the renewed ones.
+// The changed values of the last envelope built are the ones the answer settles.
+async function exchange(context, build) {
+  let sent = {};
+  const response = await context.runtime.send(() => {
+    const params = requestParams(context);
+    sent = params.changed;
+    return build(params);
+  });
+  return applyResponse(response, context, sent);
+}
+
+function requestParams({ root, scope, runtime }) {
+  return {
+    view: runtime.viewToken(),
+    path: pathOf(root),
+    component: root.dataset.snapshot,
+    changed: scope.changed(),
+  };
+}
+
+export function applyResponse(response, { root, scope, runtime }, sent = {}) {
+  runtime.setViewToken(response.view);
+  if (response.component) root.dataset.snapshot = response.component;
+  scope.settle(sent);
+  scope.apply(response.states ?? {});
+  replaceBlocks(root, response.blocks ?? {}, runtime);
+  for (const { name, data } of response.events ?? []) {
+    root.dispatchEvent(new CustomEvent(name, { detail: data, bubbles: true }));
+  }
+  return response;
+}
+
+function replaceBlocks(root, blocks, runtime) {
+  for (const [id, html] of Object.entries(blocks)) {
+    for (const el of blocksOf(root, id)) {
+      el.innerHTML = html;
+      runtime.mount(el);
+    }
+  }
+  if (Object.keys(blocks).length) runtime.hooks.sync(root, { owner: root, update: false });
+}
+
+function blocksOf(root, id) {
+  return [...root.querySelectorAll("boto-block")].filter((el) => el.dataset.block === id && ownerOf(el) === root);
+}
+
+// A block is asked again when one of its deps changes; the first run is the render the page already has.
+// The request waits a microtask: building it reads changed(), which must not track the effect.
+function watchBlock(context, id, deps) {
+  const { $ } = context.scope;
+  let first = true;
+  effect(() => {
+    for (const name of deps) void $[name];
+    if (first) {
+      first = false;
+      return;
+    }
+    queueMicrotask(() => exchange(context, (params) => blockEnvelope({ ...params, block: id })));
+  });
+}
+
+function invokeHandler(context, el, handlerId, ev) {
+  const { $ } = context.scope;
+  const handler = context.module.handlers[handlerId];
+  const event = eventData(ev);
+  const locals = JSON.parse(el.dataset.locals ?? "{}");
+  if (handler.assign) return batch(() => handler.assign($, event, locals));
+  return runAction(context, handler.action, handler.args($, event, locals));
+}

@@ -1,8 +1,8 @@
 
-import { createRuntime } from "./runtime.js";
-import { createNavigation } from "./navigation.js";
-import { HttpTransport } from "./transport.js";
-import { appBase } from "./base.js";
+import { createRuntime } from "./runtime/runtime.js";
+import { createNavigation } from "./dom/navigation.js";
+import { HttpTransport } from "./net/transport.js";
+import { appBase } from "./net/base.js";
 
 const runtime = createRuntime({
   transport: globalThis.botoTransport ?? new HttpTransport({ base: appBase(import.meta.url) }),

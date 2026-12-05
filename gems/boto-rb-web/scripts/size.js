@@ -12,8 +12,9 @@ export const RUNTIME_DIR = fileURLToPath(new URL("../assets/boto-web/", import.m
 export const servedSource = (source) => source.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
 
 // The runtime is measured as one bundle: all the .js files as served, concatenated, gzipped at level 9.
+// The walk is recursive and sorted by the relative path, so the size does not depend on the directory order.
 export function runtimeSize(dir = RUNTIME_DIR) {
-  const source = readdirSync(dir)
+  const source = readdirSync(dir, { recursive: true })
     .filter((name) => name.endsWith(".js"))
     .sort()
     .map((name) => servedSource(readFileSync(join(dir, name), "utf8")))

@@ -6,7 +6,9 @@ module Boto
     # .js files go out without the lines that are only a comment: the same rule scripts/size.js measures.
     class Assets
       DIRECTORY = File.expand_path("../../../assets/boto-web", __dir__)
-      FILE_PATTERN = %r{\A([a-z0-9_-]+)\.(js|css)\z}
+      # Root files, one folder level under runtime, dom, net and template, and template/ruby. Dots only before the ext.
+      FILE_PATTERN = %r{\A(?:(?:runtime|dom|net)/|template/(?:ruby/)?)?[a-z0-9_-]+\.(js|css)\z}
+      FILE_PARAMS = %i[folder subfolder file].freeze
       COMPONENT_PATTERN = /\A([A-Za-z0-9_-]+)\.js\z/
       COMMENT_LINE = %r{\A\s*//}
       CONTENT_TYPES = { "js" => "text/javascript; charset=utf-8", "css" => "text/css; charset=utf-8" }.freeze
@@ -21,12 +23,13 @@ module Boto
         @served = {}
       end
 
-      # GET /boto-web/:file. The pattern refuses any path part, so ".." and encoded separators never reach the disk.
+      # GET /boto-web/[:folder/[:subfolder/]]:file. The pattern accepts only the known folders: "..", encoded
+      # separators never reach the disk.
       def file(env)
-        match = FILE_PATTERN.match(path_param(env, :file))
+        match = FILE_PATTERN.match(env[Boto::App::PATH_PARAMS_KEY].values_at(*FILE_PARAMS).compact.join("/"))
         return NOT_FOUND unless match && File.file?(File.join(@directory, match[0]))
 
-        [200, { "content-type" => CONTENT_TYPES.fetch(match[2]) }, [@served[match[0]] ||= read(match[0], match[2])]]
+        [200, { "content-type" => CONTENT_TYPES.fetch(match[1]) }, [@served[match[0]] ||= read(match[0], match[1])]]
       end
 
       # GET /boto-web/components/:name. The URL name is the class name with "--" for "::"; the registry decides.

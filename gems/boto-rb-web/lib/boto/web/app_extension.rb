@@ -9,7 +9,8 @@ module Boto
       EVENTS_PATH = "/_boto/web/events"
       # The label of the events entries: they share one route, the router never matches them.
       EVENTS_ROUTE = ["GET", EVENTS_PATH].freeze
-      ASSETS_PATH = "/boto-web/:file"
+      # The runtime has a folder per concern (runtime/, dom/, net/, template/ruby/): one route per depth.
+      ASSETS_PATHS = %w[/boto-web/:file /boto-web/:folder/:file /boto-web/:folder/:subfolder/:file].freeze
       COMPONENTS_PATH = "/boto-web/components/:name"
 
       def call(builder)
@@ -39,7 +40,7 @@ module Boto
 
       def install_assets(builder, modules)
         assets = Assets.new(modules: modules)
-        builder.raw("GET", ASSETS_PATH, assets.method(:file))
+        ASSETS_PATHS.each { |path| builder.raw("GET", path, assets.method(:file)) }
         builder.raw("GET", COMPONENTS_PATH, assets.method(:component))
       end
     end

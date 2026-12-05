@@ -108,7 +108,7 @@ class ModuleParityTest < Minitest::Test
       path = File.join(dir, "boto-web", "components", "component.mjs")
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, module_source(instance.class, client_helpers:))
-      hydrate = "file://#{File.join(dir, 'boto-web', 'hydrate.js')}"
+      hydrate = "file://#{File.join(dir, 'boto-web', 'template', 'hydrate.js')}"
       stdout, stderr, status = Open3.capture3("node", "--input-type=module", "-e", SCRIPT, path,
                                               JSON.generate(dumped(instance)), hydrate)
       assert status.success?, stderr
