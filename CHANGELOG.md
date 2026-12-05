@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-05
+
 ### Added
 - New gem `boto-rb-web`, experimental until 1.0: stateful views and components, rendered on the server and updated in the browser. `Boto::View` declares a page with the endpoint DSL (`get`, `param`, `layout`, `authorize`, `skip`) and `def mount`; `Boto::Component` declares `state`, `input`, `computed`, `arg`, `action def`, `selector` and `subscribe`; `Boto::Helper` declares `client def` methods shared by the project's views.
 - The `web` template, experimental until 1.0: `boto add web <name> [--css tailwind]` creates a project with pages in `src/views/`, components in `src/views/_components/`, layouts in `src/views/_layouts/`, CSS in `src/assets/application.css` and browser hooks in `src/assets/hooks/`.
