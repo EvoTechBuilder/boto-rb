@@ -4,6 +4,7 @@ require "test_helper"
 require "rack/mock"
 require "stringio"
 require "json"
+require "support/web_app_helpers"
 require "support/app/endpoints/counter"
 require "support/app/endpoints/open"
 require "support/app/endpoints/ticket"
@@ -14,11 +15,7 @@ require "support/app_layout"
 
 # Views inside a real Boto::App: each view runs the pipeline of an endpoint, and /_boto/web runs the view's pipeline.
 class Boto::Web::AppTest < Minitest::Test
-  SECRET = "0123456789abcdef0123456789abcdef-web-app"
-  TOKEN = "alpha"
-  ENV_HASH = { "BOTO_SECRET_KEY" => SECRET }.freeze
-  ACTIONS = "/_boto/web"
-  AUTHORIZATION = "HTTP_AUTHORIZATION"
+  include WebAppHelpers
 
   def test_page_renders_the_view_in_the_html_layout_through_the_project_pipeline
     response = get(build_app, "/counter", bearer)
@@ -125,30 +122,10 @@ class Boto::Web::AppTest < Minitest::Test
 
   end
 
-  def build_app(plugins: [auth], namespace: WebAppProject)
-    Boto::App.new(namespace: namespace, plugins: plugins, env_name: "test", env: ENV_HASH, error_output: StringIO.new,
-                  extensions: [Boto::Web::AppExtension.new], extension_options: { web: {} },
-                  project_layout: WebAppLayout::LAYOUT)
-  end
-
-  def auth = Boto::Plugins::Auth.new(env_name: "test", strategy: :bearer, tokens: [TOKEN])
-
   def csrf_plugins
     sessions = Boto::Plugins::Sessions.new(env_name: "test", env: ENV_HASH, secure: false)
     [sessions, Boto::Plugins::Csrf.new(env_name: "test"), auth]
   end
 
-  def bearer = { AUTHORIZATION => "Bearer #{TOKEN}" }
-
   def counter_token = Boto::Web::AppTest.snapshot.dump(WebAppProject::Views::Counter.build)
-
-  def action_envelope(view, action, args = {})
-    { "v" => 1, "kind" => "action", "view" => view, "path" => [], "changed" => {}, "action" => action, "args" => args }
-  end
-
-  def get(app, path, headers = {}) = Rack::MockRequest.new(app).get(path, headers)
-
-  def post_envelope(app, envelope, headers = {})
-    Rack::MockRequest.new(app).post(ACTIONS, headers.merge("CONTENT_TYPE" => "application/json", input: JSON.generate(envelope)))
-  end
 end

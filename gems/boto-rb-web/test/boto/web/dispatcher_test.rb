@@ -5,6 +5,7 @@ require "support/dispatch/page"
 require "support/dispatch/fresh"
 require "support/dispatch/panel"
 require "support/dispatch/badge"
+require "support/dispatch/cookie"
 
 class DispatcherTest < Minitest::Test
   KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: "0123456789abcdef0123456789abcdef-dispatch")
@@ -218,4 +219,29 @@ class DispatcherTest < Minitest::Test
 
     assert_equal 2, @snapshot.load(body["view"]).count
   end
+
+  def test_the_page_reads_the_request_of_the_call_in_its_mount
+    token = @snapshot.dump(DispatchCookie.instance_for)
+
+    status, body = dispatcher(registry: Boto::Web::Registry.new(views: [DispatchCookie])).call(refresh(view: token), env: request_env)
+
+    assert_equal [200, { "currency" => "USD" }], [status, body["states"]]
+  end
+
+  def test_a_child_component_is_rendered_without_the_request
+    status, body = @dispatcher.call(child, env: request_env)
+
+    assert_equal 200, status
+    refute_respond_to @snapshot.load(body["component"], component: DispatchBadge), :request
+  end
+
+  def test_the_request_does_not_change_the_answer_of_an_action
+    _, with_request = @dispatcher.call(action("bump", args: BUMP), env: request_env)
+    _, without_request = @dispatcher.call(action("bump", args: BUMP))
+
+    assert_equal without_request["states"], with_request["states"]
+  end
+
+  # Not frozen: a frozen env is a page built without a request (see PageEndpoint#request).
+  def request_env = { "HTTP_COOKIE" => "currency=USD" }
 end

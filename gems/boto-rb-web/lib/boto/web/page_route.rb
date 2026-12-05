@@ -35,10 +35,10 @@ module Boto
 
       def page_response(args)
         runtime = self.class.runtime
-        page = self.class.view.build(**args)
+        page = self.class.view.build(env:, **args)
         html = runtime.renderer.render_root(page, tag: "boto-view", path: "")
         body = runtime.layouts.render(self.class.view.layout, layout_context(page), html)
-        App::RackResponse.new(status: 200, headers: { "content-type" => HTML_TYPE }, body: [body])
+        App::RackResponse.new(status: 200, headers: PageCookies.apply(env, { "content-type" => HTML_TYPE }), body: [body])
       end
 
       def layout_context(page)
@@ -50,8 +50,10 @@ module Boto
       def page_title(page) = page.respond_to?(:title) ? page.title : self.class.runtime.project_name
 
       def action_response
-        status, body = self.class.runtime.dispatcher.call(env[ENVELOPE_KEY])
-        Transports.json(status, body)
+        status, body = self.class.runtime.dispatcher.call(env[ENVELOPE_KEY], env:)
+        response = Transports.json(status, body)
+        PageCookies.apply(env, response.headers)
+        response
       end
 
       # The masked token of the session, for the meta tag; only when the sessions plugin has run for this request.

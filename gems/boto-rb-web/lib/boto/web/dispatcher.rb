@@ -14,8 +14,9 @@ module Boto
         @children = ChildPath.new(renderer:, registry:)
       end
 
-      def call(envelope)
-        view, component = load_targets(envelope)
+      # The env is the request of this call: the page reads it (cookies, session); it is never kept on the dispatcher.
+      def call(envelope, env: PageEndpoint::EMPTY_ENV)
+        view, component = load_targets(envelope, env)
         instance = component || view
         blocks = run(instance, envelope)
         body = Protocol.result(
@@ -29,11 +30,16 @@ module Boto
 
       private
 
-      def load_targets(envelope)
-        return [@views.call(envelope["view"], changed: envelope["changed"]), nil] if envelope["path"].empty?
+      def load_targets(envelope, env)
+        return [page(envelope, env, changed: envelope["changed"]), nil] if envelope["path"].empty?
 
-        view = @views.call(envelope["view"])
+        view = page(envelope, env)
         [view, load_component(view, envelope)]
+      end
+
+      # Only the page gets the request: a child component is rendered by its parent and has no env.
+      def page(envelope, env, changed: {})
+        @views.call(envelope["view"], changed:).attach_request(env)
       end
 
       def load_component(view, envelope)
