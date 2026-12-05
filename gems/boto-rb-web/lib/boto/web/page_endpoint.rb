@@ -43,7 +43,7 @@ module Boto
 
       def layout_context(page)
         head = Head.html(script_name: env["SCRIPT_NAME"].to_s, csrf_token: csrf_token)
-        Layouts::Context.new(title: page_title(page), head:, helpers: self.class.runtime.renderer.helpers)
+        self.class.runtime.layouts.context(title: page_title(page), head:)
       end
 
       # The view's own title when it defines one, else the project's name.

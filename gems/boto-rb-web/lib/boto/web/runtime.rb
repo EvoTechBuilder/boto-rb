@@ -16,7 +16,7 @@ module Boto
         snapshot = Snapshot.build(env: env, environment: environment, ttl: settings.snapshot_ttl, clock: clock)
         renderer = Renderer.new(snapshot: snapshot, registry: registry, scope: scope, helpers: helpers.modules,
                                 client_helper_names: helpers.client_helper_names)
-        layouts = Layouts.load(dir: layouts_dir).tap { _1.check!(registry.views) }
+        layouts = Layouts.load(dir: layouts_dir, helpers: renderer.helpers).tap { _1.check!(registry.views) }
         new(registry: registry, views: ViewLoader.new(snapshot: snapshot, registry: registry), renderer: renderer,
             modules: Modules.new(registry: registry, scope: scope, client_helpers: helpers.client_helpers),
             dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry),

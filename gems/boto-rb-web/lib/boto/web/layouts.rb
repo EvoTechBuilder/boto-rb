@@ -24,9 +24,9 @@ module Boto
 
       class << self
         # dir is the _layouts folder; nil or a missing folder means the project has no layouts of its own.
-        def load(dir:)
+        def load(dir:, helpers: [])
           files = dir && File.directory?(dir) ? Dir.glob("*#{EXTENSION}", base: dir) : []
-          new(files.to_h { |file| [file.delete_suffix(EXTENSION).to_sym, read(File.join(dir, file))] })
+          new(files.to_h { |file| [file.delete_suffix(EXTENSION).to_sym, read(File.join(dir, file))] }, helpers)
         end
 
         private
@@ -34,16 +34,24 @@ module Boto
         def read(path) = Template.compile(File.read(path, encoding: Encoding::UTF_8))
       end
 
-      def initialize(templates)
-        @templates = { DEFAULT => Template.compile(MINIMAL), **templates }.freeze
+      # The context class is built here, once, with the project's helpers. helpers is positional so that a
+      # braceless `new(name: template)` still reads as the templates.
+      def initialize(templates, helpers = [])
+        templates = { DEFAULT => Template.compile(MINIMAL), **templates }.freeze
+        @methods = templates.keys.each_with_index.to_h { |name, index| [name, :"__layout_#{index}__"] }.freeze
+        codes = templates.to_h { |name, template| [@methods.fetch(name), template.code] }
+        @context_class = CodeClass.build(Context, helpers:, codes:, file: "boto layouts")
         freeze
       end
+
+      # A context for one page: the title and boto_head of the request, on the class built at boot.
+      def context(title:, head:) = @context_class.new(title:, head:)
 
       # Refused at boot: a view whose layout the project does not have.
       def check!(views)
         views.each do |view|
           name = view.layout
-          next if name == false || @templates.key?(name)
+          next if name == false || @methods.key?(name)
 
           raise Error, "#{view.name || view.inspect} uses layout #{name.inspect}, " \
                        "but _layouts/#{name}#{EXTENSION} does not exist"
@@ -54,7 +62,7 @@ module Boto
       def render(name, context, html)
         return html unless name
 
-        context.render(@templates.fetch(name).code) { html }
+        context.public_send(@methods.fetch(name)) { html }
       end
     end
   end

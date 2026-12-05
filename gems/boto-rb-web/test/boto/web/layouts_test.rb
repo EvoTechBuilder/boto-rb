@@ -8,7 +8,6 @@ require "support/app/views/bare"
 
 class Boto::Web::LayoutsTest < Minitest::Test
   Layouts = Boto::Web::Layouts
-  Context = Boto::Web::Layouts::Context
   Template = Boto::Web::Layouts::Template
   Head = Boto::Web::Head
   PROJECT_LAYOUTS = File.join(WebAppLayout::DIR, "views/_layouts")
@@ -53,6 +52,19 @@ class Boto::Web::LayoutsTest < Minitest::Test
     assert_equal "1.234", render(layouts, :application)
   end
 
+  def test_rendering_again_reuses_the_context_class_and_defines_no_methods
+    layouts = Layouts.load(dir: PROJECT_LAYOUTS)
+    render(layouts, :application)
+    context_class = layouts.context(title: "a", head: "").class
+    methods = context_class.instance_methods(false).sort
+
+    render(layouts, :application, title: "b")
+
+    assert_same context_class, layouts.context(title: "b", head: "").class
+    assert_equal methods, context_class.instance_methods(false).sort
+    assert_empty layouts.context(title: "b", head: "").singleton_methods
+  end
+
   def test_check_refuses_a_view_whose_layout_the_project_does_not_have
     view = Class.new(Boto::View) { layout :missing }
     error = assert_raises(Layouts::Error) { Layouts.load(dir: PROJECT_LAYOUTS).check!([view]) }
@@ -69,7 +81,7 @@ class Boto::Web::LayoutsTest < Minitest::Test
   private
 
   def render(layouts, name, title: "Contador", html: "<p>x</p>")
-    context = Context.new(title:, head: Head.html(script_name: ""), helpers: [])
+    context = layouts.context(title:, head: Head.html(script_name: ""))
     layouts.render(name, context, html)
   end
 end

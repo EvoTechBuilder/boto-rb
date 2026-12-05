@@ -8,7 +8,7 @@ module Boto
     # Renders a component's HTML on the server, from the same template the browser runs.
     # Each class is analyzed and compiled to ERB once; each block gets its own ERB, for the "block" request.
     class Renderer
-      Compiled = Data.define(:result, :code)
+      Compiled = Data.define(:result, :context)
 
       attr_reader :helpers
 
@@ -22,11 +22,10 @@ module Boto
         @helpers = helpers.freeze
         @client_helper_names = client_helper_names.freeze
         @compiled = {}
-        @block_code = {}
       end
 
       def render(instance)
-        RenderContext.new(instance, self).run(compiled(instance.class).code)
+        context_class(instance.class).new(instance, self).__render__
       end
 
       def render_root(instance, tag:, path:, attrs: "")
@@ -42,7 +41,8 @@ module Boto
       end
 
       def render_block(instance, id)
-        RenderContext.new(instance, self).run(block_code(instance.class, id))
+        check_block!(instance.class, id)
+        context_class(instance.class).new(instance, self).public_send(block_method(id))
       end
 
       def component_for(selector)
@@ -52,24 +52,40 @@ module Boto
       # The analyzed tree and blocks of a class, cached: the dispatcher reads blocks and child tags from it.
       def analysis(klass) = compiled(klass).result
 
+      # The class the templates of klass run in: built on the first use, then only instantiated.
+      def context_class(klass) = compiled(klass).context
+
       private
 
       def compiled(klass)
         @compiled[klass] ||= begin
           result = Compiler::Analysis.new(klass, registry: @registry, scope: scope_for(klass),
                                                  helpers: @client_helper_names).call
-          Compiled.new(result:, code: ERB.new(ErbSource.new(result).component).src)
+          Compiled.new(result:, context: build_context(klass, result))
         end
       end
 
-      def scope_for(klass) = @scope&.call(klass)
-
-      def block_code(klass, id)
-        result = compiled(klass).result
-        block = result.blocks.values.find { _1.id == id } or raise ArgumentError, "unknown block #{id} in #{klass.name}"
-
-        @block_code[[klass, id]] ||= ERB.new(ErbSource.block(result, block)).src
+      def build_context(klass, result)
+        RenderContext.subclass(klass, helpers: @helpers, file: klass.name.to_s, codes: template_codes(result))
       end
+
+      # The whole component is __render__; each server block has its own method, so a block renders alone.
+      def template_codes(result)
+        codes = { __render__: ERB.new(ErbSource.new(result).component).src }
+        result.blocks.values.each_with_object(codes) do |block, all|
+          all[block_method(block.id)] = ERB.new(ErbSource.block(result, block)).src
+        end
+      end
+
+      def block_method(id) = :"__render_block_#{id}__"
+
+      def check_block!(klass, id)
+        return if compiled(klass).result.blocks.values.any? { _1.id == id }
+
+        raise ArgumentError, "unknown block #{id} in #{klass.name}"
+      end
+
+      def scope_for(klass) = @scope&.call(klass)
 
       # The same values the snapshot's "i" holds, so the browser reads them back with the same types.
       def inputs_json(instance) = JSON.generate(Snapshot::Inputs.dump(instance))

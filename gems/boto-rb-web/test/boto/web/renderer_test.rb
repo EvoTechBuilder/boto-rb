@@ -170,6 +170,19 @@ class RendererTest < Minitest::Test
     assert_includes html, %(<input placeholder="100%> off" title="2">)
   end
 
+  def test_rendering_again_reuses_the_context_class_and_defines_no_methods
+    @renderer.render(cart)
+    context_class = @renderer.context_class(RendererCart)
+    methods = context_class.instance_methods(false).sort
+    context = context_class.new(cart, @renderer)
+
+    @renderer.render(cart)
+
+    assert_same context_class, @renderer.context_class(RendererCart)
+    assert_equal methods, context_class.instance_methods(false).sort
+    assert_empty context.singleton_methods
+  end
+
   def test_a_block_renders_only_its_own_html
     note = RendererNote.build(items: ITEMS)
 
