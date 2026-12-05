@@ -100,6 +100,18 @@ class Boto::App::BuilderTest < Minitest::Test
     assert_equal 404, Rack::MockRequest.new(app).get("/extra").status
   end
 
+  def test_an_extension_reads_the_project_layout_the_app_was_built_with
+    layout = Boto::ProjectLayout.new(Boto::Project.new(name: "pedidos", template: :webapi, refs: [], line: 1),
+                                     dir: "/app/pedidos")
+    seen = []
+    extension = ->(builder) { seen << builder.project_layout }
+
+    Boto::App.new(namespace: BuilderTestProject, env_name: "test", error_output: StringIO.new,
+                  extensions: [extension], project_layout: layout)
+
+    assert_equal [layout], seen
+  end
+
   private
 
   def build_app(extensions:, namespace: BuilderTestProject)

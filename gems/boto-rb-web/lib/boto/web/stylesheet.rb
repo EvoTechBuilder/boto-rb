@@ -12,9 +12,10 @@ module Boto
       # Only Tailwind can read these: @apply, or the @import that loads it.
       TAILWIND_ONLY = /@apply\b|@import\s+["']tailwindcss["']/
 
-      # Writes the file in out_dir and returns its path. tailwind: is a Boto::Web::Tailwind, or nil to skip it.
+      # Writes the file in out_dir and returns its path. app_css: the project's file, or nil for none (the file is
+      # then only the views' CSS, or empty). tailwind: is a Boto::Web::Tailwind, or nil to skip it.
       def self.build(app_css:, registry:, out_dir:, tailwind: nil)
-        blocks = [compile(app_css, tailwind), *scoped_blocks(registry, tailwind)]
+        blocks = [*(compile(app_css, tailwind) if app_css), *scoped_blocks(registry, tailwind)]
         FileUtils.mkdir_p(out_dir)
         path = File.join(out_dir, FILE)
         File.write(path, blocks.join("\n"))

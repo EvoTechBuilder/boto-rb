@@ -17,6 +17,9 @@ module Boto
     HIDDEN_PREFIX = "."
     VIEWS_KIND = :views
     COMPONENTS_FOLDER = "_components"
+    LAYOUTS_FOLDER = "_layouts"
+    ASSETS_FOLDER = "assets"
+    TMP_FOLDER = "tmp"
     PRIVATE_PREFIX = "_"
 
     def initialize(project, dir:)
@@ -48,6 +51,15 @@ module Boto
 
     # Components are a root of their own: their namespace is not the views' one.
     def components_root = File.join(views_root, COMPONENTS_FOLDER)
+
+    # The views' layouts (_layouts/<name>.html.erb): a private folder, so no Ruby is loaded from it.
+    def layouts_root = File.join(views_root, LAYOUTS_FOLDER)
+
+    # The project's CSS and hook scripts: under src/ when the project has one.
+    def assets_root = File.join(source_root, ASSETS_FOLDER)
+
+    # Files the build generates (the views' stylesheet); tmp is a reserved folder, never loaded as code.
+    def tmp_root = absolute(TMP_FOLDER)
 
     # Migrations define no constant, so a declared migrations folder outside db/ must not be loaded as code.
     def ignored

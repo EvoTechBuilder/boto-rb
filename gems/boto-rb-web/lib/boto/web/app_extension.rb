@@ -12,17 +12,41 @@ module Boto
       # The runtime has a folder per concern (runtime/, dom/, net/, template/ruby/): one route per depth.
       ASSETS_PATHS = %w[/boto-web/:file /boto-web/:folder/:file /boto-web/:folder/:subfolder/:file].freeze
       COMPONENTS_PATH = "/boto-web/components/:name"
+      APP_CSS_PATH = "/boto-web/#{Stylesheet::FILE}"
+      HOOKS_PATH = "/boto-web/hooks/:name"
+      APP_CSS_SOURCE = "application.css"
+      HOOKS_FOLDER = "hooks"
+      BUILD_FOLDER = "boto-web"
+      CSS_TYPE = "text/css; charset=utf-8"
+      DEVELOPMENT = "development"
 
       def call(builder)
+        layout = builder.project_layout
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
-                                options: builder.options.fetch(:web, {}))
+                                options: builder.options.fetch(:web, {}), layouts_dir: layout.layouts_root)
         pages = runtime.registry.views.to_h { |view| [view, builder.endpoint(PageEndpoint.for(view, runtime))] }
         install_actions(builder, runtime, pages)
         install_events(builder, runtime)
         install_assets(builder, runtime.modules)
+        install_project_files(builder, runtime, layout)
       end
 
       private
+
+      # The project's stylesheet is built once at boot; its hooks are read on request in development only.
+      def install_project_files(builder, runtime, layout)
+        css = Stylesheet.build(app_css: app_css(layout), registry: runtime.registry,
+                               out_dir: File.join(layout.tmp_root, BUILD_FOLDER), tailwind: Tailwind.for_project)
+        builder.raw("GET", APP_CSS_PATH, StaticFile.new(path: css, content_type: CSS_TYPE).method(:call))
+        hooks = Hooks.new(directory: File.join(layout.assets_root, HOOKS_FOLDER),
+                          reload: builder.env_name == DEVELOPMENT)
+        builder.raw("GET", HOOKS_PATH, hooks.method(:call))
+      end
+
+      def app_css(layout)
+        path = File.join(layout.assets_root, APP_CSS_SOURCE)
+        File.file?(path) ? path : nil
+      end
 
       def install_actions(builder, runtime, pages)
         transport = Transports::Http.new(builder: builder, views: runtime.views, pages: pages)

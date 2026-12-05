@@ -6,14 +6,16 @@ module Boto
     # called with the builder before the router is compiled: it registers endpoint classes through the catalog's
     # checks and adds raw routes. At request time, #run executes an entry with its plugins, guard and middlewares.
     class Builder
-      attr_reader :namespace, :env, :env_name, :options
+      attr_reader :namespace, :env, :env_name, :options, :project_layout
 
       # options: the raw settings of each extension, by name (the boot passes { web: app.web options }).
-      def initialize(namespace:, env:, env_name:, options:, catalog:, router:, runner:)
+      # project_layout: where the project's folders are; nil when the app is built without a project (tests).
+      def initialize(namespace:, env:, env_name:, options:, catalog:, router:, runner:, project_layout: nil)
         @namespace = namespace
         @env = env
         @env_name = env_name
         @options = options
+        @project_layout = project_layout
         @catalog = catalog
         @router = router
         @runner = runner

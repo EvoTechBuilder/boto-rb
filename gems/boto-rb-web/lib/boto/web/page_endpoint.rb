@@ -34,11 +34,20 @@ module Boto
       private
 
       def page_response(args)
+        runtime = self.class.runtime
         page = self.class.view.build(**args)
-        html = self.class.runtime.renderer.render_root(page, tag: "boto-view", path: "")
-        body = Layout.page(html, title: page.class.name, script_name: env["SCRIPT_NAME"].to_s, csrf_token: csrf_token)
+        html = runtime.renderer.render_root(page, tag: "boto-view", path: "")
+        body = runtime.layouts.render(self.class.view.layout, layout_context(page), html)
         App::RackResponse.new(status: 200, headers: { "content-type" => HTML_TYPE }, body: [body])
       end
+
+      def layout_context(page)
+        head = Head.html(script_name: env["SCRIPT_NAME"].to_s, csrf_token: csrf_token)
+        Layouts::Context.new(title: page_title(page), head:, helpers: self.class.runtime.renderer.helpers)
+      end
+
+      # The view's own title when it defines one, else the project's name.
+      def page_title(page) = page.respond_to?(:title) ? page.title : self.class.runtime.project_name
 
       def action_response
         status, body = self.class.runtime.dispatcher.call(env[ENVELOPE_KEY])

@@ -9,6 +9,7 @@ require "json"
 require "support/app/views/live"
 require "support/app/views/ticket"
 require "support/app/views/watched"
+require "support/app_layout"
 
 # The live stream of a view: GET <base>/_boto/web/events?view=, run through the view's pipeline and the App's streams.
 class Boto::Web::SseTest < Minitest::Test
@@ -145,7 +146,7 @@ class Boto::Web::SseTest < Minitest::Test
   def build_app(streams: Boto::Configuration::Streams::DEFAULTS)
     Boto::App.new(namespace: WebAppProject, plugins: [auth], env_name: "test", env: ENV_HASH,
                   error_output: StringIO.new, extensions: [Boto::Web::AppExtension.new],
-                  extension_options: { web: {} }, streams: streams)
+                  extension_options: { web: {} }, streams: streams, project_layout: WebAppLayout::LAYOUT)
   end
 
   def auth = Boto::Plugins::Auth.new(env_name: "test", strategy: :bearer, tokens: [TOKEN])

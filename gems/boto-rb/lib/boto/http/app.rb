@@ -66,12 +66,13 @@ module Boto
     # fallback: a Rack app that answers the paths no route claims (a spa's static files); nil keeps the 404.
     # streams: the SSE settings of the project (heartbeat, limits); the open streams are App#streams.
     # extensions: objects that add routes at boot (see Builder); extension_options: their raw settings, by name.
+    # project_layout: the ProjectLayout of the project, for the extensions' folders (nil without a project).
     def initialize(namespace:, plugins: [], middlewares: NO_MIDDLEWARES,
                    env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
                    services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT,
                    fallback: nil, streams: Configuration::Streams::DEFAULTS,
-                   extensions: NO_EXTENSIONS, extension_options: EMPTY)
+                   extensions: NO_EXTENSIONS, extension_options: EMPTY, project_layout: nil)
       @env_name = env_name
       @port = port
       @env = env
@@ -97,7 +98,8 @@ module Boto
         router: @router, entry_builder: @entry_builder
       )
       Builder.new(namespace: namespace, env: env, env_name: env_name, options: extension_options,
-                  catalog: @catalog, router: @router, runner: @endpoint_runner).install(extensions)
+                  catalog: @catalog, router: @router, runner: @endpoint_runner,
+                  project_layout: project_layout).install(extensions)
       @router.compile
       @handler = build_handler(middlewares)
       @openapi = build_openapi

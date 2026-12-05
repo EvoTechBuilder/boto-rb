@@ -179,4 +179,26 @@ class Boto::ProjectLayoutTest < Minitest::Test
       assert_equal %w[endpoints], layout.mixed_folders
     end
   end
+
+  def test_layouts_root_is_the_private_layouts_folder_of_the_views
+    layout = layout_for("/app/pedidos", paths: { views: "ui/views" })
+
+    assert_equal "/app/pedidos/ui/views/_layouts", layout.layouts_root
+  end
+
+  def test_assets_root_is_under_src_when_the_project_has_one
+    with_project_dir("src") do |dir|
+      assert_equal File.join(dir, "src/assets"), layout_for(dir).assets_root
+    end
+  end
+
+  def test_assets_root_is_at_the_project_root_without_src
+    with_project_dir do |dir|
+      assert_equal File.join(dir, "assets"), layout_for(dir).assets_root
+    end
+  end
+
+  def test_tmp_root_is_the_project_tmp_folder
+    assert_equal "/app/pedidos/tmp", layout_for("/app/pedidos").tmp_root
+  end
 end

@@ -5,6 +5,7 @@ require "rack/mock"
 require "stringio"
 require "support/app/views/counter"
 require "support/app/components/badge"
+require "support/app_layout"
 
 # /boto-web/ inside a real Boto::App: the runtime, the stylesheet and the module of each component of the registry.
 class Boto::Web::AssetsTest < Minitest::Test
@@ -81,7 +82,8 @@ class Boto::Web::AssetsTest < Minitest::Test
   def app
     @app ||= Boto::App.new(namespace: WebAppProject, plugins: [auth], env_name: "test",
                            env: { "BOTO_SECRET_KEY" => SECRET }, error_output: StringIO.new,
-                           extensions: [Boto::Web::AppExtension.new], extension_options: { web: {} })
+                           extensions: [Boto::Web::AppExtension.new], extension_options: { web: {} },
+                           project_layout: WebAppLayout::LAYOUT)
   end
 
   # The Open view skips :auth, so the project must enable it (the boot refuses a skip of a plugin it lacks).

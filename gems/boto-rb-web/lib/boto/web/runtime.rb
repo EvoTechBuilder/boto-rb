@@ -5,9 +5,10 @@ module Boto
     # The objects one project shares across its views, built once at boot: the same registry, snapshot key and
     # renderer for every request. In development the snapshot key is generated per process (see Snapshot.build).
     class Runtime
-      attr_reader :registry, :views, :renderer, :modules, :dispatcher
+      attr_reader :registry, :views, :renderer, :modules, :dispatcher, :layouts, :project_name
 
-      def self.build(namespace:, env:, environment:, options:, clock: -> { Time.now })
+      # layouts_dir: the project's _layouts folder (nil when it has none); its layouts are checked against the views.
+      def self.build(namespace:, env:, environment:, options:, layouts_dir: nil, clock: -> { Time.now })
         settings = Settings.new(**options)
         helpers = project_helpers(namespace)
         scope = ->(klass) { ScopedCss.attribute(klass) }
@@ -15,9 +16,11 @@ module Boto
         snapshot = Snapshot.build(env: env, environment: environment, ttl: settings.snapshot_ttl, clock: clock)
         renderer = Renderer.new(snapshot: snapshot, registry: registry, scope: scope, helpers: helpers.modules,
                                 client_helper_names: helpers.client_helper_names)
+        layouts = Layouts.load(dir: layouts_dir).tap { _1.check!(registry.views) }
         new(registry: registry, views: ViewLoader.new(snapshot: snapshot, registry: registry), renderer: renderer,
             modules: Modules.new(registry: registry, scope: scope, client_helpers: helpers.client_helpers),
-            dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry))
+            dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry),
+            layouts: layouts, project_name: namespace.name.freeze)
       end
 
       # The helper modules of Projeto::Helpers, when the project has them.
@@ -27,12 +30,14 @@ module Boto
         ProjectHelpers.from(namespace.const_get(:Helpers, false))
       end
 
-      def initialize(registry:, views:, renderer:, modules:, dispatcher:)
+      def initialize(registry:, views:, renderer:, modules:, dispatcher:, layouts:, project_name:)
         @registry = registry
         @views = views
         @renderer = renderer
         @modules = modules
         @dispatcher = dispatcher
+        @layouts = layouts
+        @project_name = project_name
         freeze
       end
     end

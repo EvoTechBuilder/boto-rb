@@ -9,6 +9,7 @@ require "support/app/views/open"
 require "support/app/views/ticket"
 require "support/app/views/label"
 require "support/app/components/badge"
+require "support/app_layout"
 
 # Views inside a real Boto::App: each view runs the pipeline of an endpoint, and /_boto/web runs the view's pipeline.
 class Boto::Web::AppTest < Minitest::Test
@@ -131,7 +132,8 @@ class Boto::Web::AppTest < Minitest::Test
 
   def build_app(plugins: [auth], namespace: WebAppProject)
     Boto::App.new(namespace: namespace, plugins: plugins, env_name: "test", env: ENV_HASH, error_output: StringIO.new,
-                  extensions: [Boto::Web::AppExtension.new], extension_options: { web: {} })
+                  extensions: [Boto::Web::AppExtension.new], extension_options: { web: {} },
+                  project_layout: WebAppLayout::LAYOUT)
   end
 
   def auth = Boto::Plugins::Auth.new(env_name: "test", strategy: :bearer, tokens: [TOKEN])

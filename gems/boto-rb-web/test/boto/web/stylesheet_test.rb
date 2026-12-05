@@ -44,6 +44,13 @@ class StylesheetTest < Minitest::Test
     refute_includes build, ScopedCss.scope_id(StyledPlain)
   end
 
+  def test_without_a_project_stylesheet_only_the_scoped_css_is_written
+    css = build(app_css: nil)
+
+    assert_includes css, ".cart[#{ScopedCss.attribute(StyledCart)}] {"
+    refute_includes css, File.read(APP_CSS, encoding: Encoding::UTF_8)
+  end
+
   def test_the_output_is_written_as_utf8_in_the_out_dir
     path = Stylesheet.build(app_css: APP_CSS, registry: REGISTRY, out_dir: @dir)
 
