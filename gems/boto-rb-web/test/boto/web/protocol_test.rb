@@ -66,6 +66,18 @@ class ProtocolTest < Minitest::Test
     assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(refresh.merge("inputs" => [1]))) }
   end
 
+  def test_a_mount_needs_a_child_path_and_its_inputs_but_no_component
+    mount = envelope(kind: "mount", path: ["dispatch-badge:0"], inputs: { "count" => 1 }, action: nil, args: nil)
+
+    assert_equal "mount", Protocol.parse(JSON.generate(mount))["kind"]
+    assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(mount.reject { _1 == "inputs" })) }
+    assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(mount.merge("path" => []))) }
+  end
+
+  def test_the_mounted_envelope_has_the_version_and_the_html
+    assert_equal({ "v" => 1, "kind" => "mounted", "html" => "<x></x>" }, Protocol.mounted("<x></x>"))
+  end
+
   def test_the_result_and_the_error_envelopes_have_the_version
     assert_equal 1, Protocol.result(view: "v", states: {}, events: [], blocks: {})["v"]
     assert_equal "invalid_input", Protocol.error(422, "invalid_input", [])["reason"]

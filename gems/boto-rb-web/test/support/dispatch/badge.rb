@@ -3,7 +3,7 @@
 # Fixture: a child component with its own selector, an input, a mount that reads it, and one action.
 class DispatchBadge < Boto::Component
   selector "dispatch-badge"
-  input :count, Integer
+  input :count, Integer, required: true
   state :hits, Integer, default: 0
   state :total, Integer, default: 0
 

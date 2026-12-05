@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "cgi"
 require "support/dispatch/page"
 require "support/dispatch/fresh"
 require "support/dispatch/panel"
@@ -175,6 +176,54 @@ class DispatcherTest < Minitest::Test
     status, body = @dispatcher.call(child(kind: "refresh", inputs: { "zzz" => "1" }))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
+  end
+
+  def mount(inputs: { "count" => "3" }, path: ["dispatch-badge:0"], view: @snapshot.dump(DispatchPanel.build))
+    { "v" => 1, "kind" => "mount", "view" => view, "path" => path, "changed" => {}, "inputs" => inputs }
+  end
+
+  def mounted_token(html) = CGI.unescapeHTML(html[/data-snapshot="([^"]+)"/, 1])
+
+  def test_a_mount_renders_the_child_with_a_snapshot_that_loads_back
+    status, body = @dispatcher.call(mount)
+
+    assert_equal [200, "mounted"], [status, body["kind"]]
+    assert_includes body["html"], %(data-path="dispatch-badge:0")
+    assert_equal 3, @snapshot.load(mounted_token(body["html"]), component: DispatchBadge).count
+  end
+
+  def test_a_mount_on_a_path_the_view_does_not_have_is_an_invalid_snapshot
+    status, body = @dispatcher.call(mount(path: ["dispatch-other:0"]))
+
+    assert_equal [400, "invalid_snapshot"], [status, reason(body)]
+  end
+
+  def test_a_mount_with_an_input_it_does_not_declare_is_a_422
+    status, body = @dispatcher.call(mount(inputs: { "count" => "3", "zzz" => "1" }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal ["zzz"], body["errors"].map { _1[:path] }
+  end
+
+  def test_a_mount_with_an_input_that_does_not_fit_is_a_422
+    status, body = @dispatcher.call(mount(inputs: { "count" => "abc" }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal ["count"], body["errors"].map { _1[:path] }
+  end
+
+  def test_a_mount_without_a_required_input_is_a_422
+    status, body = @dispatcher.call(mount(inputs: {}))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal [["count", "is missing"]], body["errors"].map { [_1[:path], _1[:message]] }
+  end
+
+  def test_a_mount_with_a_null_required_input_is_a_422
+    status, body = @dispatcher.call(mount(inputs: { "count" => nil }))
+
+    assert_equal [422, "invalid_input"], [status, reason(body)]
+    assert_equal [["count", "is missing"]], body["errors"].map { [_1[:path], _1[:message]] }
   end
 
   def test_a_child_class_outside_the_registry_is_an_invalid_snapshot

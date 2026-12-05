@@ -10,9 +10,12 @@ module Boto
     #   "action"   view, path, component (when path is not empty), changed, action, args
     #   "refresh"  view, path, component (when path is not empty), changed, inputs (a child's inputs, optional)
     #   "block"    view, path, component (when path is not empty), changed, block (the id, e.g. "b3")
+    #   "mount"    view, path (not empty, no component: the snapshot is rendered, not read), changed, inputs
+    #              (the child's inputs, required as an object): the browser asks for a child rendered by the server
     #
     # Response:
     #   "result"   view, component (a child only), states (what changed), events, blocks
+    #   "mounted"  html (the child's element, with its own data-snapshot)
     #   "error"    status, reason, errors (each { path, message }, filled for "invalid_input")
     #   reasons:   invalid_snapshot (400), expired (400), bad_request (400), unknown_action (400),
     #              unsupported_version (400), invalid_input (422)
@@ -20,7 +23,7 @@ module Boto
     # The live channel is not an envelope: its events are named by SSE, and the transport owns them.
     module Protocol
       VERSION = 1
-      KINDS = %w[action refresh block].freeze
+      KINDS = %w[action refresh block mount].freeze
 
       class BadRequest < Boto::Error::BadRequest; end
 
@@ -40,6 +43,10 @@ module Boto
         body = { "v" => VERSION, "kind" => "result", "view" => view, "states" => states, "events" => events, "blocks" => blocks }
         body["component"] = component if component
         body
+      end
+
+      def mounted(html)
+        { "v" => VERSION, "kind" => "mounted", "html" => html }
       end
 
       def error(status, reason, errors = [])
@@ -68,7 +75,7 @@ module Boto
       def check_path!(envelope)
         path = envelope["path"]
         raise BadRequest, "path must be an array of strings" unless path.is_a?(Array) && path.all?(String)
-        raise BadRequest, "component is missing" if !path.empty? && !envelope["component"].is_a?(String)
+        raise BadRequest, "component is missing" if !path.empty? && envelope["kind"] != "mount" && !envelope["component"].is_a?(String)
       end
 
       def check_kind!(envelope)
@@ -78,6 +85,9 @@ module Boto
           raise BadRequest, "args must be an object" unless envelope["args"].is_a?(Hash)
         when "block"
           raise BadRequest, "block must be a string" unless envelope["block"].is_a?(String)
+        when "mount"
+          raise BadRequest, "mount needs a child path" if envelope["path"].empty?
+          raise BadRequest, "inputs must be an object" unless envelope["inputs"].is_a?(Hash)
         end
       end
     end

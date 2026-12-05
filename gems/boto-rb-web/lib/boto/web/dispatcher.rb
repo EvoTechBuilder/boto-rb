@@ -16,6 +16,8 @@ module Boto
 
       # The env is the request of this call: the page reads it (cookies, session); it is never kept on the dispatcher.
       def call(envelope, env: PageEndpoint::EMPTY_ENV)
+        return mount(envelope, env) if envelope["kind"] == "mount"
+
         view, component = load_targets(envelope, env)
         instance = component || view
         blocks = run(instance, envelope)
@@ -50,6 +52,25 @@ module Boto
       # Only a child's refresh carries inputs: they are coerced by the input types before the refresh runs.
       def refresh_inputs(envelope)
         envelope["kind"] == "refresh" ? envelope.fetch("inputs", {}) : {}
+      end
+
+      # The server renders a child the browser just added: its snapshot is new, so only the page and the path are read.
+      def mount(envelope, env)
+        view = page(envelope, env)
+        klass = @children.class_at(view.class, envelope["path"])
+        segment = envelope["path"].last
+        html = @renderer.render_child(klass, inputs: mount_inputs(klass, envelope["inputs"]),
+                                             tag: segment.rpartition(":").first, path: segment, attrs: "")
+        [200, Protocol.mounted(html)]
+      end
+
+      # A missing required input is the browser's fault, so it is a 422 here, not the ArgumentError of build.
+      def mount_inputs(klass, given)
+        inputs = Snapshot::Inputs.coerce(klass, given)
+        missing = klass.definition.inputs.values.select { _1.required && inputs[_1.name].nil? }
+        raise Snapshot::InvalidInput.new(missing.map { { path: _1.name.to_s, message: "is missing" } }) if missing.any?
+
+        inputs
       end
 
       def run(instance, envelope)
