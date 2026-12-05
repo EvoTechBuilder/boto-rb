@@ -24,6 +24,20 @@ class Boto::CLI::ProjectGemsTest < Minitest::Test
     assert_equal ['gem "boto-rb-telemetry"'], Boto::CLI::Gemfiles::ProjectGems.new(http: false, driver: :sqlite, frontend: true).lines
   end
 
+  def test_web_gets_the_web_gem_before_the_security_gems
+    assert_equal ['gem "boto-rb-web"', 'gem "boto-rb-security"', 'gem "boto-rb-data"', 'gem "sqlite3", "~> 2.0"'],
+                 Boto::CLI::Gemfiles::ProjectGems.new(http: true, driver: :sqlite, web: true).lines
+  end
+
+  def test_tailwind_css_adds_the_binary_gem
+    assert_includes Boto::CLI::Gemfiles::ProjectGems.new(http: true, driver: :sqlite, web: true, css: "tailwind").lines,
+                    'gem "tailwindcss-ruby", "~> 4.0"'
+  end
+
+  def test_without_css_no_tailwind_gem
+    refute_includes Boto::CLI::Gemfiles::ProjectGems.new(http: true, driver: :sqlite, web: true).lines.join, "tailwind"
+  end
+
   def test_library_gets_no_gems
     assert_empty Boto::CLI::Gemfiles::ProjectGems.new(http: false, driver: :sqlite).lines
   end

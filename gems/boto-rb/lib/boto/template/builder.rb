@@ -13,7 +13,8 @@ module Boto
         @source = source
         @official = official
         @options = {
-          folder: nil, http: false, files: nil, summary: nil, legacy_services: false, mounts_refs: false, frontend: false
+          folder: nil, http: false, files: nil, summary: nil, legacy_services: false, mounts_refs: false, frontend: false,
+          web: false
         }
       end
 
@@ -23,6 +24,8 @@ module Boto
       def mounts_refs(value) = store(:mounts_refs, value)
       # The project has a package.json: `boto run` starts Vite and deploy serves its dist/.
       def frontend(value) = store(:frontend, value)
+      # The project serves stateful views (boto-rb-web): its Gemfile gets the web gem.
+      def web(value) = store(:web, value)
       def files(value) = store(:files, value)
       def summary(value) = store(:summary, value)
 
@@ -67,7 +70,7 @@ module Boto
       end
 
       def check_booleans
-        %i[http legacy_services mounts_refs frontend].each { |key| check_boolean(key) }
+        %i[http legacy_services mounts_refs frontend web].each { |key| check_boolean(key) }
         invalid!("legacy_services is internal to boto-rb") if option(:legacy_services) && !@official
       end
 

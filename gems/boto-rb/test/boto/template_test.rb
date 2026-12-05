@@ -97,6 +97,18 @@ class Boto::TemplateTest < Minitest::Test
     assert_invalid(%(frontend must be true or false, got "sim")) { |t| t.folder "apps"; t.frontend "sim" }
   end
 
+  def test_web_defaults_to_false
+    assert_equal false, built_template.web
+  end
+
+  def test_web_can_be_enabled
+    assert_equal true, built_template(web: true).web
+  end
+
+  def test_web_must_be_boolean
+    assert_invalid(%(web must be true or false, got "sim")) { |t| t.folder "apps"; t.web "sim" }
+  end
+
   private
 
   def built_template(**options)

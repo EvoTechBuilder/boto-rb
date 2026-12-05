@@ -76,6 +76,11 @@ def test_only_spa_has_frontend
     refute Boto::Templates.frontend?(:webapi)
   end
 
+  def test_only_web_has_web
+    assert Boto::Templates.web?(:web)
+    refute Boto::Templates.web?(:webapi)
+  end
+
   def test_official_templates_come_from_boto_rb
     assert_equal ["boto-rb"], OFFICIAL.map { |name| Boto::Templates.fetch(name).source }.uniq
     assert_equal "libs", Boto::Templates.fetch(:library).folder

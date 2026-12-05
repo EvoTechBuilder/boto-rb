@@ -32,6 +32,8 @@ module Boto
 
       def frontend?(name) = fetch(name).frontend
 
+      def web?(name) = fetch(name).web
+
       def all = registry.values.sort_by(&:name)
 
       def unknown_message(name)

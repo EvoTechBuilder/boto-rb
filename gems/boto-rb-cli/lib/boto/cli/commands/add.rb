@@ -11,9 +11,12 @@ module Boto
         POSITION = 2
         REFS_SEPARATOR = ","
         NEXT_STEP = "next: cd %s && npm install"
+        CSS_TOOLS = [Gemfiles::ProjectGems::TAILWIND].freeze
         OPTIONS = [
           Option.new(key: :refs, flags: %w[--refs], argument: "a,b",
-                     description: "Projects it references, separated by commas")
+                     description: "Projects it references, separated by commas"),
+          Option.new(key: :css, flags: %w[--css], argument: "tailwind",
+                     description: "Stylesheet tool of the web template (#{CSS_TOOLS.join(", ")})")
         ].freeze
 
         def self.help = "#{super}\n\nTemplates: #{generatable_names.join(", ")}"
@@ -23,16 +26,16 @@ module Boto
         end
 
         def call
-          template, project = project_from_arguments
+          template, project, css = project_from_arguments
           ensure_available!(project)
           source = botofile_with(project)
           parsed = Boto::Botofile.parse(source, path: botofile_path)
           driver = parsed.project(project.name).database
           database = database_setup(template, project, parsed, driver)
           gemfiles = Gemfiles::ProjectGemfileSetup.new(root: cwd, project: project, http: owns_database?(template),
-                                             driver: driver, template_gem: template_gem(template))
+                                             driver: driver, template_gem: template_gem(template), css: css)
           missing = gemfiles.missing_root_gems(database)
-          files = generate(template, project, driver) + gemfiles.write_project_gemfile
+          files = generate(template, project, driver, css) + gemfiles.write_project_gemfile
           files += database.generate(project_dir(project)) if database
           File.write(botofile_path, source)
           files += client_files(template, parsed, project)
@@ -77,9 +80,19 @@ module Boto
           positional = option_parser(values).parse(argv)
           raise Error, USAGE unless positional.size == 2
 
-          build_project(*positional, refs: refs_from(values[:refs]))
+          template, project = build_project(*positional, refs: refs_from(values[:refs]))
+          [template, project, css_from(values[:css], template)]
         rescue OptionParser::ParseError => error
           raise Error, error.message
+        end
+
+        # Only the web template has a stylesheet tool; the value is checked before anything is written.
+        def css_from(value, template)
+          return if value.nil?
+          raise Error, "--css is only for the web template" unless Boto::Templates.web?(template.name)
+          raise Error, %(invalid css "#{value}", use one of: #{CSS_TOOLS.join(", ")}) unless CSS_TOOLS.include?(value)
+
+          value
         end
 
         def build_project(template_name, name, refs:)
@@ -123,15 +136,15 @@ module Boto
           raise Error, %(directory "#{project.path}" already exists)
         end
 
-        def generate(template, project, driver)
-          Generators::Base.for_template(template).generate(project_dir(project), template_locals(project, driver))
+        def generate(template, project, driver, css)
+          Generators::Base.for_template(template).generate(project_dir(project), template_locals(project, driver, css))
         end
 
         def project_dir(project) = File.join(cwd, project.path)
 
-        def template_locals(project, driver)
+        def template_locals(project, driver, css)
           { name: project.name, namespace: project.namespace_name, refs: project.refs,
-            template: project.template, boto_version: Boto::CLI::VERSION,
+            template: project.template, boto_version: Boto::CLI::VERSION, css: css,
             **Deployment::DockerFiles.new(root: cwd).locals(project, driver) }
         end
 
