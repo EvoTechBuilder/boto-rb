@@ -10,6 +10,9 @@ module Boto
 
       mixed = solution.projects.filter_map { mixed_entry(_1, root) }.to_h
       raise MixedLayoutError.new(mixed) unless mixed.empty?
+
+      misplaced = solution.projects.filter_map { misplaced_entry(_1, root) }.to_h
+      raise ViewsLayoutError.new(misplaced) unless misplaced.empty?
     end
 
     def self.legacy?(project, root)
@@ -25,5 +28,11 @@ module Boto
       [project, folders] unless folders.empty?
     end
     private_class_method :mixed_entry
+
+    def self.misplaced_entry(project, root)
+      files = ProjectLayout.new(project, dir: File.join(root, project.path)).misplaced_view_files
+      [project, files] unless files.empty?
+    end
+    private_class_method :misplaced_entry
   end
 end

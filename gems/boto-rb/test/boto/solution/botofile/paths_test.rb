@@ -70,9 +70,9 @@ class Boto::BotofilePathsTest < Minitest::Test
   end
 
   def test_paths_unknown_option_reports_line
-    assert_invalid %(Botofile:2: unknown paths option "views"), <<~BOTO
+    assert_invalid %(Botofile:2: unknown paths option "pages"), <<~BOTO
       solution "shop"
-      project "pedidos", template: :webapi, paths: { views: "views" }
+      project "pedidos", template: :webapi, paths: { pages: "pages" }
     BOTO
   end
 

@@ -15,6 +15,9 @@ module Boto
     RUBY_FILES = "*.rb"
     RUBY_TREE = "**/*.rb"
     HIDDEN_PREFIX = "."
+    VIEWS_KIND = :views
+    COMPONENTS_FOLDER = "_components"
+    PRIVATE_PREFIX = "_"
 
     def initialize(project, dir:)
       @project = project
@@ -36,14 +39,24 @@ module Boto
     end
 
     def roots
-      CODE_KINDS.map { |kind| absolute(folder(kind)) }.select { |path| File.directory?(path) }
+      (CODE_KINDS.map { |kind| absolute(folder(kind)) } + [components_root]).select { |path| File.directory?(path) }
     end
 
     def middlewares_root = absolute(folder(:middlewares))
 
+    def views_root = absolute(folder(VIEWS_KIND))
+
+    # Components are a root of their own: their namespace is not the views' one.
+    def components_root = File.join(views_root, COMPONENTS_FOLDER)
+
     # Migrations define no constant, so a declared migrations folder outside db/ must not be loaded as code.
     def ignored
-      reserved_paths + ignore_paths + root_ruby_files + [absolute(folder(MIGRATIONS_KIND))]
+      reserved_paths + ignore_paths + root_ruby_files + [absolute(folder(MIGRATIONS_KIND))] + private_view_dirs
+    end
+
+    # Ruby files in views/ private folders (_layouts...): not loaded, so a class there would do nothing.
+    def misplaced_view_files
+      private_view_dirs.flat_map { |dir| Dir.glob(RUBY_TREE, base: dir).map { project_relative(File.join(dir, _1)) } }.sort
     end
 
     # Top-level folders of the source root, loaded as namespaces or as the parent of a root.
@@ -85,6 +98,14 @@ module Boto
 
     def reserved_paths
       ::Boto::Project::RESERVED_DIRS.map { |name| absolute(name) }
+    end
+
+    # Zeitwerk would name these after the constant they would define (_layouts -> Views::Layouts), so they are left out.
+    def private_view_dirs
+      Dir.glob("#{PRIVATE_PREFIX}*", base: views_root)
+         .reject { _1 == COMPONENTS_FOLDER }
+         .map { File.join(views_root, _1) }
+         .select { File.directory?(_1) }
     end
 
     def ignore_paths

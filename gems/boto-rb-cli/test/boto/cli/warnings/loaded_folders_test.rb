@@ -17,6 +17,10 @@ class Boto::CLI::Warnings::LoadedFoldersTest < Minitest::Test
     assert_empty warnings_for(%w[endpoints models operations schemas middlewares repositories])
   end
 
+  def test_views_folder_does_not_warn
+    assert_empty warnings_for(%w[views])
+  end
+
   def test_reserved_folders_do_not_warn
     assert_empty warnings_for(%w[config test bin scripts db])
   end

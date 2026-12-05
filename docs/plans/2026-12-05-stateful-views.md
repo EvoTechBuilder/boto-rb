@@ -92,7 +92,7 @@ experimental até a 1.0.
   (`views_root`), `project_loader.rb` (o mesmo mecanismo do
   `MIDDLEWARES_NAMESPACE`: `VIEWS_NAMESPACE = :Views`, `COMPONENTS_NAMESPACE
   = :Components`; pastas `_x` fora do `_components` são ignoradas pelo
-  Zeitwerk e um `.rb` nelas levanta `Boto::ProjectLayoutError` com o
+  Zeitwerk e um `.rb` nelas levanta `Boto::ViewsLayoutError` com o
   caminho), `botofile` (valida a chave `views` em `paths:`).
 - **Testes:** em `gems/boto-rb/test/boto/solution/`:
   `src/views/orders/show.rb` -> `Painel::Views::Orders::Show`;

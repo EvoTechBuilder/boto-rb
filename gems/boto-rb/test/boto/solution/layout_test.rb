@@ -101,4 +101,28 @@ class Boto::LayoutTest < Minitest::Test
       project "vendas" has src/ and code outside it (endpoints, models): move these folders into apps/vendas/src/
     MESSAGE
   end
+
+  def test_raises_when_a_private_views_folder_holds_ruby_files
+    write_file("apps", "painel", "src", "views", "_layouts", "x.rb")
+
+    error = assert_raises(Boto::ViewsLayoutError) do
+      Boto::Layout.check!(solution(project("painel")), root: @root)
+    end
+
+    assert_equal ["painel"], error.projects
+    assert_includes error.message, 'project "painel" has Ruby files in views/ folders'
+    assert_includes error.message, "src/views/_layouts/x.rb"
+  end
+
+  def test_private_views_folder_with_only_templates_passes
+    write_file("apps", "painel", "src", "views", "_layouts", "application.html.erb")
+
+    assert_nil Boto::Layout.check!(solution(project("painel")), root: @root)
+  end
+
+  def test_components_folder_with_ruby_files_passes
+    write_file("apps", "painel", "src", "views", "_components", "cart.rb")
+
+    assert_nil Boto::Layout.check!(solution(project("painel")), root: @root)
+  end
 end

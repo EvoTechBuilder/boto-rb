@@ -10,6 +10,9 @@ module Boto
     ESCAPE_FIX = "Fix: replace the link with the real folder inside the project"
     # The middlewares folder loads under this module of the project, so its files are `Project::Middlewares::X`.
     MIDDLEWARES_NAMESPACE = :Middlewares
+    # The views folder loads under Views, and its _components folder under the project's own Components.
+    VIEWS_NAMESPACE = :Views
+    COMPONENTS_NAMESPACE = :Components
     # Zeitwerk's message for a file that does not define the constant its name implies.
     MISNAMED_FILE = /expected file (?<path>.+) to define constant (?<constant>[\w:]+), but didn't/
     MISNAMED_MIDDLEWARE_MESSAGE = %(project "%<project>s": %<file>s must define %<constant>s ) +
@@ -84,11 +87,14 @@ module Boto
       @layout.roots.each { |dir| @loader.push_dir(dir, namespace: root_namespace(dir)) }
     end
 
-    # The kind of the folder decides its namespace: only the middlewares folder gets a module of its own.
+    # The kind of the folder decides its namespace: middlewares, views and components get a module of their own.
     def root_namespace(dir)
-      return namespace unless dir == @layout.middlewares_root
-
-      resolve_namespace(MIDDLEWARES_NAMESPACE, parent: namespace)
+      case dir
+      when @layout.middlewares_root then resolve_namespace(MIDDLEWARES_NAMESPACE, parent: namespace)
+      when @layout.views_root then resolve_namespace(VIEWS_NAMESPACE, parent: namespace)
+      when @layout.components_root then resolve_namespace(COMPONENTS_NAMESPACE, parent: namespace)
+      else namespace
+      end
     end
 
     def verify_roots_inside_project
