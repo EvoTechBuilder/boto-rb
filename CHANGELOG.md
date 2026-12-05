@@ -4,6 +4,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- New gem `boto-rb-web`, experimental until 1.0: stateful views and components, rendered on the server and updated in the browser. `Boto::View` declares a page with the endpoint DSL (`get`, `param`, `layout`, `authorize`, `skip`) and `def mount`; `Boto::Component` declares `state`, `input`, `computed`, `arg`, `action def`, `selector` and `subscribe`; `Boto::Helper` declares `client def` methods shared by the project's views.
+- The `web` template, experimental until 1.0: `boto add web <name> [--css tailwind]` creates a project with pages in `src/views/`, components in `src/views/_components/`, layouts in `src/views/_layouts/`, CSS in `src/assets/application.css` and browser hooks in `src/assets/hooks/`.
+- Templates (`.html.erb`) compile the subset of Ruby they use to JavaScript for the browser; the rest renders on the server. Actions go to `POST <base>/_boto/web`, and the page state travels in a snapshot signed with HMAC-SHA256, under a key derived with HKDF from `BOTO_SECRET_KEY`.
+- Views and components subscribed to events receive live updates over server-sent events at `GET <base>/_boto/web/events`, through the `:pubsub` plugin.
+- A link to another view of the same project changes the page without a full reload; add `data-reload` to the link to force a normal navigation.
+- Components can ship their own scoped CSS (`<name>.css` next to the template), and the project stylesheet can use Tailwind through `tailwindcss-ruby` in the project's `Gemfile`, minified outside development.
+- `app.web snapshot_ttl:` in `config/app.rb` sets how long a signed snapshot stays valid (12 hours by default); `Boto::Configuration#web` and `Boto::Web::Settings` validate it.
+- `:sessions` plugin, with an AES-256-GCM encrypted cookie named `_<project>_session` by default; options `key:`, `expire_after:`, `same_site:` and `secure:`.
+- `:csrf` plugin, which runs on the endpoint: it checks a token masked per session, sent in the `X-CSRF-Token` header or the `authenticity_token` field, and checks the `Origin` header. Use `skip :csrf` to opt out.
+- `:secure_headers` plugin, with a default Content Security Policy that works with the browser runtime, and HSTS only over https outside development.
+- `Boto::Security::SecretKey` reads `BOTO_SECRET_KEY` and derives the subkeys the plugins use.
+- `boto g view <project> <name>` and `boto g component <project> <name>` generate a page or a component with its test (`--skip-tests` and `--force` apply).
+- `boto run` writes `BOTO_SECRET_KEY` to the `.env.development.local` of a web project and reloads it on changes to `.erb`, `.css` and `.js` files.
+- `boto deploy` refuses a web project that has no `BOTO_SECRET_KEY`.
+- `boto check` warns, in web projects, about a view without a route, components in a `components/` folder at the top of the code (they belong in `views/_components/`), each template read that runs on the server (file and line), a `client def` helper outside the browser subset, a Tailwind class built with an ERB output, a state that looks like a secret (states go to the browser in the snapshot) and a view that subscribes to events without `:pubsub`.
+- The browser runtime is served at `/boto-web/`, with a budget of 15 KB gzipped.
+- `views` is a project folder (`src/views/` by default), and `paths:` in the Botofile accepts a `views:` key; `Boto::ProjectLayout#views_root` gives its location.
+- `Boto::ViewsLayoutError` is raised at boot when the views folder breaks the layout rules.
+- `Boto::AppExtensions.register` lets a gem hook into `Boto::App::Builder` before the router compiles; `Boto::App::RackResponse` is a Rack response value that the app returns as is.
+- `Boto::Stream::Writer#forward` accepts a `frame:` to send a ready-made server-sent event frame.
+- `Boto::Template` has a `web` attribute and `Boto::Templates.web?` tells whether a template is the web one.
+
 ## [0.33.1] - 2026-12-04
 
 ### Changed
