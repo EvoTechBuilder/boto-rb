@@ -36,6 +36,22 @@ class Boto::CLI::ReloadSetupTest < Minitest::Test
     assert_includes patterns, File.join(@root, API_DIR, "domain/models", "**/*.rb")
   end
 
+  def test_a_web_project_watches_its_templates_styles_and_scripts
+    src = File.join(@root, API_DIR, "src")
+    FileUtils.mkdir_p(src)
+    patterns = reload_setup.code_patterns(solution(%(project "#{API}", template: :web\n)))
+
+    assert_includes patterns, File.join(src, "views", "**/*.{erb,css,js}")
+    assert_includes patterns, File.join(src, "assets", "**/*.{erb,css,js}")
+    assert_includes patterns, File.join(src, "helpers", "**/*.{erb,css,js}")
+  end
+
+  def test_a_webapi_project_watches_no_templates
+    patterns = reload_setup.code_patterns(solution(WEBAPI))
+
+    refute(patterns.any? { _1.include?("{erb,css,js}") })
+  end
+
   def test_manifest_watchers_are_keyed_by_the_files_that_restart_the_run
     watchers = reload_setup.manifest_watchers
 

@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require "optparse"
-require "socket"
-require "stringio"
 
 module Boto
   module CLI
@@ -23,8 +21,7 @@ module Boto
         DEFAULT_PROCESSES = "1"
         STOP_MESSAGE = "Stopping"
         SOLUTION_AT_MESSAGE = "Solution at %s"
-        RUNNING_MESSAGE = "Boto running (Ctrl-C to stop)"
-        RUNNING_RELOAD_MESSAGE = "Boto running (Ctrl-C to stop, reload on)"
+        SECRET_KEY_WRITTEN_MESSAGE = "boto run: BOTO_SECRET_KEY written to %<path>s"
         OPTIONS = [
           Option.new(key: :port, flags: %w[--port], argument: "N", type: Integer,
                      description: "First port; each service gets the next one (default #{DEFAULT_PORT})"),
@@ -40,20 +37,13 @@ module Boto
                      description: "Do not reload code changes (reload is on in development)")
         ].freeze
 
-        DEFAULT_SERVER_FACTORY = ->(apps_by_port, host:, monitor: nil) do
-          Boto::CLI::Server.new(apps_by_port, host:, monitor:)
-        end
-        DEFAULT_WORKER_POOL_FACTORY = lambda do |count:, timeout:, err:|
-          Boto::CLI::Server::WorkerPool.new(count:, timeout:, err:)
-        end
-        DEFAULT_CLIENT_SYNC_FACTORY = lambda do |root:, solution:, err:, apps:|
-          Frontend::ClientSync.new(root:, solution:, err:, apps:)
-        end
-        DEFAULT_VITE_FACTORY = ->(**options) { Frontend::ViteProcess.new(**options) }
-        DEFAULT_MONITOR_TOKEN = Server::MonitorToken.new
-        PROCESSES_MESSAGE = "%d processes"
-        # shortcut: the port is free when picked, not when bound; another process could take it in between (rare in dev, the boot then fails).
-        DEFAULT_FREE_PORT = ->(host) { TCPServer.open(host, 0) { |server| server.addr[1] } }
+        # The production collaborators (see Server::Defaults); a caller of the run passes its own to replace them.
+        DEFAULT_SERVER_FACTORY = Server::Defaults::SERVER
+        DEFAULT_WORKER_POOL_FACTORY = Server::Defaults::WORKER_POOL
+        DEFAULT_CLIENT_SYNC_FACTORY = Server::Defaults::CLIENT_SYNC
+        DEFAULT_VITE_FACTORY = Server::Defaults::VITE
+        DEFAULT_MONITOR_TOKEN = Server::Defaults::MONITOR_TOKEN
+        DEFAULT_FREE_PORT = Server::Defaults::FREE_PORT
 
         def initialize(argv, out:, err:, cwd:, server_factory: DEFAULT_SERVER_FACTORY, env: ENV,
                        free_port: DEFAULT_FREE_PORT, worker_pool_factory: DEFAULT_WORKER_POOL_FACTORY,
@@ -74,11 +64,12 @@ module Boto
           options = parse_options
           plan = solution
           env_name = environment_name
-          warn_without_management_ui(plan) if env_name == DEFAULT_ENV
+          Server::ManagementUiWarning.new(root: cwd, err: err).call(plan, env_name:) if env_name == DEFAULT_ENV
           projects = run_plan.select_projects(plan, options)
           assignment = run_plan.assign_ports(projects, options)
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
+          write_secret_keys(projects, options, env_name)
           companions = companion_apps(options, env_name)
           process_env = monitor_process_env(process_env, projects, options, env_name)
           process_env = process_env.merge(Server::CompanionEnv.variables(companions.ports(assignment), options[:host]))
@@ -131,14 +122,6 @@ module Boto
           host.nil? || host.empty? ? Boto::CLI::Server::DEFAULT_HOST : host
         end
 
-        def warn_without_management_ui(plan)
-          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
-          configuration_for = ->(name) { boot.configuration(name, env_name: DEFAULT_ENV) }
-          companions = Companion.all.map(&:name)
-          Warnings::TelemetryManagementUi.new(plan: plan, companions: companions, configuration_for: configuration_for)
-                                         .warnings.each { err.puts _1 }
-        end
-
         # Reload is a development convenience; other environments always boot the solution once.
         def reload?(options, env_name)
           options[:reload] && env_name == DEFAULT_ENV
@@ -172,15 +155,17 @@ module Boto
         def serve(plan, runtime, assignment, options, env_name:, reloading:, companions:)
           out.sync = true if out.respond_to?(:sync=) # the banner and the request logs reach a pipe as they happen
           ruby_ports = run_plan.ruby_ports(plan, assignment.ports)
-          apps_by_port = build_apps(runtime, ruby_ports, env_name: env_name, reloading: reloading)
+          apps_by_port = Server::PortApps.build(runtime, ruby_ports, env_name: env_name, reloading: reloading)
           served = companions.call(solution: plan, assignment: assignment, ruby_ports: ruby_ports,
                                    apps_by_port: apps_by_port, env_name: env_name,
-                                   frontends: companion_frontends(plan, assignment, env_name, companions))
+                                   frontends: companion_frontends(plan, assignment, options, env_name, companions))
           apps_by_port = apps_by_port.merge(served.apps_by_port)
-          start_companions(served)
-          frontends = frontend_runner(plan, runtime, assignment, options, env_name, companions: served.ports)
+          companions.start(served)
+          frontends = frontend_setup(options).runner(plan, runtime, assignment, companions: served.ports,
+                                                     names: run_plan.frontend_names(plan, assignment.ports),
+                                                     enabled: development_single_process?(options, env_name))
           frontends.prepare
-          announce(assignment, options[:host], reloading: reloading,
+          Server::RunBanner.new(out: out).call(assignment, host: options[:host], reloading: reloading,
                                                processes: options[:processes],
                                                frontends: run_plan.frontend_names(plan, assignment.ports),
                                                companions: served.ports)
@@ -198,35 +183,33 @@ module Boto
           SUCCESS
         ensure
           frontends&.stop
-          stop_companions(served)
+          companions.stop(served)
         end
 
         # After a reload the clients are written from the reloaded solution (its own sync), again with a warning on failure.
         def regenerate_clients(solution, runtime, assignment, options, env_name)
-          names = run_plan.frontend_names(solution, assignment.ports).select { |name| refs_declared?(solution, name) }
-          frontend_runner(solution, runtime, assignment, options, env_name, names: names).prepare
+          frontend_setup(options).regenerate(solution, runtime, assignment,
+                                             names: run_plan.frontend_names(solution, assignment.ports),
+                                             enabled: development_single_process?(options, env_name))
         end
 
-        # A frontend whose API was removed from the Botofile has nothing to generate its client from.
-        def refs_declared?(solution, name)
-          declared = solution.projects.map(&:name)
-          solution.project(name).refs.all? { |ref| declared.include?(ref) }
+        def frontend_setup(options)
+          Server::FrontendSetup.new(root: cwd, host: options[:host], env: env, path: env.fetch("PATH", ""), err: err,
+                                    client_sync_factory: client_sync_factory, vite_factory: vite_factory)
         end
 
-        def frontend_runner(plan, runtime, assignment, options, env_name,
-                            names: run_plan.frontend_names(plan, assignment.ports), companions: {})
-          Frontend::Runner.new(
-            plan: plan, names: names, ports: assignment.ports,
-            gateways: assignment.gateways, root: cwd, host: options[:host], path: env.fetch("PATH", ""), err: err,
-            enabled: frontends_allowed?(options, env_name),
-            client_sync: client_sync_factory.call(root: cwd, solution: plan, err: err, apps: runtime),
-            vite_factory: vite_factory, companions: companions
-          )
-        end
-
-        # Vite runs only in development with one process: the reloading solution and its proxy exist only there.
-        def frontends_allowed?(options, env_name)
+        # Vite and the web keys run only in development with one process: the reloading solution exists only there.
+        def development_single_process?(options, env_name)
           env_name == DEFAULT_ENV && options[:processes] <= Server::ProcessCount::SINGLE
+        end
+
+        # A web project keeps one BOTO_SECRET_KEY across runs, so its snapshots survive a reload and a restart.
+        def write_secret_keys(projects, options, env_name)
+          return unless development_single_process?(options, env_name)
+
+          Server::SecretKeyFile.new(env_name:, process_env: env).write_projects(projects, root: cwd).each do |path|
+            out.puts format(SECRET_KEY_WRITTEN_MESSAGE, path: path)
+          end
         end
 
         # Only development warns: a blocked reactor is a bug there, and production runs stay quiet.
@@ -236,50 +219,25 @@ module Boto
 
         def service_loop(server, options)
           Server::ServiceLoop.new(server: server, shutdown_timeout: options[:shutdown_timeout],
-                          drain_delay: options[:drain_delay], out: out, err: err,
-                          worker_pool_factory: worker_pool_factory)
-        end
-
-        # With reload, each port gets a ReloadingApp that follows the Reloader's current app.
-        def build_apps(runtime, ports, env_name:, reloading:)
-          return ports.to_h { |_name, port| [port, runtime.app_for(port)] } if reloading
-
-          ports.to_h { |name, port| [port, runtime.app(name, env_name: env_name)] }
+                                  drain_delay: options[:drain_delay], out: out, err: err,
+                                  worker_pool_factory: worker_pool_factory)
         end
 
         # Companions join only the whole solution in development with one process (the frontends rule, here too); their
         # files load only then, so a broken one never stops a production run.
         def companion_apps(options, env_name)
-          enabled = options[:project].nil? && frontends_allowed?(options, env_name)
+          enabled = options[:project].nil? && development_single_process?(options, env_name)
           definitions = enabled ? Companion.all : []
           Server::CompanionApps.new(definitions:, env: env, free_port: free_port, host: options[:host], enabled:)
         end
 
         # Read only when a companion runs: the spas' browser routes come from their config, not from a Boto::App.
-        def companion_frontends(plan, assignment, env_name, companions)
+        def companion_frontends(plan, assignment, options, env_name, companions)
           return {} if companions.ports(assignment).empty?
 
-          boot = Boto::Boot.new(plan, root: cwd, env: env, ports: assignment.ports, warn_output: err)
-          Companion::Frontends.configurations(plan, run_plan.frontend_names(plan, assignment.ports),
-                                              boot: boot, root: cwd, env_name: env_name)
-        end
-
-        # A companion's app starts with the run and stops with it, as the projects' apps do at boot and shutdown.
-        def start_companions(served)
-          served.apps_by_port.each_value { |app| app.start if app.respond_to?(:start) }
-        end
-
-        def stop_companions(served)
-          served&.apps_by_port&.each_value { |app| app.stop if app.respond_to?(:stop) }
-        end
-
-        def announce(assignment, host, reloading:, processes:, frontends:, companions:)
-          out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
-          out.puts format(PROCESSES_MESSAGE, processes) if processes > Server::ProcessCount::SINGLE
-          Server::PortAnnouncement.new(assignment, host: host, frontends: frontends,
-                                                   companions: companions).lines.each do |line|
-            out.puts line
-          end
+          frontend_setup(options).companion_configurations(plan, assignment,
+                                                           names: run_plan.frontend_names(plan, assignment.ports),
+                                                           env_name: env_name)
         end
       end
     end

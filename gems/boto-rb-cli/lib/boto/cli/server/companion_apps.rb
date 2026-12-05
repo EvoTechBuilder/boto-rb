@@ -43,6 +43,15 @@ module Boto
           Served.new(ports: companion_ports, apps_by_port: apps)
         end
 
+        # A companion's app starts with the run and stops with it, as the projects' apps do at boot and shutdown.
+        def start(served)
+          served.apps_by_port.each_value { |app| app.start if app.respond_to?(:start) }
+        end
+
+        def stop(served)
+          served&.apps_by_port&.each_value { |app| app.stop if app.respond_to?(:stop) }
+        end
+
         private
 
         attr_reader :definitions, :env, :free_port, :host, :enabled

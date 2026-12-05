@@ -38,9 +38,12 @@ module Boto
 
       # The project's stylesheet is built once at boot; its hooks are read on request in development only.
       def install_project_files(builder, runtime, layout)
+        minify = builder.env_name != DEVELOPMENT
         css = Stylesheet.build(app_css: app_css(layout), registry: runtime.registry,
-                               out_dir: File.join(layout.tmp_root, BUILD_FOLDER), tailwind: Tailwind.for_project)
-        builder.raw("GET", APP_CSS_PATH, StaticFile.new(path: css, content_type: CSS_TYPE).method(:call))
+                               out_dir: File.join(layout.tmp_root, BUILD_FOLDER),
+                               tailwind: Tailwind.for_project(minify:))
+        reload = builder.env_name == DEVELOPMENT
+        builder.raw("GET", APP_CSS_PATH, StaticFile.new(path: css, content_type: CSS_TYPE, reload:).method(:call))
         hooks = Hooks.new(directory: File.join(layout.assets_root, HOOKS_FOLDER),
                           reload: builder.env_name == DEVELOPMENT)
         builder.raw("GET", HOOKS_PATH, hooks.method(:call))

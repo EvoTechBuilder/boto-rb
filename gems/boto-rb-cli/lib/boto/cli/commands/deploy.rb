@@ -23,6 +23,9 @@ module Boto
         NO_SERVICE_MESSAGE = "no service to deploy in this solution: build it with `boto deploy prepare <project>`"
         SERVICES_MESSAGE = "this solution has %<count>d services (%<names>s); " \
                            "build the image with `boto deploy prepare <project>`"
+        SECRET_KEY_VARIABLE = "BOTO_SECRET_KEY"
+        SECRET_KEY_MESSAGE = "project %<name>s is a web project and needs BOTO_SECRET_KEY in the environment " \
+                             "(outside development): generate one with: ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
         DIST_DIR = "dist"
         SITE_BASE = "/"
 
@@ -60,9 +63,19 @@ module Boto
           project = service_project(solution)
           return serve_frontend(project, options) if static_frontend?(project)
 
+          require_secret_key(project)
           Run.new(run_argv(project.name, options), out: out, err: err, cwd: cwd,
                                                     server_factory: server_factory,
                                                     worker_pool_factory: worker_pool_factory, env: deploy_env).call
+        end
+
+        # The image carries no .env files, so the key must come from the environment; the boot would fail later and vaguer.
+        def require_secret_key(project)
+          return unless Boto::Templates.web?(project.template)
+          return if deploy_env[Run::ENV_VARIABLE] == Run::DEFAULT_ENV
+          return unless env[SECRET_KEY_VARIABLE].to_s.empty?
+
+          raise Error, format(SECRET_KEY_MESSAGE, name: project.name)
         end
 
         def parse_serve(args)

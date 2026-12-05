@@ -195,6 +195,17 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_deploy_of_a_web_project_without_secret_key_raises
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["web", "painel"]])
+
+      error = assert_raises(Boto::CLI::Error) { serve(root, env: { "BOTO_SECRET_KEY" => "" }) }
+
+      assert_includes error.message, "BOTO_SECRET_KEY"
+      assert_nil @server
+    end
+  end
+
   def test_deploy_syncs_output_before_serving
     Dir.mktmpdir do |base|
       root = create_solution(base, [["webapi", "pedidos"]])

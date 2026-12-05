@@ -8,6 +8,9 @@ module Boto
       class ReloadSetup
         CONFIG_FOLDER = "config"
         RUBY_TREE = "**/*.rb"
+        # The templates, styles and scripts of a web project: the boot reads them, so a change reloads the solution.
+        VIEW_TREE = "**/*.{erb,css,js}"
+        HELPERS_FOLDER = "helpers"
         ENV_FILES_GLOB = ".env*"
         GEMFILE = "Gemfile"
         GEMFILE_LOCK = "Gemfile.lock"
@@ -33,7 +36,8 @@ module Boto
         def code_patterns(plan)
           plan.projects.flat_map do |project|
             dir = File.join(@cwd, project.path)
-            [*code_globs(project, dir), File.join(dir, CONFIG_FOLDER, RUBY_TREE), File.join(dir, ENV_FILES_GLOB)]
+            [*code_globs(project, dir), File.join(dir, CONFIG_FOLDER, RUBY_TREE), File.join(dir, ENV_FILES_GLOB),
+             *view_globs(project, dir)]
           end
         end
 
@@ -51,6 +55,15 @@ module Boto
           layout = Boto::ProjectLayout.new(project, dir: dir)
           folders = layout.source_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(_1) }
           folders.uniq.map { File.join(dir, _1, RUBY_TREE) }
+        end
+
+        # Only web projects have views; their folders sit under src/ (or the flat layout), so the layout gives the roots.
+        def view_globs(project, dir)
+          return [] unless Boto::Templates.web?(project.template)
+
+          layout = Boto::ProjectLayout.new(project, dir: dir)
+          roots = [layout.views_root, layout.assets_root, File.join(layout.source_root, HELPERS_FOLDER)]
+          roots.map { File.join(_1, VIEW_TREE) }
         end
 
         def manifest_watcher(*names)

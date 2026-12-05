@@ -32,6 +32,27 @@ class TailwindTest < Minitest::Test
                  runner.calls.first
   end
 
+  def test_minify_adds_the_flag_to_the_binary_arguments
+    runner = StyleFakes::Runner.new
+    Tailwind.new(executable: "/bin/tailwind", runner:, minify: true).compile(APP_CSS)
+
+    assert_equal "--minify", runner.calls.first.first.last
+  end
+
+  def test_without_minify_the_binary_gets_no_minify_flag
+    runner = StyleFakes::Runner.new
+    Tailwind.new(executable: "/bin/tailwind", runner:).compile(APP_CSS)
+
+    refute_includes runner.calls.first.first, "--minify"
+  end
+
+  def test_for_project_passes_minify_to_the_tailwind
+    tailwind = Tailwind.for_project(spec: StyleFakes::Specs.new(installed: true), minify: true,
+                                    executable: -> { "/bin/tailwind" })
+
+    assert tailwind.minify
+  end
+
   def test_a_failed_binary_raises_with_its_stderr
     tailwind = Tailwind.new(executable: "/bin/tailwind", runner: StyleFakes::Runner.new(stderr: "boom", success: false))
     error = assert_raises(Tailwind::Error) { tailwind.compile(APP_CSS) }
