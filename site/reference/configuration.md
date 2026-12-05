@@ -136,6 +136,7 @@ Adjusts the settings of `boto-rb-web` for the project (the views and components)
 | Option | Default | Description |
 |---|---|---|
 | `snapshot_ttl:` | `43200` (12 hours) | Seconds that a view's snapshot stays valid. Positive Integer. Each response brings a new snapshot, so a page in use does not expire; only one left idle does. |
+| `transport:` | `:http` | How the browser talks to the views: actions by `POST` and live updates by SSE. `:http` is the only value for now; the option is reserved for a WebSocket transport. |
 
 ```ruby
 app.web snapshot_ttl: 6 * 60 * 60

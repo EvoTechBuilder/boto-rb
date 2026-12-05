@@ -377,6 +377,14 @@ cart.add(id: 1)
 assert_equal 1, cart.items.size
 ```
 
+`Boto::Component.render` returns the HTML of the template, as the page renders it, with no app or server (the snapshots of the children are signed with a throwaway key):
+
+```ruby
+page = Painel::Views::Home::Index.build
+page.bump(by: 2)
+assert_includes Boto::Component.render(page), "Count: 2"
+```
+
 A page is tested through the Rack stack, as the template generates:
 
 ```ruby

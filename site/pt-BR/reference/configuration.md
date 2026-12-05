@@ -136,6 +136,7 @@ Ajusta as configurações do `boto-rb-web` do projeto (as views e os componentes
 | Opção | Padrão | Descrição |
 |---|---|---|
 | `snapshot_ttl:` | `43200` (12 horas) | Segundos em que o snapshot de uma view continua válido. Inteiro positivo. Cada resposta traz um snapshot novo, então uma página em uso não vence; só vence a que ficou parada. |
+| `transport:` | `:http` | Como o navegador fala com as views: ações por `POST` e ao vivo por SSE. `:http` é o único valor por enquanto; a opção fica reservada para um transporte por WebSocket. |
 
 ```ruby
 app.web snapshot_ttl: 6 * 60 * 60

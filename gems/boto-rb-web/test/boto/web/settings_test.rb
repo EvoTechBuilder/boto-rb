@@ -27,6 +27,18 @@ class WebSettingsTest < Minitest::Test
     end
   end
 
+  def test_transport_is_http_by_default_and_when_given
+    assert_equal :http, Boto::Web::Settings.new.transport
+    assert_equal :http, Boto::Web::Settings.new(transport: :http).transport
+  end
+
+  def test_transport_other_than_http_is_refused
+    [:websocket, "http", nil].each do |value|
+      error = assert_raises(ArgumentError) { Boto::Web::Settings.new(transport: value) }
+      assert_equal "web: transport must be one of :http", error.message
+    end
+  end
+
   def test_unknown_option_is_an_error
     assert_raises(ArgumentError) { Boto::Web::Settings.new(ttl: 60) }
   end

@@ -37,6 +37,9 @@ module Boto
         definition.channels_block = block
       end
 
+      # The HTML of the instance's template, as the page renders it: for tests, with no app or server.
+      def render(instance) = Boto::Web::TemplatePreview.render(instance)
+
       def build(**attrs)
         check_known_attributes!(attrs)
         inputs = coerce_inputs(attrs.slice(*definition.input_names))

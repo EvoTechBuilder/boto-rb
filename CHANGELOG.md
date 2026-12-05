@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A link to another view of the same project changes the page without a full reload; add `data-reload` to the link to force a normal navigation.
 - Components can ship their own scoped CSS (`<name>.css` next to the template), and the project stylesheet can use Tailwind through `tailwindcss-ruby` in the project's `Gemfile`, minified outside development.
 - `app.web snapshot_ttl:` in `config/app.rb` sets how long a signed snapshot stays valid (12 hours by default); `Boto::Configuration#web` and `Boto::Web::Settings` validate it.
+- `app.web transport:` accepts `:http`, the only transport for now (actions by `POST` and live updates by SSE); the option is reserved for a WebSocket transport, and any other value stops the project at boot.
+- `Boto::Component.render(instance)` returns the HTML of a view's or component's template, as the page renders it, for tests with no app, server or secret key.
 - `:sessions` plugin, with an AES-256-GCM encrypted cookie named `_<project>_session` by default; options `key:`, `expire_after:`, `same_site:` and `secure:`.
 - `:csrf` plugin, which runs on the endpoint: it checks a token masked per session, sent in the `X-CSRF-Token` header or the `authenticity_token` field, and checks the `Origin` header. Use `skip :csrf` to opt out.
 - `:secure_headers` plugin, with a default Content Security Policy that works with the browser runtime, and HSTS only over https outside development.
