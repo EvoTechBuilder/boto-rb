@@ -6,65 +6,59 @@ require "tmpdir"
 
 class Boto::ProjectLoaderViewsTest < Minitest::Test
   PAINEL = 'project "painel", template: :webapi'
-  PAINEL_UI = 'project "painel", template: :webapi, paths: { views: "ui" }'
+  PAINEL_UI = 'project "painel", template: :webapi, paths: { components: "ui" }'
+  CART = "class Painel::Components::Cart\n  def self.ok = true\nend\n"
 
   def teardown
     @loader&.unload
   end
 
-  def test_views_folder_loads_under_the_views_namespace
-    Dir.mktmpdir do |root|
-      write_file(root, "apps/painel/src/views/orders/show.rb", "class Painel::Views::Orders::Show\n  def self.ok = true\nend\n")
-      @loader = load_project(root)
-
-      assert Painel::Views::Orders::Show.ok
-    end
-  end
-
   def test_components_folder_loads_under_the_project_components_namespace
     Dir.mktmpdir do |root|
-      write_file(root, "apps/painel/src/views/_components/cart.rb", "class Painel::Components::Cart\n  def self.ok = true\nend\n")
+      write_file(root, "apps/painel/src/components/cart.rb", CART)
       @loader = load_project(root)
 
       assert Painel::Components::Cart.ok
     end
   end
 
-  def test_components_do_not_collide_with_a_views_folder_of_the_same_name
+  def test_flat_components_folder_loads_under_the_project_components_namespace
     Dir.mktmpdir do |root|
-      write_file(root, "apps/painel/src/views/components/index.rb", "class Painel::Views::Components::Index\n  def self.ok = true\nend\n")
-      write_file(root, "apps/painel/src/views/_components/cart.rb", "class Painel::Components::Cart\n  def self.ok = true\nend\n")
+      write_file(root, "apps/painel/components/cart.rb", CART)
       @loader = load_project(root)
 
-      assert Painel::Views::Components::Index.ok
       assert Painel::Components::Cart.ok
     end
   end
 
-  def test_declared_views_folder_loads_under_the_views_namespace
+  def test_declared_components_folder_loads_under_the_project_components_namespace
     Dir.mktmpdir do |root|
-      write_file(root, "apps/painel/ui/orders/show.rb", "class Painel::Views::Orders::Show\n  def self.ok = true\nend\n")
+      write_file(root, "apps/painel/ui/cart.rb", CART)
       @loader = load_project(root, PAINEL_UI)
 
-      assert Painel::Views::Orders::Show.ok
+      assert Painel::Components::Cart.ok
     end
   end
 
-  def test_flat_layout_loads_views_folder_under_the_views_namespace
+  def test_ruby_files_in_views_are_not_loaded
     Dir.mktmpdir do |root|
-      write_file(root, "apps/painel/views/orders/show.rb", "class Painel::Views::Orders::Show\n  def self.ok = true\nend\n")
+      write_file(root, "apps/painel/src/views/orders/show.rb", "class Painel::Orders::Show\nend\n")
+      write_file(root, "apps/painel/src/views/_components/cart.rb", "class Painel::Components::Cart\nend\n")
       @loader = load_project(root)
 
-      assert Painel::Views::Orders::Show.ok
+      refute defined?(Painel::Orders::Show)
+      refute defined?(Painel::Components::Cart)
     end
   end
 
-  def test_private_views_folders_other_than_components_are_not_loaded
+  def test_templates_in_views_do_not_break_the_boot
     Dir.mktmpdir do |root|
       write_file(root, "apps/painel/src/views/_layouts/application.html.erb", "<html></html>\n")
+      write_file(root, "apps/painel/src/views/orders/index.html.erb", "<ul></ul>\n")
+      write_file(root, "apps/painel/src/components/cart.rb", CART)
       @loader = load_project(root)
 
-      refute Painel::Views.const_defined?(:Layouts, false)
+      assert Painel::Components::Cart.ok
     end
   end
 

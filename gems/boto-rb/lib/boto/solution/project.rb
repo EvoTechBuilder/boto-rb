@@ -6,7 +6,8 @@ module Boto
     # Folder of each kind, relative to the project; `paths:` in the Botofile replaces them.
     DEFAULT_PATHS = {
       endpoints: "endpoints", middlewares: "middlewares", operations: "operations", models: "models",
-      repositories: "repositories", schemas: "schemas", migrations: "db/migrations", views: "views"
+      repositories: "repositories", schemas: "schemas", components: "components", migrations: "db/migrations",
+      views: "views"
     }.freeze
     # Never loaded as code.
     RESERVED_DIRS = %w[config db test bin tmp log vendor public node_modules script scripts].freeze

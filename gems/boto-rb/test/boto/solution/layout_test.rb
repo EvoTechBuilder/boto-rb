@@ -102,26 +102,44 @@ class Boto::LayoutTest < Minitest::Test
     MESSAGE
   end
 
-  def test_raises_when_a_private_views_folder_holds_ruby_files
-    write_file("apps", "painel", "src", "views", "_layouts", "x.rb")
+  def test_raises_with_a_git_mv_per_ruby_file_in_views
+    write_file("apps", "painel", "src", "views", "orders", "index.rb")
+    write_file("apps", "painel", "src", "views", "_components", "cart.rb")
 
     error = assert_raises(Boto::ViewsLayoutError) do
       Boto::Layout.check!(solution(project("painel")), root: @root)
     end
 
     assert_equal ["painel"], error.projects
-    assert_includes error.message, 'project "painel" has Ruby files in views/ folders'
-    assert_includes error.message, "src/views/_layouts/x.rb"
+    assert_equal <<~MESSAGE.chomp, error.message
+      project "painel": views/ holds only templates (.html.erb and .css); move the Ruby files:
+        git mv apps/painel/src/views/_components/cart.rb apps/painel/src/components/cart.rb
+        git mv apps/painel/src/views/orders/index.rb apps/painel/src/endpoints/orders/index.rb
+    MESSAGE
   end
 
-  def test_private_views_folder_with_only_templates_passes
+  def test_views_folder_moves_to_the_declared_endpoints_and_components_folders
+    write_file("apps", "painel", "views", "index.rb")
+    write_file("apps", "painel", "views", "_components", "cart.rb")
+    project = Boto::Project.new(name: "painel", template: :webapi, refs: [], line: 1,
+                                paths: { endpoints: "http/endpoints", components: "ui" })
+
+    error = assert_raises(Boto::ViewsLayoutError) { Boto::Layout.check!(solution(project), root: @root) }
+
+    assert_includes error.message, "  git mv apps/painel/views/index.rb apps/painel/http/endpoints/index.rb"
+    assert_includes error.message, "  git mv apps/painel/views/_components/cart.rb apps/painel/ui/cart.rb"
+  end
+
+  def test_views_folder_with_only_templates_passes
     write_file("apps", "painel", "src", "views", "_layouts", "application.html.erb")
+    write_file("apps", "painel", "src", "views", "orders", "index.html.erb")
+    write_file("apps", "painel", "src", "views", "orders", "index.css")
 
     assert_nil Boto::Layout.check!(solution(project("painel")), root: @root)
   end
 
   def test_components_folder_with_ruby_files_passes
-    write_file("apps", "painel", "src", "views", "_components", "cart.rb")
+    write_file("apps", "painel", "src", "components", "cart.rb")
 
     assert_nil Boto::Layout.check!(solution(project("painel")), root: @root)
   end

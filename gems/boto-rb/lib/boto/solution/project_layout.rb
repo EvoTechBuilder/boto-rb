@@ -5,22 +5,24 @@ module Boto
   # A project with a src/ folder keeps its code there (layout src), except frontend templates,
   # whose src/ is TypeScript that the Ruby loader must not see.
   class ProjectLayout
-    # Migrations are read by the database tools, never loaded as code.
-    CODE_KINDS = (::Boto::Project::DEFAULT_PATHS.keys - %i[migrations]).freeze
+    # Migrations are read by the database tools, and views/ holds only templates and styles: neither is code.
+    CODE_KINDS = (::Boto::Project::DEFAULT_PATHS.keys - %i[migrations views]).freeze
     CODE_FOLDERS = ::Boto::Project::DEFAULT_PATHS.values_at(*CODE_KINDS).freeze
     MIGRATIONS_KIND = :migrations
+    VIEWS_KIND = :views
     SRC_FOLDER = "src"
     SRC_PREFIX = "#{SRC_FOLDER}/"
     IGNORE_OPTION = :ignore
     RUBY_FILES = "*.rb"
     RUBY_TREE = "**/*.rb"
+    RUBY_EXTENSION = ".rb"
+    TEMPLATE_EXTENSION = ".html.erb"
     HIDDEN_PREFIX = "."
-    VIEWS_KIND = :views
     COMPONENTS_FOLDER = "_components"
+    COMPONENTS_PREFIX = "#{COMPONENTS_FOLDER}/"
     LAYOUTS_FOLDER = "_layouts"
     ASSETS_FOLDER = "assets"
     TMP_FOLDER = "tmp"
-    PRIVATE_PREFIX = "_"
 
     def initialize(project, dir:)
       @project = project
@@ -42,17 +44,16 @@ module Boto
     end
 
     def roots
-      (CODE_KINDS.map { |kind| absolute(folder(kind)) } + [components_root]).select { |path| File.directory?(path) }
+      CODE_KINDS.map { |kind| absolute(folder(kind)) }.select { |path| File.directory?(path) }
     end
 
     def middlewares_root = absolute(folder(:middlewares))
 
+    def components_root = absolute(folder(:components))
+
     def views_root = absolute(folder(VIEWS_KIND))
 
-    # Components are a root of their own: their namespace is not the views' one.
-    def components_root = File.join(views_root, COMPONENTS_FOLDER)
-
-    # The views' layouts (_layouts/<name>.html.erb): a private folder, so no Ruby is loaded from it.
+    # The views' layouts (_layouts/<name>.html.erb), under views/ like every template.
     def layouts_root = File.join(views_root, LAYOUTS_FOLDER)
 
     # The project's CSS and hook scripts: under src/ when the project has one.
@@ -62,13 +63,33 @@ module Boto
     def tmp_root = absolute(TMP_FOLDER)
 
     # Migrations define no constant, so a declared migrations folder outside db/ must not be loaded as code.
+    # views/ is never code: a Ruby file there must move (see misplaced_view_files).
     def ignored
-      reserved_paths + ignore_paths + root_ruby_files + [absolute(folder(MIGRATIONS_KIND))] + private_view_dirs
+      reserved_paths + ignore_paths + root_ruby_files + [absolute(folder(MIGRATIONS_KIND)), views_root]
     end
 
-    # Ruby files in views/ private folders (_layouts...): not loaded, so a class there would do nothing.
+    # Ruby files in views/ (at any depth): not loaded, so each one must move to endpoints/ or components/.
     def misplaced_view_files
-      private_view_dirs.flat_map { |dir| Dir.glob(RUBY_TREE, base: dir).map { project_relative(File.join(dir, _1)) } }.sort
+      Dir.glob(RUBY_TREE, base: views_root).map { project_relative(File.join(views_root, _1)) }.sort
+    end
+
+    # Where a misplaced view file goes: components under components/, anything else under endpoints/.
+    def view_file_destination(view_file)
+      inside = relative_under(views_root, absolute(view_file))
+      if inside.start_with?(COMPONENTS_PREFIX)
+        return File.join(folder(:components), inside.delete_prefix(COMPONENTS_PREFIX))
+      end
+
+      File.join(folder(:endpoints), inside)
+    end
+
+    # The template a page or component file renders: views/ mirrors endpoints/, and components/ go to _components/.
+    def template_path_for(source_file)
+      if (relative = relative_under(absolute(folder(:endpoints)), source_file))
+        File.join(views_root, template_name(relative))
+      elsif (relative = relative_under(components_root, source_file))
+        File.join(views_root, COMPONENTS_FOLDER, template_name(relative))
+      end
     end
 
     # Top-level folders of the source root, loaded as namespaces or as the parent of a root.
@@ -108,16 +129,18 @@ module Boto
       path.delete_prefix(File.join(@dir, ""))
     end
 
-    def reserved_paths
-      ::Boto::Project::RESERVED_DIRS.map { |name| absolute(name) }
+    # The path under root without its root, or nil when the path is not inside root.
+    def relative_under(root, path)
+      prefix = File.join(root, "")
+      path.delete_prefix(prefix) if path.start_with?(prefix)
     end
 
-    # Zeitwerk would name these after the constant they would define (_layouts -> Views::Layouts), so they are left out.
-    def private_view_dirs
-      Dir.glob("#{PRIVATE_PREFIX}*", base: views_root)
-         .reject { _1 == COMPONENTS_FOLDER }
-         .map { File.join(views_root, _1) }
-         .select { File.directory?(_1) }
+    def template_name(relative)
+      "#{relative.delete_suffix(RUBY_EXTENSION)}#{TEMPLATE_EXTENSION}"
+    end
+
+    def reserved_paths
+      ::Boto::Project::RESERVED_DIRS.map { |name| absolute(name) }
     end
 
     def ignore_paths
