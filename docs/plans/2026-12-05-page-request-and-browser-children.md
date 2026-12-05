@@ -1,6 +1,6 @@
 # Plano: o filho criado no navegador monta, e a página lê o request (proposta 0052)
 
-Status: em andamento
+Status: concluído
 
 Proposta: [0052](../proposals/0052-mount-children-rendered-in-the-browser.md).
 
@@ -187,3 +187,29 @@ Duas mudanças na gem `boto-rb-web`:
 - Suíte da gem web com e sem YJIT, `npm test` e o e2e.
 - Os benchmarks `web_page` e `web_action` contra o `main` de antes.
 - O `sync-claude-context`.
+
+## Notas da execução
+
+- **Casca preenchida no lugar:** o runtime não troca a casca por um
+  elemento novo. Ele grava o `data-snapshot` e o conteúdo na própria casca,
+  e assim os atributos que o pai renderizou e os cliques guardados ficam com
+  ela. Os filhos novos vão em paralelo (`Promise.all`).
+- **Input obrigatório no `mount`:** um input faltando ou com `null` dá 422
+  `invalid_input`, e não o `ArgumentError` do `build`.
+- **Nome do cookie da sessão:** o `:sessions` grava o nome em
+  `env["boto.session.cookie"]`, e o `PageCookies` o recusa no `set` e no
+  `delete`.
+- **Benchmark contra o `375a947`, com YJIT e 3 rodadas:**
+
+  | Cenário | Métrica | Antes | Depois |
+  |---|---|---|---|
+  | `web_page` | req/s | 19.718,9 | 19.806,5 |
+  | `web_page` | p99 | 4,42 ms | 4,35 ms |
+  | `web_page` | alocações | 173,0 | 173,0 |
+  | `web_action` | req/s | 12.192,2 | 12.220,5 |
+  | `web_action` | p99 | 7,01 ms | 6,95 ms |
+  | `web_action` | alocações | 283,0 | 283,01 |
+
+  O 283,01 é ruído de medição: é um objeto em cem requests.
+- **Spike `loja`:** um produto cadastrado no navegador mostra o selo de
+  estoque, e o `+5` dele funciona.

@@ -64,7 +64,14 @@ Escolhidos no `boto add <template>`:
   `config/app.rb`. Cada template vira um método de uma classe de contexto
   montada uma vez: nada de `instance_eval` ou `extend` por request.
   `app.web snapshot_ttl:, transport:` (só `:http`, reservado para o
-  WebSocket). Nos testes, `build` monta a instância (roda o `mount`) e
+  WebSocket). A página lê o request (proposta 0052): `env`, `request`,
+  `principal`, `set_cookie` e `delete_cookie` (`Boto::Web::PageCookies`,
+  padrões `http_only`/`lax`, recusa o cookie do `:sessions`), no `mount` do
+  GET e nas ações; o `Dispatcher` recebe o env por argumento e só a página
+  o ganha (componentes não têm request). Um filho que o render do navegador
+  cria sem snapshot monta pelo envelope `mount` (classe conferida pelo
+  `ChildPath`, inputs coagidos; resposta `mounted` com o HTML). Nos testes,
+  `build` monta a instância (roda o `mount`; a página aceita `env:`) e
   `Boto::Component.render(instancia)` devolve o HTML do template, sem app.
 - **spa** (propostas 0040 e 0041): frontend React com Vite e TypeScript
   (`Boto::Templates.frontend?`, `t.frontend true`), com `config/plugins.rb`
