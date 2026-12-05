@@ -1,0 +1,5 @@
+@reference "../../assets/application.css";
+
+.badge {
+  @apply rounded px-2 text-sm;
+}

@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@source "../views";
+
+.active {
+  font-weight: 700;
+}
