@@ -1,0 +1,32 @@
+/* Components and views take no box of their own; the animations below are for data-enter and data-leave. */
+
+boto-view, boto-block, [data-component] {
+  display: contents;
+}
+
+.fade-in { animation: fade-in 200ms ease-out both; }
+.fade-out { animation: fade-out 150ms ease-in both; }
+.slide-in { animation: slide-in 200ms ease-out both; }
+.slide-out { animation: slide-out 200ms ease-in both; }
+.scale-in { animation: scale-in 180ms ease-out both; }
+.scale-out { animation: scale-out 150ms ease-in both; }
+.shake { animation: shake 250ms ease-in-out both; }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes slide-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes slide-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px); } }
+@keyframes scale-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes scale-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.95); } }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Zero duration still fires animationend, so a leaving element is removed at once. */
+@media (prefers-reduced-motion: reduce) {
+  .fade-in, .fade-out, .slide-in, .slide-out, .scale-in, .scale-out, .shake {
+    animation-duration: 0s;
+  }
+}

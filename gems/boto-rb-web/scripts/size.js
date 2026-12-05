@@ -1,0 +1,29 @@
+// Gzipped size of the browser runtime (assets/boto-web/*.js), kept under a 15 KB budget.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+
+export const LIMIT_BYTES = 15360;
+export const RUNTIME_DIR = fileURLToPath(new URL("../assets/boto-web/", import.meta.url));
+
+// The runtime is measured as one bundle: all the .js files concatenated, gzipped at level 9.
+export function runtimeSize(dir = RUNTIME_DIR) {
+  const source = readdirSync(dir)
+    .filter((name) => name.endsWith(".js"))
+    .sort()
+    .map((name) => readFileSync(join(dir, name)))
+    .join("\n");
+  const bytes = gzipSync(source, { level: 9 }).length;
+  return { bytes, kb: Math.round((bytes / 1024) * 100) / 100, limit: LIMIT_BYTES, ok: bytes <= LIMIT_BYTES };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { bytes, kb, ok } = runtimeSize();
+  console.log(`runtime gzip: ${bytes} bytes (${kb} KB), limit ${LIMIT_BYTES} bytes`);
+  if (!ok) {
+    console.error("runtime above the 15 KB limit");
+    process.exit(1);
+  }
+}

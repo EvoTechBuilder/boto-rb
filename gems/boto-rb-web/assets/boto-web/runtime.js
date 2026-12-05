@@ -1,0 +1,74 @@
+// Mounts the views and components of the page and keeps the view's snapshot; sends envelopes through the transport.
+
+import { mountComponent, pathOf } from "./component.js";
+import { liveRefresh } from "./live.js";
+import { ProtocolError } from "./protocol.js";
+
+const componentUrl = (name) => `/boto-web/components/${name.replaceAll("::", "--")}.js`;
+const isExpired = (error) => error instanceof ProtocolError && error.reason === "expired";
+
+// The snapshots of a freshly rendered page: the view's (under the key of an empty path) and each component's.
+export async function fetchPageSnapshots(url = globalThis.location.href) {
+  const html = await (await globalThis.fetch(url)).text();
+  const doc = new globalThis.DOMParser().parseFromString(html, "text/html");
+  const components = {};
+  for (const el of doc.querySelectorAll("[data-component]")) {
+    components[JSON.stringify(pathOf(el))] = el.dataset.snapshot;
+  }
+  return { view: components["[]"], components };
+}
+
+export function createRuntime({ transport, importModule = (url) => import(url), fetchSnapshots = fetchPageSnapshots }) {
+  let viewToken = null;
+  const mounted = new WeakSet();
+  const roots = new Set();
+
+  // An expired snapshot: the page is fetched again and each mounted component takes its new snapshot.
+  async function renew() {
+    const fresh = await fetchSnapshots();
+    viewToken = fresh.view;
+    for (const root of roots) {
+      const snapshot = fresh.components[JSON.stringify(pathOf(root))];
+      if (snapshot) root.dataset.snapshot = snapshot;
+    }
+  }
+
+  const runtime = {
+    viewToken: () => viewToken,
+    setViewToken(token) {
+      viewToken = token;
+    },
+    // build() runs on each try, so the retry reads the renewed snapshots; a second expiry propagates.
+    async send(build) {
+      try {
+        return await transport.send(build());
+      } catch (error) {
+        if (!isExpired(error)) throw error;
+        await renew();
+        return transport.send(build());
+      }
+    },
+    async start(doc) {
+      const view = doc.querySelector("boto-view[data-component]");
+      if (!view) return;
+      viewToken = view.dataset.snapshot;
+      await runtime.mount(view);
+    },
+    // Mounts the components under el (el included) that are not mounted yet, outside in.
+    async mount(el) {
+      const nodes = [...el.querySelectorAll("[data-component]")];
+      if (el.hasAttribute("data-component")) nodes.unshift(el);
+      for (const node of nodes) {
+        if (mounted.has(node)) continue;
+        mounted.add(node);
+        const module = await importModule(componentUrl(node.dataset.component));
+        const component = mountComponent(node, { module, runtime });
+        roots.add(node);
+        if (module.live && node.localName === "boto-view") {
+          liveRefresh(transport, runtime.viewToken(), component.refresh);
+        }
+      }
+    },
+  };
+  return runtime;
+}
