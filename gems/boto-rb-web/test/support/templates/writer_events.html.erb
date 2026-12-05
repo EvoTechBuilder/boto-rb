@@ -1,0 +1,4 @@
+<form>
+  <input (input.debounce.300)="query = event.value" (keyup.enter)="search(**event)" [(model)]="query">
+  <button (click)="clear">Limpar</button>
+</form>
