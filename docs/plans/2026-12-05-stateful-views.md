@@ -473,3 +473,9 @@ experimental até a 1.0.
   respeitam o `Retry-After`.
 - **Chave:** `Boto::Security::SecretKey` (task 20); em development sem
   `BOTO_SECRET_KEY` a chave é gerada por processo.
+- **`:csrf` é plugin de endpoint** (como o `:auth`), não global: o core
+  recusa `skip` de plugin global, e o `skip :csrf` dos webhooks precisa
+  dele. As ações em `/_boto/web` passam pela pilha da view do snapshot, então
+  o `:csrf` vale para elas (task 12). Atualizar o CLAUDE.md no fim.
+- **Helpers de série:** faltam `date` e `time` (task 8b); o `data-inputs`
+  repete o `dump` do snapshot: expor um método do `Snapshot` e usar nos dois.
