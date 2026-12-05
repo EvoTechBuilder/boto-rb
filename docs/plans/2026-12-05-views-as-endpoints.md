@@ -1,6 +1,6 @@
 # Plano: a página é um endpoint (proposta 0051)
 
-Status: aprovado
+Status: concluído
 
 Proposta: [0051](../proposals/0051-views-as-endpoints.md).
 
@@ -134,3 +134,19 @@ com o template em `src/views/_components/`. É um corte seco, na 0.35.0.
 - O e2e.
 - Os benchmarks `web_page` e `web_action` contra a 0.34.1.
 - Release 0.35.0 pela skill `release`, só se o usuário pedir.
+
+## Notas da execução
+
+- **Task 2 assumida:** o subagente caiu por timeout da API e depois parou;
+  terminei a task. As fixtures de `test/support/app` da gem web viraram um
+  projeto no layout novo (`endpoints/`, `views/_components/`), e três páginas
+  de teste ganharam template.
+- **Template órfão (task 4):** lê as páginas pelos arquivos de `endpoints/`
+  (Prism), sem carregar código; o template de uma página sem rota não conta
+  como órfão.
+- **`git mv` do erro de boot:** os caminhos partem da raiz da solution.
+- **Pendências para depois:**
+  - um clique antes do mount do componente se perde (o e2e do carrinho falha
+    1 vez em 6 com YJIT, igual na 0.34.1; a CI roda o e2e sem YJIT);
+  - no replay do tutorial, o `curl` do `/storefront/` do capítulo 10 não tem
+    `--retry` e pode pegar o Vite ainda subindo (502).

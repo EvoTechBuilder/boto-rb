@@ -48,7 +48,8 @@ Escolhidos no `boto add <template>`:
 
 - **web** (proposta 0050, gem `boto-rb-web`, experimental até a 1.0): views
   com estado renderizadas no servidor e atualizadas no navegador, sem Node.
-  `Boto::View` (página, com a DSL do endpoint) e `Boto::Component` (`state`,
+  `Boto::PageEndpoint` (o endpoint da página, em `endpoints/`, com a DSL do
+  endpoint; proposta 0051) e `Boto::Component` (`state`,
   `input`, `computed`, `arg` + `action def`, `selector`, `subscribe`,
   `emit`); templates `.html.erb` compilados (Prism) para JS no subconjunto
   que o navegador roda, o resto vira bloco renderizado no servidor;
@@ -128,7 +129,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `update`, `destroy` e `search`, que deduzem rota e schemas)
   (view e component: só num projeto web; `view <feature>/<action> [get
   <rota>]` deduz a rota como o endpoint; `component <nome> [state:tipo ...]`
-  em `src/views/_components/`, seletor `boto-<nome>` com hífens)
+  em `src/components/`, seletor `boto-<nome>` com hífens; a classe vai para
+  `endpoints/` ou `components/` e o template para `views/`; `g endpoint`
+  sempre gera `Boto::Endpoint`, também num projeto web)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -180,7 +183,7 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
   em produção; avisa sobre `db/migrations` ou `config/database.yml` num
   projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto; num
-  projeto web, avisa sobre view sem rota, `components/` no topo, leitura do
+  projeto web, avisa sobre página sem rota, template órfão em `views/`, leitura do
   template que roda no servidor (arquivo e linha), `client def` fora do
   subconjunto, classe do Tailwind montada com ERB, state com nome de segredo
   e view com `subscribe` sem `:pubsub`, um arquivo por aviso em `warnings/`)
@@ -256,10 +259,16 @@ no boot e no CLI. O `src/` de um spa (frontend) nunca entra nessa regra.
 ### Variações por template
 - **worker**: `jobs/` no lugar de `endpoints/`.
 - **library**: só `src/schemas/`, `src/operations/` e `src/models/`.
-- **web**: `src/views/<feature>/<action>.rb` + `.html.erb`
-  (`Painel::Views::...`), `src/views/_components/` (`Painel::Components::...`,
-  seletor `boto-<nome>`), `src/views/_layouts/` (com `boto_head` e `yield`;
-  um `.rb` em pasta `_` levanta `Boto::ViewsLayoutError`), `src/helpers/`,
+- **web** (proposta 0051): a página é um endpoint,
+  `src/endpoints/<feature>/<action>.rb` (`Painel::Orders::Index <
+  Boto::PageEndpoint`), e a view é só o template, no espelho
+  `src/views/<feature>/<action>.html.erb` (o `.css` ao lado dele); cadeia
+  repository -> operation -> endpoint -> view. Componentes em
+  `src/components/` (`Painel::Components::...`, seletor `boto-<nome>`) com o
+  template em `src/views/_components/`; `src/views/_layouts/` (com
+  `boto_head` e `yield`). `views/` só tem `.html.erb` e `.css`: um `.rb` lá
+  levanta `Boto::ViewsLayoutError` com um `git mv` por arquivo; página sem
+  template ou em `endpoints/vN/` não sobe. `src/helpers/`,
   `src/assets/application.css` e `src/assets/hooks/`; o CSS gerado fica em
   `tmp/boto-web/` (ignorado pelo `.gitignore` do projeto).
 - **spa**: `package.json`, `vite.config.ts`, `tsconfig.json` (com
