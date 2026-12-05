@@ -46,8 +46,22 @@ argumento.
 
 Escolhidos no `boto add <template>`:
 
-- **web**: páginas renderizadas no servidor, estilo Rails/Hotwire. Views em ERB
-  ou Phlex, Turbo e Stimulus configurados, assets via importmap (sem Node).
+- **web** (proposta 0050, gem `boto-rb-web`, experimental até a 1.0): views
+  com estado renderizadas no servidor e atualizadas no navegador, sem Node.
+  `Boto::View` (página, com a DSL do endpoint) e `Boto::Component` (`state`,
+  `input`, `computed`, `arg` + `action def`, `selector`, `subscribe`,
+  `emit`); templates `.html.erb` compilados (Prism) para JS no subconjunto
+  que o navegador roda, o resto vira bloco renderizado no servidor;
+  `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
+  HKDF de `BOTO_SECRET_KEY`), ações em `POST <base>/_boto/web`, ao vivo por
+  SSE em `GET <base>/_boto/web/events` (`subscribe` + `:pubsub`), runtime em
+  `/boto-web/` (orçamento de 15 KB em gzip, `scripts/size.js`), CSS com
+  escopo por componente e Tailwind opcional (`--css tailwind`, gem
+  `tailwindcss-ruby` no Gemfile do projeto). Entra no app pela
+  `Boto::Web::AppExtension` (`Boto::AppExtensions`), só em projeto com a
+  pasta `views`; o template carrega a gem com `require "boto/web"` no
+  `config/app.rb`. Cada template vira um método de uma classe de contexto
+  montada uma vez: nada de `instance_eval` ou `extend` por request.
 - **spa** (propostas 0040 e 0041): frontend React com Vite e TypeScript
   (`Boto::Templates.frontend?`, `t.frontend true`), com `config/plugins.rb`
   (`:health` e `:telemetry, browser: {}`) e, em solution com
@@ -87,14 +101,16 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `plugin new` ficam na pasta digitada (`USES_INVOKED_DIR`). O `boto`
   instalado como gem repassa ao `bin/boto` da raiz (`Boto::CLI::Dispatch`,
   `BOTO_DISPATCHED` evita o laço). Os projetos não têm mais `bin/`
-- `boto add <template> <nome> [--refs a,b]` (em solution nova: `Gemfile`
-  e, no webapi e no spa, `Dockerfile` do projeto; o spa ganha o
-  cliente dos refs, o agente de telemetria e pede `npm install`)
+- `boto add <template> <nome> [--refs a,b] [--css tailwind]` (em solution
+  nova: `Gemfile` e, no webapi, no web e no spa, `Dockerfile` do projeto; o
+  spa ganha o cliente dos refs, o agente de telemetria e pede `npm install`;
+  o web ganha `boto-rb-web` e, com `--css tailwind` (só nele), a
+  `tailwindcss-ruby`)
 - `boto bundle [args do bundler]`: regenera o `Gemfile.projects` (junta os
   Gemfiles dos projetos, recusa conflitos com arquivo e linha) e roda
   `bundle` (padrão `install`)
 - `boto ref <projeto> <referencia>`
-- `boto generate <schema|model|endpoint|operation|repository|migration> <projeto> <nome> [campos]`
+- `boto generate <schema|model|endpoint|operation|repository|migration|view|component> <projeto> <nome> [campos]`
   (model: gera model, repository e migration, só num projeto HTTP; numa
   library, worker ou spa, só o model, com a nota do projeto que guarda os
   dados; campos com `string{n}`, `decimal{p,s}`, `references`, entre aspas
@@ -107,6 +123,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   proposta 0046)
   (endpoint: `[<verbo> <rota>]` opcional para `index`, `show`, `create`,
   `update`, `destroy` e `search`, que deduzem rota e schemas)
+  (view e component: só num projeto web; `view <feature>/<action> [get
+  <rota>]` deduz a rota como o endpoint; `component <nome> [state:tipo ...]`
+  em `src/views/_components/`, seletor `boto-<nome>` com hífens)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -134,7 +153,10 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   ganha um Vite (`npm run dev`, só em development com um processo), com
   `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env (com o
   management-ui, `<base>_boto` vai a `/spas/<nome>` dele); o cliente é escrito
-  antes e de novo depois de cada reload, a partir dos apps já carregados
+  antes e de novo depois de cada reload, a partir dos apps já carregados.
+  Num projeto web (development, um processo), grava a `BOTO_SECRET_KEY` no
+  `.env.development.local` quando falta e recarrega com `.erb`, `.css` e
+  `.js`
 - `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
   (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`,
   o leitor de SSE `src/api/boto/events.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
@@ -154,13 +176,18 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   e avisa sobre endpoint `GET /` num gateway; avisa sobre endpoint com
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
   em produção; avisa sobre `db/migrations` ou `config/database.yml` num
-  projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto)
+  projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto; num
+  projeto web, avisa sobre view sem rota, `components/` no topo, leitura do
+  template que roda no servidor (arquivo e linha), `client def` fora do
+  subconjunto, classe do Tailwind montada com ERB, state com nome de segredo
+  e view com `subscribe` sem `:pubsub`, um arquivo por aviso em `warnings/`)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
   sozinho, sem as refs, e o spa leva o `src/api/` fresco) e `boto deploy`
   (sobe o único projeto HTTP ou spa em produção: `0.0.0.0`, `PORT` do
-  ambiente, sem reload, um processo por núcleo por padrão, proposta 0031);
+  ambiente, sem reload, um processo por núcleo por padrão, proposta 0031;
+  recusa um projeto web sem `BOTO_SECRET_KEY`);
   `deploy prepare management-ui` gera a solution sem projetos e
   `BOTO_PROJECT=management-ui boto deploy` serve o `Boto::ManagementUi::App`
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
@@ -226,8 +253,12 @@ no boot e no CLI. O `src/` de um spa (frontend) nunca entra nessa regra.
 ### Variações por template
 - **worker**: `jobs/` no lugar de `endpoints/`.
 - **library**: só `src/schemas/`, `src/operations/` e `src/models/`.
-- **web**: `endpoints/` + `views/`, `components/` (Phlex) e `assets/`
-  (controllers Stimulus e CSS).
+- **web**: `src/views/<feature>/<action>.rb` + `.html.erb`
+  (`Painel::Views::...`), `src/views/_components/` (`Painel::Components::...`,
+  seletor `boto-<nome>`), `src/views/_layouts/` (com `boto_head` e `yield`;
+  um `.rb` em pasta `_` levanta `Boto::ViewsLayoutError`), `src/helpers/`,
+  `src/assets/application.css` e `src/assets/hooks/`; o CSS gerado fica em
+  `tmp/boto-web/` (ignorado pelo `.gitignore` do projeto).
 - **spa**: `package.json`, `vite.config.ts`, `tsconfig.json` (com
   `tsconfig.app.json` e `tsconfig.node.json`), `index.html`,
   `src/` (com `src/api/<ref>/` e `src/api/boto/`, gerados, nunca editados à
@@ -276,6 +307,7 @@ boto/
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
 │   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
+│   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra
 ├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
@@ -468,22 +500,25 @@ Cada proteção é um **plugin ligado no projeto** (`config/plugins.rb`); endpoi
 só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 - **Padrões por template:**
-  - `web` (cookies/formulários): `:sessions`, `:csrf`, `:secure_headers`,
-    `:hosts` ligados por padrão.
+  - `web` (cookies/formulários): `:health`, `:hosts`, `:secure_headers`,
+    `:sessions` e `:csrf`, nessa ordem (a mesma da ordem fixa anterior à 0.26).
   - `webapi`/`microservice` (stateless com token): `:auth`, `:cors`,
     `:rate_limit`. Sem CSRF (o ataque depende de cookies enviados
     automaticamente; APIs com bearer token não usam isso).
 - **Equivalentes ao Rails:**
-  - `protect_from_forgery` -> `:csrf`: token por sessão, mascarado por página,
-    validado em todo método que altera estado, mais checagem do header
-    `Origin`. Integrado ao Turbo no template web.
+  - `protect_from_forgery` -> `:csrf`: plugin de endpoint (como o `:auth`),
+    exige o `:sessions` antes; token por sessão, mascarado, no header
+    `X-CSRF-Token` ou no campo `authenticity_token`, validado em todo método
+    que altera estado, mais checagem do header `Origin`. As ações em
+    `/_boto/web` passam pela pilha da view, então valem para elas.
   - `http_basic_authenticate_with` -> `:auth, strategy: :basic`;
     `authenticate_with_http_token` -> `strategy: :bearer`. Também `:jwt`,
     `:api_key` e `:signature` (webhooks).
   - Strong parameters -> já resolvido: só passam params declarados no
     endpoint, com tipo.
-  - Cookies assinados e criptografados: AES-256-GCM via OpenSSL, chave nas
-    credentials.
+  - Cookies assinados e criptografados: `:sessions`, AES-256-GCM via OpenSSL
+    (cookie `_<projeto>_session`), chave derivada da `BOTO_SECRET_KEY`
+    (`Boto::Security::SecretKey`, HKDF).
   - Credentials criptografadas (planejado): `boto credentials edit`, por
     projeto ou compartilhadas na solution. Hoje os segredos vêm do ambiente e
     dos `.env*`.
@@ -498,9 +533,9 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   ```ruby
   # apps/admin/config/plugins.rb
   Boto::Plugin.configure do |plugin|
-    plugin.use :sessions, store: :cookie
-    plugin.use :csrf
     plugin.use :secure_headers
+    plugin.use :sessions
+    plugin.use :csrf
     plugin.use :auth, strategy: :basic,
                credentials: -> { Boto.credentials.admin }
   end
@@ -578,14 +613,14 @@ planos em `docs/plans/`.
   `:telemetry` e monitor, hoje no management-ui, propostas 0036 e 0037) e pastas livres
   no projeto (`paths:`, proposta 0038) e peças de autenticação (esquemas para
   herdar, `authorize`, `rate_limit` no endpoint, senha e token, proposta 0039).
-- **Fase 3 (em andamento)**: template `spa` entregue (React com Vite,
+- **Fase 3 (concluída)**: template `spa` entregue (React com Vite,
   `boto client`, Vite no `boto run`, estáticos no `boto deploy`, proposta
   0040), telemetria do frontend (proposta 0041) e server-sent events com
-  pub/sub (propostas 0043 e 0044); falta o template `web`
-  (Hotwire), com os plugins `:sessions`, `:csrf` e `:secure_headers` (já
-  registrado, mas ainda sem conteúdo).
+  pub/sub (propostas 0043 e 0044) e o template `web` com views com estado (proposta 0050: gem
+  `boto-rb-web`, plugins `:sessions`, `:csrf` e `:secure_headers`, geradores
+  `view` e `component`, testes ponta a ponta com Playwright).
 - **Fase 4 (em andamento)**: site de docs entregue (proposta 0045: `site/`,
-  inglês e português, tutorial de 11 capítulos rodado de verdade, guia e
+  inglês e português, tutorial de 12 capítulos rodado de verdade, guia e
   referência; o README só aponta para ele) e geradores entre projetos
   (proposta 0046) e o management-ui (proposta 0047: painel e monitor fora
   do gateway); faltam exemplos e o beta num serviço real da Evo antes do

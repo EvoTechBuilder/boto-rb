@@ -8,7 +8,8 @@ description: Use ao mexer no caminho quente do core do Boto (roteador, dispatch 
 Os cenários ficam em `benchmarks/` (lista e descrição no
 `benchmarks/README.md`). `hello` e `db` têm um app equivalente em Boto, Roda e
 Sinatra; os outros (`db_schema`, `db_auth`, `db_auth_redis`, `db_repository`,
-`io`, `io_concurrently`, `hello_telemetry` e `sse`) medem só o Boto; o `sse`
+`io`, `io_concurrently`, `hello_telemetry`, `sse`, e `web_page` e `web_action`
+(página de 50 itens e uma ação de uma view da `boto-rb-web`)) medem só o Boto; o `sse`
 é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega). Cenário que depende de código novo
 é pulado com aviso quando a base medida (`BOTO_ROOT`) não o tem.
 

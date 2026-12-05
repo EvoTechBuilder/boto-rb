@@ -1,6 +1,7 @@
 ---
 paths:
   - "gems/boto-rb/lib/**/*.rb"
+  - "gems/boto-rb-web/lib/**/*.rb"
 ---
 
 # Caminho quente do core
@@ -12,6 +13,9 @@ performance piorar.
   params, montar a pilha de middlewares, criar os serializadores dos schemas.
 - Em tempo de request, não use `define_method`, `method_missing`,
   `instance_variable_get`/`set`, `send` com nome dinâmico nem `Class.new`.
+- Nada de `eval`/`instance_eval` de string nem `extend` por request: código
+  gerado (templates) vira método de uma classe montada uma vez (veja
+  `Boto::Web::CodeClass`); com YJIT, compilar por request custa dez vezes mais.
 - Evite alocar objetos por request: congele strings e hashes constantes,
   reaproveite objetos imutáveis e não crie arrays ou hashes intermediários
   que poderiam ser evitados.
