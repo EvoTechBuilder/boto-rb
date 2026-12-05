@@ -76,7 +76,7 @@ module Boto
         end
 
         def self.render(kind, template, locals)
-          source = File.read(File.join(TEMPLATES_ROOT, kind, template))
+          source = File.read(File.join(TEMPLATES_ROOT, kind, template), encoding: Encoding::UTF_8)
           ERB.new(source, trim_mode: TEMPLATE_TRIM_MODE).result_with_hash(locals)
         end
 

@@ -54,6 +54,31 @@ class Boto::CLI::ProjectsGemfileTest < Minitest::Test
     assert_equal "gem \"x\"\n", gemfile.current
   end
 
+  def test_enabled_when_the_root_gemfile_loads_it
+    write("Gemfile", %(source "https://rubygems.org"\n\neval_gemfile "Gemfile.projects"\n))
+
+    assert Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
+  end
+
+  # A terminal with LANG=C reads files as US-ASCII: an accent in a comment used to raise ArgumentError.
+  def test_enabled_reads_an_accented_gemfile_under_a_us_ascii_locale
+    write("Gemfile", %(# Gems da solução\neval_gemfile "Gemfile.projects"\n))
+    previous = Encoding.default_external
+    silence_warnings { Encoding.default_external = Encoding::US_ASCII }
+
+    assert Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
+  ensure
+    silence_warnings { Encoding.default_external = previous }
+  end
+
+  def test_not_enabled_in_a_legacy_solution_or_without_a_gemfile
+    write("Gemfile", %(source "https://rubygems.org"\n))
+    refute Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
+
+    FileUtils.rm(File.join(@root, "Gemfile"))
+    refute Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
+  end
+
   private
 
   def expected = gemfile.expected
@@ -64,18 +89,12 @@ class Boto::CLI::ProjectsGemfileTest < Minitest::Test
 
   def pedidos = project("pedidos", :webapi)
 
-  def test_enabled_when_the_root_gemfile_loads_it
-    write("Gemfile", %(source "https://rubygems.org"\n\neval_gemfile "Gemfile.projects"\n))
-
-    assert Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
-  end
-
-  def test_not_enabled_in_a_legacy_solution_or_without_a_gemfile
-    write("Gemfile", %(source "https://rubygems.org"\n))
-    refute Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
-
-    FileUtils.rm(File.join(@root, "Gemfile"))
-    refute Boto::CLI::Gemfiles::ProjectsGemfile.enabled?(@root)
+  def silence_warnings
+    verbose = $VERBOSE
+    $VERBOSE = nil
+    yield
+  ensure
+    $VERBOSE = verbose
   end
 
   def dominio = project("dominio", :library)

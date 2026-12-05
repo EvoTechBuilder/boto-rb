@@ -42,7 +42,7 @@ module Boto
         end
 
         def parse(relative)
-          Prism.parse(File.read(File.join(@layout.middlewares_root, relative))).value
+          Prism.parse(File.read(File.join(@layout.middlewares_root, relative), encoding: Encoding::UTF_8)).value
         end
 
         # Walks the nesting too, so `module Pedidos; class RequestId` is found as `Pedidos::RequestId`.

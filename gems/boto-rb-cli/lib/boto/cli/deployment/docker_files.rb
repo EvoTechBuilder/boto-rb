@@ -34,7 +34,7 @@ module Boto
 
         def ruby_version
           path = File.join(@root, RUBY_VERSION_FILE)
-          version = File.file?(path) ? File.read(path).strip : ""
+          version = File.file?(path) ? File.read(path, encoding: Encoding::UTF_8).strip : ""
           version.empty? ? RUBY_VERSION : version
         end
       end

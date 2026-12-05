@@ -46,7 +46,7 @@ module Boto
         def separator(path)
           return "" unless File.file?(path) && File.size(path).positive?
 
-          File.read(path).end_with?("\n") ? "" : "\n"
+          File.read(path, encoding: Encoding::UTF_8).end_with?("\n") ? "" : "\n"
         end
       end
     end

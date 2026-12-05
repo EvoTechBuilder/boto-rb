@@ -121,7 +121,7 @@ module Boto
         end
 
         def write_botofile(names)
-          source = File.read(File.join(@root, BOTOFILE_NAME))
+          source = File.read(File.join(@root, BOTOFILE_NAME), encoding: Encoding::UTF_8)
           kept = Workspace::BotofileEditor.keep_projects(source, names)
           kept = Workspace::BotofileEditor.drop_refs(kept, project: @project_name) if ships_alone?
           File.write(File.join(@out, BOTOFILE_NAME), kept)

@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-web`: a click or a submit on a component whose module is still loading is no longer lost; it is held and runs once the component mounts.
 - `boto-rb-web`: a `<select [(model)]>` shows the option of its state and keeps the one the user picks; it used to jump back to the first option, so the screen showed one option while the state held another.
 - `boto-rb-web`: the actions, refreshes and server blocks of one component go one at a time, each built from the snapshot the previous answer brought; two quick clicks no longer start from the same state and lose the first change.
+- `boto-rb-cli`, `boto-rb`, `boto-rb-data`: the Botofile, the Gemfiles, the `.env*`, the `database.yml` and the generated files are read as UTF-8; under a US-ASCII locale, an accented Gemfile broke `boto add` with `invalid byte sequence in US-ASCII`.
 
 ## [0.34.1] - 2026-12-05
 

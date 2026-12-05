@@ -150,7 +150,7 @@ module Boto
 
         # Parses the new Botofile before anything is written, so a bad line never reaches disk.
         def botofile_with(project)
-          source = File.read(botofile_path)
+          source = File.read(botofile_path, encoding: Encoding::UTF_8)
           source += "\n" unless source.end_with?("\n")
           source += declaration(project)
           Boto::Botofile.parse(source, path: botofile_path)

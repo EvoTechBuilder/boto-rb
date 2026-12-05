@@ -26,7 +26,7 @@ module Boto
 
         private
 
-        def tailwind? = File.file?(@gemfile) && File.read(@gemfile).include?(GEM)
+        def tailwind? = File.file?(@gemfile) && File.read(@gemfile, encoding: Encoding::UTF_8).include?(GEM)
 
         def warnings_for(relative)
           @source.read(relative).each_line.with_index(1).filter_map do |line, number|

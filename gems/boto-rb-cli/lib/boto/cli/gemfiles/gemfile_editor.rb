@@ -30,7 +30,7 @@ module Boto
         def read
           raise Error, "Gemfile not found in #{File.dirname(@path)}" unless File.file?(@path)
 
-          File.read(@path)
+          File.read(@path, encoding: Encoding::UTF_8)
         end
 
         def declaration_pattern(name) = /^\s*gem\s+["']#{Regexp.escape(name)}["']/

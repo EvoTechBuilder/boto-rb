@@ -17,7 +17,7 @@ module Boto
     MANAGEMENT_UI_PROJECT = "management-ui"
 
     def self.load(path)
-      parse(File.read(path), path: path)
+      parse(File.read(path, encoding: Encoding::UTF_8), path: path)
     end
 
     def self.parse(source, path: DEFAULT_PATH)

@@ -64,7 +64,7 @@ module Boto
     # Paths are relative to the solution root, sorted, and only for directories that exist.
     def self.scan_project(project, root)
       source_paths(project, root).map do |path|
-        [path, Scanner.scan(File.read(File.join(root, path)), path: path)]
+        [path, Scanner.scan(File.read(File.join(root, path), encoding: Encoding::UTF_8), path: path)]
       end
     end
 

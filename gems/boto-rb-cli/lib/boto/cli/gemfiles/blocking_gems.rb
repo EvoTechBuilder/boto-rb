@@ -29,7 +29,7 @@ module Boto
           path = File.join(@root, LOCKFILE)
           return [] unless File.file?(path)
 
-          Bundler::LockfileParser.new(File.read(path)).specs.map(&:name)
+          Bundler::LockfileParser.new(File.read(path, encoding: Encoding::UTF_8)).specs.map(&:name)
         end
       end
     end

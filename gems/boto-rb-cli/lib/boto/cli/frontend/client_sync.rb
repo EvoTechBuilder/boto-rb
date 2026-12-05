@@ -85,7 +85,7 @@ module Boto
           Boto::OpenAPI.generate(app, title: ref, version: Commands::Openapi::DEFAULT_API_VERSION)
         end
 
-        def fresh?(file, source) = File.file?(file) && File.read(file) == source
+        def fresh?(file, source) = File.file?(file) && File.read(file, encoding: Encoding::UTF_8) == source
 
         def write_file(file, source)
           FileUtils.mkdir_p(File.dirname(file))

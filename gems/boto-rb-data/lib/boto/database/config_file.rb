@@ -19,7 +19,7 @@ module Boto
       end
 
       def self.load(path, env_name:, env:, project_dir: nil)
-        parse(File.read(path), path: path, env_name: env_name, env: env, project_dir: project_dir)
+        parse(File.read(path, encoding: Encoding::UTF_8), path: path, env_name: env_name, env: env, project_dir: project_dir)
       end
 
       def self.environment_block(text, path, env_name, env)

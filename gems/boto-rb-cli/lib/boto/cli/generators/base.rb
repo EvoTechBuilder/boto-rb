@@ -53,7 +53,7 @@ module Boto
           FileUtils.mkdir_p(File.dirname(target))
           source = File.join(@dir, relative)
           if relative.end_with?(ERB_EXTENSION)
-            File.write(target, render(File.read(source), locals))
+            File.write(target, render(File.read(source, encoding: Encoding::UTF_8), locals))
           else
             FileUtils.cp(source, target)
           end

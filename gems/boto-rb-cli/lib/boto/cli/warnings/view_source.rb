@@ -44,7 +44,7 @@ module Boto
 
         def parse(relative) = Prism.parse(read(relative)).value
 
-        def read(relative) = File.read(absolute(relative))
+        def read(relative) = File.read(absolute(relative), encoding: Encoding::UTF_8)
 
         def absolute(relative) = File.expand_path(relative, @dir)
 

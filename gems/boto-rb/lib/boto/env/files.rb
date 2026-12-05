@@ -20,7 +20,7 @@ module Boto
         values = {}
         origins = {}
         self.for(dir, env_name:).reverse_each do |path|
-          parsed = Parser.parse(File.read(path), path:)
+          parsed = Parser.parse(File.read(path, encoding: Encoding::UTF_8), path:)
           values.merge!(parsed)
           parsed.each_key { origins[_1] = path }
         end

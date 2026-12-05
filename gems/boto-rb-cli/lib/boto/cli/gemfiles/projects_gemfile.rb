@@ -12,7 +12,7 @@ module Boto
         # A solution made by `boto new` loads this file from its root Gemfile; older ones keep the gems there.
         def self.enabled?(root)
           path = File.join(root, RootGemfile::FILE_NAME)
-          File.file?(path) && EVAL_PATTERN.match?(File.read(path))
+          File.file?(path) && EVAL_PATTERN.match?(File.read(path, encoding: Encoding::UTF_8))
         end
 
         def initialize(root:, projects:)
@@ -26,7 +26,7 @@ module Boto
         end
 
         def current
-          File.read(path) if File.file?(path)
+          File.read(path, encoding: Encoding::UTF_8) if File.file?(path)
         end
 
         def path = File.join(@root, FILE_NAME)

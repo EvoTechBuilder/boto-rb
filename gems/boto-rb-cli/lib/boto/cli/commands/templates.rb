@@ -61,7 +61,7 @@ module Boto
         # Plain append: the Gemfile is the user's file, so nothing is rewritten, only a line is added at the end.
         def add_to_gemfile(gem_name)
           path = gemfile_path
-          content = File.read(path)
+          content = File.read(path, encoding: Encoding::UTF_8)
           raise Error, "#{gem_name} is already in the Gemfile" if content.match?(declaration_pattern(gem_name))
 
           File.write(path, separator(content) + declaration(gem_name), mode: "a")
