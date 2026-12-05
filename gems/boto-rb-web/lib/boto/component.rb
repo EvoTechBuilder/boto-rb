@@ -1,0 +1,101 @@
+# frozen_string_literal: true
+
+module Boto
+  # Base of the stateful components: the subclass declares its selector, inputs, states and actions.
+  class Component
+    extend Arguments
+
+    class << self
+      def definition = @definition ||= Definition.new
+
+      def selector(name)
+        definition.selector = name
+      end
+
+      def input(name, type, required: false, **constraints)
+        definition.add_input(Definition::Input.new(name:, type: Boto::Types.build(type, **constraints), declared_type: type, required:))
+        define_method(name) { @inputs[name] }
+      end
+
+      def state(name, declared_type, default: nil, required: true, readonly: false, **constraints)
+        type = Boto::Types.build(declared_type, **constraints)
+        definition.add_state(Definition::State.new(name:, type:, declared_type:, default:, required:, readonly:))
+        define_method(name) { @values[name] }
+        define_method("#{name}=") { |value| write_state(name, value) }
+      end
+
+      def computed(name) = definition.add_computed(name)
+
+      def action(name) = definition.add_action(name, check_action_arguments!(name))
+
+      def action?(name) = definition.action?(name)
+
+      def subscribe(&block)
+        definition.channels_block = block
+      end
+
+      def build(**attrs)
+        check_known_attributes!(attrs)
+        inputs = coerce_inputs(attrs.slice(*definition.input_names))
+        instance = new(inputs, attrs.slice(*definition.state_names))
+        instance.mount
+        instance.clear_changes!
+        instance
+      end
+
+      private
+
+      def check_known_attributes!(attrs)
+        unknown = attrs.keys - definition.input_names - definition.state_names
+        raise ArgumentError, "unknown attributes: #{unknown.join(", ")}" if unknown.any?
+      end
+
+      def coerce_inputs(given)
+        definition.inputs.values.to_h do |input|
+          raise ArgumentError, "missing input: #{input.name}" if input.required && !given.key?(input.name)
+
+          [input.name, input.coerce(given[input.name])]
+        end
+      end
+    end
+
+    def initialize(inputs, states = {})
+      @inputs = inputs.freeze
+      @values = {}
+      @changed = {}
+      @events = []
+      self.class.definition.states.each_value { |state| @values[state.name] = state.default_value }
+      states.each { |name, value| write_state(name, value) }
+    end
+
+    attr_reader :events
+
+    def mount; end
+
+    def refresh = mount
+
+    def pending?(_name) = false
+
+    def emit(name, **data)
+      @events << { name:, data: }
+    end
+
+    def changed_states = @changed.keys
+
+    def clear_changes!
+      @changed.clear
+    end
+
+    def channels
+      block = self.class.definition.channels_block
+      block ? Array(instance_exec(&block)) : []
+    end
+
+    private
+
+    def write_state(name, value)
+      @values[name] = self.class.definition.states.fetch(name).coerce(value)
+      @changed[name] = true
+    end
+  end
+end

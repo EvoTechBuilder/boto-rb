@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+module Boto
+  class Component
+    # What one component class declares. Names are unique across inputs, states, computeds and actions.
+    class Definition
+      # Coercion of a state value; a schema instance (or a list of them) is kept as it is.
+      State = Data.define(:name, :type, :declared_type, :default, :required, :readonly) do
+        def coerce(value)
+          return value if value.nil? && !required
+          return value if already_typed?(value)
+
+          type.coerce(value)
+        end
+
+        # The default is copied per instance, so a mutable default ([]) is never shared.
+        def default_value
+          return nil if default.nil?
+
+          coerce(default.dup)
+        end
+
+        private
+
+        def already_typed?(value)
+          item = declared_type.is_a?(Array) ? declared_type.first : declared_type
+          return false unless Boto::Types::SchemaRef.schema?(item)
+          return value.is_a?(Array) && value.all?(item) if declared_type.is_a?(Array)
+
+          value.is_a?(item)
+        end
+      end
+
+      # An input is optional by default: a missing optional input is nil.
+      Input = Data.define(:name, :type, :declared_type, :required) do
+        def coerce(value)
+          return nil if value.nil? && !required
+
+          type.coerce(value)
+        end
+      end
+
+      # The type of one keyword of an action, declared by `arg` right above the `action def`.
+      Arg = Data.define(:name, :type, :declared_type)
+
+      attr_accessor :selector, :channels_block
+      attr_reader :inputs, :states, :computeds, :actions, :pending_args
+
+      def initialize
+        @inputs = {}
+        @states = {}
+        @computeds = []
+        @actions = []
+        @action_args = {}
+        @pending_args = {}
+        @names = []
+      end
+
+      def add_input(input)
+        ensure_no_pending_args!
+        register(input.name) { @inputs[input.name] = input }
+      end
+
+      def add_state(state)
+        ensure_no_pending_args!
+        register(state.name) { @states[state.name] = state }
+      end
+
+      def add_computed(name)
+        ensure_no_pending_args!
+        register(name) { @computeds << name }
+      end
+
+      # The args collected since the last action become this action's keywords.
+      def add_action(name, args)
+        register(name) do
+          @actions << name
+          @action_args[name] = args
+          @pending_args = {}
+        end
+      end
+
+      def add_arg(arg)
+        raise ArgumentError, "arg #{arg.name} is declared twice before the same action" if @pending_args.key?(arg.name)
+
+        @pending_args[arg.name] = arg
+      end
+
+      def action?(name) = @actions.include?(name)
+
+      def action_args(name) = @action_args.fetch(name)
+
+      def input_names = @inputs.keys
+
+      def state_names = @states.keys
+
+      private
+
+      def register(name)
+        raise ArgumentError, "#{name} is already declared in this component" if @names.include?(name)
+
+        @names << name
+        yield
+      end
+
+      def ensure_no_pending_args!
+        return if @pending_args.empty?
+
+        names = @pending_args.keys.map { |name| ":#{name}" }.join(", ")
+        raise ArgumentError, "arg #{names} has no action def after it"
+      end
+    end
+  end
+end
