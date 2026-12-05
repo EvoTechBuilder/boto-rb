@@ -5,13 +5,7 @@ module Boto
     module Dsl
       # Input declarations: the typed params and the body schema of an endpoint.
       module Params
-        def param(name, type, **options)
-          params.declare(name, type, **options)
-        end
-
-        def params
-          @params ||= Boto::Params.new
-        end
+        include Parameters
 
         def body(schema)
           raise ArgumentError, "body already declared" if @body_schema
