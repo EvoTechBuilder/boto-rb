@@ -17,3 +17,6 @@ graphify-out/
 site/_site/
 site/.jekyll-cache/
 site/vendor/
+
+# spikes: experimentos descartáveis, fora do repositório
+/spikes/
