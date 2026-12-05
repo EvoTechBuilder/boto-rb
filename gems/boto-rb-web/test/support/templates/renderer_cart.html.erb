@@ -1,0 +1,32 @@
+<section>
+  <button (click)="open = !open" [attr.aria-expanded]="open">
+    Carrinho (<%= items.size %>)
+  </button>
+
+  <% if open %>
+    <aside animate.enter="slide-in" animate.leave="slide-out">
+      <% if items.empty? %>
+        <p [hidden]="coupon">Carrinho vazio</p>
+      <% else %>
+        <% items.each_with_index do |item, i| %>
+          <p [track]="item.id" animate.enter="fade-in" (click)="remove(index: i)">
+            <%= item.name %> - <%= currency(item.price) %>
+          </p>
+        <% end %>
+
+        <input [(model)]="coupon" (keyup.enter)="apply_coupon" placeholder="Cupom">
+        <button (click)="apply_coupon" [disabled]="items.empty?">Aplicar</button>
+
+        <p class="error" [class]="{ 'active' => open, 'failed' => error }"><%= error %></p>
+        <a [attr.href]="link">Ver</a>
+
+        <input type="checkbox" [(model)]="open">
+        <strong>Total: <%= currency(total) %></strong>
+        <p>Frete: <%= RendererShipping.quote(items, coupon) %></p>
+        <button (click)="checkout" [disabled]="pending?(:checkout)">
+          <%= pending?(:checkout) ? "Enviando..." : "Fechar pedido" %>
+        </button>
+      <% end %>
+    </aside>
+  <% end %>
+</section>

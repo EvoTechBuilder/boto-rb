@@ -1,0 +1,7 @@
+<ul>
+  <% items.each do |item| %>
+    <boto-badge [count]="item.id"></boto-badge>
+    <%= RendererShipping.quote(items, nil) %>
+  <% end %>
+  <boto-badge [count]="0"></boto-badge>
+</ul>
