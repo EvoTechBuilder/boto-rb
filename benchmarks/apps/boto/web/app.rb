@@ -2,9 +2,9 @@
 
 require "boto"
 require "boto/web"
-require_relative "views/cart"
+require_relative "endpoints/cart"
 
-# The app of the web benchmarks: the cart view served as a project (flat layout, so views/ sits next to this file).
+# The app of the web benchmarks: the cart page served as a project (flat layout: endpoints/ and views/ sit next to this file).
 # The secret is a constant of the benchmark: the snapshots need one, and nothing here is a real credential.
 module BenchWeb
   DIR = __dir__
