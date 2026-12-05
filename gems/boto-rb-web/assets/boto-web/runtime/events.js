@@ -30,7 +30,7 @@ export function typedModels(root) {
 export function typedValue(el) {
   if (el.type === "checkbox") return el.checked === el.defaultChecked ? undefined : el.checked;
   if (el.type === "radio") return el.checked && !el.defaultChecked ? el.value : undefined;
-  if (el.localName === "select") return [...el.options].some((o) => o.selected !== o.defaultSelected) ? el.value : undefined;
+  if (el.localName === "select") return el.selectedIndex === initialIndex(el.options) ? undefined : el.value;
   return el.value === el.defaultValue ? undefined : el.value;
 }
 
@@ -59,6 +59,12 @@ export function earlyTarget(ev) {
     if (entries.length) return { root: ownerOf(el), prevent: entries.some((entry) => entry.modifiers.prevent) };
   }
   return null;
+}
+
+// The option the browser shows before anyone picks: the one marked selected in the HTML, or the first.
+// The render writes the state as the select's value attribute, so the server's choice is never marked.
+function initialIndex(options) {
+  return Math.max(0, [...options].findIndex((option) => option.defaultSelected));
 }
 
 function assignModel({ root, scope }, ev) {

@@ -70,3 +70,14 @@ test("text typed before the component mounts is kept and saved", async ({ page }
   await expect(page.getByTestId("saved-at")).toContainText("Salvo às");
   await expect(name).toHaveValue("Ana");
 });
+
+test("a select bound with [(model)] keeps the option the user picks and starts on the state's", async ({ page }) => {
+  await page.goto("/form");
+  const size = page.getByTestId("size");
+  await expect(size).toHaveValue("2");
+
+  await size.selectOption("3");
+
+  await expect(page.getByTestId("size-label")).toHaveText("Tamanho: 3");
+  await expect(size).toHaveValue("3");
+});

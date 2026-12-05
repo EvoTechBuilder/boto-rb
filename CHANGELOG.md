@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - `boto-rb-web`: a click or a submit on a component whose module is still loading is no longer lost; it is held and runs once the component mounts.
+- `boto-rb-web`: a `<select [(model)]>` shows the option of its state and keeps the one the user picks; it used to jump back to the first option, so the screen showed one option while the state held another.
 - `boto-rb-web`: the actions, refreshes and server blocks of one component go one at a time, each built from the snapshot the previous answer brought; two quick clicks no longer start from the same state and lose the first change.
 
 ## [0.34.1] - 2026-12-05

@@ -19,13 +19,13 @@ test("selectedIndexFor gives -1 when no option has the value, as assigning selec
 test("syncProps moves the select to the option the render selects after the options changed", () => {
   const target = select(["a", "b"], 0);
   target.options = options("x", "c", "d");
-  syncProps(target, { localName: "select", value: "c" });
+  syncProps(target, renderedSelect("c", "c"));
   assert.equal(target.selectedIndex, 1);
 });
 
 test("syncProps deselects a select whose render value is no longer an option", () => {
   const target = select(["a", "b"], 0);
-  syncProps(target, { localName: "select", value: "z" });
+  syncProps(target, renderedSelect("z", "z"));
   assert.equal(target.selectedIndex, -1);
 });
 
@@ -38,6 +38,25 @@ test("syncProps leaves selectedIndex alone when it already matches the render", 
       writes += 1;
     },
   });
-  syncProps(target, { localName: "select", value: "b" });
+  syncProps(target, renderedSelect("b", "b"));
   assert.equal(writes, 0);
+});
+
+// A <select value="c"> parsed from the render: the browser ignores the attribute, so its .value is the first option.
+const renderedSelect = (attribute, first) => ({
+  localName: "select",
+  value: first,
+  getAttribute: (name) => (name === "value" ? attribute : null),
+});
+
+test("syncProps follows the select's value attribute, not the first option of the render", () => {
+  const target = select(["a", "b", "c"], 2);
+  syncProps(target, renderedSelect("c", "a"));
+  assert.equal(target.selectedIndex, 2);
+});
+
+test("syncProps falls back to the render's selected option when the select has no value attribute", () => {
+  const target = select(["a", "b"], 0);
+  syncProps(target, renderedSelect(null, "b"));
+  assert.equal(target.selectedIndex, 1);
 });

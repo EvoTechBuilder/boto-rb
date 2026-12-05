@@ -17,7 +17,7 @@ export function syncProps(target, source) {
     if (prop in source && target[prop] !== source[prop]) target[prop] = source[prop];
   }
   if (target.localName === "select" && "value" in source) {
-    syncSelect(target, source.value);
+    syncSelect(target, renderedSelectValue(source));
   } else if ("value" in source && target.value !== source.value) {
     writeValue(target, source.value);
   }
@@ -28,6 +28,12 @@ export function syncProps(target, source) {
 export function syncSelect(select, value) {
   const index = selectedIndexFor(select.options, value);
   if (select.selectedIndex !== index) select.selectedIndex = index;
+}
+
+// The render writes the state as the select's value attribute, which the browser ignores when it parses the HTML:
+// the parsed select's .value is its first option. The attribute is the state; without it, the render's selection.
+function renderedSelectValue(source) {
+  return source.getAttribute("value") ?? source.value;
 }
 
 export function selectedIndexFor(options, value) {
