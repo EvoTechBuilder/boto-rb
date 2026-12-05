@@ -1,6 +1,6 @@
 # Plano: views com estado e o template `web` (fases 2 a 4 da proposta 0050)
 
-Status: proposto
+Status: concluído (2026-12-05)
 
 Proposta aprovada: [0050](../proposals/0050-components-and-web-template.md).
 Spike: [resultado](2026-12-04-web-spike.md#resultado-do-spike). O código do
@@ -479,3 +479,29 @@ experimental até a 1.0.
   o `:csrf` vale para elas (task 12). Atualizar o CLAUDE.md no fim.
 - **Helpers de série:** faltam `date` e `time` (task 8b); o `data-inputs`
   repete o `dump` do snapshot: expor um método do `Snapshot` e usar nos dois.
+- **`boto-rb-web` só em projeto com views:** a extensão do app não monta
+  nada num projeto sem a pasta `views`, para um webapi no mesmo processo não
+  exigir a `BOTO_SECRET_KEY` (task 23). O template `web` carrega a gem com
+  `require "boto/web"` no `config/app.rb`.
+- **Ordem dos plugins do template `web`:** `:health`, `:hosts`,
+  `:secure_headers`, `:sessions`, `:csrf`, a mesma da ordem fixa anterior à
+  0.26, para o `boto check` não avisar num projeto novo.
+- **Tailwind sem `--watch` (task 24):** o boot já roda o Tailwind e o reload
+  de development recompila a cada mudança de `.erb`, `.css` ou `.js`; fora de
+  development o CSS sai com `--minify`. O `boto deploy prepare` não gera nada:
+  o boot de produção compila CSS e módulos.
+- **Desempenho (task 26):** o render fazia `instance_eval` da string do
+  template e `extend` dos helpers a cada request (733 µs com YJIT na página
+  de 50 itens). Cada componente, bloco e layout ganha uma classe de contexto
+  com o template como método, montada no primeiro uso: 27 µs, de ~1.000 para
+  18.800 req/s pelo servidor.
+- **Encoding:** o runtime e o CSS dos componentes são lidos como UTF-8; com
+  `LANG=C` o runtime respondia 500 (task 28).
+- **Ficaram de fora da proposta, por decisão na execução:** `boto run` com
+  `tailwindcss --watch`; `Boto::Component.render` (os testes usam `build` e
+  `Rack::MockRequest`); `app.web transport:` (o `app.web` só tem
+  `snapshot_ttl:`). Views e componentes não chamam `publish`: quem publica é
+  endpoint, operation ou middleware.
+- **Pendências para depois:** texto digitado antes do mount do componente é
+  trocado pelo state do servidor (o e2e espera a rede parar); o e2e do
+  Tailwind fica pulado sem a `tailwindcss-ruby` no bundle da raiz.
