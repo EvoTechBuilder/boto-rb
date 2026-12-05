@@ -4,7 +4,7 @@ require "test_helper"
 
 class <%= test_class %> < Minitest::Test
   def test_<%= test_name %>
-    response = Rack::MockRequest.new(APP).get("<%= request_path %>")
+    response = Rack::MockRequest.new(APP).get("<%= request_path %>", "HTTP_HOST" => "example.org")
     flunk "assert the page of <%= http_verb %> <%= path %> (status #{response.status})"
   end
 end

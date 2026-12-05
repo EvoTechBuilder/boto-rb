@@ -53,7 +53,7 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
     generate(%w[view painel orders/index])
 
     assert_includes read(VIEW_TEST_PATH), %(class Painel::Orders::IndexTest < Minitest::Test\n)
-    assert_includes read(VIEW_TEST_PATH), %(Rack::MockRequest.new(APP).get("/orders"))
+    assert_includes read(VIEW_TEST_PATH), %(Rack::MockRequest.new(APP).get("/orders", "HTTP_HOST" => "example.org"))
   end
 
   def test_view_skip_tests_writes_only_the_view_and_its_template
