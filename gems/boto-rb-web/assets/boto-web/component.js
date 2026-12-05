@@ -25,7 +25,10 @@ export function mountComponent(root, { module, runtime }) {
   effect(() => {
     morph(root, module.render(scope.$));
     // Deferred, so this effect does not track the children's signals.
-    queueMicrotask(() => syncChildInputs(root, runtime));
+    queueMicrotask(() => {
+      syncChildInputs(root, runtime);
+      runtime.hooks.sync(root, { owner: root, update: true });
+    });
     for (const type of declaredTypes(root)) listen(context, type, invokeHandler);
   });
   for (const type of MODEL_EVENTS) listen(context, type, invokeHandler);
@@ -103,6 +106,7 @@ function replaceBlocks(root, blocks, runtime) {
       runtime.mount(el);
     }
   }
+  if (Object.keys(blocks).length) runtime.hooks.sync(root, { owner: root, update: false });
 }
 
 function blocksOf(root, id) {

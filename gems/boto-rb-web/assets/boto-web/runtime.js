@@ -1,6 +1,7 @@
 // Mounts the views and components of the page and keeps the view's snapshot; sends envelopes through the transport.
 
 import { mountComponent, pathOf } from "./component.js";
+import { createHooks } from "./hooks.js";
 import { liveRefresh } from "./live.js";
 import { ProtocolError } from "./protocol.js";
 
@@ -18,7 +19,12 @@ export async function fetchPageSnapshots(url = globalThis.location.href) {
   return { view: components["[]"], components };
 }
 
-export function createRuntime({ transport, importModule = (url) => import(url), fetchSnapshots = fetchPageSnapshots }) {
+export function createRuntime({
+  transport,
+  importModule = (url) => import(url),
+  fetchSnapshots = fetchPageSnapshots,
+  hooks = createHooks(),
+}) {
   let viewToken = null;
   const mounted = new WeakSet();
   const roots = new Set();
@@ -36,6 +42,7 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
   }
 
   const runtime = {
+    hooks,
     viewToken: () => viewToken,
     componentOf: (el) => components.get(el),
     setViewToken(token) {
@@ -63,9 +70,12 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
     async start(doc) {
       runtime.sweep();
       const view = doc.querySelector("boto-view[data-component]");
-      if (!view) return;
-      viewToken = view.dataset.snapshot;
-      await runtime.mount(view);
+      if (view) {
+        viewToken = view.dataset.snapshot;
+        await runtime.mount(view);
+      }
+      // The page's own hooks; the components' hooks are synced by each component's morph.
+      await hooks.sync(doc, { owner: null, update: false });
     },
     // Mounts the components under el (el included) that are not mounted yet, outside in.
     async mount(el) {

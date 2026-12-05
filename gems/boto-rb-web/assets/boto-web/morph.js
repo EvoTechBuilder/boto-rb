@@ -8,6 +8,9 @@ import { syncAttributes, syncProps } from "./sync.js";
 
 const FROZEN = "[data-component], boto-block, [data-hook], [data-leaving]";
 
+// A frozen element keeps its interior: the render brings only its attributes.
+export const isFrozen = (el) => el.matches(FROZEN);
+
 export const ownerOf = (el) =>
   (el.hasAttribute("data-component") ? el.parentElement : el)?.closest("[data-component]") ?? null;
 
@@ -55,12 +58,14 @@ function pairs(oldNodes, newNodes) {
   return partner;
 }
 
-// A data-key is the identity; a component is its path and a block its id, numbered when repeated (an each).
-function identities(nodes) {
+// A data-key is the identity; a component is its name and path and a block its id, numbered when repeated (an each).
+export function identities(nodes) {
   const seen = new Map();
   return nodes.map((el) => {
     if (el.hasAttribute("data-key")) return `key:${el.dataset.key}`;
-    const base = el.hasAttribute("data-component") ? `component:${el.dataset.path}` : `block:${el.dataset.block}`;
+    const base = el.hasAttribute("data-component")
+      ? `component:${el.dataset.component}:${el.dataset.path ?? ""}`
+      : `block:${el.dataset.block}`;
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
     return `${base}#${count}`;
@@ -73,7 +78,7 @@ function update(old, node) {
     return;
   }
   syncAttributes(old, node);
-  if (old.matches(FROZEN)) return;
+  if (isFrozen(old)) return;
   reconcile(old, node);
   syncProps(old, node);
 }
@@ -97,7 +102,7 @@ function keyedOf(root) {
 }
 
 function frozenAbove(root, el) {
-  for (let p = el.parentElement; p && p !== root; p = p.parentElement) if (p.matches(FROZEN)) return true;
+  for (let p = el.parentElement; p && p !== root; p = p.parentElement) if (isFrozen(p)) return true;
   return false;
 }
 
