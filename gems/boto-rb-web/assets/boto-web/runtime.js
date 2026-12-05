@@ -23,6 +23,7 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
   const mounted = new WeakSet();
   const roots = new Set();
   const components = new WeakMap();
+  const stops = new Map();
 
   // An expired snapshot: the page is fetched again and each mounted component takes its new snapshot.
   async function renew() {
@@ -50,7 +51,17 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
         return transport.send(build());
       }
     },
+    // Drops the removed roots and stops their live refresh.
+    sweep() {
+      for (const root of roots) {
+        if (root.isConnected) continue;
+        roots.delete(root);
+        stops.get(root)?.();
+        stops.delete(root);
+      }
+    },
     async start(doc) {
+      runtime.sweep();
       const view = doc.querySelector("boto-view[data-component]");
       if (!view) return;
       viewToken = view.dataset.snapshot;
@@ -68,7 +79,7 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
         roots.add(node);
         components.set(node, component);
         if (module.live && node.localName === "boto-view") {
-          liveRefresh(transport, runtime.viewToken(), component.refresh);
+          stops.set(node, liveRefresh(transport, runtime.viewToken(), component.refresh));
         }
       }
     },

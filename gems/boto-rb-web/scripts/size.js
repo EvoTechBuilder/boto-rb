@@ -8,12 +8,15 @@ import { gzipSync } from "node:zlib";
 export const LIMIT_BYTES = 15360;
 export const RUNTIME_DIR = fileURLToPath(new URL("../assets/boto-web/", import.meta.url));
 
-// The runtime is measured as one bundle: all the .js files concatenated, gzipped at level 9.
+// Lines that are only a comment never reach the browser: the server drops them (Boto::Web::Assets), so they do not count.
+export const servedSource = (source) => source.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
+
+// The runtime is measured as one bundle: all the .js files as served, concatenated, gzipped at level 9.
 export function runtimeSize(dir = RUNTIME_DIR) {
   const source = readdirSync(dir)
     .filter((name) => name.endsWith(".js"))
     .sort()
-    .map((name) => readFileSync(join(dir, name)))
+    .map((name) => servedSource(readFileSync(join(dir, name), "utf8")))
     .join("\n");
   const bytes = gzipSync(source, { level: 9 }).length;
   return { bytes, kb: Math.round((bytes / 1024) * 100) / 100, limit: LIMIT_BYTES, ok: bytes <= LIMIT_BYTES };
