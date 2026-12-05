@@ -1,0 +1,5 @@
+<button (click)="open = !open">Toggle</button>
+<button (click)="apply_coupon">Apply</button>
+<% items.each_with_index do |item, i| %>
+  <p (click)="remove(index: i)" [track]="item.id"><%= item.name %></p>
+<% end %>

@@ -1,0 +1,169 @@
+# frozen_string_literal: true
+
+module Boto
+  module Web
+    module Compiler
+      class Analysis
+        # One pass over the tree, in document order: numbers the handlers, compiles every read,
+        # and marks the server blocks. A block owner collects the deps of everything inside it.
+        class Walker
+          # seq is the pre-order position (0 is the root); marked is true when a server expression is inside.
+          Frame = Struct.new(:seq, :kind, :deps, :marked, :node)
+
+          attr_reader :handlers
+
+          # Every state, input and computed the template reads, handlers included.
+          def deps = @root.deps
+
+          def initialize(component, registry:, path:)
+            @component = component
+            @registry = registry
+            @path = path
+            @scope = TypeScope.new(component)
+            @handlers = {}
+            @handlers_check = Handlers.new(component, path:)
+            @frames = []
+            @closed = []
+            @root = Frame.new(0, :root, [], false, nil)
+            @seq = 0
+            @slots = Hash.new(0)
+          end
+
+          def call(tree)
+            @root.node = visit_all(tree, {})
+          end
+
+          # The root and each marked If/Each, numbered b1, b2... in document order.
+          def blocks
+            marked = [@root, *@closed].select(&:marked).sort_by(&:seq)
+            marked.each_with_index.to_h do |frame, index|
+              [frame.seq, Analysis::Block.new(id: "b#{index + 1}", deps: frame.deps, node: frame.node)]
+            end
+          end
+
+          private
+
+          def visit_all(nodes, locals) = nodes.map { visit(_1, locals) }
+
+          def visit(node, locals)
+            case node
+            when Template::Text then markup(node, locals)
+            when Template::Output then output(node, locals)
+            when Template::If then if_node(node, locals)
+            when Template::Each then each_node(node, locals)
+            end
+          end
+
+          # An output outside an each is a block of its own: its frame is the innermost owner.
+          def output(node, locals)
+            scoped(:output) do
+              read(node.source, locals)
+              node
+            end
+          end
+
+          def markup(text, locals)
+            pieces = Directives.split(text.html, path: @path, line: text.line)
+            Analysis::Markup.new(pieces: pieces.each_with_index.map { |piece, index| annotate(piece, pieces[index + 1], locals) })
+          end
+
+          def annotate(piece, following, locals)
+            piece.is_a?(Directives::Tag) ? tag(piece, following, locals) : piece
+          end
+
+          # A tag whose selector the registry knows is a child component; any other tag stays plain HTML.
+          def tag(tag, following, locals)
+            child = @registry.component_for(tag.name)
+            check_child_closed!(tag, following) if child
+            attributes = tag.attributes.map { attribute(_1, tag, locals) }
+            tag.with(attributes:, child:, slot: child && claim_slot(tag.name))
+          end
+
+          # The index of a component tag among the tags of its selector, in document order.
+          def claim_slot(name)
+            @slots[name].tap { @slots[name] += 1 }
+          end
+
+          # A component's tag is replaced by the component's render, so the template keeps it empty.
+          def check_child_closed!(tag, following)
+            return if following.is_a?(String) && following.start_with?("</#{tag.name}>")
+
+            raise Error, "#{@path}:#{tag.line}: component tag <#{tag.name}> must close right after the open tag"
+          end
+
+          def attribute(attr, tag, locals)
+            return attr if attr.is_a?(Directives::Static)
+            return attr.with(handler: register(attr, tag, locals)) if attr.kind == :event
+
+            read(attr.source, locals)
+            check_model!(attr, tag, locals) if attr.kind == :model
+            attr
+          end
+
+          def register(event, tag, locals)
+            scope = scope_for(locals).with_local(:event, :any)
+            # A handler's reads never change the HTML around it, so they reach the root only, not the blocks.
+            @root.deps |= Deps.of(event.source, scope)
+            handler = @handlers_check.classify(event.source, scope, locals.keys, line: tag.line)
+            id = "h#{@handlers.size + 1}"
+            @handlers[id] = handler
+            id
+          end
+
+          def check_model!(attr, tag, locals)
+            kind = scope_for(locals).lookup(attr.source.to_sym)&.fetch(:kind)
+            return if kind == :state
+
+            raise Error, "#{@path}:#{tag.line}: [(model)] needs a state, got #{attr.source}"
+          end
+
+          def if_node(node, locals)
+            scoped(:if) do
+              branches = node.branches.map do |condition, children|
+                read(condition, locals) if condition
+                [condition, visit_all(children, locals)]
+              end
+              node.with(branches:)
+            end
+          end
+
+          def each_node(node, locals)
+            scoped(:each) do
+              type = type_of(read(node.collection, locals))
+              inner = locals.merge(node.vars.zip([TypeMap.element(type), :integer]).to_h)
+              node.with(children: visit_all(node.children, inner))
+            end
+          end
+
+          def scoped(kind)
+            frame = Frame.new(@seq += 1, kind, [], false, nil)
+            @frames.push(frame)
+            node = yield
+            @frames.pop
+            @closed << frame
+            frame.node = frame.marked ? node.with(block: frame.seq) : node
+          end
+
+          def read(source, locals)
+            scope = scope_for(locals)
+            reads = Deps.of(source, scope)
+            [@root, *@frames].each { _1.deps |= reads }
+            result = Expression.compile(source, scope)
+            mark_owner if result.equal?(Expression::SERVER)
+            result
+          end
+
+          # The outermost each around the expression, else the innermost if, else the root.
+          def mark_owner
+            owner = @frames.find { _1.kind == :each } || @frames.last || @root
+            owner.marked = true
+          end
+
+          def scope_for(locals) = locals.reduce(@scope) { |scope, (name, type)| scope.with_local(name, type) }
+
+          def type_of(result) = result.equal?(Expression::SERVER) ? nil : result.type
+        end
+      end
+    end
+  end
+end

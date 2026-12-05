@@ -1,0 +1,5 @@
+<% items.each do |item| %>
+  <% item.tags.each do |tag| %>
+    <%= AnalysisShipping.quote(tag) %>
+  <% end %>
+<% end %>

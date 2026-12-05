@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+module Boto
+  module Web
+    module Compiler
+      # What a component's template needs at render time: the tree with its tags annotated, the handlers
+      # (h1, h2...) and the server blocks (b1, b2...), numbered in document order.
+      class Analysis
+        # pieces: Strings (HTML) and Directives::Tag, in order.
+        Markup = Data.define(:pieces)
+        # kind is :action or :assign; locals are the block locals the handler reads; scope types them for the writer.
+        Handler = Data.define(:kind, :source, :locals, :scope)
+        # node is the If/Each node (or the array of nodes, for the root block).
+        Block = Data.define(:id, :deps, :node)
+        # blocks is keyed by the node's seq: 0 is the root. deps are all the states, inputs and computeds read.
+        # scope is the attribute every tag gets when the component has a .css (nil otherwise), given by the caller.
+        Result = Data.define(:tree, :handlers, :blocks, :deps, :scope)
+
+        # registry finds the child components by their selector; path is the component's template.
+        def initialize(component_class, registry: Registry.new, path: Template.path_for(component_class), scope: nil)
+          @component = component_class
+          @registry = registry
+          @path = path
+          @scope = scope
+        end
+
+        def call
+          # The template is UTF-8 whatever the locale says: a US-ASCII read fails on any accented text.
+          tree = Template.parse(File.read(@path, encoding: "UTF-8"), path: @path)
+          walker = Walker.new(@component, registry: @registry, path: @path)
+          nodes = walker.call(tree)
+          Result.new(tree: nodes, handlers: walker.handlers, blocks: walker.blocks, deps: walker.deps, scope: @scope)
+        end
+      end
+    end
+  end
+end
