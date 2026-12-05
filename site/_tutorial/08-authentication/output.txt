@@ -72,7 +72,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 27
+ratelimit-reset: 3
 vary: accept-encoding
 content-length: 39
 
@@ -130,7 +130,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 25
+ratelimit-reset: 1
 vary: accept-encoding
 content-length: 83
 
@@ -147,12 +147,12 @@ content-length: 58
 {"type":"about:blank","title":"Unauthorized","status":401}
 # exit 0
 
-$ kill 89342   # encerra o bin/dev
+$ kill 31971   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
-Reloaded in 19 ms (1 file changed)
+Reloaded in 20 ms (1 file changed)
 Stopping (draining up to 25 s)
 
 $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
@@ -162,13 +162,13 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 # passo manual: testes do 401 sem token e da listagem publica
 $ bin/boto test sales
 == sales
-Run options: --seed 27147
+Run options: --seed 37969
 
 # Running:
 
 ................................
 
-Finished in 0.007643s, 4186.8376 runs/s, 5756.9017 assertions/s.
+Finished in 0.011083s, 2887.3049 runs/s, 3970.0442 assertions/s.
 
 32 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed

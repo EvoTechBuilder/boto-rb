@@ -1,11 +1,12 @@
-# Tutorial da loja: execução real dos capítulos 1 a 11 (rodada 2)
+# Tutorial da loja: execução real dos capítulos 1 a 12 (rodada 2)
 
 Esta pasta guarda a execução real dos capítulos do tutorial (proposta 0045,
 "Getting started"), com a solution `store`, a webapi `sales`, a library
 `catalog`, a operation `place_order`, o spa `storefront` e o `gateway`. Os
 capítulos 7 a 11 foram rodados sobre a solution dos capítulos 1 a 6, com as gems
 do repositório reinstaladas num `GEM_HOME` isolado. O `replay.sh` refez a rodada
-inteira (1 a 11) do zero, do mesmo jeito.
+inteira (1 a 12) do zero, do mesmo jeito. O capítulo 12 (`web`, com views e
+componentes) usa a gem `boto-rb-web`, que também entra no `GEM_HOME` isolado.
 
 As pastas `01-` a `06-` ainda não estão aqui: a saída dos capítulos 1 a 6 fica em
 `$WORK/logs` e a cópia para estas pastas é da task 5a.
@@ -23,7 +24,9 @@ As pastas `01-` a `06-` ainda não estão aqui: a saída dos capítulos 1 a 6 fi
 - `replay.sh`: a sequência completa de comandos, na ordem em que rodou. Ele
   apaga a solution anterior e refaz os onze capítulos. No fim, sanitiza os logs:
   o caminho da pasta de trabalho vira `$WORK`, o do repositório vira
-  `$BOTO_REPO` e o dono de `ls -l` vira `user`.
+  `$BOTO_REPO` e o dono de `ls -l` vira `user`. No capítulo 12, a chave
+  `BOTO_SECRET_KEY` vira `<valor>`, o token CSRF `<token>` e o cookie da sessão
+  `<cookie>`.
 - `rec.sh` e `env.sh.example`: auxiliares do `replay.sh`.
 
 ## Como repetir
@@ -46,7 +49,7 @@ done
 
 cd "$WORK/gems"
 for g in boto-rb boto-rb-data boto-rb-security boto-rb-redis boto-rb-swaggerui \
-         boto-rb-scalar boto-rb-telemetry boto-rb-management-ui boto-rb-gateway boto-rb-cli; do
+         boto-rb-scalar boto-rb-telemetry boto-rb-management-ui boto-rb-gateway boto-rb-web boto-rb-cli; do
   gem install --no-document "$g.gem"
 done
 

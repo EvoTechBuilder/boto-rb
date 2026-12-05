@@ -10,14 +10,15 @@ has_children: true
 
 Este tutorial constrói do zero uma pequena loja, a solution `store`, e leva o app até o deploy. Cada capítulo parte do estado em que o anterior terminou, e todos os comandos e saídas mostrados foram executados de verdade com o CLI do Boto.
 
-A loja tem quatro projetos, e cada um mostra uma parte do Boto:
+A loja tem quatro projetos, e cada um mostra uma parte do Boto. O capítulo 12 adiciona um quinto, o `backoffice`, com páginas renderizadas no servidor:
 
 ```text
 store/
 ├── libs/catalog/        library: o model de produto, compartilhado
 ├── apps/sales/          webapi: a API de produtos e pedidos (referencia catalog)
 ├── apps/storefront/     spa: a vitrine em React (referencia sales)
-└── apps/gateway/        gateway: serve tudo numa porta só (referencia sales e storefront)
+├── apps/gateway/        gateway: serve tudo numa porta só (referencia sales e storefront)
+└── apps/backoffice/     web: páginas renderizadas no servidor (capítulo 12)
 ```
 
 O `catalog` só enxerga o próprio código. O `sales` usa o `catalog` porque o declara como referência, e o `storefront` consome a API do `sales` por um cliente TypeScript gerado a partir do OpenAPI. O gateway junta os três no `bin/dev`.
@@ -47,3 +48,4 @@ Os exemplos mostram a saída real do CLI. A sua pode ter datas, nomes de migrati
 9. [Um frontend]({{ '/getting-started/a-frontend/' | relative_url }}): o spa `storefront`, o cliente tipado e uma mudança de contrato quebrando o build.
 10. [Gateway e monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}): o gateway, tudo numa porta, e o management UI (o painel e o monitor).
 11. [Deploy]({{ '/getting-started/deploy/' | relative_url }}): `boto deploy prepare`, o Dockerfile e a imagem do `sales`.
+12. [Páginas renderizadas no servidor]({{ '/getting-started/server-rendered-pages/' | relative_url }}): o projeto `web` (`backoffice`), uma view com estado e ações, e um componente que repõe estoque no navegador.

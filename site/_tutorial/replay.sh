@@ -695,8 +695,127 @@ printf '$ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t 
 timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sales-tutorial . >> "$LOG" 2>&1; printf '# exit %s\n\n' "$?" >> "$LOG"
 rec "$LOG" 'timeout 30 docker image ls store-sales-tutorial'
 SNAP 11
+# ---------- capitulo 12
+cd "$WORK/store"
+LOG=$WORK/logs/12-server-rendered-pages.txt; : > "$LOG"
+rec "$LOG" 'bin/boto help add'
+rec "$LOG" 'bin/boto add web backoffice'
+rec "$LOG" 'bin/boto bundle'
+rec "$LOG" 'cat Botofile'
+rec "$LOG" 'cat Gemfile.projects'
+rec "$LOG" 'find apps/backoffice -type f | sort'
+rec "$LOG" 'cat apps/backoffice/config/plugins.rb'
+rec "$LOG" 'cat apps/backoffice/src/views/home/index.rb'
+rec "$LOG" 'cat apps/backoffice/src/views/home/index.html.erb'
+rec "$LOG" 'bin/boto g view backoffice products/index'
+rec "$LOG" 'bin/boto g component backoffice stock_badge "count:integer"'
+printf '\n# passo manual: a view lista os produtos e o componente ganha uma acao (o gerador deixa flunk e um <div></div>)\n' >> "$LOG"
+cat > apps/backoffice/src/views/products/index.rb <<'EOF'
+# frozen_string_literal: true
+
+# A page with a fixed list of products: each row renders a stock badge with its own count.
+class Backoffice::Views::Products::Index < Boto::View
+  get "/products"
+
+  computed def products = [{ name: "Caneca", stock: 4 }, { name: "Camiseta", stock: 0 }]
+end
+EOF
+cat > apps/backoffice/src/views/products/index.html.erb <<'EOF'
+<h1>Products</h1>
+<ul>
+  <% products.each do |product| %>
+    <li><%= product[:name] %> <boto-stock-badge [count]="product[:stock]"></boto-stock-badge></li>
+  <% end %>
+</ul>
+EOF
+cat > apps/backoffice/src/views/_components/stock_badge.rb <<'EOF'
+# frozen_string_literal: true
+
+# A badge with the stock count and an action that restocks it in the browser, with no page reload.
+class Backoffice::Components::StockBadge < Boto::Component
+  selector "boto-stock-badge"
+  state :count, Integer
+
+  arg :by, Integer
+  action def restock(by:)
+    self.count = count + by
+  end
+end
+EOF
+cat > apps/backoffice/src/views/_components/stock_badge.html.erb <<'EOF'
+<span>Stock: <%= count %></span>
+<button (click)="restock(by: 1)">Restock</button>
+EOF
+cat > apps/backoffice/test/views/products/index_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Backoffice::Views::Products::IndexTest < Minitest::Test
+  def test_get_products
+    response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
+
+    assert_equal 200, response.status
+    assert_includes response.body, "Caneca"
+    assert_includes response.body, "Stock: 4"
+  end
+end
+EOF
+cat > apps/backoffice/test/views/_components/stock_badge_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Backoffice::Components::StockBadgeTest < Minitest::Test
+  def test_restock_adds_to_the_count
+    badge = Backoffice::Components::StockBadge.build(count: 2)
+
+    badge.restock(by: 1)
+
+    assert_equal 3, badge.count
+  end
+end
+EOF
+rec "$LOG" 'cat apps/backoffice/src/views/products/index.rb'
+rec "$LOG" 'cat apps/backoffice/src/views/products/index.html.erb'
+rec "$LOG" 'cat apps/backoffice/src/views/_components/stock_badge.rb'
+rec "$LOG" 'cat apps/backoffice/src/views/_components/stock_badge.html.erb'
+rec "$LOG" 'bin/boto test backoffice'
+rec "$LOG" 'bin/boto check backoffice'
+# o POST de uma acao precisa do token CSRF, do cookie da sessao e dos snapshots, que vem do HTML da pagina
+cat > "$WORK/action.sh" <<'EOF'
+#!/bin/sh
+# Pede a pagina de produtos e manda o clique "Restock" do primeiro componente, com o token e os snapshots dela.
+J=$(mktemp)
+PAGE=$(curl -s -c "$J" -b "$J" 127.0.0.1:3000/products)
+TOKEN=$(printf '%s\n' "$PAGE" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')
+VIEW=$(printf '%s\n' "$PAGE" | sed -n 's/.*<boto-view [^>]*data-snapshot="\([^"]*\)".*/\1/p')
+BADGE=$(printf '%s\n' "$PAGE" | sed -n 's/.*data-path="boto-stock-badge:0.0" data-snapshot="\([^"]*\)".*/\1/p')
+curl -s -i -b "$J" -c "$J" -X POST -H 'content-type: application/json' -H 'accept: application/json' \
+  -H "X-CSRF-Token: $TOKEN" \
+  --data "{\"v\":1,\"kind\":\"action\",\"view\":\"$VIEW\",\"path\":[\"boto-stock-badge:0.0\"],\"component\":\"$BADGE\",\"changed\":{},\"action\":\"restock\",\"args\":{\"by\":1}}" \
+  127.0.0.1:3000/_boto/web
+echo
+rm -f "$J"
+EOF
+rec "$LOG" 'cat "$WORK/action.sh"'
+# o boto run grava o BOTO_SECRET_KEY no .env.development.local do projeto; o valor sai mascarado na sanitizacao
+cd "$WORK/store"
+bin/boto run backoffice > "$WORK/logs/run-ch12.log" 2>&1 &
+PID=$!
+printf '\n# servidor em segundo plano (bin/boto run backoffice), so pelo tempo dos curl e do script\n$ bin/boto run backoffice &\n' >> "$LOG"
+c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/products"
+c 'sh "$WORK/action.sh"'
+kill $PID; wait $PID 2>/dev/null
+printf '$ kill %s   # encerra o boto run\n' "$PID" >> "$LOG"
+printf '# saida do boto run (stdout e stderr):\n' >> "$LOG"; cat "$WORK/logs/run-ch12.log" >> "$LOG"; echo >> "$LOG"
+sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
+SNAP 12
 # sanitiza os logs: caminhos desta maquina viram $WORK e $BOTO_REPO, e o dono de ls -l vira user
 for f in "$WORK"/logs/*.txt; do
-  sed -e "s#$WORK#\$WORK#g" -e "s#$BOTO_REPO#\$BOTO_REPO#g" -e "s/ $(id -un)  / user  /g" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  sed -e "s#$WORK#\$WORK#g" -e "s#$BOTO_REPO#\$BOTO_REPO#g" -e "s/ $(id -un)  / user  /g" \
+    -e 's/BOTO_SECRET_KEY=[0-9a-f]*/BOTO_SECRET_KEY=<valor>/g' \
+    -e 's/<meta name="csrf-token" content="[^"]*"/<meta name="csrf-token" content="<token>"/g' \
+    -e 's/_backoffice_session=[^;]*/_backoffice_session=<cookie>/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 echo REPLAY_DONE

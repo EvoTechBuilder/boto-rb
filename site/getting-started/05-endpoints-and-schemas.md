@@ -17,7 +17,7 @@ bin/boto help generate
 ```
 
 ```text
-Usage: boto generate <schema|model|endpoint|operation|repository|migration> <project> <name> [args] [--skip-tests] [--force]
+Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component> <project> <name> [args] [--skip-tests] [--force]
 
 Generate a schema, model, endpoint, operation, repository or migration with its test
 

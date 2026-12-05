@@ -13,86 +13,86 @@ Options:
 
 $ rm -rf "$WORK/deploy/sales" && bin/boto deploy prepare sales --out "$WORK/deploy/sales"
 Fetching gem metadata from https://rubygems.org/.......
+Fetching io-event 1.22.3
+Fetching async 2.46.0
 Fetching fiber-annotation 0.2.0
 Fetching fiber-storage 1.0.1
-Fetching fiber-local 1.1.0
-Fetching io-event 1.22.3
-Fetching json 3.2.0
-Fetching async 2.46.0
-Fetching async-container 0.38.0
 Fetching console 1.38.0
+Fetching fiber-local 1.1.0
+Fetching async-container 0.38.0
+Fetching json 3.2.0
 Fetching async-pool 0.12.0
-Fetching io-endpoint 0.19.0
-Installing fiber-local 1.1.0
-Fetching openssl 4.0.2
 Installing fiber-annotation 0.2.0
+Fetching openssl 4.0.2
+Installing console 1.38.0
+Fetching io-endpoint 0.19.0
 Installing fiber-storage 1.0.1
 Fetching io-stream 0.14.0
-Fetching protocol-http 0.72.1
 Installing async-container 0.38.0
-Installing console 1.38.0
+Fetching protocol-http 0.72.1
+Installing io-event 1.22.3 with native extensions
 Fetching protocol-http1 0.41.1
-Installing async 2.46.0
+Installing fiber-local 1.1.0
 Fetching protocol-hpack 1.5.1
-Installing async-pool 0.12.0
-Fetching protocol-http2 0.29.2
 Installing json 3.2.0 with native extensions
-Fetching protocol-url 0.19.0
-Installing io-endpoint 0.19.0
+Fetching protocol-http2 0.29.2
+Installing async-pool 0.12.0
 Fetching async-http 0.105.0
-Installing protocol-http1 0.41.1
+Fetching protocol-url 0.19.0
 Fetching async-http-cache 0.4.6
-Installing protocol-http 0.72.1
-Fetching string-format 0.2.0
+Installing async 2.46.0
+Installing io-endpoint 0.19.0
 Installing io-stream 0.14.0
-Fetching async-service 0.25.0
-Installing protocol-url 0.19.0
-Fetching async-utilization 0.5.0
+Fetching string-format 0.2.0
 Installing protocol-hpack 1.5.1
+Fetching async-service 0.25.0
+Installing protocol-http1 0.41.1
+Fetching async-utilization 0.5.0
+Installing protocol-http 0.72.1
 Fetching bigdecimal 4.1.3
-Fetching samovar 2.5.1
-Installing protocol-http2 0.29.2
-Installing string-format 0.2.0
-Fetching bake 0.25.0
 Installing async-http-cache 0.4.6
+Fetching samovar 2.5.1
+Installing protocol-url 0.19.0
+Fetching bake 0.25.0
+Installing string-format 0.2.0
 Fetching base64 0.3.0
 Installing async-http 0.105.0
 Fetching marcel 2.1.0
+Installing protocol-http2 0.29.2
 Fetching rack 3.2.9
-Installing io-event 1.22.3 with native extensions
 Fetching zeitwerk 2.8.3
 Installing async-service 0.25.0
-Fetching boto-rb 0.33.0
-Fetching localhost 1.8.0
+Fetching boto-rb 0.33.1
 Installing async-utilization 0.5.0
-Installing bake 0.25.0
-Fetching protocol-rack 0.23.0
+Installing openssl 4.0.2 with native extensions
+Fetching localhost 1.8.0
 Installing base64 0.3.0
+Fetching protocol-rack 0.23.0
+Installing bake 0.25.0
 Fetching falcon 0.57.0
 Installing samovar 2.5.1
-Installing openssl 4.0.2 with native extensions
-Fetching boto-rb-cli 0.33.0
-Installing bigdecimal 4.1.3 with native extensions
-Fetching sequel 5.111.0
-Installing protocol-rack 0.23.0
-Fetching boto-rb-data 0.33.0
-Installing rack 3.2.9
-Fetching boto-rb-gateway 0.33.0
-Installing localhost 1.8.0
-Fetching jwt 3.3.2
-Installing zeitwerk 2.8.3
-Fetching boto-rb-security 0.33.0
-Fetching boto-rb-management-ui 0.33.0
-Installing boto-rb-cli 0.33.0
-Installing boto-rb 0.33.0
-Fetching sqlite3 2.10.2 (arm64-darwin)
+Fetching boto-rb-cli 0.33.1
 Installing marcel 2.1.0
-Installing boto-rb-data 0.33.0
+Fetching sequel 5.111.0
+Installing localhost 1.8.0
+Fetching boto-rb-data 0.33.1
+Installing bigdecimal 4.1.3 with native extensions
+Fetching boto-rb-gateway 0.33.1
+Installing protocol-rack 0.23.0
+Fetching boto-rb-security 0.33.1
+Fetching jwt 3.3.2
+Installing boto-rb 0.33.1
+Installing zeitwerk 2.8.3
+Fetching boto-rb-management-ui 0.33.1
+Fetching sqlite3 2.10.2 (arm64-darwin)
 Installing falcon 0.57.0
-Installing boto-rb-gateway 0.33.0
-Installing boto-rb-security 0.33.0
-Installing boto-rb-management-ui 0.33.0
+Installing rack 3.2.9
+Installing boto-rb-cli 0.33.1
+Installing boto-rb-gateway 0.33.1
+Installing boto-rb-data 0.33.1
+Installing boto-rb-security 0.33.1
 Installing jwt 3.3.2
+Installing boto-rb-management-ui 0.33.1
 Installing sequel 5.111.0
 Installing sqlite3 2.10.2 (arm64-darwin)
 Bundle complete! 9 Gemfile dependencies, 41 gems now installed.
@@ -106,13 +106,13 @@ Ready: run `boto deploy` in $WORK/deploy/sales
 
 $ ls -l "$WORK/deploy/sales"
 total 48
--rw-r--r--@ 1 user  wheel   222 Dec  4 03:45 Botofile
--rw-r--r--@ 1 user  wheel   457 Dec  4 03:44 Gemfile
--rw-r--r--@ 1 user  wheel  9480 Dec  4 03:44 Gemfile.lock
--rw-r--r--@ 1 user  wheel   411 Dec  4 03:44 Gemfile.projects
-drwxr-xr-x@ 3 user  wheel    96 Dec  4 03:45 apps
-drwxr-xr-x@ 3 user  wheel    96 Dec  4 03:45 libs
-drwxr-xr-x@ 3 user  wheel    96 Dec  4 03:45 vendor
+-rw-r--r--@ 1 user  wheel   222 Dec  5 01:18 Botofile
+-rw-r--r--@ 1 user  wheel   457 Dec  5 01:18 Gemfile
+-rw-r--r--@ 1 user  wheel  9480 Dec  5 01:18 Gemfile.lock
+-rw-r--r--@ 1 user  wheel   411 Dec  5 01:18 Gemfile.projects
+drwxr-xr-x@ 3 user  wheel    96 Dec  5 01:18 apps
+drwxr-xr-x@ 3 user  wheel    96 Dec  5 01:18 libs
+drwxr-xr-x@ 3 user  wheel    96 Dec  5 01:18 vendor
 # exit 0
 
 $ find "$WORK/deploy/sales" -path "*/vendor" -prune -o -type f -print | sort
@@ -130,8 +130,8 @@ $WORK/deploy/sales/apps/sales/config/environments/development/plugins.rb
 $WORK/deploy/sales/apps/sales/config/environments/production/plugins.rb
 $WORK/deploy/sales/apps/sales/config/environments/test/plugins.rb
 $WORK/deploy/sales/apps/sales/config/plugins.rb
-$WORK/deploy/sales/apps/sales/db/migrations/20261204074416_create_products.rb
-$WORK/deploy/sales/apps/sales/db/migrations/20261204074417_create_orders.rb
+$WORK/deploy/sales/apps/sales/db/migrations/20261205051739_create_products.rb
+$WORK/deploy/sales/apps/sales/db/migrations/20261205051741_create_orders.rb
 $WORK/deploy/sales/apps/sales/src/endpoints/.keep
 $WORK/deploy/sales/apps/sales/src/endpoints/orders/create.rb
 $WORK/deploy/sales/apps/sales/src/endpoints/products/create.rb
@@ -168,9 +168,9 @@ project "catalog", template: :library
 $ cat "$WORK/deploy/sales/Gemfile.projects"
 # Generated by `boto bundle` from the Gemfile of each project. Do not edit:
 # add gems to apps/<project>/Gemfile (or libs/, workers/) and run `boto bundle`.
-gem "boto-rb-data", "~> 0.33.0", group: [:boto_project_sales]
-gem "boto-rb-security", "~> 0.33.0", group: [:boto_project_sales]
-gem "boto-rb-telemetry", "~> 0.33.0", group: [:boto_project_storefront]
+gem "boto-rb-data", "~> 0.33.1", group: [:boto_project_sales]
+gem "boto-rb-security", "~> 0.33.1", group: [:boto_project_sales]
+gem "boto-rb-telemetry", "~> 0.33.1", group: [:boto_project_storefront]
 gem "sqlite3", "~> 2.0", group: [:boto_project_sales]
 # exit 0
 
@@ -196,14 +196,14 @@ $ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sa
 #1 DONE 0.0s
 
 #2 resolve image config for docker-image://docker.io/docker/dockerfile:1
-#2 DONE 1.3s
+#2 DONE 1.2s
 
 #3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
 #3 CACHED
 
 #4 [internal] load metadata for docker.io/library/ruby:4.0.10-slim
-#4 DONE 0.9s
+#4 DONE 0.8s
 
 #5 [internal] load .dockerignore
 #5 transferring context: 126B done
@@ -230,192 +230,192 @@ $ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sa
 #10 DONE 0.1s
 
 #11 [build 5/5] RUN --mount=type=secret,id=bundle_config,target=/root/.bundle/config     bundle install && bundle exec boto deploy prepare sales --out /app
-#11 0.311 Bundler 4.0.20 is running, but your lockfile was generated with 4.1.1. Installing Bundler 4.1.1 and restarting using that version.
-#11 1.824 Fetching gem metadata from https://rubygems.org/.
-#11 1.885 Fetching bundler 4.1.1
-#11 2.228 Installing bundler 4.1.1
-#11 2.807 Fetching gem metadata from https://rubygems.org/.......
-#11 6.031 Fetching fiber-annotation 0.2.0
-#11 6.035 Fetching fiber-storage 1.0.1
-#11 6.039 Fetching json 3.2.0
-#11 6.044 Fetching console 1.38.0
-#11 6.048 Fetching io-event 1.22.3
-#11 6.051 Fetching async-container 0.38.0
-#11 6.051 Fetching fiber-local 1.1.0
-#11 6.051 Fetching async 2.46.0
-#11 6.193 Fetching async-pool 0.12.0
-#11 6.195 Fetching openssl 4.0.2
-#11 6.209 Installing async-container 0.38.0
-#11 6.213 Installing fiber-annotation 0.2.0
-#11 6.215 Fetching io-endpoint 0.19.0
-#11 6.215 Installing fiber-storage 1.0.1
-#11 6.216 Fetching io-stream 0.14.0
-#11 6.217 Installing fiber-local 1.1.0
-#11 6.219 Fetching protocol-http 0.72.1
-#11 6.220 Installing console 1.38.0
-#11 6.230 Fetching protocol-http1 0.41.1
-#11 6.231 Installing async 2.46.0
-#11 6.236 Fetching protocol-hpack 1.5.1
-#11 6.237 Fetching protocol-http2 0.29.2
-#11 6.241 Installing json 3.2.0 with native extensions
-#11 6.254 Fetching protocol-url 0.19.0
-#11 6.255 Installing async-pool 0.12.0
-#11 6.259 Installing io-event 1.22.3 with native extensions
-#11 6.263 Fetching async-http 0.105.0
-#11 6.266 Installing io-stream 0.14.0
-#11 6.269 Fetching async-http-cache 0.4.6
-#11 6.271 Installing io-endpoint 0.19.0
-#11 6.276 Fetching string-format 0.2.0
-#11 6.277 Installing protocol-http 0.72.1
-#11 6.279 Fetching async-service 0.25.0
-#11 6.282 Installing protocol-http1 0.41.1
-#11 6.286 Fetching async-utilization 0.5.0
-#11 6.288 Installing protocol-http2 0.29.2
-#11 6.289 Fetching bigdecimal 4.1.3
-#11 6.293 Installing protocol-hpack 1.5.1
-#11 6.311 Fetching samovar 2.5.1
-#11 6.312 Fetching bake 0.25.0
-#11 6.314 Fetching marcel 2.1.0
-#11 6.315 Installing async-http-cache 0.4.6
-#11 6.315 Installing protocol-url 0.19.0
-#11 6.320 Installing string-format 0.2.0
-#11 6.325 Fetching rack 3.2.9
-#11 6.327 Installing async-service 0.25.0
-#11 6.331 Fetching zeitwerk 2.8.3
-#11 6.332 Fetching boto-rb 0.33.0
-#11 6.334 Fetching localhost 1.8.0
-#11 6.335 Installing async-http 0.105.0
-#11 6.335 Installing async-utilization 0.5.0
-#11 6.341 Installing openssl 4.0.2 with native extensions
-#11 6.359 Fetching protocol-rack 0.23.0
-#11 6.363 Fetching falcon 0.57.0
-#11 6.363 Installing samovar 2.5.1
-#11 6.366 Fetching boto-rb-cli 0.33.0
-#11 6.377 Installing bigdecimal 4.1.3 with native extensions
-#11 6.378 Installing bake 0.25.0
-#11 6.384 Fetching sequel 5.111.0
-#11 6.388 Fetching boto-rb-data 0.33.0
-#11 6.396 Fetching boto-rb-gateway 0.33.0
-#11 6.396 Fetching jwt 3.3.2
-#11 6.396 Installing zeitwerk 2.8.3
-#11 6.398 Installing boto-rb 0.33.0
-#11 6.402 Installing rack 3.2.9
-#11 6.413 Fetching boto-rb-security 0.33.0
-#11 6.424 Installing localhost 1.8.0
-#11 6.428 Fetching boto-rb-management-ui 0.33.0
-#11 6.432 Fetching boto-rb-telemetry 0.33.0
-#11 6.434 Installing protocol-rack 0.23.0
-#11 6.445 Installing marcel 2.1.0
-#11 6.454 Installing falcon 0.57.0
-#11 6.454 Fetching prism 2.1.0 (aarch64-linux-gnu)
-#11 6.454 Fetching minitest 6.1.0
-#11 6.485 Installing boto-rb-data 0.33.0
-#11 6.492 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 6.497 Installing boto-rb-gateway 0.33.0
-#11 6.510 Installing boto-rb-security 0.33.0
-#11 6.517 Installing boto-rb-telemetry 0.33.0
-#11 6.528 Installing boto-rb-cli 0.33.0
-#11 6.528 Installing jwt 3.3.2
-#11 6.535 Installing boto-rb-management-ui 0.33.0
-#11 6.561 Installing minitest 6.1.0
-#11 6.606 Installing sequel 5.111.0
-#11 6.749 Installing prism 2.1.0 (aarch64-linux-gnu)
-#11 6.933 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 15.18 Bundle complete! 9 Gemfile dependencies, 45 gems now installed.
-#11 15.18 Use `bundle info [gemname]` to see where a bundled gem is installed.
-#11 15.67 Don't run Bundler as root. Installing your bundle as root will break this
-#11 15.67 application for all non-root users on this machine.
-#11 16.48 Fetching gem metadata from https://rubygems.org/.......
-#11 16.78 Fetching fiber-annotation 0.2.0
-#11 16.78 Fetching fiber-storage 1.0.1
-#11 16.78 Fetching fiber-local 1.1.0
-#11 16.78 Fetching json 3.2.0
-#11 16.78 Fetching io-event 1.22.3
-#11 16.78 Fetching console 1.38.0
-#11 16.78 Fetching async 2.46.0
-#11 16.78 Fetching async-container 0.38.0
-#11 17.03 Fetching async-pool 0.12.0
-#11 17.05 Fetching openssl 4.0.2
-#11 17.05 Installing fiber-local 1.1.0
-#11 17.05 Installing fiber-storage 1.0.1
-#11 17.06 Fetching io-endpoint 0.19.0
-#11 17.06 Installing async-container 0.38.0
-#11 17.07 Fetching io-stream 0.14.0
-#11 17.07 Installing async 2.46.0
-#11 17.07 Fetching protocol-http 0.72.1
-#11 17.07 Installing io-event 1.22.3 with native extensions
-#11 17.08 Fetching protocol-http1 0.41.1
-#11 17.08 Fetching protocol-hpack 1.5.1
-#11 17.08 Installing async-pool 0.12.0
-#11 17.09 Installing json 3.2.0 with native extensions
-#11 17.11 Fetching protocol-http2 0.29.2
-#11 17.11 Installing io-endpoint 0.19.0
-#11 17.13 Fetching protocol-url 0.19.0
-#11 17.13 Installing io-stream 0.14.0
-#11 17.13 Fetching async-http 0.105.0
-#11 17.13 Installing protocol-http1 0.41.1
-#11 17.14 Fetching async-http-cache 0.4.6
-#11 17.14 Installing protocol-http 0.72.1
-#11 17.15 Fetching string-format 0.2.0
-#11 17.15 Installing protocol-hpack 1.5.1
-#11 17.19 Fetching async-service 0.25.0
-#11 17.19 Fetching async-utilization 0.5.0
-#11 17.19 Installing protocol-http2 0.29.2
-#11 17.19 Installing protocol-url 0.19.0
-#11 17.20 Fetching bigdecimal 4.1.3
-#11 17.20 Fetching samovar 2.5.1
-#11 17.20 Installing async-http-cache 0.4.6
-#11 17.20 Installing async-http 0.105.0
-#11 17.22 Fetching bake 0.25.0
-#11 17.22 Installing string-format 0.2.0
-#11 17.24 Fetching base64 0.3.0
-#11 17.25 Fetching marcel 2.1.0
-#11 17.25 Fetching rack 3.2.9
-#11 17.25 Installing samovar 2.5.1
-#11 17.25 Installing async-service 0.25.0
-#11 17.26 Installing openssl 4.0.2 with native extensions
-#11 17.26 Fetching zeitwerk 2.8.3
-#11 17.26 Installing async-utilization 0.5.0
-#11 17.28 Fetching boto-rb 0.33.0
-#11 17.28 Installing bake 0.25.0
-#11 17.29 Fetching localhost 1.8.0
-#11 17.29 Installing base64 0.3.0
-#11 17.30 Fetching protocol-rack 0.23.0
-#11 17.32 Fetching falcon 0.57.0
-#11 17.32 Installing marcel 2.1.0
-#11 17.32 Installing bigdecimal 4.1.3 with native extensions
-#11 17.34 Fetching boto-rb-cli 0.33.0
-#11 17.34 Installing zeitwerk 2.8.3
-#11 17.34 Fetching sequel 5.111.0
-#11 17.35 Fetching boto-rb-data 0.33.0
-#11 17.35 Installing rack 3.2.9
-#11 17.35 Installing localhost 1.8.0
-#11 17.35 Fetching boto-rb-gateway 0.33.0
-#11 17.36 Installing protocol-rack 0.23.0
-#11 17.38 Installing boto-rb 0.33.0
-#11 17.38 Fetching jwt 3.3.2
-#11 17.42 Fetching boto-rb-security 0.33.0
-#11 17.42 Fetching boto-rb-management-ui 0.33.0
-#11 17.42 Installing boto-rb-data 0.33.0
-#11 17.42 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 17.42 Installing fiber-annotation 0.2.0
-#11 17.43 Installing boto-rb-gateway 0.33.0
-#11 17.44 Installing falcon 0.57.0
-#11 17.48 Installing console 1.38.0
-#11 17.51 Installing boto-rb-security 0.33.0
-#11 17.51 Installing boto-rb-management-ui 0.33.0
-#11 17.52 Installing jwt 3.3.2
-#11 17.53 Installing boto-rb-cli 0.33.0
-#11 17.58 Installing sequel 5.111.0
-#11 18.44 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 25.96 Bundle complete! 9 Gemfile dependencies, 41 gems now installed.
-#11 25.96 Gems in the groups 'development', 'test', 'boto_project_storefront' and 'boto_project_gateway' were not installed.
-#11 25.96 Bundled gems are installed into `./vendor/bundle`
-#11 26.00 Preparing sales in /app
-#11 26.00   projects  sales, catalog
-#11 26.00   skipped   storefront, gateway
-#11 26.00 Ready: run `boto deploy` in /app
-#11 DONE 26.1s
+#11 0.305 Bundler 4.0.20 is running, but your lockfile was generated with 4.1.1. Installing Bundler 4.1.1 and restarting using that version.
+#11 1.864 Fetching gem metadata from https://rubygems.org/.
+#11 1.925 Fetching bundler 4.1.1
+#11 2.280 Installing bundler 4.1.1
+#11 2.845 Fetching gem metadata from https://rubygems.org/.......
+#11 5.172 Fetching fiber-storage 1.0.1
+#11 5.177 Fetching fiber-local 1.1.0
+#11 5.177 Fetching json 3.2.0
+#11 5.177 Fetching console 1.38.0
+#11 5.177 Fetching io-event 1.22.3
+#11 5.177 Fetching async 2.46.0
+#11 5.190 Fetching fiber-annotation 0.2.0
+#11 5.190 Fetching async-container 0.38.0
+#11 5.419 Fetching async-pool 0.12.0
+#11 5.420 Fetching openssl 4.0.2
+#11 5.421 Fetching io-endpoint 0.19.0
+#11 5.441 Installing fiber-storage 1.0.1
+#11 5.443 Installing fiber-local 1.1.0
+#11 5.444 Fetching io-stream 0.14.0
+#11 5.444 Installing fiber-annotation 0.2.0
+#11 5.447 Installing console 1.38.0
+#11 5.451 Fetching protocol-http 0.72.1
+#11 5.455 Installing async 2.46.0
+#11 5.456 Fetching protocol-http1 0.41.1
+#11 5.457 Fetching protocol-hpack 1.5.1
+#11 5.458 Installing async-container 0.38.0
+#11 5.464 Fetching protocol-http2 0.29.2
+#11 5.464 Installing async-pool 0.12.0
+#11 5.466 Installing io-event 1.22.3 with native extensions
+#11 5.494 Fetching protocol-url 0.19.0
+#11 5.495 Installing io-endpoint 0.19.0
+#11 5.497 Fetching async-http 0.105.0
+#11 5.498 Installing io-stream 0.14.0
+#11 5.506 Fetching async-http-cache 0.4.6
+#11 5.507 Installing protocol-http1 0.41.1
+#11 5.510 Fetching string-format 0.2.0
+#11 5.511 Installing protocol-hpack 1.5.1
+#11 5.519 Fetching async-service 0.25.0
+#11 5.520 Installing protocol-http 0.72.1
+#11 5.529 Fetching async-utilization 0.5.0
+#11 5.530 Installing protocol-http2 0.29.2
+#11 5.544 Installing protocol-url 0.19.0
+#11 5.544 Fetching bigdecimal 4.1.3
+#11 5.556 Installing async-http-cache 0.4.6
+#11 5.556 Fetching samovar 2.5.1
+#11 5.562 Fetching bake 0.25.0
+#11 5.563 Installing async-http 0.105.0
+#11 5.569 Fetching marcel 2.1.0
+#11 5.571 Installing openssl 4.0.2 with native extensions
+#11 5.575 Fetching rack 3.2.9
+#11 5.576 Installing string-format 0.2.0
+#11 5.591 Installing async-utilization 0.5.0
+#11 5.597 Fetching zeitwerk 2.8.3
+#11 5.600 Fetching boto-rb 0.33.1
+#11 5.601 Installing async-service 0.25.0
+#11 5.619 Fetching localhost 1.8.0
+#11 5.622 Fetching protocol-rack 0.23.0
+#11 5.623 Installing samovar 2.5.1
+#11 5.628 Installing marcel 2.1.0
+#11 5.631 Fetching falcon 0.57.0
+#11 5.631 Installing bake 0.25.0
+#11 5.650 Fetching boto-rb-cli 0.33.1
+#11 5.653 Fetching sequel 5.111.0
+#11 5.653 Installing zeitwerk 2.8.3
+#11 5.657 Installing bigdecimal 4.1.3 with native extensions
+#11 5.662 Fetching boto-rb-data 0.33.1
+#11 5.663 Installing boto-rb 0.33.1
+#11 5.678 Fetching boto-rb-gateway 0.33.1
+#11 5.681 Installing localhost 1.8.0
+#11 5.683 Fetching jwt 3.3.2
+#11 5.688 Installing falcon 0.57.0
+#11 5.689 Fetching boto-rb-security 0.33.1
+#11 5.692 Installing protocol-rack 0.23.0
+#11 5.708 Fetching boto-rb-management-ui 0.33.1
+#11 5.709 Installing boto-rb-data 0.33.1
+#11 5.729 Installing boto-rb-gateway 0.33.1
+#11 5.731 Fetching boto-rb-telemetry 0.33.1
+#11 5.732 Fetching prism 2.1.0 (aarch64-linux-gnu)
+#11 5.733 Installing boto-rb-cli 0.33.1
+#11 5.747 Fetching minitest 6.1.0
+#11 5.775 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
+#11 5.775 Installing jwt 3.3.2
+#11 5.784 Installing boto-rb-security 0.33.1
+#11 5.788 Installing rack 3.2.9
+#11 5.790 Installing boto-rb-management-ui 0.33.1
+#11 5.791 Installing boto-rb-telemetry 0.33.1
+#11 5.839 Installing minitest 6.1.0
+#11 5.846 Installing sequel 5.111.0
+#11 5.972 Installing prism 2.1.0 (aarch64-linux-gnu)
+#11 6.624 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
+#11 37.53 Installing json 3.2.0 with native extensions
+#11 41.37 Bundle complete! 9 Gemfile dependencies, 45 gems now installed.
+#11 41.37 Use `bundle info [gemname]` to see where a bundled gem is installed.
+#11 41.85 Don't run Bundler as root. Installing your bundle as root will break this
+#11 41.85 application for all non-root users on this machine.
+#11 42.36 Fetching gem metadata from https://rubygems.org/.......
+#11 42.67 Fetching fiber-annotation 0.2.0
+#11 42.68 Fetching fiber-storage 1.0.1
+#11 42.68 Fetching fiber-local 1.1.0
+#11 42.69 Fetching json 3.2.0
+#11 42.69 Fetching io-event 1.22.3
+#11 42.69 Fetching async-container 0.38.0
+#11 42.69 Fetching console 1.38.0
+#11 42.69 Fetching async 2.46.0
+#11 42.85 Fetching async-pool 0.12.0
+#11 42.85 Installing fiber-annotation 0.2.0
+#11 42.87 Fetching openssl 4.0.2
+#11 42.87 Installing fiber-local 1.1.0
+#11 42.87 Fetching io-endpoint 0.19.0
+#11 42.87 Installing console 1.38.0
+#11 42.88 Fetching io-stream 0.14.0
+#11 42.88 Installing fiber-storage 1.0.1
+#11 42.89 Fetching protocol-http 0.72.1
+#11 42.89 Installing async-container 0.38.0
+#11 42.92 Fetching protocol-http1 0.41.1
+#11 42.92 Installing async-pool 0.12.0
+#11 42.93 Fetching protocol-hpack 1.5.1
+#11 42.93 Installing async 2.46.0
+#11 42.93 Fetching protocol-http2 0.29.2
+#11 42.93 Fetching protocol-url 0.19.0
+#11 42.93 Installing io-stream 0.14.0
+#11 42.94 Installing io-endpoint 0.19.0
+#11 42.94 Fetching async-http 0.105.0
+#11 42.94 Fetching async-http-cache 0.4.6
+#11 42.95 Installing io-event 1.22.3 with native extensions
+#11 42.95 Installing json 3.2.0 with native extensions
+#11 42.97 Fetching string-format 0.2.0
+#11 42.97 Installing protocol-http 0.72.1
+#11 42.97 Fetching async-service 0.25.0
+#11 42.97 Installing protocol-http1 0.41.1
+#11 42.99 Fetching async-utilization 0.5.0
+#11 42.99 Installing async-http-cache 0.4.6
+#11 42.99 Fetching bigdecimal 4.1.3
+#11 43.00 Fetching samovar 2.5.1
+#11 43.00 Installing protocol-hpack 1.5.1
+#11 43.00 Fetching bake 0.25.0
+#11 43.00 Installing protocol-http2 0.29.2
+#11 43.00 Installing protocol-url 0.19.0
+#11 43.03 Fetching base64 0.3.0
+#11 43.03 Fetching marcel 2.1.0
+#11 43.03 Fetching rack 3.2.9
+#11 43.03 Installing async-http 0.105.0
+#11 43.03 Installing string-format 0.2.0
+#11 43.04 Installing openssl 4.0.2 with native extensions
+#11 43.04 Fetching zeitwerk 2.8.3
+#11 43.04 Installing async-utilization 0.5.0
+#11 43.05 Fetching boto-rb 0.33.1
+#11 43.05 Installing async-service 0.25.0
+#11 43.05 Fetching localhost 1.8.0
+#11 43.06 Installing bake 0.25.0
+#11 43.06 Installing samovar 2.5.1
+#11 43.06 Fetching protocol-rack 0.23.0
+#11 43.07 Fetching falcon 0.57.0
+#11 43.08 Fetching boto-rb-cli 0.33.1
+#11 43.08 Installing base64 0.3.0
+#11 43.08 Installing bigdecimal 4.1.3 with native extensions
+#11 43.10 Fetching sequel 5.111.0
+#11 43.10 Installing localhost 1.8.0
+#11 43.11 Fetching boto-rb-data 0.33.1
+#11 43.11 Fetching boto-rb-gateway 0.33.1
+#11 43.11 Installing zeitwerk 2.8.3
+#11 43.11 Installing marcel 2.1.0
+#11 43.13 Fetching jwt 3.3.2
+#11 43.13 Installing protocol-rack 0.23.0
+#11 43.15 Installing rack 3.2.9
+#11 43.15 Fetching boto-rb-security 0.33.1
+#11 43.19 Fetching boto-rb-management-ui 0.33.1
+#11 43.20 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
+#11 43.21 Installing boto-rb 0.33.1
+#11 43.21 Installing boto-rb-gateway 0.33.1
+#11 43.21 Installing boto-rb-cli 0.33.1
+#11 43.21 Installing boto-rb-data 0.33.1
+#11 43.24 Installing jwt 3.3.2
+#11 43.25 Installing falcon 0.57.0
+#11 43.27 Installing boto-rb-security 0.33.1
+#11 43.31 Installing boto-rb-management-ui 0.33.1
+#11 43.33 Installing sequel 5.111.0
+#11 43.50 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
+#11 51.64 Bundle complete! 9 Gemfile dependencies, 41 gems now installed.
+#11 51.64 Gems in the groups 'development', 'test', 'boto_project_storefront' and 'boto_project_gateway' were not installed.
+#11 51.64 Bundled gems are installed into `./vendor/bundle`
+#11 51.67 Preparing sales in /app
+#11 51.67   projects  sales, catalog
+#11 51.67   skipped   storefront, gateway
+#11 51.67 Ready: run `boto deploy` in /app
+#11 DONE 51.8s
 
 #12 [stage-1 2/4] RUN useradd --create-home --uid 1000 boto
 #12 CACHED
@@ -428,19 +428,19 @@ $ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sa
 
 #15 exporting to image
 #15 exporting layers
-#15 exporting layers 0.8s done
-#15 exporting manifest sha256:c958f11e29514092158afc1ebf7a5bc3493331e84ef6fc956c92070df7e644ed 0.0s done
-#15 exporting config sha256:092ae2e649fbcec3774080f91fc801bd40eef6c56e9bae84da5a964872f0f990 0.0s done
-#15 exporting attestation manifest sha256:81583f92672c8ac23fb770d57a32373606fed63003dc20e462ed2f62521d5352 0.0s done
-#15 exporting manifest list sha256:4d78aeec24d22475a179d729787b533e2304051835af3f57441fb735ecf61ee6 0.0s done
-#15 naming to docker.io/library/store-sales-tutorial:latest done
+#15 exporting layers 0.9s done
+#15 exporting manifest sha256:74458efed18871d605aa6d0d7e2e2f6c1f19937efde0c62fb253952161a90de0 0.0s done
+#15 exporting config sha256:45cc92c6fb3f0648c63589e5df0fa8f259b4e0a027e0876fba987225eefd39bb 0.0s done
+#15 exporting attestation manifest sha256:d036d1e05f0b23c79b648625377ac3dbadb82e350a991cc7a1d31e5d9fc75106 0.0s done
+#15 exporting manifest list sha256:bcfc26d64920749f0f724e10caee2e2fa75bd041c5db25837609330ee675732a 0.0s done
+#15 naming to docker.io/library/store-sales-tutorial:latest 0.0s done
 #15 unpacking to docker.io/library/store-sales-tutorial:latest
-#15 unpacking to docker.io/library/store-sales-tutorial:latest 0.4s done
-#15 DONE 1.3s
+#15 unpacking to docker.io/library/store-sales-tutorial:latest 0.3s done
+#15 DONE 1.2s
 # exit 0
 
 $ timeout 30 docker image ls store-sales-tutorial
 IMAGE                         ID             DISK USAGE   CONTENT SIZE   EXTRA
-store-sales-tutorial:latest   4d78aeec24d2        343MB         96.2MB        
+store-sales-tutorial:latest   bcfc26d64920        343MB         96.2MB        
 # exit 0
 

@@ -207,4 +207,4 @@ When you finish, delete the test image with `docker image rm store-sales-tutoria
 **What happened.** `boto deploy prepare` generated a reduced solution, with only the service's reference closure and the production gems. The Dockerfile packages it into its own image, and each service has its own. Whoever runs the image runs `boto deploy`, which serves `sales` in production, without reload. See [Deploy]({{ '/guide/deploy/' | relative_url }}).
 {: .note }
 
-You have reached the end of the tutorial. For what this tutorial does not cover, start with the [Guide]({{ '/guide/' | relative_url }}), and for the full list of commands, the [CLI reference]({{ '/reference/cli/' | relative_url }}).
+The next chapter, [Server-rendered pages]({{ '/getting-started/server-rendered-pages/' | relative_url }}), adds a `web` project to the solution: pages with state, actions and components.

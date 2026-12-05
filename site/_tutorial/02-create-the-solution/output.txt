@@ -45,16 +45,16 @@ $ cat Gemfile.projects
 
 $ ls -la
 total 88
-drwxr-xr-x@ 11 user  wheel    352 Dec  4 03:44 .
-drwxr-xr-x@ 10 user  wheel    320 Dec  4 03:44 ..
--rw-r--r--@  1 user  wheel     86 Dec  4 03:44 .dockerignore
--rw-r--r--@  1 user  wheel    141 Dec  4 03:44 .gitignore
--rw-r--r--@  1 user  wheel      7 Dec  4 03:44 .ruby-version
--rw-r--r--@  1 user  wheel  11715 Dec  4 03:44 AGENTS.md
--rw-r--r--@  1 user  wheel    130 Dec  4 03:44 Botofile
--rw-r--r--@  1 user  wheel    406 Dec  4 03:44 Gemfile
--rw-r--r--@  1 user  wheel   6950 Dec  4 03:44 Gemfile.lock
--rw-r--r--@  1 user  wheel    157 Dec  4 03:44 Gemfile.projects
-drwxr-xr-x@  6 user  wheel    192 Dec  4 03:44 bin
+drwxr-xr-x@ 11 user  wheel    352 Dec  5 01:17 .
+drwxr-xr-x@ 23 user  wheel    736 Dec  5 01:17 ..
+-rw-r--r--@  1 user  wheel     86 Dec  5 01:17 .dockerignore
+-rw-r--r--@  1 user  wheel    141 Dec  5 01:17 .gitignore
+-rw-r--r--@  1 user  wheel      7 Dec  5 01:17 .ruby-version
+-rw-r--r--@  1 user  wheel  11715 Dec  5 01:17 AGENTS.md
+-rw-r--r--@  1 user  wheel    130 Dec  5 01:17 Botofile
+-rw-r--r--@  1 user  wheel    406 Dec  5 01:17 Gemfile
+-rw-r--r--@  1 user  wheel   6950 Dec  5 01:17 Gemfile.lock
+-rw-r--r--@  1 user  wheel    157 Dec  5 01:17 Gemfile.projects
+drwxr-xr-x@  6 user  wheel    192 Dec  5 01:17 bin
 # exit 0
 
