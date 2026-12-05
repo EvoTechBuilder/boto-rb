@@ -1,25 +1,23 @@
 name: Docs
 
 on:
+  # Only a release tag publishes the site, with the version of that tag (site/_plugins/boto_version.rb).
   push:
-    branches: [main]
-    # Only site changes (and this workflow) rebuild and redeploy the documentation site.
-    paths:
-      - "site/**"
-      - ".github/workflows/docs.yml"
+    tags: ["v*"]
   pull_request:
-    # Same list as push: a pull request only runs the build, so broken links fail before merge.
+    # A pull request only runs the build, so broken links fail before merge.
     paths:
       - "site/**"
       - ".github/workflows/docs.yml"
+  # Runs on a tag republish that tag; on a branch it only builds.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A deploy already running on main must finish, so only pull requests cancel their older runs.
+# Deploys share one group and run in order; pull requests cancel their own older runs.
 concurrency:
-  group: docs-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('docs-{0}', github.ref) || 'docs-deploy' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -28,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     # A hung Jekyll or htmlproofer run must not hold the runner for GitHub's 6-hour default.
     timeout-minutes: 15
+    outputs:
+      publish: ${{ steps.version.outputs.latest }}
     defaults:
       run:
         working-directory: site
@@ -48,9 +48,19 @@ jobs:
           working-directory: site
 
       # The base path stays the one in _config.yml (/boto-rb), which the link check below swaps away.
+      # A tag older than the latest one (a patch to an old line) builds but does not replace the published site.
+      - name: Resolve version
+        id: version
+        if: github.ref_type == 'tag'
+        run: |
+          latest=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "latest=$([ "$GITHUB_REF_NAME" = "$latest" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Build site
         env:
           JEKYLL_ENV: production
+          BOTO_DOCS_TAG: ${{ steps.version.outputs.tag }}
         run: bundle exec jekyll build --strict_front_matter
 
       # Checks internal links and anchors only; external links would make the build flaky.
@@ -65,7 +75,7 @@ jobs:
         run: bundle exec ruby script/check_translations.rb
 
       - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
+        if: steps.version.outputs.latest == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: site/_site
@@ -73,7 +83,7 @@ jobs:
   deploy:
     name: deploy
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     # Only the deploy job gets write access to Pages and the OIDC token; build stays read-only.
     permissions:
