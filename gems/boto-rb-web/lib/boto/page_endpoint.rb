@@ -59,5 +59,12 @@ module Boto
         raise ArgumentError, "unknown attributes: #{unknown.join(", ")}" if unknown.any?
       end
     end
+
+    private
+
+    # As in the endpoint: the page answers 404 through the app's error response (in mount, say).
+    def not_found(detail = nil)
+      raise Boto::Error::NotFound.new(detail)
+    end
   end
 end

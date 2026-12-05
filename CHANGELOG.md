@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-cli`: a migration generated in the same second as the latest one of the project gets the next second, so `create_orders` no longer shares the version of `create_products` and runs before it.
 - `boto-rb-cli`: the test `boto g view` generates sends `HTTP_HOST`, so the page answers 200 instead of the 403 of `:hosts`.
 - `boto-rb-cli`: `src/helpers/` of a web project no longer shows as an extra loaded folder in `boto check`.
+- `boto-rb-web`: `not_found` exists in `Boto::PageEndpoint`, as the guide says; it answers 404 through the app's error response instead of a 500.
 
 ## [0.34.1] - 2026-12-05
 

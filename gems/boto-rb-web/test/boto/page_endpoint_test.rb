@@ -36,6 +36,20 @@ class PageEndpointTest < Minitest::Test
     middleware TestMiddleware
   end
 
+  class MissingPage < Boto::PageEndpoint
+    get "/missing/:id"
+    param :id, Integer
+
+    def mount = not_found("order #{id} does not exist")
+  end
+
+  def test_not_found_in_mount_raises_the_404_of_the_endpoint
+    error = assert_raises(Boto::Error::NotFound) { MissingPage.build(id: 7) }
+
+    assert_equal 404, error.status
+    assert_equal "order 7 does not exist", error.detail
+  end
+
   def test_build_coerces_params_and_runs_mount
     page = OrderPage.build(id: "7")
 
