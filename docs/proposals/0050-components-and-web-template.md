@@ -1,6 +1,6 @@
 # 0050: views com estado e o template `web`
 
-Status: aprovada (spike da fase 1 concluído; fases 2 a 4 a planejar, depois de decidir os achados 1 a 3 do [spike](../plans/2026-12-04-web-spike.md#resultado-do-spike))
+Status: aprovada (spike da fase 1 [concluído](../plans/2026-12-04-web-spike.md#resultado-do-spike); achados 1 a 3 decididos; fases 2 a 4 a planejar)
 
 ## Problema
 
@@ -161,10 +161,11 @@ dois.
 | `get`/`post`... e `param` | sim | não | rota e params, como no endpoint |
 | `layout` | sim | não | o layout de `_layouts/` (padrão `application`) |
 | `selector "boto-cart"` | não | sim | o nome da tag que usa o componente |
-| `input :nome, Tipo` | não | sim | valor que o pai passa, tipado |
+| `input :nome, Tipo` | não | sim | valor que o pai passa, tipado e reativo |
 | `state :nome, Tipo, default:` | sim | sim | estado reativo, o mesmo no navegador e no servidor |
 | `computed def` | sim | sim | valor derivado, em Ruby |
 | `action def` | sim | sim | o que roda no servidor (banco, operations, regras) |
+| `arg :nome, Tipo` | sim | sim | tipo de um argumento da `action def` logo abaixo |
 | `emit :evento, **dados` | não | sim | avisa um evento ao pai, que ouve com `(evento)` |
 | `def mount` | sim | sim | carga inicial, no servidor |
 | `subscribe { "canal" }` | sim | sim | atualizações ao vivo: o evento refaz o `mount` (veja abaixo) |
@@ -182,6 +183,25 @@ dois.
 - **`action def`:** sempre roda no servidor, com Ruby sem restrição. Só os
   métodos marcados com `action` podem ser chamados pelo navegador. A resposta
   leva só os states que mudaram e os eventos emitidos.
+- **`arg`:** os argumentos de uma ação chegam do navegador, então cada keyword
+  da `action def` declara o tipo numa linha `arg` logo acima, como o `param`
+  acima do `call` no endpoint (mesmos tipos e opções). Os `arg` se juntam à
+  próxima `action def`; keyword sem `arg`, ou `arg` sem keyword, é erro no
+  boot. Valor inválido dá 422 antes de a ação rodar.
+
+  ```ruby
+  arg :index, Integer, min: 0
+  action def remove(index:)
+    self.items = items.reject.with_index { _2 == index }
+  end
+  ```
+- **`input`:** o valor que o pai passa com `[input]="expr"`. Quando a
+  expressão muda no navegador, o input do filho (um signal) muda junto e o
+  filho re-renderiza na hora; em seguida o runtime pede um refresh do filho
+  com os inputs novos (debounce de 100 ms), e o servidor os coage como
+  entrada não confiável, roda o `refresh` (por padrão o `mount`) e devolve um
+  snapshot novo. Se a expressão do pai fica no servidor, o filho muda quando
+  o bloco do pai é renderizado de novo.
 - **Operations e repositories** são chamados pela constante, como num
   endpoint (`ApplyCoupon.call(...)` resolve no namespace do projeto). O
   isolamento entre projetos vale igual.
@@ -303,6 +323,8 @@ end
 
 ```ruby
 # src/views/products/index.rb (trecho)
+arg :product_id, Integer
+arg :quantity, Integer, min: 1, max: 99
 action def add_to_cart(product_id:, quantity:)
   product = products.find { _1.id == product_id } or return
   # ... soma a linha no cart ...
@@ -481,6 +503,12 @@ proposta futura, mas o desenho já separa o protocolo do transporte:
   (`send(envelope)`, `subscribe(canal, handler)`, `close()`). A
   implementação HTTP+SSE é a de agora; a de WebSocket entra sem mudar
   diretivas, signals nem morph.
+- **Leitura do SSE:** por `fetch` e `getReader`, como o `events.ts` do spa,
+  e não pelo `EventSource` (que não ouve eventos nomeados sem saber os nomes
+  antes). Assim o canal ao vivo usa `event:` nomeado como o SSE do core
+  (propostas 0043 e 0044), reconecta com `Last-Event-ID` e manda o header do
+  CSRF. O leitor segue as mesmas regras do `events.ts` do spa, conferidas
+  pelos mesmos casos de teste.
 - **Estado:** o snapshot assinado vale nos dois transportes, então o
   WebSocket não obriga sticky session. Guardar o estado na conexão pode ser
   uma opção dele no futuro, não uma exigência.
@@ -621,9 +649,10 @@ transporte WebSocket fica para uma proposta da v2.
 - **O state é visível ao usuário:** ele vai para o navegador. Segredo nunca
   entra num `state`; a documentação e o `boto check` (states com nomes como
   `password`, `token` e `secret`) avisam.
-- **Entrada do navegador:** states mudados pelo cliente e argumentos de ação
-  são coagidos pelos tipos (422 quando inválidos). `readonly` só muda pelo
-  servidor. Só `action def` é chamável.
+- **Entrada do navegador:** states mudados pelo cliente, argumentos de ação
+  (pelos `arg`) e inputs de filho num refresh são coagidos pelos tipos (422
+  quando inválidos). `readonly` só muda pelo servidor. Só `action def` é
+  chamável.
 - **CSRF:** toda ação e todo formulário exigem o token do `:csrf`; o template
   `web` liga o plugin. No WebSocket futuro, o token vai no handshake.
 - **Auth:** as ações e o refresh passam pela mesma pilha da view (`:auth`,
@@ -657,8 +686,10 @@ transporte WebSocket fica para uma proposta da v2.
   perder centavos; expressões de tipo desconhecido caem para o servidor; mapa de dependências; erros com
   arquivo e linha; escopo de estilos.
 - **View e componente:** DSL e validações no boot (tipos, `selector`
-  repetido, componente com rota, `action` com nome de `state`); `build`,
-  `mount`, ações, `computed def`, `emit`.
+  repetido, componente com rota, `action` com nome de `state`, keyword sem
+  `arg` e `arg` sem keyword); `build`, `mount`, ações com `arg` (422 com
+  valor inválido), `computed def`, `emit`; input de filho mudado no navegador
+  re-renderiza o filho e pede o refresh com o input coagido.
 - **Snapshot:** assinatura, adulteração, expiração, renovação a cada
   resposta, `readonly`, coerção dos states mudados, params da view assinados;
   o vencido reaplica os states mudados e repete a ação uma vez.
@@ -674,6 +705,8 @@ transporte WebSocket fica para uma proposta da v2.
 - **Protocolo e dispatcher:** os envelopes, independentes do transporte;
   `Transports::Http` e `::Sse` pela pilha Rack (`Rack::MockRequest`): CSRF,
   auth, `authorize`, rate limit, 400 e 422.
+- **Leitor de SSE:** eventos nomeados, `Last-Event-ID` na reconexão e os
+  mesmos casos do parser do `events.ts`.
 - **Runtime:** testes de unidade do JavaScript com o test runner do Node na
   CI do repositório (só para o desenvolvimento do Boto; o usuário não precisa
   de Node), com um transporte falso, e um teste de ponta a ponta num navegador
