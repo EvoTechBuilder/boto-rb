@@ -4,7 +4,7 @@ import { batch, effect } from "./signals.js";
 import { createScope } from "./scope.js";
 import { readPayload } from "../net/token.js";
 import { morph, ownerOf } from "../dom/morph.js";
-import { MODEL_EVENTS, declaredTypes, eventData, listen, typedModels } from "./events.js";
+import { MODEL_EVENTS, declaredTypes, dispatch, eventData, listen, typedModels } from "./events.js";
 import { actionEnvelope, blockEnvelope, refreshEnvelope } from "../net/protocol.js";
 
 const INPUT_DELAY_MS = 100;
@@ -38,6 +38,8 @@ export function mountComponent(root, { module, runtime }) {
   for (const [id, deps] of Object.entries(module.blocks ?? {})) watchBlock(context, id, deps);
   // Replayed once the listeners exist, so the field's handlers run as if the typing came after the mount.
   for (const { el } of typed) el.dispatchEvent(new Event(modelEvent(el), { bubbles: true }));
+  // Clicks and submits held before the mount run through the same delegation, after the typing.
+  for (const ev of runtime.takeEarlyEvents?.(root) ?? []) dispatch(context, ev, invokeHandler);
 
   // A burst of input changes sends one refresh, INPUT_DELAY_MS after the last one.
   const refreshInputs = () => exchange(context, (params) => refreshEnvelope({ ...params, inputs: scope.inputs() }));
@@ -73,9 +75,18 @@ export async function runAction(context, action, args) {
   }
 }
 
+// One exchange at a time per component: the next is built from the snapshot the previous answer brought,
+// so two quick clicks do not both start from the same state and lose the first change.
+function exchange(context, build) {
+  const run = () => send(context, build);
+  const next = (context.queue ?? Promise.resolve()).then(run, run);
+  context.queue = next;
+  return next;
+}
+
 // The view and the component are read when the envelope is built, so a retry sends the renewed ones.
 // The changed values of the last envelope built are the ones the answer settles.
-async function exchange(context, build) {
+async function send(context, build) {
   let sent = {};
   const response = await context.runtime.send(() => {
     const params = requestParams(context);

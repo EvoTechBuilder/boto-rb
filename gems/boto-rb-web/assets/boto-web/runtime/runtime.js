@@ -3,6 +3,7 @@
 import { mountComponent, pathOf } from "./component.js";
 import { createHooks } from "./hooks.js";
 import { liveRefresh } from "./live.js";
+import { holdEarlyEvents } from "./events.js";
 import { ProtocolError } from "../net/protocol.js";
 
 // The components sit next to the runtime, so the URL is resolved from its module (wherever the app is mounted).
@@ -32,6 +33,7 @@ export function createRuntime({
   const roots = new Set();
   const components = new WeakMap();
   const stops = new Map();
+  let takeEarly = null;
 
   // An expired snapshot: the page is fetched again and each mounted component takes its new snapshot.
   async function renew() {
@@ -47,6 +49,7 @@ export function createRuntime({
     hooks,
     viewToken: () => viewToken,
     componentOf: (el) => components.get(el),
+    takeEarlyEvents: (root) => takeEarly?.(root) ?? [],
     setViewToken(token) {
       viewToken = token;
     },
@@ -70,6 +73,8 @@ export function createRuntime({
       }
     },
     async start(doc) {
+      // Once per page: a navigation starts again on the same document.
+      takeEarly ??= holdEarlyEvents(doc, (root) => components.has(root));
       runtime.sweep();
       const view = doc.querySelector("boto-view[data-component]");
       if (view) {

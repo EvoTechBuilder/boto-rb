@@ -3,6 +3,8 @@ import { matchesKey, parseOn } from "./on.js";
 import { ownerOf } from "../dom/morph.js";
 
 export const MODEL_EVENTS = ["input", "change"];
+// Fired before the component's module loads, these are held and run once its listeners exist.
+export const EARLY_EVENTS = ["click", "submit"];
 
 export function declaredTypes(root) {
   return [...root.querySelectorAll("[data-on]")].flatMap((el) => parseOn(el.dataset.on).map((entry) => entry.type));
@@ -32,6 +34,33 @@ export function typedValue(el) {
   return el.value === el.defaultValue ? undefined : el.value;
 }
 
+// Listens on doc in the capture phase and holds the EARLY_EVENTS aimed at a component not mounted yet.
+// Returns take(root): the events held for root, in order, once.
+export function holdEarlyEvents(doc, isMounted) {
+  const held = new Map();
+  const hold = (ev) => {
+    const target = earlyTarget(ev);
+    if (!target?.root || isMounted(target.root)) return;
+    if (target.prevent) ev.preventDefault();
+    held.set(target.root, [...(held.get(target.root) ?? []), ev]);
+  };
+  for (const type of EARLY_EVENTS) doc.addEventListener(type, hold, true);
+  return (root) => {
+    const events = held.get(root) ?? [];
+    held.delete(root);
+    return events;
+  };
+}
+
+// The component of the nearest element that declares ev's type, and whether that element asks for .prevent.
+export function earlyTarget(ev) {
+  for (let el = ev.target; el?.dataset; el = el.parentElement) {
+    const entries = el.dataset.on ? parseOn(el.dataset.on).filter((entry) => entry.type === ev.type) : [];
+    if (entries.length) return { root: ownerOf(el), prevent: entries.some((entry) => entry.modifiers.prevent) };
+  }
+  return null;
+}
+
 function assignModel({ root, scope }, ev) {
   const el = ev.target.closest("[data-model]");
   if (!el || ownerOf(el) !== root) return;
@@ -40,7 +69,7 @@ function assignModel({ root, scope }, ev) {
 
 // Delegation: the element with data-on belongs to the component around it, so a child's inner
 // elements are left to the child's own listener.
-function dispatch(context, ev, invoke) {
+export function dispatch(context, ev, invoke) {
   for (let el = ev.target; el && el !== context.root; el = el.parentElement) {
     if (!el.dataset.on || ownerOf(el) !== context.root) continue;
     for (const entry of parseOn(el.dataset.on)) {

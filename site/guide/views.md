@@ -215,6 +215,7 @@ A real example, from the `shop` fixture:
 Rules of the template:
 
 - **One command per event:** `(event)` takes an action or an assignment to a state. Two commands separated by `;` are refused at boot; more than one step becomes an `action def`.
+- **One exchange at a time:** the actions, refreshes and server blocks of a component go one after the other, each with the snapshot the previous answer brought; two quick clicks do not start from the same state. A click or submit made before the component's module loads runs when it mounts.
 - **Who changes what:** on the left of `=`, the name is always a state of the owner of the template. The parent never assigns to the child's state: it passes an `[input]`.
 - **`emit`:** the child tells the parent with an event, and the parent reacts with `(event)`. With `**event`, the event's data goes through as it is, and the parent's action handles it as untrusted input:
 

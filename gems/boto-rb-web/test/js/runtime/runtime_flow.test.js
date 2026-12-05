@@ -72,6 +72,38 @@ test("the action is pending while the server answers", async () => {
   assert.equal(scope.$.$pending("checkout"), false);
 });
 
+test("two quick actions go one after the other, the second with the snapshot the first answer brought", async () => {
+  const views = [];
+  const transport = new MemoryTransport((envelope) => {
+    views.push(envelope.view);
+    return result({ view: `VIEW-${views.length}` });
+  });
+  const runtime = createRuntime({ transport });
+  runtime.setViewToken("VIEW-OLD");
+  const context = { root: fakeView(), scope: createScope({ module, payload }), runtime };
+
+  await Promise.all([runAction(context, "add", { id: 1 }), runAction(context, "add", { id: 2 })]);
+
+  assert.deepEqual(views, ["VIEW-OLD", "VIEW-1"]);
+  assert.equal(runtime.viewToken(), "VIEW-2");
+});
+
+test("a failed action does not stop the next one", async () => {
+  let calls = 0;
+  const transport = new MemoryTransport(() => {
+    calls += 1;
+    if (calls === 1) throw new ProtocolError({ status: 422, reason: "invalid_input", errors: [] });
+    return result();
+  });
+  const runtime = createRuntime({ transport });
+  const context = { root: fakeView(), scope: createScope({ module, payload }), runtime };
+
+  const [first, second] = await Promise.allSettled([runAction(context, "a", {}), runAction(context, "b", {})]);
+
+  assert.equal(first.status, "rejected");
+  assert.equal(second.status, "fulfilled");
+});
+
 test("an expired snapshot renews the view and repeats the envelope once, with the same changed", async () => {
   const sent = [];
   let answers = [expired(), result({ states: { coupon: "OK" } })];

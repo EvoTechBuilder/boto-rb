@@ -50,3 +50,21 @@ test("apply button is disabled while the coupon action is pending", async ({ pag
   await expect(page.getByTestId("discount")).toHaveText("Desconto: R$ 10,00");
   await page.unroute("**/_boto/web");
 });
+
+test("a click before the component's module loads runs once it mounts", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/boto-web/components/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/cart");
+  await page.getByTestId("add-1").click();
+  release();
+
+  await expect(page.getByTestId("cart-item")).toHaveCount(1);
+  await page.unroute("**/boto-web/components/**");
+});

@@ -215,6 +215,7 @@ Um exemplo real, da fixture `shop`:
 Regras do template:
 
 - **Um comando por evento:** `(evento)` aceita uma ação ou uma atribuição a um estado. Dois comandos separados por `;` são recusados no boot; mais de um passo vira uma `action def`.
+- **Uma troca por vez:** as ações, os refreshes e os blocos do servidor de um componente vão um depois do outro, cada um com o snapshot que a resposta anterior trouxe; dois cliques rápidos não partem do mesmo estado. Um clique ou submit dado antes de o módulo do componente carregar roda quando ele monta.
 - **Quem muda o quê:** à esquerda de `=`, o nome é sempre um estado do dono do template. O pai nunca atribui ao estado do filho: passa um `[input]`.
 - **`emit`:** o filho avisa o pai com um evento, e o pai reage com `(evento)`. Com `**event`, os dados do evento seguem como estão, e a ação do pai os trata como entrada não confiável:
 

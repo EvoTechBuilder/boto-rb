@@ -18,6 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
     - move the tests from `test/views/` to `test/endpoints/` and `test/components/`.
   - Snapshots signed by 0.34 no longer load: the class names changed.
 
+### Fixed
+
+- `boto-rb-web`: a click or a submit on a component whose module is still loading is no longer lost; it is held and runs once the component mounts.
+- `boto-rb-web`: the actions, refreshes and server blocks of one component go one at a time, each built from the snapshot the previous answer brought; two quick clicks no longer start from the same state and lose the first change.
+
 ## [0.34.1] - 2026-12-05
 
 ### Fixed
