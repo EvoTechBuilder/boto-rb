@@ -1,0 +1,82 @@
+---
+name: release
+description: Use ao gerar uma versão do Boto (release, bump de versão, nova tag). Troca a versão nas gems, no CHANGELOG, no CLAUDE.md e no site, faz o commit, cria a tag e faz o push da main e da tag.
+---
+
+# Gerar uma versão do Boto
+
+A tag `v*` publica as gems (`ci.yml`, depois de todos os testes) e o site
+(`docs.yml`). Por isso a versão do site é trocada **antes** da tag: o site
+publicado mostra a versão da tag. O `ci.yml` continua rodando a cada push na
+`main`.
+
+Chamar esta skill é o pedido de push: ela termina com a `main` e a tag no
+`origin`.
+
+## 1. Conferir antes
+
+- Branch `main`, árvore limpa (`git status --short` vazio) e em dia com o
+  `origin` (`git fetch origin && git status -sb`, sem `behind`).
+- Versão atual: `ruby -e 'puts File.read("gems/boto-rb/lib/boto/version.rb")[/"(.+)"/, 1]'`.
+- Versão nova: a que o usuário disse; se não disse, deduza pela seção
+  `## [Unreleased]` do `CHANGELOG.md`, conforme o semver antes da 1.0:
+  - `Removed` ou breaking change: minor (`0.33.1` -> `0.34.0`);
+  - `Added` ou `Changed`: minor;
+  - só `Fixed`: patch (`0.33.1` -> `0.33.2`).
+
+  Mostre a versão escolhida e o motivo, e espere o usuário confirmar.
+- `## [Unreleased]` vazio: pare e avise; não há o que lançar.
+- A tag `v<nova>` ainda não existe (`git tag -l v<nova>` vazio).
+
+## 2. Trocar a versão
+
+Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
+
+- **Gems:** o `VERSION` de cada `gems/*/lib/**/version.rb`:
+  ```sh
+  grep -rl --include=version.rb "VERSION = \"$OLD\"" gems | xargs sed -i '' "s/VERSION = \"$OLD\"/VERSION = \"$NEW\"/"
+  ```
+  Confira que nenhuma gem ficou com outra versão:
+  `grep -rh --include=version.rb 'VERSION =' gems | sort | uniq -c`.
+- **Lockfiles:** `bundle install` na raiz e em `benchmarks/`. Os dois
+  mantêm a plataforma `ruby` (`bundle lock --add-platform ruby` se ela sumir).
+- **CHANGELOG:** logo abaixo de `## [Unreleased]`, uma linha vazia e
+  `## [NEW] - AAAA-MM-DD` (data de hoje); o conteúdo do Unreleased passa a ser
+  dessa versão.
+- **CLAUDE.md:** `Versão atual: NEW.` no Roadmap.
+- **Site:** a versão escrita nas páginas do tutorial (as duas línguas) e nos
+  arquivos de `site/_tutorial/` (Gemfile, Gemfile.lock, Gemfile.projects,
+  `output.txt`, AGENTS.md):
+  ```sh
+  grep -rlF "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial | xargs sed -i '' "s/${OLD//./\\.}/$NEW/g"
+  ```
+  Leia o `git diff --stat site/` e confira que só mudaram nomes e versões
+  das gems do Boto (`boto-rb-*`, `boto NEW`, `Boto NEW`). Se uma linha
+  de outra gem mudou, desfaça essa linha.
+  O guia e a referência não levam a versão atual; um "desde a 0.26"
+  continua como está.
+
+## 3. Provar
+
+- Prova do site (`.claude/rules/docs-site.md`): build, htmlproofer e
+  `check_coverage.rb`.
+- `bundle exec rake test` na raiz (ou o comando de testes de cada gem
+  alterada desde a última tag). Com teste falhando, pare.
+
+## 4. Commit, tag e push
+
+- Commit pela skill `commit`, com os arquivos pelo nome:
+  `chore: release NEW`.
+- Tag anotada no commit: `git tag -a vNEW -m "chore: release NEW"`.
+- Push, primeiro a `main` e depois a tag (o `ci.yml` roda nas duas; a tag
+  publica as gems e o site):
+  ```sh
+  git push origin main
+  git push origin vNEW
+  ```
+- Push recusado: não force. Pare, mostre o erro e pergunte.
+
+## 5. Fechar
+
+Diga em português a versão, o commit, a tag e o que a tag dispara: a
+publicação das gems pelo `ci.yml` e a do site pelo `docs.yml`.

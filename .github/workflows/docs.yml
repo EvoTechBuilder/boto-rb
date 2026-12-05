@@ -1,7 +1,7 @@
 name: Docs
 
 on:
-  # Only a release tag publishes the site, with the version of that tag (site/_plugins/boto_version.rb).
+  # Only a release tag publishes the site; the release skill writes its version in the pages before tagging.
   push:
     tags: ["v*"]
   pull_request:
@@ -54,13 +54,11 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           latest=$(git tag --list 'v*' --sort=-v:refname | head -1)
-          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
           echo "latest=$([ "$GITHUB_REF_NAME" = "$latest" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Build site
         env:
           JEKYLL_ENV: production
-          BOTO_DOCS_TAG: ${{ steps.version.outputs.tag }}
         run: bundle exec jekyll build --strict_front_matter
 
       # Checks internal links and anchors only; external links would make the build flaky.

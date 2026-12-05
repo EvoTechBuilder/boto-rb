@@ -664,6 +664,9 @@ planos em `docs/plans/`.
 - **Nomes de pastas e arquivos sempre em inglês**, assim como classes,
   métodos e variáveis (o Zeitwerk liga o nome do arquivo ao da constante).
 - **Commits sempre em Conventional Commits**, pela skill `commit`.
+- **Versões pela skill `release`**: troca a versão nas gems, no CHANGELOG,
+  aqui e no site, e faz o commit, a tag `v*` e o push (a tag publica as gems e
+  o site).
 - **Toda feature passa pela skill `implement-feature`**: primeiro a proposta
   (skill `propose-api`), sempre; com ela aprovada, o plano, que é dividido em
   tasks, e cada task roda num subagente `task-runner` com o modelo Haiku.
