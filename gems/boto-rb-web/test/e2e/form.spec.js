@@ -2,8 +2,6 @@ import { test, expect } from "@playwright/test";
 
 test("typing during a pending save keeps the focus, the caret, the text and the spinner animation", async ({ page }) => {
   await page.goto("/form");
-  // The component module is imported after load: typing before the mount would be reset to the server state.
-  await page.waitForLoadState("networkidle");
   const name = page.getByTestId("name");
   await name.fill("Ana Lima");
   await name.evaluate((el) => {
@@ -50,4 +48,25 @@ test("typing during a pending save keeps the focus, the caret, the text and the 
     return { same: animation === window.__spinner.animation, advanced: animation.currentTime > window.__spinner.time };
   });
   expect(spinner).toEqual({ same: true, advanced: true });
+});
+
+test("text typed before the component mounts is kept and saved", async ({ page }) => {
+  // Hold the component module, so the typing happens before the mount.
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/components/*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/form");
+  const name = page.getByTestId("name");
+  await name.fill("Ana");
+  const saved = page.waitForRequest((request) => request.url().endsWith("/_boto/web") && request.postDataJSON().action === "save");
+  release();
+
+  await saved;
+  await expect(page.getByTestId("saved-at")).toContainText("Salvo às");
+  await expect(name).toHaveValue("Ana");
 });

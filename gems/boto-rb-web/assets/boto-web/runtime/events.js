@@ -17,6 +17,21 @@ export function listen(context, type, invoke) {
   });
 }
 
+// The [(model)] fields of root the user changed before the mount: the value differs from the one the server wrote.
+export function typedModels(root) {
+  return [...root.querySelectorAll("[data-model]")]
+    .filter((el) => ownerOf(el) === root)
+    .map((el) => ({ el, value: typedValue(el) }))
+    .filter(({ value }) => value !== undefined);
+}
+
+export function typedValue(el) {
+  if (el.type === "checkbox") return el.checked === el.defaultChecked ? undefined : el.checked;
+  if (el.type === "radio") return el.checked && !el.defaultChecked ? el.value : undefined;
+  if (el.localName === "select") return [...el.options].some((o) => o.selected !== o.defaultSelected) ? el.value : undefined;
+  return el.value === el.defaultValue ? undefined : el.value;
+}
+
 function assignModel({ root, scope }, ev) {
   const el = ev.target.closest("[data-model]");
   if (!el || ownerOf(el) !== root) return;

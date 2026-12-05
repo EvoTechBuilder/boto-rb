@@ -502,7 +502,7 @@ experimental até a 1.0.
   `publish`: quem publica é endpoint, operation ou middleware.
 - **Feitos depois do fechamento:** `Boto::Component.render(instance)` (o
   plano não tinha task para ele; `Boto::Web::TemplatePreview`) e
-  `app.web transport:`, que aceita só `:http` (reservado para o WebSocket).
-- **Pendências para depois:** texto digitado antes do mount do componente é
-  trocado pelo state do servidor (o e2e espera a rede parar); o e2e do
+  `app.web transport:`, que aceita só `:http` (reservado para o WebSocket),
+  e o texto digitado num `[(model)]` antes do mount, que o mount agora mantém.
+- **Pendências para depois:** o e2e do
   Tailwind fica pulado sem a `tailwindcss-ruby` no bundle da raiz.

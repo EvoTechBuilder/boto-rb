@@ -4,7 +4,7 @@ import { batch, effect } from "./signals.js";
 import { createScope } from "./scope.js";
 import { readPayload } from "../net/token.js";
 import { morph, ownerOf } from "../dom/morph.js";
-import { MODEL_EVENTS, declaredTypes, eventData, listen } from "./events.js";
+import { MODEL_EVENTS, declaredTypes, eventData, listen, typedModels } from "./events.js";
 import { actionEnvelope, blockEnvelope, refreshEnvelope } from "../net/protocol.js";
 
 const INPUT_DELAY_MS = 100;
@@ -21,6 +21,9 @@ export function pathOf(root) {
 export function mountComponent(root, { module, runtime }) {
   const scope = createScope({ module, payload: readPayload(root.dataset.snapshot) });
   const context = { root, module, scope, runtime, timers: new WeakMap(), listened: new Set() };
+  // Text typed before the mount wins over the snapshot, so the first render keeps it.
+  const typed = typedModels(root);
+  for (const { el, value } of typed) scope.setModel(el.dataset.model, value);
 
   effect(() => {
     morph(root, module.render(scope.$));
@@ -33,6 +36,8 @@ export function mountComponent(root, { module, runtime }) {
   });
   for (const type of MODEL_EVENTS) listen(context, type, invokeHandler);
   for (const [id, deps] of Object.entries(module.blocks ?? {})) watchBlock(context, id, deps);
+  // Replayed once the listeners exist, so the field's handlers run as if the typing came after the mount.
+  for (const { el } of typed) el.dispatchEvent(new Event(modelEvent(el), { bubbles: true }));
 
   // A burst of input changes sends one refresh, INPUT_DELAY_MS after the last one.
   const refreshInputs = () => exchange(context, (params) => refreshEnvelope({ ...params, inputs: scope.inputs() }));
@@ -47,6 +52,8 @@ export function mountComponent(root, { module, runtime }) {
     },
   };
 }
+
+const modelEvent = (el) => (el.localName === "select" || el.type === "checkbox" || el.type === "radio" ? "change" : "input");
 
 // The data-inputs the parent's render writes on each direct child reach that child.
 export function syncChildInputs(root, runtime) {

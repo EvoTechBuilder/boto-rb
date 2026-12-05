@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto-rb-web`: text typed into a `[(model)]` field before its component mounts is no longer replaced by the snapshot's state; the mount keeps it and replays the field's event, so its handlers (a debounced save, say) run.
+
 ## [0.34.0] - 2026-12-05
 
 ### Added
