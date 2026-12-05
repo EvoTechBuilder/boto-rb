@@ -1,36 +1,8 @@
 # frozen_string_literal: true
 
-require "openssl"
-require "securerandom"
-
 module Boto
   module Web
-    # One secret, one key per purpose: a token signed for sessions never verifies as a snapshot.
-    module SecretKey
-      class Missing < StandardError; end
-
-      ENV_NAME = "BOTO_SECRET_KEY"
-      SALT = "boto"
-      LENGTH = 32
-      DEVELOPMENT = "development"
-      GENERATE_HINT = "generate one with: ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
-      GENERATE = -> { SecureRandom.hex(32) }
-
-      # The project's secret: from env. Without one, development gets a random secret (valid until the process restarts);
-      # any other environment fails the boot.
-      def self.secret(env:, environment:, generate: GENERATE)
-        value = env[ENV_NAME]
-        return value unless value.nil? || value.empty?
-        return generate.call if environment.to_s == DEVELOPMENT
-
-        raise Missing, "#{ENV_NAME} is required outside development: #{GENERATE_HINT}"
-      end
-
-      def self.subkey(purpose, secret:)
-        raise ArgumentError, "secret must have at least #{LENGTH} bytes" if secret.to_s.bytesize < LENGTH
-
-        OpenSSL::KDF.hkdf(secret, salt: SALT, info: purpose.to_s, length: LENGTH, hash: "SHA256")
-      end
-    end
+    # The key helpers live in boto-rb-security (the session plugin needs them too); this name stays for the web callers.
+    SecretKey = Boto::Security::SecretKey
   end
 end
