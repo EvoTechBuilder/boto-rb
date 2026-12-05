@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+module Boto
+  class App
+    # Boot only, for app extensions (a gem that contributes routes, such as boto-rb-web's views). Each extension is
+    # called with the builder before the router is compiled: it registers endpoint classes through the catalog's
+    # checks and adds raw routes. At request time, #run executes an entry with its plugins, guard and middlewares.
+    class Builder
+      attr_reader :namespace, :env, :env_name, :options
+
+      # options: the raw settings of each extension, by name (the boot passes { web: app.web options }).
+      def initialize(namespace:, env:, env_name:, options:, catalog:, router:, runner:)
+        @namespace = namespace
+        @env = env
+        @env_name = env_name
+        @options = options
+        @catalog = catalog
+        @router = router
+        @runner = runner
+      end
+
+      def install(extensions)
+        extensions.each { |extension| extension.call(self) }
+      end
+
+      # Routed like a discovered endpoint, but not listed in App#endpoints (so not in the OpenAPI document).
+      def endpoint(klass)
+        @catalog.register_extra(klass)
+      end
+
+      # A route answered by a Rack handler. The global plugins still wrap it; no endpoint plugin does.
+      def raw(verb, path, handler)
+        entry = raw_entry(path, handler)
+        @router.add(verb, path, entry)
+        entry
+      rescue Router::DuplicateRouteError => e
+        raise BootError, "#{verb} #{path}: #{e.message}"
+      end
+
+      # The request-time half: the handler of the entry's stack when it has one, else the call with its guard.
+      def run(entry, path_params, env)
+        env[ROUTE_KEY] = entry.route
+        return @runner.call(entry, path_params, env) unless entry.handler
+
+        env[PATH_PARAMS_KEY] = path_params
+        entry.handler.call(env)
+      end
+
+      private
+
+      def raw_entry(path, handler)
+        Entry.new(
+          endpoint: nil, status: nil, needs_input: false, needs_query: false, body_schema: nil,
+          return_schema: nil, returns_list: false, handler: handler, deprecation: nil, form_files: nil,
+          route: path.freeze, guard: nil, events: nil
+        )
+      end
+    end
+  end
+end

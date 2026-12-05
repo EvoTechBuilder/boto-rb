@@ -40,6 +40,7 @@ module Boto
     OPENAPI_VERSION = "development"
     NO_DOCUMENTS = [].freeze
     NO_MIDDLEWARES = [].freeze
+    NO_EXTENSIONS = [].freeze
     PATH_PARAMS_KEY = "boto.path_params"
     ROUTE_KEY = "boto.route"
     GLOBAL_SCOPE = :global
@@ -64,11 +65,13 @@ module Boto
     # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
     # fallback: a Rack app that answers the paths no route claims (a spa's static files); nil keeps the 404.
     # streams: the SSE settings of the project (heartbeat, limits); the open streams are App#streams.
+    # extensions: objects that add routes at boot (see Builder); extension_options: their raw settings, by name.
     def initialize(namespace:, plugins: [], middlewares: NO_MIDDLEWARES,
                    env_name: ENV.fetch("BOTO_ENV", "production"), error_output: $stderr,
                    services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT,
-                   fallback: nil, streams: Configuration::Streams::DEFAULTS)
+                   fallback: nil, streams: Configuration::Streams::DEFAULTS,
+                   extensions: NO_EXTENSIONS, extension_options: EMPTY)
       @env_name = env_name
       @port = port
       @env = env
@@ -93,6 +96,8 @@ module Boto
         endpoint_plugins: @endpoint_plugins, env_name: env_name, env: env,
         router: @router, entry_builder: @entry_builder
       )
+      Builder.new(namespace: namespace, env: env, env_name: env_name, options: extension_options,
+                  catalog: @catalog, router: @router, runner: @endpoint_runner).install(extensions)
       @router.compile
       @handler = build_handler(middlewares)
       @openapi = build_openapi

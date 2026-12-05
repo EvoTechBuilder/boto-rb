@@ -8,6 +8,7 @@ module Boto
 
       def success_response(entry, result)
         return operation_response(entry, result) if result.is_a?(Boto::Operation::Result)
+        return result.to_a if result.is_a?(RackResponse)
         return [NO_CONTENT, {}, []] if result.nil?
 
         payload = entry.return_schema ? serialize_result(entry, result) : result

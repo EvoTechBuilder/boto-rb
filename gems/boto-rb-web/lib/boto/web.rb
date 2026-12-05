@@ -12,3 +12,6 @@ module Boto
   module Web
   end
 end
+
+# The core builds each project's app with this extension once it is loaded (see Boto::AppExtensions).
+Boto::AppExtensions.register(Boto::Web::AppExtension.new)

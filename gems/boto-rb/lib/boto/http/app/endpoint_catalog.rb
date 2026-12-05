@@ -15,13 +15,20 @@ module Boto
         @env = env
         @router = router
         @entry_builder = entry_builder
+        @namespace = namespace
         @auth_by_endpoint = {}
         @plugins_by_endpoint = {}
         @versions_by_endpoint = {}
         @routes = {}
+        @owners = {}
         found = discover(namespace)
         @versions = build_versions(found, namespace, api_versions)
         @endpoints = found.each { |endpoint| register(endpoint, namespace) }.freeze
+      end
+
+      # An endpoint class an app extension adds: the same checks and plugins, but not listed in #endpoints.
+      def register_extra(endpoint)
+        register(endpoint, @namespace)
       end
 
       private
@@ -56,14 +63,31 @@ module Boto
         check_skips!(endpoint)
         version = @versions[ApiVersion.of(endpoint, namespace)]
         route = route_for_version(endpoint, version)
+        claim_route!(endpoint, route)
         plugins = endpoint_plugins_for(endpoint)
         @versions_by_endpoint[endpoint] = version
         @routes[endpoint] = route
         @plugins_by_endpoint[endpoint] = plugins
         @auth_by_endpoint[endpoint] = plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
-        @router.add(*route, @entry_builder.entry_for(endpoint, plugins, route, version&.deprecation_headers))
+        entry = @entry_builder.entry_for(endpoint, plugins, route, version&.deprecation_headers)
+        @router.add(*route, entry)
+        entry
       rescue Router::DuplicateRouteError, ArgumentError => e
         raise BootError, "#{endpoint.name}: #{e.message}"
+      end
+
+      # One route, one endpoint: the message names both classes and the files that declare them.
+      def claim_route!(endpoint, route)
+        key = route.join(" ")
+        owner = @owners[key]
+        raise BootError, "#{describe(endpoint)}: route #{key} is already declared by #{describe(owner)}" if owner
+
+        @owners[key] = endpoint
+      end
+
+      def describe(endpoint)
+        file = Object.const_source_location(endpoint.name)&.first
+        "#{endpoint.name} (#{file || "unknown file"})"
       end
 
       # The folder already names the version, so a declared route that repeats it would be served twice.
