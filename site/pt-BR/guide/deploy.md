@@ -3,7 +3,7 @@ title: Deploy
 parent: Guia
 lang: pt-BR
 permalink: /guide/deploy/
-nav_order: 18
+nav_order: 19
 ---
 
 # Deploy

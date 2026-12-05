@@ -34,13 +34,14 @@ Creates the solution `<name>`, with Botofile, Gemfile, `bin/` and `.dockerignore
 
 ## `boto add`
 
-Synopsis: `boto add <template> <name> [--refs a,b]`
+Synopsis: `boto add <template> <name> [--refs a,b] [--css tailwind]`
 
-Adds a project to the solution: generates the folder from the template, adds the declaration to the Botofile and updates `Gemfile.projects`. The accepted templates appear in the help (`boto help add`). `microservice` and `worker` do not have files yet and are refused. In `spa`, the command also generates the client for the refs and asks for `npm install` at the end.
+Adds a project to the solution: generates the folder from the template, adds the declaration to the Botofile and updates `Gemfile.projects`. The accepted templates appear in the help (`boto help add`). `microservice` and `worker` do not have files yet and are refused. In `spa`, the command also generates the client for the refs and asks for `npm install` at the end. In `web`, it generates the `home` view with its template, the layout, the `_components/` and `_layouts/` folders, and the `:health`, `:hosts`, `:sessions`, `:csrf` and `:secure_headers` plugins in `config/plugins.rb`.
 
 | Flag | Default | Description |
 |---|---|---|
 | `--refs a,b` | none | Projects the new project references, separated by commas. All of them must exist in the solution. |
+| `--css tailwind` | none | Stylesheet tool of the `web` template: adds the `tailwindcss-ruby` gem and an `application.css` with the Tailwind 4 imports. Only for `web`; another template refuses it. |
 
 ## `boto bundle`
 
@@ -69,6 +70,8 @@ Shows the solution and each project with its template, in topological order, wit
 Synopsis: `boto check [project]`
 
 Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa, `:telemetry` without `BOTO_MONITOR_URL` and a `Gemfile.lock` inside a project (only the root's is read). Isolation, Gemfile, plugin gem and outdated client problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
+
+In a `web` project, it also warns, without failing, about: a view without a route outside a `_` folder; a `components/` folder at the top of `src/`; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a view with `subscribe` in a project without `:pubsub`.
 
 Has no options.
 
@@ -108,7 +111,7 @@ Applies, reverts or lists the migrations of the projects with `:database`. Needs
 
 Synopsis: `boto run [project] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--no-reload]`
 
-Starts the services of the solution, or only the project and its refs, in one process. With a `gateway` project, everything answers on its port, under `/<project>`, and each service keeps its own port. A served spa gets Vite (`npm run dev`) with a proxy to the APIs. With the `boto-rb-management-ui` gem in the bundle, the management UI also starts beside the solution, on `BOTO_MANAGEMENT_PORT` (`3900` by default), and the telemetry of the services goes to it. Outside `development`, no reload.
+Starts the services of the solution, or only the project and its refs, in one process. With a `gateway` project, everything answers on its port, under `/<project>`, and each service keeps its own port. A served spa gets Vite (`npm run dev`) with a proxy to the APIs. With the `boto-rb-management-ui` gem in the bundle, the management UI also starts beside the solution, on `BOTO_MANAGEMENT_PORT` (`3900` by default), and the telemetry of the services goes to it. Outside `development`, no reload. In `development`, each `web` project without `BOTO_SECRET_KEY` gets one, appended to its `.env.development.local` (outside git), so the pages keep working across restarts.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -146,7 +149,7 @@ Prints (or writes) the OpenAPI document of an HTTP project. The routes are read 
 
 Synopsis: `boto generate <type> <project> <name> [args] [options]`, with the shortcut `boto g`.
 
-Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`).
+Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`). The types also include `view` and `component`, for `web` projects: `boto g view <project> <feature>/<action> [<verb> <route>]` generates a page, with its template and test, and `boto g component <project> <name>` generates a component in `views/_components/`. Without a route, the route comes from the action, as in the endpoint.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -204,7 +207,7 @@ Has no flags.
 
 Synopsis: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
 
-Starts in production the only HTTP or spa project of the reduced solution. In production, listens on `0.0.0.0`, on the port in the `PORT` variable, without reload. If `BOTO_ENV` is not set, the command sets `production`. A spa with `dist/` is served as static files. With `BOTO_PROJECT=management-ui`, starts the management UI instead: the panel and the monitor, with no project of its own, and it needs the `boto-rb-management-ui` gem in the bundle.
+Starts in production the only HTTP or spa project of the reduced solution. In production, listens on `0.0.0.0`, on the port in the `PORT` variable, without reload. If `BOTO_ENV` is not set, the command sets `production`. A spa with `dist/` is served as static files. With `BOTO_PROJECT=management-ui`, starts the management UI instead: the panel and the monitor, with no project of its own, and it needs the `boto-rb-management-ui` gem in the bundle. A `web` project needs `BOTO_SECRET_KEY` in the environment outside `development`: without it, the command refuses to start (see [Environment variables]({{ '/reference/environment/' | relative_url }})).
 
 | Flag | Default | Description |
 |---|---|---|

@@ -3,7 +3,7 @@ title: Generating code
 parent: Guide
 lang: en
 permalink: /guide/generators/
-nav_order: 20
+nav_order: 21
 ---
 
 # Generating code

@@ -125,6 +125,22 @@ Ajusta o server-sent events do projeto. Sem opções, devolve as configurações
 app.streams heartbeat: 15, max_duration: 3600, max_connections: 1_000, max_per_client: 20, queue_size: 100
 ```
 
+## `app.web`
+
+```ruby
+app.web(**options)
+```
+
+Ajusta as configurações do `boto-rb-web` do projeto (as views e os componentes). O `require "boto/web"` no topo do `config/app.rb`, que o template web escreve, carrega a gem antes das views. Sem opções, devolve as configurações atuais. Com opções, muda só as que você nomeou; as outras mantêm o valor que já tinham. As opções são conferidas no boot: uma opção desconhecida ou um valor inválido impede o projeto de subir.
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `snapshot_ttl:` | `43200` (12 horas) | Segundos em que o snapshot de uma view continua válido. Inteiro positivo. Cada resposta traz um snapshot novo, então uma página em uso não vence; só vence a que ficou parada. |
+
+```ruby
+app.web snapshot_ttl: 6 * 60 * 60
+```
+
 ## `app.env` e `app.env_name`
 
 - `app.env`: as variáveis do boot do projeto (as do processo e as dos arquivos `.env*`). Use `app.env.fetch("NOME", "padrão")` para ler uma variável com valor padrão.

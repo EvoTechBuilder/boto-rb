@@ -271,3 +271,64 @@ plugin.use :gateway, prefixes: { "users" => "/contas" }
 | `prefixes:` | `{}` | Hash `serviço => prefixo`, com o prefixo com que cada serviço aparece no gateway. Sem entrada, vale o nome do projeto. Só se aplica em `development`. |
 
 `GET /` responde `{"status":"up"}`, e acrescenta `panel` com o endereço do management UI quando a execução define `BOTO_MANAGEMENT_URL`. As opções `retention:`, `panel:` e `public_ingest:` foram para o management UI (`BOTO_MONITOR_RETENTION`, `BOTO_MONITOR_PUBLIC_INGEST`); passá-las ao `:gateway` falha no boot.
+
+## `:sessions`
+
+**Gem:** `boto-rb-security`. **Escopo:** global. Guarda um Hash de sessão num cookie assinado e criptografado com AES-256-GCM. O app lê e escreve com `request.session`, nos endpoints e nas views. A chave vem de `BOTO_SECRET_KEY` fora de `development` (veja {{ '/reference/environment/' | relative_url }}).
+
+```ruby
+plugin.use :sessions
+plugin.use :sessions, same_site: :strict, expire_after: 8 * 60 * 60
+```
+
+O cookie é `HttpOnly` e `Path=/`, e leva os atributos `SameSite` e `Secure`. Uma requisição com a sessão vazia expira o cookie. Projetos que compartilham o host ganham nomes de cookie diferentes, porque o nome padrão vem da pasta do projeto (`apps/painel` ganha `_painel_session`).
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `key:` | `_<pasta>_session`, ou `_boto_session` sem pasta de projeto | Nome do cookie. Precisa ser um nome de cookie válido. |
+| `expire_after:` | `nil` | Duração do cookie, em segundos. `nil` faz um cookie de sessão do navegador. Inteiro positivo. |
+| `same_site:` | `:lax` | `:lax`, `:strict` ou `:none`. `:none` exige `secure: true`. |
+| `secure:` | `true` fora de `development`, `false` em `development` | `true` ou `false`. |
+| `clock:` | `Time` | Relógio da expiração do cookie. Uso interno, para os testes. |
+
+## `:csrf`
+
+**Gem:** `boto-rb-security`. **Escopo:** endpoint. Roda depois do roteamento e aceita `skip :csrf` no endpoint. Precisa de `:sessions` declarado antes dele em `config/plugins.rb`; sem ele, a requisição levanta um erro.
+
+Bloqueia as requisições que alteram estado (`POST`, `PUT`, `PATCH` e `DELETE`) sem o token da sessão. O token fica na sessão, e cada página mostra uma cópia mascarada dele (`Boto::Plugins::Csrf.token(env)`). A requisição leva o token no header `X-CSRF-Token`, ou no campo `authenticity_token` de um formulário. Sem um token válido, responde `403` com o detalhe `invalid CSRF token`.
+
+```ruby
+plugin.use :csrf
+plugin.use :csrf, origin_check: false
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `origin_check:` | `true` | Com `true`, recusa também, com `403` e o detalhe `cross-site request`, a requisição cujo `Origin` (ou `Referer`, quando não há `Origin`) é de outro site. `true` ou `false`. |
+
+As views com ações usam a mesma pilha: o `:csrf` do projeto da view cobre as ações dela. Um webhook que não manda o token pula o plugin no próprio endpoint: `skip :csrf`.
+
+## `:secure_headers`
+
+**Gem:** `boto-rb-security`. **Escopo:** global. Adiciona headers de segurança a toda resposta, inclusive `404` e erros. Um header que a resposta já define é mantido.
+
+| Header | Valor padrão |
+|---|---|
+| `Content-Security-Policy` | `default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `font-src 'self'`, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`. Sem `unsafe-eval` e sem script inline, como exige o runtime das views. |
+| `X-Frame-Options` | `DENY` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+| `Strict-Transport-Security` | Só em HTTPS (`rack.url_scheme` ou `X-Forwarded-Proto`), e não em `development`. |
+
+```ruby
+plugin.use :secure_headers
+plugin.use :secure_headers, csp: { "img-src" => ["'self'", "https://cdn.loja.com"] }, frame_options: false
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `csp:` | a política acima | Hash de diretiva => fonte ou Array não vazio de fontes. As chaves são nomes em String ou Symbol, com `_` lido como `-`. `nil` como valor remove a diretiva. `false` deixa o header de fora. |
+| `hsts:` | `{ max_age: 63_072_000, include_subdomains: true, preload: false }` | `false` deixa o header de fora. Senão, um Hash com `max_age:` (Inteiro não negativo), `include_subdomains:` e `preload:` (`true` ou `false`). Outras chaves falham no boot. |
+| `frame_options:` | `"DENY"` | Valor de `X-Frame-Options`. String, ou `false` para deixar de fora. |
+| `referrer_policy:` | `"strict-origin-when-cross-origin"` | Valor de `Referrer-Policy`. String, ou `false` para deixar de fora. |

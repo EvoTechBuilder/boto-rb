@@ -3,7 +3,7 @@ title: Gerando código
 parent: Guia
 lang: pt-BR
 permalink: /guide/generators/
-nav_order: 20
+nav_order: 21
 ---
 
 # Gerando código

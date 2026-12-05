@@ -34,13 +34,14 @@ Cria a solution `<nome>`, com Botofile, Gemfile, `bin/` e `.dockerignore`. Não 
 
 ## `boto add`
 
-Sinopse: `boto add <template> <nome> [--refs a,b]`
+Sinopse: `boto add <template> <nome> [--refs a,b] [--css tailwind]`
 
-Adiciona um projeto à solution: gera a pasta a partir do template, acrescenta a declaração ao Botofile e atualiza o `Gemfile.projects`. Os templates aceitos aparecem na ajuda (`boto help add`). `microservice` e `worker` ainda não têm arquivos e são recusados. Em `spa`, o comando também gera o cliente dos refs e pede `npm install` ao final.
+Adiciona um projeto à solution: gera a pasta a partir do template, acrescenta a declaração ao Botofile e atualiza o `Gemfile.projects`. Os templates aceitos aparecem na ajuda (`boto help add`). `microservice` e `worker` ainda não têm arquivos e são recusados. Em `spa`, o comando também gera o cliente dos refs e pede `npm install` ao final. Em `web`, gera a view `home` com o template, o layout, as pastas `_components/` e `_layouts/` e os plugins `:health`, `:hosts`, `:sessions`, `:csrf` e `:secure_headers` em `config/plugins.rb`.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
 | `--refs a,b` | nenhum | Projetos que o novo projeto referencia, separados por vírgula. Todos precisam existir na solution. |
+| `--css tailwind` | nenhum | Ferramenta de CSS do template `web`: acrescenta a gem `tailwindcss-ruby` e um `application.css` com os imports do Tailwind 4. Só para `web`; outro template recusa. |
 
 ## `boto bundle`
 
@@ -69,6 +70,8 @@ Mostra a solution e cada projeto com o template, na ordem topológica, com as re
 Sinopse: `boto check [projeto]`
 
 Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa, o `:telemetry` sem `BOTO_MONITOR_URL` e um `Gemfile.lock` dentro de um projeto (só o da raiz é lido). Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
+
+Em um projeto `web`, avisa também, sem falhar, sobre: uma view sem rota fora de uma pasta `_`; uma pasta `components/` no topo de `src/`; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma view com `subscribe` em um projeto sem `:pubsub`.
 
 Não tem opções.
 
@@ -108,7 +111,7 @@ Aplica, desfaz ou lista as migrations dos projetos com `:database`. Precisa da g
 
 Sinopse: `boto run [projeto] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--no-reload]`
 
-Sobe os serviços da solution, ou só o projeto e as refs dele, num processo. Com um projeto `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço segue na própria porta. Um spa servido ganha o Vite (`npm run dev`) com proxy para as APIs. Com a gem `boto-rb-management-ui` no bundle, o management UI também sobe ao lado da solution, em `BOTO_MANAGEMENT_PORT` (`3900` por padrão), e a telemetria dos serviços vai para ele. Fora de `development`, sem reload.
+Sobe os serviços da solution, ou só o projeto e as refs dele, num processo. Com um projeto `gateway`, tudo responde na porta dele, em `/<projeto>`, e cada serviço segue na própria porta. Um spa servido ganha o Vite (`npm run dev`) com proxy para as APIs. Com a gem `boto-rb-management-ui` no bundle, o management UI também sobe ao lado da solution, em `BOTO_MANAGEMENT_PORT` (`3900` por padrão), e a telemetria dos serviços vai para ele. Fora de `development`, sem reload. Em `development`, cada projeto `web` sem `BOTO_SECRET_KEY` ganha uma, acrescentada ao `.env.development.local` dele (fora do git), para que as páginas sigam válidas entre reinícios.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -146,7 +149,7 @@ Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas e
 
 Sinopse: `boto generate <tipo> <projeto> <nome> [args] [opções]`, com o atalho `boto g`.
 
-Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`).
+Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`: `boto g view <projeto> <feature>/<ação> [<verbo> <rota>]` gera uma página, com o template e o teste, e `boto g component <projeto> <nome>` gera um componente em `views/_components/`. Sem rota, ela sai da ação, como no endpoint.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -204,7 +207,7 @@ Não tem flags.
 
 Sinopse: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
 
-Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos. Com `BOTO_PROJECT=management-ui`, sobe o management UI no lugar: o painel e o monitor, sem projeto próprio, e precisa da gem `boto-rb-management-ui` no bundle.
+Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos. Com `BOTO_PROJECT=management-ui`, sobe o management UI no lugar: o painel e o monitor, sem projeto próprio, e precisa da gem `boto-rb-management-ui` no bundle. Um projeto `web` precisa de `BOTO_SECRET_KEY` no ambiente fora de `development`: sem ela, o comando recusa subir (veja {{ '/reference/environment/' | relative_url }}).
 
 | Flag | Padrão | Descrição |
 |---|---|---|

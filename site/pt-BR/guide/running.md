@@ -3,7 +3,7 @@ title: Rodando a solution
 parent: Guia
 lang: pt-BR
 permalink: /guide/running/
-nav_order: 17
+nav_order: 18
 ---
 
 # Rodando a solution
