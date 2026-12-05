@@ -1,4 +1,3 @@
-// Envelopes of PROTOCOL.md. Builds and reads JSON; knows nothing about transports.
 
 export const PROTOCOL_VERSION = 1;
 
@@ -12,7 +11,6 @@ export class ProtocolError extends Error {
   }
 }
 
-// `component` is sent only when there is a component (non-empty path).
 function envelope(kind, { view, path = [], component, changed = {} }, extra = {}) {
   return {
     v: PROTOCOL_VERSION,
@@ -29,8 +27,9 @@ export function actionEnvelope({ action, args = {}, ...rest }) {
   return envelope("action", rest, { action, args });
 }
 
-export function refreshEnvelope(params) {
-  return envelope("refresh", params);
+// inputs: sent only by a child whose inputs the parent changed (untrusted on the server).
+export function refreshEnvelope({ inputs, ...params }) {
+  return envelope("refresh", params, inputs === undefined ? {} : { inputs });
 }
 
 export function blockEnvelope({ block, ...rest }) {

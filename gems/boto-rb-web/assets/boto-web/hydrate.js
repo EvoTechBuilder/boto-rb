@@ -1,9 +1,7 @@
-// Converts the JSON the server dumps (lib/boto/web/snapshot.rb) into the browser's values, by the module's types.
 // A type is a name ("decimal", "string"...), { list: T } or { schema: { field: T } }; an unknown type passes through.
 
 import { D } from "./decimal.js";
 
-// Maps the fields of a schema value, and leaves the ones the type does not name as they are.
 function eachField(schema, value, fn) {
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fn(schema[key], item)]));
 }

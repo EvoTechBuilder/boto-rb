@@ -7,6 +7,8 @@ import { morph, ownerOf } from "./morph.js";
 import { MODEL_EVENTS, declaredTypes, eventData, listen } from "./events.js";
 import { actionEnvelope, blockEnvelope, refreshEnvelope } from "./protocol.js";
 
+const INPUT_DELAY_MS = 100;
+
 // The data-path of each component from the view down to this one (the view has none).
 export function pathOf(root) {
   const path = [];
@@ -22,12 +24,33 @@ export function mountComponent(root, { module, runtime }) {
 
   effect(() => {
     morph(root, module.render(scope.$));
+    // Deferred, so this effect does not track the children's signals.
+    queueMicrotask(() => syncChildInputs(root, runtime));
     for (const type of declaredTypes(root)) listen(context, type, invokeHandler);
   });
   for (const type of MODEL_EVENTS) listen(context, type, invokeHandler);
   for (const [id, deps] of Object.entries(module.blocks ?? {})) watchBlock(context, id, deps);
 
-  return { scope, refresh: () => exchange(context, refreshEnvelope) };
+  // A burst of input changes sends one refresh, INPUT_DELAY_MS after the last one.
+  const refreshInputs = () => exchange(context, (params) => refreshEnvelope({ ...params, inputs: scope.inputs() }));
+  let inputTimer;
+  return {
+    scope,
+    refresh: () => exchange(context, refreshEnvelope),
+    setInputs(values) {
+      if (!scope.setInputs(values)) return;
+      clearTimeout(inputTimer);
+      inputTimer = setTimeout(refreshInputs, INPUT_DELAY_MS);
+    },
+  };
+}
+
+// The data-inputs the parent's render writes on each direct child reach that child.
+export function syncChildInputs(root, runtime) {
+  for (const el of root.querySelectorAll("[data-component][data-inputs]")) {
+    if (ownerOf(el) !== root) continue;
+    runtime.componentOf(el)?.setInputs(JSON.parse(el.dataset.inputs));
+  }
 }
 
 // An action is pending while the server answers; the answer is applied before the flag goes down.

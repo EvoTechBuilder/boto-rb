@@ -1,4 +1,3 @@
-// Signals without DOM. Reading `.value` inside an effect or computed records the
 // dependency; `tracking` holds the node running now.
 
 let tracking = null;
@@ -72,13 +71,11 @@ export function signal(initial) {
     set value(next) {
       if (Object.is(next, value)) return;
       value = next;
-      // Batched: no effect runs mid-propagation, only at the end.
       batch(() => notify(subs));
     },
   };
 }
 
-// Lazy: marked dirty when a dependency changes, recomputed on the next read.
 export function computed(fn) {
   const subs = new Set();
   let value;

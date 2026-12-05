@@ -106,31 +106,81 @@ test("HttpTransport sends the JSON envelope to /_boto/web", async () => {
   assert.deepEqual(result.states, {});
 });
 
-test("HttpTransport subscribe opens the SSE of the snapshot and delivers channel and name", () => {
-  const sources = [];
-  class FakeEventSource {
-    constructor(url) {
-      this.url = url;
-      this.listeners = {};
-      this.closed = false;
-      sources.push(this);
-    }
-    addEventListener(name, listener) {
-      this.listeners[name] = listener;
-    }
-    close() {
-      this.closed = true;
-    }
-  }
-  const transport = new HttpTransport({ EventSource: FakeEventSource });
+// A stream that stays open, with the frames given now.
+function liveBody(text) {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(text));
+    },
+  });
+}
+
+// The clock is fake: the reconnect timers are kept, not run.
+const fakeClock = () => {
+  const timers = [];
+  return {
+    timers,
+    setTimeout: (fn, ms) => timers.push({ fn, ms }),
+    clearTimeout: () => {},
+  };
+};
+
+test("HttpTransport subscribe opens the SSE of the snapshot and delivers channel and name", async () => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(liveBody('event: orders\ndata: {"channel":"orders:1"}\n\n'), { status: 200 });
+  };
+  const transport = new HttpTransport({ base: "/app", fetch: fakeFetch, timers: fakeClock() });
   const received = [];
   const unsubscribe = transport.subscribe("v/1", (event) => received.push(event));
+  await new Promise((resolve) => setImmediate(resolve));
 
-  const [source] = sources;
-  assert.equal(source.url, "/_boto/web/events?view=v%2F1");
-  source.listeners.message({ type: "message", data: '{"channel":"orders:1","name":"orders"}' });
+  assert.equal(calls[0].url, "/app/_boto/web/events?view=v%2F1");
+  assert.equal(calls[0].init.headers.Accept, "text/event-stream");
   assert.deepEqual(received, [{ channel: "orders:1", name: "orders" }]);
 
   unsubscribe();
-  assert.equal(source.closed, true);
+  assert.equal(calls[0].init.signal.aborted, true);
+});
+
+test("a frame whose data is not JSON is dropped and the stream goes on", async () => {
+  const body = liveBody("event: orders\ndata: {oops\n\nevent: orders\ndata: {\"channel\":\"orders:2\"}\n\n");
+  const transport = new HttpTransport({
+    fetch: async () => new Response(body, { status: 200 }),
+    timers: fakeClock(),
+  });
+  const received = [];
+  const unsubscribe = transport.subscribe("v1", (event) => received.push(event));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(received, [{ channel: "orders:2", name: "orders" }]);
+  unsubscribe();
+});
+
+test("send carries the CSRF token of the meta tag when there is one", async () => {
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push(options);
+    return { json: async () => ({ v: 1, kind: "result", states: {} }) };
+  };
+  const transport = new HttpTransport({ fetch: fakeFetch, readCsrf: () => "token-123" });
+
+  await transport.send(envelope);
+
+  assert.equal(calls[0].headers["X-CSRF-Token"], "token-123");
+});
+
+test("send has no CSRF header without the meta tag", async () => {
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push(options);
+    return { json: async () => ({ v: 1, kind: "result", states: {} }) };
+  };
+  const transport = new HttpTransport({ fetch: fakeFetch, readCsrf: () => undefined });
+
+  await transport.send(envelope);
+
+  assert.equal("X-CSRF-Token" in calls[0].headers, false);
 });

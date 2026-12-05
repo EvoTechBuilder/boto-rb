@@ -26,6 +26,7 @@ export function deltas(before, after) {
 export function play(before, elements, { duration = 200, reduced = prefersReducedMotion() } = {}) {
   if (reduced) return;
   const moves = deltas(before, measure(elements));
+  if (moves.size === 0) return;
   for (const [el, { dx, dy }] of moves) {
     el.style.transition = "none";
     el.style.transform = `translate(${dx}px, ${dy}px)`;

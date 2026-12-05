@@ -1,11 +1,9 @@
-// Enter and leave animations: data-enter and data-leave hold a list of classes (CSS or Tailwind).
 // A leaving element stays in the DOM, marked data-leaving, until its animation ends.
 
 const MAX_MS = 1000;
 
 export const classesOf = (value) => (value ?? "").split(/\s+/).filter(Boolean);
 
-// CSS times ("200ms", "0.2s", "0.2s, 300ms") in milliseconds; the longest one counts.
 export function longestMs(...lists) {
   const times = lists.flatMap((list) =>
     (list ?? "").split(",").map((time) => (time.trim().endsWith("ms") ? parseFloat(time) : parseFloat(time) * 1000)),
@@ -13,7 +11,6 @@ export function longestMs(...lists) {
   return Math.max(0, ...times.map((ms) => (Number.isNaN(ms) ? 0 : ms)));
 }
 
-// Resolves when el ends its animation or transition, or after ms (capped at MAX_MS); at 0 it resolves at once.
 function finished(el, ms) {
   return new Promise((resolve) => {
     if (ms <= 0) return resolve();

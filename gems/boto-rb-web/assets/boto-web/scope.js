@@ -1,4 +1,3 @@
-// A component's state in the browser: a signal per state; inputs and computeds are read-only.
 
 import { signal, computed, batch } from "./signals.js";
 import { hydrate, dehydrate } from "./hydrate.js";
@@ -16,7 +15,8 @@ const READERS = {
   },
 };
 
-// A [(model)] field arrives as text (or checked for a boolean) and takes the type of its state.
+const sameJson = (type, value, json) => JSON.stringify(dehydrate(type, value)) === JSON.stringify(json);
+
 function modelValue(type, raw) {
   if (type === "boolean") return raw;
   if (raw === "") return null;
@@ -27,6 +27,7 @@ function modelValue(type, raw) {
 export function createScope({ module, payload }) {
   const types = module.types ?? {};
   const states = new Map();
+  const inputs = new Map();
   const changed = new Set();
   const pending = new Map();
   const $ = {};
@@ -49,10 +50,10 @@ export function createScope({ module, payload }) {
     });
   }
 
-  // Getter only: assigning to an input throws in strict mode.
   for (const [name, json] of Object.entries(payload.i ?? {})) {
-    const value = hydrate(types[name], json);
-    Object.defineProperty($, name, { enumerable: true, get: () => value });
+    const cell = signal(hydrate(types[name], json));
+    inputs.set(name, cell);
+    Object.defineProperty($, name, { enumerable: true, get: () => cell.value });
   }
 
   for (const [name, fn] of Object.entries(module.computeds ?? {})) {
@@ -80,11 +81,25 @@ export function createScope({ module, payload }) {
       batch(() => {
         for (const [name, json] of Object.entries(values)) {
           const cell = states.get(name);
-          if (!cell) continue;
-          if (JSON.stringify(dehydrate(types[name], cell.value)) === JSON.stringify(json)) continue;
-          cell.value = hydrate(types[name], json);
+          if (cell && !sameJson(types[name], cell.value, json)) cell.value = hydrate(types[name], json);
         }
       });
+    },
+    setInputs(values) {
+      let changed = false;
+      batch(() => {
+        for (const [name, json] of Object.entries(values)) {
+          const cell = inputs.get(name);
+          if (cell && !sameJson(types[name], cell.value, json)) {
+            cell.value = hydrate(types[name], json);
+            changed = true;
+          }
+        }
+      });
+      return changed;
+    },
+    inputs() {
+      return Object.fromEntries([...inputs].map(([name, cell]) => [name, dehydrate(types[name], cell.value)]));
     },
     setModel(name, raw) {
       const value = modelValue(types[name], raw);

@@ -8,7 +8,6 @@ import { syncAttributes, syncProps } from "./sync.js";
 
 const FROZEN = "[data-component], boto-block, [data-hook], [data-leaving]";
 
-// The component an element belongs to: a child's own tag belongs to the component around it.
 export const ownerOf = (el) =>
   (el.hasAttribute("data-component") ? el.parentElement : el)?.closest("[data-component]") ?? null;
 
@@ -40,7 +39,6 @@ function reconcile(parent, source) {
   for (const node of newNodes) if (!partner.has(node)) enterTree(node);
 }
 
-// The old node each new node reuses: keyed nodes by identity, the others by position and tag name.
 function pairs(oldNodes, newNodes) {
   const partner = new Map();
   const oldKeyed = oldNodes.filter(isKeyed);
@@ -80,7 +78,6 @@ function update(old, node) {
   syncProps(old, node);
 }
 
-// Puts the nodes in order with the fewest moves; leaving nodes keep their place until they are gone.
 function placeInOrder(parent, nodes) {
   let cursor = parent.firstChild;
   for (const node of nodes) {
@@ -95,7 +92,6 @@ function enterTree(node) {
   for (const el of [node, ...node.querySelectorAll("[data-enter]")]) enter(el);
 }
 
-// The keyed elements this morph moves: not leaving, and not inside a component, block or hook.
 function keyedOf(root) {
   return [...root.querySelectorAll("[data-key]")].filter((el) => !el.hasAttribute("data-leaving") && !frozenAbove(root, el));
 }

@@ -1,4 +1,3 @@
-// Entry point: the page loads it as a module and it starts the runtime once the DOM is ready.
 
 import { createRuntime } from "./runtime.js";
 import { HttpTransport } from "./transport.js";

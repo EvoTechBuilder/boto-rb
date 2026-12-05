@@ -1,5 +1,3 @@
-// Ruby semantics for the compiler's output: truthiness, equality, text and inclusion.
-// The list methods are in ruby_lists.js; ruby.js joins both into R.
 
 import { D } from "./decimal.js";
 
@@ -7,7 +5,6 @@ const isNil = (x) => x === null || x === undefined;
 const isPlainObject = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
 export const isDecimal = (x) => typeof x === "object" && x !== null && typeof x.v === "bigint";
 
-// Only nil and false are falsy in Ruby; 0 and "" are truthy.
 export function t(x) {
   return !isNil(x) && x !== false;
 }
@@ -44,7 +41,6 @@ function decimalText(x) {
   return `${whole}.${fraction.replace(/0+$/, "") || "0"}`;
 }
 
-// Text of a value as interpolation shows it: nil is empty, a decimal reads as Ruby's to_s("F").
 export function str(x) {
   if (isNil(x)) return "";
   if (isDecimal(x)) return decimalText(x);

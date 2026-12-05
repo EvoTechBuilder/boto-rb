@@ -1,4 +1,3 @@
-// Reads the payload of a snapshot token (base64url(JSON).base64url(HMAC)). It never checks the signature:
 // the server does, and the browser only needs the states, inputs and the class.
 
 export function readPayload(token) {

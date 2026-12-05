@@ -1,4 +1,3 @@
-// Matches the keyed children of one parent: the plan says which old entry stays (and where), which leaves and which enters.
 // Keys are compared in order: a key repeated in the new list is added again, a key repeated in the old list is removed.
 
 export function diffKeys(oldKeys, newKeys) {

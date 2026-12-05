@@ -22,6 +22,7 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
   let viewToken = null;
   const mounted = new WeakSet();
   const roots = new Set();
+  const components = new WeakMap();
 
   // An expired snapshot: the page is fetched again and each mounted component takes its new snapshot.
   async function renew() {
@@ -35,6 +36,7 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
 
   const runtime = {
     viewToken: () => viewToken,
+    componentOf: (el) => components.get(el),
     setViewToken(token) {
       viewToken = token;
     },
@@ -64,6 +66,7 @@ export function createRuntime({ transport, importModule = (url) => import(url), 
         const module = await importModule(componentUrl(node.dataset.component));
         const component = mountComponent(node, { module, runtime });
         roots.add(node);
+        components.set(node, component);
         if (module.live && node.localName === "boto-view") {
           liveRefresh(transport, runtime.viewToken(), component.refresh);
         }

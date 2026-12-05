@@ -3,7 +3,6 @@
 import { D } from "./decimal.js";
 import { R } from "./ruby.js";
 
-// Rounds half up, groups thousands with "." and writes the decimals with ",".
 function number(value, { precision = 0 } = {}) {
   const text = D.toString(D.from(value), precision);
   const sign = text.startsWith("-") ? "-" : "";

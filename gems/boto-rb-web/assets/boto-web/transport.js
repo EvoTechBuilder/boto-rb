@@ -2,45 +2,69 @@
 // Swapping the transport (WebSocket, later) changes nothing else in the runtime.
 
 import { parseResponse } from "./protocol.js";
+import { openEventStream } from "./sse_stream.js";
+
+const CSRF_SELECTOR = 'meta[name="csrf-token"]';
+
+const defaultReadCsrf = () => globalThis.document?.querySelector(CSRF_SELECTOR)?.content;
 
 export class HttpTransport {
   #base;
   #fetch;
-  #EventSource;
-  #sources = new Set();
+  #timers;
+  #readCsrf;
+  #streams = new Set();
 
-  constructor({ base = "", fetch = globalThis.fetch, EventSource = globalThis.EventSource } = {}) {
+  constructor({ base = "", fetch = globalThis.fetch, timers = globalThis, readCsrf = defaultReadCsrf } = {}) {
     this.#base = base;
     // Calling fetch as a method of the transport throws "Illegal invocation" in browsers.
     this.#fetch = (...args) => fetch(...args);
-    this.#EventSource = EventSource;
+    this.#timers = timers;
+    this.#readCsrf = readCsrf;
   }
 
   async send(envelope) {
     const response = await this.#fetch(`${this.#base}/_boto/web`, {
       method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
+      headers: { "content-type": "application/json", accept: "application/json", ...this.#csrfHeader() },
       body: JSON.stringify(envelope),
     });
     return parseResponse(await response.json());
   }
 
-  // Messages are unnamed: the server puts the event name in data, since EventSource has no wildcard.
   subscribe(viewSnapshot, handler) {
-    const url = `${this.#base}/_boto/web/events?view=${encodeURIComponent(viewSnapshot)}`;
-    const source = new this.#EventSource(url);
-    source.addEventListener("message", (event) => handler(JSON.parse(event.data)));
-    this.#sources.add(source);
+    const stream = openEventStream({
+      url: `${this.#base}/_boto/web/events?view=${encodeURIComponent(viewSnapshot)}`,
+      fetch: this.#fetch,
+      timers: this.#timers,
+      onEvent: (name, data) => toChannelEvent(name, data, handler),
+    });
+    this.#streams.add(stream);
     return () => {
-      source.close();
-      this.#sources.delete(source);
+      stream.stop();
+      this.#streams.delete(stream);
     };
   }
 
   close() {
-    for (const source of this.#sources) source.close();
-    this.#sources.clear();
+    for (const stream of this.#streams) stream.stop();
+    this.#streams.clear();
   }
+
+  #csrfHeader() {
+    const token = this.#readCsrf();
+    return token ? { "X-CSRF-Token": token } : {};
+  }
+}
+
+function toChannelEvent(name, data, handler) {
+  let payload;
+  try {
+    payload = JSON.parse(data);
+  } catch {
+    return;
+  }
+  handler({ channel: payload?.channel, name });
 }
 
 // Fake, in memory: the handler plays the server.

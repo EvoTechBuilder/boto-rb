@@ -1,16 +1,13 @@
-// DOM events of a component: the [(model)] inputs and the data-on entries that run a handler.
 
 import { matchesKey, parseOn } from "./on.js";
 import { ownerOf } from "./morph.js";
 
 export const MODEL_EVENTS = ["input", "change"];
 
-// The event types the render's data-on entries declare.
 export function declaredTypes(root) {
   return [...root.querySelectorAll("[data-on]")].flatMap((el) => parseOn(el.dataset.on).map((entry) => entry.type));
 }
 
-// One listener per type on the component's root; invoke(context, el, handlerId, ev) runs the handler.
 export function listen(context, type, invoke) {
   if (context.listened.has(type)) return;
   context.listened.add(type);

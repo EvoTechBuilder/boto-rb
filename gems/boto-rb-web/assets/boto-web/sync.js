@@ -1,4 +1,3 @@
-// Brings an existing element to the rendered one: attributes always, form properties only when they differ.
 
 // data-snapshot is the runtime's (the server's token), never the render's.
 const OWN_ATTRIBUTES = ["data-snapshot"];
@@ -31,7 +30,6 @@ export function syncSelect(select, value) {
   if (select.selectedIndex !== index) select.selectedIndex = index;
 }
 
-// The index of the option with the render's value, or -1 (no option shown), as assigning select.value does.
 export function selectedIndexFor(options, value) {
   return [...options].findIndex((option) => option.value === value);
 }

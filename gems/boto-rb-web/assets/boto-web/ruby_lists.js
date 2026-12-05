@@ -1,4 +1,3 @@
-// Ruby's list methods for the compiler's output. Lists are plain JavaScript arrays.
 
 import { t } from "./ruby_core.js";
 

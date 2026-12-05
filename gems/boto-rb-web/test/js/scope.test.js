@@ -129,3 +129,25 @@ test("typing during the action keeps the state in changed()", () => {
 
   assert.deepEqual(scope.changed(), { coupon: "BLACK20" });
 });
+
+test("setInputs notifies the readers of an input only when its value changes", () => {
+  const scope = make();
+  let runs = 0;
+  effect(() => {
+    void scope.$.id;
+    runs++;
+  });
+
+  assert.equal(scope.setInputs({ id: 7 }), false);
+  assert.equal(scope.setInputs({ id: 8 }), true);
+
+  assert.equal(scope.$.id, 8);
+  assert.equal(runs, 2);
+});
+
+test("inputs() gives the inputs as the server dumps them", () => {
+  const scope = make();
+  scope.setInputs({ id: 9 });
+
+  assert.deepEqual(scope.inputs(), { id: 9 });
+});

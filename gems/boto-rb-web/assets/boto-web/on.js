@@ -1,4 +1,3 @@
-// Parses data-on ("click:h1 keyup.enter:h2 input.debounce.300:h3") and checks the key modifiers.
 
 const DEFAULT_DEBOUNCE = 300;
 const DIGITS = /^\d+$/;
@@ -32,7 +31,6 @@ function modifiersOf(parts) {
   return modifiers;
 }
 
-// Without key modifiers every key passes; with them, the key must be one of the listed ones.
 export function matchesKey({ keys }, key) {
   return keys.length === 0 || keys.some((name) => (KEY_NAMES[name] ?? name) === key);
 }

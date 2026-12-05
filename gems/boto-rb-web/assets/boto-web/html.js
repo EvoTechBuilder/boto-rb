@@ -1,5 +1,4 @@
 // The HTML the browser writes, with the same spacing, quotes and omissions as lib/boto/web/html.rb.
-// Each attribute helper returns the text with its leading space, or "" to leave the attribute out.
 
 import { R } from "./ruby.js";
 
@@ -25,7 +24,6 @@ export function attr(name, value) {
 
 export const boolAttr = (name, value) => (R.t(value) ? ` ${name}` : "");
 
-// The pairs are [class name, on?]; the static text keeps its own classes.
 export function classAttr(staticText, pairs) {
   const classes = [staticText, ...pairs.filter(([, on]) => R.t(on)).map(([name]) => name)]
     .filter((x) => !isNil(x))
@@ -34,7 +32,6 @@ export function classAttr(staticText, pairs) {
   return classes.length === 0 ? "" : ` class="${esc(classes.join(" "))}"`;
 }
 
-// The pairs are [property, value]; nil and false leave a declaration out.
 export function styleAttr(staticText, pairs) {
   const declarations = [
     isNil(staticText) ? null : staticText.trim(),
@@ -46,7 +43,6 @@ export function styleAttr(staticText, pairs) {
   return declarations.length === 0 ? "" : ` style="${esc(declarations.join(" "))}"`;
 }
 
-// The block locals of a handler, as JSON in a single-quoted attribute.
 export function localsAttr(locals) {
   if (Object.keys(locals).length === 0) return "";
 
