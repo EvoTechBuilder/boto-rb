@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING** (`boto-rb-web`, `boto-rb`, `boto-rb-cli`): a page is an endpoint and `views/` holds only templates (proposal 0051).
+  - `Boto::View` is now `Boto::PageEndpoint`, with the same DSL. Its class lives in `src/endpoints/<feature>/<action>.rb` under the project's namespace (`Painel::Orders::Index`, no `Views::`), and its template in the mirrored `src/views/<feature>/<action>.html.erb`, with its scoped `.css` beside it.
+  - Components live in `src/components/` (a default folder, `paths: { components: }` in the Botofile), loaded under `Painel::Components`, with their template and `.css` in `src/views/_components/`.
+  - A Ruby file anywhere in `views/` stops the boot with `Boto::ViewsLayoutError`, which lists a `git mv` per file. A page without its template, or under a version folder (`endpoints/v2/`), stops the boot too.
+  - `boto add web`, `boto g view` and `boto g component` write the new layout, with tests in `test/endpoints/` and `test/components/`. `boto g endpoint` still writes a `Boto::Endpoint`, in a web project too.
+  - `boto check` no longer warns about a top-level `components/` folder, and warns about a template in `views/` that no page renders.
+  - Migrating a 0.34 web project:
+    - move each page with `git mv src/views/<f>/<a>.rb src/endpoints/<f>/<a>.rb` and each component with `git mv src/views/_components/<n>.rb src/components/<n>.rb` (the boot error prints these commands);
+    - rename `Boto::View` to `Boto::PageEndpoint` and drop `Views::` from the class names;
+    - move the tests from `test/views/` to `test/endpoints/` and `test/components/`.
+  - Snapshots signed by 0.34 no longer load: the class names changed.
+
 ## [0.34.1] - 2026-12-05
 
 ### Fixed

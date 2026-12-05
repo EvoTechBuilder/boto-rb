@@ -20,42 +20,54 @@ boto add web painel
 boto add web painel --css tailwind
 ```
 
-O template `web` gera uma view `home` com um contador, um layout e os plugins de segurança em `config/plugins.rb`. `--css tailwind` acrescenta a gem `tailwindcss-ruby` e um `application.css` com `@import "tailwindcss"`. Sem a opção, o CSS é o global comum.
+O template `web` gera uma página `home` com um contador, um layout e os plugins de segurança em `config/plugins.rb`. `--css tailwind` acrescenta a gem `tailwindcss-ruby` e um `application.css` com `@import "tailwindcss"`. Sem a opção, o CSS é o global comum.
 
 ## Pastas e namespaces
 
+Uma página é um endpoint: um `Boto::PageEndpoint` em `endpoints/`, com a rota, os params, o `authorize`, os estados e as ações. A view é só o template, em `views/`. A cadeia é repository -> operation -> endpoint -> view: o repository lê os dados, a operation guarda as regras, o endpoint carrega e roda as ações, e o template desenha o resultado. Nada em `views/` é Ruby.
+
 ```
 apps/painel/src/
+├── endpoints/
+│   ├── orders/
+│   │   └── index.rb            # Painel::Orders::Index, a page (Boto::PageEndpoint)
+│   └── home/
+│       └── index.rb
 ├── views/
 │   ├── orders/
-│   │   ├── index.rb            # Painel::Views::Orders::Index
-│   │   └── index.html.erb      # the template of the view
+│   │   ├── index.html.erb      # the template of the page
+│   │   └── index.css           # optional: style only for this page
+│   ├── home/
+│   │   └── index.html.erb
 │   ├── _components/
-│   │   ├── cart.rb             # Painel::Components::Cart
-│   │   ├── cart.html.erb
+│   │   ├── cart.html.erb       # the template of the component
 │   │   └── cart.css            # optional: style only for this component
 │   └── _layouts/
 │       └── application.html.erb
+├── components/
+│   └── cart.rb                 # Painel::Components::Cart
 ├── helpers/                    # modules with extend Boto::Helper
 └── assets/
     ├── application.css         # global CSS
     └── hooks/                  # JavaScript modules (see Animations)
 ```
 
-- Cada `.rb` em `views/` é uma página, com o mesmo formato de `src/endpoints/`: `views/orders/index.rb` vira `Painel::Views::Orders::Index`.
-- A pasta `_components/` guarda os componentes, sob `Painel::Components`. Um componente nunca vira página.
+- Cada página é um `Boto::PageEndpoint` em `endpoints/`, na mesma pasta e no mesmo namespace dos endpoints JSON: `endpoints/orders/index.rb` vira `Painel::Orders::Index`. O template é o arquivo de mesmo caminho em `views/`, com `.html.erb` no lugar de `.rb`: `views/orders/index.html.erb`. O `.css` escopado também fica em `views/`, ao lado do template.
+- `views/` guarda só templates (`.html.erb`) e estilos (`.css`). Um `.rb` ali impede o boot com `Boto::ViewsLayoutError`, que lista o `git mv` a rodar para cada arquivo.
+- Uma página sem template impede o boot, e um template que nenhuma página renderiza gera um aviso no `boto check`.
+- Os componentes ficam em `components/`, sob `Painel::Components`, e o template e o estilo deles ficam em `views/_components/`. Um componente nunca vira página.
 - A pasta `_layouts/` guarda os layouts. Um componente nunca tem rota.
-- Uma pasta `components/` no topo de `src/` gera um aviso no `boto check`: os componentes ficam em `views/_components/`.
+- Um componente e uma pasta de página com o mesmo nome não colidem: cada um tem o seu namespace.
 
-## A view
+## A página
 
-Uma view é uma subclasse de `Boto::View`, com rota, params e estados. O template de `boto add web` traz um contador:
+Uma página é uma subclasse de `Boto::PageEndpoint`, com rota, params e estados. O template de `boto add web` traz um contador:
 
 ```ruby
 # frozen_string_literal: true
 
 # A page with one state and one action: the browser sends the click, the server changes the count.
-class Painel::Views::Home::Index < Boto::View
+class Painel::Home::Index < Boto::PageEndpoint
   get "/"
 
   state :count, Integer, default: 0
@@ -66,7 +78,7 @@ class Painel::Views::Home::Index < Boto::View
   end
 end
 ```
-{: data-file="apps/painel/src/views/home/index.rb" }
+{: data-file="apps/painel/src/endpoints/home/index.rb" }
 
 ```erb
 <h1>Counter</h1>
@@ -77,7 +89,7 @@ end
 
 - **Rota e params:** `get`, `post`, `put`, `patch`, `delete` e `query`, com `param`, como no endpoint.
 - **`mount`:** roda uma vez no servidor, na primeira renderização, e carrega os dados a partir dos params. Um `not_found` levanta o mesmo erro que no endpoint.
-- **`title`:** uma view pode definir o método `title`, que vai ao `<title>` do layout. Sem ele, o título é o nome do projeto.
+- **`title`:** uma página pode definir o método `title`, que vai ao `<title>` do layout. Sem ele, o título é o nome do projeto.
 - **`layout`:** `layout :nome` escolhe o layout de `_layouts/` (o padrão é `application`); `layout false` renderiza sem layout.
 
 ## Componentes
@@ -97,7 +109,7 @@ module Shop
   end
 end
 ```
-{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/views/_components/badge.rb" }
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/components/badge.rb" }
 
 ```erb
 <%# in the page that uses the component %>
@@ -106,7 +118,7 @@ end
 
 Quando o pai muda `label` no navegador, o filho re-renderiza na hora e o servidor recebe um refresh com o input novo. O filho nunca atribui ao estado do pai: ele só recebe o input.
 
-| Peça | View | Componente | Para que serve |
+| Peça | Página | Componente | Para que serve |
 |---|---|---|---|
 | `get`, `post`... e `param` | sim | não | rota e params, como no endpoint |
 | `layout` | sim | não | o layout de `_layouts/` |
@@ -167,7 +179,7 @@ module Shop
   end
 end
 ```
-{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/views/_components/cart.rb" }
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/components/cart.rb" }
 
 - **`state`:** o valor vive no navegador e vai ao servidor junto com cada ação. Um valor que o navegador mudou chega à ação como entrada não confiável, já coagido pelo tipo. Os tipos são os do `Boto::Schema`, com as mesmas opções (`required:`, `max:`, `min:`...).
 - **`readonly: true`:** marca o que só o servidor muda. O navegador não consegue alterá-lo, e a assinatura do snapshot confere isso.
@@ -207,7 +219,7 @@ Regras do template:
 - **`emit`:** o filho avisa o pai com um evento, e o pai reage com `(evento)`. Com `**event`, os dados do evento seguem como estão, e a ação do pai os trata como entrada não confiável:
 
 ```ruby
-# src/views/_components/product_card.rb
+# src/components/product_card.rb
 class Painel::Components::ProductCard < Boto::Component
   selector "boto-product-card"
   input :product, Painel::ProductSchema
@@ -330,31 +342,29 @@ Um `<a href>` para uma view do mesmo projeto troca de página sem recarregar: o 
 
 ## Ao vivo
 
-Uma view se inscreve num canal com `subscribe`, e uma operation publica nele com `publish` (o plugin `:pubsub` precisa estar em `config/plugins.rb`):
+Uma página se inscreve num canal com `subscribe`, e uma operation publica nele com `publish` (o plugin `:pubsub` precisa estar em `config/plugins.rb`):
 
 ```ruby
 # frozen_string_literal: true
 
 module Shop
-  module Views
-    module Orders
-      # The list follows the "orders" channel: each message makes the page run mount again.
-      class Index < Boto::View
-        get "/orders"
+  module Orders
+    # The list follows the "orders" channel: each message makes the page run mount again.
+    class Index < Boto::PageEndpoint
+      get "/orders"
 
-        state :orders, [Shop::Orders::Order], default: [], readonly: true
+      state :orders, [Shop::Orders::Order], default: [], readonly: true
 
-        subscribe { "orders" }
+      subscribe { "orders" }
 
-        def mount
-          self.orders = Shop::Orders::Store.shared.all
-        end
+      def mount
+        self.orders = Shop::Orders::Store.shared.all
       end
     end
   end
 end
 ```
-{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/views/orders/index.rb" }
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/endpoints/orders/index.rb" }
 
 ```ruby
 # After changing the orders, the operation signals the channel
@@ -379,7 +389,7 @@ assert_equal 1, cart.items.size
 `Boto::Component.render` devolve o HTML do template, como a página o renderiza, sem app nem servidor (os snapshots dos filhos são assinados com uma chave descartável):
 
 ```ruby
-page = Painel::Views::Home::Index.build
+page = Painel::Home::Index.build
 page.bump(by: 2)
 assert_includes Boto::Component.render(page), "Count: 2"
 ```
@@ -401,7 +411,7 @@ class PainelHomeTest < Minitest::Test
   end
 end
 ```
-{: data-file="apps/painel/test/views/home/index_test.rb" }
+{: data-file="apps/painel/test/endpoints/home/index_test.rb" }
 
 O `boto g view` gera o teste com um `flunk` de propósito: ele falha até você escrever a asserção. `--skip-tests` não gera o arquivo.
 
@@ -410,10 +420,10 @@ O `boto g view` gera o teste com um `flunk` de propósito: ele falha até você 
 ```bash
 boto g view painel orders/show        # infers GET /orders/:id from the action
 boto g view painel orders/create      # infers POST /orders
-boto g component painel cart          # src/views/_components/cart.rb, cart.html.erb and the test
+boto g component painel cart          # src/components/cart.rb, src/views/_components/cart.html.erb and the test
 ```
 
-Os geradores só funcionam em projetos `web`. O componente sai com a tag `boto-cart`, no formato do `selector`.
+Os geradores só funcionam em projetos `web`. `boto g view` grava a página em `endpoints/` e o template em `views/`; `boto g endpoint` continua gravando um endpoint JSON, também num projeto web. O componente sai com a tag `boto-cart`, no formato do `selector`.
 
 ## Segurança
 
@@ -428,10 +438,10 @@ Os geradores só funcionam em projetos `web`. O componente sai com a tag `boto-c
 
 O `boto check` aponta, sem falhar, estes casos:
 
-- uma view sem rota fora de uma pasta `_`;
-- uma pasta `components/` no topo de `src/`;
+- uma página sem rota;
+- um template em `views/` que nenhuma página renderiza;
 - uma leitura que cai no servidor, com arquivo e linha;
 - um `client def` fora do subconjunto;
 - uma classe de Tailwind montada por interpolação;
 - um estado com nome de segredo;
-- uma view que usa `subscribe` num projeto sem `:pubsub`.
+- uma página que usa `subscribe` num projeto sem `:pubsub`.

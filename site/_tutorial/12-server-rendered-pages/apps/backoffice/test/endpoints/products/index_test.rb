@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class Backoffice::Views::Products::IndexTest < Minitest::Test
+class Backoffice::Products::IndexTest < Minitest::Test
   def test_get_products
     response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
 

@@ -71,7 +71,7 @@ Synopsis: `boto check [project]`
 
 Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa, `:telemetry` without `BOTO_MONITOR_URL` and a `Gemfile.lock` inside a project (only the root's is read). Isolation, Gemfile, plugin gem and outdated client problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
 
-In a `web` project, it also warns, without failing, about: a view without a route outside a `_` folder; a `components/` folder at the top of `src/`; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a view with `subscribe` in a project without `:pubsub`.
+In a `web` project, it also warns, without failing, about: a page without a route; a template in `views/` that no page renders; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a page with `subscribe` in a project without `:pubsub`.
 
 Has no options.
 
@@ -149,7 +149,7 @@ Prints (or writes) the OpenAPI document of an HTTP project. The routes are read 
 
 Synopsis: `boto generate <type> <project> <name> [args] [options]`, with the shortcut `boto g`.
 
-Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`). The types also include `view` and `component`, for `web` projects: `boto g view <project> <feature>/<action> [<verb> <route>]` generates a page, with its template and test, and `boto g component <project> <name>` generates a component in `views/_components/`. Without a route, the route comes from the action, as in the endpoint.
+Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`). The types also include `view` and `component`, for `web` projects: `boto g view <project> <feature>/<action> [<verb> <route>]` generates a page in `endpoints/`, with its template in `views/` and its test, and `boto g component <project> <name>` generates a component in `components/`, with its template in `views/_components/`. Without a route, the route comes from the action, as in the endpoint.
 
 | Flag | Default | Description |
 |---|---|---|

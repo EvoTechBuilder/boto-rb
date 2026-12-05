@@ -705,16 +705,16 @@ rec "$LOG" 'cat Botofile'
 rec "$LOG" 'cat Gemfile.projects'
 rec "$LOG" 'find apps/backoffice -type f | sort'
 rec "$LOG" 'cat apps/backoffice/config/plugins.rb'
-rec "$LOG" 'cat apps/backoffice/src/views/home/index.rb'
+rec "$LOG" 'cat apps/backoffice/src/endpoints/home/index.rb'
 rec "$LOG" 'cat apps/backoffice/src/views/home/index.html.erb'
 rec "$LOG" 'bin/boto g view backoffice products/index'
 rec "$LOG" 'bin/boto g component backoffice stock_badge "count:integer"'
 printf '\n# passo manual: a view lista os produtos e o componente ganha uma acao (o gerador deixa flunk e um <div></div>)\n' >> "$LOG"
-cat > apps/backoffice/src/views/products/index.rb <<'EOF'
+cat > apps/backoffice/src/endpoints/products/index.rb <<'EOF'
 # frozen_string_literal: true
 
 # A page with a fixed list of products: each row renders a stock badge with its own count.
-class Backoffice::Views::Products::Index < Boto::View
+class Backoffice::Products::Index < Boto::PageEndpoint
   get "/products"
 
   computed def products = [{ name: "Caneca", stock: 4 }, { name: "Camiseta", stock: 0 }]
@@ -728,7 +728,7 @@ cat > apps/backoffice/src/views/products/index.html.erb <<'EOF'
   <% end %>
 </ul>
 EOF
-cat > apps/backoffice/src/views/_components/stock_badge.rb <<'EOF'
+cat > apps/backoffice/src/components/stock_badge.rb <<'EOF'
 # frozen_string_literal: true
 
 # A badge with the stock count and an action that restocks it in the browser, with no page reload.
@@ -746,12 +746,12 @@ cat > apps/backoffice/src/views/_components/stock_badge.html.erb <<'EOF'
 <span>Stock: <%= count %></span>
 <button (click)="restock(by: 1)">Restock</button>
 EOF
-cat > apps/backoffice/test/views/products/index_test.rb <<'EOF'
+cat > apps/backoffice/test/endpoints/products/index_test.rb <<'EOF'
 # frozen_string_literal: true
 
 require "test_helper"
 
-class Backoffice::Views::Products::IndexTest < Minitest::Test
+class Backoffice::Products::IndexTest < Minitest::Test
   def test_get_products
     response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
 
@@ -761,7 +761,7 @@ class Backoffice::Views::Products::IndexTest < Minitest::Test
   end
 end
 EOF
-cat > apps/backoffice/test/views/_components/stock_badge_test.rb <<'EOF'
+cat > apps/backoffice/test/components/stock_badge_test.rb <<'EOF'
 # frozen_string_literal: true
 
 require "test_helper"
@@ -776,9 +776,9 @@ class Backoffice::Components::StockBadgeTest < Minitest::Test
   end
 end
 EOF
-rec "$LOG" 'cat apps/backoffice/src/views/products/index.rb'
+rec "$LOG" 'cat apps/backoffice/src/endpoints/products/index.rb'
 rec "$LOG" 'cat apps/backoffice/src/views/products/index.html.erb'
-rec "$LOG" 'cat apps/backoffice/src/views/_components/stock_badge.rb'
+rec "$LOG" 'cat apps/backoffice/src/components/stock_badge.rb'
 rec "$LOG" 'cat apps/backoffice/src/views/_components/stock_badge.html.erb'
 rec "$LOG" 'bin/boto test backoffice'
 rec "$LOG" 'bin/boto check backoffice'

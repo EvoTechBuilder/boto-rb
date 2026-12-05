@@ -71,7 +71,7 @@ Sinopse: `boto check [projeto]`
 
 Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa, o `:telemetry` sem `BOTO_MONITOR_URL` e um `Gemfile.lock` dentro de um projeto (só o da raiz é lido). Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
 
-Em um projeto `web`, avisa também, sem falhar, sobre: uma view sem rota fora de uma pasta `_`; uma pasta `components/` no topo de `src/`; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma view com `subscribe` em um projeto sem `:pubsub`.
+Em um projeto `web`, avisa também, sem falhar, sobre: uma página sem rota; um template em `views/` que nenhuma página renderiza; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma página com `subscribe` em um projeto sem `:pubsub`.
 
 Não tem opções.
 
@@ -149,7 +149,7 @@ Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas e
 
 Sinopse: `boto generate <tipo> <projeto> <nome> [args] [opções]`, com o atalho `boto g`.
 
-Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`: `boto g view <projeto> <feature>/<ação> [<verbo> <rota>]` gera uma página, com o template e o teste, e `boto g component <projeto> <nome>` gera um componente em `views/_components/`. Sem rota, ela sai da ação, como no endpoint.
+Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`: `boto g view <projeto> <feature>/<ação> [<verbo> <rota>]` gera uma página em `endpoints/`, com o template em `views/` e o teste, e `boto g component <projeto> <nome>` gera um componente em `components/`, com o template em `views/_components/`. Sem rota, ela sai da ação, como no endpoint.
 
 | Flag | Padrão | Descrição |
 |---|---|---|

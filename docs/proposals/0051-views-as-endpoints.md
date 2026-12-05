@@ -95,11 +95,11 @@ Nada muda: `views/_layouts/*.html.erb` e `src/helpers/`.
 
 ### `views/` sem Ruby
 
-Um `.rb` em qualquer lugar de `views/` levanta `Boto::PageEndpointsLayoutError` no
+Um `.rb` em qualquer lugar de `views/` levanta `Boto::ViewsLayoutError` no
 boot e no CLI, com o destino:
 
 ```
-Boto::PageEndpointsLayoutError: views/ holds only templates; move the Ruby files:
+Boto::ViewsLayoutError: views/ holds only templates; move the Ruby files:
   git mv src/views/orders/index.rb src/endpoints/orders/index.rb
   git mv src/views/_components/cart.rb src/components/cart.rb
 ```

@@ -47,13 +47,13 @@ create apps/backoffice/config/environments/test/plugins.rb
 create apps/backoffice/config/plugins.rb
 create apps/backoffice/src/assets/application.css
 create apps/backoffice/src/assets/hooks/.keep
+create apps/backoffice/src/components/.keep
+create apps/backoffice/src/endpoints/home/index.rb
 create apps/backoffice/src/helpers/.keep
-create apps/backoffice/src/views/_components/.keep
 create apps/backoffice/src/views/_layouts/application.html.erb
 create apps/backoffice/src/views/home/index.html.erb
-create apps/backoffice/src/views/home/index.rb
+create apps/backoffice/test/endpoints/home/index_test.rb
 create apps/backoffice/test/test_helper.rb
-create apps/backoffice/test/views/home/index_test.rb
 create apps/backoffice/Gemfile
 create apps/backoffice/config/database.yml
 update Botofile
@@ -128,16 +128,16 @@ apps/backoffice/config/environments/test/plugins.rb
 apps/backoffice/config/plugins.rb
 apps/backoffice/src/assets/application.css
 apps/backoffice/src/assets/hooks/.keep
+apps/backoffice/src/components/.keep
+apps/backoffice/src/endpoints/home/index.rb
 apps/backoffice/src/helpers/.keep
-apps/backoffice/src/views/_components/.keep
 apps/backoffice/src/views/_layouts/application.html.erb
 apps/backoffice/src/views/home/index.html.erb
-apps/backoffice/src/views/home/index.rb
+apps/backoffice/test/endpoints/home/index_test.rb
 apps/backoffice/test/test_helper.rb
-apps/backoffice/test/views/home/index_test.rb
 ```
 
-The pages live in `src/views/`, one folder per page, and each page is a `.rb` class beside its `.html.erb` template. `_components/` is the folder for components, and `_layouts/` holds the layout that wraps the pages. The `web` template turns on the sessions, the CSRF check and the secure headers. The clicks the browser sends are checked against the CSRF token by the `csrf` plugin.
+Each page is an endpoint: a `Boto::PageEndpoint` class in `src/endpoints/`, and its template is the `.html.erb` at the same path in `src/views/`. Components are classes in `src/components/`, and their templates are in `src/views/_components/`. `_layouts/` holds the layout that wraps the pages. The `web` template turns on the sessions, the CSRF check and the secure headers. The clicks the browser sends are checked against the CSRF token by the `csrf` plugin.
 
 ```bash
 cat apps/backoffice/config/plugins.rb
@@ -161,14 +161,14 @@ end
 The generator also wrote a counter page at `/`. It shows what a view does: a state, an argument, and an action that runs on the server when the browser asks for it.
 
 ```bash
-cat apps/backoffice/src/views/home/index.rb
+cat apps/backoffice/src/endpoints/home/index.rb
 ```
 
 ```ruby
 # frozen_string_literal: true
 
 # A page with one state and one action: the browser sends the click, the server changes the count.
-class Backoffice::Views::Home::Index < Boto::View
+class Backoffice::Home::Index < Boto::PageEndpoint
   get "/"
 
   state :count, Integer, default: 0
@@ -201,8 +201,8 @@ bin/boto g view backoffice products/index
 ```
 
 ```text
-create apps/backoffice/src/views/products/index.rb
-create apps/backoffice/test/views/products/index_test.rb
+create apps/backoffice/src/endpoints/products/index.rb
+create apps/backoffice/test/endpoints/products/index_test.rb
 create apps/backoffice/src/views/products/index.html.erb
 ```
 
@@ -213,8 +213,8 @@ bin/boto g component backoffice stock_badge "count:integer"
 ```
 
 ```text
-create apps/backoffice/src/views/_components/stock_badge.rb
-create apps/backoffice/test/views/_components/stock_badge_test.rb
+create apps/backoffice/src/components/stock_badge.rb
+create apps/backoffice/test/components/stock_badge_test.rb
 create apps/backoffice/src/views/_components/stock_badge.html.erb
 ```
 
@@ -225,14 +225,14 @@ The generated files are only a start. The generated tests fail on purpose (`flun
 The view gets its fixed list of two products from a `computed` method.
 
 ```bash
-cat apps/backoffice/src/views/products/index.rb
+cat apps/backoffice/src/endpoints/products/index.rb
 ```
 
 ```ruby
 # frozen_string_literal: true
 
 # A page with a fixed list of products: each row renders a stock badge with its own count.
-class Backoffice::Views::Products::Index < Boto::View
+class Backoffice::Products::Index < Boto::PageEndpoint
   get "/products"
 
   computed def products = [{ name: "Caneca", stock: 4 }, { name: "Camiseta", stock: 0 }]
@@ -257,7 +257,7 @@ cat apps/backoffice/src/views/products/index.html.erb
 The badge has one state, `count`, and one action, `restock`. The `arg` declares the argument of the action, with its type:
 
 ```bash
-cat apps/backoffice/src/views/_components/stock_badge.rb
+cat apps/backoffice/src/components/stock_badge.rb
 ```
 
 ```ruby
@@ -287,7 +287,7 @@ cat apps/backoffice/src/views/_components/stock_badge.html.erb
 The tests call the page and the component directly. The page test checks the HTML, and the component test checks the action's result:
 
 ```bash
-cat apps/backoffice/test/views/products/index_test.rb
+cat apps/backoffice/test/endpoints/products/index_test.rb
 ```
 
 Then run them with the rest of the project's checks.
@@ -300,13 +300,13 @@ bin/boto test backoffice
 
 ```text
 == backoffice
-Run options: --seed 54469
+Run options: --seed 64743
 
 # Running:
 
 ...
 
-Finished in 0.009740s, 308.0082 runs/s, 1129.3634 assertions/s.
+Finished in 0.012105s, 247.8315 runs/s, 908.7154 assertions/s.
 
 3 runs, 11 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -360,7 +360,7 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1550
+content-length: 1534
 
 <!DOCTYPE html>
 <html>
@@ -370,7 +370,7 @@ content-length: 1550
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/boto-web/boto-web.css"><link rel="stylesheet" href="/boto-web/app.css"><script type="module" src="/boto-web/boot.js"></script>
 </head>
 <body>
-<boto-view data-component="Backoffice::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
+<boto-view data-component="Backoffice::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   <boto-block data-block="b1" data-deps="products" style="display:contents">
     <li>Caneca <boto-stock-badge data-component="Backoffice::Components::StockBadge" data-path="boto-stock-badge:0.0" data-snapshot="..." data-inputs="{}"><span>Stock: 4</span>
@@ -433,7 +433,7 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 383
+content-length: 374
 
 {"v":1,"kind":"result","view":"...","states":{"count":5},"events":[],"blocks":{},"component":"..."}
 ```
@@ -452,7 +452,7 @@ lsof -nP -iTCP:3000 -sTCP:LISTEN
 
 With nothing listening on the port, `lsof` prints nothing and exits with 1.
 
-**What happened.** The `web` template renders each view on the server. A view and a component hold state, and an action runs on the server when the browser calls it. The browser receives a snapshot, signed by the server, and sends back the click with the CSRF token. The server checks both, runs the action, and returns the states that changed. See [Views]({{ '/guide/views/' | relative_url }}).
+**What happened.** The `web` template renders each page on the server. A page and a component hold state, and an action runs on the server when the browser calls it. The browser receives a snapshot, signed by the server, and sends back the click with the CSRF token. The server checks both, runs the action, and returns the states that changed. See [Views]({{ '/guide/views/' | relative_url }}).
 {: .note }
 
 You have reached the end of the tutorial. For what this tutorial does not cover, start with the [Guide]({{ '/guide/' | relative_url }}), and for the full list of commands, the [CLI reference]({{ '/reference/cli/' | relative_url }}).
