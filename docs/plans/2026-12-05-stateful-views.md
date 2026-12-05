@@ -49,7 +49,8 @@ experimental até a 1.0.
   `/boto-web/<arquivo>.js`, e os módulos de componente em
   `/boto-web/components/<Classe>.js`, gerados no boot e guardados em cache
   por classe (recompilados no reload de development).
-- **Versão:** todas as gems vão a `0.34.0`; a `boto-rb-web` nasce nela.
+- **Versão:** a `boto-rb-web` nasce na versão atual do core; a subida de
+  todas para `0.34.0` fica para o commit de release, depois do plano.
 
 ## Regras para todas as tasks
 
@@ -75,9 +76,9 @@ experimental até a 1.0.
   `LICENSE`, `README.md` curto apontando para o site; raiz: `Gemfile`
   (`gemspec path:`), `Rakefile` (`GEM_DIRS`), `.github/workflows/ci.yml`
   (listas de build e push, depois de `boto-rb-security`),
-  `.claude/skills/commit/SKILL.md` (scope `web`); versão `0.34.0` em todas
-  as gems e dependências irmãs (`"= #{VERSION}"`); `bundle lock
-  --add-platform ruby` se o lock perder a plataforma.
+  `.claude/skills/commit/SKILL.md` (scope `web`); a versão é a do core
+  (dependências irmãs com `"= #{VERSION}"`); `bundle lock --add-platform
+  ruby` se o lock perder a plataforma.
 - **Testes:** `test/boto/web_test.rb`: `VERSION` igual à do core.
 - **Dependências:** nenhuma.
 
