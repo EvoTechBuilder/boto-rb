@@ -25,6 +25,10 @@ module ScenarioStubs
 
   def without_telemetry(&block) = with_availability(:telemetry_available?, false, &block)
 
+  def with_web(&block) = with_availability(:web_available?, true, &block)
+
+  def without_web(&block) = with_availability(:web_available?, false, &block)
+
   private
 
   def with_availability(name, available)

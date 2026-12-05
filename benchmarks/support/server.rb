@@ -73,13 +73,14 @@ class BenchServer
     @pid = nil
   end
 
-  def ensure_ok!(path, headers: {})
-    code = Net::HTTP.start(HOST, port, open_timeout: HTTP_TIMEOUT, read_timeout: HTTP_TIMEOUT) do |http|
-      http.get(path, headers)
-    end.code
-    raise failure("#{url}#{path} respondeu #{code}, esperado #{OK_STATUS}") unless code == OK_STATUS
+  # Sends the request once and returns its body; the cart action reads the page's snapshot from it.
+  def ensure_ok!(request)
+    response = perform(request)
+    raise failure("#{url}#{request.path} respondeu #{response.code}, esperado #{OK_STATUS}") unless response.code == OK_STATUS
+
+    response.body
   rescue Net::OpenTimeout, Net::ReadTimeout, SystemCallError => e
-    raise failure("#{url}#{path} falhou: #{e.class}")
+    raise failure("#{url}#{request.path} falhou: #{e.class}")
   end
 
   def log_tail(lines = LOG_TAIL_LINES)
@@ -89,6 +90,19 @@ class BenchServer
   end
 
   private
+
+  def perform(request)
+    Net::HTTP.start(HOST, port, open_timeout: HTTP_TIMEOUT, read_timeout: HTTP_TIMEOUT) do |http|
+      http.request(net_request(request))
+    end
+  end
+
+  # Net::HTTP::Get and Net::HTTP::Post, by the verb's name.
+  def net_request(request)
+    net = Net::HTTP.const_get(request.verb.capitalize).new(request.path, request.headers)
+    net.body = request.body if request.body
+    net
+  end
 
   def app_name = "#{File.basename(File.dirname(@app_path))}-#{File.basename(@app_path, '.ru')}"
 

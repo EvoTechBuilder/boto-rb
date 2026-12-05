@@ -32,17 +32,19 @@ class BenchRunnerTest < Minitest::Test
       @headers_seen = []
     end
 
-    def warm_up(_url, headers: {}) = @headers_seen << headers
+    def warm_up(_url, request) = @headers_seen << request.headers
 
-    def measure(_url, headers: {})
+    def measure(_url, _request)
       raise @failure if @failure
 
       FAKE_RESULT
     end
   end
 
+  # The page of the cart: the action's request is built from its data-snapshot.
+  FAKE_PAGE = '<boto-view data-snapshot="snapshot-token&quot;">'
   FakeServer = Struct.new(:url) do
-    def ensure_ok!(_path, headers: {}) = nil
+    def ensure_ok!(_request) = FAKE_PAGE
   end
 
   FAKE_SERVER_FACTORY = ->(_app_path, &block) { block.call(FakeServer.new("http://fake")) }
@@ -52,10 +54,10 @@ class BenchRunnerTest < Minitest::Test
                     out: out, server_factory: FAKE_SERVER_FACTORY)
   end
 
-  # Runs with db_auth_redis, io_concurrently and hello_telemetry left out and db_repository in, so the combination count
-  # is COMBINATIONS.
+  # Runs with db_auth_redis, io_concurrently, hello_telemetry and the web scenarios left out and db_repository in, so
+  # the combination count is COMBINATIONS.
   def run_without_redis(**options)
-    without_redis { with_data { without_concurrently { without_telemetry { build_runner(**options).run } } } }
+    without_redis { with_data { without_concurrently { without_telemetry { without_web { build_runner(**options).run } } } } }
   end
 
   def test_prints_header_and_one_progress_line_per_round
@@ -106,16 +108,29 @@ class BenchRunnerTest < Minitest::Test
   end
 
   def test_io_concurrently_runs_only_with_concurrency_file
-    result = without_redis { with_data { with_concurrently { without_telemetry { build_runner(out: StringIO.new).run } } } }
+    result = without_redis do
+      with_data { with_concurrently { without_telemetry { without_web { build_runner(out: StringIO.new).run } } } }
+    end
 
     assert_equal %w[hello db db_schema db_auth db_repository io io_concurrently], result["boto"].keys
     assert_nil result["boto"]["io_concurrently"]["allocations"]
   end
 
   def test_db_repository_is_left_out_without_data_gem
-    result = without_redis { without_data { without_concurrently { without_telemetry { build_runner(out: StringIO.new).run } } } }
+    result = without_redis do
+      without_data { without_concurrently { without_telemetry { without_web { build_runner(out: StringIO.new).run } } } }
+    end
 
     assert_equal %w[hello db db_schema db_auth io], result["boto"].keys
+  end
+
+  def test_web_scenarios_run_only_with_the_web_gem_and_only_for_boto
+    result = without_redis do
+      with_data { without_concurrently { without_telemetry { with_web { build_runner(out: StringIO.new).run } } } }
+    end
+
+    assert_equal %w[hello db db_schema db_auth db_repository io web_page web_action], result["boto"].keys
+    assert_equal %w[hello db], result["sinatra"].keys
   end
 
   def test_only_db_auth_rounds_send_authorization_header
@@ -130,7 +145,7 @@ class BenchRunnerTest < Minitest::Test
   def test_db_auth_redis_runs_with_auth_when_redis_is_available
     load_test = FakeLoadTest.new
     result = with_redis do
-      with_data { without_concurrently { without_telemetry { build_runner(out: StringIO.new, load_test: load_test).run } } }
+      with_data { without_concurrently { without_telemetry { without_web { build_runner(out: StringIO.new, load_test: load_test).run } } } }
     end
 
     assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io], result["boto"].keys

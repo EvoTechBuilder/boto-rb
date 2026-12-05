@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "stringio"
 require_relative "../test_helper"
 
@@ -33,9 +34,11 @@ class BenchScenariosTest < Minitest::Test
     without_redis do
       with_data do
         without_concurrently do
-          assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
-          assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry hello_telemetry_plugins db]
-          assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
+          without_web do
+            assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
+            assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry hello_telemetry_plugins db]
+            assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
+          end
         end
       end
     end
@@ -93,16 +96,18 @@ class BenchScenariosTest < Minitest::Test
       with_data do
         without_concurrently do
           without_telemetry do
-            combinations = BenchScenarios.combinations
-            assert_includes combinations, ["boto", "db_schema"]
-            assert_includes combinations, ["boto", "db_auth"]
-            assert_includes combinations, ["boto", "db_repository"]
-            assert_includes combinations, ["boto", "io"]
-            refute_includes combinations, ["roda", "db_schema"]
-            refute_includes combinations, ["sinatra", "db_auth"]
-            refute_includes combinations, ["roda", "db_repository"]
-            refute_includes combinations, ["roda", "io"]
-            assert_equal 10, combinations.size
+            without_web do
+              combinations = BenchScenarios.combinations
+              assert_includes combinations, ["boto", "db_schema"]
+              assert_includes combinations, ["boto", "db_auth"]
+              assert_includes combinations, ["boto", "db_repository"]
+              assert_includes combinations, ["boto", "io"]
+              refute_includes combinations, ["roda", "db_schema"]
+              refute_includes combinations, ["sinatra", "db_auth"]
+              refute_includes combinations, ["roda", "db_repository"]
+              refute_includes combinations, ["roda", "io"]
+              assert_equal 10, combinations.size
+            end
           end
         end
       end
@@ -115,12 +120,57 @@ class BenchScenariosTest < Minitest::Test
       with_data do
         without_concurrently do
           without_telemetry do
-            assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
-            assert_equal 11, BenchScenarios.combinations.size
+            without_web do
+              assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
+              assert_equal 11, BenchScenarios.combinations.size
+            end
           end
         end
       end
     end
+  end
+
+  def test_web_scenarios_run_only_on_boto_with_the_web_gem
+    with_web do
+      assert_equal ["boto"], BenchScenarios.frameworks_for("web_page")
+      assert_equal ["boto"], BenchScenarios.frameworks_for("web_action")
+    end
+    without_web do
+      assert_empty BenchScenarios.frameworks_for("web_page")
+      assert_empty BenchScenarios.frameworks_for("web_action")
+    end
+  end
+
+  def test_web_scenarios_request_the_cart_page_and_the_action_endpoint
+    assert_equal "/cart", BenchScenarios.load_path("web_page")
+    assert_equal "/cart", BenchScenarios.path_for("web_page", 3)
+    assert_equal "/_boto/web", BenchScenarios.load_path("web_action")
+    assert_equal "/_boto/web", BenchScenarios.path_for("web_action", 3)
+    assert_equal "/cart", BenchScenarios.page_path("web_action")
+    assert_nil BenchScenarios.page_path("web_page")
+    assert File.exist?(BenchScenarios.app_path("boto", "web_page"))
+    assert File.exist?(BenchScenarios.app_path("boto", "web_action"))
+  end
+
+  def test_web_page_request_is_a_get_without_body
+    request = BenchScenarios.request_for("web_page")
+    assert_predicate request, :get?
+    assert_equal "/cart", request.path
+    assert_nil request.body
+  end
+
+  def test_web_action_request_posts_the_envelope_of_the_page_snapshot
+    request = BenchScenarios.request_for("web_action", page: '<boto-view data-snapshot="a&quot;b">')
+    assert_equal "POST", request.verb
+    assert_equal "/_boto/web", request.path
+    assert_equal "a\"b", JSON.parse(request.body).fetch("view")
+  end
+
+  def test_web_skip_notice_names_the_missing_folder
+    without_web do
+      assert_equal "web_page and web_action skipped: gems/boto-rb-web not found", BenchScenarios.web_skip_notice
+    end
+    with_web { assert_nil BenchScenarios.web_skip_notice }
   end
 
   def test_hello_telemetry_runs_only_on_boto
@@ -193,9 +243,11 @@ end
       with_data do
         without_concurrently do
           without_telemetry do
-            assert_equal ["boto"], BenchScenarios.frameworks_for("db_auth_redis")
-            assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io],
-                         BenchScenarios.scenarios_for("boto")
+            without_web do
+              assert_equal ["boto"], BenchScenarios.frameworks_for("db_auth_redis")
+              assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io],
+                           BenchScenarios.scenarios_for("boto")
+            end
           end
         end
       end
@@ -239,12 +291,14 @@ end
       with_data do
         without_concurrently do
           without_telemetry do
-            matrix = BenchScenarios.matrix { |framework, scenario| "#{framework}/#{scenario}" }
-            assert_equal({ "hello" => "boto/hello", "db" => "boto/db", "db_schema" => "boto/db_schema",
-                           "db_auth" => "boto/db_auth", "db_repository" => "boto/db_repository", "io" => "boto/io" },
-                         matrix["boto"])
-            assert_equal({ "hello" => "roda/hello", "db" => "roda/db" }, matrix["roda"])
-            assert_equal BenchScenarios::FRAMEWORKS, matrix.keys
+            without_web do
+              matrix = BenchScenarios.matrix { |framework, scenario| "#{framework}/#{scenario}" }
+              assert_equal({ "hello" => "boto/hello", "db" => "boto/db", "db_schema" => "boto/db_schema",
+                             "db_auth" => "boto/db_auth", "db_repository" => "boto/db_repository", "io" => "boto/io" },
+                           matrix["boto"])
+              assert_equal({ "hello" => "roda/hello", "db" => "roda/db" }, matrix["roda"])
+              assert_equal BenchScenarios::FRAMEWORKS, matrix.keys
+            end
           end
         end
       end

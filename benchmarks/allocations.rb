@@ -18,8 +18,9 @@ module BenchAllocations
 
   def self.measure(framework, scenario)
     app = load_app(BenchScenarios.app_path(framework, scenario))
-    warm_up(app, scenario)
-    envs = build_envs(scenario, REQUEST_COUNT, offset: WARMUP_COUNT)
+    page = page_body(app, scenario)
+    warm_up(app, scenario, page)
+    envs = build_envs(scenario, REQUEST_COUNT, offset: WARMUP_COUNT, page: page)
     total = envs.sum { |env| allocations_for(app, env) }
     (total.to_f / envs.size).round(2)
   end
@@ -28,14 +29,29 @@ module BenchAllocations
     Rack::Builder.parse_file(path)
   end
 
-  def self.warm_up(app, scenario)
-    build_envs(scenario, WARMUP_COUNT, offset: 0).each { |env| consume(app.call(env)) }
+  # The page the scenario's request needs (the cart snapshot), read once before any envs are built.
+  def self.page_body(app, scenario)
+    path = BenchScenarios.page_path(scenario)
+    path && read_body(app.call(Rack::MockRequest.env_for(path)))
   end
 
-  def self.build_envs(scenario, count, offset:)
+  def self.warm_up(app, scenario, page)
+    build_envs(scenario, WARMUP_COUNT, offset: 0, page: page).each { |env| consume(app.call(env)) }
+  end
+
+  def self.build_envs(scenario, count, offset:, page: nil)
     Array.new(count) do |index|
-      Rack::MockRequest.env_for(BenchScenarios.path_for(scenario, offset + index), BenchScenarios.rack_env_for(scenario))
+      request = BenchScenarios.request_for(scenario, path: BenchScenarios.path_for(scenario, offset + index), page: page)
+      Rack::MockRequest.env_for(request.path, request.rack_env.merge(method: request.verb, input: request.body.to_s))
     end
+  end
+
+  def self.read_body(response)
+    _status, _headers, body = response
+    text = +""
+    body.each { text << _1 }
+    body.close if body.respond_to?(:close)
+    text
   end
 
   def self.allocations_for(app, env)

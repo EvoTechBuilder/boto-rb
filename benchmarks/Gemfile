@@ -16,6 +16,9 @@ gem "boto-rb-data", path: boto_data_path if File.directory?(boto_data_path)
 # Mesma regra: só o cenário hello_telemetry usa a boto-rb-telemetry, e ele é pulado sem ela.
 boto_telemetry_path = File.join(boto_root, "gems/boto-rb-telemetry")
 gem "boto-rb-telemetry", path: boto_telemetry_path if File.directory?(boto_telemetry_path)
+# Mesma regra: só os cenários web_page e web_action usam a boto-rb-web, e eles são pulados sem ela.
+boto_web_path = File.join(boto_root, "gems/boto-rb-web")
+gem "boto-rb-web", path: boto_web_path if File.directory?(boto_web_path)
 gem "roda"
 gem "sinatra"
 gem "sequel"

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require_relative "test_helper"
 require_relative "../allocations"
 
@@ -37,5 +38,15 @@ class BenchAllocationsTest < Minitest::Test
     redis_envs = BenchAllocations.build_envs("db_auth_redis", 2, offset: 0)
     assert_equal ["Bearer bench-token"] * 2, redis_envs.map { _1["HTTP_AUTHORIZATION"] }
     assert_nil BenchAllocations.build_envs("db", 1, offset: 0).first["HTTP_AUTHORIZATION"]
+  end
+
+  def test_build_envs_posts_the_cart_action_with_the_page_snapshot
+    page = '<boto-view data-snapshot="tok&quot;en">'
+    env = BenchAllocations.build_envs("web_action", 1, offset: 0, page: page).first
+
+    assert_equal "POST", env["REQUEST_METHOD"]
+    assert_equal "/_boto/web", env["PATH_INFO"]
+    assert_equal "application/json", env["CONTENT_TYPE"]
+    assert_equal "tok\"en", JSON.parse(env["rack.input"].read).fetch("view")
   end
 end

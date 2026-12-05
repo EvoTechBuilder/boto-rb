@@ -80,6 +80,46 @@ jobs:
       - name: Run tests
         run: bundle exec rake test
 
+  # boto-rb-web has a JavaScript runtime and a browser suite on top of its Ruby tests (the Ruby ones run in test).
+  # The e2e serves the fixture with the repository bundle, so it needs the root Gemfile installed here.
+  web:
+    name: web (runtime, size budget, e2e)
+    runs-on: ubuntu-latest
+    # A hung browser or server must not hold the runner for GitHub's 6-hour default.
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: gems/boto-rb-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: gems/boto-rb-web/package-lock.json
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Run runtime tests
+        run: npm test
+
+      - name: Check runtime size budget
+        run: node scripts/size.js
+
+      # Only the headless shell (the e2e runs headless), with the system libraries it needs on the runner.
+      - name: Install Chromium headless shell
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run end-to-end tests
+        run: npx playwright test
+
   benchmark:
     name: benchmark (vs base)
     # Pull requests compare with their base branch, pushes to main with the commit before the push and

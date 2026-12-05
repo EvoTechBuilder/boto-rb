@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "open3"
+require "tempfile"
+require_relative "request"
 
 # Picks wrk when it is on PATH, otherwise ab. Each tool reports { rps:, p99_ms: }.
 module BenchLoadTest
@@ -50,6 +52,17 @@ module BenchLoadTest
   # Both wrk and ab take each header as its own -H "Name: value" argument.
   def self.header_flags(headers) = headers.flat_map { |name, value| ["-H", "#{name}: #{value}"] }
 
+  # Yields the path of a temporary file with the content (nil yields nil): the tools read POST data from a file.
+  def self.with_optional_file(content)
+    return yield(nil) if content.nil?
+
+    Tempfile.create("bench-request") do |file|
+      file.write(content)
+      file.close
+      yield file.path
+    end
+  end
+
   def self.metric(output, pattern)
     match = output.match(pattern)
     raise Error, "métrica #{pattern.source} não encontrada na saída da ferramenta" unless match
@@ -73,18 +86,30 @@ module BenchLoadTest
 
     def name = NAME
 
-    def warm_up(url, headers: {})
-      BenchLoadTest.capture(command(url, @profile[:warmup], headers: headers), timeout: CAPTURE_TIMEOUT)
+    def warm_up(url, request)
+      BenchLoadTest.with_optional_file(request.body) do |body_file|
+        BenchLoadTest.capture(command(url, @profile[:warmup], headers: request.headers, body_file:), timeout: CAPTURE_TIMEOUT)
+      end
       nil
     end
 
-    def measure(url, headers: {})
-      parse(BenchLoadTest.capture(command(url, @profile[:requests], headers: headers), timeout: CAPTURE_TIMEOUT))
+    def measure(url, request)
+      BenchLoadTest.with_optional_file(request.body) do |body_file|
+        parse(BenchLoadTest.capture(command(url, @profile[:requests], headers: request.headers, body_file:),
+                                    timeout: CAPTURE_TIMEOUT))
+      end
     end
 
-    def command(url, requests, headers: {})
+    # ab sends POST data with -p and the type with -T, so the Content-Type header is not repeated with -H.
+    def command(url, requests, headers: {}, body_file: nil)
       ["ab", "-k", "-n", requests.to_s, "-c", CONCURRENCY.to_s, "-s", REQUEST_TIMEOUT.to_s,
-       *BenchLoadTest.header_flags(headers), url]
+       *body_flags(headers, body_file), *BenchLoadTest.header_flags(headers.except(BenchRequest::CONTENT_TYPE)), url]
+    end
+
+    def body_flags(headers, body_file)
+      return [] unless body_file
+
+      ["-p", body_file, "-T", headers.fetch(BenchRequest::CONTENT_TYPE)]
     end
 
     def parse(output)
@@ -112,20 +137,34 @@ module BenchLoadTest
 
     def name = NAME
 
-    def warm_up(url, headers: {})
-      BenchLoadTest.capture(command(url, @profile[:warmup], headers: headers), timeout: timeout_for(@profile[:warmup]))
+    def warm_up(url, request)
+      BenchLoadTest.with_optional_file(lua_script(request)) do |script|
+        BenchLoadTest.capture(command(url, @profile[:warmup], headers: request.headers, script:),
+                              timeout: timeout_for(@profile[:warmup]))
+      end
       nil
     end
 
-    def measure(url, headers: {})
+    def measure(url, request)
       duration = @profile[:duration]
-      parse(BenchLoadTest.capture(command(url, duration, headers: headers), timeout: timeout_for(duration)))
+      BenchLoadTest.with_optional_file(lua_script(request)) do |script|
+        parse(BenchLoadTest.capture(command(url, duration, headers: request.headers, script:), timeout: timeout_for(duration)))
+      end
     end
 
-    def command(url, duration, headers: {})
+    def command(url, duration, headers: {}, script: nil)
       ["wrk", "-t#{THREADS}", "-c#{CONNECTIONS}", "-d#{duration}", "--latency",
-       *BenchLoadTest.header_flags(headers), url]
+       *script_flags(script), *BenchLoadTest.header_flags(headers), url]
     end
+
+    # GET needs no script; any other verb or body is set by the script, which wrk reads with -s.
+    def lua_script(request)
+      return nil if request.get?
+
+      ["wrk.method = #{request.verb.inspect}", "wrk.body = [==[#{request.body}]==]", ""].join("\n")
+    end
+
+    def script_flags(script) = script ? ["-s", script] : []
 
     # Duration in seconds plus a margin for wrk's start and stop.
     def timeout_for(duration)

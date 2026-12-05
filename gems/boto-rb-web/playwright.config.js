@@ -10,6 +10,8 @@ const baseURL = `http://127.0.0.1:${PORT}`;
 export default defineConfig({
   testDir: "test/e2e",
   testMatch: "*.spec.js",
+  // A committed test.only would silently skip the rest of the suite in CI.
+  forbidOnly: !!process.env.CI,
   // One server and one in-memory store: the specs share it, so they run one after another.
   workers: 1,
   fullyParallel: false,

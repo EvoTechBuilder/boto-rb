@@ -16,6 +16,8 @@ Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON f
 
 `io_concurrently` é o `io` com as duas esperas dentro de `concurrently`, que roda os blocos em fibers paralelas com o fiber scheduler. Espera-se ~2x o req/s do `io`. Só para o Boto; sem `gems/boto-rb/lib/boto/concurrency.rb` (bases antigas) o cenário é pulado com um aviso. Também fica fora das alocações.
 
+`web_page` é o `GET /cart` de uma view da boto-rb-web (`apps/boto/web/`): a página com 50 produtos num layout completo. `web_action` é o `POST /_boto/web` que soma 1 no contador do carrinho com o envelope do protocolo; o snapshot vem do `data-snapshot` da própria página, buscada uma vez antes da medição (fora dela). Só para o Boto; sem `gems/boto-rb-web` (bases antigas) os dois são pulados com um aviso. Entram na contagem de alocações.
+
 ## Cenário `sse` (server-sent events)
 
 Não cabe no modelo request/resposta do `run.rb`, então tem script próprio:

@@ -2,6 +2,8 @@
 
 require "uri"
 require_relative "database"
+require_relative "request"
+require_relative "web_action"
 
 # Which frameworks run each scenario. db_schema, db_auth, db_auth_redis and db_repository only exist for boto: the
 # returns DSL, the boto security plugins and the Repository have no equivalent in roda or sinatra, so they measure
@@ -22,6 +24,12 @@ module BenchScenarios
   TELEMETRY_SCENARIO = "hello_telemetry"
   TELEMETRY_PLUGINS_SCENARIO = "hello_telemetry_plugins"
   TELEMETRY_GEM_DIR = "gems/boto-rb-telemetry"
+  WEB_PAGE_SCENARIO = "web_page"
+  WEB_ACTION_SCENARIO = "web_action"
+  WEB_SCENARIOS = [WEB_PAGE_SCENARIO, WEB_ACTION_SCENARIO].freeze
+  WEB_GEM_DIR = "gems/boto-rb-web"
+  WEB_PAGE_PATH = "/cart"
+  WEB_ACTIONS_PATH = "/_boto/web"
   FRAMEWORKS_BY_SCENARIO = {
     "hello" => FRAMEWORKS,
     TELEMETRY_SCENARIO => BOTO_ONLY,
@@ -32,8 +40,11 @@ module BenchScenarios
     REDIS_SCENARIO => BOTO_ONLY,
     DATA_SCENARIO => BOTO_ONLY,
     "io" => BOTO_ONLY,
-    CONCURRENTLY_SCENARIO => BOTO_ONLY
+    CONCURRENTLY_SCENARIO => BOTO_ONLY,
+    WEB_PAGE_SCENARIO => BOTO_ONLY,
+    WEB_ACTION_SCENARIO => BOTO_ONLY
   }.freeze
+  LOAD_PATHS = { WEB_PAGE_SCENARIO => WEB_PAGE_PATH, WEB_ACTION_SCENARIO => WEB_ACTIONS_PATH }.freeze
   NAMES = FRAMEWORKS_BY_SCENARIO.keys.freeze
   DB_SCENARIOS = %w[db db_schema db_auth db_auth_redis db_repository].freeze
   HELLO_PATH = "/"
@@ -75,6 +86,7 @@ module BenchScenarios
     when DATA_SCENARIO then data_available?
     when CONCURRENTLY_SCENARIO then concurrently_available?
     when TELEMETRY_SCENARIO, TELEMETRY_PLUGINS_SCENARIO then telemetry_available?
+    when *WEB_SCENARIOS then web_available?
     else true
     end
   end
@@ -133,6 +145,8 @@ module BenchScenarios
 
   def self.telemetry_available? = File.directory?(File.join(boto_root, TELEMETRY_GEM_DIR))
 
+  def self.web_available? = File.directory?(File.join(boto_root, WEB_GEM_DIR))
+
   def self.redis_skip_notice
     return if redis_available?
 
@@ -157,7 +171,15 @@ module BenchScenarios
     "#{TELEMETRY_SCENARIO} skipped: #{TELEMETRY_GEM_DIR} not found"
   end
 
-  def self.skip_notices = [redis_skip_notice, data_skip_notice, concurrently_skip_notice, telemetry_skip_notice].compact
+  def self.web_skip_notice
+    return if web_available?
+
+    "#{WEB_PAGE_SCENARIO} and #{WEB_ACTION_SCENARIO} skipped: #{WEB_GEM_DIR} not found"
+  end
+
+  def self.skip_notices
+    [redis_skip_notice, data_skip_notice, concurrently_skip_notice, telemetry_skip_notice, web_skip_notice].compact
+  end
 
   def self.warn_skipped(io: $stderr)
     skip_notices.each { io.puts(_1) }
@@ -165,12 +187,24 @@ module BenchScenarios
 
   def self.db_scenario?(scenario) = DB_SCENARIOS.include?(scenario)
 
-  def self.load_path(scenario) = db_scenario?(scenario) ? DB_LOAD_PATH : HELLO_PATH
+  def self.load_path(scenario)
+    LOAD_PATHS.fetch(scenario) { db_scenario?(scenario) ? DB_LOAD_PATH : HELLO_PATH }
+  end
 
   # Spreads db requests over every seeded user so the lookup is not always the same row.
   def self.path_for(scenario, index)
-    return HELLO_PATH unless db_scenario?(scenario)
+    return load_path(scenario) unless db_scenario?(scenario)
 
     "#{DB_PATH_PREFIX}#{(index % BenchDatabase::USER_COUNT) + 1}"
+  end
+
+  # The page a scenario needs before its request (the cart action takes the snapshot from it), or nil.
+  def self.page_path(scenario) = scenario == WEB_ACTION_SCENARIO ? WEB_PAGE_PATH : nil
+
+  # The request the load tools repeat. `page` is the body of page_path(scenario), when the scenario has one.
+  def self.request_for(scenario, path: load_path(scenario), page: nil)
+    return BenchWebAction.request(page, path:) if scenario == WEB_ACTION_SCENARIO
+
+    BenchRequest.new(path:, headers: headers_for(scenario))
   end
 end

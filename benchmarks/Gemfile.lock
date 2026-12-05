@@ -27,6 +27,13 @@ PATH
       boto-rb (= 0.33.1)
 
 PATH
+  remote: /Users/caio/Projects/boto/gems/boto-rb-web
+  specs:
+    boto-rb-web (0.33.1)
+      boto-rb (= 0.33.1)
+      boto-rb-security (= 0.33.1)
+
+PATH
   remote: /Users/caio/Projects/boto/gems/boto-rb
   specs:
     boto-rb (0.33.1)
@@ -189,6 +196,7 @@ DEPENDENCIES
   boto-rb-redis!
   boto-rb-security!
   boto-rb-telemetry!
+  boto-rb-web!
   falcon
   minitest (~> 6.0)
   roda
@@ -212,6 +220,7 @@ CHECKSUMS
   boto-rb-redis (0.33.1)
   boto-rb-security (0.33.1)
   boto-rb-telemetry (0.33.1)
+  boto-rb-web (0.33.1)
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
   connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de

@@ -49,18 +49,25 @@ class BenchRunner
 
   def measure_round(framework, scenario)
     @server_factory.call(BenchScenarios.app_path(framework, scenario)) do |server|
-      measure_against(server, BenchScenarios.load_path(scenario), BenchScenarios.headers_for(scenario))
+      measure_against(server, scenario)
     end
   rescue StandardError => error
     write(" #{FAILED_LABEL}: #{error.message}\n")
     raise
   end
 
-  def measure_against(server, path, headers)
-    server.ensure_ok!(path, headers: headers)
-    url = "#{server.url}#{path}"
-    @load_test.warm_up(url, headers: headers)
-    @load_test.measure(url, headers: headers)
+  # The page (when the scenario needs one) is fetched before the request is built, outside the measurement.
+  def measure_against(server, scenario)
+    request = BenchScenarios.request_for(scenario, page: page_body(server, scenario))
+    server.ensure_ok!(request)
+    url = request.url(server.url)
+    @load_test.warm_up(url, request)
+    @load_test.measure(url, request)
+  end
+
+  def page_body(server, scenario)
+    path = BenchScenarios.page_path(scenario)
+    path && server.ensure_ok!(BenchRequest.new(path: path))
   end
 
   def format_result(result)
