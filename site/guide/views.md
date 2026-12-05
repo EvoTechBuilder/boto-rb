@@ -92,6 +92,45 @@ end
 - **`title`:** a page can define the `title` method, which goes to the `<title>` of the layout. Without it, the title is the project's name.
 - **`layout`:** `layout :name` picks the layout from `_layouts/` (the default is `application`); `layout false` renders without a layout.
 
+## Request, session and cookies
+
+A page reads the browser's request, as an endpoint does:
+
+```ruby
+# frozen_string_literal: true
+
+module Shop
+  module Preferences
+    # The currency is a cookie the page writes: the choice comes back on the next visit.
+    class Show < Boto::PageEndpoint
+      get "/preferences"
+
+      state :currency, String
+
+      def mount
+        self.currency = request.cookies.fetch("currency", "BRL")
+      end
+
+      arg :code, String
+      action def choose(code:)
+        set_cookie "currency", code
+        self.currency = code
+      end
+    end
+  end
+end
+```
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/endpoints/preferences/show.rb" }
+
+- **`request`:** a `Rack::Request`, with `request.cookies`, `request.get_header` and `request.session` (the session of `:sessions`, when the plugin is on).
+- **`principal`:** what `:auth` authenticated, or `nil`.
+- **`env`:** the Rack env of the request.
+- **`set_cookie(name, value, **options)` and `delete_cookie(name, **options)`:** the response carries the `set-cookie`. The options are those of `Rack::Utils.set_cookie_header` (`max_age:`, `expires:`, `path:`, `domain:`, `same_site:`, `http_only:`, `secure:`), and the defaults are `http_only: true`, `same_site: :lax`, `path: "/"` and `secure:` on HTTPS. The session cookie of `:sessions` is refused.
+
+The request is always the current one: the page's `GET` in the first `mount`, and the `POST <base>/_boto/web` in actions, refreshes and server blocks. Both come from the same browser, with the same cookies, through the page's plugins.
+
+Components have no request: what a component needs to know about the user comes as an input from the page. A `param` or `state` named `env` is refused.
+
 ## Components
 
 A component has a `selector`, which is the name of the tag the parent uses. An `input` is the value the parent passes:
@@ -118,10 +157,13 @@ end
 
 When the parent changes `label` in the browser, the child re-renders at once and the server receives a refresh with the new input. The child never assigns to the parent's state: it only receives the input.
 
+A child can also appear in a row the browser rendered, such as an `each` that gets one more item. Its tag arrives empty, with no snapshot: the runtime asks the server for it (the server checks the class against the templates and coerces the inputs), fills the tag with the child's HTML and mounts it.
+
 | Piece | Page | Component | What it is for |
 |---|---|---|---|
 | `get`, `post`... and `param` | yes | no | route and params, as in the endpoint |
 | `layout` | yes | no | the layout from `_layouts/` |
+| `request`, `principal`, `set_cookie` | yes | no | the browser's request and cookies |
 | `selector "boto-cart"` | no | yes | the name of the component's tag |
 | `input :name, Type` | no | yes | value the parent passes, typed |
 | `state :name, Type, default:` | yes | yes | reactive state, in the browser and on the server |
@@ -395,6 +437,14 @@ page.bump(by: 2)
 assert_includes Boto::Component.render(page), "Count: 2"
 ```
 
+A page that reads the request gets one with `env:`; without it, the request is empty:
+
+```ruby
+env = Rack::MockRequest.env_for("/preferences", "HTTP_COOKIE" => "currency=USD")
+page = Shop::Preferences::Show.build(env:)
+assert_equal "USD", page.currency
+```
+
 A page is tested through the Rack stack, as the template generates:
 
 ```ruby
@@ -432,6 +482,7 @@ The generators only work in `web` projects. `boto g view` writes the page in `en
 - **Validity:** the snapshot expires in 12 hours by default. Each response brings a new snapshot, so a page in use never expires. An expired snapshot gets a `400` with the reason `expired`: the runtime fetches the page again and repeats the action once. If it fails again, the error shows like any action's error. The period is configurable with `app.web snapshot_ttl:` (see [Configuration]({{ '/reference/configuration/' | relative_url }})).
 - **Key:** the key comes from `BOTO_SECRET_KEY` (see [Environment variables]({{ '/reference/environment/' | relative_url }})). Outside `development`, the project does not start without it, and `boto deploy` refuses a web project without the key. In `development`, `boto run` generates one and writes it to the project's `.env.development.local`, which stays out of git, so restarting the server does not invalidate the open pages. Each use (snapshot, sessions) has its own subkey, derived with HKDF.
 - **State is visible:** it goes to the browser. Never keep a secret in a `state`. `boto check` warns about states with names such as `password`, `token` and `secret`.
+- **Session in a state:** what a page copies from `request.session` or from an `http_only` cookie into a `state` becomes visible in the browser. Keep it in `request.session`, which is encrypted.
 - **Browser input:** states changed by the client, action arguments (`arg`) and child inputs are coerced by their types, with a `422` when invalid. `readonly` changes only on the server, and only `action def` can be called.
 - **Plugins:** `:sessions` keeps the session in a signed and encrypted cookie, `:csrf` requires the token on each action, and `:secure_headers` sets the security headers. All three are in [Plugins]({{ '/reference/plugins/' | relative_url }}). `:csrf` covers the actions of the view, which go through the view's own stack.
 

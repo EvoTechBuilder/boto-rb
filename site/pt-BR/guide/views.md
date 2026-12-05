@@ -92,6 +92,45 @@ end
 - **`title`:** uma página pode definir o método `title`, que vai ao `<title>` do layout. Sem ele, o título é o nome do projeto.
 - **`layout`:** `layout :nome` escolhe o layout de `_layouts/` (o padrão é `application`); `layout false` renderiza sem layout.
 
+## Request, sessão e cookies
+
+Uma página lê o request do navegador, como um endpoint:
+
+```ruby
+# frozen_string_literal: true
+
+module Shop
+  module Preferences
+    # The currency is a cookie the page writes: the choice comes back on the next visit.
+    class Show < Boto::PageEndpoint
+      get "/preferences"
+
+      state :currency, String
+
+      def mount
+        self.currency = request.cookies.fetch("currency", "BRL")
+      end
+
+      arg :code, String
+      action def choose(code:)
+        set_cookie "currency", code
+        self.currency = code
+      end
+    end
+  end
+end
+```
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/endpoints/preferences/show.rb" }
+
+- **`request`:** um `Rack::Request`, com `request.cookies`, `request.get_header` e `request.session` (a sessão do `:sessions`, quando o plugin está ligado).
+- **`principal`:** o que o `:auth` autenticou, ou `nil`.
+- **`env`:** o env Rack do request.
+- **`set_cookie(nome, valor, **opções)` e `delete_cookie(nome, **opções)`:** a resposta leva o `set-cookie`. As opções são as do `Rack::Utils.set_cookie_header` (`max_age:`, `expires:`, `path:`, `domain:`, `same_site:`, `http_only:`, `secure:`), e os padrões são `http_only: true`, `same_site: :lax`, `path: "/"` e `secure:` em HTTPS. O cookie da sessão do `:sessions` é recusado.
+
+O request é sempre o atual: o `GET` da página no primeiro `mount`, e o `POST <base>/_boto/web` nas ações, refreshes e blocos do servidor. Os dois vêm do mesmo navegador, com os mesmos cookies, pelos plugins da página.
+
+Componentes não têm request: o que um componente precisa saber do usuário chega como input, vindo da página. Um `param` ou `state` chamado `env` é recusado.
+
 ## Componentes
 
 Um componente tem um `selector`, que é o nome da tag que o pai usa. Um `input` é o valor que o pai passa:
@@ -118,10 +157,13 @@ end
 
 Quando o pai muda `label` no navegador, o filho re-renderiza na hora e o servidor recebe um refresh com o input novo. O filho nunca atribui ao estado do pai: ele só recebe o input.
 
+Um filho também pode aparecer numa linha que o navegador renderizou, como um `each` que ganha um item. A tag chega vazia, sem snapshot: o runtime pede o filho ao servidor (que confere a classe pelos templates e converte os inputs), preenche a tag com o HTML do filho e o monta.
+
 | Peça | Página | Componente | Para que serve |
 |---|---|---|---|
 | `get`, `post`... e `param` | sim | não | rota e params, como no endpoint |
 | `layout` | sim | não | o layout de `_layouts/` |
+| `request`, `principal`, `set_cookie` | sim | não | o request e os cookies do navegador |
 | `selector "boto-cart"` | não | sim | o nome da tag do componente |
 | `input :nome, Tipo` | não | sim | valor que o pai passa, tipado |
 | `state :nome, Tipo, default:` | sim | sim | estado reativo, no navegador e no servidor |
@@ -395,6 +437,14 @@ page.bump(by: 2)
 assert_includes Boto::Component.render(page), "Count: 2"
 ```
 
+Uma página que lê o request recebe um com `env:`; sem ele, o request vem vazio:
+
+```ruby
+env = Rack::MockRequest.env_for("/preferences", "HTTP_COOKIE" => "currency=USD")
+page = Shop::Preferences::Show.build(env:)
+assert_equal "USD", page.currency
+```
+
 Uma página é testada pela pilha Rack, como o template gera:
 
 ```ruby
@@ -432,6 +482,7 @@ Os geradores só funcionam em projetos `web`. `boto g view` grava a página em `
 - **Validade:** o snapshot vence em 12 horas por padrão. Cada resposta traz um snapshot novo, então uma página em uso não vence. Um snapshot vencido dá `400` com o motivo `expired`: o runtime busca a página de novo e repete a ação uma vez. Se falhar de novo, o erro aparece como o de qualquer ação. O prazo é configurável em `app.web snapshot_ttl:` (veja [Configuração]({{ '/reference/configuration/' | relative_url }})).
 - **Chave:** a chave vem de `BOTO_SECRET_KEY` (veja [Variáveis de ambiente]({{ '/reference/environment/' | relative_url }})). Fora de `development`, o projeto não sobe sem ela, e o `boto deploy` recusa um projeto web sem a chave. Em `development`, o `boto run` gera uma e grava no `.env.development.local` do projeto, que fica fora do git, para que reiniciar o servidor não invalide as páginas abertas. Cada uso (snapshot, sessões) tem a sua subchave, derivada com HKDF.
 - **Estado é visível:** ele vai ao navegador. Nunca guarde segredo num `state`. O `boto check` avisa sobre estados com nomes como `password`, `token` e `secret`.
+- **Sessão num state:** o que uma página copia de `request.session` ou de um cookie `http_only` para um `state` fica visível no navegador. Guarde em `request.session`, que é criptografada.
 - **Entrada do navegador:** estados mudados pelo cliente, argumentos de ação (`arg`) e inputs de filho são coagidos pelos tipos, com `422` quando inválidos. `readonly` só muda pelo servidor, e só `action def` é chamável.
 - **Plugins:** `:sessions` guarda a sessão num cookie assinado e criptografado, `:csrf` exige o token em cada ação e `:secure_headers` põe os cabeçalhos de segurança. Os três estão em [Plugins]({{ '/reference/plugins/' | relative_url }}). O `:csrf` vale para as ações da view, que passam pela mesma pilha dela.
 

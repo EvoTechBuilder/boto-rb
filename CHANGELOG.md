@@ -4,6 +4,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb-web`: `Boto::PageEndpoint` reads the request, as `Boto::Endpoint` does (proposal 0052).
+  - `env`, `request` (a `Rack::Request`: cookies, headers, `request.session`) and `principal`, in `mount` on the page's GET and in actions, refreshes and server blocks on `POST <base>/_boto/web`.
+  - `set_cookie(name, value, **options)` and `delete_cookie(name, **options)` put a `set-cookie` on the HTML or JSON response, with `http_only: true`, `same_site: :lax`, `path: "/"` and `secure:` on HTTPS by default. The session cookie of `:sessions` is refused.
+  - `build(env:)` builds a page with a request in tests; without it, the request is empty.
+  - Components (`Boto::Component`) stay without a request: what they need comes as an input.
+  - A `param` or `state` named `env` is refused.
+
 ### Changed
 
 - **BREAKING** (`boto-rb-web`, `boto-rb`, `boto-rb-cli`): a page is an endpoint and `views/` holds only templates (proposal 0051).
@@ -28,6 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-cli`: the test `boto g view` generates sends `HTTP_HOST`, so the page answers 200 instead of the 403 of `:hosts`.
 - `boto-rb-cli`: `src/helpers/` of a web project no longer shows as an extra loaded folder in `boto check`.
 - `boto-rb-web`: `not_found` exists in `Boto::PageEndpoint`, as the guide says; it answers 404 through the app's error response instead of a 500.
+- `boto-rb-web`: a child component in a row the browser rendered mounts: the runtime asks the server for it with the new `mount` envelope, which checks its class against the templates, coerces its inputs and answers its HTML with a signed snapshot (proposal 0052). It used to stay empty until a reload.
 
 ## [0.34.1] - 2026-12-05
 
