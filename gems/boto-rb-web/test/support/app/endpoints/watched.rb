@@ -3,7 +3,7 @@
 module WebAppProject
   module Views
     # Fixture: its mount raises, so a test sees it when a stream opens (the channels must not need the mount).
-    class Watched < Boto::View
+    class Watched < Boto::PageEndpoint
       get "/watched/:id"
       param :id, Integer
 

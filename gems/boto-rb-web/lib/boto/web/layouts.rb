@@ -8,7 +8,7 @@ module Boto
       Error = Class.new(StandardError)
 
       EXTENSION = ".html.erb"
-      DEFAULT = Boto::View::DEFAULT_LAYOUT
+      DEFAULT = Boto::PageEndpoint::DEFAULT_LAYOUT
       # The page's HTML goes where the layout yields; boto_head brings the stylesheets and the boot script.
       MINIMAL = <<~HTML
         <!DOCTYPE html>

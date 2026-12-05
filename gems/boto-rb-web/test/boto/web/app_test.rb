@@ -4,11 +4,12 @@ require "test_helper"
 require "rack/mock"
 require "stringio"
 require "json"
-require "support/app/views/counter"
-require "support/app/views/open"
-require "support/app/views/ticket"
-require "support/app/views/label"
+require "support/app/endpoints/counter"
+require "support/app/endpoints/open"
+require "support/app/endpoints/ticket"
+require "support/app/endpoints/label"
 require "support/app/components/badge"
+require "support/conflict/ticket"
 require "support/app_layout"
 
 # Views inside a real Boto::App: each view runs the pipeline of an endpoint, and /_boto/web runs the view's pipeline.
@@ -122,12 +123,6 @@ class Boto::Web::AppTest < Minitest::Test
       end
     end
 
-    module Views
-      class Ticket < Boto::View
-        get "/tickets/:id"
-        param :id, Integer
-      end
-    end
   end
 
   def build_app(plugins: [auth], namespace: WebAppProject)

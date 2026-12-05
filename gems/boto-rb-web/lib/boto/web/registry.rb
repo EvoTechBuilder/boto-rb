@@ -6,16 +6,25 @@ module Boto
     # resolve: a selector used twice, a component with a route, a component without a selector.
     class Registry
       COMPONENTS_FOLDER = :Components
-      VIEWS_FOLDER = :Views
+      MISSING_TEMPLATE = "%<page>s has no template: %<path>s"
+      VERSIONED_PAGE = "%<page>s is under a version folder (%<version>s); versions are for JSON endpoints, " \
+                       "pages have none"
 
       class << self
-        # Components are collected as any Boto::Component (a View found there is refused for its route).
-        def from_namespace(namespace)
-          new(components: classes_in(namespace, COMPONENTS_FOLDER, Boto::Component),
-              views: classes_in(namespace, VIEWS_FOLDER, Boto::View))
+        # Pages are the Boto::PageEndpoint classes anywhere in the project, like its endpoints; components are the
+        # Boto::Component classes under Components (a page found there is refused for its route).
+        def from_namespace(namespace, locator: TemplateLocator.new)
+          views = collect(namespace, Boto::PageEndpoint).select(&:route)
+          views.each { check_version!(_1, namespace) }
+          new(components: classes_in(namespace, COMPONENTS_FOLDER, Boto::Component), views:, locator:)
         end
 
         private
+
+        def check_version!(view, namespace)
+          version = Boto::ApiVersion.of(view, namespace)
+          raise RegistryError, format(VERSIONED_PAGE, page: view.name, version:) if version
+        end
 
         def classes_in(namespace, folder, kind)
           return [] unless namespace.const_defined?(folder, false)
@@ -41,18 +50,27 @@ module Boto
         end
       end
 
-      attr_reader :components, :views
+      attr_reader :components, :views, :locator
 
-      def initialize(components: [], views: [])
+      def initialize(components: [], views: [], locator: TemplateLocator.new)
         @components = components.dup.freeze
         @views = views.dup.freeze
+        @locator = locator
+        @views.each { check_template!(_1) }
         @by_selector = index_components(@components)
         freeze
       end
 
       def component_for(selector) = @by_selector[selector]
 
+      def template_path(klass) = @locator.template(klass)
+
       private
+
+      def check_template!(view)
+        path = template_path(view)
+        raise RegistryError, format(MISSING_TEMPLATE, page: view.name, path:) unless File.file?(path)
+      end
 
       def index_components(components)
         components.each_with_object({}) do |klass, index|
@@ -66,7 +84,7 @@ module Boto
         raise RegistryError, "#{describe(klass)} has no selector" unless klass.definition.selector
         return unless klass.respond_to?(:route) && klass.route
 
-        raise RegistryError, "#{describe(klass)} has a route (#{klass.route.join(" ")}); components have none, use a view"
+        raise RegistryError, "#{describe(klass)} has a route (#{klass.route.join(" ")}); components have none, use a page endpoint"
       end
 
       def check_selector!(index, klass)

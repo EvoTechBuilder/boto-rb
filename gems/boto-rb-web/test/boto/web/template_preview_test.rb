@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "support/preview/page"
+require "tmpdir"
 
 # Boto::Component.render: the template's HTML for tests, with no app, server or secret key.
 class Boto::Web::TemplatePreviewTest < Minitest::Test
@@ -24,5 +25,35 @@ class Boto::Web::TemplatePreviewTest < Minitest::Test
 
     error = assert_raises(ArgumentError) { Boto::Component.render(klass.build) }
     assert_match "render needs a named class", error.message
+  end
+
+  def test_finds_the_template_through_the_solution_layout
+    Dir.mktmpdir do |root|
+      File.write(File.join(root, "Botofile"), %(solution "loja"\nproject "mirrored", template: :web\n))
+      page = write(root, "apps/mirrored/src/endpoints/home/index.rb", <<~RUBY)
+        module Mirrored
+          module Home
+            class Index < Boto::PageEndpoint
+              get "/"
+            end
+          end
+        end
+      RUBY
+      write(root, "apps/mirrored/src/views/home/index.html.erb", "<p>From views</p>")
+      load page
+
+      assert_includes Boto::Component.render(Mirrored::Home::Index.build), "<p>From views</p>"
+    ensure
+      Object.send(:remove_const, :Mirrored) if Object.const_defined?(:Mirrored)
+    end
+  end
+
+  private
+
+  def write(root, relative, content)
+    path = File.join(root, relative)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, content)
+    path
   end
 end

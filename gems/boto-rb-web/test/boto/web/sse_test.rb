@@ -6,9 +6,9 @@ require "rack/mock"
 require "rack/utils"
 require "stringio"
 require "json"
-require "support/app/views/live"
-require "support/app/views/ticket"
-require "support/app/views/watched"
+require "support/app/endpoints/live"
+require "support/app/endpoints/ticket"
+require "support/app/endpoints/watched"
 require "support/app_layout"
 
 # The live stream of a view: GET <base>/_boto/web/events?view=, run through the view's pipeline and the App's streams.

@@ -4,7 +4,8 @@ require "digest"
 
 module Boto
   module Web
-    # The .css next to a component's .rb: each selector gets [data-<scope_id>], so its rules reach only that component.
+    # The .css of a component, next to its template: each selector gets [data-<scope_id>], so its rules reach only
+    # that component.
     module ScopedCss
       NESTED_AT_RULE = /\A@(media|supports|layer)\b/
       COMMENTS = %r{\A(?:\s*/\*.*?\*/)*\s*}m
@@ -13,15 +14,10 @@ module Boto
 
       def self.scope_id(klass) = "s#{Digest::SHA256.hexdigest(klass.name)[0, 8]}"
 
-      def self.attribute(klass) = css_path(klass) ? "data-#{scope_id(klass)}" : nil
+      def self.attribute(klass, locator = TemplateLocator.new) = locator.css(klass) ? "data-#{scope_id(klass)}" : nil
 
-      def self.css_path(klass)
-        path = Compiler::Template.path_for(klass).delete_suffix(".html.erb") + ".css"
-        File.exist?(path) ? path : nil
-      end
-
-      def self.component_css(klass)
-        path = css_path(klass)
+      def self.component_css(klass, locator = TemplateLocator.new)
+        path = locator.css(klass)
         path && File.read(path, encoding: Encoding::UTF_8)
       end
 

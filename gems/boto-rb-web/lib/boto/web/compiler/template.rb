@@ -24,10 +24,6 @@ module Boto
 
         def self.parse(source, path:) = new(source, path:).parse
 
-        def self.path_for(klass)
-          Object.const_source_location(klass.name).first.sub(/\.rb\z/, ".html.erb")
-        end
-
         def initialize(source, path:)
           @source = source
           @path = path

@@ -26,7 +26,7 @@ class SnapshotTestCart < Boto::Component
   end
 end
 
-class SnapshotTestView < Boto::View
+class SnapshotTestView < Boto::PageEndpoint
   param :id, Integer
 end
 

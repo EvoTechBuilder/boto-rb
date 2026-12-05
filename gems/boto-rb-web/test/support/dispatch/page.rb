@@ -5,7 +5,7 @@ module DispatchShipping
   def self.fee(count) = count * 2
 end
 
-class DispatchPage < Boto::View
+class DispatchPage < Boto::PageEndpoint
   get "/pages/:id"
   param :id, Integer
   param :page, Integer

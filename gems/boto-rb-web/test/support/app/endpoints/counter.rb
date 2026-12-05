@@ -3,7 +3,7 @@
 module WebAppProject
   module Views
     # Fixture: a protected view with one action that takes an argument (the page needs :auth like any endpoint).
-    class Counter < Boto::View
+    class Counter < Boto::PageEndpoint
       get "/counter"
 
       state :count, Integer, default: 0

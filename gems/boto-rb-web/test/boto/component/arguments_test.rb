@@ -98,7 +98,7 @@ class ComponentArgumentsTest < Minitest::Test
 
   # A View extends Endpoint::Dsl::Security, which has its own keyword_names: the action keywords must not collide with it.
   def test_a_view_action_declares_its_args_without_error
-    klass = Class.new(Boto::View) do
+    klass = Class.new(Boto::PageEndpoint) do
       get "/arguments-view"
       arg :x, Integer
       action def m(x:)

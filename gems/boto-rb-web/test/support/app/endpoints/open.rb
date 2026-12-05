@@ -3,7 +3,7 @@
 module WebAppProject
   module Views
     # Fixture: skips :auth, so the page and its action answer without a token.
-    class Open < Boto::View
+    class Open < Boto::PageEndpoint
       get "/open"
       skip :auth
 

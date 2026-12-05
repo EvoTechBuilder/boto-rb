@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Fixture: a view whose own refresh replaces the mount on a refresh.
-class DispatchFresh < Boto::View
+class DispatchFresh < Boto::PageEndpoint
   get "/fresh"
 
   state :loaded, Boto::Boolean, default: false

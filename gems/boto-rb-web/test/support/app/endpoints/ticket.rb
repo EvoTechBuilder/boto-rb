@@ -3,7 +3,7 @@
 module WebAppProject
   module Views
     # Fixture: authorize refuses the ids of 10 and above; the params are the signed ones in actions.
-    class Ticket < Boto::View
+    class Ticket < Boto::PageEndpoint
       get "/tickets/:id"
       param :id, Integer
 

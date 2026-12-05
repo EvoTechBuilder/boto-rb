@@ -2,7 +2,7 @@
 
 module Boto
   module Web
-    # The live stream of one view. It takes the view's declarations (as PageEndpoint does), so its :auth, authorize
+    # The live stream of one view. It takes the view's declarations (as PageRoute does), so its :auth, authorize
     # and middlewares run before the call; the call subscribes to the view's channels and answers the stream. Each
     # message becomes an event named after the message, whose data is the channel only: the publish data never reaches
     # the browser, which refreshes the view instead.
@@ -25,7 +25,7 @@ module Boto
         def for(view)
           klass = Class.new(self)
           klass.view = view
-          PageEndpoint::DECLARATIONS.each { |ivar| klass.instance_variable_set(ivar, view.instance_variable_get(ivar)) }
+          PageRoute::DECLARATIONS.each { |ivar| klass.instance_variable_set(ivar, view.instance_variable_get(ivar)) }
           klass
         end
       end

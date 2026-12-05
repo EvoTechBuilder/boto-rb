@@ -26,8 +26,8 @@ module Boto
         return unless File.directory?(layout.views_root)
 
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
-                                options: builder.options.fetch(:web, {}), layouts_dir: layout.layouts_root)
-        pages = runtime.registry.views.to_h { |view| [view, builder.endpoint(PageEndpoint.for(view, runtime))] }
+                                options: builder.options.fetch(:web, {}), layout:)
+        pages = runtime.registry.views.to_h { |view| [view, builder.endpoint(PageRoute.for(view, runtime))] }
         install_actions(builder, runtime, pages)
         install_events(builder, runtime)
         install_assets(builder, runtime.modules)

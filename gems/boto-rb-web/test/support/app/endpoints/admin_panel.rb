@@ -3,7 +3,7 @@
 module WebAppProject
   module Views
     # Fixture: a page in the admin layout, with its own title.
-    class AdminPanel < Boto::View
+    class AdminPanel < Boto::PageEndpoint
       get "/admin"
       layout :admin
 

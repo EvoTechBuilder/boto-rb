@@ -23,12 +23,12 @@ module Boto
       end
 
       def self.scoped_blocks(registry, tailwind)
-        (registry.components + registry.views).sort_by(&:name).filter_map { scoped(_1, tailwind) }
+        (registry.components + registry.views).sort_by(&:name).filter_map { scoped(_1, tailwind, registry.locator) }
       end
 
-      # The .css next to the class's .rb, with each selector scoped to the class.
-      def self.scoped(klass, tailwind)
-        path = ScopedCss.css_path(klass)
+      # The .css next to the class's template, with each selector scoped to the class.
+      def self.scoped(klass, tailwind, locator)
+        path = locator.css(klass)
         return nil unless path
 
         ScopedCss.rewrite(compile(path, tailwind), ScopedCss.scope_id(klass))

@@ -15,21 +15,35 @@ class RegistryTest < Minitest::Test
       end
     end
 
-    module Views
-      module Orders
-        class Show < Boto::View
-          get "/orders/:id"
-          param :id, Integer
-        end
+    module Orders
+      class Show < Boto::PageEndpoint
+        get "/orders/:id"
+        param :id, Integer
       end
     end
   end
+
+  module Versioned
+    module V2
+      class Home < Boto::PageEndpoint
+        get "/"
+      end
+    end
+  end
+
+  # Every class has a template: this file stands in for it.
+  FOUND = Struct.new(:path) do
+    def template(_klass) = path
+  end.new(__FILE__)
+  MISSING = Struct.new(:path) do
+    def template(_klass) = path
+  end.new("/missing/orders/show.html.erb")
 
   class DuplicateCart < Boto::Component
     selector "boto-cart"
   end
 
-  class RoutedCart < Boto::View
+  class RoutedCart < Boto::PageEndpoint
     selector "boto-routed"
     get "/routed"
   end
@@ -45,17 +59,17 @@ class RegistryTest < Minitest::Test
   end
 
   def test_views_lists_the_pages
-    registry = Boto::Web::Registry.new(views: [Painel::Views::Orders::Show])
+    registry = Boto::Web::Registry.new(views: [Painel::Orders::Show], locator: FOUND)
 
-    assert_equal [Painel::Views::Orders::Show], registry.views
+    assert_equal [Painel::Orders::Show], registry.views
     assert_empty registry.components
   end
 
   def test_from_namespace_collects_components_and_views
-    registry = Boto::Web::Registry.from_namespace(Painel)
+    registry = Boto::Web::Registry.from_namespace(Painel, locator: FOUND)
 
     assert_equal [Painel::Components::Badge, Painel::Components::Cart], registry.components.sort_by(&:name)
-    assert_equal [Painel::Views::Orders::Show], registry.views
+    assert_equal [Painel::Orders::Show], registry.views
     assert_equal Painel::Components::Cart, registry.component_for("boto-cart")
   end
 
@@ -90,10 +104,25 @@ class RegistryTest < Minitest::Test
   end
 
   def test_registry_is_frozen_after_it_is_built
-    registry = Boto::Web::Registry.new(components: [Painel::Components::Cart], views: [Painel::Views::Orders::Show])
+    registry = Boto::Web::Registry.new(components: [Painel::Components::Cart], views: [Painel::Orders::Show],
+                                                  locator: FOUND)
 
     assert_predicate registry, :frozen?
     assert_predicate registry.components, :frozen?
     assert_predicate registry.views, :frozen?
+  end
+
+  def test_refuses_a_page_without_its_template
+    error = assert_raises(Boto::Web::RegistryError) do
+      Boto::Web::Registry.new(views: [Painel::Orders::Show], locator: MISSING)
+    end
+
+    assert_equal "RegistryTest::Painel::Orders::Show has no template: /missing/orders/show.html.erb", error.message
+  end
+
+  def test_refuses_a_page_under_a_version_folder
+    error = assert_raises(Boto::Web::RegistryError) { Boto::Web::Registry.from_namespace(Versioned, locator: FOUND) }
+
+    assert_includes error.message, "RegistryTest::Versioned::V2::Home is under a version folder (v2)"
   end
 end

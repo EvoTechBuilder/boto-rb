@@ -2,9 +2,9 @@
 
 require "test_helper"
 require "support/app_layout"
-require "support/app/views/counter"
-require "support/app/views/admin_panel"
-require "support/app/views/bare"
+require "support/app/endpoints/counter"
+require "support/app/endpoints/admin_panel"
+require "support/app/endpoints/bare"
 
 class Boto::Web::LayoutsTest < Minitest::Test
   Layouts = Boto::Web::Layouts
@@ -66,7 +66,7 @@ class Boto::Web::LayoutsTest < Minitest::Test
   end
 
   def test_check_refuses_a_view_whose_layout_the_project_does_not_have
-    view = Class.new(Boto::View) { layout :missing }
+    view = Class.new(Boto::PageEndpoint) { layout :missing }
     error = assert_raises(Layouts::Error) { Layouts.load(dir: PROJECT_LAYOUTS).check!([view]) }
 
     assert_includes error.message, "_layouts/missing.html.erb"

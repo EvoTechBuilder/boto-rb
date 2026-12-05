@@ -3,9 +3,9 @@
 require "test_helper"
 require "rack/mock"
 require "stringio"
-require "support/app/views/counter"
-require "support/app/views/admin_panel"
-require "support/app/views/bare"
+require "support/app/endpoints/counter"
+require "support/app/endpoints/admin_panel"
+require "support/app/endpoints/bare"
 require "support/app_layout"
 
 # The layouts, boto_head, app.css and the hooks inside a real Boto::App.
@@ -66,10 +66,16 @@ class Boto::Web::LayoutAppTest < Minitest::Test
     assert_equal 404, get("/boto-web/hooks/..%2Fcounter.js").status
   end
 
+  # The fixture's templates, with no _layouts folder.
+  WITHOUT_LAYOUTS = Struct.new(:layout) do
+    def template_path_for(source) = layout.template_path_for(source)
+    def layouts_root = nil
+  end.new(WebAppLayout::LAYOUT)
+
   def test_boot_refuses_a_view_whose_layout_the_project_lacks
     assert_raises(Boto::Web::Layouts::Error) do
       Boto::Web::Runtime.build(namespace: WebAppProject, env: ENV_HASH, environment: "test", options: {},
-                               layouts_dir: nil)
+                               layout: WITHOUT_LAYOUTS)
     end
   end
 

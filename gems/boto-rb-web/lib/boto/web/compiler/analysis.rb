@@ -21,8 +21,8 @@ module Boto
 
         # registry finds the child components by their selector; path is the component's template;
         # helpers are the names of the project's client helpers, which an expression may call in the browser.
-        def initialize(component_class, registry: Registry.new, path: Template.path_for(component_class), scope: nil,
-                       helpers: [])
+        def initialize(component_class, registry: Registry.new, path: registry.template_path(component_class),
+                       scope: nil, helpers: [])
           @component = component_class
           @registry = registry
           @path = path

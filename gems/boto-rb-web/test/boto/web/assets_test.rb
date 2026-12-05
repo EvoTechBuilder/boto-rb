@@ -5,7 +5,7 @@ require "rack/mock"
 require "open3"
 require "rbconfig"
 require "stringio"
-require "support/app/views/counter"
+require "support/app/endpoints/counter"
 require "support/app/components/badge"
 require "support/app_layout"
 

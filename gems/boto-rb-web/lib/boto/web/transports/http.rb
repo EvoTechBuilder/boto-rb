@@ -18,7 +18,7 @@ module Boto
 
         def call(env)
           envelope, view = read_target(env)
-          env[PageEndpoint::ENVELOPE_KEY] = envelope
+          env[PageRoute::ENVELOPE_KEY] = envelope
           @builder.run(@pages.fetch(view.class), Transports.path_params(view), env)
         rescue *ENVELOPE_ERRORS => error
           Transports.json(*Failure.response(error)).to_a

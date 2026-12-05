@@ -7,16 +7,17 @@ module Boto
     class Runtime
       attr_reader :registry, :views, :renderer, :modules, :dispatcher, :layouts, :project_name
 
-      # layouts_dir: the project's _layouts folder (nil when it has none); its layouts are checked against the views.
-      def self.build(namespace:, env:, environment:, options:, layouts_dir: nil, clock: -> { Time.now })
+      # layout: the project's Boto::ProjectLayout (nil in tests): where the templates and the _layouts folder are.
+      def self.build(namespace:, env:, environment:, options:, layout: nil, clock: -> { Time.now })
         settings = Settings.new(**options)
         helpers = project_helpers(namespace)
-        scope = ->(klass) { ScopedCss.attribute(klass) }
-        registry = Registry.from_namespace(namespace)
+        locator = TemplateLocator.new(layout)
+        scope = ->(klass) { ScopedCss.attribute(klass, locator) }
+        registry = Registry.from_namespace(namespace, locator:)
         snapshot = Snapshot.build(env: env, environment: environment, ttl: settings.snapshot_ttl, clock: clock)
         renderer = Renderer.new(snapshot: snapshot, registry: registry, scope: scope, helpers: helpers.modules,
                                 client_helper_names: helpers.client_helper_names)
-        layouts = Layouts.load(dir: layouts_dir, helpers: renderer.helpers).tap { _1.check!(registry.views) }
+        layouts = Layouts.load(dir: layout&.layouts_root, helpers: renderer.helpers).tap { _1.check!(registry.views) }
         new(registry: registry, views: ViewLoader.new(snapshot: snapshot, registry: registry), renderer: renderer,
             modules: Modules.new(registry: registry, scope: scope, client_helpers: helpers.client_helpers),
             dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry),

@@ -2,7 +2,7 @@
 
 module Boto
   # A page: a component with a route. Route, params and plugin declarations are the endpoint's (Endpoint::Dsl).
-  class View < Component
+  class PageEndpoint < Component
     extend Endpoint::Dsl::Routing
     extend Endpoint::Dsl::Parameters
     extend Endpoint::Dsl::Security

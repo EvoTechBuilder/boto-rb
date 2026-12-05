@@ -2,8 +2,8 @@
 
 require "test_helper"
 
-class ViewTest < Minitest::Test
-  class OrderPage < Boto::View
+class PageEndpointTest < Minitest::Test
+  class OrderPage < Boto::PageEndpoint
     get "/orders/:id"
     param :id, Integer
     param :page, Integer, default: 1
@@ -14,21 +14,21 @@ class ViewTest < Minitest::Test
     end
   end
 
-  class PrintPage < Boto::View
+  class PrintPage < Boto::PageEndpoint
     layout :print
   end
 
   class InheritedPage < PrintPage
   end
 
-  class BarePage < Boto::View
+  class BarePage < Boto::PageEndpoint
     layout false
   end
 
   class TestMiddleware < Boto::Middleware
   end
 
-  class GuardedPage < Boto::View
+  class GuardedPage < Boto::PageEndpoint
     post "/account"
     skip :auth
     authorize { |principal| principal }
@@ -74,7 +74,7 @@ class ViewTest < Minitest::Test
 
   def test_layout_defaults_to_application
     assert_equal :application, OrderPage.layout
-    assert_equal :application, Boto::View.layout
+    assert_equal :application, Boto::PageEndpoint.layout
   end
 
   def test_layout_can_be_changed_or_disabled
@@ -87,7 +87,7 @@ class ViewTest < Minitest::Test
   end
 
   def test_layout_rejects_a_string
-    assert_raises(ArgumentError) { Class.new(Boto::View) { layout "print" } }
+    assert_raises(ArgumentError) { Class.new(Boto::PageEndpoint) { layout "print" } }
   end
 
   def test_instance_for_coerces_the_params_and_skips_the_mount
@@ -101,6 +101,6 @@ class ViewTest < Minitest::Test
   def test_component_has_no_route_methods
     refute Boto::Component.respond_to?(:get)
     refute Boto::Component.respond_to?(:post)
-    assert Boto::View.respond_to?(:get)
+    assert Boto::PageEndpoint.respond_to?(:get)
   end
 end
