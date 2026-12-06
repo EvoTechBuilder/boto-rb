@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-05
+
 ### Added
 
 - `boto-rb`: `App#route_labels` lists the routes a metric is counted under: the endpoints (with their `operationId`), the pages and raw routes an app extension adds, and the labels it declares with the new `Builder#label` (proposal 0053).
