@@ -1,5 +1,5 @@
 #!/bin/sh
-# Replay dos capitulos 1 a 6 (rodada 2). Requer env.sh e rec.sh em $WORK.
+# Replay dos capitulos 1 a 11. Requer env.sh e rec.sh em $WORK.
 WORK=${WORK:?set WORK to an empty folder}
 BOTO_REPO=${BOTO_REPO:?set BOTO_REPO to the boto checkout}
 . "$WORK/env.sh"; . "$WORK/rec.sh"
@@ -575,71 +575,143 @@ SNAP 08
 cd "$WORK/store"
 LOG=$WORK/logs/09-frontend.txt; : > "$LOG"
 rec "$LOG" 'bin/boto help add'
-rec "$LOG" 'bin/boto add spa storefront --refs sales'
+rec "$LOG" 'bin/boto add web storefront --refs sales'
 rec "$LOG" 'bin/boto bundle'
 rec "$LOG" 'cat Botofile'
 rec "$LOG" 'cat Gemfile.projects'
+rec "$LOG" 'find apps/storefront -type f | sort'
 rec "$LOG" 'cat apps/storefront/config/plugins.rb'
-rec "$LOG" 'cat apps/storefront/package.json'
-rec "$LOG" 'cd apps/storefront && timeout 500 npm install'
-rec "$LOG" 'cd "$WORK/store" && bin/boto client'
-rec "$LOG" 'cd "$WORK/store" && bin/boto client --check'
-printf '\n# passo manual: a pagina lista os produtos com o cliente gerado (sales.productsIndex), entao o build depende do contrato\n' >> "$LOG"
-cat > apps/storefront/src/App.tsx <<'EOF'
-import { useEffect, useState } from "react";
-import { sales } from "./api/sales/client";
-import type { ProductSchema } from "./api/sales/types";
-
-export function App() {
-  const [products, setProducts] = useState<ProductSchema[]>([]);
-
-  useEffect(() => {
-    sales.productsIndex().then(setProducts);
-  }, []);
-
-  return (
-    <main>
-      <h1>storefront</h1>
-      <ul>
-        {products.map((product) => (
-          <li key={product.id}>
-            {product.name} - {product.price}
-          </li>
-        ))}
-      </ul>
-    </main>
-  );
-}
-EOF
-rec "$LOG" 'cat apps/storefront/src/App.tsx'
-rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
-printf '\n# passo manual: mudanca de contrato. Renomeio name para title no schema e regenero o cliente; o build tem que falhar\n' >> "$LOG"
-rec "$LOG" 'cat apps/sales/src/schemas/product_schema.rb'
-cat > apps/sales/src/schemas/product_schema.rb <<'EOF'
+rec "$LOG" 'cat apps/storefront/src/endpoints/home/index.rb'
+rec "$LOG" 'cat apps/storefront/src/views/home/index.html.erb'
+rec "$LOG" 'bin/boto g view storefront products/index'
+rec "$LOG" 'bin/boto g component storefront buy_button "product_id:integer"'
+printf '\n# passo manual: a pagina le os produtos do sales e o botao fecha o pedido pela operation (o gerador deixa flunk e um <div></div>)\n' >> "$LOG"
+cat > apps/storefront/src/endpoints/products/index.rb <<'EOF'
 # frozen_string_literal: true
 
-class Sales::ProductSchema < Boto::Schema
-  field :id, Integer
-  field :title, String, max: 120
-  field :price, BigDecimal, precision: 10, scale: 2
+# The store's product list: the products come from the sales repository, and each row has a buy button.
+class Storefront::Products::Index < Boto::PageEndpoint
+  get "/products"
+
+  state :products, [Sales::ProductSchema], default: [], readonly: true
+
+  def mount
+    self.products = Sales::ProductRepository.all(order: :id).map(&:to_h)
+  end
 end
 EOF
-rec "$LOG" 'bin/boto client'
-rec "$LOG" 'grep -n "title\|name" apps/storefront/src/api/sales/types.ts'
-rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
-printf '\n# passo manual: volto ao contrato anterior (name), regenero o cliente e o build passa de novo\n' >> "$LOG"
-cat > apps/sales/src/schemas/product_schema.rb <<'EOF'
+cat > apps/storefront/src/views/products/index.html.erb <<'EOF'
+<h1>Products</h1>
+<ul>
+  <% products.each do |product| %>
+    <li><%= product.name %> - <%= product.price %> <boto-buy-button [product_id]="product.id"></boto-buy-button></li>
+  <% end %>
+</ul>
+EOF
+cat > apps/storefront/src/components/buy_button.rb <<'EOF'
 # frozen_string_literal: true
 
-class Sales::ProductSchema < Boto::Schema
-  field :id, Integer
-  field :name, String, max: 120
-  field :price, BigDecimal, precision: 10, scale: 2
+# A buy button: the action places an order through the sales operation, with no page reload.
+class Storefront::Components::BuyButton < Boto::Component
+  selector "boto-buy-button"
+  input :product_id, Integer
+  state :message, String, default: ""
+
+  action def buy
+    input = Sales::OrderInputSchema.coerce("product_id" => product_id, "quantity" => 1)
+    result = Sales::PlaceOrder.call(input)
+    self.message = result.success? ? "Order #{result.value.id} placed" : result.failure.message
+  end
 end
 EOF
-rec "$LOG" 'bin/boto client'
-rec "$LOG" 'bin/boto client --check'
-rec "$LOG" 'cd apps/storefront && timeout 300 npm run build'
+cat > apps/storefront/src/views/_components/buy_button.html.erb <<'EOF'
+<button (click)="buy">Buy</button>
+<span><%= message %></span>
+EOF
+cat >> apps/storefront/test/test_helper.rb <<'EOF'
+# The pages read the products through the sales repository: booting sales connects its test database.
+BOOT.app("sales", env_name: "test")
+EOF
+cat > apps/storefront/test/endpoints/products/index_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Storefront::Products::IndexTest < Minitest::Test
+  def test_get_products
+    Sales::ProductRepository.transaction(rollback: :always) do
+      Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+
+      response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
+
+      assert_equal 200, response.status
+      assert_includes response.body, "Caneca - 19.9"
+    end
+  end
+end
+EOF
+cat > apps/storefront/test/components/buy_button_test.rb <<'EOF'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Storefront::Components::BuyButtonTest < Minitest::Test
+  def test_buy_places_an_order
+    Sales::ProductRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+      button = Storefront::Components::BuyButton.build(product_id: product.id)
+
+      button.buy
+
+      assert_match(/\AOrder \d+ placed\z/, button.message)
+    end
+  end
+
+  def test_buy_a_missing_product_shows_the_failure
+    button = Storefront::Components::BuyButton.build(product_id: 999_999)
+
+    button.buy
+
+    assert_equal "product 999999 does not exist", button.message
+  end
+end
+EOF
+rec "$LOG" 'cat apps/storefront/src/endpoints/products/index.rb'
+rec "$LOG" 'cat apps/storefront/src/views/products/index.html.erb'
+rec "$LOG" 'cat apps/storefront/src/components/buy_button.rb'
+rec "$LOG" 'cat apps/storefront/src/views/_components/buy_button.html.erb'
+rec "$LOG" 'cat apps/storefront/test/test_helper.rb'
+rec "$LOG" 'cat apps/storefront/test/endpoints/products/index_test.rb'
+rec "$LOG" 'cat apps/storefront/test/components/buy_button_test.rb'
+rec "$LOG" 'bin/boto test storefront'
+rec "$LOG" 'bin/boto check'
+# o POST de uma acao precisa do token CSRF, do cookie da sessao e dos snapshots, que vem do HTML da pagina
+cat > "$WORK/action.sh" <<'EOF'
+#!/bin/sh
+# Asks for the products page and sends the "Buy" click of the first button, with the page's token and snapshots.
+J=$(mktemp)
+PAGE=$(curl -s -c "$J" -b "$J" 127.0.0.1:3001/products)
+TOKEN=$(printf '%s\n' "$PAGE" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')
+VIEW=$(printf '%s\n' "$PAGE" | sed -n 's/.*<boto-view [^>]*data-snapshot="\([^"]*\)".*/\1/p')
+BUTTON=$(printf '%s\n' "$PAGE" | sed -n 's/.*data-path="boto-buy-button:0.0" data-snapshot="\([^"]*\)".*/\1/p')
+curl -s -i -b "$J" -c "$J" -X POST -H 'content-type: application/json' -H 'accept: application/json' \
+  -H "X-CSRF-Token: $TOKEN" \
+  --data "{\"v\":1,\"kind\":\"action\",\"view\":\"$VIEW\",\"path\":[\"boto-buy-button:0.0\"],\"component\":\"$BUTTON\",\"changed\":{},\"action\":\"buy\",\"args\":{}}" \
+  127.0.0.1:3001/_boto/web
+echo
+rm -f "$J"
+EOF
+rec "$LOG" 'cat "$WORK/action.sh"'
+# o boto run grava o BOTO_SECRET_KEY no .env.development.local do storefront; o valor sai mascarado na sanitizacao
+bin/dev > "$WORK/logs/dev-ch9.log" 2>&1 &
+PID=$!
+printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl e do script\n$ bin/dev &\n' >> "$LOG"
+c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3001/products"
+c 'sh "$WORK/action.sh"'
+kill $PID; wait $PID 2>/dev/null
+printf '$ kill %s   # encerra o bin/dev\n' "$PID" >> "$LOG"
+printf '# saida do bin/dev (stdout e stderr):\n' >> "$LOG"; cat "$WORK/logs/dev-ch9.log" >> "$LOG"; echo >> "$LOG"
+sleep 2; printf '$ lsof -nP -iTCP:3001 -sTCP:LISTEN   # porta do storefront depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3001 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
 SNAP 09
 # ---------- capitulo 10
 cd "$WORK/store"
@@ -669,12 +741,11 @@ printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl\n$ bin/d
 c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/"
 c "curl -s -i 127.0.0.1:3000/sales/products"
 c "curl -s -i -H \"Authorization: Bearer dev-token\" 127.0.0.1:3000/sales/products/1"
-c "curl -s -i --retry 30 --retry-delay 1 127.0.0.1:3000/storefront/"
-c "curl -s -i 127.0.0.1:3000/storefront/_boto/telemetry.json"
+c "curl -s -i 127.0.0.1:3000/storefront/products"
 c "curl -s -o /dev/null -w '%{http_code} %{content_type}\\n' 127.0.0.1:3900/"
 c "curl -s 127.0.0.1:3900/services.json"
 kill $PID; wait $PID 2>/dev/null
-printf '$ kill %s   # encerra o bin/dev (o pai; o Vite, os servicos e o management UI sao filhos dele)\n' "$PID" >> "$LOG"
+printf '$ kill %s   # encerra o bin/dev (o pai; os servicos e o management UI sao filhos dele)\n' "$PID" >> "$LOG"
 printf '# saida do bin/dev:\n' >> "$LOG"; cat "$WORK/logs/dev-ch10.log" >> "$LOG"; echo >> "$LOG"
 sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta do gateway depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
 printf '$ lsof -nP -iTCP -sTCP:LISTEN | grep -E "ruby|node"   # processos ruby/node ainda escutando (vazio = nenhum)\n' >> "$LOG"; lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -E "ruby|node" | sed "s/$(id -un)/user/g" >> "$LOG"; echo >> "$LOG"
@@ -695,127 +766,13 @@ printf '$ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t 
 timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sales-tutorial . >> "$LOG" 2>&1; printf '# exit %s\n\n' "$?" >> "$LOG"
 rec "$LOG" 'timeout 30 docker image ls store-sales-tutorial'
 SNAP 11
-# ---------- capitulo 12
-cd "$WORK/store"
-LOG=$WORK/logs/12-server-rendered-pages.txt; : > "$LOG"
-rec "$LOG" 'bin/boto help add'
-rec "$LOG" 'bin/boto add web backoffice'
-rec "$LOG" 'bin/boto bundle'
-rec "$LOG" 'cat Botofile'
-rec "$LOG" 'cat Gemfile.projects'
-rec "$LOG" 'find apps/backoffice -type f | sort'
-rec "$LOG" 'cat apps/backoffice/config/plugins.rb'
-rec "$LOG" 'cat apps/backoffice/src/endpoints/home/index.rb'
-rec "$LOG" 'cat apps/backoffice/src/views/home/index.html.erb'
-rec "$LOG" 'bin/boto g view backoffice products/index'
-rec "$LOG" 'bin/boto g component backoffice stock_badge "count:integer"'
-printf '\n# passo manual: a view lista os produtos e o componente ganha uma acao (o gerador deixa flunk e um <div></div>)\n' >> "$LOG"
-cat > apps/backoffice/src/endpoints/products/index.rb <<'EOF'
-# frozen_string_literal: true
-
-# A page with a fixed list of products: each row renders a stock badge with its own count.
-class Backoffice::Products::Index < Boto::PageEndpoint
-  get "/products"
-
-  computed def products = [{ name: "Caneca", stock: 4 }, { name: "Camiseta", stock: 0 }]
-end
-EOF
-cat > apps/backoffice/src/views/products/index.html.erb <<'EOF'
-<h1>Products</h1>
-<ul>
-  <% products.each do |product| %>
-    <li><%= product[:name] %> <boto-stock-badge [count]="product[:stock]"></boto-stock-badge></li>
-  <% end %>
-</ul>
-EOF
-cat > apps/backoffice/src/components/stock_badge.rb <<'EOF'
-# frozen_string_literal: true
-
-# A badge with the stock count and an action that restocks it in the browser, with no page reload.
-class Backoffice::Components::StockBadge < Boto::Component
-  selector "boto-stock-badge"
-  state :count, Integer
-
-  arg :by, Integer
-  action def restock(by:)
-    self.count = count + by
-  end
-end
-EOF
-cat > apps/backoffice/src/views/_components/stock_badge.html.erb <<'EOF'
-<span>Stock: <%= count %></span>
-<button (click)="restock(by: 1)">Restock</button>
-EOF
-cat > apps/backoffice/test/endpoints/products/index_test.rb <<'EOF'
-# frozen_string_literal: true
-
-require "test_helper"
-
-class Backoffice::Products::IndexTest < Minitest::Test
-  def test_get_products
-    response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
-
-    assert_equal 200, response.status
-    assert_includes response.body, "Caneca"
-    assert_includes response.body, "Stock: 4"
-  end
-end
-EOF
-cat > apps/backoffice/test/components/stock_badge_test.rb <<'EOF'
-# frozen_string_literal: true
-
-require "test_helper"
-
-class Backoffice::Components::StockBadgeTest < Minitest::Test
-  def test_restock_adds_to_the_count
-    badge = Backoffice::Components::StockBadge.build(count: 2)
-
-    badge.restock(by: 1)
-
-    assert_equal 3, badge.count
-  end
-end
-EOF
-rec "$LOG" 'cat apps/backoffice/src/endpoints/products/index.rb'
-rec "$LOG" 'cat apps/backoffice/src/views/products/index.html.erb'
-rec "$LOG" 'cat apps/backoffice/src/components/stock_badge.rb'
-rec "$LOG" 'cat apps/backoffice/src/views/_components/stock_badge.html.erb'
-rec "$LOG" 'bin/boto test backoffice'
-rec "$LOG" 'bin/boto check backoffice'
-# o POST de uma acao precisa do token CSRF, do cookie da sessao e dos snapshots, que vem do HTML da pagina
-cat > "$WORK/action.sh" <<'EOF'
-#!/bin/sh
-# Pede a pagina de produtos e manda o clique "Restock" do primeiro componente, com o token e os snapshots dela.
-J=$(mktemp)
-PAGE=$(curl -s -c "$J" -b "$J" 127.0.0.1:3000/products)
-TOKEN=$(printf '%s\n' "$PAGE" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')
-VIEW=$(printf '%s\n' "$PAGE" | sed -n 's/.*<boto-view [^>]*data-snapshot="\([^"]*\)".*/\1/p')
-BADGE=$(printf '%s\n' "$PAGE" | sed -n 's/.*data-path="boto-stock-badge:0.0" data-snapshot="\([^"]*\)".*/\1/p')
-curl -s -i -b "$J" -c "$J" -X POST -H 'content-type: application/json' -H 'accept: application/json' \
-  -H "X-CSRF-Token: $TOKEN" \
-  --data "{\"v\":1,\"kind\":\"action\",\"view\":\"$VIEW\",\"path\":[\"boto-stock-badge:0.0\"],\"component\":\"$BADGE\",\"changed\":{},\"action\":\"restock\",\"args\":{\"by\":1}}" \
-  127.0.0.1:3000/_boto/web
-echo
-rm -f "$J"
-EOF
-rec "$LOG" 'cat "$WORK/action.sh"'
-# o boto run grava o BOTO_SECRET_KEY no .env.development.local do projeto; o valor sai mascarado na sanitizacao
-cd "$WORK/store"
-bin/boto run backoffice > "$WORK/logs/run-ch12.log" 2>&1 &
-PID=$!
-printf '\n# servidor em segundo plano (bin/boto run backoffice), so pelo tempo dos curl e do script\n$ bin/boto run backoffice &\n' >> "$LOG"
-c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/products"
-c 'sh "$WORK/action.sh"'
-kill $PID; wait $PID 2>/dev/null
-printf '$ kill %s   # encerra o boto run\n' "$PID" >> "$LOG"
-printf '# saida do boto run (stdout e stderr):\n' >> "$LOG"; cat "$WORK/logs/run-ch12.log" >> "$LOG"; echo >> "$LOG"
-sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
-SNAP 12
 # sanitiza os logs: caminhos desta maquina viram $WORK e $BOTO_REPO, e o dono de ls -l vira user
 for f in "$WORK"/logs/*.txt; do
   sed -e "s#$WORK#\$WORK#g" -e "s#$BOTO_REPO#\$BOTO_REPO#g" -e "s/ $(id -un)  / user  /g" \
     -e 's/BOTO_SECRET_KEY=[0-9a-f]*/BOTO_SECRET_KEY=<valor>/g' \
     -e 's/<meta name="csrf-token" content="[^"]*"/<meta name="csrf-token" content="<token>"/g' \
-    -e 's/_backoffice_session=[^;]*/_backoffice_session=<cookie>/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    -e 's/_storefront_session=[^;]*/_storefront_session=<cookie>/g' \
+    -e 's/data-snapshot="[^"]*"/data-snapshot="..."/g' \
+    -e 's/"view":"[^"]*"/"view":"..."/g' -e 's/"component":"[^"]*"/"component":"..."/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
 echo REPLAY_DONE

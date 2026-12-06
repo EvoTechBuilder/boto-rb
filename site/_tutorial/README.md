@@ -1,11 +1,11 @@
-# Tutorial da loja: execução real dos capítulos 1 a 12 (rodada 2)
+# Tutorial da loja: execução real dos capítulos 1 a 11 (rodada 2)
 
 Esta pasta guarda a execução real dos capítulos do tutorial (proposta 0045,
 "Getting started"), com a solution `store`, a webapi `sales`, a library
-`catalog`, a operation `place_order`, o spa `storefront` e o `gateway`. Os
+`catalog`, a operation `place_order`, o projeto web `storefront` e o `gateway`. Os
 capítulos 7 a 11 foram rodados sobre a solution dos capítulos 1 a 6, com as gems
 do repositório reinstaladas num `GEM_HOME` isolado. O `replay.sh` refez a rodada
-inteira (1 a 12) do zero, do mesmo jeito. O capítulo 12 (`web`, com views e
+inteira (1 a 11) do zero, do mesmo jeito. O capítulo 9 (`web`, com views e
 componentes) usa a gem `boto-rb-web`, que também entra no `GEM_HOME` isolado.
 
 As pastas `01-` a `06-` ainda não estão aqui: a saída dos capítulos 1 a 6 fica em
@@ -17,16 +17,16 @@ As pastas `01-` a `06-` ainda não estão aqui: a saída dos capítulos 1 a 6 fi
   `# exit N`. Os `curl` aparecem com o status HTTP e o corpo. Os comandos que
   falharam ficam no arquivo, de propósito.
 - `NN-capitulo/...`: os arquivos que o capítulo cria ou muda, no caminho relativo
-  à solution (a diferença entre dois snapshots). Sem `node_modules`, `dist`,
-  bancos SQLite, logs e o `tsconfig.tsbuildinfo` (cache do `tsc -b`).
+  à solution (a diferença entre dois snapshots). Sem bancos SQLite, logs e o
+  `.env.development.local` (com a `BOTO_SECRET_KEY` que o `bin/dev` grava).
 - `11-deploy/`: a pasta que `boto deploy prepare sales` gera, sem `vendor/` (as
   gems instaladas) e sem os bancos.
 - `replay.sh`: a sequência completa de comandos, na ordem em que rodou. Ele
   apaga a solution anterior e refaz os onze capítulos. No fim, sanitiza os logs:
   o caminho da pasta de trabalho vira `$WORK`, o do repositório vira
-  `$BOTO_REPO` e o dono de `ls -l` vira `user`. No capítulo 12, a chave
-  `BOTO_SECRET_KEY` vira `<valor>`, o token CSRF `<token>` e o cookie da sessão
-  `<cookie>`.
+  `$BOTO_REPO` e o dono de `ls -l` vira `user`. Nos capítulos 9 e 10, a chave
+  `BOTO_SECRET_KEY` vira `<valor>`, o token CSRF `<token>`, o cookie da sessão
+  `<cookie>` e os snapshots assinados `...`.
 - `rec.sh` e `env.sh.example`: auxiliares do `replay.sh`.
 
 ## Como repetir
@@ -64,13 +64,12 @@ Observações:
   os comandos são os mesmos: troque o `ruby -I... exe/boto new` por `boto new`.
 - `bin/setup` (capítulo 2) e `bin/boto bundle` baixam do rubygems as gems de
   terceiros. As `boto-rb*` vêm do `GEM_HOME` local.
-- `npm install` (capítulo 9) precisa de rede.
 - O capítulo 11 precisa do Docker rodando. O `replay.sh` cria a imagem
   `store-sales-tutorial`; ela fica no Docker até você rodar
   `docker image rm store-sales-tutorial`.
-- `bin/dev` roda em segundo plano só durante os `curl` (capítulos 3, 5, 6, 8 e
-  10) e é encerrado em seguida. A porta 3000 foi conferida livre depois de cada
-  uso.
+- `bin/dev` roda em segundo plano só durante os `curl` (capítulos 3, 5, 6, 8, 9
+  e 10) e é encerrado em seguida. A porta 3000 (no capítulo 9, a 3001 do
+  `storefront`) foi conferida livre depois de cada uso.
 - Os nomes das migrations (`2026120319xxxx_...`) mudam a cada execução.
 - O replay inteiro levou menos de 10 minutos nesta máquina, com a imagem Docker
   em cache de uma execução anterior.
@@ -110,19 +109,17 @@ Observações:
     com dev-token, com token errado, POST /orders sem token, /products sem token);
     escrita de index.rb com skip :auth; bin/dev reload; curl /products (200) e /products/1 (401); kill;
     lsof da porta 3000; escrita de index_auth_test.rb e create_auth_test.rb; bin/boto test sales; bin/boto check
-09  bin/boto help add; bin/boto add spa storefront --refs sales; bin/boto bundle; cat Botofile;
-    cat Gemfile.projects; cat apps/storefront/config/plugins.rb; cat apps/storefront/package.json;
-    npm install (em apps/storefront); bin/boto client; bin/boto client --check;
-    escrita de App.tsx (lista produtos com sales.productsIndex()); npm run build (passa);
-    escrita do schema com name renomeado para title; bin/boto client; grep no types.ts;
-    npm run build (falha: TS2339 em App.tsx); volta o schema ao name; bin/boto client;
-    bin/boto client --check; npm run build (passa)
+09  bin/boto help add; bin/boto add web storefront --refs sales; bin/boto bundle; cat Botofile;
+    cat Gemfile.projects; find apps/storefront; cat plugins.rb e a página home; bin/boto g view storefront products/index;
+    bin/boto g component storefront buy_button "product_id:integer"; escrita da página (Sales::ProductRepository),
+    do botão (Sales::PlaceOrder), dos templates, dos testes e do BOOT.app("sales") no test_helper;
+    bin/boto test storefront; bin/boto check; bin/dev & + curl :3001/products + action.sh (clique em Buy) + kill; lsof
 10  bin/boto help add; bin/boto templates install boto-rb-gateway; bin/boto bundle; bin/boto templates list;
     bin/boto add gateway gateway --refs sales,storefront; cat apps/gateway/Gemfile; bin/boto bundle;
     cat Botofile, Gemfile.projects, plugins.rb; gem "boto-rb-management-ui" no Gemfile da raiz; cat Gemfile;
     bin/boto bundle; bin/boto check (3 rodadas, solution inteira);
-    bin/dev & + curl / (gateway), /sales/products, /sales/products/1 com token, /storefront/,
-    /storefront/_boto/telemetry.json, :3900/ e :3900/services.json (management UI) + kill; lsof
+    bin/dev & + curl / (gateway), /sales/products, /sales/products/1 com token, /storefront/products,
+    :3900/ e :3900/services.json (management UI) + kill; lsof
 11  bin/boto help deploy; bin/boto deploy prepare sales --out $WORK/deploy/sales; ls -l; find; cat Botofile,
     Gemfile.projects, .bundle/config; find ... -name "*.sqlite3" | wc -l (0); docker info;
     docker build -f apps/sales/Dockerfile -t store-sales-tutorial .; docker image ls store-sales-tutorial
@@ -156,27 +153,24 @@ Capítulos 7 a 11:
   mudança, sem reiniciar), e `/products/1` continua 401 sem token. Testes:
   32 runs, 0 falhas (dois novos: `index_auth_test.rb` e `create_auth_test.rb`).
   `bin/boto check` sem violação.
-- **09 Frontend:** `bin/boto add spa storefront --refs sales` cria o spa, o
-  cliente `src/api/sales/` e o agente `src/api/boto/`; `bin/boto bundle` acrescenta
-  `boto-rb-telemetry` ao `Gemfile.projects`; `npm install` instala 69 pacotes;
-  `bin/boto client --check` diz "Client up to date". O `App.tsx` lista os produtos
-  com `sales.productsIndex()`, e o `npm run build` (`tsc -b && vite build`) passa,
-  exit 0. Mudança de contrato: `name` vira `title` no `ProductSchema`, `bin/boto
-  client` regenera o cliente, e o `npm run build` falha com `src/App.tsx(18,22):
-  error TS2339: Property 'name' does not exist on type 'ProductSchema'` (exit 1).
-  Volta ao `name`, `bin/boto client` e `client --check` ("Client up to date"), e o
-  build passa de novo (exit 0).
+- **09 Frontend:** `bin/boto add web storefront --refs sales` cria o projeto web;
+  `bin/boto bundle` acrescenta `boto-rb-web` ao `Gemfile.projects`. A página
+  `/products` lê os produtos pelo `Sales::ProductRepository`, e o componente
+  `buy_button` fecha o pedido pela `Sales::PlaceOrder`. `bin/boto test storefront`:
+  4 runs, 0 falhas; `bin/boto check` sem violação em 3 projetos. Com o `bin/dev`,
+  `GET :3001/products` devolve 200 com os dois produtos, e o `action.sh` manda o
+  clique em `Buy` do primeiro: `{"message":"Order 2 placed"}`.
 - **10 Gateway:** `bin/boto templates install boto-rb-gateway` (escreve a gem no
   `Gemfile` da solution), `bin/boto bundle` e `bin/boto add gateway gateway --refs
   sales,storefront` (exit 0, sem editar o `Gemfile` do projeto). O `Gemfile` do
   gateway fica só com `boto-rb-security`, `boto-rb-data` e `sqlite3`. `bin/boto
   check` da solution inteira passa nas 3 rodadas ("No isolation violations in 4
-  projects", com o aviso de telemetria). `bin/dev` sobe a solution inteira e o
+  projects"). `bin/dev` sobe a solution inteira e o
   gateway responde na porta 3000: `GET /` devolve `{"status":"up","panel":"http://127.0.0.1:3000/_boto"}`;
   `GET /sales/products` sem token devolve 200 (endpoint público); `GET
-  /sales/products/1` com `dev-token` devolve 200; `GET /storefront/` devolve o HTML
-  do Vite com a `<meta name="boto-telemetry">`. Depois do `kill`, a porta 3000
-  ficou livre e nenhum processo ruby ou node escutava.
+  /sales/products/1` com `dev-token` devolve 200; `GET /storefront/products` devolve a
+  página do capítulo 9, com o runtime em `/storefront/boto-web/`. Depois do
+  `kill`, a porta 3000 ficou livre.
 - **11 Deploy:** `bin/boto deploy prepare sales --out ...` gera a pasta com
   `Botofile` reduzido (só `sales` e `catalog`), `Gemfile`, `Gemfile.lock`,
   `Gemfile.projects`, `.bundle/config` (`BUNDLE_WITHOUT` com os grupos de
@@ -184,7 +178,7 @@ Capítulos 7 a 11:
   e o `vendor/bundle` com as 40 gems instaladas. Nenhum `.sqlite3` vai para a pasta
   (`find ... -name "*.sqlite3" | wc -l` dá 0). `storefront` e `gateway` ficam de
   fora ("skipped"). `docker build -f apps/sales/Dockerfile -t store-sales-tutorial
-  .` (raiz da solution) passa, exit 0; a imagem tem 343 MB em disco. O Docker está
+  .` (raiz da solution) passa, exit 0; a imagem tem 344 MB em disco. O Docker está
   disponível nesta máquina (`docker info`).
 
 ## Problemas encontrados
@@ -211,22 +205,18 @@ Pontos que continuam abertos:
    `boto: unknown template "gateway" (...; is its gem in the Gemfile?)`, exit 1.
    O `README` de `boto-rb-gateway` diz que o `add` escreve a gem no `Gemfile` do
    projeto; com a gem na solution, ele não escreve.
-2. **Aviso esperado no `check`:** `storefront: uses :telemetry but production has
-   no BOTO_MONITOR_URL, so it collects nothing`. O tutorial não define a variável
-   de produção; o aviso aparece em todo `check` da solution com o spa.
+2. **O `storefront` precisa do `sales` de pé.** A página e o botão usam o
+   repository do `sales`, que conecta o banco quando o app do `sales` sobe. Com
+   a solution inteira (`bin/dev`) funciona; `boto run storefront` sozinho falha
+   com `Boto::Database::MissingDatabaseError: Sales has no database`. Nos testes,
+   o `test_helper.rb` sobe o `sales` (`BOOT.app("sales", env_name: "test")`).
 3. **`Gemfile.projects` da pasta de deploy não é reduzido.** Ele ainda lista as
-   gems dos grupos que o deploy não instala (`boto-rb-telemetry` do storefront e
+   gems dos grupos que o deploy não instala (`boto-rb-web` do storefront e
    os grupos do gateway). O bundle avisa `Gems in the groups ... were not
    installed` e não as instala. Cosmético.
 4. **A imagem usa as gems publicadas.** O `bundle install` do Dockerfile baixa
    `boto-rb*` 0.31.0 do rubygems (`Fetching boto-rb 0.31.0`), não as gems deste
    checkout. Mudanças locais no core não aparecem na imagem.
-5. **`npm install` (capítulo 9):** `npm audit` reporta 1 vulnerabilidade de
-   severidade alta, e o npm avisa que o script do `esbuild` não está aprovado. Não
-   mexi nas dependências.
-6. **Vite no encerramento:** ao dar `kill` no `bin/dev`, o Vite imprime `[vite]
-   Pre-transform error: The service is no longer running`. É só ruído do
-   encerramento, depois do último `curl`.
-7. **Dono de `ls -l`.** O dono é o usuário local, no grupo `wheel` nesta máquina. Troquei
+5. **Dono de `ls -l`.** O dono é o usuário local, no grupo `wheel` nesta máquina. Troquei
    só o dono por `user` e mantive `wheel`, em vez de escrever `staff`, para não
    inventar o grupo da saída.

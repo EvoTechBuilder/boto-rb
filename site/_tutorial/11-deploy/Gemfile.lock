@@ -50,8 +50,9 @@ GEM
     boto-rb-security (0.35.0)
       boto-rb (= 0.35.0)
       jwt (~> 3.0)
-    boto-rb-telemetry (0.35.0)
+    boto-rb-web (0.35.0)
       boto-rb (= 0.35.0)
+      boto-rb-security (= 0.35.0)
     console (1.38.0)
       fiber-annotation
       fiber-local (~> 1.1)
@@ -80,7 +81,7 @@ GEM
     io-stream (0.14.0)
       openssl (>= 3.3)
     json (3.2.0)
-    jwt (3.3.2)
+    jwt (3.4.0)
       base64
     localhost (1.8.0)
       bake
@@ -144,7 +145,7 @@ DEPENDENCIES
   boto-rb-gateway
   boto-rb-management-ui
   boto-rb-security (~> 0.35.0)
-  boto-rb-telemetry (~> 0.35.0)
+  boto-rb-web (~> 0.35.0)
   minitest (~> 6.0)
   sqlite3 (~> 2.0)
 
@@ -159,13 +160,13 @@ CHECKSUMS
   bake (0.25.0) sha256=a47bdc6a26addc048827debc36fe27bb4d5d71ac2958ad910b5386e9baf49869
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
-  boto-rb (0.35.0) sha256=ca305d27db1ffe3ff14875fce3fad7610d13eb8b147472a7ab3392ff8e4f906c
-  boto-rb-cli (0.35.0) sha256=136f19896c4e02bf414abe08d9c99d89a80f50b1b2af341e73c604745a12e4de
-  boto-rb-data (0.35.0) sha256=0848117487e405a381b9b11bc503624b1bbd64dfaf15edc5a68adaea04d2e660
-  boto-rb-gateway (0.35.0) sha256=1e22259bfbc206234f2201a61dab7226345c36234d998dd32266b4e60dc5a757
-  boto-rb-management-ui (0.35.0) sha256=c916c2b8730be0dbae225e9ed4a5fabbfb7fa224689a07b8489ee1b0137162f8
-  boto-rb-security (0.35.0) sha256=725273672cd611b88d393817af8fd1b6731b30983b8a6f7a1c9282db7418cf83
-  boto-rb-telemetry (0.35.0) sha256=3ba81f3ade198856cb03ac16c406ad430b4db81414889cccf6f4dc4ecaffc37d
+  boto-rb (0.35.0) sha256=ca28390cecdb0efde36acb7e2b234d247bfb46a79c8ef40e4fc4ea60cb524685
+  boto-rb-cli (0.35.0) sha256=bc66e832641caec625940e89f704deb82925de4e43d9ca1cc9b38f2d77aeca5a
+  boto-rb-data (0.35.0) sha256=db5d518e78843a258297074ecbb46720cca598f956f951268cbf4d3c2a4af302
+  boto-rb-gateway (0.35.0) sha256=dd9be73ad5c1f8aea20cd1f3cb73492cdf59d820a7bfe83585f4885cb7342a88
+  boto-rb-management-ui (0.35.0) sha256=0387faff9c90dcc1a7a3eff84f26fe9a367f83f7eb8de53cf7abf90668a4c961
+  boto-rb-security (0.35.0) sha256=7a005fbe35b275651743f20e712f8907ee54938d83c3bc0861623f334461229a
+  boto-rb-web (0.35.0) sha256=83aef26088306abed26c2981cb2a719d5104c7be8266a09137f39b1f73cc072f
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   falcon (0.57.0) sha256=c9b060bc23a3b90a80376078aae037d8f48e0b2f12f5f30f360d4b29d7baf0f7
@@ -176,7 +177,7 @@ CHECKSUMS
   io-event (1.22.3) sha256=1b12f144898bd36b689ee1e0898750fc04adf039188c7e24a05f21fa63cc6adb
   io-stream (0.14.0) sha256=07d9b13ea2066ccbbc761fff8d69ad5a31e47561d31e02cc271f3ed9c1a8f1cd
   json (3.2.0) sha256=4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87
-  jwt (3.3.2) sha256=8240002e6f9a68fd5b9a05ed5cc1493ac90bfdcfd8ff10faa3831f67f7fb60ad
+  jwt (3.4.0) sha256=e1a3211c224b2b7927c5ef8c7324721b03c45681fdbeb9fd0ce37543b777ab66
   localhost (1.8.0) sha256=df7ea825b4f64949c588c17efac86bc47ddc4460d723778abe933b71759b2701
   marcel (2.1.0) sha256=f8b0327111dc7e516331eeefe052e981ce50e2bd826c1042a53cdf047fcc3512
   minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e

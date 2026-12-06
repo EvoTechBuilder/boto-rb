@@ -196,7 +196,7 @@ docker image ls store-sales-tutorial
 
 ```text
 IMAGE                         ID             DISK USAGE   CONTENT SIZE   EXTRA
-store-sales-tutorial:latest   e8ce181e3d15        343MB         96.1MB        
+store-sales-tutorial:latest   b480f1ebad40        344MB         96.2MB        
 ```
 
 A imagem contém só o `sales`, o `catalog` e as gems de produção. O `storefront` e o `gateway` não entram nela: cada um vai para o seu próprio deploy.
@@ -207,4 +207,4 @@ Quando terminar, apague a imagem de teste com `docker image rm store-sales-tutor
 **O que aconteceu.** O `boto deploy prepare` gerou uma solution reduzida, com só o fecho de referências do serviço e as gems de produção. O Dockerfile a empacota numa imagem própria, e cada serviço tem a sua. Quem sobe a imagem roda `boto deploy`, que serve o `sales` sem reload, em produção. Veja [Deploy]({{ '/guide/deploy/' | relative_url }}).
 {: .note }
 
-O próximo capítulo, [Páginas renderizadas no servidor]({{ '/getting-started/server-rendered-pages/' | relative_url }}), adiciona à solution um projeto `web`: páginas com estado, ações e componentes.
+Você chegou ao fim do tutorial. Para o que não foi coberto aqui, comece pelo [Guia]({{ '/guide/' | relative_url }}), e para a lista completa de comandos, pela [referência da CLI]({{ '/reference/cli/' | relative_url }}).

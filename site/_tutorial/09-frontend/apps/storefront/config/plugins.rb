@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
-# Plugins of the frontend's server, in the order they run. config/environments/<env>/plugins.rb changes their options
-# or removes them.
+# Plugins of storefront, in the order they run. The sessions key comes from BOTO_SECRET_KEY outside development.
+# hosts needs ALLOWED_HOSTS outside development (a comma list); config/environments/<env>/plugins.rb changes them.
 Boto::Plugin.configure do |plugin|
-  # Probes: GET /health/live (always 200) and GET /health/ready (503 while a check fails). No token needed.
   plugin.use :health
-  # Browser telemetry: the page's vitals and errors go to POST <base>_boto/rum and are relayed to the management ui.
-  plugin.use :telemetry, browser: {}
+  plugin.use :hosts, allow: plugin.env.fetch("ALLOWED_HOSTS", "").split(",").reject(&:empty?)
+  plugin.use :secure_headers
+  plugin.use :sessions
+  plugin.use :csrf
 end

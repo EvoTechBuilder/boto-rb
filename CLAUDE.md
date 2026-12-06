@@ -639,7 +639,7 @@ planos em `docs/plans/`.
   `boto-rb-web`, plugins `:sessions`, `:csrf` e `:secure_headers`, geradores
   `view` e `component`, testes ponta a ponta com Playwright).
 - **Fase 4 (em andamento)**: site de docs entregue (proposta 0045: `site/`,
-  inglês e português, tutorial de 12 capítulos rodado de verdade, guia e
+  inglês e português, tutorial de 11 capítulos rodado de verdade, guia e
   referência; o README só aponta para ele) e geradores entre projetos
   (proposta 0046) e o management-ui (proposta 0047: painel e monitor fora
   do gateway); faltam exemplos e o beta num serviço real da Evo antes do
