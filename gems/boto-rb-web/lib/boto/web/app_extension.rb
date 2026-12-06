@@ -32,9 +32,15 @@ module Boto
         install_events(builder, runtime)
         install_assets(builder, runtime.modules)
         install_project_files(builder, runtime, layout)
+        install_route_labels(builder, runtime.route_labels)
       end
 
       private
+
+      # The actions, refresh, block and mount are not routes of the router: their labels are for the metrics.
+      def install_route_labels(builder, labels)
+        labels.each_route { builder.label("POST", _1, kind: :action) }
+      end
 
       # The project's stylesheet is built once at boot; its hooks are read on request in development only.
       def install_project_files(builder, runtime, layout)

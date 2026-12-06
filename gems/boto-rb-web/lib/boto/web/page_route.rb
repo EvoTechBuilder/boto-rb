@@ -49,7 +49,9 @@ module Boto
       # The view's own title when it defines one, else the project's name.
       def page_title(page) = page.respond_to?(:title) ? page.title : self.class.runtime.project_name
 
+      # The transport left the page's route here; an action is the raw route until the dispatcher names it.
       def action_response
+        env[Boto::App::ROUTE_KEY] = AppExtension::ACTIONS_PATH
         status, body = self.class.runtime.dispatcher.call(env[ENVELOPE_KEY], env:)
         response = Transports.json(status, body)
         PageCookies.apply(env, response.headers)

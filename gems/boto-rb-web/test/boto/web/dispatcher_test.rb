@@ -12,6 +12,8 @@ class DispatcherTest < Minitest::Test
   KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: "0123456789abcdef0123456789abcdef-dispatch")
   TTL = 12 * 3600
   REGISTRY = Boto::Web::Registry.new(components: [DispatchBadge], views: [DispatchPage, DispatchFresh, DispatchPanel])
+  # The fixtures are top-level classes, so their labels keep the whole name (dispatch_page).
+  LABELS = Boto::Web::RouteLabels.new(registry: REGISTRY, namespace: Object)
   BUMP = { "by" => 1 }.freeze
 
   def setup
@@ -20,8 +22,8 @@ class DispatcherTest < Minitest::Test
     @dispatcher = dispatcher
   end
 
-  def dispatcher(registry: REGISTRY, snapshot: @snapshot)
-    Boto::Web::Dispatcher.new(snapshot:, renderer: @renderer, registry:)
+  def dispatcher(registry: REGISTRY, snapshot: @snapshot, route_labels: LABELS)
+    Boto::Web::Dispatcher.new(snapshot:, renderer: @renderer, registry:, route_labels:)
   end
 
   def page_token(**attrs) = @snapshot.dump(DispatchPage.build(id: 1, page: 1, **attrs))
@@ -289,6 +291,60 @@ class DispatcherTest < Minitest::Test
     _, without_request = @dispatcher.call(action("bump", args: BUMP))
 
     assert_equal without_request["states"], with_request["states"]
+  end
+
+  def test_an_action_of_the_page_writes_its_label_on_the_env
+    env = {}
+    @dispatcher.call(action("bump", args: BUMP), env:)
+
+    assert_equal "/_boto/web/dispatch_page#bump", env["boto.route"]
+  end
+
+  def test_an_action_and_a_refresh_of_a_child_write_their_labels
+    env = {}
+    @dispatcher.call(child, env:)
+    assert_equal "/_boto/web/dispatch_badge#hit", env["boto.route"]
+
+    env = {}
+    @dispatcher.call(child(kind: "refresh", inputs: { "count" => "3" }), env:)
+    assert_equal "/_boto/web/dispatch_badge#refresh", env["boto.route"]
+  end
+
+  def test_a_refresh_and_a_block_of_the_page_write_their_labels
+    env = {}
+    @dispatcher.call(refresh(view: page_token), env:)
+    assert_equal "/_boto/web/dispatch_page#refresh", env["boto.route"]
+
+    env = {}
+    @dispatcher.call(block("b1"), env:)
+    assert_equal "/_boto/web/dispatch_page#block", env["boto.route"]
+  end
+
+  def test_a_mount_writes_the_label_of_the_child
+    env = {}
+    @dispatcher.call(mount, env:)
+
+    assert_equal "/_boto/web/dispatch_badge#mount", env["boto.route"]
+  end
+
+  def test_a_request_refused_before_its_target_writes_no_label
+    token = page_token
+    tampered = token[0..-2] + (token[-1] == "A" ? "B" : "A")
+    refused = [action("bump", args: BUMP, view: tampered), action("nope"), action("mount"), block("b9"),
+               mount(path: ["dispatch-other:0"])]
+
+    refused.each do |envelope|
+      env = {}
+      @dispatcher.call(envelope, env:)
+
+      assert_nil env["boto.route"], envelope.inspect
+    end
+  end
+
+  def test_a_frozen_env_is_answered_without_a_label
+    status, = @dispatcher.call(action("bump", args: BUMP), env: {}.freeze)
+
+    assert_equal 200, status
   end
 
   # Not frozen: a frozen env is a page built without a request (see PageEndpoint#request).

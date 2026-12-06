@@ -7,9 +7,10 @@ module Boto
     class Dispatcher
       class UnknownAction < Boto::Error::BadRequest; end
 
-      def initialize(snapshot:, renderer:, registry:)
+      def initialize(snapshot:, renderer:, registry:, route_labels: RouteLabels::NONE)
         @snapshot = snapshot
         @renderer = renderer
+        @route_labels = route_labels
         @views = ViewLoader.new(snapshot:, registry:)
         @children = ChildPath.new(renderer:, registry:)
       end
@@ -20,7 +21,7 @@ module Boto
 
         view, component = load_targets(envelope, env)
         instance = component || view
-        blocks = run(instance, envelope)
+        blocks = run(instance, envelope, env)
         body = Protocol.result(
           view: @snapshot.dump(view), component: component && @snapshot.dump(component),
           states: states_of(instance), events: events_of(instance), blocks:
@@ -58,6 +59,7 @@ module Boto
       def mount(envelope, env)
         view = page(envelope, env)
         klass = @children.class_at(view.class, envelope["path"])
+        label_route(env, klass, :mount)
         segment = envelope["path"].last
         html = @renderer.render_child(klass, inputs: mount_inputs(klass, envelope["inputs"]),
                                              tag: segment.rpartition(":").first, path: segment, attrs: "")
@@ -73,16 +75,31 @@ module Boto
         inputs
       end
 
-      def run(instance, envelope)
-        return render_block(instance, envelope["block"]) if envelope["kind"] == "block"
+      def run(instance, envelope, env)
+        return render_block(instance, envelope["block"], env) if envelope["kind"] == "block"
 
-        envelope["kind"] == "action" ? invoke(instance, envelope) : instance.refresh
+        envelope["kind"] == "action" ? invoke(instance, envelope, env) : refresh(instance, env)
         changed_blocks(instance, envelope["changed"])
       end
 
-      def invoke(instance, envelope)
+      def refresh(instance, env)
+        label_route(env, instance.class, :refresh)
+        instance.refresh
+      end
+
+      # The label is written once the action is found, so a 422 on its args still names the action.
+      def invoke(instance, envelope, env)
         method_name = action_name(instance.class, envelope["action"])
+        label_route(env, instance.class, envelope["action"])
         instance.public_send(method_name, **action_arguments(instance.class, method_name, envelope["args"]))
+      end
+
+      # The label is the one the table holds for the name the browser sent, which equals the declared action's name.
+      def label_route(env, klass, key)
+        label = @route_labels.for(klass, key)
+        return if label.nil? || env.frozen?
+
+        env[Boto::App::ROUTE_KEY] = label
       end
 
       def action_name(klass, name)
@@ -97,9 +114,10 @@ module Boto
         klass.coerce_args(action, picked)
       end
 
-      def render_block(instance, id)
+      def render_block(instance, id, env)
         raise Protocol::BadRequest, "unknown block #{id}" unless block_ids(instance).include?(id)
 
+        label_route(env, instance.class, :block)
         { id => @renderer.render_block(instance, id) }
       end
 
