@@ -73,6 +73,10 @@ Escolhidos no `boto add <template>`:
   `ChildPath`, inputs coagidos; resposta `mounted` com o HTML). Nos testes,
   `build` monta a instância (roda o `mount`; a página aceita `env:`) e
   `Boto::Component.render(instancia)` devolve o HTML do template, sem app.
+  Com `:telemetry` (proposta 0053), cada página e cada ação, `refresh`,
+  `block` e `mount` têm série própria: `POST /_boto/web/<classe>#<nome>`
+  (`Boto::Web::RouteLabels`, montado no boot e escrito no `boto.route` pelo
+  `Dispatcher`); a aba Serviços lista as páginas (selo `page`).
 - **spa** (propostas 0040 e 0041): frontend React com Vite e TypeScript
   (`Boto::Templates.frontend?`, `t.frontend true`), com `config/plugins.rb`
   (`:health` e `:telemetry, browser: {}`) e, em solution com
@@ -455,7 +459,9 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   `:health`, é um agente que mede requests por rota e status, operations,
   erros agrupados por classe e linha, traces amostrados (com spans de SQL
   pelo `Boto::Database::QueryHook`) e runtime (CPU, memória, GC, pool), com
-  séries pré-alocadas (sem alocar por request) e uma linha JSON de log por
+  séries pré-alocadas a partir de `App#route_labels` (endpoints, páginas,
+  rotas cruas e os rótulos que uma extensão declara com `Builder#label`;
+  sem alocar por request) e uma linha JSON de log por
   request. Opções: `filter:`, `log:`, `sample:`, `slow:`. Manda um lote por
   worker a cada intervalo a `<BOTO_MONITOR_URL>/ingest` (com
   `BOTO_MONITOR_TOKEN`); em development entrega no mesmo processo

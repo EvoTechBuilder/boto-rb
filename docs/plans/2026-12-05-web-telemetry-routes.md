@@ -2,6 +2,13 @@
 
 Proposta: [0053](../proposals/0053-web-telemetry-routes.md).
 
+**Status: concluído.** Commits 8c430ab (core), 2243f92 (telemetry), 28d9b81
+(management-ui) e 351ac95 (web). Desvios: `Builder#endpoint` lê o par
+`[verb, path]` de `catalog.routes` (a entrada só guarda o caminho); os tipos
+`refresh`, `block` e `mount` são chaves Symbol na tabela, para uma ação com o
+mesmo nome não pegar o rótulo do tipo; o rótulo da ação é escrito antes da
+coerção dos args, então um 422 de argumento conta na série da ação.
+
 ## Objetivo
 
 Cada página e cada ação de um projeto web viram um rótulo de rota que o
@@ -101,3 +108,16 @@ lista as páginas.
   `web_page` contra o commit anterior.
 - CHANGELOG (`Added`), site nas duas línguas (`guide/telemetry.md` e
   `guide/views.md`), plano concluído, `sync-claude-context`.
+
+## Benchmark (contra d59c261, YJIT, 3 rodadas, mediana)
+
+| Cenário | Métrica | Antes | Depois | Variação |
+|---|---|---|---|---|
+| web_page | allocs/req | 173,0 | 173,0 | 0 |
+| web_action | allocs/req | 283,01 | 283,01 | 0 |
+| web_page | req/s | 19.632 | 19.662 | +0,2% |
+| web_action | req/s | 12.190 | 11.870 | -2,6% |
+
+O req/s e o p99 variaram muito entre as duas rodadas, também no `hello`, cujo
+caminho de request não mudou (rodada 1: `web_action` 6.074 -> 10.374;
+rodada 2: 12.190 -> 11.870). A medida estável, as alocações, não mudou.
