@@ -1,15 +1,20 @@
 name: Docs
 
 on:
-  # Only a release tag publishes the site; the release skill writes its version in the pages before tagging.
+  # A push to main that touches the site publishes it, and so does a release tag (the release skill writes
+  # its version in the pages before tagging). GitHub skips the paths filter for tags.
   push:
+    branches: [main]
     tags: ["v*"]
+    paths:
+      - "site/**"
+      - ".github/workflows/docs.yml"
   pull_request:
     # A pull request only runs the build, so broken links fail before merge.
     paths:
       - "site/**"
       - ".github/workflows/docs.yml"
-  # Runs on a tag republish that tag; on a branch it only builds.
+  # Run on main or on a tag, it republishes; on another branch it only builds.
   workflow_dispatch:
 
 permissions:
@@ -48,13 +53,20 @@ jobs:
           working-directory: site
 
       # The base path stays the one in _config.yml (/boto-rb), which the link check below swaps away.
-      # A tag older than the latest one (a patch to an old line) builds but does not replace the published site.
+      # main always publishes. A tag older than the latest one (a patch to an old line) builds but does not
+      # replace the published site. A pull request or another branch only builds.
       - name: Resolve version
         id: version
-        if: github.ref_type == 'tag'
+        if: github.event_name != 'pull_request'
         run: |
-          latest=$(git tag --list 'v*' --sort=-v:refname | head -1)
-          echo "latest=$([ "$GITHUB_REF_NAME" = "$latest" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          publish=false
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            publish=true
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            latest=$(git tag --list 'v*' --sort=-v:refname | head -1)
+            [ "$GITHUB_REF_NAME" = "$latest" ] && publish=true
+          fi
+          echo "latest=$publish" >> "$GITHUB_OUTPUT"
 
       - name: Build site
         env:

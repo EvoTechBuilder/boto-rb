@@ -330,7 +330,7 @@ boto/
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra
 ├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
-└── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages a cada tag `v*`
+└── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages a cada push na `main` em `site/` e a cada tag `v*`
 ```
 
 Ainda não existe: `examples/` (solutions completas de exemplo).

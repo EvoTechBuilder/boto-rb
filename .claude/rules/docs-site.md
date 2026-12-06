@@ -31,8 +31,8 @@ O inglês é o idioma padrão, na raiz de `site/`; o português fica em
   `site/_tutorial/` (arquivos e `output.txt` de uma execução real, repetível
   com o `replay.sh`). Mudou o comportamento que o tutorial mostra: rode o
   capítulo de novo e atualize `_tutorial/` e as duas línguas.
-- **Publicação:** o `docs.yml` publica só no push de uma tag `v*`, e só se
-  ela for a maior; push na `main` não publica. Pull request só roda a prova.
+- **Publicação:** o `docs.yml` publica no push na `main` que mexe em `site/`
+  (ou no próprio workflow) e no push de uma tag `v*`, só se ela for a maior. Pull request só roda a prova.
   A versão escrita nas páginas e em `_tutorial/` é trocada pela skill
   `release`, antes da tag.
 - **Referência:** todo comando do CLI tem um título `` `boto <comando>` `` em
