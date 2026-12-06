@@ -90,7 +90,7 @@ Without the gem, `boto run` warns when a service uses `:telemetry`, because noth
 
 The tabs show only what the run has:
 
-- **Services:** always. Each service with its prefix, port, health (called in the same process), routes, links to the OpenAPI and Swagger, and the variables of the solution and of each project, with passwords, tokens and keys masked. Also in JSON, at `/services.json`.
+- **Services:** always. Each service with its prefix, port, health (called in the same process), routes (in a web project, the pages too, with the `page` badge), links to the OpenAPI and Swagger, and the variables of the solution and of each project, with passwords, tokens and keys masked. Also in JSON, at `/services.json`.
 - **Gateway:** only with a gateway project. It shows the gateway's mount table: the prefix, the kind (service or spa), the target, the port, the address and the health of each entry.
 - **Monitor:** only when a service uses `:telemetry`. It shows the solution and each service for the chosen period. A service has the routes, errors, traces and runtime; a service with `:database` also has the N+1 tab, one with `streams` has the streams, and a spa has the pages, the JavaScript errors, the APIs, the traces and the runtime.
 

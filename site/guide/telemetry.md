@@ -133,6 +133,8 @@ with no monitoring cost. `boto check` warns when a project uses
 Requests without a route (404 and 405) go to a series with `route: null`. Unknown
 verbs go to `_OTHER`, so no client creates new series by inventing verbs.
 
+In a web project, each page has its own series (the verb and route of its `get`, with the `operationId`), and so does each action: `POST /_boto/web/<class>#<action>`, with the class without the project's namespace, in snake_case (`POST /_boto/web/components/buy_button#buy`). The `refresh`, `block` and `mount` of each view and component use the kind's name in place of the action. The labels are built at boot from the project's classes: a name the browser invents creates no series, and an invalid envelope counts under `POST /_boto/web`. See [Views]({{ '/guide/views/' | relative_url }}).
+
 The series are sums of integers and floats in a pre-allocated array. None of this
 allocates a hash per request.
 

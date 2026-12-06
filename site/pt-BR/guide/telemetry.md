@@ -134,6 +134,8 @@ Requests sem rota (404 e 405) vão para uma série com `route: null`. Verbos
 desconhecidos vão para `_OTHER`, então nenhum cliente cria séries novas
 inventando verbos.
 
+Num projeto web, cada página tem a própria série (o verbo e a rota do `get`, com o `operationId`), e cada ação também: `POST /_boto/web/<classe>#<ação>`, com a classe sem o namespace do projeto, em snake_case (`POST /_boto/web/components/buy_button#buy`). O `refresh`, o `block` e o `mount` de cada view e componente usam o nome do tipo no lugar da ação. Os rótulos são montados no boot, a partir das classes do projeto: um nome que o navegador inventa não cria série, e um envelope inválido conta em `POST /_boto/web`. Veja [Views]({{ '/guide/views/' | relative_url }}).
+
 As séries são somas de inteiros e floats em um array pré-alocado. Nada disso
 aloca um hash por request.
 

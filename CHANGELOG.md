@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb`: `App#route_labels` lists the routes a metric is counted under: the endpoints (with their `operationId`), the pages and raw routes an app extension adds, and the labels it declares with the new `Builder#label` (proposal 0053).
+- `boto-rb-web`: each action, refresh, block and mount of a view or component is labeled `POST /_boto/web/<class>#<name>` (the class without the project's namespace, in snake_case), built at boot and written to `env["boto.route"]` once the snapshot and the action are checked.
+- `boto-rb-telemetry`: the route series come from `App#route_labels`, so a web project gets one series per page and per action instead of the series without a route.
+- `boto-rb-management-ui`: the Services tab lists the pages of a web project with a `page` badge, and `/services.json` gives each route a `kind`.
+
 ## [0.35.0] - 2026-12-05
 
 ### Added

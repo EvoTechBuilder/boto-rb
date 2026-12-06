@@ -419,6 +419,10 @@ publish("orders", :changed, nil)
 - **States that `mount` does not assign** (an open menu, the text the user is typing) stay as they are.
 - **Without `:pubsub`:** the page never receives anything; `boto check` warns.
 
+## Telemetry
+
+With `plugin.use :telemetry` in `config/plugins.rb` (and the `boto-rb-telemetry` gem in the project's Gemfile), the management UI's monitor shows one row per page and one per action (`POST /_boto/web/components/buy_button#buy`), and the Services tab lists the pages with the `page` badge. The template does not turn the plugin on. See [Telemetry]({{ '/guide/telemetry/' | relative_url }}).
+
 ## Tests
 
 Views and components are tested in Ruby, without a browser. `build` assembles the component with its inputs and runs `mount`; the actions are plain methods and can be called directly:

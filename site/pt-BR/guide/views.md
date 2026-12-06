@@ -419,6 +419,10 @@ publish("orders", :changed, nil)
 - **Estados que o `mount` não atribui** (um menu aberto, o texto que o usuário digita) continuam como estão.
 - **Sem `:pubsub`:** a página nunca recebe nada; o `boto check` avisa.
 
+## Telemetria
+
+Com `plugin.use :telemetry` no `config/plugins.rb` (e a gem `boto-rb-telemetry` no Gemfile do projeto), o monitor do management-ui mostra uma linha por página e uma por ação (`POST /_boto/web/components/buy_button#buy`), e a aba Serviços lista as páginas com o selo `page`. O template não liga o plugin. Veja [Telemetria]({{ '/guide/telemetry/' | relative_url }}).
+
 ## Testes
 
 Views e componentes são testados em Ruby, sem navegador. `build` monta o componente com os inputs e roda o `mount`; as ações são métodos comuns e podem ser chamadas direto:
