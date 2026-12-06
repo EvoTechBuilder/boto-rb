@@ -30,7 +30,7 @@ module Boto
       attr_reader :agent
 
       def attach(app)
-        @routes = app.endpoints.map { |endpoint| [*app.route_for(endpoint), Boto::OpenAPI.operation_id(endpoint)] }
+        @routes = app.route_labels.map { |label| [label.verb, label.route, label.operation] }
         @title = app.title
         @rate_limit = rate_limit_of(app)
         attach_stream_observer(app)

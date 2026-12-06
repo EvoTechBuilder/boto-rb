@@ -74,19 +74,14 @@ class TelemetryPluginTest < Minitest::Test
     @batches ||= []
   end
 
-  # Routes come from the app at attach, as App#start hands them over; this one declares the route the tests use.
-  # An endpoint as the app hands it over: its name gives the operationId, its route the verb and path.
-  FakeEndpoint = Struct.new(:name, :route)
-  USERS_SHOW = FakeEndpoint.new("Pedidos::Users::Show", ["GET", "/users/:id"]).freeze
+  # Routes come from the app at attach, as App#start hands them over (App#route_labels): verb, route and operationId.
+  FakeLabel = Struct.new(:verb, :route, :operation)
+  USERS_SHOW = FakeLabel.new("GET", "/users/:id", "Pedidos::Users::Show").freeze
 
-  RoutesApp = Struct.new(:endpoints, :title) do
-    def route_for(endpoint) = endpoint.route
-  end
+  RoutesApp = Struct.new(:route_labels, :title)
 
   # An app with the stream observer slot of the core (App#stream_observer=), as the plugin sees it.
-  StreamingRoutesApp = Struct.new(:endpoints, :title, :stream_observer) do
-    def route_for(endpoint) = endpoint.route
-  end
+  StreamingRoutesApp = Struct.new(:route_labels, :title, :stream_observer)
 
   def test_the_plugin_gives_the_app_its_stream_series_and_ships_them
     app = StreamingRoutesApp.new([USERS_SHOW], "Pedidos")
@@ -232,6 +227,35 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal "PedidosShow", routes_row(batch, route: "/orders/:id", status: 200)[:operation]
     assert_equal 1, routes_row(batch, route: nil, status: 404)[:count]
     assert_equal ["RuntimeError"], batch[:errors].map { |group| group[:class] }
+  end
+
+  # The extension adds a raw route and a label of the web actions, which no endpoint owns.
+  def extension_routes
+    lambda do |builder|
+      builder.raw("GET", "/raw", ->(_env) { [200, {}, ["ok"]] })
+      builder.label("POST", "/_boto/web/x#y", kind: :action)
+      builder.raw("POST", "/act", lambda { |env|
+        env["boto.route"] = "/_boto/web/x#y"
+        [200, {}, ["ok"]]
+      })
+    end
+  end
+
+  def test_a_real_app_counts_extension_routes_and_their_action_labels
+    telemetry = plugin(log: false, transport: ->(batch) { batches << batch })
+    app = Boto::App.new(namespace: TelemetryFakes::Pedidos, plugins: [telemetry], env_name: "production",
+                        error_output: StringIO.new, extensions: [extension_routes])
+    app.start
+    rack = Rack::MockRequest.new(app)
+
+    assert_equal 200, rack.get("/raw").status
+    assert_equal 200, rack.post("/act").status
+    telemetry.agent.flush
+
+    batch = batches.last
+    assert_equal 1, routes_row(batch, route: "/raw", status: 200)[:count]
+    assert_equal 1, routes_row(batch, route: "/_boto/web/x#y", status: 200)[:count]
+    assert_nil routes_row(batch, route: nil, status: 200)
   end
 
   def test_http_must_be_true_or_false
@@ -445,9 +469,7 @@ class TelemetryPluginTest < Minitest::Test
     end
   end
 
-  PluginsApp = Struct.new(:endpoints, :title, :plugins) do
-    def route_for(endpoint) = endpoint
-  end
+  PluginsApp = Struct.new(:route_labels, :title, :plugins)
 
   def built_with_project(dir, **options)
     Boto::Plugins::Telemetry.new(env_name: "production", project_dir: dir, env: Boto::Env.new({}),
