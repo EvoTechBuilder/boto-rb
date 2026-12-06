@@ -97,9 +97,11 @@ module Boto
         endpoint_plugins: @endpoint_plugins, env_name: env_name, env: env,
         router: @router, entry_builder: @entry_builder
       )
-      Builder.new(namespace: namespace, env: env, env_name: env_name, options: extension_options,
-                  catalog: @catalog, router: @router, runner: @endpoint_runner,
-                  project_layout: project_layout).install(extensions)
+      builder = Builder.new(namespace: namespace, env: env, env_name: env_name, options: extension_options,
+                            catalog: @catalog, router: @router, runner: @endpoint_runner,
+                            project_layout: project_layout)
+      builder.install(extensions)
+      @route_labels = build_route_labels(builder.labels)
       @router.compile
       @handler = build_handler(middlewares)
       @openapi = build_openapi
@@ -113,6 +115,10 @@ module Boto
     def endpoints
       @catalog.endpoints
     end
+
+    # Every route a metric can be counted under: the endpoints first (with their operationId), then the routes and
+    # labels the extensions added. Built at boot.
+    def route_labels = @route_labels
 
     def call(env)
       response = handle(env)
@@ -194,6 +200,17 @@ module Boto
 
     def plugin_named?(plugins, name)
       plugins.any? { |plugin| plugin.class.plugin_name == name }
+    end
+
+    def build_route_labels(extension_labels)
+      endpoint_labels = endpoints.map { |endpoint| endpoint_label(endpoint) }
+      (endpoint_labels + extension_labels).freeze
+    end
+
+    def endpoint_label(endpoint)
+      verb, route = route_for(endpoint)
+      RouteLabel.new(verb: verb.freeze, route: route.freeze, operation: Boto::OpenAPI.operation_id(endpoint),
+                     kind: :endpoint, endpoint: endpoint)
     end
 
     def handle(env)

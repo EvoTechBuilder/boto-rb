@@ -112,7 +112,58 @@ class Boto::App::BuilderTest < Minitest::Test
     assert_equal [layout], seen
   end
 
+  def test_route_labels_list_the_endpoints_with_their_operation_id
+    app = build_app(extensions: [EXTENSION])
+    label = route_label(app, BuilderTestProject::Orders)
+
+    assert_equal [:endpoint, "GET", "/orders", "Orders"], [label.kind, label.verb, label.route, label.operation]
+  end
+
+  def test_route_labels_list_an_extension_page_as_a_page
+    app = build_app(extensions: [EXTENSION])
+    label = route_label(app, BuilderTestExtra::Page)
+
+    assert_equal [:page, "GET", "/extra", "Page"], [label.kind, label.verb, label.route, label.operation]
+  end
+
+  def test_route_labels_list_a_raw_route_by_its_pattern
+    app = build_app(extensions: [EXTENSION])
+    label = app.route_labels.find { |item| item.kind == :raw && item.route == "/raw/:name" }
+
+    assert_equal ["GET", nil, nil], [label.verb, label.operation, label.endpoint]
+  end
+
+  def test_route_labels_list_a_declared_label_without_an_operation
+    extension = ->(builder) { builder.label("POST", "/_boto/web/x#y", kind: :action) }
+    label = build_app(extensions: [extension]).route_labels.last
+
+    assert_equal [:action, "POST", "/_boto/web/x#y", nil, nil], [label.kind, label.verb, label.route, label.operation,
+                                                                 label.endpoint]
+  end
+
+  def test_route_labels_are_frozen
+    app = build_app(extensions: [EXTENSION])
+
+    assert_predicate app.route_labels, :frozen?
+    assert_predicate app.route_labels.first, :frozen?
+  end
+
+  def test_route_labels_of_an_app_without_extensions_are_only_its_endpoints
+    app = build_app(extensions: [])
+
+    assert_equal [BuilderTestProject::Orders], app.route_labels.map(&:endpoint)
+  end
+
+  def test_endpoints_still_leave_out_the_extension_page
+    app = build_app(extensions: [EXTENSION])
+
+    assert_equal [BuilderTestProject::Orders], app.endpoints
+    assert_includes app.route_labels.map(&:endpoint), BuilderTestExtra::Page
+  end
+
   private
+
+  def route_label(app, endpoint) = app.route_labels.find { |label| label.endpoint == endpoint }
 
   def build_app(extensions:, namespace: BuilderTestProject)
     Boto::App.new(namespace: namespace, env_name: "test", error_output: StringIO.new, extensions: extensions,

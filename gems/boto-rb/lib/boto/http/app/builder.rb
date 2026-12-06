@@ -6,10 +6,11 @@ module Boto
     # called with the builder before the router is compiled: it registers endpoint classes through the catalog's
     # checks and adds raw routes. At request time, #run executes an entry with its plugins, guard and middlewares.
     class Builder
-      attr_reader :namespace, :env, :env_name, :options, :project_layout
+      attr_reader :namespace, :env, :env_name, :options, :project_layout, :labels
 
       # options: the raw settings of each extension, by name (the boot passes { web: app.web options }).
       # project_layout: where the project's folders are; nil when the app is built without a project (tests).
+      # labels: the RouteLabels the extensions added, for the metrics; App#route_labels puts the endpoints first.
       def initialize(namespace:, env:, env_name:, options:, catalog:, router:, runner:, project_layout: nil)
         @namespace = namespace
         @env = env
@@ -19,6 +20,7 @@ module Boto
         @catalog = catalog
         @router = router
         @runner = runner
+        @labels = []
       end
 
       def install(extensions)
@@ -26,8 +28,17 @@ module Boto
       end
 
       # Routed like a discovered endpoint, but not listed in App#endpoints (so not in the OpenAPI document).
-      def endpoint(klass)
-        @catalog.register_extra(klass)
+      def endpoint(klass, kind: :page)
+        entry = @catalog.register_extra(klass)
+        verb, route = @catalog.routes.fetch(klass)
+        operation = Boto::OpenAPI.operation_id(klass)
+        @labels << RouteLabel.new(verb: verb.freeze, route: route.freeze, operation:, kind:, endpoint: klass)
+        entry
+      end
+
+      # A route a metric is counted under when no endpoint owns it (the actions of the web template).
+      def label(verb, route, kind:)
+        @labels << RouteLabel.new(verb: verb.freeze, route: route.freeze, operation: nil, kind: kind, endpoint: nil)
       end
 
       # An endpoint run without a route of its own, for an extension's own route to call through #run.
@@ -39,6 +50,7 @@ module Boto
       def raw(verb, path, handler)
         entry = raw_entry(path, handler)
         @router.add(verb, path, entry)
+        label(verb, path, kind: :raw)
         entry
       rescue Router::DuplicateRouteError => e
         raise BootError, "#{verb} #{path}: #{e.message}"
