@@ -109,7 +109,7 @@
             <tr>
               <td><span class="<%= verb_class(route.verb) %>"><%= h(route.verb) %></span></td>
               <td class="route-path"><span class="prefix-dim"><%= h(service.prefix) %></span><%= h(route.path) %></td>
-              <td class="endpoint"><%= h(route.endpoint) %></td>
+              <td class="endpoint"><%= h(route.endpoint) %><% if route.kind == :page %> <span class="kind">page</span><% end %></td>
             </tr>
             <% end %>
           </tbody>

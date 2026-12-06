@@ -28,9 +28,16 @@ module Boto
       def test_routes_have_method_path_and_endpoint
         route = service(PanelFakes.page, "catalogo")["routes"].find { |r| r["method"] == "GET" }
 
-        assert_equal %w[method path endpoint], route.keys
+        assert_equal %w[method path endpoint kind], route.keys
         assert_equal "GET", route["method"]
         assert_equal "/products", route["path"]
+        assert_equal "endpoint", route["kind"]
+      end
+
+      def test_a_page_route_carries_its_kind
+        routes = service(PanelFakes.page(services: { "catalogo" => PanelFakes.page_app }), "catalogo")["routes"]
+
+        assert_equal %w[endpoint endpoint page], routes.map { |route| route["kind"] }.sort
       end
 
       def test_links_keep_the_prefix_and_the_script_name

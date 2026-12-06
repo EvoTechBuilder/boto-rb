@@ -53,6 +53,8 @@
 
 .endpoint { font-family: var(--mono); color: var(--muted); }
 
+.kind { margin-left: 6px; font-size: 11px; color: var(--muted); }
+
 .masked-badge {
   margin-left: 8px;
   font-family: var(--sans);

@@ -38,6 +38,17 @@ module Boto
                      routes.sort
       end
 
+      def test_routes_list_endpoints_and_pages_but_not_raw_routes_or_actions
+        routes = Panel::ServiceInfo.routes_of(PanelFakes.page_app).map do |route|
+          [route.verb, route.path, route.endpoint, route.kind]
+        end
+
+        assert_equal [["GET", "/page", "PanelFakes::Storefront::Index", :page],
+                      ["GET", "/products", "PanelFakes::Catalogo::ListProducts", :endpoint],
+                      ["POST", "/products", "PanelFakes::Catalogo::CreateProduct", :endpoint]].sort,
+                     routes.sort
+      end
+
       def test_fixed_port_when_port_comes_from_a_file
         assert_equal false, Panel::ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app, []).random_port
       end

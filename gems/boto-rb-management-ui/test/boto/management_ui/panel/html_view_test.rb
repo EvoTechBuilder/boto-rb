@@ -33,6 +33,13 @@ module Boto
         assert_includes html, "PanelFakes::Catalogo::ListProducts"
       end
 
+      def test_a_page_row_shows_its_kind_and_endpoints_do_not
+        html = render(PanelFakes.page(services: { "catalogo" => PanelFakes.page_app }))
+
+        assert_includes html, "PanelFakes::Storefront::Index <span class=\"kind\">page</span>"
+        refute_includes html, "ListProducts <span class=\"kind\">"
+      end
+
       def test_ready_and_no_health_check_labels
         html = render(PanelFakes.page)
 

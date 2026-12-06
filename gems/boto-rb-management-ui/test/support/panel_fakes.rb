@@ -31,6 +31,21 @@ module PanelFakes
     end
   end
 
+  # A page outside the namespace, as the web template's extension registers it.
+  module Storefront
+    class Index < Boto::Endpoint
+      get "/page"
+      def call = {}
+    end
+  end
+
+  # What boto-rb-web's extension adds: a page, a raw route (an asset) and an action label.
+  PAGE_EXTENSION = lambda do |builder|
+    builder.endpoint(Storefront::Index)
+    builder.raw("GET", "/raw", ->(_env) { [200, {}, []] })
+    builder.label("POST", "/_boto/web/x#y", kind: :action)
+  end
+
   module Pedidos
     class CreateOrder < Boto::Endpoint
       post "/orders"
@@ -132,6 +147,11 @@ module PanelFakes
   def catalogo_app(checks: {}, port: 4101)
     started(Boto::App.new(namespace: Catalogo, plugins: [health(checks: checks)], env_name: "development",
                           port: port, env: catalogo_env))
+  end
+
+  def page_app
+    started(Boto::App.new(namespace: Catalogo, env_name: "development", port: 4101, env: catalogo_env,
+                          extensions: [PAGE_EXTENSION]))
   end
 
   def pedidos_app(port: nil, env: pedidos_env)

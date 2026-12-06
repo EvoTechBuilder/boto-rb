@@ -9,7 +9,10 @@ module Boto
                                 :scalar, :env, :type, :via, :tabs)
 
       class ServiceInfo
-        Route = Data.define(:verb, :path, :endpoint)
+        Route = Data.define(:verb, :path, :endpoint, :kind)
+
+        # Raw routes (assets) and action labels (the web template's POSTs) are not services' routes.
+        LISTED_KINDS = %i[endpoint page].freeze
 
         OPENAPI_PATH = Boto::App::OPENAPI_PATH
         OPENAPI_PLUGIN = :openapi
@@ -32,9 +35,8 @@ module Boto
         end
 
         def self.routes_of(app)
-          app.endpoints.map do |endpoint|
-            verb, path = app.route_for(endpoint)
-            Route.new(verb: verb, path: path, endpoint: endpoint.name)
+          app.route_labels.select { |label| LISTED_KINDS.include?(label.kind) }.map do |label|
+            Route.new(verb: label.verb, path: label.route, endpoint: label.endpoint.name, kind: label.kind)
           end
         end
 

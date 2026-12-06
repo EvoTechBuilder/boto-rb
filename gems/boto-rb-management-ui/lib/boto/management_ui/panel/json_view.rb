@@ -31,7 +31,7 @@ module Boto
         end
 
         def route_hash(route)
-          { method: route.verb, path: route.path, endpoint: route.endpoint }
+          { method: route.verb, path: route.path, endpoint: route.endpoint, kind: route.kind.to_s }
         end
 
         def row_hash(row)
