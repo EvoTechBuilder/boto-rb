@@ -29,7 +29,8 @@ class Boto::Web::AssetsTest < Minitest::Test
   # The runtime has accents, and a process under LANG=C reads files as US-ASCII: the read must not depend on the locale.
   def test_runtime_with_accents_is_read_as_utf8_under_a_us_ascii_locale
     script = "print Boto::Web::Assets.new(modules: {}).send(:read, 'net/sse.js', 'js').encoding.name"
-    out, status = Open3.capture2e(RbConfig.ruby, "-E", "US-ASCII","-r", "boto/web", "-e", script)
+    load_path = $LOAD_PATH.flat_map { ["-I", _1] } # the child cannot count on RUBYOPT carrying bundler/setup
+    out, status = Open3.capture2e(RbConfig.ruby, "-E", "US-ASCII", *load_path, "-r", "boto/web", "-e", script)
 
     assert status.success?, out
     assert_equal "UTF-8", out
