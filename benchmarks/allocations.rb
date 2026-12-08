@@ -8,6 +8,8 @@ require_relative "support/report"
 # Allocations per request, counted in-process with GC.stat around each app.call.
 module BenchAllocations
   REQUEST_COUNT = 2_000
+  # The :telemetry sampler draws from Kernel's generator: a fixed seed makes the sampled traces, and so the count, repeat.
+  SEED = 1
   WARMUP_COUNT = 200
   HEADERS = ["framework", "scenario", "allocations/request"].freeze
 
@@ -19,6 +21,7 @@ module BenchAllocations
   def self.measure(framework, scenario)
     app = load_app(BenchScenarios.app_path(framework, scenario))
     page = page_body(app, scenario)
+    srand(SEED)
     warm_up(app, scenario, page)
     envs = build_envs(scenario, REQUEST_COUNT, offset: WARMUP_COUNT, page: page)
     total = envs.sum { |env| allocations_for(app, env) }

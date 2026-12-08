@@ -16,7 +16,7 @@ module Boto
         REASON_SAMPLE = "sample"
         REASON_PARENT = "parent"
 
-        def initialize(sample:, slow:, all: false, random: Random.new)
+        def initialize(sample:, slow:, all: false, random: Random)
           @sample = validate_sample(sample)
           @slow = validate_slow(slow)
           @all = all

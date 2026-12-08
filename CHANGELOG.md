@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto-rb-telemetry`: the trace sampler draws from Ruby's default generator, which each forked worker reseeds, instead of a `Random` built before the fork that gave every worker the same draws.
+
 ## [0.36.0] - 2026-12-05
 
 ### Added
