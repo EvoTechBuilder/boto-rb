@@ -38,6 +38,7 @@ module Boto
     NAMESPACE_SEPARATOR = "::"
     PATH_LOCATION = "path"
     QUERY_LOCATION = "query"
+    COOKIE_LOCATION = "cookie"
     ARRAY_TYPE = "array"
     NO_CONTENT = 204
     BAD_REQUEST = 400

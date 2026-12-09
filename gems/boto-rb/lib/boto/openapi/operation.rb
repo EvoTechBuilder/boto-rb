@@ -20,11 +20,13 @@ module Boto
         operation = { "operationId" => OpenAPI.operation_id(@endpoint) }
         operation["summary"] = @endpoint.summary_text if @endpoint.summary_text
         operation["deprecated"] = true if @deprecated
-        operation["parameters"] = parameters unless definitions.empty?
+        params = parameters
+        operation["parameters"] = params unless params.empty?
         operation["requestBody"] = request_body if @endpoint.body_schema
         operation["security"] = security if @secured
         operation["responses"] = responses
         operation[EventStream::EXTENSION] = EventStream.refs(@endpoint.event_schemas) if @endpoint.events?
+        operation[Cookies::EXTENSION] = true if @endpoint.cookies?
         operation
       end
 
@@ -42,7 +44,7 @@ module Boto
       end
 
       def parameters
-        definitions.map { |definition| parameter(definition) }
+        definitions.map { |definition| parameter(definition) } + Cookies.parameters(@endpoint.read_cookies)
       end
 
       def parameter(definition)
@@ -90,6 +92,13 @@ module Boto
       end
 
       def success_response
+        response = base_success_response
+        return response if @endpoint.written_cookies.empty?
+
+        response.merge("headers" => Cookies.headers(@endpoint.written_cookies))
+      end
+
+      def base_success_response
         return EventStream.response(@endpoint.event_schemas) if @endpoint.events?
 
         response = { "description" => title_for(status) }
