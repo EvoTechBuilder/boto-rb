@@ -17,7 +17,9 @@ module Boto
         TEMPLATE = "template.html.erb"
         TEMPLATE_SUFFIX = ".html.erb"
 
-        def initialize(name:, namespace:, fields:, layout:)
+        # source: the constant of the endpoint the component mounts from, nil for a component without one.
+        def initialize(name:, namespace:, fields:, layout:, source: nil)
+          @source = source
           super(KIND, name: name, fields: fields, namespace: "#{namespace}::#{COMPONENTS_MODULE}", layout: layout)
         end
 
@@ -33,8 +35,8 @@ module Boto
 
         def locals
           super.merge(
-            selector: "#{SELECTOR_PREFIX}#{item.relative_path.tr(WORD_SEPARATOR, TAG_SEPARATOR)}", test_name: item.relative_path,
-            states: fields.map { _1.declaration(STATE_MACRO) }
+            selector: "#{SELECTOR_PREFIX}#{item.relative_path.tr(WORD_SEPARATOR, TAG_SEPARATOR)}",
+            test_name: item.relative_path, states: fields.map { _1.declaration(STATE_MACRO) }, source: @source
           )
         end
       end

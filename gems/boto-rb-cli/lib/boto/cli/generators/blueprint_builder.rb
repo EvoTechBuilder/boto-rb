@@ -28,12 +28,15 @@ module Boto
         # gemfile and project_gemfile tell whether a model can have its repository and migration.
         # layout tells where each kind of file goes; folder checks what is already there.
         # projects are the solution's, in Botofile order; folder_for gives the ProjectFolder of any of them.
-        def initialize(project:, projects:, folder:, folder_for:, layout:, gemfile:, project_gemfile:, clock: Time)
+        # endpoint_exists tells whether the project already has the endpoint of a name (a view then writes no endpoint).
+        def initialize(project:, projects:, folder:, folder_for:, layout:, gemfile:, project_gemfile:,
+                       endpoint_exists:, clock: Time)
           @project = project
           @projects = projects
           @folder = folder
           @folder_for = folder_for
           @layout = layout
+          @endpoint_exists = endpoint_exists
           @gemfile = gemfile
           @project_gemfile = project_gemfile
           @clock = MigrationClock.new(clock, latest: folder.latest_migration_time)
@@ -46,12 +49,13 @@ module Boto
           ensure_no_table_option!(kind, options)
           ensure_model_option!(kind, options)
           ensure_no_model_options!(kind, options)
+          ensure_source_option!(kind, options)
           ensure_no_fields!(kind, args)
           return repository(name, options) if kind == REPOSITORY_KIND
           return migration(name, args, options) if kind == MIGRATION_KIND
           return model(name, args, options) if kind == MODEL_KIND
           return view(name, args, options) if kind == VIEW_KIND
-          return component(name, args) if kind == COMPONENT_KIND
+          return component(name, args, options) if kind == COMPONENT_KIND
 
           Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace, layout: @layout)
         end
@@ -199,18 +203,30 @@ module Boto
           raise Error, "endpoints are only generated for HTTP projects (#{@project.name} uses :#{@project.template})"
         end
 
-        # The route and params come from the endpoint generator, so a view deduces them as an endpoint does.
         def view(name, args, options)
           ensure_web!
-          endpoint = EndpointBuilder.new(project: @project, folder: @folder, layout: @layout, fields: method(:fields))
-                                    .build(name, args, options)
-          ViewBlueprint.new(name: name, namespace: namespace, route: endpoint.route, fields: endpoint.fields,
-                            layout: @layout)
+          PageBuilder.new(project: @project, folder: @folder, layout: @layout, fields: method(:fields),
+                          endpoint_exists: @endpoint_exists).build(name, args, options)
         end
 
-        def component(name, args)
+        def component(name, args, options)
           ensure_web!
-          ComponentBlueprint.new(name: name, namespace: namespace, fields: schema_fields(args), layout: @layout)
+          ComponentBlueprint.new(name: name, namespace: namespace, fields: schema_fields(args), layout: @layout,
+                                 source: source_endpoint(options[:source]))
+        end
+
+        # The endpoint a component mounts from: one of this project, named as the endpoint generator names it.
+        def source_endpoint(name)
+          return if name.nil?
+          return ConstantName.new(name, namespace: namespace).constant if @endpoint_exists.call(name)
+
+          raise Error, %(unknown endpoint "#{name}" for --source (no endpoint of #{@project.name} with that name))
+        end
+
+        def ensure_source_option!(kind, options)
+          return if kind == COMPONENT_KIND || options[:source].nil?
+
+          raise Error, "--source only applies to component"
         end
 
         def ensure_web!

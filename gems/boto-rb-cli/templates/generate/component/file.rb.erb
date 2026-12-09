@@ -2,7 +2,16 @@
 
 class <%= constant %> < Boto::Component
   selector "<%= selector %>"
+<% if source -%>
+  source <%= source %>
+<% end -%>
 <% states.each do |declaration| -%>
   <%= declaration %>
+<% end -%>
+<% if source -%>
+
+  def mount(value)
+    raise NotImplementedError, "<%= constant %>#mount"
+  end
 <% end -%>
 end

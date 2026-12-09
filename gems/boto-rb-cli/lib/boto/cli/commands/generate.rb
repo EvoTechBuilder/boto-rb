@@ -6,7 +6,8 @@ module Boto
   module CLI
     module Commands
       class Generate < Command
-        SUMMARY = "Generate a schema, model, endpoint, operation, repository or migration with its test"
+        SUMMARY = "Generate a schema, model, endpoint, operation, repository, migration, view or component " \
+                  "with its test"
         USAGE = "Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component> " \
                 "<project> <name> [args] [--skip-tests] [--force]"
         POSITION = 4
@@ -32,11 +33,15 @@ module Boto
           Option.new(key: :no_id, flags: %w[--no-id],
                      description: "Table without id: the references become its primary key (model)"),
           Option.new(key: :no_timestamps, flags: %w[--no-timestamps],
-                     description: "Table without created_at and updated_at (model)")
+                     description: "Table without created_at and updated_at (model)"),
+          Option.new(key: :source, flags: %w[--source], argument: "ENDPOINT",
+                     description: "Endpoint of this project the component mounts from, e.g. me/show (component)")
         ].freeze
         EXAMPLES = [
           "boto g endpoint catalogo products/show",
-          "boto g endpoint catalogo products/publish post /products/:id/publish"
+          "boto g endpoint catalogo products/publish post /products/:id/publish",
+          "boto g view painel orders/show   (endpoint, schema, view and tests; the view mounts the endpoint's value)",
+          "boto g component painel cart --source orders/show"
         ].freeze
 
         def self.help = [super, endpoint_help].join("\n\n")
@@ -114,8 +119,13 @@ module Boto
                                            folder_for: method(:project_folder), layout: project_layout(project),
                                            gemfile: Gemfiles::GemfileEditor.new(cwd),
                                            project_gemfile: project_gemfile(project),
-                                           clock: @clock)
+                                           endpoint_exists: endpoint_exists(project), clock: @clock)
                           .build(kind, name, args, options)
+        end
+
+        def endpoint_exists(project)
+          folder = File.join(project_dir(project), project_layout(project).folder(:endpoints))
+          ->(name) { File.file?(File.join(folder, "#{name}.rb")) }
         end
 
         def project_layout(project) = Boto::ProjectLayout.new(project, dir: project_dir(project))

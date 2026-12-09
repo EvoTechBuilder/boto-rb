@@ -1,0 +1,10 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= test_class %> < Minitest::Test
+  def test_<%= test_name %>
+    value = <%= constant %>.new.call(<%= arguments %>)
+    flunk "assert the value of <%= constant %>#call: #{value.inspect}"
+  end
+end

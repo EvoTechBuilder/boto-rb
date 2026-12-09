@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-class <%= constant %> < Boto::PageEndpoint
-  <%= verb %> "<%= path %>"
-<% params.each do |param| -%>
-  param :<%= param.name %>, <%= param.type_source %>
-<% end -%>
+class <%= constant %> < Boto::View
+  # Gets what the endpoint returns, already serialized by its returns schema.
+  def mount(value)
+    raise NotImplementedError, "<%= constant %>#mount"
+  end
 end

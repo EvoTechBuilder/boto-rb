@@ -9,11 +9,13 @@ module Boto
                 "[--body NAME] [--returns NAME] [--no-body] [--no-returns]"
 
         # fields: a callable that parses the param:type specs into fields, checking them against the project.
-        def initialize(project:, folder:, layout:, fields:)
+        # new_schemas: names of schemas the same run writes, so a returns to them is accepted before they exist.
+        def initialize(project:, folder:, layout:, fields:, new_schemas: [])
           @project = project
           @folder = folder
           @layout = layout
           @fields = fields
+          @new_schemas = new_schemas
           @notices = []
         end
 
@@ -109,7 +111,7 @@ module Boto
 
         def schema_path(value) = File.join(@layout.folder(:schemas), "#{schema_reference(value)}.rb")
 
-        def schema?(value) = @folder.schema?(schema_reference(value))
+        def schema?(value) = @new_schemas.include?(schema_name(value)) || @folder.schema?(schema_reference(value))
 
         def schema_reference(value)
           ConstantName.new(schema_name(value), namespace: namespace).with_suffix(FieldSpec::SCHEMA_SUFFIX).relative_path

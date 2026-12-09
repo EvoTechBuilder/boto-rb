@@ -62,6 +62,31 @@ class Boto::CLI::GenerateComponentTest < Minitest::Test
     assert_includes error.message, "references only applies to model"
   end
 
+  def test_component_with_source_declares_the_endpoint_and_mount
+    generate(%w[endpoint painel orders/show get /orders/:id --skip-tests])
+    generate(%w[component painel cart --source orders/show --skip-tests])
+
+    assert_equal <<~RUBY, read(COMPONENT_PATH)
+      # frozen_string_literal: true
+
+      class Painel::Components::Cart < Boto::Component
+        selector "boto-cart"
+        source Painel::Orders::Show
+
+        def mount(value)
+          raise NotImplementedError, "Painel::Components::Cart#mount"
+        end
+      end
+    RUBY
+  end
+
+  def test_component_source_must_be_an_endpoint_of_the_project
+    error = assert_raises(Boto::CLI::Error) { generate(%w[component painel cart --source orders/show --skip-tests]) }
+
+    assert_includes error.message, %(unknown endpoint "orders/show" for --source)
+    refute File.exist?(File.join(@dir, COMPONENT_PATH))
+  end
+
   def test_component_refuses_a_project_that_is_not_web
     error = assert_raises(Boto::CLI::Error) { generate(%w[component catalogo cart --skip-tests]) }
 
