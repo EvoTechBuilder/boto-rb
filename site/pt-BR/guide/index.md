@@ -26,7 +26,7 @@ Guias para construir solutions com o Boto, na ordem em que costumam ser lidos.
 - [OpenAPI e documentação da API]({{ '/guide/openapi/' | relative_url }})
 - [Telemetria e monitor]({{ '/guide/telemetry/' | relative_url }})
 - [Frontend (spa)]({{ '/guide/spa/' | relative_url }})
-- [Views e componentes (experimental)]({{ '/guide/views/' | relative_url }})
+- [Views e componentes]({{ '/guide/views/' | relative_url }})
 - [Rodando a solution]({{ '/guide/running/' | relative_url }})
 - [Deploy]({{ '/guide/deploy/' | relative_url }})
 - [Testes]({{ '/guide/testing/' | relative_url }})

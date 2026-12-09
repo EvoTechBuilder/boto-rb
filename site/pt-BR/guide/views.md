@@ -12,9 +12,6 @@ Uma página é um endpoint mais uma view. O endpoint é um `Boto::Endpoint` em `
 
 Componentes são pedaços de tela reutilizáveis. Eles têm o mesmo estado reativo e as mesmas ações, mas não têm rota: recebem dados por inputs ou de um endpoint próprio (`source`). Esta página cobre a pasta de um projeto web, o endpoint e a view de uma página, os componentes e seus quatro papéis, os objetos do navegador (stores, cookies, `browser` e `event`), a regra que mantém a view longe do código de negócio, o template, os helpers, as animações, os estilos, o ao vivo, os testes e a segurança.
 
-Experimental: a API de views e componentes pode mudar numa versão menor, com nota no CHANGELOG, até a 1.0.
-{: .warning }
-
 ## Criando um projeto web
 
 ```bash

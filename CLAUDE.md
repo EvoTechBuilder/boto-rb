@@ -46,7 +46,7 @@ argumento.
 
 Escolhidos no `boto add <template>`:
 
-- **web** (proposta 0050, gem `boto-rb-web`, experimental até a 1.0): views
+- **web** (proposta 0050, gem `boto-rb-web`): views
   com estado renderizadas no servidor e atualizadas no navegador, sem Node.
   A página é um `Boto::Endpoint` comum com `returns` mais uma `Boto::View`
   (proposta 0058) em `views/`, que só recebe o retorno serializado no
