@@ -2,21 +2,13 @@
 
 module Shop
   module Preferences
-    # The currency is a cookie the page writes: the choice comes back on the next visit.
-    class Show < Boto::PageEndpoint
+    # The currency is a cookie the page writes from its view: the choice comes back on the next visit.
+    class Show < Boto::Endpoint
       get "/preferences"
+      cookie :currency
+      returns CurrencySchema
 
-      state :currency, String
-
-      def mount
-        self.currency = request.cookies.fetch("currency", "BRL")
-      end
-
-      arg :code, String
-      action def choose(code:)
-        set_cookie "currency", code
-        self.currency = code
-      end
+      def call = { currency: get_cookie(:currency) || "BRL" }
     end
   end
 end

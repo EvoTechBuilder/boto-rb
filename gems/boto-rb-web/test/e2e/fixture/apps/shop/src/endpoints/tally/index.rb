@@ -2,15 +2,12 @@
 
 module Shop
   module Tally
-    # The page has a hook on its counter: the hook sees the mount and each update of the page.
-    class Index < Boto::PageEndpoint
+    # The page has a hook on its counter: the hook sees the mount and each update of the view.
+    class Index < Boto::Endpoint
       get "/tally"
+      returns EmptySchema
 
-      state :count, Integer, default: 0
-
-      action def bump
-        self.count = count + 1
-      end
+      def call = {}
     end
   end
 end

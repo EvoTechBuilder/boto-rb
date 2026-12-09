@@ -3,10 +3,11 @@
 module Shop
   module ServerBlock
     # The shipping line calls a constant, so its block is rendered on the server when count changes.
-    class Index < Boto::PageEndpoint
+    class Index < Boto::Endpoint
       get "/server-block"
+      returns EmptySchema
 
-      state :count, Integer, default: 0
+      def call = {}
     end
   end
 end

@@ -66,8 +66,8 @@ class BenchRunner
   end
 
   def page_body(server, scenario)
-    path = BenchScenarios.page_path(scenario)
-    path && server.ensure_ok!(BenchRequest.new(path: path))
+    request = BenchScenarios.page_request(scenario)
+    request && server.ensure_ok!(request)
   end
 
   def format_result(result)

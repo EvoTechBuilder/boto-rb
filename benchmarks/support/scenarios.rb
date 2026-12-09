@@ -53,9 +53,12 @@ module BenchScenarios
   AUTH_TOKEN = "bench-token"
   AUTH_HEADERS = { "Authorization" => "Bearer #{AUTH_TOKEN}" }.freeze
   # Requests of these scenarios must carry the headers. The token matches apps/boto/db_auth*.ru.
+  # The cart page answers HTML to a browser and JSON to any other client, so its GET asks for HTML (as a browser does).
+  WEB_PAGE_HEADERS = { "Accept" => "text/html" }.freeze
   HEADERS_BY_SCENARIO = {
     "db_auth" => AUTH_HEADERS,
-    REDIS_SCENARIO => AUTH_HEADERS
+    REDIS_SCENARIO => AUTH_HEADERS,
+    WEB_PAGE_SCENARIO => WEB_PAGE_HEADERS
   }.freeze
   NO_HEADERS = {}.freeze
   REDIS_DEFAULT_URL = "redis://127.0.0.1:6379/15"
@@ -200,6 +203,12 @@ module BenchScenarios
 
   # The page a scenario needs before its request (the cart action takes the snapshot from it), or nil.
   def self.page_path(scenario) = scenario == WEB_ACTION_SCENARIO ? WEB_PAGE_PATH : nil
+
+  # The GET of that page, with the headers of the web page scenario, or nil when the scenario needs no page.
+  def self.page_request(scenario)
+    path = page_path(scenario)
+    path && BenchRequest.new(path:, headers: headers_for(WEB_PAGE_SCENARIO))
+  end
 
   # The request the load tools repeat. `page` is the body of page_path(scenario), when the scenario has one.
   def self.request_for(scenario, path: load_path(scenario), page: nil)

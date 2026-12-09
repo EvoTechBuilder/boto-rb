@@ -2,16 +2,12 @@
 
 module Shop
   module Badges
-    # The page's state is an input of the child badge: a change here re-renders the child.
-    class Index < Boto::PageEndpoint
+    # The view's label is an input of the child badge: a change in the view re-renders the child.
+    class Index < Boto::Endpoint
       get "/badges"
+      returns EmptySchema
 
-      state :label, String, default: "Novo"
-
-      arg :name, String
-      action def rename(name:)
-        self.label = name
-      end
+      def call = {}
     end
   end
 end

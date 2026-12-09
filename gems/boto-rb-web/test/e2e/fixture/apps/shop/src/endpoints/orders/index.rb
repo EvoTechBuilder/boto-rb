@@ -2,17 +2,12 @@
 
 module Shop
   module Orders
-    # The list follows the "orders" channel: each message makes the page run mount again.
-    class Index < Boto::PageEndpoint
+    # The list the view mounts; the view's "orders" subscription runs this endpoint again on each message.
+    class Index < Boto::Endpoint
       get "/orders"
+      returns [Shop::Orders::Order]
 
-      state :orders, [Shop::Orders::Order], default: [], readonly: true
-
-      subscribe { "orders" }
-
-      def mount
-        self.orders = Shop::Orders::Store.shared.all
-      end
+      def call = Shop::Orders::Store.shared.all
     end
   end
 end

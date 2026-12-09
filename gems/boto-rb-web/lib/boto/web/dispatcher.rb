@@ -17,8 +17,8 @@ module Boto
       end
 
       # The env is the request of this call: the page reads it (cookies, session); the invoker runs the endpoints of a
-      # view's action; the browser keeps the commands the action queues. None of them is kept on the dispatcher.
-      def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil, browser: Browser::NONE)
+      # view's action and keeps the browser, whose commands the action's answer carries. None of them is kept here.
+      def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil)
         return mount(envelope, env, invoker) if envelope["kind"] == "mount"
 
         view, component = load_targets(envelope, env, invoker)
@@ -26,7 +26,7 @@ module Boto
         blocks = run(instance, envelope, env)
         body = Protocol.result(
           view: @snapshot.dump(view), component: component && @snapshot.dump(component),
-          states: states_of(instance), events: events_of(instance), blocks:, browser: browser.commands
+          states: states_of(instance), events: events_of(instance), blocks:, browser: commands_of(invoker)
         )
         [200, body]
       rescue *Failure::HANDLED => error
@@ -34,6 +34,9 @@ module Boto
       end
 
       private
+
+      # A request without an invoker (a mount, a child) has no browser to answer with: no commands.
+      def commands_of(invoker) = invoker ? invoker.commands : Browser::NO_QUEUED
 
       def load_targets(envelope, env, invoker)
         return [page(envelope, env, invoker:, changed: envelope["changed"]), nil] if envelope["path"].empty?

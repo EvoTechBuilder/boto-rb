@@ -34,8 +34,8 @@ module BenchAllocations
 
   # The page the scenario's request needs (the cart snapshot), read once before any envs are built.
   def self.page_body(app, scenario)
-    path = BenchScenarios.page_path(scenario)
-    path && read_body(app.call(Rack::MockRequest.env_for(path)))
+    request = BenchScenarios.page_request(scenario)
+    request && read_body(app.call(Rack::MockRequest.env_for(request.path, request.rack_env)))
   end
 
   def self.warm_up(app, scenario, page)

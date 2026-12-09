@@ -26,6 +26,9 @@ class Boto::Web::DispatcherSourceTest < Minitest::Test
 
       { count: params[:id] * 10 }
     end
+
+    # The commands the invoker's browser queued: none, as a refresh never queues one.
+    def commands = Boto::Web::Browser::NO_QUEUED
   end
 
   def setup

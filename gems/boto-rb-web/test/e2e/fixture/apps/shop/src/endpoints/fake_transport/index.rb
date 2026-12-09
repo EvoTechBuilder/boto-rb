@@ -3,15 +3,11 @@
 module Shop
   module FakeTransport
     # The page runs on a MemoryTransport whose handler is in the browser (see the :fake layout): no request leaves it.
-    class Index < Boto::PageEndpoint
+    class Index < Boto::Endpoint
       get "/fake-transport"
-      layout :fake
+      returns EmptySchema
 
-      state :count, Integer, default: 0
-
-      action def increment
-        self.count = count + 1
-      end
+      def call = {}
     end
   end
 end

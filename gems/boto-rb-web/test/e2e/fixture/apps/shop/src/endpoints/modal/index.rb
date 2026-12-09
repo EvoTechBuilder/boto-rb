@@ -2,12 +2,12 @@
 
 module Shop
   module Modal
-    # The modal and its tabs are states of the browser: no request leaves the page for them.
-    class Index < Boto::PageEndpoint
+    # The modal and its tabs are states of the view: no request leaves the page for them.
+    class Index < Boto::Endpoint
       get "/modal"
+      returns EmptySchema
 
-      state :open, Boto::Boolean, default: false
-      state :tab, String, default: "a"
+      def call = {}
     end
   end
 end

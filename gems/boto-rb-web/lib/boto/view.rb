@@ -8,7 +8,6 @@ module Boto
     DEFAULT_LAYOUT = :application
     LAYOUT_MESSAGE = "layout must be a Symbol or false"
     NO_INPUTS = {}.freeze
-    NO_INVOKER_MESSAGE = "this view has no endpoint invoker: build it with the app's request, or pass invoker: in a test"
     PARAM_CLASH_MESSAGE = "%<view>s: the endpoint param %<name>s clashes with a method of the view; rename the param"
     IN_MOUNT_MESSAGE = "call_endpoint inside mount: return the data from the page's endpoint"
 
@@ -101,10 +100,10 @@ module Boto
       @loading = false
     end
 
-    # Runs one of the app's endpoints and answers its serialized return.
+    # As a component's, refused in mount: the page's data comes from its own endpoint.
     def call_endpoint(klass, **params)
       refuse_in_mount!
-      invoke(klass, **params)
+      super
     end
 
     # Runs the view's endpoint again, with the params it has, and mounts its new return. A browser's refresh does it.
@@ -119,21 +118,6 @@ module Boto
 
     def refuse_in_mount!
       raise ArgumentError, IN_MOUNT_MESSAGE if @loading
-    end
-
-    def invoke(klass, **params)
-      raise ArgumentError, NO_INVOKER_MESSAGE unless @invoker
-
-      @invoker.call(klass, **params)
-    rescue Boto::Error => error
-      raise EndpointError.new(error.status, messages_of(error))
-    end
-
-    # A 422 carries one message per invalid param; any other error has its detail, or its status title.
-    def messages_of(error)
-      return [error.message] unless error.errors&.any?
-
-      error.errors.map { _1[:message] }
     end
   end
 end

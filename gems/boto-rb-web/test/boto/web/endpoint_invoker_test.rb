@@ -26,4 +26,20 @@ class Boto::Web::EndpointInvokerTest < Minitest::Test
     assert_equal :answer, Boto::Web::EndpointInvoker.new(builder, env).call(ListEndpoint, page: 2)
     assert_equal [[ListEndpoint, env, { page: 2 }]], builder.calls
   end
+
+  def test_a_page_has_no_commands_and_its_browser_refuses_them
+    invoker = Boto::Web::EndpointInvoker.new(Builder.new, { "PATH_INFO" => "/cart" })
+
+    assert_same Boto::Web::Browser::NO_QUEUED, invoker.commands
+    assert_raises(ArgumentError) { invoker.browser.copy("BLACK10") }
+  end
+
+  def test_an_action_answers_the_commands_its_browser_queued
+    envelope = { "kind" => "action" }
+    invoker = Boto::Web::EndpointInvoker.new(Builder.new, {}, envelope:)
+
+    invoker.browser.copy("BLACK10")
+
+    assert_equal [["copy", "BLACK10"]], invoker.commands
+  end
 end

@@ -9,6 +9,9 @@ module Boto
     # keeps commands (navigate, copy...): its answer carries them, and the browser runs them after the states.
     class Browser
       NO_COMMANDS = "browser commands run in an action: a page's mount and a refresh only read the browser"
+      # Shared and frozen: a request without a browser answer, or an envelope without the browser's info, allocates none.
+      NO_INFO = {}.freeze
+      NO_QUEUED = [].freeze
       SAME_SITE = %r{\A/(?![/\\])[^[:cntrl:]]*\z}
       SITE_PATH_MESSAGE = "navigate and replace take a path of this site (starts with / and not //): %s"
 
@@ -20,7 +23,8 @@ module Boto
         end
 
         def for_envelope(envelope, env)
-          info = envelope["browser"].is_a?(Hash) ? envelope["browser"] : {}
+          info = envelope["browser"]
+          info = NO_INFO unless info.is_a?(Hash)
           new(location: location_of(info["location"]), language: Untrusted.text(info["language"]) || accept_language(env),
               time_zone: Untrusted.text(info["time_zone"]), commands: envelope["kind"] == "action")
         end
@@ -38,15 +42,18 @@ module Boto
         def accept_language(env) = env["HTTP_ACCEPT_LANGUAGE"]&.split(",", 2)&.first&.split(";", 2)&.first&.strip
       end
 
-      attr_reader :location, :language, :time_zone, :commands
+      attr_reader :location, :language, :time_zone
 
       def initialize(location:, language:, time_zone:, commands:)
         @location = location
         @language = language
         @time_zone = time_zone
         @commands_allowed = commands
-        @commands = []
+        @commands = nil
       end
+
+      # The commands the action queued, in order; the list is made by the first one.
+      def commands = @commands || NO_QUEUED
 
       def navigate(path) = queue("navigate", site_path(path))
 
@@ -68,7 +75,7 @@ module Boto
       def queue(name, *args)
         raise ArgumentError, NO_COMMANDS unless @commands_allowed
 
-        @commands << [name, *args]
+        (@commands ||= []) << [name, *args]
         nil
       end
 

@@ -5,6 +5,8 @@ module Boto
   class Component
     extend Arguments
 
+    NO_INVOKER_MESSAGE = "no endpoint invoker: build it with the app's request, or pass invoker: in a test"
+
     class << self
       def definition = @definition ||= Definition.new
 
@@ -107,6 +109,10 @@ module Boto
 
     def pending?(_name) = false
 
+    # Runs one of the app's endpoints in process (its auth, authorize and params) and answers its serialized return. A
+    # Boto::Error of the endpoint becomes a Boto::View::EndpointError with its status and messages.
+    def call_endpoint(klass, **params) = invoke(klass, **params)
+
     def emit(name, **data)
       @events << { name:, data: }
     end
@@ -123,6 +129,21 @@ module Boto
     end
 
     private
+
+    def invoke(klass, **params)
+      raise ArgumentError, NO_INVOKER_MESSAGE unless @invoker
+
+      @invoker.call(klass, **params)
+    rescue Boto::Error => error
+      raise Boto::View::EndpointError.new(error.status, messages_of(error))
+    end
+
+    # A 422 carries one message per invalid param; any other error has its detail, or its status title.
+    def messages_of(error)
+      return [error.message] unless error.errors&.any?
+
+      error.errors.map { _1[:message] }
+    end
 
     # The request's cookies (see RequestCookies): the empty ones when the instance was built with no request.
     def cookies = @invoker ? @invoker.cookies : Boto::Web::RequestCookies::NONE
