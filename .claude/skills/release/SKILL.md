@@ -44,13 +44,15 @@ Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
   `## [NEW] - AAAA-MM-DD` (data de hoje); o conteúdo do Unreleased passa a ser
   dessa versão.
 - **CLAUDE.md:** `Versão atual: NEW.` no Roadmap.
-- **Site:** a versão escrita nas páginas do tutorial (as duas línguas) e nos
-  arquivos de `site/_tutorial/` (Gemfile, Gemfile.lock, Gemfile.projects,
-  `output.txt`, AGENTS.md):
+- **Site e exemplos:** a versão escrita nas páginas do tutorial (as duas
+  línguas), nos arquivos de `site/_tutorial/` (Gemfile, Gemfile.lock,
+  Gemfile.projects, `output.txt`, AGENTS.md) e nos Gemfiles e locks de
+  `examples/`:
   ```sh
-  grep -rlF "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial | xargs sed -i '' "s/${OLD//./\\.}/$NEW/g"
+  grep -rlF "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial examples | xargs sed -i '' "s/${OLD//./\\.}/$NEW/g"
   ```
-  Leia o `git diff --stat site/` e confira que só mudaram nomes e versões
+  Os checksums das gems do Boto nesses locks ficam os da versão antiga até
+  o passo 5. Leia o `git diff --stat site/ examples/` e confira que só mudaram nomes e versões
   das gems do Boto (`boto-rb-*`, `boto NEW`, `Boto NEW`). Se uma linha
   de outra gem mudou, desfaça essa linha.
   O guia e a referência não levam a versão atual; um "desde a 0.26"
@@ -76,7 +78,22 @@ Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
   ```
 - Push recusado: não force. Pare, mostre o erro e pergunte.
 
-## 5. Fechar
+## 5. Gravar os checksums
 
-Diga em português a versão, o commit, a tag e o que a tag dispara: a
+Os locks de `examples/` e `site/_tutorial/` precisam dos checksums das gems
+publicadas: com os da versão antiga, o `bundle install` de quem clona um
+exemplo recusa as gems. Espere o job de publicação do `ci.yml` da tag
+terminar (`gh run watch` no run da tag) e rode:
+
+```sh
+examples/script/record_checksums NEW
+```
+
+O script lê os checksums da API do RubyGems e para se uma gem ainda não
+está lá. Commit pela skill `commit` (`chore: record the checksums of NEW`,
+com os locks pelo nome) e `git push origin main`.
+
+## 6. Fechar
+
+Diga em português a versão, os commits, a tag e o que a tag dispara: a
 publicação das gems pelo `ci.yml` e a do site pelo `docs.yml`.

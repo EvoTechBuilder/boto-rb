@@ -894,8 +894,9 @@ for f in "$WORK"/logs/*.txt; do
     -e 's/data-snapshot="[^"]*"/data-snapshot="..."/g' \
     -e 's/"view":"[^"]*"/"view":"..."/g' -e 's/"component":"[^"]*"/"component":"..."/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
-# o exemplo examples/store e a solution do fim do capitulo 11, sem banco, log, bundle, build e segredos; o README fica
-find "$BOTO_REPO/examples/store" -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} + 2>/dev/null
+# o exemplo examples/store e a solution do fim do capitulo 11, sem banco, log, bundle, build e segredos; o README e o
+# script/ (a fumaca da CI) ficam
+find "$BOTO_REPO/examples/store" -mindepth 1 -maxdepth 1 ! -name README.md ! -name script -exec rm -rf {} + 2>/dev/null
 mkdir -p "$BOTO_REPO/examples/store"
 tar -C "$WORK/store" --exclude='*.sqlite3*' --exclude='log' --exclude='./.bundle' --exclude='tmp' --exclude='node_modules' \
   --exclude='dist' --exclude='.env*' --exclude='*.key' -cf - . | tar -C "$BOTO_REPO/examples/store" -xf -

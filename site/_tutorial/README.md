@@ -22,7 +22,7 @@ As pastas `01-` a `06-` ainda não estão aqui: a saída dos capítulos 1 a 6 fi
 - `11-deploy/`: a pasta que `boto deploy prepare sales` gera, sem `vendor/` (as
   gems instaladas) e sem os bancos.
 - `replay.sh`: a sequência completa de comandos, na ordem em que rodou. No fim, copia a solution para
-  `examples/store/` (sem banco, log, bundle, build, `.env*` e `*.key`); o `README.md` de lá fica. Ele
+  `examples/store/` (sem banco, log, bundle, build, `.env*` e `*.key`); o `README.md` e o `script/` de lá ficam. Ele
   apaga a solution anterior e refaz os onze capítulos. No fim, sanitiza os logs:
   o caminho da pasta de trabalho vira `$WORK`, o do repositório vira
   `$BOTO_REPO` e o dono de `ls -l` vira `user`. Nos capítulos 9 e 10, a chave

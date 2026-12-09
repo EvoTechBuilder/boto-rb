@@ -1,0 +1,67 @@
+name: Examples
+
+# Each solution in examples/ runs on the gems of this repository: a change in gems/ that breaks an example fails here.
+on:
+  push:
+    branches: [main]
+    # GitHub does not apply paths: to tag pushes, so a version tag always runs the examples.
+    tags: ["v*"]
+    paths:
+      - "gems/**"
+      - "examples/**"
+      - "site/_tutorial/11-deploy/**"
+      - ".github/workflows/examples.yml"
+  pull_request:
+    paths:
+      - "gems/**"
+      - "examples/**"
+      - "site/_tutorial/11-deploy/**"
+      - ".github/workflows/examples.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: examples-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  example:
+    name: ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    # A hung server must not hold the runner for GitHub's 6-hour default.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [store]
+    defaults:
+      run:
+        working-directory: examples/${{ matrix.example }}
+    env:
+      # The gems built from the repository have the version of the published ones and other checksums.
+      BUNDLE_DISABLE_CHECKSUM_VALIDATION: "true"
+      # The lockfile of the example is the one in git: a bundle that would change it fails.
+      BUNDLE_FROZEN: "true"
+      BOTO_GEMS: ${{ github.workspace }}/../boto-gems
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+
+      - name: Gems of the repository
+        run: ../script/install_gems "$BOTO_GEMS"
+
+      - name: Bundle
+        run: bundle install
+
+      - name: Check
+        run: bin/boto check
+
+      - name: Test
+        run: bin/boto test
+
+      - name: Smoke
+        run: script/smoke

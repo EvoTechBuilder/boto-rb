@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Writes the RubyGems checksums of the Boto gems of VERSION into the lockfiles of examples/ and site/_tutorial/.
+# The release changes the version in those lockfiles before the gems exist, so their boto-rb checksums are stale
+# until this runs, after the tag has published the gems. Usage: examples/script/record_checksums VERSION
+set -euo pipefail
+
+[ $# -eq 1 ] || { echo "usage: $0 VERSION" >&2; exit 1; }
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+
+ruby -rjson -rnet/http -e '
+  version, *lockfiles = ARGV
+  pattern = /^  (boto-rb(?:-[a-z-]+)?) \(#{Regexp.escape(version)}\) sha256=\h+$/
+  checksums = Hash.new do |cache, name|
+    response = Net::HTTP.get_response(URI("https://rubygems.org/api/v2/rubygems/#{name}/versions/#{version}.json"))
+    abort "record_checksums: #{name} #{version} is not on RubyGems (#{response.code})" unless response.is_a?(Net::HTTPSuccess)
+    cache[name] = JSON.parse(response.body).fetch("sha")
+  end
+  lockfiles.each do |lockfile|
+    text = File.read(lockfile)
+    updated = text.gsub(pattern) { "  #{$1} (#{version}) sha256=#{checksums[$1]}" }
+    next if updated == text
+    File.write(lockfile, updated)
+    puts "updated #{lockfile}"
+  end
+' "$1" $(find "$repo/examples" "$repo/site/_tutorial" -name Gemfile.lock -not -path "*/vendor/*")

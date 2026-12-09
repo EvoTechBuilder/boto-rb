@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Builds the gems of this repository into DIR and installs them, so the examples run the code of the change, not
+# the published one. Usage: examples/script/install_gems DIR
+# The built gems have the version of the published ones and other checksums: run the bundles of the examples with
+# BUNDLE_DISABLE_CHECKSUM_VALIDATION=true, or Bundler refuses them. A deployment bundle (boto deploy prepare)
+# downloads the published gems anyway: the smoke scripts put the gems of DIR back when BOTO_GEMS=DIR.
+set -euo pipefail
+
+[ $# -eq 1 ] || { echo "usage: $0 DIR" >&2; exit 1; }
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+mkdir -p "$1"
+out=$(cd "$1" && pwd)
+
+for gemspec in "$repo"/gems/*/*.gemspec; do
+  name=$(basename "$gemspec" .gemspec)
+  (cd "$(dirname "$gemspec")" && gem build --silent "$name.gemspec" --output "$out/$name.gem")
+done
+(cd "$out" && gem install --no-document --conservative ./*.gem)

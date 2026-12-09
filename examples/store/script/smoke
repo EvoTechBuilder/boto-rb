@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Prepares sales the way its Dockerfile does, starts it in production and makes the requests of the tutorial.
+# The prepared solution must match site/_tutorial/11-deploy, the one the tutorial shows.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+chapter="$root/../../site/_tutorial/11-deploy"
+out=$(mktemp -d)
+port=${SMOKE_PORT:-4567}
+token=smoke-token
+url="http://127.0.0.1:$port"
+pid=
+
+stop() {
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+  rm -rf "${out:?}"
+}
+trap stop EXIT
+
+# Fails with the response body, so a broken request shows why.
+request() {
+  local expected=$1; shift
+  local body status
+  body=$(curl -sS -w '\n%{http_code}' "$@")
+  status=${body##*$'\n'}
+  body=${body%$'\n'*}
+  if [ "$status" != "$expected" ]; then
+    echo "smoke: expected $expected, got $status from curl $*: $body" >&2
+    exit 1
+  fi
+  echo "$body"
+}
+
+cd "$root"
+bin/boto deploy prepare sales --out "$out/sales"
+diff -r -x vendor -x .bundle -x output.txt "$chapter" "$out/sales"
+
+cd "$out/sales"
+# In the CI, the deployment bundle got the published gems of Boto: the ones built from the repository replace them.
+if [ -n "${BOTO_GEMS:-}" ]; then
+  gem install --local --ignore-dependencies --no-document --install-dir vendor/bundle/ruby/* "$BOTO_GEMS"/*.gem
+fi
+
+export BOTO_ENV=production BOTO_PROCESSES=1 PORT=$port API_TOKENS=$token DATABASE_URL="sqlite://$out/sales.sqlite3"
+unset BUNDLE_GEMFILE
+bundle exec boto db migrate
+bundle exec boto deploy > "$out/deploy.log" 2>&1 &
+pid=$!
+
+curl -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "$url/health/live" || { cat "$out/deploy.log"; exit 1; }
+request 200 "$url/health/ready"
+json=(-H "Authorization: Bearer $token" -H "Content-Type: application/json")
+request 401 -X POST -H "Content-Type: application/json" -d '{"name":"Caneca","price":"19.90"}' "$url/products"
+request 200 -X POST "${json[@]}" -d '{"name":"Caneca","price":"19.90"}' "$url/products"
+request 200 "${json[@]}" "$url/products/1" | grep -q '"name":"Caneca"'
+request 200 -X POST "${json[@]}" -d '{"product_id":1,"quantity":2}' "$url/orders"
+request 422 -X POST "${json[@]}" -d '{"product_id":1,"quantity":0}' "$url/orders"
+echo "smoke: store passed"
