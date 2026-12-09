@@ -542,6 +542,33 @@ O nome do hook aceita só letras minúsculas, dígitos, `_` e `-`.
 - **Estilo com escopo:** um `.css` ao lado de uma view ou de um componente (`cart.css` ao lado de `cart.html.erb`) vale só para ele. O compilador põe um atributo de escopo no HTML e nos seletores.
 - **Estilo global:** `src/assets/application.css`, carregado pelo `boto_head`.
 
+## Imagens e fontes
+
+Imagens, ícones e fontes ficam no primeiro nível de `src/assets/`, ao lado do `application.css`, e são servidos em `GET /boto-web/assets/<nome>`. O layout escreve a URL deles com `asset_path`:
+
+```erb
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="<%= asset_path("logo.svg") %>">
+<title><%= title %></title>
+<%== boto_head %>
+</head>
+<body>
+<%== yield %>
+</body>
+</html>
+```
+{: data-file="gems/boto-rb-web/test/support/app/views/_layouts/application.html.erb" }
+
+- **A URL:** `asset_path("logo.svg")` escreve `/boto-web/assets/logo.svg?v=<digest>`, com o prefixo do gateway na frente quando há um (`/storefront/boto-web/assets/logo.svg?v=...`). O `v` é o começo do SHA-256 do arquivo: um request com ele recebe `Cache-Control: public, max-age=31536000, immutable`, qualquer outro recebe `no-cache`. Arquivo alterado ganha outro `v`.
+- **Só no layout:** o layout é o template que conhece o request (o prefixo do gateway, como o `boto_head`). Numa view ou num componente, use o CSS: `url("assets/logo.svg")` no `application.css` cai na mesma rota.
+- **Quais arquivos:** nomes em minúsculas com letras, dígitos, `_` e `-`, terminados em `svg`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `avif`, `ico` ou `woff2`. Subpastas não são servidas (`hooks/` tem rota própria), e qualquer outro arquivo responde 404.
+- **Lidos no boot:** os arquivos são lidos uma vez e servidos da memória; em development, um arquivo alterado ou novo aparece sem reiniciar. Um arquivo acima de 2 MiB para o boot.
+- **Nome que falta:** `asset_path` com um nome que não é servido levanta `Boto::Web::MissingAssetError`.
+- **Segurança:** toda resposta leva `X-Content-Type-Options: nosniff`, e um SVG leva também `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, para um SVG aberto sozinho não rodar script.
+
 ## Tailwind
 
 Com `--css tailwind`, o `application.css` começa com:
@@ -717,7 +744,7 @@ A classe de página da versão anterior saiu. Uma página que a usava vira um en
 
 ## Avisos do `boto check`
 
-`boto check` falha, com status de saída `1`, numa view ou componente que alcança uma operation, um repository ou um model (veja [A regra é conferida](#a-regra-é-conferida)). Ele também aponta, sem falhar, estes casos:
+`boto check` falha, com status de saída `1`, numa view ou componente que alcança uma operation, um repository ou um model (veja [A regra é conferida](#a-regra-é-conferida)), e num layout que pede ao `asset_path` um nome que o `src/assets/` não serve, com arquivo e linha. Ele também aponta, sem falhar, estes casos:
 
 - uma view cujo endpoint não tem rota (a página nunca é alcançada);
 - uma view sem o endpoint espelhado ao lado dela em `endpoints/`;
@@ -726,4 +753,5 @@ A classe de página da versão anterior saiu. Uma página que a usava vira um en
 - um `client def` fora do subconjunto;
 - uma classe do Tailwind montada por interpolação;
 - um state com o nome de um segredo;
-- uma view ou um componente que usa `subscribe` num projeto sem `:pubsub`.
+- uma view ou um componente que usa `subscribe` num projeto sem `:pubsub`;
+- um arquivo no primeiro nível de `src/assets/` que não é servido (veja [Imagens e fontes](#imagens-e-fontes)).

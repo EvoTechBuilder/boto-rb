@@ -542,6 +542,33 @@ The hook name accepts only lowercase letters, digits, `_` and `-`.
 - **Scoped style:** a `.css` next to a view or a component (`cart.css` next to `cart.html.erb`) applies only to it. The compiler adds a scope attribute to the HTML and to the selectors.
 - **Global style:** `src/assets/application.css`, loaded by `boto_head`.
 
+## Images and fonts
+
+Images, icons and fonts go at the top of `src/assets/`, next to `application.css`, and are served at `GET /boto-web/assets/<name>`. The layout writes their URL with `asset_path`:
+
+```erb
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="<%= asset_path("logo.svg") %>">
+<title><%= title %></title>
+<%== boto_head %>
+</head>
+<body>
+<%== yield %>
+</body>
+</html>
+```
+{: data-file="gems/boto-rb-web/test/support/app/views/_layouts/application.html.erb" }
+
+- **The URL:** `asset_path("logo.svg")` writes `/boto-web/assets/logo.svg?v=<digest>`, with the gateway prefix in front when there is one (`/storefront/boto-web/assets/logo.svg?v=...`). The `v` is the start of the SHA-256 of the file: a request with it gets `Cache-Control: public, max-age=31536000, immutable`, any other gets `no-cache`. A changed file gets a new `v`.
+- **Only in the layout:** the layout is the template that knows the request (the gateway prefix, like `boto_head`). In a view or a component, use the CSS: `url("assets/logo.svg")` in `application.css` resolves to the same route.
+- **Which files:** lowercase names with letters, digits, `_` and `-`, ending in `svg`, `png`, `jpg`, `jpeg`, `gif`, `webp`, `avif`, `ico` or `woff2`. Subfolders are not served (`hooks/` has its own route), and any other file answers 404.
+- **Read at boot:** the files are read once and served from memory; in development a changed or new file shows without a restart. A file above 2 MiB stops the boot.
+- **Missing name:** `asset_path` with a name that is not served raises `Boto::Web::MissingAssetError`.
+- **Security:** every response carries `X-Content-Type-Options: nosniff`, and an SVG also carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, so an SVG opened on its own runs no script.
+
 ## Tailwind
 
 With `--css tailwind`, `application.css` starts with:
@@ -717,7 +744,7 @@ The previous page class is gone. A page that used it becomes an endpoint and a v
 
 ## Warnings from `boto check`
 
-`boto check` fails, with exit status `1`, on a view or a component that reaches an operation, a repository or a model (see [The rule is checked](#the-rule-is-checked)). It also points out, without failing, these cases:
+`boto check` fails, with exit status `1`, on a view or a component that reaches an operation, a repository or a model (see [The rule is checked](#the-rule-is-checked)), and on a layout that asks `asset_path` for a name that `src/assets/` does not serve, with file and line. It also points out, without failing, these cases:
 
 - a view whose endpoint has no route (the page is never reached);
 - a view without a mirrored endpoint beside it in `endpoints/`;
@@ -726,4 +753,5 @@ The previous page class is gone. A page that used it becomes an endpoint and a v
 - a `client def` outside the subset;
 - a Tailwind class built by interpolation;
 - a state with the name of a secret;
-- a view or a component that uses `subscribe` in a project without `:pubsub`.
+- a view or a component that uses `subscribe` in a project without `:pubsub`;
+- a file at the top of `src/assets/` that is not served (see [Images and fonts](#images-and-fonts)).
