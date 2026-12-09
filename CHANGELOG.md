@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto-rb-gateway`: the `test/test_helper.rb` of the gateway template boots with a fixed test
+  `BOTO_SECRET_KEY`, so the gateway tests no longer fail when it routes to a web project.
+
 ## [2.1.0] - 2026-12-09
 
 ### Added
