@@ -581,7 +581,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     plugin.use :sessions
     plugin.use :csrf
     plugin.use :auth, strategy: :basic,
-               credentials: -> { Boto.credentials.admin }
+               credentials: { "admin" => plugin.credentials.fetch(:admin, :password) }
   end
 
   # apps/admin/endpoints/webhooks/pagamento.rb
