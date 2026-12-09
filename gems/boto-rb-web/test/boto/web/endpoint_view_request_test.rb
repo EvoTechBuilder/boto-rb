@@ -48,17 +48,6 @@ class Boto::Web::EndpointViewRequestTest < Minitest::Test
     assert_includes get(shop_app, "/products/1", BROWSER).body, "<h1>Caneca</h1>"
   end
 
-  # Actions of an endpoint view come in task 5: until then the browser gets the protocol's error, not a 500.
-  def test_an_action_sent_for_an_endpoint_view_is_a_protocol_error
-    token = get(shop_app, "/products", BROWSER).body[/data-snapshot="([^"]+)"/, 1]
-    envelope = action_envelope(token, "buy", "id" => 1)
-
-    response = post_envelope(shop_app, envelope, "CONTENT_TYPE" => "application/json")
-
-    assert_equal 400, response.status
-    assert_equal "invalid_snapshot", JSON.parse(response.body)["reason"]
-  end
-
   private
 
   def shop_app

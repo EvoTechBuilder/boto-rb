@@ -60,6 +60,16 @@ class ViewTest < Minitest::Test
     layout false
   end
 
+  class ParamEndpoint < Boto::Endpoint
+    get "/items/:id"
+    param :id, Integer
+    param :page, Integer, required: false
+  end
+
+  class ParamView < Boto::View
+    self.endpoint = ParamEndpoint
+  end
+
   def test_build_mounts_the_value_and_keeps_no_change
     view = CountView.build(3)
 
@@ -135,5 +145,62 @@ class ViewTest < Minitest::Test
     %i[env request principal cookies set_cookie].each do |name|
       refute_respond_to CountView.build(0), name
     end
+  end
+
+  def test_the_params_of_the_endpoint_are_the_inputs_of_the_view
+    view = ParamView.build({}, params: { id: 7, page: nil })
+
+    assert_equal %i[id page], ParamView.params.names
+    assert_equal 7, view.id
+    assert_nil view.page
+  end
+
+  def test_instance_for_coerces_the_params_without_a_mount
+    view = ParamView.instance_for(id: "7")
+
+    assert_equal 7, view.id
+  end
+
+  def test_reload_runs_the_endpoint_with_the_params_of_the_view
+    invoker = Invoker.new({})
+    ParamView.build({}, invoker:, params: { id: 7 }).reload
+
+    assert_equal [[ParamEndpoint, { id: 7 }]], invoker.calls
+  end
+
+  def test_refresh_of_a_view_is_its_reload
+    view = ReloadView.build(1, invoker: Invoker.new(7))
+
+    view.refresh
+
+    assert_equal 7, view.count
+  end
+
+  def test_attach_invoker_gives_the_view_the_invoker_of_a_request
+    invoker = Invoker.new([])
+    view = CallingView.new({}, {}).attach_invoker(invoker)
+
+    view.call_endpoint(ListEndpoint)
+
+    assert_equal [[ListEndpoint, {}]], invoker.calls
+  end
+
+  def test_an_endpoint_param_named_like_a_view_method_stops_the_boot
+    endpoint = Class.new(Boto::Endpoint) { param :reload, Integer }
+    view = Class.new(Boto::View)
+
+    error = assert_raises(ArgumentError) { view.endpoint = endpoint }
+
+    assert_match(/param reload clashes/, error.message)
+  end
+
+  def test_binding_the_endpoint_again_keeps_the_param_readers
+    endpoint = Class.new(Boto::Endpoint) { param :id, Integer }
+    view = Class.new(Boto::View)
+
+    view.endpoint = endpoint
+    view.endpoint = endpoint
+
+    assert view.method_defined?(:id)
   end
 end

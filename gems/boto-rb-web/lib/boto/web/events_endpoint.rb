@@ -2,10 +2,10 @@
 
 module Boto
   module Web
-    # The live stream of one view. It takes the view's declarations (as PageRoute does), so its :auth, authorize
-    # and middlewares run before the call; the call subscribes to the view's channels and answers the stream. Each
-    # message becomes an event named after the message, whose data is the channel only: the publish data never reaches
-    # the browser, which refreshes the view instead.
+    # The live stream of one view. It takes the declarations of the endpoint the view mirrors (see Mirror), so its
+    # :auth, authorize and middlewares run before the call; the call subscribes to the view's channels and answers the
+    # stream. Each message becomes an event named after the message, whose data is the channel only: the publish data
+    # never reaches the browser, which refreshes the view instead.
     class EventsEndpoint < Boto::Endpoint
       NO_CHANNELS_MESSAGE = "this view has no channels for these params"
       NO_SCHEMAS = {}.freeze
@@ -25,8 +25,7 @@ module Boto
         def for(view)
           klass = Class.new(self)
           klass.view = view
-          PageRoute::DECLARATIONS.each { |ivar| klass.instance_variable_set(ivar, view.instance_variable_get(ivar)) }
-          klass
+          Mirror.copy(klass, Mirror.source(view))
         end
       end
 

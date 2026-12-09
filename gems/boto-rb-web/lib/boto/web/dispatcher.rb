@@ -15,11 +15,12 @@ module Boto
         @children = ChildPath.new(renderer:, registry:)
       end
 
-      # The env is the request of this call: the page reads it (cookies, session); it is never kept on the dispatcher.
-      def call(envelope, env: PageEndpoint::EMPTY_ENV)
+      # The env is the request of this call: the page reads it (cookies, session); the invoker runs the endpoints of a
+      # view's action. Neither is kept on the dispatcher.
+      def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil)
         return mount(envelope, env) if envelope["kind"] == "mount"
 
-        view, component = load_targets(envelope, env)
+        view, component = load_targets(envelope, env, invoker)
         instance = component || view
         blocks = run(instance, envelope, env)
         body = Protocol.result(
@@ -33,16 +34,17 @@ module Boto
 
       private
 
-      def load_targets(envelope, env)
-        return [page(envelope, env, changed: envelope["changed"]), nil] if envelope["path"].empty?
+      def load_targets(envelope, env, invoker)
+        return [page(envelope, env, invoker:, changed: envelope["changed"]), nil] if envelope["path"].empty?
 
-        view = page(envelope, env)
+        view = page(envelope, env, invoker:)
         [view, load_component(view, envelope)]
       end
 
-      # Only the page gets the request: a child component is rendered by its parent and has no env.
-      def page(envelope, env, changed: {})
-        @views.call(envelope["view"], changed:).attach_request(env)
+      # Only the page gets the request, and only a view gets the invoker: a child component has neither.
+      def page(envelope, env, invoker: nil, changed: {})
+        view = @views.call(envelope["view"], changed:)
+        view.is_a?(Boto::View) ? view.attach_invoker(invoker) : view.attach_request(env)
       end
 
       def load_component(view, envelope)

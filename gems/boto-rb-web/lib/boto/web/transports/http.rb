@@ -5,21 +5,22 @@ module Boto
     module Transports
       # POST <base>/_boto/web: reads the envelope, finds the view of its snapshot and runs the request through the
       # pipeline of that view (its :auth, :csrf, authorize, rate_limit and middlewares), with the signed params as the
-      # path params. The page endpoint of the view then runs the action or the refresh.
+      # path params. The entry of the view (its page, or its action route for an endpoint view) runs the action or the
+      # refresh.
       class Http
         # Errors of the envelope and the snapshot: answered in the protocol's shape. Others reach the App as usual.
         ENVELOPE_ERRORS = [Protocol::BadRequest, Snapshot::Error, Boto::Types::Invalid].freeze
 
-        def initialize(builder:, views:, pages:)
+        def initialize(builder:, views:, entries:)
           @builder = builder
           @views = views
-          @pages = pages
+          @entries = entries
         end
 
         def call(env)
           envelope, view = read_target(env)
           env[PageRoute::ENVELOPE_KEY] = envelope
-          @builder.run(@pages.fetch(view.class), Transports.path_params(view), env)
+          @builder.run(@entries.fetch(view.class), Transports.path_params(view), env)
         rescue *ENVELOPE_ERRORS => error
           Transports.json(*Failure.response(error)).to_a
         end

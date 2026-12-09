@@ -5,7 +5,8 @@ module Boto
     # The errors of a request as the status and the error envelope of the protocol.
     # Anything outside HANDLED is a bug, and it is not rescued here.
     module Failure
-      HANDLED = [Boto::Error, Snapshot::Error, Boto::Types::Invalid].freeze
+      # An endpoint that a reload or an action called and that failed: its status answers the request.
+      HANDLED = [Boto::Error, Snapshot::Error, Boto::Types::Invalid, Boto::View::EndpointError].freeze
 
       module_function
 

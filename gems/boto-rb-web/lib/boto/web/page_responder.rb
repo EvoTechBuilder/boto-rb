@@ -14,13 +14,20 @@ module Boto
       end
 
       def call(value, env)
-        page = @view.build(value, invoker: EndpointInvoker.new(@builder, env))
+        page = @view.build(value, invoker: EndpointInvoker.new(@builder, env), params: params_of(env))
         [OK, html_headers, [PageDocument.render(@runtime, page, env)]]
       end
 
       def error(status, _env) = [status, html_headers, [ErrorPage.html(status)]]
 
       private
+
+      # The params the endpoint ran with: the path params the router matched and the query, read as the endpoint reads
+      # them. Only the names the endpoint declares are kept, so the view's inputs are the endpoint's params.
+      def params_of(env)
+        @view.params.call(path: env[Boto::App::PATH_PARAMS_KEY], query: Boto::App::RequestInput.query_hash(env),
+                          body: Boto::Params::EMPTY)
+      end
 
       # A new Hash per answer: the core merges its own headers into the triple.
       def html_headers = { "content-type" => PageDocument::HTML_TYPE }

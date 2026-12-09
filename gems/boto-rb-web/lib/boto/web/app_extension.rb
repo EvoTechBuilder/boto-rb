@@ -7,7 +7,8 @@ module Boto
     class AppExtension
       ACTIONS_PATH = "/_boto/web"
       EVENTS_PATH = "/_boto/web/events"
-      # The label of the events entries: they share one route, the router never matches them.
+      # The label of the action and events entries: they share one route, the router never matches them.
+      ACTION_ROUTE = ["POST", ACTIONS_PATH].freeze
       EVENTS_ROUTE = ["GET", EVENTS_PATH].freeze
       # The runtime has a folder per concern (runtime/, dom/, net/, template/ruby/): one route per depth.
       ASSETS_PATHS = %w[/boto-web/:file /boto-web/:folder/:file /boto-web/:folder/:subfolder/:file].freeze
@@ -62,13 +63,21 @@ module Boto
       end
 
       def install_actions(builder, runtime, pages)
-        transport = Transports::Http.new(builder: builder, views: runtime.views, pages: pages)
+        entries = pages.merge(install_view_actions(builder, runtime))
+        transport = Transports::Http.new(builder: builder, views: runtime.views, entries: entries)
         builder.raw("POST", ACTIONS_PATH, transport.method(:call))
+      end
+
+      # The actions of an endpoint view run through the endpoint's declarations, with the action route as their label.
+      def install_view_actions(builder, runtime)
+        runtime.registry.endpoint_views.to_h do |view|
+          [view, builder.unrouted_entry(ViewAction.for(view, runtime, builder), ACTION_ROUTE)]
+        end
       end
 
       # Only the views that subscribe get an entry: the others have no live updates to stream.
       def install_events(builder, runtime)
-        streams = runtime.registry.pages.select { |view| view.definition.channels_block }.to_h do |view|
+        streams = runtime.registry.views.select { |view| view.definition.channels_block }.to_h do |view|
           [view, builder.unrouted_entry(EventsEndpoint.for(view), EVENTS_ROUTE)]
         end
         transport = Transports::Sse.new(builder: builder, views: runtime.views, streams: streams)

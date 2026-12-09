@@ -93,7 +93,9 @@ module Boto
       # Views live outside versioned folders, so a view entry never has deprecation headers. The plugin and endpoint
       # layers answer their errors as problem+json triples; on an HTML request those become the view's error page,
       # keeping the headers (Set-Cookie, WWW-Authenticate, Retry-After).
+      # The view reads the params the endpoint ran with from the path params (PageResponder), with or without a handler.
       def view_respond(entry, match, env)
+        env[PATH_PARAMS_KEY] = match.params
         response = begin
           run_matched(entry, match, env)
         rescue Boto::Error => e

@@ -163,6 +163,15 @@ class Boto::App::EndpointRunnerViewTest < Minitest::Test
     assert_equal [{ id: 7, name: "Ana" }], responder.calls.map(&:first)
   end
 
+  def test_html_request_gets_the_path_params_in_the_env_of_the_view
+    responder = ViewFakes::Responder.new
+    app = boot_with_view(ViewShop::Orders::Show, responder)
+
+    get(app, "/orders/7", HTML)
+
+    assert_equal({ id: "7" }, responder.calls.first.last[Boto::App::PATH_PARAMS_KEY])
+  end
+
   def test_request_without_accept_gets_json
     responder = ViewFakes::Responder.new
     app = boot_with_view(ViewShop::Orders::Show, responder)
