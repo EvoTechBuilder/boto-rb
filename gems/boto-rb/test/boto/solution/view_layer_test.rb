@@ -68,6 +68,16 @@ class Boto::ViewLayerTest < Minitest::Test
     with_layer({}) { |layer| assert_empty layer.layer_constants("Sales") }
   end
 
+  def test_owners_are_the_project_then_its_refs
+    solution = Struct.new(:projects) { def project(name) = projects.fetch(name) }
+    library = Boto::Project.new(name: "sales", template: :library, refs: [], line: 1)
+    shop = Boto::Project.new(name: PROJECT, template: :web, refs: %w[sales], line: 2)
+    owners = Boto::ViewLayer.owners(shop, solution: solution.new({ "sales" => library }), root: "/loja")
+
+    assert_equal %w[Storefront Sales], owners.map(&:namespace)
+    assert_instance_of Boto::ViewLayer, owners.last.layer
+  end
+
   private
 
   def with_layer(files)

@@ -110,6 +110,7 @@ module Boto
                     upload_max_size: config.upload_max_size, file_types: config.file_type_registry,
                     streams: config.streams, extensions: AppExtensions.all, extension_options: { web: config.web },
                     project_layout: Boto::ProjectLayout.new(project, dir: project_dir(name)),
+                    view_layers: ViewLayer.owners(project, solution: @solution, root: @root),
                     credentials: config.credentials)
       app.start
       load_order(name).each { @project_loaders.compile_models(_1) }

@@ -112,6 +112,17 @@ class Boto::App::BuilderTest < Minitest::Test
     assert_equal [layout], seen
   end
 
+  def test_an_extension_reads_the_view_layers_the_app_was_built_with
+    owner = Boto::ViewLayer::Owner.new(namespace: "Pedidos", layer: nil)
+    seen = []
+    extension = ->(builder) { seen << builder.view_layers }
+
+    Boto::App.new(namespace: BuilderTestProject, env_name: "test", error_output: StringIO.new,
+                  extensions: [extension], view_layers: [owner])
+
+    assert_equal [[owner]], seen
+  end
+
   def test_route_labels_list_the_endpoints_with_their_operation_id
     app = build_app(extensions: [EXTENSION])
     label = route_label(app, BuilderTestProject::Orders)

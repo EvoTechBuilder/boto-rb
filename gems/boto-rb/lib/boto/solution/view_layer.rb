@@ -5,6 +5,8 @@ module Boto
   # repositories or models of its project or its refs. Reads the files with Prism; nothing loads.
   class ViewLayer
     Violation = Data.define(:path, :line, :constant)
+    # namespace: the project's namespace name; layer: its ViewLayer, which reads the project's folders.
+    Owner = Data.define(:namespace, :layer)
 
     LAYER_KINDS = %i[operations repositories models].freeze
     VIEW_KINDS = %i[views components].freeze
@@ -12,6 +14,14 @@ module Boto
     RUBY_EXTENSION = ".rb"
     PATH_SEPARATOR = "/"
     NAMESPACE_SEPARATOR = "::"
+
+    # The project first, then each of its refs: the names a view of the project must not reach. Reads no file.
+    def self.owners(project, solution:, root:)
+      [project, *project.refs.map { solution.project(_1) }].map do |owner|
+        dir = File.join(root, owner.path)
+        Owner.new(namespace: owner.namespace_name, layer: new(ProjectLayout.new(owner, dir:), dir:))
+      end
+    end
 
     # layout: the project's Boto::ProjectLayout; dir: the project folder (violation paths are relative to it).
     def initialize(layout, dir:)

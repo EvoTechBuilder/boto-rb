@@ -29,6 +29,7 @@ module Boto
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
                                 credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:)
         check_sources!(builder, runtime.registry)
+        check_layers!(builder)
         pages =runtime.registry.pages.to_h { |view| [view, builder.endpoint(PageRoute.for(view, runtime))] }
         install_actions(builder, runtime, pages)
         install_events(builder, runtime)
@@ -44,6 +45,13 @@ module Boto
       def check_sources!(builder, registry)
         checker = SourceCheck.new(builder)
         registry.components.each { checker.call(_1) }
+      end
+
+      # Views and components must read through their endpoints: checked in development and test only.
+      def check_layers!(builder)
+        return unless LayerCheck.checked?(builder.env_name)
+
+        LayerCheck.new(builder.view_layers).call
       end
 
       # The actions, refresh, block and mount are not routes of the router: their labels are for the metrics.
