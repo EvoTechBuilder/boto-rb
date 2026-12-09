@@ -135,6 +135,54 @@ integração usam a mesma API pelo Swagger UI.
   entre processos (o `taskboard` mostra o SSE no caso simples, num
   processo). A aba Streams do management-ui mostra as conexões abertas.
 
+### Acesso de demonstração
+
+Os exemplos ficam no ar para quem quiser experimentar. Todo acesso que pede
+login mostra a quem chega como entrar: ninguém precisa clonar o repositório
+ou ler o seed para descobrir uma senha.
+
+- **Contas demo fixas e públicas:** cada exemplo tem uma conta por papel
+  (membro do quadro; administrador e parceiro da clínica; cliente e
+  atendente do suporte), com login e senha (ou chave) fixos, declarados num
+  lugar só por projeto (`src/demo/accounts.rb`). Elas existem só com
+  `BOTO_DEMO=1`: o `bin/setup` liga a variável no `.env.development.local`,
+  e a instância publicada a liga no ambiente. Sem a variável, o seed não as
+  cria e o login delas falha.
+- **`GET /demo`** (`skip :auth`, 404 sem `BOTO_DEMO`): lista os acessos do
+  exemplo (papel, login, senha ou chave, e onde usar: spa, `/docs`,
+  `/scalar`, painel). Entra no OpenAPI e no cliente gerado.
+- **Onde aparece:**
+  - Na tela de login de cada spa (`board`, `console`), um quadro "Acesso de
+    demonstração" lido do `GET /demo`, com um botão que preenche o
+    formulário.
+  - Nas APIs sem frontend, a descrição do OpenAPI (Swagger UI e Scalar) traz
+    a chave do parceiro demo e o login do administrador demo.
+  - No `README.md` de cada exemplo e no `examples/README.md`, com o painel
+    do management-ui (usuário do `BOTO_MANAGEMENT_USERS` da instância
+    publicada).
+  - No `store`, que segue o tutorial, o README mostra o token do tutorial.
+- **Contas demo não se quebram:** a chave do parceiro demo não é revogável
+  (422) e as contas demo não trocam a senha, para um visitante não tirar o
+  acesso dos outros. O `bin/setup --demo` recria os dados de demonstração.
+
+### Logo do Boto nos frontends
+
+Todo projeto com tela (`storefront`, `board` e `console`) mostra o logo atual
+do Boto no cabeçalho e como ícone da aba, nas versões clara e escura
+(`site/assets/boto-logo.svg`, `boto-logo-dark.svg` e `boto-mark.png`).
+
+- **Cópia no projeto:** o exemplo precisa rodar fora do repositório, então
+  cada projeto leva a sua cópia dos arquivos: `public/` no spa e
+  `src/assets/` no web. Nada aponta para `site/`.
+- **Tema:** a versão escura entra com `prefers-color-scheme: dark`
+  (`<picture>`), como no README.
+- **`store`:** o logo entra no layout do `storefront` no capítulo 9 do
+  tutorial, e o `replay.sh` o leva ao `store` com o resto, para o exemplo
+  seguir igual ao fim do capítulo 11.
+- **Troca do logo:** a skill `release` não mexe neles; um logo novo é
+  copiado do `site/assets/` para os três projetos (e para o
+  `site/_tutorial/`) no mesmo commit.
+
 ### Gems: as publicadas, e as do repositório na CI
 
 O `Gemfile` de cada exemplo é igual ao que o `boto new` e o `boto add`
@@ -189,11 +237,15 @@ gems e não entram no benchmark.
   versionar a chave. O `helpdesk` lê as credentials só fora de development
   (o segredo do `:jwt` vem de `.env.development.local` em development), e o
   README mostra o `boto credentials edit`.
-- **Sem token fixo:** fora do `store` (que segue o tutorial), nenhum
-  exemplo usa `:bearer` com token de configuração. Os usuários, atendentes,
-  administradores e parceiros de development vêm do seed do `bin/setup`,
-  com senhas e chaves geradas na hora e impressas uma vez no terminal; nada
-  disso vai para o git.
+- **Sem token fixo de configuração:** fora do `store` (que segue o
+  tutorial), nenhum exemplo usa `:bearer` com token de configuração.
+- **Contas demo são públicas de propósito:** as senhas e a chave demo estão
+  no git e na tela porque o exemplo fica no ar para experimentar (veja
+  Acesso de demonstração). Elas só existem com `BOTO_DEMO=1`, passam pelo
+  mesmo caminho das contas reais (scrypt, digest da chave, `rate_limit` no
+  login) e não dão acesso a nada além dos dados de demonstração. Os
+  segredos de verdade (`BOTO_SECRET_KEY`, segredo do JWT, `master.key`)
+  nunca vão para o git.
 - **Segredos de development:** `BOTO_SECRET_KEY` e o segredo do JWT ficam
   no `.env.development.local`, que o `bin/setup` gera e o `.gitignore`
   ignora.
