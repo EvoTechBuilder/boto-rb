@@ -19,12 +19,13 @@ class Tickets::Auth::Refresh < Boto::Endpoint
   post "/auth/refresh"
   skip :auth
   returns TokenSchema
+  cookie :refresh_token                                                # lido
+  sets_cookie :refresh_token, path: "/auth", same_site: :strict        # gravado, com as opções fixas
 
   def call
     token = get_cookie(:refresh_token) or unauthorized
     pair = Tickets::Sessions::Rotate.call(token:).value!
-    set_cookie :refresh_token, pair.refresh, path: "/auth", same_site: :strict,
-                                             expires: pair.refresh_expires_at
+    set_cookie :refresh_token, pair.refresh, expires: pair.refresh_expires_at
     { access_token: pair.access, expires_in: pair.access_ttl }
   end
 end
@@ -34,10 +35,12 @@ class Tickets::Auth::Logout < Boto::Endpoint
   post "/auth/logout"
   skip :auth
   status 204
+  cookie :refresh_token
+  sets_cookie :refresh_token, path: "/auth", same_site: :strict
 
   def call
     Tickets::Sessions::Revoke.call(token: get_cookie(:refresh_token))
-    delete_cookie :refresh_token, path: "/auth"
+    delete_cookie :refresh_token
   end
 end
 ```
@@ -54,21 +57,18 @@ end
     `ArgumentError` na chamada.
   - **Proteção:** recusa o nome do cookie do `:sessions`
     (`_<projeto>_session`), como a página já faz.
-- **`delete_cookie(name, path:, domain:)`:** expira o cookie (path e
-  domain precisam ser os do `set_cookie`).
+- **`delete_cookie(name)`:** expira o cookie, com o `path:` e o `domain:`
+  do `sets_cookie`.
 
-**OpenAPI:** o endpoint declara os cookies que lê e grava, e o documento os
-descreve (`in: cookie` nos parâmetros, `Set-Cookie` nos headers da
-resposta). O cliente TypeScript gerado manda `credentials: "same-origin"`
-nas operações com cookie.
-
-```ruby
-class Tickets::Auth::Refresh < Boto::Endpoint
-  post "/auth/refresh"
-  cookie :refresh_token      # lido; aparece no OpenAPI como in: cookie
-  sets_cookie :refresh_token # gravado; aparece como Set-Cookie
-end
-```
+- **Declaração:** `cookie :nome` declara um cookie lido; `sets_cookie
+  :nome, **opções` declara um gravado, com as opções fixas (`path:`,
+  `domain:`, `same_site:`, `http_only:`, `secure:`), validadas no boot. O
+  `set_cookie` mescla as opções da chamada (em geral só `expires:` ou
+  `max_age:`) sobre as declaradas, e o `delete_cookie` usa o `path:` e o
+  `domain:` declarados, que precisam ser os mesmos do `set_cookie`.
+- **OpenAPI:** o documento descreve os cookies (`in: cookie` nos
+  parâmetros, `Set-Cookie` nos headers da resposta). O cliente TypeScript
+  gerado manda `credentials: "same-origin"` nas operações com cookie.
 
 `get_cookie` de um cookie não declarado e `set_cookie` de um não declarado
 levantam `ArgumentError` no primeiro uso em development e test, e o
