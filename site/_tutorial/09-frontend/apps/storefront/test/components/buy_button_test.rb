@@ -3,19 +3,36 @@
 require "test_helper"
 
 class Storefront::Components::BuyButtonTest < Minitest::Test
-  def test_buy_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
-      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
-      button = Storefront::Components::BuyButton.build(product_id: product.id)
+  # Stands for the app's invoker: it answers with the endpoint's return, or raises the error it is given.
+  class Invoker
+    attr_reader :calls
 
-      button.buy
+    def initialize(answer)
+      @answer = answer
+      @calls = []
+    end
 
-      assert_match(/\AOrder \d+ placed\z/, button.message)
+    def call(klass, **params)
+      @calls << [klass, params]
+      raise @answer if @answer.is_a?(Exception)
+
+      @answer
     end
   end
 
+  def test_buy_places_an_order
+    invoker = Invoker.new({ id: 7 })
+    button = Storefront::Components::BuyButton.build(product_id: 1, invoker:)
+
+    button.buy
+
+    assert_equal "Order 7 placed", button.message
+    assert_equal [[Storefront::Orders::Create, { body: { product_id: 1, quantity: 1 } }]], invoker.calls
+  end
+
   def test_buy_a_missing_product_shows_the_failure
-    button = Storefront::Components::BuyButton.build(product_id: 999_999)
+    invoker = Invoker.new(Boto::Error::NotFound.new("product 999999 does not exist"))
+    button = Storefront::Components::BuyButton.build(product_id: 999_999, invoker:)
 
     button.buy
 

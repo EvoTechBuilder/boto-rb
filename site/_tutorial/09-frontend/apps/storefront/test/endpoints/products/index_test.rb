@@ -7,10 +7,9 @@ class Storefront::Products::IndexTest < Minitest::Test
     Sales::ProductRepository.transaction(rollback: :always) do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
-      response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
+      names = Storefront::Products::Index.new.call.map { _1[:name] }
 
-      assert_equal 200, response.status
-      assert_includes response.body, "Caneca - 19.9"
+      assert_includes names, "Caneca"
     end
   end
 end

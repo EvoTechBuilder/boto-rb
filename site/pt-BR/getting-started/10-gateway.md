@@ -270,10 +270,10 @@ HTTP/1.1 200 OK
 {"id":1,"name":"Caneca","price":"19.9"}
 ```
 
-A vitrine responde em `/storefront/products`, com a mesma página do capítulo 9, agora servida pelo gateway:
+A vitrine responde em `/storefront/products`, com a mesma página do capítulo 9, agora servida pelo gateway. A requisição pede `text/html`, como um navegador faz:
 
 ```bash
-curl -s -i 127.0.0.1:3000/storefront/products
+curl -s -i -H "accept: text/html" 127.0.0.1:3000/storefront/products
 ```
 
 ```text
@@ -286,7 +286,7 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1677
+content-length: 1693
 
 <!DOCTYPE html>
 <html>
@@ -296,7 +296,7 @@ content-length: 1677
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/storefront/boto-web/boto-web.css"><link rel="stylesheet" href="/storefront/boto-web/app.css"><script type="module" src="/storefront/boto-web/boot.js"></script>
 </head>
 <body>
-<boto-view data-component="Storefront::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
+<boto-view data-component="Storefront::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   
     <li>Caneca - 19.9 <boto-buy-button data-component="Storefront::Components::BuyButton" data-path="boto-buy-button:0.0" data-snapshot="..." data-inputs="{&quot;product_id&quot;:1}"><button data-on="click:h1">Buy</button>

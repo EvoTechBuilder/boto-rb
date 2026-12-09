@@ -13,7 +13,7 @@ Neste capítulo você adiciona o projeto `storefront`, a vitrine da loja, com o 
 {: .note }
 O template `web` também aceita `--css tailwind`, que este tutorial não usa. O estilo é CSS puro em `src/assets/`. Veja [Views]({{ '/guide/views/' | relative_url }}) para a referência completa.
 
-## Passo 1: adicionar o projeto web
+## Passo 1: adicione o projeto web
 
 Dentro de `store/`:
 
@@ -48,10 +48,13 @@ create apps/storefront/src/assets/hooks/.keep
 create apps/storefront/src/components/.keep
 create apps/storefront/src/endpoints/home/index.rb
 create apps/storefront/src/helpers/.keep
+create apps/storefront/src/schemas/counter_schema.rb
 create apps/storefront/src/views/_layouts/application.html.erb
 create apps/storefront/src/views/home/index.html.erb
+create apps/storefront/src/views/home/index.rb
 create apps/storefront/test/endpoints/home/index_test.rb
 create apps/storefront/test/test_helper.rb
+create apps/storefront/test/views/home/index_test.rb
 create apps/storefront/Gemfile
 create apps/storefront/config/database.yml
 update Botofile
@@ -59,9 +62,9 @@ update Gemfile.projects
 Run boto bundle to install the project's gems.
 ```
 
-O `--refs sales` dá ao `storefront` acesso ao código do `sales`: os schemas, o repository e a operation dos capítulos anteriores. O `Dockerfile` gerado monta a partir da raiz da solution, como o do `sales` no capítulo 11, e roda `boto deploy` para o `storefront`.
+`--refs sales` dá ao `storefront` acesso ao código do `sales`: os schemas, o repository e a operation dos capítulos anteriores. O `Dockerfile` gerado builda a partir da raiz da solution, como o do `sales` no capítulo 11, e roda o `boto deploy` do `storefront`.
 
-## Passo 2: instalar as gems e conferir o Botofile
+## Passo 2: instale as gems e confira o Botofile
 
 ```bash
 bin/boto bundle
@@ -103,9 +106,9 @@ gem "boto-rb-web", "~> 1.0.0", group: [:boto_project_storefront]
 gem "sqlite3", "~> 2.0", group: [:boto_project_sales, :boto_project_storefront]
 ```
 
-O `boto-rb-web` entra no bundle da solution só no grupo do `storefront`. O `storefront` também recebe `boto-rb-data` e `sqlite3`, porque o projeto tem um `config/database.yml`.
+`boto-rb-web` entra no bundle da solution só no grupo `storefront`. O `storefront` também recebe `boto-rb-data` e `sqlite3`, porque o projeto tem um `config/database.yml`.
 
-## Passo 3: olhar os arquivos gerados
+## Passo 3: veja os arquivos gerados
 
 ```bash
 find apps/storefront -type f | sort
@@ -124,13 +127,16 @@ apps/storefront/src/assets/hooks/.keep
 apps/storefront/src/components/.keep
 apps/storefront/src/endpoints/home/index.rb
 apps/storefront/src/helpers/.keep
+apps/storefront/src/schemas/counter_schema.rb
 apps/storefront/src/views/_layouts/application.html.erb
 apps/storefront/src/views/home/index.html.erb
+apps/storefront/src/views/home/index.rb
 apps/storefront/test/endpoints/home/index_test.rb
 apps/storefront/test/test_helper.rb
+apps/storefront/test/views/home/index_test.rb
 ```
 
-Cada página é um endpoint: uma classe `Boto::PageEndpoint` em `src/endpoints/`, e o template é o `.html.erb` no mesmo caminho dentro de `src/views/`. Os componentes são classes em `src/components/`, e os templates ficam em `src/views/_components/`. `_layouts/` guarda o layout que envolve as páginas. O template `web` liga as sessões, a checagem de CSRF e os cabeçalhos de segurança. Os cliques que o navegador envia são conferidos contra o token de CSRF pelo plugin `csrf`.
+Cada página são dois arquivos que se espelham. O endpoint em `src/endpoints/` é um `Boto::Endpoint` comum: declara a rota e o schema de retorno, e lê os dados. A view em `src/views/` é um `Boto::View`, ao lado do template, um `.html.erb` com o mesmo caminho. A view não busca nada: recebe o que o endpoint devolve e guarda no state. Os componentes são classes em `src/components/`, e os templates ficam em `src/views/_components/`. `_layouts/` tem o layout que envolve as páginas. O template `web` liga sessões, a checagem de CSRF e os headers de segurança. Os cliques que o navegador envia são conferidos contra o token de CSRF pelo plugin `csrf`.
 
 ```bash
 cat apps/storefront/config/plugins.rb
@@ -151,7 +157,7 @@ end
 ```
 {: data-file="apps/storefront/config/plugins.rb" }
 
-O gerador também escreveu uma página de contador em `/`. Ela mostra o que uma view faz: um estado, um argumento e uma ação que roda no servidor quando o navegador a pede.
+O gerador também escreveu uma página de contador em `/`. Ela mostra o ciclo de uma view: o endpoint devolve o dado, a view o monta num state, e uma ação muda o state no servidor quando o navegador pede.
 
 ```bash
 cat apps/storefront/src/endpoints/home/index.rb
@@ -160,11 +166,30 @@ cat apps/storefront/src/endpoints/home/index.rb
 ```ruby
 # frozen_string_literal: true
 
-# A page with one state and one action: the browser sends the click, the server changes the count.
-class Storefront::Home::Index < Boto::PageEndpoint
+# The page's data: the view of the same name mounts it. The browser sends the click, the server changes the count.
+class Storefront::Home::Index < Boto::Endpoint
   get "/"
+  returns Storefront::CounterSchema
 
+  def call = { count: 0 }
+end
+```
+{: data-file="apps/storefront/src/endpoints/home/index.rb" }
+
+```bash
+cat apps/storefront/src/views/home/index.rb
+```
+
+```ruby
+# frozen_string_literal: true
+
+# Mounts the home endpoint's return into state, and changes the count on the server when the browser clicks.
+class Storefront::Views::Home::Index < Boto::View
   state :count, Integer, default: 0
+
+  def mount(value)
+    self.count = value[:count]
+  end
 
   arg :by, Integer
   action def bump(by:)
@@ -172,6 +197,7 @@ class Storefront::Home::Index < Boto::PageEndpoint
   end
 end
 ```
+{: data-file="apps/storefront/src/views/home/index.rb" }
 
 ```bash
 cat apps/storefront/src/views/home/index.html.erb
@@ -182,12 +208,13 @@ cat apps/storefront/src/views/home/index.html.erb
 <p>Count: <%= count %></p>
 <button (click)="bump(by: 1)">Add one</button>
 ```
+{: data-file="apps/storefront/src/views/home/index.html.erb" }
 
 `(click)="bump(by: 1)"` liga o template à ação: o clique chama `bump` no servidor com `by: 1`. A nova contagem volta para a página, e o resto da página fica como está.
 
-## Passo 4: gerar uma view e um componente
+## Passo 4: gere uma view e um componente
 
-Uma view é uma página, então o gerador recebe o caminho e cria só uma rota `GET`:
+Uma view é uma página, então o gerador recebe o caminho e cria só uma rota `GET`. Ele cria o endpoint, o schema dele, a view, o template e os testes:
 
 ```bash
 bin/boto g view storefront products/index
@@ -196,7 +223,11 @@ bin/boto g view storefront products/index
 ```text
 create apps/storefront/src/endpoints/products/index.rb
 create apps/storefront/test/endpoints/products/index_test.rb
+create apps/storefront/src/schemas/products/index_schema.rb
+create apps/storefront/src/views/products/index.rb
+create apps/storefront/test/views/products/index_test.rb
 create apps/storefront/src/views/products/index.html.erb
+endpoint GET /products  returns: products/index
 ```
 
 Um componente é um pedaço da página com estado e ações próprios. O gerador recebe os campos como o `boto g model`, entre aspas por causa do shell:
@@ -211,11 +242,15 @@ create apps/storefront/test/components/buy_button_test.rb
 create apps/storefront/src/views/_components/buy_button.html.erb
 ```
 
-Os arquivos gerados são só um começo. Os testes gerados falham de propósito (`flunk`), e os templates são provisórios (`<h1>Products Index</h1>` e um `<div></div>` vazio).
+Os arquivos gerados são só um começo. O endpoint e os testes gerados falham de propósito (`flunk` e `NotImplementedError`), os templates são placeholders, e o schema vem vazio. O próximo passo troca tudo isso. O schema gerado não descreve os produtos, então o tutorial o remove:
 
-## Passo 5: listar os produtos e fechar o pedido
+```bash
+rm apps/storefront/src/schemas/products/index_schema.rb && rmdir apps/storefront/src/schemas/products
+```
 
-A página lê os produtos pelo `Sales::ProductRepository`, que o `storefront` enxerga porque referencia o `sales`. O estado `products` tem o tipo de uma lista de `Sales::ProductSchema` e guarda hashes, por isso o `.map(&:to_h)`. O `readonly: true` impede o navegador de mudar a lista.
+## Passo 5: liste os produtos e feche o pedido
+
+O endpoint lê os produtos pelo `Sales::ProductRepository`, que o `storefront` enxerga porque referencia o `sales`. O retorno dele é uma lista de `Sales::ProductSchema`, e a view recebe essa lista quando monta.
 
 ```bash
 cat apps/storefront/src/endpoints/products/index.rb
@@ -224,20 +259,37 @@ cat apps/storefront/src/endpoints/products/index.rb
 ```ruby
 # frozen_string_literal: true
 
-# The store's product list: the products come from the sales repository, and each row has a buy button.
-class Storefront::Products::Index < Boto::PageEndpoint
+# The store's product list: the products come from the sales repository, and the view mounts them.
+class Storefront::Products::Index < Boto::Endpoint
   get "/products"
+  returns [Sales::ProductSchema]
 
-  state :products, [Sales::ProductSchema], default: [], readonly: true
-
-  def mount
-    self.products = Sales::ProductRepository.all(order: :id).map(&:to_h)
-  end
+  def call = Sales::ProductRepository.all(order: :id).map(&:to_h)
 end
 ```
 {: data-file="apps/storefront/src/endpoints/products/index.rb" }
 
-O `mount` roda quando a página é pedida. O template percorre a lista, e cada linha passa o id do produto para o botão com `[product_id]`, que é um input do componente filho:
+A view não tem fonte de dados. Ela declara o state, e o `mount` copia para ele o retorno do endpoint. `readonly: true` impede o navegador de mudar a lista:
+
+```bash
+cat apps/storefront/src/views/products/index.rb
+```
+
+```ruby
+# frozen_string_literal: true
+
+# Mounts the products the endpoint returns. It holds no data source: the list comes from the endpoint.
+class Storefront::Views::Products::Index < Boto::View
+  state :products, [Sales::ProductSchema], default: [], readonly: true
+
+  def mount(products)
+    self.products = products
+  end
+end
+```
+{: data-file="apps/storefront/src/views/products/index.rb" }
+
+O template percorre a lista, e cada linha passa o id do produto para o botão com `[product_id]`, que é uma entrada do componente filho:
 
 ```bash
 cat apps/storefront/src/views/products/index.html.erb
@@ -253,7 +305,34 @@ cat apps/storefront/src/views/products/index.html.erb
 ```
 {: data-file="apps/storefront/src/views/products/index.html.erb" }
 
-O botão tem um input, `product_id`, um estado, `message`, e uma ação, `buy`. A ação monta a entrada com o `Sales::OrderInputSchema` e chama a operation `Sales::PlaceOrder` do capítulo 6, sem passar pela API HTTP:
+O botão tem uma entrada, `product_id`, um state, `message`, e uma ação, `buy`. A ação não chama a operation diretamente: chama um endpoint com `call_endpoint`, que roda no mesmo processo, com os plugins do request. Uma view ou um componente nunca usa repository ou operation diretamente; quem faz isso é o endpoint.
+
+```bash
+cat apps/storefront/src/endpoints/orders/create.rb
+```
+
+```ruby
+# frozen_string_literal: true
+
+# Places an order for the storefront: the sales operation does the work. A button calls it in process, so it has
+# no :auth of its own (the sales endpoint needs a token, and the browser has none to send).
+class Storefront::Orders::Create < Boto::Endpoint
+  post "/orders"
+  body Sales::OrderInputSchema
+  returns Sales::OrderSchema
+
+  def call(body:)
+    result = Sales::PlaceOrder.call(body)
+    return result.value if result.success?
+
+    not_found(result.failure.message) if result.failure.code == :product_not_found
+    unprocessable([{ param: "quantity", message: result.failure.message }])
+  end
+end
+```
+{: data-file="apps/storefront/src/endpoints/orders/create.rb" }
+
+O endpoint `POST /orders` do `sales` exige um token bearer, desde o capítulo 8. A ação `buy` roda no servidor, com a requisição do navegador, que não leva token; por isso o botão chama este endpoint do `storefront`. O endpoint chama a operation `Sales::PlaceOrder` do capítulo 6, que é a mesma lógica.
 
 ```bash
 cat apps/storefront/src/components/buy_button.rb
@@ -262,20 +341,23 @@ cat apps/storefront/src/components/buy_button.rb
 ```ruby
 # frozen_string_literal: true
 
-# A buy button: the action places an order through the sales operation, with no page reload.
+# A buy button: the action calls the endpoint that places the order, with no page reload.
 class Storefront::Components::BuyButton < Boto::Component
   selector "boto-buy-button"
   input :product_id, Integer
   state :message, String, default: ""
 
   action def buy
-    input = Sales::OrderInputSchema.coerce("product_id" => product_id, "quantity" => 1)
-    result = Sales::PlaceOrder.call(input)
-    self.message = result.success? ? "Order #{result.value.id} placed" : result.failure.message
+    order = call_endpoint(Storefront::Orders::Create, body: { product_id:, quantity: 1 })
+    self.message = "Order #{order[:id]} placed"
+  rescue Boto::View::EndpointError => error
+    self.message = error.messages.first
   end
 end
 ```
 {: data-file="apps/storefront/src/components/buy_button.rb" }
+
+`call_endpoint` devolve o retorno serializado do endpoint. Um erro do endpoint, como o 404 de um produto que não existe, chega à ação como `Boto::View::EndpointError`, e o botão mostra a mensagem.
 
 ```bash
 cat apps/storefront/src/views/_components/buy_button.html.erb
@@ -287,9 +369,9 @@ cat apps/storefront/src/views/_components/buy_button.html.erb
 ```
 {: data-file="apps/storefront/src/views/_components/buy_button.html.erb" }
 
-## Passo 6: testar e checar o projeto
+## Passo 6: teste e confira o projeto
 
-O repository do `sales` usa o banco do `sales`, que é conectado quando o app do `sales` sobe. Nos testes do `storefront`, a última linha do `test_helper.rb` sobe o `sales` no ambiente de teste:
+O repository do `sales` usa o banco do `sales`, que é conectado quando o app `sales` sobe. Nos testes do `storefront`, a última linha do `test_helper.rb` sobe o `sales` no ambiente de teste:
 
 ```bash
 cat apps/storefront/test/test_helper.rb
@@ -307,12 +389,12 @@ SOLUTION_ROOT = File.expand_path("../../..", __dir__)
 TEST_ENV = { "BOTO_SECRET_KEY" => "test-secret-for-storefront-tests-only-0123456789abcdef" }.freeze
 BOOT = Boto::Boot.new(Boto::Botofile.load(File.join(SOLUTION_ROOT, "Botofile")), root: SOLUTION_ROOT, env: TEST_ENV)
 APP = BOOT.app("storefront", env_name: "test")
-# The pages read the products through the sales repository: booting sales connects its test database.
+# The products endpoint reads the products through the sales repository: booting sales connects its test database.
 BOOT.app("sales", env_name: "test")
 ```
 {: data-file="apps/storefront/test/test_helper.rb" }
 
-O teste da página cria um produto numa transação desfeita no fim e confere o HTML:
+O teste do endpoint cria um produto numa transação que é desfeita no fim, e chama o endpoint direto, sem servidor:
 
 ```bash
 cat apps/storefront/test/endpoints/products/index_test.rb
@@ -328,17 +410,73 @@ class Storefront::Products::IndexTest < Minitest::Test
     Sales::ProductRepository.transaction(rollback: :always) do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
-      response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
+      names = Storefront::Products::Index.new.call.map { _1[:name] }
 
-      assert_equal 200, response.status
-      assert_includes response.body, "Caneca - 19.9"
+      assert_includes names, "Caneca"
     end
   end
 end
 ```
 {: data-file="apps/storefront/test/endpoints/products/index_test.rb" }
 
-O do componente monta o botão com `build` e chama a ação direto, sem servidor:
+O endpoint do pedido tem um teste para cada caminho: o pedido feito, e um produto que não existe, que levanta o 404:
+
+```bash
+cat apps/storefront/test/endpoints/orders/create_test.rb
+```
+
+```ruby
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Storefront::Orders::CreateTest < Minitest::Test
+  def test_create_places_an_order
+    Sales::ProductRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+      body = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 1)
+
+      order = Storefront::Orders::Create.new.call(body:)
+
+      refute_nil order.id
+    end
+  end
+
+  def test_create_a_missing_product_is_not_found
+    body = Sales::OrderInputSchema.coerce("product_id" => 999_999, "quantity" => 1)
+
+    error = assert_raises(Boto::Error::NotFound) { Storefront::Orders::Create.new.call(body:) }
+
+    assert_equal "product 999999 does not exist", error.message
+  end
+end
+```
+{: data-file="apps/storefront/test/endpoints/orders/create_test.rb" }
+
+O teste da view monta a view com um valor, como o endpoint o devolveria, e confere o HTML:
+
+```bash
+cat apps/storefront/test/views/products/index_test.rb
+```
+
+```ruby
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Storefront::Views::Products::IndexTest < Minitest::Test
+  def test_mount_renders_the_products
+    products = [{ id: 1, name: "Caneca", price: BigDecimal("19.90") }]
+
+    html = Boto::Component.render(Storefront::Views::Products::Index.build(products))
+
+    assert_includes html, "Caneca - 19.9"
+  end
+end
+```
+{: data-file="apps/storefront/test/views/products/index_test.rb" }
+
+O teste do componente troca o invoker do app por um substituto pequeno, que responde o retorno do endpoint ou levanta o erro que recebe. Os endpoints têm testes próprios, então o teste do botão só confere o que ele faz com a resposta:
 
 ```bash
 cat apps/storefront/test/components/buy_button_test.rb
@@ -350,19 +488,36 @@ cat apps/storefront/test/components/buy_button_test.rb
 require "test_helper"
 
 class Storefront::Components::BuyButtonTest < Minitest::Test
-  def test_buy_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
-      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
-      button = Storefront::Components::BuyButton.build(product_id: product.id)
+  # Stands for the app's invoker: it answers with the endpoint's return, or raises the error it is given.
+  class Invoker
+    attr_reader :calls
 
-      button.buy
+    def initialize(answer)
+      @answer = answer
+      @calls = []
+    end
 
-      assert_match(/\AOrder \d+ placed\z/, button.message)
+    def call(klass, **params)
+      @calls << [klass, params]
+      raise @answer if @answer.is_a?(Exception)
+
+      @answer
     end
   end
 
+  def test_buy_places_an_order
+    invoker = Invoker.new({ id: 7 })
+    button = Storefront::Components::BuyButton.build(product_id: 1, invoker:)
+
+    button.buy
+
+    assert_equal "Order 7 placed", button.message
+    assert_equal [[Storefront::Orders::Create, { body: { product_id: 1, quantity: 1 } }]], invoker.calls
+  end
+
   def test_buy_a_missing_product_shows_the_failure
-    button = Storefront::Components::BuyButton.build(product_id: 999_999)
+    invoker = Invoker.new(Boto::Error::NotFound.new("product 999999 does not exist"))
+    button = Storefront::Components::BuyButton.build(product_id: 999_999, invoker:)
 
     button.buy
 
@@ -378,19 +533,19 @@ bin/boto test storefront
 
 ```text
 == storefront
-Run options: --seed 60677
+Run options: --seed 35467
 
 # Running:
 
-....
+........
 
-Finished in 0.013637s, 293.3196 runs/s, 806.6290 assertions/s.
+Finished in 0.004958s, 1613.5538 runs/s, 2823.7192 assertions/s.
 
-4 runs, 11 assertions, 0 failures, 0 errors, 0 skips
+8 runs, 14 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 ```
 
-A semente (`--seed`) muda a cada execução. A quantidade de testes e de asserções se mantém.
+A semente (`--seed`) muda a cada execução. O número de testes e de asserções continua o mesmo.
 
 ```bash
 bin/boto check
@@ -402,9 +557,9 @@ No isolation violations in 3 projects
 
 O `storefront` usa `Sales::`, e pode, porque referencia o `sales`.
 
-## Passo 7: rodar a solution e ler a página
+## Passo 7: rode a solution e leia a página
 
-A página lê o banco do `sales`, então sobe a solution inteira, que conecta o banco de cada projeto. Dentro de `store/`, em um terminal:
+A página lê o banco do `sales`, então suba a solution inteira, que conecta o banco de cada projeto. Dentro de `store/`, num terminal:
 
 ```bash
 bin/dev
@@ -418,12 +573,12 @@ Boto running (Ctrl-C to stop, reload on)
   storefront  http://127.0.0.1:3001
 ```
 
-A linha de `IO::Buffer` vem do próprio Ruby 4.0. A linha de `BOTO_SECRET_KEY` aparece porque a execução é de desenvolvimento com um processo. Ela dá ao projeto web uma `BOTO_SECRET_KEY` no próprio `.env.development.local`, para que as sessões e os snapshots da página sobrevivam a um reload e a um reinício. O valor não é impresso. `$WORK` é a pasta da rodada deste tutorial; na sua máquina, a linha mostra o caminho da sua solution.
+A linha do `IO::Buffer` vem do próprio Ruby 4.0. A linha do `BOTO_SECRET_KEY` aparece porque a execução é em development com um processo. Ela grava uma `BOTO_SECRET_KEY` no `.env.development.local` do projeto web, para que as sessões e os snapshots das páginas sobrevivam a um reload e a um restart. O valor não é impresso. `$WORK` é a pasta desta execução do tutorial; na sua máquina, a linha mostra o caminho da sua solution.
 
-No outro terminal, a página de produtos responde com o HTML que o navegador recebe, com os produtos criados nos capítulos anteriores:
+No outro terminal, a página de produtos responde com o HTML que o navegador recebe. A requisição pede `text/html`, que é o que um navegador envia; um endpoint com view responde JSON a qualquer outro cliente, com o mesmo retorno:
 
 ```bash
-curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3001/products
+curl -s -i --retry 30 --retry-connrefused --retry-delay 1 -H "accept: text/html" 127.0.0.1:3001/products
 ```
 
 ```text
@@ -436,7 +591,7 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1644
+content-length: 1660
 
 <!DOCTYPE html>
 <html>
@@ -446,7 +601,7 @@ content-length: 1644
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/boto-web/boto-web.css"><link rel="stylesheet" href="/boto-web/app.css"><script type="module" src="/boto-web/boot.js"></script>
 </head>
 <body>
-<boto-view data-component="Storefront::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
+<boto-view data-component="Storefront::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   
     <li>Caneca - 19.9 <boto-buy-button data-component="Storefront::Components::BuyButton" data-path="boto-buy-button:0.0" data-snapshot="..." data-inputs="{&quot;product_id&quot;:1}"><button data-on="click:h1">Buy</button>
@@ -463,16 +618,16 @@ content-length: 1644
 </html>
 ```
 
-A página tem tudo o que o navegador precisa. `data-on="click:h1"` é o tratador do botão, e `data-snapshot` é o estado assinado de cada view e componente: o navegador o devolve em cada ação, e o servidor o confere. A meta `csrf-token` é o token que volta no cabeçalho `X-CSRF-Token`.
+A página tem tudo o que o navegador precisa. `data-on="click:h1"` é o handler do botão, e `data-snapshot` é o state assinado de cada view e componente: o navegador o devolve em cada ação, e o servidor confere. A meta `csrf-token` é o token que volta no header `X-CSRF-Token`.
 
-Os valores dos snapshots são strings assinadas e longas, que mudam a cada execução, então aparecem como `...` aqui. Os valores de `<token>` e `<cookie>` também são mascarados.
+Os valores dos snapshots são strings assinadas e longas, que mudam a cada execução, então aparecem como `...` aqui. Os valores `<token>` e `<cookie>` também são mascarados.
 {: .note }
 
-## Passo 8: mandar uma ação para o servidor
+## Passo 8: envie uma ação ao servidor
 
-O navegador envia o clique como um `POST` para `/_boto/web`, com os snapshots, o token de CSRF no cabeçalho e o cookie da sessão. Para ver essa requisição sem navegador, este script faz os mesmos passos: lê a página, tira o token e os snapshots do HTML e envia o clique em `Buy` do primeiro botão.
+O navegador envia o clique como um `POST` para `/_boto/web`, com os snapshots, o token de CSRF no header e o cookie da sessão. Para ver essa requisição sem navegador, este script faz os mesmos passos: lê a página, tira o token e os snapshots do HTML e envia o clique em `Buy` do primeiro botão.
 
-Salve-o como `action.sh`, fora da pasta da solution:
+Salve como `action.sh`, fora da pasta da solution:
 
 ```bash
 cat action.sh
@@ -482,7 +637,7 @@ cat action.sh
 #!/bin/sh
 # Asks for the products page and sends the "Buy" click of the first button, with the page's token and snapshots.
 J=$(mktemp)
-PAGE=$(curl -s -c "$J" -b "$J" 127.0.0.1:3001/products)
+PAGE=$(curl -s -c "$J" -b "$J" -H "accept: text/html" 127.0.0.1:3001/products)
 TOKEN=$(printf '%s\n' "$PAGE" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')
 VIEW=$(printf '%s\n' "$PAGE" | sed -n 's/.*<boto-view [^>]*data-snapshot="\([^"]*\)".*/\1/p')
 BUTTON=$(printf '%s\n' "$PAGE" | sed -n 's/.*data-path="boto-buy-button:0.0" data-snapshot="\([^"]*\)".*/\1/p')
@@ -494,7 +649,7 @@ echo
 rm -f "$J"
 ```
 
-Com o servidor ainda rodando, execute:
+Com o servidor ainda no ar, rode:
 
 ```bash
 sh action.sh
@@ -509,14 +664,14 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 556
+content-length: 565
 
 {"v":1,"kind":"result","view":"...","states":{"message":"Order 2 placed"},"events":[],"blocks":{},"component":"..."}
 ```
 
-O servidor rodou `buy` no primeiro botão: a operation do `sales` gravou o pedido 2 (o pedido 1 é o do capítulo 6), e o estado `message` mudou. A resposta traz só os estados que mudaram, e o navegador os aplica na página. Clicar em `Buy` no navegador envia a mesma requisição, sem script.
+O servidor rodou `buy` no primeiro botão. O botão chamou `Storefront::Orders::Create`, que rodou a operation do `sales` e gravou o pedido 2 (o pedido 1 é o do capítulo 6), e o state `message` mudou. A resposta traz só os states que mudaram, e o navegador os aplica na página. Clicar em `Buy` no navegador envia a mesma requisição, sem script.
 
-No terminal do `bin/dev`, aperte `Ctrl-C`:
+No terminal do `bin/dev`, pressione `Ctrl-C`:
 
 ```text
 Stopping (draining up to 25 s)
@@ -534,7 +689,7 @@ lsof -nP -iTCP:3001 -sTCP:LISTEN
 
 Sem nada escutando na porta, o `lsof` não imprime nada e sai com 1.
 
-**O que aconteceu.** O template `web` renderiza cada página no servidor. Uma página e um componente guardam estado, e uma ação roda no servidor quando o navegador a chama. O navegador recebe um snapshot, assinado pelo servidor, e devolve o clique com o token de CSRF. O servidor confere os dois, roda a ação e devolve os estados que mudaram. Como o `storefront` referencia o `sales`, a página e a ação usam o repository e a operation dele direto, no mesmo processo. Veja [Views]({{ '/guide/views/' | relative_url }}).
+**O que aconteceu.** Cada página é um endpoint que lê os dados, e uma view que monta o retorno do endpoint. Um componente chama endpoints nas ações com `call_endpoint`. O navegador recebe um snapshot, assinado pelo servidor, e devolve o clique com o token de CSRF. O servidor confere os dois, roda a ação e devolve os states que mudaram. Como o `storefront` referencia o `sales`, os endpoints usam o repository e a operation dele diretamente, no mesmo processo. Veja [Views]({{ '/guide/views/' | relative_url }}).
 {: .note }
 
 **Próximo capítulo:** [Gateway e monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}).

@@ -9,5 +9,5 @@ SOLUTION_ROOT = File.expand_path("../../..", __dir__)
 TEST_ENV = { "BOTO_SECRET_KEY" => "test-secret-for-storefront-tests-only-0123456789abcdef" }.freeze
 BOOT = Boto::Boot.new(Boto::Botofile.load(File.join(SOLUTION_ROOT, "Botofile")), root: SOLUTION_ROOT, env: TEST_ENV)
 APP = BOOT.app("storefront", env_name: "test")
-# The pages read the products through the sales repository: booting sales connects its test database.
+# The products endpoint reads the products through the sales repository: booting sales connects its test database.
 BOOT.app("sales", env_name: "test")

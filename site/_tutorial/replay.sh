@@ -582,57 +582,89 @@ rec "$LOG" 'cat Gemfile.projects'
 rec "$LOG" 'find apps/storefront -type f | sort'
 rec "$LOG" 'cat apps/storefront/config/plugins.rb'
 rec "$LOG" 'cat apps/storefront/src/endpoints/home/index.rb'
+rec "$LOG" 'cat apps/storefront/src/views/home/index.rb'
 rec "$LOG" 'cat apps/storefront/src/views/home/index.html.erb'
 rec "$LOG" 'bin/boto g view storefront products/index'
 rec "$LOG" 'bin/boto g component storefront buy_button "product_id:integer"'
-printf '\n# passo manual: a pagina le os produtos do sales e o botao fecha o pedido pela operation (o gerador deixa flunk e um <div></div>)\n' >> "$LOG"
-cat > apps/storefront/src/endpoints/products/index.rb <<'EOF'
+printf '\n# passo manual: o endpoint lê os produtos do sales; a view só monta o retorno; o botão chama um endpoint (o do pedido), e o pedido passa pela operation (o gerador deixa flunk, um placeholder e um schema vazio)\n' >> "$LOG"
+rec "$LOG" 'rm apps/storefront/src/schemas/products/index_schema.rb && rmdir apps/storefront/src/schemas/products'
+mkdir -p apps/storefront/src/endpoints/orders apps/storefront/test/endpoints/orders
+cat > apps/storefront/src/endpoints/products/index.rb <<'EOF2'
 # frozen_string_literal: true
 
-# The store's product list: the products come from the sales repository, and each row has a buy button.
-class Storefront::Products::Index < Boto::PageEndpoint
+# The store's product list: the products come from the sales repository, and the view mounts them.
+class Storefront::Products::Index < Boto::Endpoint
   get "/products"
+  returns [Sales::ProductSchema]
 
+  def call = Sales::ProductRepository.all(order: :id).map(&:to_h)
+end
+EOF2
+cat > apps/storefront/src/views/products/index.rb <<'EOF2'
+# frozen_string_literal: true
+
+# Mounts the products the endpoint returns. It holds no data source: the list comes from the endpoint.
+class Storefront::Views::Products::Index < Boto::View
   state :products, [Sales::ProductSchema], default: [], readonly: true
 
-  def mount
-    self.products = Sales::ProductRepository.all(order: :id).map(&:to_h)
+  def mount(products)
+    self.products = products
   end
 end
-EOF
-cat > apps/storefront/src/views/products/index.html.erb <<'EOF'
+EOF2
+cat > apps/storefront/src/views/products/index.html.erb <<'EOF2'
 <h1>Products</h1>
 <ul>
   <% products.each do |product| %>
     <li><%= product.name %> - <%= product.price %> <boto-buy-button [product_id]="product.id"></boto-buy-button></li>
   <% end %>
 </ul>
-EOF
-cat > apps/storefront/src/components/buy_button.rb <<'EOF'
+EOF2
+cat > apps/storefront/src/endpoints/orders/create.rb <<'EOF2'
 # frozen_string_literal: true
 
-# A buy button: the action places an order through the sales operation, with no page reload.
+# Places an order for the storefront: the sales operation does the work. A button calls it in process, so it has
+# no :auth of its own (the sales endpoint needs a token, and the browser has none to send).
+class Storefront::Orders::Create < Boto::Endpoint
+  post "/orders"
+  body Sales::OrderInputSchema
+  returns Sales::OrderSchema
+
+  def call(body:)
+    result = Sales::PlaceOrder.call(body)
+    return result.value if result.success?
+
+    not_found(result.failure.message) if result.failure.code == :product_not_found
+    unprocessable([{ param: "quantity", message: result.failure.message }])
+  end
+end
+EOF2
+cat > apps/storefront/src/components/buy_button.rb <<'EOF2'
+# frozen_string_literal: true
+
+# A buy button: the action calls the endpoint that places the order, with no page reload.
 class Storefront::Components::BuyButton < Boto::Component
   selector "boto-buy-button"
   input :product_id, Integer
   state :message, String, default: ""
 
   action def buy
-    input = Sales::OrderInputSchema.coerce("product_id" => product_id, "quantity" => 1)
-    result = Sales::PlaceOrder.call(input)
-    self.message = result.success? ? "Order #{result.value.id} placed" : result.failure.message
+    order = call_endpoint(Storefront::Orders::Create, body: { product_id:, quantity: 1 })
+    self.message = "Order #{order[:id]} placed"
+  rescue Boto::View::EndpointError => error
+    self.message = error.messages.first
   end
 end
-EOF
-cat > apps/storefront/src/views/_components/buy_button.html.erb <<'EOF'
+EOF2
+cat > apps/storefront/src/views/_components/buy_button.html.erb <<'EOF2'
 <button (click)="buy">Buy</button>
 <span><%= message %></span>
-EOF
-cat >> apps/storefront/test/test_helper.rb <<'EOF'
-# The pages read the products through the sales repository: booting sales connects its test database.
+EOF2
+cat >> apps/storefront/test/test_helper.rb <<'EOF2'
+# The products endpoint reads the products through the sales repository: booting sales connects its test database.
 BOOT.app("sales", env_name: "test")
-EOF
-cat > apps/storefront/test/endpoints/products/index_test.rb <<'EOF'
+EOF2
+cat > apps/storefront/test/endpoints/products/index_test.rb <<'EOF2'
 # frozen_string_literal: true
 
 require "test_helper"
@@ -642,55 +674,116 @@ class Storefront::Products::IndexTest < Minitest::Test
     Sales::ProductRepository.transaction(rollback: :always) do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
-      response = Rack::MockRequest.new(APP).get("/products", "HTTP_HOST" => "example.org")
+      names = Storefront::Products::Index.new.call.map { _1[:name] }
 
-      assert_equal 200, response.status
-      assert_includes response.body, "Caneca - 19.9"
+      assert_includes names, "Caneca"
     end
   end
 end
-EOF
-cat > apps/storefront/test/components/buy_button_test.rb <<'EOF'
+EOF2
+cat > apps/storefront/test/endpoints/orders/create_test.rb <<'EOF2'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Storefront::Orders::CreateTest < Minitest::Test
+  def test_create_places_an_order
+    Sales::ProductRepository.transaction(rollback: :always) do
+      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
+      body = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 1)
+
+      order = Storefront::Orders::Create.new.call(body:)
+
+      refute_nil order.id
+    end
+  end
+
+  def test_create_a_missing_product_is_not_found
+    body = Sales::OrderInputSchema.coerce("product_id" => 999_999, "quantity" => 1)
+
+    error = assert_raises(Boto::Error::NotFound) { Storefront::Orders::Create.new.call(body:) }
+
+    assert_equal "product 999999 does not exist", error.message
+  end
+end
+EOF2
+cat > apps/storefront/test/views/products/index_test.rb <<'EOF2'
+# frozen_string_literal: true
+
+require "test_helper"
+
+class Storefront::Views::Products::IndexTest < Minitest::Test
+  def test_mount_renders_the_products
+    products = [{ id: 1, name: "Caneca", price: BigDecimal("19.90") }]
+
+    html = Boto::Component.render(Storefront::Views::Products::Index.build(products))
+
+    assert_includes html, "Caneca - 19.9"
+  end
+end
+EOF2
+cat > apps/storefront/test/components/buy_button_test.rb <<'EOF2'
 # frozen_string_literal: true
 
 require "test_helper"
 
 class Storefront::Components::BuyButtonTest < Minitest::Test
-  def test_buy_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
-      product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
-      button = Storefront::Components::BuyButton.build(product_id: product.id)
+  # Stands for the app's invoker: it answers with the endpoint's return, or raises the error it is given.
+  class Invoker
+    attr_reader :calls
 
-      button.buy
+    def initialize(answer)
+      @answer = answer
+      @calls = []
+    end
 
-      assert_match(/\AOrder \d+ placed\z/, button.message)
+    def call(klass, **params)
+      @calls << [klass, params]
+      raise @answer if @answer.is_a?(Exception)
+
+      @answer
     end
   end
 
+  def test_buy_places_an_order
+    invoker = Invoker.new({ id: 7 })
+    button = Storefront::Components::BuyButton.build(product_id: 1, invoker:)
+
+    button.buy
+
+    assert_equal "Order 7 placed", button.message
+    assert_equal [[Storefront::Orders::Create, { body: { product_id: 1, quantity: 1 } }]], invoker.calls
+  end
+
   def test_buy_a_missing_product_shows_the_failure
-    button = Storefront::Components::BuyButton.build(product_id: 999_999)
+    invoker = Invoker.new(Boto::Error::NotFound.new("product 999999 does not exist"))
+    button = Storefront::Components::BuyButton.build(product_id: 999_999, invoker:)
 
     button.buy
 
     assert_equal "product 999999 does not exist", button.message
   end
 end
-EOF
+EOF2
 rec "$LOG" 'cat apps/storefront/src/endpoints/products/index.rb'
+rec "$LOG" 'cat apps/storefront/src/views/products/index.rb'
 rec "$LOG" 'cat apps/storefront/src/views/products/index.html.erb'
+rec "$LOG" 'cat apps/storefront/src/endpoints/orders/create.rb'
 rec "$LOG" 'cat apps/storefront/src/components/buy_button.rb'
 rec "$LOG" 'cat apps/storefront/src/views/_components/buy_button.html.erb'
 rec "$LOG" 'cat apps/storefront/test/test_helper.rb'
 rec "$LOG" 'cat apps/storefront/test/endpoints/products/index_test.rb'
+rec "$LOG" 'cat apps/storefront/test/endpoints/orders/create_test.rb'
+rec "$LOG" 'cat apps/storefront/test/views/products/index_test.rb'
 rec "$LOG" 'cat apps/storefront/test/components/buy_button_test.rb'
 rec "$LOG" 'bin/boto test storefront'
 rec "$LOG" 'bin/boto check'
 # o POST de uma acao precisa do token CSRF, do cookie da sessao e dos snapshots, que vem do HTML da pagina
-cat > "$WORK/action.sh" <<'EOF'
+cat > "$WORK/action.sh" <<'EOF2'
 #!/bin/sh
 # Asks for the products page and sends the "Buy" click of the first button, with the page's token and snapshots.
 J=$(mktemp)
-PAGE=$(curl -s -c "$J" -b "$J" 127.0.0.1:3001/products)
+PAGE=$(curl -s -c "$J" -b "$J" -H "accept: text/html" 127.0.0.1:3001/products)
 TOKEN=$(printf '%s\n' "$PAGE" | sed -n 's/.*name="csrf-token" content="\([^"]*\)".*/\1/p')
 VIEW=$(printf '%s\n' "$PAGE" | sed -n 's/.*<boto-view [^>]*data-snapshot="\([^"]*\)".*/\1/p')
 BUTTON=$(printf '%s\n' "$PAGE" | sed -n 's/.*data-path="boto-buy-button:0.0" data-snapshot="\([^"]*\)".*/\1/p')
@@ -700,13 +793,13 @@ curl -s -i -b "$J" -c "$J" -X POST -H 'content-type: application/json' -H 'accep
   127.0.0.1:3001/_boto/web
 echo
 rm -f "$J"
-EOF
+EOF2
 rec "$LOG" 'cat "$WORK/action.sh"'
 # o boto run grava o BOTO_SECRET_KEY no .env.development.local do storefront; o valor sai mascarado na sanitizacao
 bin/dev > "$WORK/logs/dev-ch9.log" 2>&1 &
 PID=$!
 printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl e do script\n$ bin/dev &\n' >> "$LOG"
-c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3001/products"
+c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 -H \"accept: text/html\" 127.0.0.1:3001/products"
 c 'sh "$WORK/action.sh"'
 kill $PID; wait $PID 2>/dev/null
 printf '$ kill %s   # encerra o bin/dev\n' "$PID" >> "$LOG"
@@ -741,7 +834,7 @@ printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl\n$ bin/d
 c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/"
 c "curl -s -i 127.0.0.1:3000/sales/products"
 c "curl -s -i -H \"Authorization: Bearer dev-token\" 127.0.0.1:3000/sales/products/1"
-c "curl -s -i 127.0.0.1:3000/storefront/products"
+c 'curl -s -i -H "accept: text/html" 127.0.0.1:3000/storefront/products'
 c "curl -s -o /dev/null -w '%{http_code} %{content_type}\\n' 127.0.0.1:3900/"
 c "curl -s 127.0.0.1:3900/services.json"
 kill $PID; wait $PID 2>/dev/null

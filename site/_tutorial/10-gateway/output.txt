@@ -152,7 +152,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 40
+ratelimit-reset: 33
 vary: accept-encoding
 content-length: 83
 
@@ -164,14 +164,14 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 40
+ratelimit-reset: 32
 vary: accept-encoding
 content-length: 39
 
 {"id":1,"name":"Caneca","price":"19.9"}
 # exit 0
 
-$ curl -s -i 127.0.0.1:3000/storefront/products
+$ curl -s -i -H "accept: text/html" 127.0.0.1:3000/storefront/products
 HTTP/1.1 200 OK
 content-type: text/html; charset=utf-8
 set-cookie: _storefront_session=<cookie>; Path=/; HttpOnly; SameSite=Lax
@@ -181,7 +181,7 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1677
+content-length: 1693
 
 <!DOCTYPE html>
 <html>
@@ -191,7 +191,7 @@ content-length: 1677
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/storefront/boto-web/boto-web.css"><link rel="stylesheet" href="/storefront/boto-web/app.css"><script type="module" src="/storefront/boto-web/boot.js"></script>
 </head>
 <body>
-<boto-view data-component="Storefront::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
+<boto-view data-component="Storefront::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   
     <li>Caneca - 19.9 <boto-buy-button data-component="Storefront::Components::BuyButton" data-path="boto-buy-button:0.0" data-snapshot="..." data-inputs="{&quot;product_id&quot;:1}"><button data-on="click:h1">Buy</button>
@@ -215,15 +215,15 @@ $ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' 127.0.0.1:3900/
 # exit 0
 
 $ curl -s 127.0.0.1:3900/services.json
-{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":59539,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"59539","source":"boto run","masked":false}],"tabs":[]},{"name":"storefront","prefix":"/storefront","kind":"service","port":59540,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/storefront/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"59540","source":"boto run","masked":false},{"name":"BOTO_SECRET_KEY","value":"••••••••","source":"apps/storefront/.env.development.local","masked":true}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
+{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":58292,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create","kind":"endpoint"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create","kind":"endpoint"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index","kind":"endpoint"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show","kind":"endpoint"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"58292","source":"boto run","masked":false}],"tabs":[]},{"name":"storefront","prefix":"/storefront","kind":"service","port":58293,"health":{"status":"ready","detail":null},"routes":[{"method":"GET","path":"/","endpoint":"Storefront::Home::Index","kind":"endpoint"},{"method":"POST","path":"/orders","endpoint":"Storefront::Orders::Create","kind":"endpoint"},{"method":"GET","path":"/products","endpoint":"Storefront::Products::Index","kind":"endpoint"}],"openapi":"http://127.0.0.1:3000/storefront/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"58293","source":"boto run","masked":false},{"name":"BOTO_SECRET_KEY","value":"••••••••","source":"apps/storefront/.env.development.local","masked":true}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
 # exit 0
 
-$ kill 42731   # encerra o bin/dev (o pai; os servicos e o management UI sao filhos dele)
+$ kill 70068   # encerra o bin/dev (o pai; os servicos e o management UI sao filhos dele)
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
 Gateway gateway on http://127.0.0.1:3000
-  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:59539 (random)
-  storefront     http://127.0.0.1:3000/storefront   http://127.0.0.1:59540 (random)
+  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:58292 (random)
+  storefront     http://127.0.0.1:3000/storefront   http://127.0.0.1:58293 (random)
   management-ui  http://127.0.0.1:3900
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
 Stopping (draining up to 25 s)
@@ -232,5 +232,5 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta do gateway depois de encerrar
 # exit 1 (1 = porta livre)
 
 $ lsof -nP -iTCP -sTCP:LISTEN | grep -E "ruby|node"   # processos ruby/node ainda escutando (vazio = nenhum)
-node      10173 user   28u  IPv6 0x11fd55fe330a8b2b      0t0  TCP [::1]:4321 (LISTEN)
+node      13670 user   30u  IPv6 0x11fd55fe330a8b2b      0t0  TCP [::1]:4321 (LISTEN)
 

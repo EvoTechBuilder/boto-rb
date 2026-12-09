@@ -1,13 +1,9 @@
 # frozen_string_literal: true
 
-# A page with one state and one action: the browser sends the click, the server changes the count.
-class Storefront::Home::Index < Boto::PageEndpoint
+# The page's data: the view of the same name mounts it. The browser sends the click, the server changes the count.
+class Storefront::Home::Index < Boto::Endpoint
   get "/"
+  returns Storefront::CounterSchema
 
-  state :count, Integer, default: 0
-
-  arg :by, Integer
-  action def bump(by:)
-    self.count = count + by
-  end
+  def call = { count: 0 }
 end
