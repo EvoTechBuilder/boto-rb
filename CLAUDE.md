@@ -48,10 +48,11 @@ Escolhidos no `boto add <template>`:
 
 - **web** (proposta 0050, gem `boto-rb-web`, experimental até a 1.0): views
   com estado renderizadas no servidor e atualizadas no navegador, sem Node.
-  `Boto::PageEndpoint` (o endpoint da página, em `endpoints/`, com a DSL do
-  endpoint; proposta 0051) e `Boto::Component` (`state`,
-  `input`, `computed`, `arg` + `action def`, `selector`, `subscribe`,
-  `emit`); templates `.html.erb` compilados (Prism) para JS no subconjunto
+  A página é um `Boto::Endpoint` comum com `returns` mais uma `Boto::View`
+  (proposta 0058) em `views/`, que só recebe o retorno serializado no
+  `mount(value)`; `Boto::Component` (`state`, `input`, `computed`, `arg` +
+  `action def`, `selector`, `subscribe`, `emit`, `source Endpoint, **map`,
+  `call_endpoint`); templates `.html.erb` compilados (Prism) para JS no subconjunto
   que o navegador roda, o resto vira bloco renderizado no servidor;
   `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
   HKDF de `BOTO_SECRET_KEY`), ações em `POST <base>/_boto/web`, ao vivo por
@@ -64,14 +65,27 @@ Escolhidos no `boto add <template>`:
   `config/app.rb`. Cada template vira um método de uma classe de contexto
   montada uma vez: nada de `instance_eval` ou `extend` por request.
   `app.web snapshot_ttl:, transport:` (só `:http`, reservado para o
-  WebSocket). A página lê o request (proposta 0052): `env`, `request`,
-  `principal`, `set_cookie` e `delete_cookie` (`Boto::Web::PageCookies`,
-  padrões `http_only`/`lax`, recusa o cookie do `:sessions`), no `mount` do
-  GET e nas ações; o `Dispatcher` recebe o env por argumento e só a página
-  o ganha (componentes não têm request). Um filho que o render do navegador
+  WebSocket). O core (`Builder#attach_view`) faz o endpoint responder HTML
+  pela view a quem prefere `text/html` (JSON ao resto; erro vira a
+  `Boto::Web::ErrorPage`), e `Builder#invoke` roda um endpoint no mesmo
+  processo (o `:auth`, `authorize`, `rate_limit` e params dele) para o
+  `call_endpoint`, o `reload` e o `source`. A view não tem `env`, `request`
+  nem `principal`: o request fica no `Boto::Web::EndpointInvoker` (um por
+  request), que dá `cookies`/`set_cookie`/`delete_cookie`
+  (`RequestCookies`, recusa o cookie do `:sessions`), `browser`
+  (`Boto::Web::Browser`: leituras e comandos `navigate`, `replace`, `back`,
+  `copy`, `focus`, `scroll_to` da ação) e `state ..., store: :local |
+  :session | :cookie`; `action def nome(event)` recebe um
+  `Boto::View::Event`. Ações, `refresh` (vira `reload`) e SSE passam pela
+  pilha do endpoint espelhado (`ViewAction`, `EventsEndpoint`, `Mirror`);
+  os params do endpoint ficam assinados no snapshot; componentes com
+  `subscribe` usam o stream da página (até 32). Em development e test o
+  boot levanta `Boto::View::LayerError` para view ou componente que
+  referencia operation, repository ou model (`Boto::ViewLayer`, no core).
+  Um filho que o render do navegador
   cria sem snapshot monta pelo envelope `mount` (classe conferida pelo
   `ChildPath`, inputs coagidos; resposta `mounted` com o HTML). Nos testes,
-  `build` monta a instância (roda o `mount`; a página aceita `env:`) e
+  `View.build(value)` (com `invoker:`) monta a view e
   `Boto::Component.render(instancia)` devolve o HTML do template, sem app.
   Com `:telemetry` (proposta 0053), cada página e cada ação, `refresh`,
   `block` e `mount` têm série própria: `POST /_boto/web/<classe>#<nome>`
@@ -139,10 +153,10 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   (endpoint: `[<verbo> <rota>]` opcional para `index`, `show`, `create`,
   `update`, `destroy` e `search`, que deduzem rota e schemas)
   (view e component: só num projeto web; `view <feature>/<action> [get
-  <rota>]` deduz a rota como o endpoint; `component <nome> [state:tipo ...]`
-  em `src/components/`, seletor `boto-<nome>` com hífens; a classe vai para
-  `endpoints/` ou `components/` e o template para `views/`; `g endpoint`
-  sempre gera `Boto::Endpoint`, também num projeto web)
+  <rota>]` gera o endpoint (se faltar, com schema e `returns`), a
+  `Boto::View` e o template em `views/` e os testes; `component <nome>
+  [state:tipo ...] [--source <endpoint>]` em `src/components/`, seletor
+  `boto-<nome>` com hífens, template em `views/_components/`)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -194,7 +208,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
   em produção; avisa sobre `db/migrations` ou `config/database.yml` num
   projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto; num
-  projeto web, avisa sobre página sem rota, template órfão em `views/`, leitura do
+  projeto web, falha com view ou componente que usa operation, repository
+  ou model (`view_layer`) e avisa sobre view sem endpoint espelhado ou com
+  endpoint sem `get`/`query`, template órfão em `views/`, leitura do
   template que roda no servidor (arquivo e linha), `client def` fora do
   subconjunto, classe do Tailwind montada com ERB, state com nome de segredo
   e view com `subscribe` sem `:pubsub`, um arquivo por aviso em `warnings/`;
@@ -278,16 +294,18 @@ no boot e no CLI. O `src/` de um spa (frontend) nunca entra nessa regra.
 ### Variações por template
 - **worker**: `jobs/` no lugar de `endpoints/`.
 - **library**: só `src/schemas/`, `src/operations/` e `src/models/`.
-- **web** (proposta 0051): a página é um endpoint,
+- **web** (proposta 0058): a página é um endpoint comum,
   `src/endpoints/<feature>/<action>.rb` (`Painel::Orders::Index <
-  Boto::PageEndpoint`), e a view é só o template, no espelho
-  `src/views/<feature>/<action>.html.erb` (o `.css` ao lado dele); cadeia
-  repository -> operation -> endpoint -> view. Componentes em
+  Boto::Endpoint`, com `returns`), e a view no espelho
+  `src/views/<feature>/<action>.rb` (`Painel::Views::Orders::Index <
+  Boto::View`) ao lado do template `.html.erb` (e do `.css`); cadeia
+  repository -> operation -> endpoint -> view, a view nunca passa do
+  endpoint. Componentes em
   `src/components/` (`Painel::Components::...`, seletor `boto-<nome>`) com o
   template em `src/views/_components/`; `src/views/_layouts/` (com
-  `boto_head` e `yield`). `views/` só tem `.html.erb` e `.css`: um `.rb` lá
-  levanta `Boto::ViewsLayoutError` com um `git mv` por arquivo; página sem
-  template ou em `endpoints/vN/` não sobe. `src/helpers/`,
+  `boto_head` e `yield`). Os `.rb` de `views/` carregam sob
+  `<Projeto>::Views`; view sem endpoint espelhado, sem template ou com
+  endpoint em `endpoints/vN/` não sobe. `src/helpers/`,
   `src/assets/application.css` e `src/assets/hooks/`; o CSS gerado fica em
   `tmp/boto-web/` (ignorado pelo `.gitignore` do projeto).
 - **spa**: `package.json`, `vite.config.ts`, `tsconfig.json` (com
@@ -681,9 +699,12 @@ planos em `docs/plans/`.
   arquivo único por ambiente, aliases de middleware e de auth, `:database,
   url:`; o `database.yml` ganhou campos e opções do PostgreSQL) e as
   credentials criptografadas por projeto (proposta 0055).
-- **1.x (em andamento)**: exemplos em `examples/` (proposta 0056, só a
-  partir da 1.0) e o beta num serviço real da Evo.
-- **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
+- **2.0.0**: cookies no endpoint (proposta 0057) e a view que só renderiza
+  o retorno do endpoint (proposta 0058: `Boto::View`, `source`,
+  `call_endpoint`, objetos do navegador; `Boto::PageEndpoint` saiu).
+- **2.x (em andamento)**: exemplos em `examples/` (proposta 0056) e o beta
+  num serviço real da Evo.
+- **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
   `worker` (filas, retry e dead letter); e alertas no monitor.

@@ -1,5 +1,7 @@
 # Plano: `Boto::View` renderiza o retorno do endpoint
 
+Status: concluído (2026-12-09)
+
 Proposta: [0058](../proposals/0058-view-renders-the-endpoint.md) (aprovada).
 
 ## Objetivo
