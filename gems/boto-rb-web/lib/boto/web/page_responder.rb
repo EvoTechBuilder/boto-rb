@@ -15,7 +15,8 @@ module Boto
 
       def call(value, env)
         page = @view.build(value, invoker: EndpointInvoker.new(@builder, env), params: params_of(env))
-        [OK, html_headers, [PageDocument.render(@runtime, page, env)]]
+        body = PageDocument.render(@runtime, page, env)
+        [OK, PageCookies.apply(env, html_headers), [body]]
       end
 
       def error(status, _env) = [status, html_headers, [ErrorPage.html(status)]]

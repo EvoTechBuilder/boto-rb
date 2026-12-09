@@ -6,6 +6,7 @@ import { readPayload } from "../net/token.js";
 import { morph, ownerOf } from "../dom/morph.js";
 import { MODEL_EVENTS, declaredTypes, dispatch, eventData, listen, typedModels } from "./events.js";
 import { actionEnvelope, blockEnvelope, mountEnvelope, refreshEnvelope } from "../net/protocol.js";
+import { browserAreas, restoreStores, saveStores } from "./store.js";
 
 const INPUT_DELAY_MS = 100;
 // The shells already asked for: a morph can run again before the answer comes back.
@@ -23,12 +24,17 @@ export function pathOf(root) {
 export function mountComponent(root, { module, runtime }) {
   const scope = createScope({ module, payload: readPayload(root.dataset.snapshot) });
   const context = { root, module, scope, runtime, timers: new WeakMap(), listened: new Set() };
+  // The storage is only touched by a component that keeps a state in it.
+  const stores = module.stores ?? {};
+  const areas = Object.keys(stores).length ? browserAreas() : null;
+  if (areas) restoreStores(stores, module.types ?? {}, scope, areas);
   // Text typed before the mount wins over the snapshot, so the first render keeps it.
   const typed = typedModels(root);
   for (const { el, value } of typed) scope.setModel(el.dataset.model, value);
 
   effect(() => {
     morph(root, module.render(scope.$));
+    if (areas) saveStores(stores, module.types ?? {}, scope, areas);
     // Deferred, so this effect does not track the children's signals.
     queueMicrotask(() => {
       syncChildInputs(root, runtime);

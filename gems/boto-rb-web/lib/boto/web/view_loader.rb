@@ -11,8 +11,8 @@ module Boto
         @registry = registry
       end
 
-      def call(token, changed: {})
-        view = @snapshot.load(token, changed:)
+      def call(token, changed: {}, invoker: nil)
+        view = @snapshot.load(token, changed:, invoker:)
         return view if @registry.views.include?(view.class)
 
         raise Snapshot::Invalid, "#{view.class.name} is not a view of this project"

@@ -22,7 +22,7 @@ module Boto
 
         def source
           [imports, helpers_export, render_export, handlers_export, computeds_export, blocks_export, deps_export,
-           types_export, live_export].join("\n") + "\n"
+           types_export, live_export, stores_export].join("\n") + "\n"
         end
 
         private
@@ -69,6 +69,17 @@ module Boto
           types = declared.to_h { [_1.name.to_s, TypeShape.describe(TypeMap.of(_1.declared_type))] }
           params = @component.declared_params.to_h { |name, type| [name.to_s, TypeShape.describe(TypeMap.of(type))] }
           "export const types = #{JSON.generate(types.merge(params))};\n"
+        end
+
+        # The states the browser keeps in its storage, with the key the runtime reads and writes (see component/store).
+        def stores_export
+          stores = @component.definition.states.values.filter_map do |state|
+            next unless Boto::Component::Store::BROWSER_KINDS.include?(state.store)
+
+            key = Boto::Component::Store.browser_key(@component.name, state)
+            [state.name.to_s, { store: state.store.to_s, key: }]
+          end
+          "export const stores = #{JSON.generate(stores.to_h)};\n"
         end
 
         # A view that subscribes is live: the runtime asks it to refresh on each channel event.

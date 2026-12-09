@@ -43,13 +43,14 @@ module Boto
         Token.encode(json, Token.sign(json, @key))
       end
 
-      # component: refuses a snapshot of another class; inputs: a child's refresh, coerced by the input types.
-      def load(token, component: nil, changed: {}, inputs: {})
+      # component: refuses a snapshot of another class; inputs: a child's refresh, coerced by the input types;
+      # invoker: the request's, so a cookie state the browser changed is written on this request's response.
+      def load(token, component: nil, changed: {}, inputs: {}, invoker: nil)
         payload = parse(Token.verify(token, @key))
         klass = component_class(payload["c"])
         check_component!(klass, component)
         check_expiry!(payload["t"])
-        instance = rebuild(klass, payload, inputs)
+        instance = rebuild(klass, payload, inputs, invoker)
         Changes.apply(instance, changed)
         instance.clear_changes!
         instance
@@ -93,9 +94,9 @@ module Boto
       end
 
       # Builds the instance without mount: the dumped values are the truth, not a fresh render.
-      def rebuild(klass, payload, inputs)
+      def rebuild(klass, payload, inputs, invoker)
         values = restored_inputs(klass, payload).merge(Inputs.coerce(klass, inputs))
-        klass.new(values, restored_states(klass, payload))
+        klass.new(values, restored_states(klass, payload), invoker:)
       rescue KeyError, Boto::Types::Invalid => e
         raise Invalid, e.message
       end

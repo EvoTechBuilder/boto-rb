@@ -387,8 +387,8 @@ end
   `[(model)]`. Toda mudança do state é gravada de volta.
 - **`:cookie`:** o servidor lê o cookie no GET e já renderiza com ele, sem
   piscar o tema errado. O cookie é gravado pelo navegador, então não é
-  `HttpOnly`: `SameSite=Lax`, `Secure` fora de development, `path` da
-  página.
+  `HttpOnly`: `SameSite=Lax`, `Secure` em HTTPS, `path=/` e um ano de
+  validade, os mesmos atributos quando o servidor o grava numa ação.
 - **Valor vindo do navegador é entrada não confiável:** passa pelo tipo do
   `state` (e `min:`, `max:`, `values:`); um valor que não converte volta
   ao `default`, sem erro.

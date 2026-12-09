@@ -17,9 +17,12 @@ module Boto
         define_method(name) { @inputs[name] }
       end
 
-      def state(name, declared_type, default: nil, required: true, readonly: false, **constraints)
+      def state(name, declared_type, default: nil, required: true, readonly: false, store: nil, **constraints)
         type = Boto::Types.build(declared_type, **constraints)
-        definition.add_state(Definition::State.new(name:, type:, declared_type:, default:, required:, readonly:))
+        Store.check!(name, store, declared_type)
+        cookie_name = Store.cookie_name(self.name, name) if store == :cookie
+        definition.add_state(Definition::State.new(name:, type:, declared_type:, default:, required:, readonly:,
+                                                   store:, cookie_name:))
         define_method(name) { @values[name] }
         define_method("#{name}=") { |value| write_state(name, value) }
       end
@@ -80,7 +83,8 @@ module Boto
       @changed = {}
       @events = []
       self.class.definition.states.each_value { |state| @values[state.name] = state.default_value }
-      states.each { |name, value| write_state(name, value) }
+      states.each { |name, value| set_value(self.class.definition.states.fetch(name), value) }
+      restore_cookie_states
     end
 
     attr_reader :events, :invoker
@@ -120,9 +124,41 @@ module Boto
 
     private
 
+    # The request's cookies (see RequestCookies): the empty ones when the instance was built with no request.
+    def cookies = @invoker ? @invoker.cookies : Boto::Web::RequestCookies::NONE
+
+    def set_cookie(name, value, **options) = cookies.set(name, value, **options)
+
+    def delete_cookie(name, **options) = cookies.delete(name, **options)
+
     def write_state(name, value)
-      @values[name] = self.class.definition.states.fetch(name).coerce(value)
-      @changed[name] = true
+      state = self.class.definition.states.fetch(name)
+      set_value(state, value)
+      persist_cookie(state)
+    end
+
+    def set_value(state, value)
+      @values[state.name] = state.coerce(value)
+      @changed[state.name] = true
+    end
+
+    # A cookie store is read on every request of the instance, so the browser's last write (the snapshot) and the
+    # cookie agree; a cookie that does not convert gives the default.
+    def restore_cookie_states
+      self.class.definition.states.each_value do |state|
+        next unless state.store == :cookie
+
+        raw = cookies[state.cookie_name]
+        @values[state.name] = Store.from_cookie(state, raw) unless raw.nil?
+      end
+    end
+
+    # Only a request can hold the cookie: a change made with no request stays in the instance.
+    def persist_cookie(state)
+      return unless state.store == :cookie && @invoker
+
+      value = @values[state.name]
+      value.nil? ? cookies.delete(state.cookie_name) : cookies.set(state.cookie_name, value.to_s, **Store::COOKIE_OPTIONS)
     end
   end
 end

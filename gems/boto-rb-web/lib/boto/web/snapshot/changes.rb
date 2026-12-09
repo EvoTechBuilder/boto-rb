@@ -18,7 +18,15 @@ module Boto
           instance.public_send("#{name}=", value)
           []
         rescue Boto::Types::Invalid => e
+          return reset_to_default(instance, state) if state&.store
+
           e.errors.map { |error| error.merge(path: Boto::Types.join_path(name, error[:path])) }
+        end
+
+        # A stored value (local, session, cookie) comes from the browser: one that does not convert gives the default.
+        def self.reset_to_default(instance, state)
+          instance.public_send("#{state.name}=", state.default_value)
+          []
         end
       end
     end

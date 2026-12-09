@@ -44,14 +44,14 @@ module Boto
 
       # Only the page gets the request (env); a view gets the invoker, and so do its children: only a source runs with it.
       def page(envelope, env, invoker: nil, changed: {})
-        view = @views.call(envelope["view"], changed:)
+        view = @views.call(envelope["view"], changed:, invoker:)
         view.is_a?(Boto::View) ? view.attach_invoker(invoker) : view.attach_request(env)
       end
 
       def load_component(view, envelope, invoker)
         klass = @children.class_at(view.class, envelope["path"])
         @snapshot.load(envelope["component"], component: klass, changed: envelope["changed"],
-                                              inputs: refresh_inputs(envelope)).attach_invoker(invoker)
+                                              inputs: refresh_inputs(envelope), invoker:).attach_invoker(invoker)
       end
 
       # Only a child's refresh carries inputs: they are coerced by the input types before the refresh runs.

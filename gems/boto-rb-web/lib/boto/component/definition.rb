@@ -5,7 +5,7 @@ module Boto
     # What one component class declares. Names are unique across inputs, states, computeds and actions.
     class Definition
       # Coercion of a state value; a schema instance (or a list of them) is kept as it is.
-      State = Data.define(:name, :type, :declared_type, :default, :required, :readonly) do
+      State = Data.define(:name, :type, :declared_type, :default, :required, :readonly, :store, :cookie_name) do
         def coerce(value)
           return value if value.nil? && !required
           return value if already_typed?(value)

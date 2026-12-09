@@ -11,6 +11,9 @@ module Boto
       end
 
       def call(klass, **params) = @builder.invoke(klass, @env, **params)
+
+      # The request's cookies for the view or component this invoker serves (see RequestCookies).
+      def cookies = @cookies ||= RequestCookies.new(@env)
     end
   end
 end
