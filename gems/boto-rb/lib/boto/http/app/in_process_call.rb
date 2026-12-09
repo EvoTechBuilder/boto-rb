@@ -16,6 +16,10 @@ module Boto
           super(detail)
         end
 
+        def self.of(failure)
+          new(FAILURE_STATUSES.fetch(failure.code, UNPROCESSABLE), failure.code, failure.message)
+        end
+
         def message = detail || Rack::Utils::HTTP_STATUS_CODES.fetch(status)
 
         def to_response = Boto::Problem.response(status, detail: detail, code: code)
@@ -76,14 +80,9 @@ module Boto
         env[Boto::Endpoint::Cookies::POLICY_KEY] = @cookie_policy if entry.endpoint.cookies?
         result = entry.endpoint.new(env).call(**args)
         return result unless result.is_a?(Boto::Operation::Result)
-        raise failure_error(result.failure) unless result.success?
+        raise Failure.of(result.failure) unless result.success?
 
         result.value
-      end
-
-      def failure_error(failure)
-        status = FAILURE_STATUSES.fetch(failure.code, UNPROCESSABLE)
-        Failure.new(status, failure.code, failure.message)
       end
 
       def serialize(entry, value)

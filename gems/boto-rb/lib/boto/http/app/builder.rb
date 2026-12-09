@@ -37,6 +37,12 @@ module Boto
         @in_process.invoke(endpoint_class, env, **params)
       end
 
+      # Boot only: the endpoint answers HTML through responder (call(value, env), error(error, env)) when the request
+      # prefers it. Its route does not change; see EndpointCatalog#attach_view for the checks.
+      def attach_view(endpoint_class, responder)
+        @catalog.attach_view(endpoint_class, responder)
+      end
+
       # Boot only: refuses a call from one endpoint to another that would authenticate differently.
       def check_invocable!(from:, to:)
         @in_process.check_invocable!(from: from, to: to)
@@ -86,7 +92,7 @@ module Boto
         Entry.new(
           endpoint: nil, status: nil, needs_input: false, needs_query: false, body_schema: nil,
           return_schema: nil, returns_list: false, handler: handler, deprecation: nil, form_files: nil,
-          route: path.freeze, guard: nil, events: nil
+          route: path.freeze, guard: nil, events: nil, view: nil
         )
       end
     end

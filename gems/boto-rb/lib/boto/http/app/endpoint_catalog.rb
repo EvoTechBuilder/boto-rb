@@ -5,6 +5,13 @@ module Boto
     # Boot only: finds the endpoints of a namespace, checks their declarations and registers each route
     # in the router, with its versions, plugins and :auth.
     class EndpointCatalog
+      VIEW_VERBS = [Router::VERB_GET, "QUERY"].freeze
+      VIEW_UNREGISTERED = "%<name>s is not an endpoint of this app, so it cannot have a view"
+      VIEW_VERB = "%<name>s is %<verb>s: a view needs GET or QUERY"
+      VIEW_RETURNS = "%<name>s needs returns to have a view"
+      VIEW_EVENTS = "%<name>s declares events, so it cannot have a view"
+      VIEW_TAKEN = "%<name>s already has a view"
+
       attr_reader :endpoints, :versions, :routes, :plugins_by_endpoint, :auth_by_endpoint, :versions_by_endpoint
 
       def initialize(namespace:, api_versions:, global_plugins:, endpoint_plugins:, env_name:, env:,
@@ -35,6 +42,18 @@ module Boto
       # The Entry of a registered endpoint class (nil for any other), used by in-process calls.
       def entry_for(endpoint)
         @entries[endpoint]
+      end
+
+      # Boot only: the entry of a registered GET or QUERY endpoint is rebuilt with the responder, and the router and the
+      # index take the new one. The rebuilt handler closes over the new entry, so the view is seen at request time.
+      def attach_view(endpoint, responder)
+        entry = @entries[endpoint]
+        check_viewable!(endpoint, entry)
+        route = @routes.fetch(endpoint)
+        replacement = @entry_builder.entry_for(endpoint, @plugins_by_endpoint.fetch(endpoint), route,
+                                               @versions_by_endpoint[endpoint]&.deprecation_headers, view: responder)
+        @router.replace(*route, replacement)
+        @entries[endpoint] = replacement
       end
 
       # Called once the extensions have registered their endpoints: the index is read-only from then on.
@@ -75,6 +94,16 @@ module Boto
 
       def endpoint?(value)
         value < Boto::Endpoint && !value.route.nil?
+      end
+
+      def check_viewable!(endpoint, entry)
+        raise BootError, format(VIEW_UNREGISTERED, name: endpoint.name) unless entry
+
+        verb = @routes.fetch(endpoint).first
+        raise BootError, format(VIEW_VERB, name: endpoint.name, verb: verb) unless VIEW_VERBS.include?(verb)
+        raise BootError, format(VIEW_EVENTS, name: endpoint.name) if entry.events
+        raise BootError, format(VIEW_RETURNS, name: endpoint.name) unless entry.return_schema
+        raise BootError, format(VIEW_TAKEN, name: endpoint.name) if entry.view
       end
 
       def prepare!(endpoint)

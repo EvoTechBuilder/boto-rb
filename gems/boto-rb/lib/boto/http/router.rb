@@ -58,6 +58,14 @@ module Boto
       self
     end
 
+    # Boot only, before compile: swaps the target of a route the caller already added.
+    def replace(verb, pattern, target)
+      segments = segments_of(pattern)
+      leaf = segments.reduce(@root) { |node, segment| child_for_add(node, segment) }
+      leaf.handlers[verb] = [target, param_names_of(segments).freeze]
+      self
+    end
+
     def compile
       @root.freeze
       self

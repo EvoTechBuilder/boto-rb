@@ -6,6 +6,8 @@ module Boto
     # Subscriptions the call opened and did not hand to a stream are closed here, also when the call raises.
     class EndpointRunner
       NO_SUBSCRIPTIONS = [].freeze
+      CONTENT_TYPE_HEADER = "content-type"
+      CONTENT_LENGTH_HEADER = "content-length"
 
       def initialize(upload_max_size:, file_types:, stream_response:, env_name:)
         @upload_max_size = upload_max_size
@@ -16,6 +18,7 @@ module Boto
 
       def respond(match, env)
         entry = match.target
+        return view_respond(entry, match, env) if html_view?(entry, env)
         return run_matched(entry, match, env) unless entry.deprecation
 
         deprecated_response(entry, match, env)
@@ -82,8 +85,52 @@ module Boto
 
       def success_response(entry, result, env)
         return @stream_response.call(entry, result, env) if entry.events
+        return view_response(entry, result, env) if html_view?(entry, env)
 
         ResponseBuilder.success_response(entry, result)
+      end
+
+      # Views live outside versioned folders, so a view entry never has deprecation headers. The plugin and endpoint
+      # layers answer their errors as problem+json triples; on an HTML request those become the view's error page,
+      # keeping the headers (Set-Cookie, WWW-Authenticate, Retry-After).
+      def view_respond(entry, match, env)
+        response = begin
+          run_matched(entry, match, env)
+        rescue Boto::Error => e
+          e.to_response
+        end
+        return response unless response[1][CONTENT_TYPE_HEADER] == Boto::Problem::CONTENT_TYPE
+
+        error_page(entry, response, env)
+      end
+
+      def error_page(entry, (status, headers, body), env)
+        body.close if body.respond_to?(:close)
+        page_status, page_headers, page_body = entry.view.error(status, env)
+        # The triple already carries the queued cookies: invoke applies them to an error it answers.
+        [page_status, headers.except(CONTENT_TYPE_HEADER, CONTENT_LENGTH_HEADER).merge(page_headers), page_body]
+      end
+
+      def html_view?(entry, env)
+        entry.view && HtmlPreference.html?(env[HtmlPreference::ACCEPT_KEY])
+      end
+
+      def view_response(entry, result, env)
+        return ResponseBuilder.success_response(entry, result) if result.is_a?(RackResponse)
+
+        entry.view.call(view_value(entry, result), env)
+      end
+
+      # The value a JSON answer would carry; an Operation failure is raised, so the view gets it as its error.
+      def view_value(entry, result)
+        value = result.is_a?(Boto::Operation::Result) ? operation_value(result) : result
+        value.nil? ? nil : ResponseBuilder.serialize_value(entry, value)
+      end
+
+      def operation_value(result)
+        raise InProcessCall::Failure.of(result.failure) unless result.success?
+
+        result.value
       end
 
       # Copies the headers: a response may share its hash, and only cookie endpoints pay for the copy.

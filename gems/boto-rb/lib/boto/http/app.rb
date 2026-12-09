@@ -14,7 +14,7 @@ module Boto
 
     Entry = Data.define(
       :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler,
-      :deprecation, :form_files, :route, :guard, :events
+      :deprecation, :form_files, :route, :guard, :events, :view
     )
 
     JSON_HEADERS_TYPE = "application/json"

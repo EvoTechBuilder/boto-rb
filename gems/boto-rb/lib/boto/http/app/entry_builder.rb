@@ -15,7 +15,8 @@ module Boto
         @runner = runner
       end
 
-      def entry_for(endpoint, plugins, route, deprecation)
+      # view: the responder of an HTML answer (Builder#attach_view), nil unless the app attached one.
+      def entry_for(endpoint, plugins, route, deprecation, view: nil)
         needs_query = needs_query?(endpoint)
         base = Entry.new(
           endpoint: endpoint, status: endpoint.default_status,
@@ -23,7 +24,8 @@ module Boto
           body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
           returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
           form_files: form_files_for(endpoint), route: route.last.freeze,
-          guard: guard_for(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil
+          guard: guard_for(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil,
+          view: view
         )
         return base if plugins.empty? && endpoint.middlewares.empty?
 
