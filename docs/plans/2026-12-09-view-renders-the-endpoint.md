@@ -63,8 +63,9 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
   responder)` o preenche no boot. No `EndpointRunner`, com `view` e
   `Accept` que prefere `text/html`, o retorno do `call` (serializado) vai
   ao `responder.call(retorno, env)`, que devolve a tripla Rack; senão,
-  JSON como hoje. Um `Boto::Error` nesse caminho vai ao
-  `responder.error(error, env)`.
+  JSON como hoje. Toda resposta `problem+json` desse request (plugin,
+  guard, params ou o `call`) vira `responder.error(status, env)`, mantendo
+  os headers (`Set-Cookie`, `WWW-Authenticate`, `Retry-After`).
 - **Arquivos:** `gems/boto-rb/lib/boto/http/app.rb` (Entry),
   `builder.rb`, `endpoint_runner.rb`, `entry_builder.rb`.
 - **Testes:** `.../endpoint_runner_view_test.rb`: HTML com
