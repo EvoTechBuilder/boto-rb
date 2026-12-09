@@ -206,6 +206,17 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_deploy_of_a_web_project_with_credentials_leaves_the_secret_key_to_the_boot
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [["web", "painel"]])
+      write(root, "apps/painel/config/credentials.yml.enc", "boto1:x:y:z")
+
+      error = assert_raises(StandardError) { serve(root, env: { "BOTO_SECRET_KEY" => "" }) }
+
+      refute_includes error.message, "is a web project and needs BOTO_SECRET_KEY"
+    end
+  end
+
   def test_deploy_syncs_output_before_serving
     Dir.mktmpdir do |base|
       root = create_solution(base, [["webapi", "pedidos"]])

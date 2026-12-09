@@ -25,7 +25,8 @@ module Boto
                            "build the image with `boto deploy prepare <project>`"
         SECRET_KEY_VARIABLE = "BOTO_SECRET_KEY"
         SECRET_KEY_MESSAGE = "project %<name>s is a web project and needs BOTO_SECRET_KEY in the environment " \
-                             "(outside development): generate one with: ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
+                             "or secret_key in its credentials (outside development): " \
+                             "generate one with: ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
         DIST_DIR = "dist"
         SITE_BASE = "/"
 
@@ -69,11 +70,13 @@ module Boto
                                                     worker_pool_factory: worker_pool_factory, env: deploy_env).call
         end
 
-        # The image carries no .env files, so the key must come from the environment; the boot would fail later and vaguer.
+        # The image carries no .env files, so the key comes from the environment or the credentials; without either the
+        # boot would fail later and vaguer. With credentials, the boot reports a missing secret_key itself.
         def require_secret_key(project)
           return unless Boto::Templates.web?(project.template)
           return if deploy_env[Run::ENV_VARIABLE] == Run::DEFAULT_ENV
           return unless env[SECRET_KEY_VARIABLE].to_s.empty?
+          return if File.file?(File.join(cwd, project.path, Boto::Credentials::Store::RELATIVE_PATH))
 
           raise Error, format(SECRET_KEY_MESSAGE, name: project.name)
         end
