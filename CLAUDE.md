@@ -57,7 +57,11 @@ Escolhidos no `boto add <template>`:
   `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
   HKDF de `BOTO_SECRET_KEY`), ações em `POST <base>/_boto/web`, ao vivo por
   SSE em `GET <base>/_boto/web/events` (`subscribe` + `:pubsub`), runtime em
-  `/boto-web/` (orçamento de 16 KB em gzip, `scripts/size.js`), CSS com
+  `/boto-web/` (orçamento de 16 KB em gzip, `scripts/size.js`), imagens e
+  fontes de `src/assets/` em `/boto-web/assets/:name` (proposta 0060:
+  `Boto::Web::ProjectAssets`, lidas no boot, `?v=<digest>` com `immutable`,
+  `nosniff` e CSP no SVG; o `asset_path` só existe no layout, que tem o
+  `SCRIPT_NAME`), CSS com
   escopo por componente e Tailwind opcional (`--css tailwind`, gem
   `tailwindcss-ruby` no Gemfile do projeto). Entra no app pela
   `Boto::Web::AppExtension` (`Boto::AppExtensions`), só em projeto com a
@@ -213,7 +217,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   endpoint sem `get`/`query`, template órfão em `views/`, leitura do
   template que roda no servidor (arquivo e linha), `client def` fora do
   subconjunto, classe do Tailwind montada com ERB, state com nome de segredo
-  e view com `subscribe` sem `:pubsub`, um arquivo por aviso em `warnings/`;
+  e view com `subscribe` sem `:pubsub` e arquivo de `src/assets/` que não é
+  servido, e falha com `asset_path` de um nome não servido no layout
+  (`missing_asset`), um arquivo por aviso em `warnings/`;
   avisa sobre `config/master.key` que o git não ignora e credentials que a
   chave local não abre)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
@@ -306,7 +312,8 @@ no boot e no CLI. O `src/` de um spa (frontend) nunca entra nessa regra.
   `boto_head` e `yield`). Os `.rb` de `views/` carregam sob
   `<Projeto>::Views`; view sem endpoint espelhado, sem template ou com
   endpoint em `endpoints/vN/` não sobe. `src/helpers/`,
-  `src/assets/application.css` e `src/assets/hooks/`; o CSS gerado fica em
+  `src/assets/application.css`, `src/assets/hooks/` e as imagens e fontes
+  no primeiro nível de `src/assets/`; o CSS gerado fica em
   `tmp/boto-web/` (ignorado pelo `.gitignore` do projeto).
 - **spa**: `package.json`, `vite.config.ts`, `tsconfig.json` (com
   `tsconfig.app.json` e `tsconfig.node.json`), `index.html`,
