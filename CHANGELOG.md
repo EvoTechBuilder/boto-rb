@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-09
+
 ### Added
 
 - `boto-rb-web`: web projects serve images, icons and fonts from the top of `src/assets/` at `GET /boto-web/assets/:name` (proposal 0060). A layout writes their URL with `asset_path(name)`, with the gateway prefix and `?v=<digest>`; the versioned request is cached as `immutable`, every response carries `nosniff` and an SVG a sandboxing CSP. Files are read at boot (2 MiB each at most) and reloaded in development; `Boto::Web::MissingAssetError` for a name that is not served.

@@ -79,8 +79,8 @@ The root `Gemfile` loads the framework and the test group, and at the end loads 
 ```ruby
 source "https://rubygems.org"
 
-gem "boto-rb", "~> 2.0.0", require: "boto"
-gem "boto-rb-cli", "~> 2.0.0", require: "boto/cli"
+gem "boto-rb", "~> 2.1.0", require: "boto"
+gem "boto-rb-cli", "~> 2.1.0", require: "boto/cli"
 
 # Project tests run on Minitest, a bundled gem: Bundler only loads it when the Gemfile lists it.
 group :test do
