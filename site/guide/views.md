@@ -8,7 +8,9 @@ nav_order: 17
 
 # Views and components
 
-Views are pages with a route, and components are reusable pieces of a screen. Both have reactive state, actions that run on the server and an ERB template. What the template can read in the browser becomes JavaScript and reacts without a request; the rest runs on the server. This page covers the folders of a web project, the DSL, the template, the helpers, the animations, the styles, the live updates, the tests and the security.
+A page is an endpoint plus a view. The endpoint is a `Boto::Endpoint` in `endpoints/`, the same kind as a JSON endpoint: it has the route, the params and the data the page shows. The view is a `Boto::View` in `views/`, next to its template: it mounts what the endpoint returns, keeps the reactive state and runs the actions on the server. What the template can read in the browser becomes JavaScript and reacts without a request; the rest runs on the server.
+
+Components are reusable pieces of a screen. They have the same reactive state and actions, but no route: they receive data through inputs or from an endpoint of their own (`source`). This page covers the folders of a web project, the endpoint and the view of a page, the components and their four roles, the browser objects (stores, cookies, `browser` and `event`), the rule that keeps the view away from the business code, the template, the helpers, the animations, the styles, the live updates, the tests and the security.
 
 Experimental: the API of views and components can change in a minor version, with a note in the CHANGELOG, until 1.0.
 {: .warning }
@@ -20,24 +22,43 @@ boto add web painel
 boto add web painel --css tailwind
 ```
 
-The `web` template generates a `home` page with a counter, a layout and the security plugins in `config/plugins.rb`. `--css tailwind` adds the `tailwindcss-ruby` gem and an `application.css` with `@import "tailwindcss"`. Without the option, the CSS is the plain global one.
+The `web` template generates a `home` page with a counter: the `home` endpoint, the `home` view with its template, a layout and the security plugins in `config/plugins.rb`. `--css tailwind` adds the `tailwindcss-ruby` gem and an `application.css` with `@import "tailwindcss"`. Without the option, the CSS is the plain global one.
+
+## The chain: endpoint, view and template
+
+A page reads data through its endpoint, and nothing else:
+
+```text
+view (views/)                ---call_endpoint, reload--->  endpoint (endpoints/)
+component (components/)      ---source, call_endpoint--->  endpoint (endpoints/)
+endpoint (endpoints/)        ---operation (writes)------>  operation (operations/)  <--> repository <--> database
+operation                    ---publish----------------->  subscribe: the view runs its endpoint again
+```
+
+- **The view only sees what its endpoint returns.** The endpoint's `call` returns the data, already serialized by its `returns`, and the view's `mount` receives that value. The view never holds an operation, a repository or a model.
+- **The endpoint can read the repository directly.** A `GET` that only lists data needs no operation. Business rules and writes go through an operation.
+- **One page, one endpoint.** A page with data from several sources does not join endpoints in the view: its endpoint calls the operations and returns everything together, in one request. Inside an endpoint, `concurrently` runs the independent calls in parallel.
+- **Data shared by every page** (the signed-in user in the layout) comes from a component with its own endpoint (`source`), not repeated in the return of each page.
+- **Live updates:** a `publish` only signals the view. The data does not travel with the signal: the view runs its endpoint again, with its `:auth` and `authorize`.
+
+Each layer is checked at boot and by `boto check`. See [The rule is checked](#the-rule-is-checked).
 
 ## Folders and namespaces
-
-A page is an endpoint: a `Boto::PageEndpoint` in `endpoints/`, with the route, the params, the `authorize`, the states and the actions. The view is only its template, in `views/`. The chain is repository -> operation -> endpoint -> view: the repository reads the data, the operation holds the rules, the endpoint loads them and runs the actions, and the template draws the result. Nothing in `views/` is Ruby.
 
 ```
 apps/painel/src/
 ├── endpoints/
 │   ├── orders/
-│   │   └── index.rb            # Painel::Orders::Index, a page (Boto::PageEndpoint)
+│   │   └── index.rb            # Painel::Orders::Index, the endpoint of the page (Boto::Endpoint)
 │   └── home/
 │       └── index.rb
 ├── views/
 │   ├── orders/
+│   │   ├── index.rb            # Painel::Views::Orders::Index, the view (Boto::View)
 │   │   ├── index.html.erb      # the template of the page
 │   │   └── index.css           # optional: style only for this page
 │   ├── home/
+│   │   ├── index.rb
 │   │   └── index.html.erb
 │   ├── _components/
 │   │   ├── cart.html.erb       # the template of the component
@@ -52,25 +73,66 @@ apps/painel/src/
     └── hooks/                  # JavaScript modules (see Animations)
 ```
 
-- Each page is a `Boto::PageEndpoint` in `endpoints/`, in the same folder and namespace as the JSON endpoints: `endpoints/orders/index.rb` becomes `Painel::Orders::Index`. Its template is the file with the same path in `views/`, with `.html.erb` instead of `.rb`: `views/orders/index.html.erb`. The scoped `.css` goes in `views/` too, beside the template.
-- `views/` holds only templates (`.html.erb`) and styles (`.css`). A `.rb` in it stops the boot with `Boto::ViewsLayoutError`, which lists the `git mv` to run for each file.
-- A page without a template stops the boot, and a template that no page renders gets a warning in `boto check`.
-- The components are in `components/`, under `Painel::Components`, and their template and style are in `views/_components/`. A component never becomes a page.
-- The `_layouts/` folder holds the layouts. A component never has a route.
+- Each page is two files with the same path in two folders. `endpoints/orders/index.rb` is the endpoint (`Painel::Orders::Index`), and `views/orders/index.rb` is the view (`Painel::Views::Orders::Index`). The template is `views/orders/index.html.erb`, and the scoped `.css` goes beside it.
+- The boot refuses a view without its endpoint, a view without its template, and a view under a version folder (`endpoints/vN/`): the endpoint is the one that mirrors the view, and it is the one that has the route.
+- The components are in `components/`, under `Painel::Components`, and their template and style are in `views/_components/`. A component never becomes a page and never has a route.
+- The `_layouts/` folder holds the layouts.
 - A component and a page folder with the same name do not collide: each one has its own namespace.
 
-## The page
+## The endpoint of a page
 
-A page is a subclass of `Boto::PageEndpoint`, with a route, params and states. The `boto add web` template ships a counter:
+The endpoint is an ordinary endpoint: route, params, `returns` and `call`. The `home` page of the `web` template:
 
 ```ruby
 # frozen_string_literal: true
 
-# A page with one state and one action: the browser sends the click, the server changes the count.
-class Painel::Home::Index < Boto::PageEndpoint
+class Painel::Home::Index < Boto::Endpoint
   get "/"
+  returns Painel::CounterSchema
 
+  def call = { count: 0 }
+end
+```
+{: data-file="apps/painel/src/endpoints/home/index.rb" }
+
+The page also reads the request, as an endpoint does. The currency is a cookie the endpoint declares, and the view writes it from its action (see the next section):
+
+```ruby
+# frozen_string_literal: true
+
+module Shop
+  module Preferences
+    # The currency is a cookie the page writes from its view: the choice comes back on the next visit.
+    class Show < Boto::Endpoint
+      get "/preferences"
+      cookie :currency
+      returns CurrencySchema
+
+      def call = { currency: get_cookie(:currency) || "BRL" }
+    end
+  end
+end
+```
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/endpoints/preferences/show.rb" }
+
+- **`principal` and `authorize`:** the endpoint has them as in any endpoint. The view has no `principal`: who the user is and what he can see come in the return of the endpoint.
+- **Cookies:** `cookie :name` declares a cookie the endpoint reads, and `get_cookie` reads it. The cookie options of `sets_cookie` and `set_cookie` on the endpoint are those of [the endpoint's cookies]({{ '/guide/endpoints/' | relative_url }}).
+- **Errors:** a `not_found`, an `unauthorized` or any error of the endpoint on the GET shows the error page, and the view does not run.
+
+## The view
+
+The view mounts the return of the endpoint and holds the state of the page. The `home` view of the `web` template:
+
+```ruby
+# frozen_string_literal: true
+
+# Mounts the home endpoint's return into state, and changes the count on the server when the browser clicks.
+class Painel::Views::Home::Index < Boto::View
   state :count, Integer, default: 0
+
+  def mount(value)
+    self.count = value[:count]
+  end
 
   arg :by, Integer
   action def bump(by:)
@@ -78,7 +140,7 @@ class Painel::Home::Index < Boto::PageEndpoint
   end
 end
 ```
-{: data-file="apps/painel/src/endpoints/home/index.rb" }
+{: data-file="apps/painel/src/views/home/index.rb" }
 
 ```erb
 <h1>Counter</h1>
@@ -87,49 +149,58 @@ end
 ```
 {: data-file="apps/painel/src/views/home/index.html.erb" }
 
-- **Route and params:** `get`, `post`, `put`, `patch`, `delete` and `query`, with `param`, as in the endpoint.
-- **`mount`:** runs once on the server, at the first render, and loads the data from the params. A `not_found` raises the same error as in the endpoint.
-- **`title`:** a page can define the `title` method, which goes to the `<title>` of the layout. Without it, the title is the project's name.
+- **`mount(value)`:** runs on the server at the first render and at each `reload`, with the value that the endpoint's `call` returned, serialized by its `returns`: a Hash or an Array of Hashes, with Symbol keys, never the model object.
+- **Route and params:** the view has no route of its own. The route and the params are the endpoint's, and the view's params are the endpoint's params too.
+- **`title`:** a view can define the `title` method, which goes to the `<title>` of the layout. Without it, the title is the project's name.
 - **`layout`:** `layout :name` picks the layout from `_layouts/` (the default is `application`); `layout false` renders without a layout.
+- **`call_endpoint` in `mount` is refused:** the data comes from the view's endpoint, through `mount`.
 
-## Request, session and cookies
+### Actions
 
-A page reads the browser's request, as an endpoint does:
+An action changes the state or calls endpoints. It does not reach the operations or the repositories:
 
 ```ruby
 # frozen_string_literal: true
 
-module Shop
-  module Preferences
-    # The currency is a cookie the page writes: the choice comes back on the next visit.
-    class Show < Boto::PageEndpoint
-      get "/preferences"
+module ShopProject
+  module Views
+    module Products
+      # Fixture: mounts the endpoint's list, rendered by index.html.erb. Its buy action calls the cart endpoint: the
+      # product it added, or the messages of its 422.
+      class Index < Boto::View
+        state :products, [ProductSchema], default: []
+        state :added, ProductSchema, required: false
+        state :messages, [String], default: []
+        state :clicked, String, required: false
 
-      state :currency, String
+        def mount(products)
+          self.products = products
+        end
 
-      def mount
-        self.currency = request.cookies.fetch("currency", "BRL")
-      end
+        arg :id, Integer
+        action def buy(id:)
+          self.added = call_endpoint(ShopProject::Cart::Add, product_id: id)
+          self.messages = []
+        rescue Boto::View::EndpointError => error
+          self.messages = error.messages
+        end
 
-      arg :code, String
-      action def choose(code:)
-        set_cookie "currency", code
-        self.currency = code
+        arg :path, String
+        action def visit(path:) = browser.navigate(path)
+
+        action def note(event) = self.clicked = event.target.id
       end
     end
   end
 end
 ```
-{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/endpoints/preferences/show.rb" }
+{: data-file="gems/boto-rb-web/test/support/shop/src/views/products/index.rb" }
 
-- **`request`:** a `Rack::Request`, with `request.cookies`, `request.get_header` and `request.session` (the session of `:sessions`, when the plugin is on).
-- **`principal`:** what `:auth` authenticated, or `nil`.
-- **`env`:** the Rack env of the request.
-- **`set_cookie(name, value, **options)` and `delete_cookie(name, **options)`:** the response carries the `set-cookie`. The options are those of `Rack::Utils.set_cookie_header` (`max_age:`, `expires:`, `path:`, `domain:`, `same_site:`, `http_only:`, `secure:`), and the defaults are `http_only: true`, `same_site: :lax`, `path: "/"` and `secure:` on HTTPS. The session cookie of `:sessions` is refused.
-
-The request is always the current one: the page's `GET` in the first `mount`, and the `POST <base>/_boto/web` in actions, refreshes and server blocks. Both come from the same browser, with the same cookies, through the page's plugins.
-
-Components have no request: what a component needs to know about the user comes as an input from the page. A `param` or `state` named `env` is refused.
+- **`call_endpoint(Endpoint, **params)`:** runs an endpoint of the same project, in the same process, with the plugins of the endpoint (`:auth`, `authorize`, `rate_limit`) and the principal of the request, and answers its serialized return. The endpoint must belong to the app: a class that is not one of its endpoints is refused. An endpoint with `events` (SSE) is refused too. Any verb can be called, as the action alters data.
+- **`Boto::View::EndpointError`:** an error of the endpoint (a 422, a 403, a 404) reaches the action as this exception, with `status` and `messages`. The action shows the messages in the state and the page stays on screen. In the example, the 422 of the cart is in `messages`.
+- **`reload`:** runs the endpoint of the page again with the params it has, and mounts its new return. An action that changes data and must show the new list calls `reload` after its `call_endpoint`.
+- **`refresh`:** the same as `reload` in a view.
+- **`browser`:** the commands of the action run in the browser, after the states of the response (see the section on browser objects).
 
 ## Components
 
@@ -159,75 +230,203 @@ When the parent changes `label` in the browser, the child re-renders at once and
 
 A child can also appear in a row the browser rendered, such as an `each` that gets one more item. Its tag arrives empty, with no snapshot: the runtime asks the server for it (the server checks the class against the templates and coerces the inputs), fills the tag with the child's HTML and mounts it.
 
-| Piece | Page | Component | What it is for |
+| Piece | View | Component | What it is for |
 |---|---|---|---|
-| `get`, `post`... and `param` | yes | no | route and params, as in the endpoint |
+| `get`, `post`... and `param` | no (they are the endpoint's) | no | route and params, in the endpoint |
 | `layout` | yes | no | the layout from `_layouts/` |
-| `request`, `principal`, `set_cookie` | yes | no | the browser's request and cookies |
+| `cookies`, `set_cookie`, `delete_cookie` | yes | yes | the browser's cookies (see below) |
 | `selector "boto-cart"` | no | yes | the name of the component's tag |
 | `input :name, Type` | no | yes | value the parent passes, typed |
+| `source Endpoint, param: :input` | no (the endpoint is the mirror) | yes | data from an endpoint of its own |
 | `state :name, Type, default:` | yes | yes | reactive state, in the browser and on the server |
 | `computed def` | yes | yes | derived value, in Ruby |
 | `action def` | yes | yes | what runs on the server |
 | `arg :name, Type` | yes | yes | type of an argument of the action right below |
+| `call_endpoint`, `reload` | yes | yes | calls an endpoint; the view reloads its own |
 | `emit :event, **data` | no | yes | tells the parent an event happened |
-| `def mount` / `def refresh` | yes | yes | initial load (and the reload) on the server |
+| `mount(value)` | yes, with the endpoint's return | yes, with the source's return (if any) | initial load on the server |
 | `subscribe { "channel" }` | yes | yes | live updates |
 
-## State, actions and computed
+### The four roles of a component
+
+A component has one of four roles, and the rule is the same in all of them: data from the server reaches a component only through an endpoint.
+
+1. **Presentation only.** It receives `input`s and draws them, with no endpoint and no action. Most components are this: the `shop-badge` above.
+2. **Local state and actions that write.** The text the user types is the component's state, and it goes nowhere until it is sent. The action calls `call_endpoint` with the endpoint that writes the data, so the endpoint's `:auth`, `authorize` and schema apply. A `422` comes back as `Boto::View::EndpointError`, and the component shows its messages without leaving the screen. On success it tells the parent with `emit`. The component knows only the endpoint, not the operations behind it. The `call_endpoint` of a component is the same one shown in the view example above.
+3. **Data of its own, the same on every page: `source`.** The signed-in user in the layout is the example. The component declares an endpoint without params, and its `mount` receives the return. On the page, the server runs the page's endpoint and the component's `source` in sequence, each with its own `:auth` and `authorize`:
+
+   ```ruby
+   # frozen_string_literal: true
+
+   module ShopProject
+     module Components
+       # Fixture: the shopper, from an endpoint of its own (no input), mounted in every page that renders it.
+       class CurrentUser < Boto::Component
+         selector "boto-current-user"
+         source ShopProject::Me::Show
+         state :me, MeSchema, required: false
+
+         def mount(me)
+           self.me = me
+         end
+       end
+     end
+   end
+   ```
+   {: data-file="gems/boto-rb-web/test/support/shop/src/components/current_user.rb" }
+
+4. **Data of its own that depends on an input, and live updates: `source` with params and `subscribe`.** The `source` takes its params from the component's inputs (`id: :product_id` maps the endpoint's `id` to the input `product_id`). A `subscribe` on the same component runs the `source` again when the channel says something. The event carries no data: it only signals.
+
+   ```ruby
+   # frozen_string_literal: true
+
+   module ShopProject
+     module Components
+       # Fixture: the stock of the product its input names; the source takes the input as the endpoint's id. It
+       # subscribes to the product's stock channel, so a page that renders it streams its changes.
+       class StockBadge < Boto::Component
+         selector "boto-stock-badge"
+         input :product_id, Integer
+         source ShopProject::Products::Stock, id: :product_id
+         state :stock, StockSchema, required: false
+
+         subscribe { "stock:#{product_id}" }
+
+         def mount(stock)
+           self.stock = stock
+         end
+       end
+     end
+   end
+   ```
+   {: data-file="gems/boto-rb-web/test/support/shop/src/components/stock_badge.rb" }
+
+- **`emit`:** the component tells the parent an event happened: `emit :name, **data`. The data is collected in the response, and the parent reacts with `(name)` in its template.
+
+### What the `source` (and the `call_endpoint`) accepts
+
+The boot checks a `source` and names the class and the endpoint in the message:
+
+1. **Only an endpoint of the same project.** The endpoint runs with the plugins, the `:auth` and the configuration of its own project. A source that is not an endpoint of the app is refused (`is not an endpoint of this app`). To show data of a referenced project, the endpoint of the project calls the operation of the ref:
+
+   ```ruby
+   # apps/storefront/src/endpoints/products/index.rb (storefront refs sales)
+   class Storefront::Products::Index < Boto::Endpoint
+     get "/products"
+     returns [Sales::ProductSchema]
+
+     def call = Sales::Products::List.call.value!
+   end
+   ```
+   The same rule holds for `call_endpoint`.
+2. **Only reads: `get` or `query`.** The `source` runs at the mount and at each `subscribe` signal, without the user asking; a `post` would write at each reload. Writing is the job of `call_endpoint`, in an action, and it accepts any verb.
+3. **With `returns`.** The `mount` receives the return serialized by the schema; without a contract, the boot refuses.
+4. **Every required param mapped.** In `source ShopProject::Products::Stock, id: :product_id`, each required param of the endpoint comes from an `input` of the component, or from a fixed value. A param missing, or an input that the component does not declare, stops the boot with both names.
+5. **No stream.** An endpoint with `events` (SSE) is not a `source`. The live update of a component is the `subscribe`, which runs the `source` again.
+
+The same endpoint can be the `source` of a component and an endpoint of the public API (the `Me::Show` of the fixture serves both). It runs with the endpoint's plugins (`:auth`, `authorize`, `rate_limit`) and with the principal of the request. A 403 or a 404 of the `source` at the mount is the error page; on a `subscribe` signal, the component keeps its last state and the error goes to the log.
+
+### Browser objects
+
+A view and a component can keep state in the browser and read the browser's data. Both run on the server, and the code the compiler sends to the browser keeps the same rules.
+
+**State kept in the browser.** A `state` with `store:` survives a reload of the page, with no endpoint:
+
+```ruby
+# frozen_string_literal: true
+
+# Fixture: a component with a state in each browser store and one in a cookie, for the module's stores export.
+class ModuleStoresSidebar < Boto::Component
+  selector "module-stores-sidebar"
+  state :open, Boto::Boolean, default: true, store: :local
+  state :filter, String, default: "", store: :session
+  state :theme, String, default: "light", store: :cookie
+  state :count, Integer, default: 0
+end
+```
+{: data-file="gems/boto-rb-web/test/support/templates/module_stores_sidebar.rb" }
+
+- **`store: :local` and `store: :session`:** the server renders with the `default`. At the mount, the runtime reads the saved value from `localStorage` or `sessionStorage`, applies it and sends it with the next actions, as a `[(model)]`. Every change of the state is saved back. The key is `boto:<class>:<state>`, for example `boto:ModuleStoresSidebar:open`.
+- **`store: :cookie`:** the server reads the cookie on the GET and renders with it, so the page never flashes the wrong theme. The type must be `String`, `Integer`, `Float` or `Boolean`. The cookie is named `boto_<class in snake case>_<state>` and is written by the browser, so it is not `HttpOnly`: `path=/`, `SameSite=Lax`, `Secure` on HTTPS and one year of validity. The server writes it with the same attributes when an action changes the state.
+- **A value from the browser is untrusted input:** it goes through the type of the `state` (and `min:`, `max:`, `values:`); a value that does not convert goes back to the `default`, with no error.
+
+**Cookies.** `cookies[:name]` reads a cookie. On the server it reads the cookies of the request; in the browser, the ones that are not `HttpOnly`. `set_cookie` and `delete_cookie` in an action write them into the response, with the defaults of the endpoint's cookies (`http_only: true`, `same_site: :lax`, and `secure` outside development). The session cookie of `:sessions` is refused, as in an endpoint:
 
 ```ruby
 # frozen_string_literal: true
 
 module Shop
-  module Components
-    # The cart: states and a computed that also run in the browser, and actions that run on the server.
-    class Cart < Boto::Component
-      selector "shop-cart"
+  module Views
+    module Preferences
+      # The currency comes from the endpoint's cookie; choosing one writes the cookie from the view's action.
+      class Show < Boto::View
+        state :currency, String
 
-      CATALOG = [
-        Catalog::Item.new(1, "Café", BigDecimal("12.50")),
-        Catalog::Item.new(2, "Pão de queijo", BigDecimal("4.00")),
-        Catalog::Item.new(3, "Suco", BigDecimal("7.90"))
-      ].freeze
-      COUPONS = { "BLACK10" => BigDecimal("10") }.freeze
+        def mount(preferences)
+          self.currency = preferences[:currency]
+        end
 
-      state :items, [Catalog::Item], default: []
-      state :coupon, String, required: false
-      state :discount, BigDecimal, default: 0
-      state :error, String, required: false
-
-      computed def total = items.sum(&:price) - discount
-
-      arg :id, Integer
-      action def add(id:)
-        item = CATALOG.find { _1.id == id } or return
-        return if items.any? { _1.id == id }
-
-        self.items = items + [item]
-      end
-
-      arg :index, Integer
-      action def remove(index:)
-        self.items = items.reject.with_index { |_item, position| position == index }
-      end
-
-      action def apply_coupon
-        amount = COUPONS[coupon.to_s.strip]
-        self.discount = amount || 0
-        self.error = amount ? nil : "Cupom inválido"
+        arg :code, String
+        action def choose(code:)
+          set_cookie "currency", code
+          self.currency = code
+        end
       end
     end
   end
 end
 ```
-{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/components/cart.rb" }
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/views/preferences/show.rb" }
 
-- **`state`:** the value lives in the browser and goes to the server with each action. A value the browser changed reaches the action as untrusted input, already coerced by the type. The types are those of `Boto::Schema`, with the same options (`required:`, `max:`, `min:`...).
-- **`readonly: true`:** marks what only the server changes. The browser cannot change it, and the snapshot signature checks this.
-- **`action def`:** only the methods marked with `action` can be called by the browser. The response carries only the states that changed and the events emitted.
-- **`arg`:** each keyword of the action declares its type on an `arg` line right above it, as the `param` above `call`. An invalid value gets a `422` before the action runs.
-- **`computed def`:** a normal method, read in the template as a value. If its body fits the subset that becomes JavaScript (see the next section), it is recalculated in the browser. If not, it runs on the server.
+**`browser`.** The browser of the request: where the page is, and the commands that the action's response takes to the browser:
+
+| Call | What it does |
+|---|---|
+| `browser.location` | the page's `path` and `query` (a Hash), or `nil` without a location |
+| `browser.language`, `browser.time_zone` | the browser's language and time zone (in the GET, the language comes from `Accept-Language`) |
+| `browser.navigate(path)`, `browser.replace(path)` | changes the page, with or without a history entry; only paths of the same site (starting with `/`, not `//`) |
+| `browser.back` | goes back in the history |
+| `browser.copy(text)` | copies to the clipboard |
+| `browser.focus(selector)`, `browser.scroll_to(selector)` | focus and scroll to an element of the template |
+
+Only an action may send commands: `navigate`, `replace`, `back`, `copy`, `focus` and `scroll_to` in a `mount` or in a `refresh` raise an error, because they only read the browser there. The commands run in the browser after the states of the response, in the order the action called them. In the fixture above, `action def visit(path:) = browser.navigate(path)` is an action that changes the page.
+
+**The `event` in the action.** Besides the arguments the tag passes, an action can receive the event that triggered it, by declaring an `event` parameter. The tag only says which action to call; what the action needs to know about the click, the key or the field comes from `event`, whatever the tag is. The `note` action of the products view above reads the id of the clicked element:
+
+```ruby
+action def note(event) = self.clicked = event.target.id
+```
+
+An element with `data-id="3"` arrives as `event.target.data[:id]`, a String. The `event` also works with the tag's arguments: an action declares `event` as its first positional parameter, and its keyword arguments are the tag's.
+
+- **How it arrives:** the runtime sees which actions declare `event` in the compiled module, and sends the event only for those. An action without `event` gets the same envelope as before, with no extra bytes.
+- **What it has:** a frozen `Boto::View::Event`, built from the DOM `Event`, with only serializable fields:
+
+| Field | Where it comes from |
+|---|---|
+| `type` | `"click"`, `"keydown"`, `"change"`... |
+| `value`, `checked` | the field that fired the event |
+| `key`, `ctrl`, `shift`, `alt`, `meta` | the keyboard (and the modifier keys in a click) |
+| `x`, `y`, `button` | the mouse |
+| `target.id`, `target.name`, `target.tag`, `target.data` | the element: id, name, tag and its `data-*` attributes (a Hash with Symbol keys in snake case, so `data-item-id` becomes `data[:item_id]`) |
+
+- **Untrusted input:** everything in the `event` comes from the browser, as Strings and booleans. The action converts what it uses (`Integer(...)`), and nothing in it decides permission: an endpoint called with `call_endpoint` checks again. `target.data` only has the `data-*` attributes of the element itself, up to a size limit (the whole envelope has a limit too).
+- **In the browser:** the `event` of a template expression (`(input)="query = event.value"`) gets the same fields, for the subset the compiler sends to the browser.
+- **In tests:** `Boto::View::Event.from(...)` builds an event from a Hash with the names the browser sends. The test calls the action directly with it:
+
+  ```ruby
+  event = Boto::View::Event.from("type" => "click", "target" => { "id" => "row-3", "data" => { "id" => "3" } })
+  assert_equal "3", event.target.data[:id]
+  ```
+
+  For an API of the browser that the table does not cover, the way is a hook in `src/assets/hooks/`, as before.
+
+## The rule is checked
+
+A view and a component read their data through their endpoint, never through the operations, repositories or models of their project or its refs.
+
+- **`boto check` fails** with a view or a component that uses an operation, a repository, a model or a constant of those folders. The check reads the file with Prism and points to the file and line of each use, and the message says to read through the endpoint (`call_endpoint`, or `source` in a component).
+- **In development and test,** the boot runs the same analysis and raises `Boto::View::LayerError` with each use and the right path, before the code runs. It is a static check of the files, not a check at the call. In production it does not run.
 
 ## The template
 
@@ -259,26 +458,7 @@ Rules of the template:
 - **One command per event:** `(event)` takes an action or an assignment to a state. Two commands separated by `;` are refused at boot; more than one step becomes an `action def`.
 - **One exchange at a time:** the actions, refreshes and server blocks of a component go one after the other, each with the snapshot the previous answer brought; two quick clicks do not start from the same state. A click or submit made before the component's module loads runs when it mounts.
 - **Who changes what:** on the left of `=`, the name is always a state of the owner of the template. The parent never assigns to the child's state: it passes an `[input]`.
-- **`emit`:** the child tells the parent with an event, and the parent reacts with `(event)`. With `**event`, the event's data goes through as it is, and the parent's action handles it as untrusted input:
-
-```ruby
-# src/components/product_card.rb
-class Painel::Components::ProductCard < Boto::Component
-  selector "boto-product-card"
-  input :product, Painel::ProductSchema
-  state :quantity, Integer, default: 1, min: 1, max: 99
-
-  action def add
-    emit :added, product_id: product.id, quantity:
-    self.quantity = 1
-  end
-end
-```
-
-```erb
-<boto-product-card [track]="product.id" [product]="product"
-                   (added)="add_to_cart(**event)"></boto-product-card>
-```
+- **`emit`:** the child tells the parent with an event, and the parent reacts with `(event)`. With `**event`, the event's data goes through as it is, and the parent's action handles it as untrusted input.
 
 ### What reacts in the browser
 
@@ -385,24 +565,41 @@ An `<a href>` to a view of the same project changes the page without reloading: 
 
 ## Live updates
 
-A page subscribes to a channel with `subscribe`, and an operation publishes on it with `publish` (the `:pubsub` plugin must be in `config/plugins.rb`):
+A view or a component subscribes to a channel with `subscribe`, and an operation publishes on it with `publish` (the `:pubsub` plugin must be in `config/plugins.rb`):
+
+```ruby
+# frozen_string_literal: true
+
+module Shop
+  module Views
+    module Orders
+      # The list follows the "orders" channel: each message runs the endpoint again and mounts its new return.
+      class Index < Boto::View
+        state :orders, [Shop::Orders::Order], default: [], readonly: true
+
+        subscribe { "orders" }
+
+        def mount(orders)
+          self.orders = orders
+        end
+      end
+    end
+  end
+end
+```
+{: data-file="gems/boto-rb-web/test/e2e/fixture/apps/shop/src/views/orders/index.rb" }
 
 ```ruby
 # frozen_string_literal: true
 
 module Shop
   module Orders
-    # The list follows the "orders" channel: each message makes the page run mount again.
-    class Index < Boto::PageEndpoint
+    # The list the view mounts; the view's "orders" subscription runs this endpoint again on each message.
+    class Index < Boto::Endpoint
       get "/orders"
+      returns [Shop::Orders::Order]
 
-      state :orders, [Shop::Orders::Order], default: [], readonly: true
-
-      subscribe { "orders" }
-
-      def mount
-        self.orders = Shop::Orders::Store.shared.all
-      end
+      def call = Shop::Orders::Store.shared.all
     end
   end
 end
@@ -414,42 +611,53 @@ end
 publish("orders", :changed, nil)
 ```
 
-- **The event only signals:** the message does not go into the state. On arrival, the server runs `mount` again with the signed params and returns only the states that changed. A component with `subscribe` does the same with its own `refresh`.
-- **`def refresh`:** replaces `mount` on the reload, when the initial load is heavy and the update can be smaller.
+- **The event only signals:** the message does not go into the state. On arrival, the server runs the endpoint of the view again, with its signed params, and mounts the new return; only the states that changed go back to the browser. A component with `subscribe` does the same with its `source`.
+- **`refresh`:** in a view, it is `reload`. In a component, it runs the `mount` again with the return of the `source`.
 - **States that `mount` does not assign** (an open menu, the text the user is typing) stay as they are.
 - **Without `:pubsub`:** the page never receives anything; `boto check` warns.
 
 ## Telemetry
 
-With `plugin.use :telemetry` in `config/plugins.rb` (and the `boto-rb-telemetry` gem in the project's Gemfile), the management UI's monitor shows one row per page and one per action (`POST /_boto/web/components/buy_button#buy`), and the Services tab lists the pages with the `page` badge. The template does not turn the plugin on. See [Telemetry]({{ '/guide/telemetry/' | relative_url }}).
+With `plugin.use :telemetry` in `config/plugins.rb` (and the `boto-rb-telemetry` gem in the project's Gemfile), the management UI's monitor shows one row per page and one per action, refresh, block and mount, in the form `POST /_boto/web/<class>#<name>`, and the Services tab lists the pages with the `page` badge. The template does not turn the plugin on. See [Telemetry]({{ '/guide/telemetry/' | relative_url }}).
 
 ## Tests
 
-Views and components are tested in Ruby, without a browser. `build` assembles the component with its inputs and runs `mount`; the actions are plain methods and can be called directly:
+Endpoints are tested by calling `call` directly, as the `boto g view` test does for the endpoint:
 
 ```ruby
-cart = Shop::Components::Cart.build
-cart.add(id: 1)
-assert_equal 1, cart.items.size
+value = Painel::Home::Index.new.call
 ```
 
-`Boto::Component.render` returns the HTML of the template, as the page renders it, with no app or server (the snapshots of the children are signed with a throwaway key):
+A view is tested with `build`, which takes the value the endpoint returns and runs `mount`. `Boto::Component.render` returns the HTML of the template, as the page renders it, with no app or server. This is the test the `web` template generates:
 
 ```ruby
-page = Painel::Home::Index.build
-page.bump(by: 2)
-assert_includes Boto::Component.render(page), "Count: 2"
-```
+# frozen_string_literal: true
 
-A page that reads the request gets one with `env:`; without it, the request is empty:
+require "test_helper"
+
+class PainelHomeViewTest < Minitest::Test
+  def test_mount_takes_the_count_and_renders_it
+    view = Painel::Views::Home::Index.build({ count: 3 })
+
+    assert_equal 3, view.count
+    assert_includes Boto::Component.render(view), "Count: 3"
+  end
+end
+```
+{: data-file="apps/painel/test/views/home/index_test.rb" }
+
+The actions are plain methods and can be called directly on the built view:
 
 ```ruby
-env = Rack::MockRequest.env_for("/preferences", "HTTP_COOKIE" => "currency=USD")
-page = Shop::Preferences::Show.build(env:)
-assert_equal "USD", page.currency
+view = Painel::Views::Home::Index.build({ count: 0 })
+view.bump(by: 2)
+assert_includes Boto::Component.render(view), "Count: 2"
 ```
 
-A page is tested through the Rack stack, as the template generates:
+- **`call_endpoint` and `reload`** need an endpoint invoker. Pass `invoker:` to `build`: an object that answers `call(endpoint, **params)` with the serialized return, or raises a `Boto::Error`. The tests of the view itself (`test/boto/view_test.rb` in `boto-rb-web`) use a double of this kind.
+- **Cookies and `browser` commands** need the request: in a test built with no request, `set_cookie` raises and the commands of `browser` are refused outside an action. Test them through the Rack stack, as below.
+- **A component with a `source`** is built with `invoker:` too, and its `mount` gets the return of that invoker.
+- **A page is tested through the Rack stack,** with the endpoint and the view together:
 
 ```ruby
 # frozen_string_literal: true
@@ -468,36 +676,57 @@ end
 ```
 {: data-file="apps/painel/test/endpoints/home/index_test.rb" }
 
-`boto g view` generates the test with a deliberate `flunk`: it fails until you write the assertion. `--skip-tests` does not generate the file.
+`boto g view` and `boto g component` generate their tests with a deliberate `flunk`: they fail until you write the assertion. `--skip-tests` does not generate the files.
 
 ## Generating views and components
 
 ```bash
-boto g view painel orders/show        # infers GET /orders/:id from the action
-boto g view painel orders/create      # infers POST /orders
-boto g component painel cart          # src/components/cart.rb, src/views/_components/cart.html.erb and the test
+boto g view painel orders/show            # the endpoint GET /orders/:id (if missing), its schema, the view and the tests
+boto g view painel orders/index get /orders
+boto g component painel cart --source orders/show   # src/components/cart.rb, its template and the test
 ```
 
-The generators only work in `web` projects. `boto g view` writes the page in `endpoints/` and its template in `views/`; `boto g endpoint` still writes a JSON endpoint, also in a web project. The component is generated with the `boto-cart` tag, in the format of the `selector`.
+The generators only work in `web` projects.
+
+- `boto g view` writes the view in `views/` and its template beside it. If the project has no endpoint of that name, it writes the endpoint too, in `endpoints/`, with its schema, and the test of the endpoint, which calls `call` directly. If the endpoint exists, only the view is written.
+- A view is a page: `boto g view` accepts only `get` routes. For another verb, write an endpoint with `boto g endpoint`, which is the same in a web project.
+- `boto g component` writes the component in `components/`, with the `boto-cart` tag, and its template in `views/_components/`. `--source` names an endpoint of the project (`orders/show`), and the component mounts from it: the generator refuses an endpoint that does not exist.
+
+## Migrating from `Boto::PageEndpoint`
+
+The previous page class is gone. A page that used it becomes an endpoint and a view:
+
+1. **Keep the route in the endpoint.** Rewrite the file in `endpoints/` as a `Boto::Endpoint`, with its `get`, its `param` and a `returns` schema, and move the data loading of `mount` into its `call`.
+2. **Create the view in `views/`,** with the same path: `endpoints/orders/index.rb` mirrors `views/orders/index.rb`. Move the states, the `layout`, the `title` and the actions to it, and write `mount(value)` with the return of the endpoint. The template stays where it is, in `views/`.
+3. **Replace the operations and repositories in the actions** with `call_endpoint`. Each write gets an endpoint with its verb and its schema, which carries the `:auth`, the `authorize` and the `rate_limit` of the project.
+4. **Move the request reads to the endpoint:** the cookies that the page read through `request` become `cookie :name` and `get_cookie` in the endpoint; `principal` and the `authorize` are the endpoint's. The view keeps the cookies it writes in its actions (`set_cookie`).
+5. **Keep the `subscribe`.** The view and the component keep the channel. The event runs the endpoint again, not the `mount` with the business code.
+6. **Run `boto check`.** The `view_layer` check must pass, and each warning points to a file. Then run the tests: the endpoint is tested with `call`, and the view with `build`.
 
 ## Security
 
+- **Endpoint first:** every change of data goes through an endpoint, with its `:auth`, `authorize` and `rate_limit`, including the ones that come from an action of a view. A view has no way to reach a repository or an operation.
+- **Live updates without a leak:** the published event does not go into the view. The view runs its endpoint again, with the `:auth` and the `authorize`. Subscribing to another client's channel only reveals that something changed, never the data; a channel name with an id that the client cannot guess hides even that.
+- **`source` of a component:** it runs with the principal of the request and the plugins of the endpoint, as `call_endpoint` does.
 - **Signed snapshot:** each page and each action response carries a snapshot signed with HMAC-SHA256. It holds the class, the params, the `readonly` states and the path of the components. A tampered snapshot gets a `400` and nothing runs.
 - **Validity:** the snapshot expires in 12 hours by default. Each response brings a new snapshot, so a page in use never expires. An expired snapshot gets a `400` with the reason `expired`: the runtime fetches the page again and repeats the action once. If it fails again, the error shows like any action's error. The period is configurable with `app.web snapshot_ttl:` (see [Configuration]({{ '/reference/configuration/' | relative_url }})).
 - **Key:** the key comes from `BOTO_SECRET_KEY` (see [Environment variables]({{ '/reference/environment/' | relative_url }})). Outside `development`, the project does not start without it, and `boto deploy` refuses a web project without the key. In `development`, `boto run` generates one and writes it to the project's `.env.development.local`, which stays out of git, so restarting the server does not invalidate the open pages. Each use (snapshot, sessions) has its own subkey, derived with HKDF.
-- **State is visible:** it goes to the browser. Never keep a secret in a `state`. `boto check` warns about states with names such as `password`, `token` and `secret`.
-- **Session in a state:** what a page copies from `request.session` or from an `http_only` cookie into a `state` becomes visible in the browser. Keep it in `request.session`, which is encrypted.
-- **Browser input:** states changed by the client, action arguments (`arg`) and child inputs are coerced by their types, with a `422` when invalid. `readonly` changes only on the server, and only `action def` can be called.
+- **State is visible:** it goes to the browser, and so does a `store:`. A `:local`, `:session` or `:cookie` value is plain text in the browser. Never keep a secret in a `state`. `boto check` warns about states with names such as `password`, `token` and `secret`.
+- **Cookies of a `store: :cookie` state** are readable by the browser's scripts (they are not `HttpOnly`). Use them only for presentation, such as the theme.
+- **Session in a state:** what a page copies from `request.session` or from an `http_only` cookie into a `state` becomes visible in the browser. Keep it in `request.session`, which is encrypted. The cookie of `:sessions` is refused by `set_cookie` and `delete_cookie`.
+- **Browser input:** states changed by the client, action arguments (`arg`), the `event` of an action and child inputs are coerced by their types, with a `422` when invalid. Nothing in them decides permission: the endpoint called by `call_endpoint` checks again. `readonly` changes only on the server, and only `action def` can be called.
+- **Open redirect:** `browser.navigate` and `browser.replace` take only paths of the same site.
 - **Plugins:** `:sessions` keeps the session in a signed and encrypted cookie, `:csrf` requires the token on each action, and `:secure_headers` sets the security headers. All three are in [Plugins]({{ '/reference/plugins/' | relative_url }}). `:csrf` covers the actions of the view, which go through the view's own stack.
 
 ## Warnings from `boto check`
 
-`boto check` points out, without failing, these cases:
+`boto check` fails, with exit status `1`, on a view or a component that reaches an operation, a repository or a model (see [The rule is checked](#the-rule-is-checked)). It also points out, without failing, these cases:
 
-- a page without a route;
+- a view whose endpoint has no route (the page is never reached);
+- a view without a mirrored endpoint beside it in `endpoints/`;
 - a template in `views/` that no page renders;
 - a read that falls to the server, with file and line;
 - a `client def` outside the subset;
 - a Tailwind class built by interpolation;
 - a state with the name of a secret;
-- a page that uses `subscribe` in a project without `:pubsub`.
+- a view or a component that uses `subscribe` in a project without `:pubsub`.

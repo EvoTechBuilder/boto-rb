@@ -36,7 +36,7 @@ Cria a solution `<nome>`, com Botofile, Gemfile, `bin/` e `.dockerignore`. Não 
 
 Sinopse: `boto add <template> <nome> [--refs a,b] [--css tailwind]`
 
-Adiciona um projeto à solution: gera a pasta a partir do template, acrescenta a declaração ao Botofile e atualiza o `Gemfile.projects`. Os templates aceitos aparecem na ajuda (`boto help add`). `microservice` e `worker` ainda não têm arquivos e são recusados. Em `spa`, o comando também gera o cliente dos refs e pede `npm install` ao final. Em `web`, gera a view `home` com o template, o layout, as pastas `_components/` e `_layouts/` e os plugins `:health`, `:hosts`, `:sessions`, `:csrf` e `:secure_headers` em `config/plugins.rb`.
+Adiciona um projeto à solution: gera a pasta a partir do template, acrescenta a declaração ao Botofile e atualiza o `Gemfile.projects`. Os templates aceitos aparecem na ajuda (`boto help add`). `microservice` e `worker` ainda não têm arquivos e são recusados. Em `spa`, o comando também gera o cliente dos refs e pede `npm install` ao final. Em `web`, gera o endpoint `home` e a view `home` com o template, o layout, as pastas `_components/` e `_layouts/` e os plugins `:health`, `:hosts`, `:sessions`, `:csrf` e `:secure_headers` em `config/plugins.rb`.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -69,13 +69,13 @@ Mostra a solution e cada projeto com o template, na ordem topológica, com as re
 
 Sinopse: `boto check [projeto]`
 
-Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa, o `:telemetry` sem `BOTO_MONITOR_URL` e um `Gemfile.lock` dentro de um projeto (só o da raiz é lido). Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
+Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa, o `:telemetry` sem `BOTO_MONITOR_URL` e um `Gemfile.lock` dentro de um projeto (só o da raiz é lido). Problemas de isolamento, de Gemfile, de gems de plugin, de cliente desatualizado e de camada de view falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
 
 Avisa também, sem falhar, sobre um `config/master.key` que o git não ignora ou que está no índice, e sobre um `config/credentials.yml.enc` que não abre com a chave local.
 
 Em um projeto HTTP, avisa também, sem falhar, sobre um cookie que um endpoint usa com `get_cookie`, `set_cookie` ou `delete_cookie` e não declara, com arquivo e linha, e sobre um `post`, `put`, `patch` ou `delete` que lê um cookie em um projeto sem `:csrf` quando nenhum `sets_cookie` desse cookie tem `same_site: :strict`.
 
-Em um projeto `web`, avisa também, sem falhar, sobre: uma página sem rota; um template em `views/` que nenhuma página renderiza; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma página com `subscribe` em um projeto sem `:pubsub`.
+Em um projeto `web`, falha com saída `1` quando uma view ou um componente alcança uma operation, um repository ou um model (o problema `view_layer`, com arquivo e linha): a view lê os dados pelo endpoint dela, com `call_endpoint`, e um componente pelo `source` ou pelo `call_endpoint`. Avisa também, sem falhar, sobre: uma view cujo endpoint não tem rota; uma view sem o endpoint ao lado dela em `endpoints/`; um template em `views/` que nenhuma view renderiza; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma view ou um componente com `subscribe` em um projeto sem `:pubsub`.
 
 Não tem opções.
 
@@ -159,7 +159,7 @@ Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas e
 
 Sinopse: `boto generate <tipo> <projeto> <nome> [args] [opções]`, com o atalho `boto g`.
 
-Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`: `boto g view <projeto> <feature>/<ação> [<verbo> <rota>]` gera uma página em `endpoints/`, com o template em `views/` e o teste, e `boto g component <projeto> <nome>` gera um componente em `components/`, com o template em `views/_components/`. Sem rota, ela sai da ação, como no endpoint.
+Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`. `boto g view <projeto> <feature>/<ação> [get <rota>]` gera a view em `views/`, com o template ao lado dela e o teste. Se o projeto não tem um endpoint com esse nome, gera também o endpoint em `endpoints/`, com o schema e o teste dele. Uma view é uma página, então só aceita rotas `get`; sem rota, ela sai da ação, como no endpoint. `boto g component <projeto> <nome> [--source <endpoint>]` gera um componente em `components/`, com o template em `views/_components/` e o teste; `--source` nomeia um endpoint do projeto do qual o componente monta os dados.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -174,6 +174,7 @@ Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operatio
 | `--skip-migration` | desligado | Não gera a migration (model). |
 | `--no-id` | desligado | Tabela sem `id`: as referências viram a chave primária (model). |
 | `--no-timestamps` | desligado | Tabela sem `created_at` e `updated_at` (model). |
+| `--source ENDPOINT` | — | Endpoint do projeto do qual o componente monta, por exemplo `me/show` (componente). |
 
 Quando o endpoint é `index`, `show`, `create`, `update`, `destroy` ou `search` (a última parte do nome), o verbo e a rota saem da ação:
 

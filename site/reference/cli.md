@@ -36,7 +36,7 @@ Creates the solution `<name>`, with Botofile, Gemfile, `bin/` and `.dockerignore
 
 Synopsis: `boto add <template> <name> [--refs a,b] [--css tailwind]`
 
-Adds a project to the solution: generates the folder from the template, adds the declaration to the Botofile and updates `Gemfile.projects`. The accepted templates appear in the help (`boto help add`). `microservice` and `worker` do not have files yet and are refused. In `spa`, the command also generates the client for the refs and asks for `npm install` at the end. In `web`, it generates the `home` view with its template, the layout, the `_components/` and `_layouts/` folders, and the `:health`, `:hosts`, `:sessions`, `:csrf` and `:secure_headers` plugins in `config/plugins.rb`.
+Adds a project to the solution: generates the folder from the template, adds the declaration to the Botofile and updates `Gemfile.projects`. The accepted templates appear in the help (`boto help add`). `microservice` and `worker` do not have files yet and are refused. In `spa`, the command also generates the client for the refs and asks for `npm install` at the end. In `web`, it generates the `home` endpoint and its `home` view with its template, the layout, the `_components/` and `_layouts/` folders, and the `:health`, `:hosts`, `:sessions`, `:csrf` and `:secure_headers` plugins in `config/plugins.rb`.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -69,13 +69,13 @@ Shows the solution and each project with its template, in topological order, wit
 
 Synopsis: `boto check [project]`
 
-Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa, `:telemetry` without `BOTO_MONITOR_URL` and a `Gemfile.lock` inside a project (only the root's is read). Isolation, Gemfile, plugin gem and outdated client problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
+Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa, `:telemetry` without `BOTO_MONITOR_URL` and a `Gemfile.lock` inside a project (only the root's is read). Isolation, Gemfile, plugin gem, outdated client and view layer problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
 
 It also warns, without failing, about a `config/master.key` that git does not ignore or that is in the index, and about a `config/credentials.yml.enc` that does not open with the local key.
 
 In an HTTP project, it also warns, without failing, about a cookie that an endpoint uses with `get_cookie`, `set_cookie` or `delete_cookie` and does not declare, with file and line, and about a `post`, `put`, `patch` or `delete` that reads a cookie in a project without `:csrf` when no `sets_cookie` of that cookie has `same_site: :strict`.
 
-In a `web` project, it also warns, without failing, about: a page without a route; a template in `views/` that no page renders; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a page with `subscribe` in a project without `:pubsub`.
+In a `web` project, it fails with exit status `1` when a view or a component reaches an operation, a repository or a model (the `view_layer` problem, with file and line): a view reads its data through its endpoint, with `call_endpoint`, and a component through its `source` or `call_endpoint`. It also warns, without failing, about: a view whose endpoint has no route; a view with no endpoint beside it in `endpoints/`; a template in `views/` that no view renders; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a view or a component with `subscribe` in a project without `:pubsub`.
 
 Has no options.
 
@@ -159,7 +159,7 @@ Prints (or writes) the OpenAPI document of an HTTP project. The routes are read 
 
 Synopsis: `boto generate <type> <project> <name> [args] [options]`, with the shortcut `boto g`.
 
-Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`). The types also include `view` and `component`, for `web` projects: `boto g view <project> <feature>/<action> [<verb> <route>]` generates a page in `endpoints/`, with its template in `views/` and its test, and `boto g component <project> <name>` generates a component in `components/`, with its template in `views/_components/`. Without a route, the route comes from the action, as in the endpoint.
+Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`). The types also include `view` and `component`, for `web` projects. `boto g view <project> <feature>/<action> [get <route>]` generates the view in `views/`, with its template beside it and its test. If the project has no endpoint with that name, it also generates the endpoint in `endpoints/`, with its schema and its test. A view is a page, so only `get` routes are accepted; without a route, it comes from the action, as in the endpoint. `boto g component <project> <name> [--source <endpoint>]` generates a component in `components/`, with its template in `views/_components/` and its test; `--source` names an endpoint of the project that the component mounts its data from.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -174,6 +174,7 @@ Generates the file and the test. The types are `schema`, `model`, `endpoint`, `o
 | `--skip-migration` | off | Does not generate the migration (model). |
 | `--no-id` | off | Table without `id`: the references become the primary key (model). |
 | `--no-timestamps` | off | Table without `created_at` and `updated_at` (model). |
+| `--source ENDPOINT` | — | Endpoint of the project the component mounts from, for example `me/show` (component). |
 
 When the endpoint is `index`, `show`, `create`, `update`, `destroy` or `search` (the last part of the name), the verb and the route come from the action:
 
