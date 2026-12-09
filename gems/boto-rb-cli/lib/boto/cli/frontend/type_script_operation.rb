@@ -11,7 +11,10 @@ module Boto
         SUCCESS_STATUS = /\A2/
         VOID = "void"
         BODY = "body"
+        PATH_LOCATION = "path"
         QUERY_LOCATION = "query"
+        # Cookies are not arguments: the browser sends them with the request (same-origin, as fetch does by default).
+        INPUT_LOCATIONS = [PATH_LOCATION, QUERY_LOCATION].freeze
         INDENT = "    "
         EVENTS_EXTENSION = "x-boto-events"
         HANDLERS = "handlers"
@@ -64,7 +67,7 @@ module Boto
         end
 
         def parameter_inputs
-          parameters.map { |param| [param["name"], @types.expression(param["schema"]), param["required"]] }
+          input_parameters.map { |param| [param["name"], @types.expression(param["schema"]), param["required"]] }
         end
 
         def call_arguments
@@ -138,6 +141,8 @@ module Boto
         def parameters
           @operation.fetch("parameters", [])
         end
+
+        def input_parameters = parameters.select { INPUT_LOCATIONS.include?(_1["in"]) }
 
         def body_media
           @operation.dig("requestBody", "content")&.values&.first
