@@ -49,6 +49,7 @@ module Boto
       @isolation = IsolationCheck.new(solution:, root:, env:, warnings:)
       @env_sources = EnvSources.new(root:, env:, process_env: process_env&.to_h&.dup&.freeze, ports: @ports)
       @mounts = Mounts.new(solution:, ports: @ports, project_dir: method(:project_dir), app: method(:app))
+      @credentials_by_key = {}
     end
 
     def checked_projects = @isolation.checked
@@ -78,7 +79,8 @@ module Boto
       dir = project_dir(name)
       reject_removed_environment_file!(name, dir, env_name)
       config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir,
-                                                                plugin_defaults: method(:plugin_defaults))
+                                                                plugin_defaults: method(:plugin_defaults),
+                                                                credentials: credentials(name, env:, env_name:, dir:))
       AutoPlugins.apply(config, dir)
     end
 
@@ -100,7 +102,7 @@ module Boto
       # Boto::Repository the project's repositories inherit from. Constants named in config files still autoload.
       namespace = load(name) { config = configuration(name, env_name: env_name) }
       context = ProjectContext.new(name: name, env_name: env_name, env: config.env, plugins: config.plugins,
-                                   streams: config.streams)
+                                   streams: config.streams, credentials: config.credentials)
       namespace.extend(ProjectApp::Namespace).bind_app(context)
       app = App.new(**app_options, **mounts, **@mounts.site_options(project, context), env_name: env_name,
                     namespace: namespace, plugins: config.plugins, middlewares: config.middlewares,
@@ -125,6 +127,20 @@ module Boto
 
     def project_dir(name)
       File.join(@root, @solution.project(name).path)
+    end
+
+    # Decrypted once per project and environment: app and configuration both boot the same config files.
+    def credentials(name, env:, env_name:, dir:)
+      @credentials_by_key[[name, env_name]] ||= Credentials::Store.load(
+        project: name, dir:, env:, env_name:, environment_names: credential_environment_names(dir, env_name)
+      )
+    end
+
+    # Each folder in config/environments/ is a block name, so a block for a new environment needs no code change.
+    def credential_environment_names(dir, env_name)
+      environments_dir = File.join(dir, ENVIRONMENTS_DIR)
+      folders = Dir.glob("*", base: environments_dir).select { File.directory?(File.join(environments_dir, _1)) }
+      (Credentials::Environments::DEFAULT_NAMES + folders + [env_name]).uniq
     end
 
     # In the order of Configuration::PHASES; each file is evaluated after the ones before it.

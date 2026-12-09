@@ -92,8 +92,10 @@ por ambiente e chaves comuns. As credentials ficam acessíveis como
 - `Configuration` ganha `credentials`, e o `Boto::Plugin::Declarations`
   ganha `plugin.credentials`, para o `config/app.rb` e o
   `config/plugins.rb`.
-- `Boto::Plugin#initialize` aceita `credentials:` (padrão: credentials
-  vazias) e expõe `credentials`. A `Configuration` passa as credentials ao
+- `Boto::Plugin#initialize` aceita `project_credentials:` (padrão:
+  credentials vazias) e expõe `project_credentials`. O nome não é
+  `credentials:` porque o `:cors` e o `:auth` basic já têm uma opção
+  `credentials:`. A `Configuration` passa as credentials ao
   montar cada plugin (`configuration.rb`, em volta da linha 235).
 - `ProjectContext` ganha `credentials`, para o `app.credentials` no
   endpoint e na operation.

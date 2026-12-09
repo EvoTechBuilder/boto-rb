@@ -21,6 +21,8 @@ module Boto
       def env = @config.env
 
       def env_name = @config.env_name
+
+      def credentials = @config.credentials
     end
   end
 end

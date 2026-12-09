@@ -35,14 +35,16 @@ module Boto
     MIDDLEWARE_CLASS_MESSAGE = "middleware %<klass>s is not a Boto::Middleware subclass"
     MIDDLEWARE_DUPLICATE_MESSAGE = "middleware %<klass>s already added"
 
-    attr_reader :env_name, :env, :project_dir
+    attr_reader :env_name, :env, :project_dir, :credentials
 
     # paths lists the config files in PHASES order; missing files are skipped.
-    def self.load(paths, env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS)
+    def self.load(paths, env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS,
+                  credentials: Credentials.empty(project: nil))
       paths = Array(paths)
       raise ArgumentError, "expected at most #{PHASES.size} config files" if paths.size > PHASES.size
 
-      config = new(env_name: env_name, env: env, project_dir: project_dir, plugin_defaults: plugin_defaults)
+      config = new(env_name: env_name, env: env, project_dir: project_dir, plugin_defaults: plugin_defaults,
+                   credentials: credentials)
       paths.zip(PHASES).each do |path, phase|
         next unless File.file?(path)
 
@@ -66,10 +68,13 @@ module Boto
     private_class_method :evaluate
 
     # env is the Boto::Env of the project and project_dir its folder; nil until the loader passes them.
-    def initialize(env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS)
+    # credentials are the project's Boto::Credentials, read at boot (empty when the project has none).
+    def initialize(env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS,
+                   credentials: Credentials.empty(project: nil))
       @env_name = env_name
       @env = env
       @project_dir = project_dir
+      @credentials = credentials
       @plugin_defaults = plugin_defaults
       @declarations = {}
       @api_versions = {}
@@ -232,7 +237,8 @@ module Boto
     def build(declaration)
       options = declaration.options
       defaults = @plugin_defaults.call(declaration.klass.plugin_name, options)
-      declaration.klass.new(env_name: env_name, env: env, project_dir: project_dir, **defaults, **options)
+      declaration.klass.new(env_name: env_name, env: env, project_dir: project_dir, project_credentials: credentials,
+                            **defaults, **options)
     end
 
     def ensure_not_built!

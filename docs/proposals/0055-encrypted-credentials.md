@@ -150,6 +150,9 @@ dependência nova.
   - `ProjectContext#credentials`, visível como `app.credentials` no endpoint
     e na operation;
   - `credentials` no ERB do `database.yml`, em `boto-rb-data`.
+  - `Boto::Plugin#project_credentials`, para os plugins que leem segredos
+    no boot (`:database`, `:sessions`). O nome não é `credentials` porque o
+    `:cors` e o `:auth` basic já têm uma opção `credentials:`.
 - Uma library roda no contexto do projeto que a usa, então lê as
   credentials dele.
 - **Arquivo sem chave:** o boot não falha. As credentials ficam num estado
