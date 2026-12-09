@@ -99,10 +99,12 @@ module Boto
         endpoint_plugins: @endpoint_plugins, env_name: env_name, env: env,
         router: @router, entry_builder: @entry_builder
       )
+      in_process = InProcessCall.new(catalog: @catalog, env_name: env_name)
       builder = Builder.new(namespace: namespace, env: env, env_name: env_name, options: extension_options,
                             catalog: @catalog, router: @router, runner: @endpoint_runner,
-                            project_layout: project_layout, credentials: credentials)
+                            project_layout: project_layout, credentials: credentials, in_process: in_process)
       builder.install(extensions)
+      @catalog.seal
       @route_labels = build_route_labels(builder.labels)
       @router.compile
       @handler = build_handler(middlewares)

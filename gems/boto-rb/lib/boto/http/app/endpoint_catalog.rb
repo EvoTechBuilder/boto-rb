@@ -20,6 +20,7 @@ module Boto
         @plugins_by_endpoint = {}
         @versions_by_endpoint = {}
         @routes = {}
+        @entries = {}
         @owners = {}
         found = discover(namespace)
         @versions = build_versions(found, namespace, api_versions)
@@ -29,6 +30,16 @@ module Boto
       # An endpoint class an app extension adds: the same checks and plugins, but not listed in #endpoints.
       def register_extra(endpoint)
         register(endpoint, @namespace)
+      end
+
+      # The Entry of a registered endpoint class (nil for any other), used by in-process calls.
+      def entry_for(endpoint)
+        @entries[endpoint]
+      end
+
+      # Called once the extensions have registered their endpoints: the index is read-only from then on.
+      def seal
+        @entries.freeze
       end
 
       # An endpoint an app extension runs with no route of its own: the same checks and plugins as a routed one, and
@@ -84,6 +95,7 @@ module Boto
         @auth_by_endpoint[endpoint] = plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
         entry = @entry_builder.entry_for(endpoint, plugins, route, version&.deprecation_headers)
         @router.add(*route, entry)
+        @entries[endpoint] = entry
         entry
       rescue Router::DuplicateRouteError, ArgumentError => e
         raise BootError, "#{endpoint.name}: #{e.message}"

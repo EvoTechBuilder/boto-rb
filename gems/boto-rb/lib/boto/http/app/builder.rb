@@ -12,8 +12,8 @@ module Boto
       # project_layout: where the project's folders are; nil when the app is built without a project (tests).
       # credentials: the project's Boto::Credentials, for the extensions that keep secrets (the snapshot key).
       # labels: the RouteLabels the extensions added, for the metrics; App#route_labels puts the endpoints first.
-      def initialize(namespace:, env:, env_name:, options:, catalog:, router:, runner:, project_layout: nil,
-                     credentials: nil)
+      def initialize(namespace:, env:, env_name:, options:, catalog:, router:, runner:, in_process:,
+                     project_layout: nil, credentials: nil)
         @namespace = namespace
         @env = env
         @env_name = env_name
@@ -23,11 +23,23 @@ module Boto
         @catalog = catalog
         @router = router
         @runner = runner
+        @in_process = in_process
         @labels = []
       end
 
       def install(extensions)
         extensions.each { |extension| extension.call(self) }
+      end
+
+      # Runs an endpoint of this app in the same process, with the env of a request that passed the caller's plugins.
+      # Answers the serialized return (nil without one) or raises the Boto::Error of the call. See InProcessCall.
+      def invoke(endpoint_class, env, **params)
+        @in_process.invoke(endpoint_class, env, **params)
+      end
+
+      # Boot only: refuses a call from one endpoint to another that would authenticate differently.
+      def check_invocable!(from:, to:)
+        @in_process.check_invocable!(from: from, to: to)
       end
 
       # Routed like a discovered endpoint, but not listed in App#endpoints (so not in the OpenAPI document).

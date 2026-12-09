@@ -11,8 +11,12 @@ module Boto
         return result.to_a if result.is_a?(RackResponse)
         return [NO_CONTENT, {}, []] if result.nil?
 
-        payload = entry.return_schema ? serialize_result(entry, result) : result
-        [entry.status, { "content-type" => JSON_HEADERS_TYPE }, [JSON.generate(payload)]]
+        [entry.status, { "content-type" => JSON_HEADERS_TYPE }, [JSON.generate(serialize_value(entry, result))]]
+      end
+
+      # The payload the endpoint's returns declares (a Hash or an Array); without returns, the value as it is.
+      def serialize_value(entry, result)
+        entry.return_schema ? serialize_result(entry, result) : result
       end
 
       def operation_response(entry, result)
