@@ -70,6 +70,30 @@ class Boto::Web::LayoutAppTest < Minitest::Test
     assert_equal 404, get("/boto-web/hooks/..%2Fcounter.js").status
   end
 
+  def test_the_layout_links_a_project_asset_with_its_digest
+    html = get("/counter", BEARER.merge(BROWSER)).body
+
+    assert_includes html, %(href="/boto-web/assets/logo.svg?v=)
+  end
+
+  def test_the_asset_path_carries_the_script_name_of_the_request
+    html = get("/counter", BEARER.merge(BROWSER).merge("SCRIPT_NAME" => "/storefront")).body
+
+    assert_includes html, %(href="/storefront/boto-web/assets/logo.svg?v=)
+  end
+
+  def test_a_project_asset_is_served_with_its_content_type
+    response = get("/boto-web/assets/logo.svg")
+
+    assert_equal 200, response.status
+    assert_equal "image/svg+xml", response.headers["content-type"]
+  end
+
+  def test_the_hooks_and_the_runtime_files_still_answer_next_to_the_assets
+    assert_equal 200, get("/boto-web/hooks/chart.js").status
+    assert_equal 200, get("/boto-web/boot.js").status
+  end
+
   # The fixture's templates, with no _layouts folder.
   WITHOUT_LAYOUTS = Struct.new(:layout) do
     def template_path_for(source) = layout.template_path_for(source)

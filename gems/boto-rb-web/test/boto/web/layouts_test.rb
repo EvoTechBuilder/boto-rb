@@ -14,6 +14,7 @@ class Boto::Web::LayoutsTest < Minitest::Test
   Template = Boto::Web::Layouts::Template
   Head = Boto::Web::Head
   PROJECT_LAYOUTS = File.join(WebAppLayout::DIR, "views/_layouts")
+  ASSET_PATH = ->(name) { "/assets/#{name}" }
 
   def test_the_project_layout_wraps_the_page_with_its_title_and_boto_head
     html = render(Layouts.load(dir: PROJECT_LAYOUTS), :application, html: "<p>Oi</p>")
@@ -58,14 +59,30 @@ class Boto::Web::LayoutsTest < Minitest::Test
   def test_rendering_again_reuses_the_context_class_and_defines_no_methods
     layouts = Layouts.load(dir: PROJECT_LAYOUTS)
     render(layouts, :application)
-    context_class = layouts.context(title: "a", head: "").class
+    context_class = layouts.context(title: "a", head: "", asset_path: ASSET_PATH).class
     methods = context_class.instance_methods(false).sort
 
     render(layouts, :application, title: "b")
 
-    assert_same context_class, layouts.context(title: "b", head: "").class
+    assert_same context_class, layouts.context(title: "b", head: "", asset_path: ASSET_PATH).class
     assert_equal methods, context_class.instance_methods(false).sort
-    assert_empty layouts.context(title: "b", head: "").singleton_methods
+    assert_empty layouts.context(title: "b", head: "", asset_path: ASSET_PATH).singleton_methods
+  end
+
+  def test_a_layout_asks_the_page_for_the_path_of_an_asset
+    layouts = Layouts.new(application: Template.compile(%(<%= asset_path("logo.svg") %><%== yield %>)))
+
+    assert_equal "/assets/logo.svg", render(layouts, :application, html: "")
+  end
+
+  def test_an_asset_missing_from_the_project_raises_while_rendering
+    assets = Boto::Web::ProjectAssets.new(directory: File.join(WebAppLayout::DIR, "assets"))
+    layouts = Layouts.new(application: Template.compile(%(<%= asset_path("nope.svg") %><%== yield %>)))
+    asset_path = ->(name) { assets.path(name, script_name: "") }
+
+    assert_raises(Boto::Web::MissingAssetError) do
+      layouts.render(:application, layouts.context(title: "t", head: "", asset_path:), "")
+    end
   end
 
   def test_check_refuses_a_view_whose_layout_the_project_does_not_have
@@ -84,7 +101,7 @@ class Boto::Web::LayoutsTest < Minitest::Test
   private
 
   def render(layouts, name, title: "Contador", html: "<p>x</p>")
-    context = layouts.context(title:, head: Head.html(script_name: ""))
+    context = layouts.context(title:, head: Head.html(script_name: ""), asset_path: ASSET_PATH)
     layouts.render(name, context, html)
   end
 end

@@ -15,6 +15,7 @@ module Boto
       COMPONENTS_PATH = "/boto-web/components/:name"
       APP_CSS_PATH = "/boto-web/#{Stylesheet::FILE}"
       HOOKS_PATH = "/boto-web/hooks/:name"
+      PROJECT_ASSETS_PATH = "/boto-web/assets/:name"
       APP_CSS_SOURCE = "application.css"
       HOOKS_FOLDER = "hooks"
       BUILD_FOLDER = "boto-web"
@@ -35,6 +36,7 @@ module Boto
         install_views(builder, runtime)
         install_assets(builder, runtime.modules)
         install_project_files(builder, runtime, layout)
+        install_project_assets(builder, runtime)
         install_route_labels(builder, runtime.route_labels)
       end
 
@@ -69,6 +71,11 @@ module Boto
         hooks = Hooks.new(directory: File.join(layout.assets_root, HOOKS_FOLDER),
                           reload: builder.env_name == DEVELOPMENT)
         builder.raw("GET", HOOKS_PATH, hooks.method(:call))
+      end
+
+      # Static segment routes (hooks/, assets/) win over the runtime's :folder/:file routes, which is checked in tests.
+      def install_project_assets(builder, runtime)
+        builder.raw("GET", PROJECT_ASSETS_PATH, runtime.assets.method(:call))
       end
 
       def app_css(layout)

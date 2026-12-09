@@ -44,8 +44,8 @@ module Boto
         freeze
       end
 
-      # A context for one page: the title and boto_head of the request, on the class built at boot.
-      def context(title:, head:) = @context_class.new(title:, head:)
+      # A context for one page: the title, boto_head and asset_path of the request, on the class built at boot.
+      def context(title:, head:, asset_path:) = @context_class.new(title:, head:, asset_path:)
 
       # Refused at boot: a view whose layout the project does not have.
       def check!(views)

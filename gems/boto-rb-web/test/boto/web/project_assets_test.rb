@@ -51,6 +51,13 @@ class ProjectAssetsTest < Minitest::Test
     assert_equal 404, assets.call(env("logo.png")).first
   end
 
+  def test_a_nil_directory_has_no_assets
+    assets = ProjectAssets.new(directory: nil)
+
+    assert_equal 404, assets.call(env("logo.png")).first
+    assert_raises(Boto::Web::MissingAssetError) { assets.path("logo.png", script_name: "") }
+  end
+
   def test_a_file_over_two_mebibytes_raises
     write("big.png", "x" * (2 * 1024 * 1024 + 1))
 

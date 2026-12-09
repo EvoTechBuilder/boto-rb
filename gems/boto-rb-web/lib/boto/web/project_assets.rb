@@ -71,8 +71,9 @@ module Boto
         asset.nil? || asset.mtime != @mtime.call(File.join(@directory, name))
       end
 
+      # nil: a project without a layout (the tests of the runtime), which has no assets.
       def file_names
-        return [] unless File.directory?(@directory)
+        return [] unless @directory && File.directory?(@directory)
 
         Dir.children(@directory).select { |name| PATTERN.match?(name) && File.file?(File.join(@directory, name)) }
       end

@@ -10,12 +10,15 @@ module Boto
 
         attr_reader :title
 
-        def initialize(title:, head:)
+        def initialize(title:, head:, asset_path:)
           @title = title
           @head = head
+          @asset_path = asset_path
         end
 
         def boto_head = @head
+
+        def asset_path(name) = @asset_path.call(name)
       end
     end
   end

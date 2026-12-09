@@ -17,8 +17,10 @@ module Boto
       end
 
       def context(runtime, page, env)
-        head = Head.html(script_name: env["SCRIPT_NAME"].to_s, csrf_token: csrf_token(env))
-        runtime.layouts.context(title: title(runtime, page), head:)
+        script_name = env["SCRIPT_NAME"].to_s
+        head = Head.html(script_name:, csrf_token: csrf_token(env))
+        runtime.layouts.context(title: title(runtime, page), head:,
+                                asset_path: ->(name) { runtime.assets.path(name, script_name:) })
       end
 
       # The page's own title when it defines one, else the project's name.
