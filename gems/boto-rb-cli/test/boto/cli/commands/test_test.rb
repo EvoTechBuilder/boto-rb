@@ -222,16 +222,15 @@ class Boto::CLI::TestCommandTest < Minitest::Test
     @calls.map(&:last)
   end
 
-  # The test environment declares the database; the migration creates one table in it.
+  # The test environment's config/database.yml declares the database; the migration creates one table in it.
   def use_test_database(cwd, project)
     project_dir = File.join(cwd, "apps", project)
-    FileUtils.mkdir_p(File.join(project_dir, "config", "environments"))
+    FileUtils.mkdir_p(File.join(project_dir, "config"))
     FileUtils.mkdir_p(File.join(project_dir, "db", "migrations"))
-    File.write(File.join(project_dir, "config", "environments", "test.rb"), <<~RUBY)
-      Boto.configure do |app|
-        app.use :database, url: "sqlite://#{cwd}/test.sqlite3"
-      end
-    RUBY
+    File.write(File.join(project_dir, "config", "database.yml"), <<~YAML)
+      test:
+        url: "sqlite://#{cwd}/test.sqlite3"
+    YAML
     File.write(File.join(project_dir, "db", "migrations", "20260101000000_create_things.rb"), <<~RUBY)
       Sequel.migration do
         change do

@@ -219,12 +219,12 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
     assert_includes out, "test Boto::Plugins::Demo: write the plugin's tests"
   end
 
-  def test_generated_gem_loads_through_app_use_and_the_registry
+  def test_generated_gem_loads_through_declare_plugin_and_the_registry
     gem_dir = generate("boto-demo", "--plugin", "demo", "--template", "demo", "--http")
     script = <<~RUBY
       require "boto"
       config = Boto::Configuration.new(env_name: "test")
-      config.use(:demo)
+      config.declare_plugin(:demo)
       puts config.plugin(:demo).class
       puts Boto::Templates.fetch(:demo).http
     RUBY

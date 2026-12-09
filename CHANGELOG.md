@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- `boto-rb-cli`: the `boto check` warnings about `app.use`, `config/environments/<env>.rb`, the plugin order before 0.26 and the middleware names outside `Middlewares`; the boot now fails on those forms (proposal 0054).
 - `boto-rb-data`: the `url:` option of `plugin.use :database` (and its `warn_output:`); the connection lives only in `config/database.yml`, and `url:` now stops the boot (proposal 0054).
 - `boto-rb`: `app.use` in a config file and the single file `config/environments/<env>.rb`; both now stop the boot with `Boto::Configuration::RemovedError`, which says where to move them. Code that builds a `Boto::Configuration` by hand declares plugins with `declare_plugin` (proposal 0054).
 - `boto-rb`: the old middleware names outside `Middlewares` (`Pedidos::RequestId`); use `Pedidos::Middlewares::RequestId` (proposal 0054).

@@ -60,27 +60,21 @@ module CheckCommandHelpers
 
   SECURITY_GEMFILE = %(source "https://rubygems.org"\n#{SECURITY_LINE})
 
-  CORS_APP = <<~RUBY
-    Boto.configure do |app|
-      app.use :cors
-    end
-  RUBY
-
   CORS_PLUGINS = <<~RUBY
     Boto::Plugin.configure do |plugin|
       plugin.use :cors
     end
   RUBY
 
-  HEALTH_APP = <<~RUBY
-    Boto.configure do |app|
-      app.use :health
+  HEALTH_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :health
     end
   RUBY
 
-  UNEVALUATED_APP = <<~RUBY
-    Boto.configure do |app|
-      app.use :cors, origins: ENV.fetch("BOTO_CHECK_TEST_MISSING_VARIABLE")
+  UNEVALUATED_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :cors, origins: ENV.fetch("BOTO_CHECK_TEST_MISSING_VARIABLE")
     end
   RUBY
 
@@ -164,10 +158,6 @@ module CheckCommandHelpers
   end
 
   private
-
-  def legacy_message(template, project, env: nil)
-    format(template, { project: project, env: env }.compact)
-  end
 
   def write_gemfiles(cwd, gemfiles, root: ROOT_GEMFILE)
     write(cwd, "Gemfile", root)

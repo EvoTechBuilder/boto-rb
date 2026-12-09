@@ -13,7 +13,6 @@ module Boto
         PROJECT_GEMFILE = "Gemfile"
         CONFIG_DIR = "config"
         PLUGINS_CONFIG = "config/plugins.rb"
-        LEGACY_CONFIG = "config/app.rb"
         INDENT = "  "
         OUT_OF_DATE_MESSAGE = "Gemfile.projects is out of date with the projects' Gemfiles (run `boto bundle`):"
         EVALUATION_MESSAGE = "%<path>s could not be evaluated: %<message>s"
@@ -62,7 +61,7 @@ module Boto
         end
 
         def configuration(name)
-          # The boot's own deprecation warnings would repeat the ones boto check prints.
+          # The boot's own warnings would repeat the ones boto check prints.
           Boto::Boot.new(@plan, root: @root, warn_output: StringIO.new).configuration(name, env_name: PRODUCTION)
         rescue StandardError => error
           raise EvaluationFailed, format(EVALUATION_MESSAGE, path: File.join(@plan.project(name).path, CONFIG_DIR),
@@ -73,14 +72,13 @@ module Boto
           allowed = allowed_gems(name)
           config.plugin_classes.filter_map do |klass|
             gem = PluginGems.gem_name(klass)
-            undeclared_message(name, klass, gem, config) if gem && !allowed.include?(gem)
+            undeclared_message(name, klass, gem) if gem && !allowed.include?(gem)
           end
         end
 
-        def undeclared_message(name, klass, gem, config)
-          file = config.legacy_use? ? LEGACY_CONFIG : PLUGINS_CONFIG
-          format(UNDECLARED_MESSAGE, path: File.join(@plan.project(name).path, file), plugin: klass.plugin_name,
-                                     gem: gem, gemfile: project_gemfile_path(name))
+        def undeclared_message(name, klass, gem)
+          format(UNDECLARED_MESSAGE, path: File.join(@plan.project(name).path, PLUGINS_CONFIG),
+                                     plugin: klass.plugin_name, gem: gem, gemfile: project_gemfile_path(name))
         end
 
         def allowed_gems(name)

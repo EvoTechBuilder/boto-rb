@@ -26,7 +26,7 @@ class Boto::CLI::CheckGemsTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
       write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE, "apps/billing" => SECURITY_GEMFILE })
-      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      write(cwd, "apps/orders/config/plugins.rb", CORS_PLUGINS)
       sync_projects_gemfile(cwd)
 
       assert_equal 0, check_result(cwd).first
@@ -37,7 +37,7 @@ class Boto::CLI::CheckGemsTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
       write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE }, root: ROOT_GEMFILE + SECURITY_LINE)
-      write(cwd, "apps/orders/config/app.rb", CORS_APP)
+      write(cwd, "apps/orders/config/plugins.rb", CORS_PLUGINS)
       sync_projects_gemfile(cwd)
 
       assert_equal 0, check_result(cwd).first
@@ -48,7 +48,7 @@ class Boto::CLI::CheckGemsTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
       write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
-      write(cwd, "apps/orders/config/app.rb", HEALTH_APP)
+      write(cwd, "apps/orders/config/plugins.rb", HEALTH_PLUGINS)
       sync_projects_gemfile(cwd)
 
       assert_equal 0, check_result(cwd).first
@@ -59,7 +59,7 @@ class Boto::CLI::CheckGemsTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
       write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
-      write(cwd, "apps/orders/config/app.rb", UNEVALUATED_APP)
+      write(cwd, "apps/orders/config/plugins.rb", UNEVALUATED_PLUGINS)
       sync_projects_gemfile(cwd)
 
       status, _out, err = check_result(cwd)

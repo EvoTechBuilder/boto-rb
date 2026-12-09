@@ -316,10 +316,10 @@ class Boto::CLI::ReloaderTest < Minitest::Test
   end
 
   def declare_recorder
-    path = File.join(@dir, "apps", API, "config", "app.rb")
+    path = File.join(@dir, "apps", API, "config", "plugins.rb")
     File.write(path, <<~RUBY, mode: "a")
-      Boto.configure do |config|
-        config.use Boto::CLI::ReloaderTest::Recorder
+      Boto::Plugin.configure do |plugin|
+        plugin.use Boto::CLI::ReloaderTest::Recorder
       end
     RUBY
   end

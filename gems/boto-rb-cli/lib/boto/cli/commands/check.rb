@@ -22,10 +22,8 @@ module Boto
           plan = solution
           names = requested_names(plan)
           warn_blocking_gems
-          warn_legacy_plugin_config(plan, names)
           warn_monitor_url(plan, names)
           warn_loaded_folders(plan, names)
-          warn_middleware_names(plan, names)
           warn_gateway_root(plan, names)
           warn_stream_pub_sub(plan, names)
           warn_memory_pub_sub(plan, names)
@@ -95,20 +93,12 @@ module Boto
           Gemfiles::BlockingGems.new(root: cwd).warnings.each { err.puts _1 }
         end
 
-        def warn_legacy_plugin_config(plan, names)
-          http_projects(plan, names).flat_map { legacy_plugin_warnings(plan, _1) }.each { err.puts _1 }
-        end
-
         def warn_monitor_url(plan, names)
           monitored_projects(plan, names).flat_map { monitor_url_warnings(plan, _1) }.each { err.puts _1 }
         end
 
         def warn_loaded_folders(plan, names)
           ruby_projects(plan, names).flat_map { loaded_folder_warnings(_1) }.each { err.puts _1 }
-        end
-
-        def warn_middleware_names(plan, names)
-          ruby_projects(plan, names).flat_map { middleware_name_warnings(_1) }.each { err.puts _1 }
         end
 
         def warn_gateway_root(plan, names)
@@ -200,10 +190,6 @@ module Boto
           Warnings::LoadedFolders.new(project: project, layout: project_layout(project)).warnings
         end
 
-        def middleware_name_warnings(project)
-          Warnings::MiddlewareName.new(project: project, layout: project_layout(project)).warnings
-        end
-
         def project_layout(project)
           Boto::ProjectLayout.new(project, dir: File.join(cwd, project.path))
         end
@@ -226,12 +212,7 @@ module Boto
           end
         end
 
-        def legacy_plugin_warnings(plan, project)
-          Warnings::LegacyPluginConfig.new(project: project.name, dir: File.join(cwd, project.path),
-                                 configuration: configuration_for(plan, project.name)).warnings
-        end
-
-        # Boot's own warnings go to a silent buffer: Warnings::LegacyPluginConfig gives the messages here instead.
+        # Boot's own warnings (skipped isolation, unloadable folders) go to a silent buffer: boto check prints its own.
         def configuration_for(plan, name)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
           boot.configuration(name, env_name: Gemfiles::GemCheck::PRODUCTION)

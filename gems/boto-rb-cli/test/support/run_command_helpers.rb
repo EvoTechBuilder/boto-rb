@@ -130,12 +130,12 @@ module RunCommandHelpers
   private
 
 
-  # Appends to the template's config/app.rb, which already declares the security plugins.
+  # Appends to the template's config/plugins.rb, which already declares the security plugins.
   def declare_lifecycle_recorder(dir)
-    path = File.join(dir, "apps", LIFECYCLE, "config", "app.rb")
+    path = File.join(dir, "apps", LIFECYCLE, "config", "plugins.rb")
     File.write(path, <<~RUBY, mode: "a")
-      Boto.configure do |config|
-        config.use RunCommandFakes::LifecycleRecorder
+      Boto::Plugin.configure do |plugin|
+        plugin.use RunCommandFakes::LifecycleRecorder
       end
     RUBY
   end

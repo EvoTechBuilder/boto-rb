@@ -356,14 +356,10 @@ class Boto::CLI::DbCommandTest < Minitest::Test
 
   # The database lives in a temporary file, so the migrations can be checked with a real SQLite.
   def use_database(url: "sqlite://#{File.join(@root, DB_FILE)}")
-    path = File.join(@dir, "apps", DATABASE_PROJECT, "config", "environments", "development.rb")
-    File.write(path, <<~RUBY)
-      # frozen_string_literal: true
-
-      Boto.configure do |app|
-        app.use :database, url: #{url.inspect}
-      end
-    RUBY
+    use_database_yml(<<~YAML)
+      development:
+        url: #{url.inspect}
+    YAML
   end
 
   def use_database_yml(text)
