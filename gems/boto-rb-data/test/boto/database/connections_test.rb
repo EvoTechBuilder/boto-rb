@@ -49,6 +49,30 @@ class ConnectionsTest < Minitest::Test
     end
   end
 
+  def test_open_by_url_alone
+    database = Boto::Database::Connections.open("sqlite::memory:", max_connections: 1)
+
+    assert database.test_connection
+  ensure
+    database&.disconnect
+  end
+
+  def test_open_by_options_alone
+    database = Boto::Database::Connections.open(nil, { adapter: "sqlite", database: ":memory:" }, max_connections: 1)
+
+    assert database.test_connection
+  ensure
+    database&.disconnect
+  end
+
+  def test_open_by_url_with_options_lets_the_options_win
+    database = Boto::Database::Connections.open("sqlite::memory:", { timeout: 1500 }, max_connections: 1)
+
+    assert_equal 1500, database.opts[:timeout]
+  ensure
+    database&.disconnect
+  end
+
   def test_open_failure_raises_connection_error_without_the_url
     error = assert_raises(Boto::Database::ConnectionError) do
       Boto::Database::Connections.open("postgres://app:s3cret@127.0.0.1:1/nada", max_connections: 1)

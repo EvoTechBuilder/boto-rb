@@ -39,6 +39,38 @@ production:
 - **SQLite is relative to the project folder:** `sqlite://db/development.sqlite3` lives
   in `apps/catalogo/db/`. Put the URL in quotes in the YAML.
 
+The connection lives only in this file. Besides `url`, each environment accepts
+separate fields, alone or together with the `url` (the fields win over the URL),
+and the PostgreSQL options:
+
+```yaml
+production:
+  url: "<%= env.fetch("DATABASE_URL") %>"
+  password: "<%= env.fetch("DATABASE_PASSWORD") %>"
+  pool: 10
+  pool_timeout: 5
+  sslmode: verify-full
+  sslrootcert: /etc/ssl/rds.pem
+  connect_timeout: 5
+  search_path: [catalogo, public]
+  application_name: catalogo
+  driver_options:
+    keepalives_idle: 30
+```
+{: data-file="apps/catalogo/config/database.yml" }
+
+| Key | Description |
+|---|---|
+| `url` | Connection URL. Optional when `adapter` is present. |
+| `adapter`, `host`, `port`, `database`, `username`, `password` | Separate fields; `adapter` is required without `url`. |
+| `pool` | Connections in the pool (default `5`). |
+| `pool_timeout` | Seconds to wait for a free connection. |
+| `sslmode`, `sslrootcert`, `connect_timeout`, `search_path`, `encoding`, `application_name` | PostgreSQL options. |
+| `driver_options` | Hash passed as is to the driver, for the other libpq options. |
+
+An unknown key stops the boot (`user` is called `username`). The messages
+name the keys, never the values.
+
 ## Models
 
 ```ruby

@@ -7,8 +7,8 @@ class ConfigFileTest < Minitest::Test
   PATH = "/app/config/database.yml"
   SECRET = "s3cret"
 
-  def parse(text, env_name: "production", env: {})
-    Boto::Database::ConfigFile.parse(text, path: PATH, env_name: env_name, env: env)
+  def parse(text, env_name: "production", env: {}, project_dir: nil)
+    Boto::Database::ConfigFile.parse(text, path: PATH, env_name: env_name, env: env, project_dir: project_dir)
   end
 
   def assert_config_error(message, text, **options)
@@ -20,15 +20,15 @@ class ConfigFileTest < Minitest::Test
   def test_url_with_the_default_pool
     settings = parse("production:\n  url: \"sqlite::memory:\"\n")
 
-    assert_equal "sqlite::memory:", settings.target
+    assert_equal "sqlite::memory:", settings.url
+    assert_equal({}, settings.options)
     assert_equal 5, settings.pool
   end
 
   def test_relative_sqlite_url_is_anchored_to_the_project_dir
-    settings = Boto::Database::ConfigFile.parse("production:\n  url: \"sqlite://db/x.sqlite3\"\n",
-                                                path: PATH, env_name: "production", env: {}, project_dir: "/app")
+    settings = parse("production:\n  url: \"sqlite://db/x.sqlite3\"\n", project_dir: "/app")
 
-    assert_equal "sqlite:///app/db/x.sqlite3", settings.target
+    assert_equal "sqlite:///app/db/x.sqlite3", settings.url
   end
 
   def test_url_with_an_explicit_pool
@@ -44,20 +44,63 @@ class ConfigFileTest < Minitest::Test
         host: db.local
         port: 5432
         database: shop
-        user: app
+        username: app
         password: #{SECRET}
         pool: 3
     YAML
 
-    assert_equal({ adapter: "postgres", host: "db.local", port: 5432, database: "shop", user: "app",
-                   password: SECRET }, settings.target)
+    assert_nil settings.url
+    assert_equal({ adapter: "postgres", host: "db.local", port: 5432, database: "shop", username: "app",
+                   password: SECRET }, settings.options)
     assert_equal 3, settings.pool
+  end
+
+  def test_url_with_fields_keeps_both_and_the_fields_as_options
+    settings = parse("production:\n  url: \"postgres://h/x\"\n  password: #{SECRET}\n")
+
+    assert_equal "postgres://h/x", settings.url
+    assert_equal({ password: SECRET }, settings.options)
+  end
+
+  def test_pool_timeout_is_an_option_not_the_pool
+    settings = parse("production:\n  url: \"sqlite::memory:\"\n  pool_timeout: 2.5\n")
+
+    assert_equal({ pool_timeout: 2.5 }, settings.options)
+    assert_equal 5, settings.pool
+  end
+
+  def test_postgres_keys_reach_the_options
+    text = <<~YAML
+      production:
+        adapter: postgres
+        sslmode: require
+        sslrootcert: /ca.pem
+        connect_timeout: 5
+        search_path: [public, app]
+        encoding: utf8
+        application_name: boto
+    YAML
+
+    assert_equal({ adapter: "postgres", sslmode: "require", sslrootcert: "/ca.pem", connect_timeout: 5,
+                   search_path: %w[public app], encoding: "utf8", application_name: "boto" },
+                 parse(text).options)
+  end
+
+  def test_driver_options_must_be_a_hash
+    assert_config_error "#{PATH}: driver_options must be a Hash",
+                        "production:\n  adapter: postgres\n  driver_options: [a]\n"
+  end
+
+  def test_driver_options_hash_passes_as_it_came
+    settings = parse("production:\n  adapter: postgres\n  driver_options:\n    connect_timeout: 3\n")
+
+    assert_equal({ "connect_timeout" => 3 }, settings.options[:driver_options])
   end
 
   def test_erb_sees_the_project_env
     settings = parse("production:\n  url: '<%= env.fetch(\"SHOP_URL\") %>'\n", env: { "SHOP_URL" => "sqlite::memory:" })
 
-    assert_equal "sqlite::memory:", settings.target
+    assert_equal "sqlite::memory:", settings.url
   end
 
   def test_missing_environment_is_an_error
@@ -68,17 +111,17 @@ class ConfigFileTest < Minitest::Test
     assert_config_error %(#{PATH}: no "production" environment), ""
   end
 
-  def test_url_and_fields_cannot_be_mixed_and_the_message_has_no_values
-    text = "production:\n  url: postgres://app:#{SECRET}@h/x\n  password: #{SECRET}\n"
-
-    error = assert_raises(Boto::Database::ConfigFile::Error) { parse(text) }
-
-    assert_equal %(#{PATH}: url cannot be combined with "password"), error.message
-    refute_includes error.message, SECRET
+  def test_user_gets_a_hint_to_use_username
+    assert_config_error %(#{PATH}: unknown key "user" (use username)), "production:\n  adapter: sqlite\n  user: app\n"
   end
 
-  def test_unknown_keys_are_named
-    assert_config_error %(#{PATH}: unknown key "hots", "poll"), "production:\n  adapter: sqlite\n  hots: x\n  poll: 1\n"
+  def test_unknown_keys_are_named_without_their_values
+    error = assert_raises(Boto::Database::ConfigFile::Error) do
+      parse("production:\n  adapter: sqlite\n  hots: #{SECRET}\n  poll: 1\n")
+    end
+
+    assert_equal %(#{PATH}: unknown key "hots", "poll"), error.message
+    refute_includes error.message, SECRET
   end
 
   def test_fields_need_an_adapter
@@ -88,6 +131,24 @@ class ConfigFileTest < Minitest::Test
   def test_pool_must_be_a_positive_integer
     ["0", "-1", "'3'", "2.5"].each do |value|
       assert_config_error "#{PATH}: pool must be a positive Integer", "production:\n  url: \"sqlite::memory:\"\n  pool: #{value}\n"
+    end
+  end
+
+  def test_port_must_be_a_positive_integer_or_a_string
+    ["0", "-1", "''"].each do |value|
+      assert_config_error "#{PATH}: port must be a positive Integer or a non-empty String",
+                          "production:\n  adapter: postgres\n  port: #{value}\n"
+    end
+  end
+
+  def test_port_accepts_a_string
+    assert_equal "5432", parse("production:\n  adapter: postgres\n  port: '5432'\n").options[:port]
+  end
+
+  def test_timeouts_must_be_positive_numbers
+    ["pool_timeout", "connect_timeout"].each do |key|
+      assert_config_error "#{PATH}: #{key} must be a positive number",
+                          "production:\n  adapter: postgres\n  #{key}: 0\n"
     end
   end
 
@@ -129,7 +190,7 @@ class ConfigFileTest < Minitest::Test
 
       settings = Boto::Database::ConfigFile.load(path, env_name: "production", env: {})
 
-      assert_equal "sqlite::memory:", settings.target
+      assert_equal "sqlite::memory:", settings.url
     end
   end
 end

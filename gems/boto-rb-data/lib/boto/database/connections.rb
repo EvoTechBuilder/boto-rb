@@ -30,9 +30,10 @@ module Boto
 
         # Opens a database with no project behind it, e.g. the management UI in production. A new
         # Sequel::Database on every call, not registered: the caller owns it and must disconnect it.
-        def open(url, max_connections:, logger: nil)
-          Boto::Database::SqliteUrl.prepare(url)
-          Sequel.connect(url, max_connections: max_connections, test: true, logger: logger)
+        # The options win over the url, as in Sequel.connect; a nil url connects by the options alone.
+        def open(url, options = {}, max_connections:, logger: nil)
+          Boto::Database::SqliteUrl.prepare(url) if url
+          Sequel.connect(*[url].compact, **options, max_connections: max_connections, test: true, logger: logger)
         rescue StandardError => error
           # cause: nil keeps the driver error, which may print the URL, out of the boot report.
           raise Boto::Database::ConnectionError, "database: could not connect (#{error.class})", cause: nil

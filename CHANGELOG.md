@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `boto-rb-data`: `config/database.yml` accepts `url` together with separate fields (the fields win), `username` (instead of `user`), `pool_timeout`, the PostgreSQL options `sslmode`, `sslrootcert`, `connect_timeout`, `search_path`, `encoding` and `application_name`, and `driver_options` for the rest of libpq (proposal 0054).
+
 ### Removed
 
 - `boto-rb-security`: the aliases `Boto::Plugins::Auth::Bearer`, `Basic`, `ApiKey`, `Jwt` and `Signature`; use `Boto::Authentication::*` (proposal 0054).

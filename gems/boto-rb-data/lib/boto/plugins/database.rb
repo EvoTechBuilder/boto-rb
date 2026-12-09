@@ -53,7 +53,7 @@ module Boto
       end
 
       def open_connection
-        Boto::Database::Connections.open(@target, max_connections: @pool, logger: @logger)
+        Boto::Database::Connections.open(@url, @options, max_connections: @pool, logger: @logger)
       end
 
       private
@@ -65,7 +65,8 @@ module Boto
 
       def configure_url(url, pool, warn_output)
         warn_output.puts(DEPRECATED_URL_MESSAGE)
-        @target = resolve_url(url)
+        @url = resolve_url(url)
+        @options = {}
         @pool = validate_pool(pool || Boto::Database::ConnectionSettings::DEFAULT_POOL)
       end
 
@@ -73,7 +74,8 @@ module Boto
         raise ArgumentError, NO_SOURCE_MESSAGE unless config_file?
 
         settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env, project_dir: project_dir)
-        @target = settings.target
+        @url = settings.url
+        @options = settings.options
         @pool = validate_pool(pool || settings.pool)
       end
 
@@ -116,9 +118,9 @@ module Boto
       end
 
       def masked_target
-        return masked_url(@target) unless @target.is_a?(Hash)
+        return masked_url(@url) if @url
 
-        @target.slice(*SUMMARY_KEYS).inspect
+        @options.slice(*SUMMARY_KEYS).inspect
       end
 
       def masked_url(url)
