@@ -73,6 +73,62 @@ class RegistryTest < Minitest::Test
     assert_equal Painel::Components::Cart, registry.component_for("boto-cart")
   end
 
+  # An endpoint view mirrors the endpoint of the same name, one folder up in the namespace.
+  module Store
+    module Products
+      class Index < Boto::Endpoint
+        get "/products"
+      end
+    end
+
+    module Views
+      module Products
+        class Index < Boto::View
+        end
+      end
+    end
+  end
+
+  module Orphans
+    module Views
+      module Shelf
+        class Index < Boto::View
+        end
+      end
+    end
+  end
+
+  def test_from_namespace_attaches_each_endpoint_view_to_its_endpoint
+    registry = Boto::Web::Registry.from_namespace(Store, locator: FOUND)
+
+    assert_equal [Store::Views::Products::Index], registry.endpoint_views
+    assert_equal [Store::Views::Products::Index], registry.views
+    assert_empty registry.pages
+    assert_equal Store::Products::Index, Store::Views::Products::Index.endpoint
+  end
+
+  def test_pages_and_endpoint_views_split_the_views_by_their_class
+    registry = Boto::Web::Registry.new(views: [Painel::Orders::Show, Store::Views::Products::Index], locator: FOUND)
+
+    assert_equal [Painel::Orders::Show], registry.pages
+    assert_equal [Store::Views::Products::Index], registry.endpoint_views
+  end
+
+  def test_refuses_an_endpoint_view_without_the_endpoint_it_mirrors
+    error = assert_raises(Boto::Web::RegistryError) { Boto::Web::Registry.from_namespace(Orphans, locator: FOUND) }
+
+    assert_equal "RegistryTest::Orphans::Views::Shelf::Index has no endpoint: RegistryTest::Orphans::Shelf::Index " \
+                 "(the endpoint it mirrors, a Boto::Endpoint)", error.message
+  end
+
+  def test_refuses_an_endpoint_view_without_its_template
+    error = assert_raises(Boto::Web::RegistryError) do
+      Boto::Web::Registry.new(views: [Store::Views::Products::Index], locator: MISSING)
+    end
+
+    assert_includes error.message, "RegistryTest::Store::Views::Products::Index has no template"
+  end
+
   def test_from_namespace_without_folders_is_empty
     registry = Boto::Web::Registry.from_namespace(Module.new)
 

@@ -27,9 +27,10 @@ module Boto
 
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
                                 credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:)
-        pages = runtime.registry.views.to_h { |view| [view, builder.endpoint(PageRoute.for(view, runtime))] }
+        pages = runtime.registry.pages.to_h { |view| [view, builder.endpoint(PageRoute.for(view, runtime))] }
         install_actions(builder, runtime, pages)
         install_events(builder, runtime)
+        install_endpoint_views(builder, runtime)
         install_assets(builder, runtime.modules)
         install_project_files(builder, runtime, layout)
         install_route_labels(builder, runtime.route_labels)
@@ -67,11 +68,18 @@ module Boto
 
       # Only the views that subscribe get an entry: the others have no live updates to stream.
       def install_events(builder, runtime)
-        streams = runtime.registry.views.select { |view| view.definition.channels_block }.to_h do |view|
+        streams = runtime.registry.pages.select { |view| view.definition.channels_block }.to_h do |view|
           [view, builder.unrouted_entry(EventsEndpoint.for(view), EVENTS_ROUTE)]
         end
         transport = Transports::Sse.new(builder: builder, views: runtime.views, streams: streams)
         builder.raw("GET", EVENTS_PATH, transport.method(:call))
+      end
+
+      # The GET of each endpoint view: the endpoint answers HTML to a browser through its responder, JSON otherwise.
+      def install_endpoint_views(builder, runtime)
+        runtime.registry.endpoint_views.each do |view|
+          builder.attach_view(view.endpoint, PageResponder.new(view:, builder:, runtime:))
+        end
       end
 
       def install_assets(builder, modules)
