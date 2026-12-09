@@ -71,18 +71,38 @@ test("push reaches only the subscriber of the same snapshot", () => {
   assert.deepEqual(received, [{ channel: "orders:1", name: "updated" }]);
 });
 
-test("liveRefresh with three events in a row calls onRefresh once", async () => {
+test("liveRefresh with three events in a row refreshes the view once", async () => {
   const transport = new MemoryTransport(async () => ({ v: 1, kind: "result" }));
-  let refreshes = 0;
-  const stop = liveRefresh(transport, "view-1", () => refreshes++, { delay: 10 });
+  const refreshed = [];
+  const stop = liveRefresh(transport, { view: "view-1" }, (path) => refreshed.push(path), { delay: 10 });
 
   transport.push("view-1", { channel: "orders:1", name: "updated" });
   transport.push("view-1", { channel: "orders:1", name: "updated" });
   transport.push("view-1", { channel: "orders:1", name: "updated" });
   await new Promise((resolve) => setTimeout(resolve, 40));
 
-  assert.equal(refreshes, 1);
+  assert.deepEqual(refreshed, [[]]);
   stop();
+});
+
+test("HttpTransport subscribe sends the live children as JSON and keeps the paths of a frame", async () => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(liveBody('event: stock\ndata: {"channel":"stock:1","paths":[["boto-stock-badge:0"]]}\n\n'), {
+      status: 200,
+    });
+  };
+  const transport = new HttpTransport({ base: "/app", fetch: fakeFetch, timers: fakeClock() });
+  const received = [];
+  const children = [{ path: ["boto-stock-badge:0"], snapshot: "CHILD" }];
+  const unsubscribe = transport.subscribe("v1", (event) => received.push(event), children);
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const components = encodeURIComponent(JSON.stringify(children));
+  assert.equal(calls[0].url, `/app/_boto/web/events?view=v1&components=${components}`);
+  assert.deepEqual(received, [{ channel: "stock:1", paths: [["boto-stock-badge:0"]], name: "stock" }]);
+  unsubscribe();
 });
 
 test("HttpTransport sends the JSON envelope to /_boto/web", async () => {

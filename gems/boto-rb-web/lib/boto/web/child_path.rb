@@ -14,6 +14,17 @@ module Boto
         path.reduce(view_class) { |parent, segment| child_class(parent, segment.rpartition(":").first) }
       end
 
+      # The components the template of a class renders, one level down.
+      def children_of(klass) = tag_names(klass).filter_map { @registry.component_for(_1) }
+
+      # True when the class or a component under it, at any depth, subscribes: its page then needs the live stream.
+      def live_below?(klass, seen = {})
+        return false if seen.key?(klass)
+
+        seen[klass] = true
+        !klass.definition.channels_block.nil? || children_of(klass).any? { live_below?(_1, seen) }
+      end
+
       private
 
       def child_class(parent, selector)

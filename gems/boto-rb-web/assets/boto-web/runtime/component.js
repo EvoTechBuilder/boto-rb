@@ -142,6 +142,8 @@ export function applyResponse(response, { root, scope, runtime }, sent = {}) {
   for (const { name, data } of response.events ?? []) {
     root.dispatchEvent(new CustomEvent(name, { detail: data, bubbles: true }));
   }
+  // A live child's new snapshot may carry other inputs, so its channels change: the stream follows them.
+  runtime.syncLive?.();
   return response;
 }
 

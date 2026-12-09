@@ -32,7 +32,10 @@ export function createRuntime({
   const mounted = new WeakSet();
   const roots = new Set();
   const components = new WeakMap();
-  const stops = new Map();
+  // The roots whose module subscribes, and the page's one live stream (opened again when its request changes).
+  const live = new Set();
+  let stopLive = null;
+  let liveKey;
   let takeEarly = null;
 
   // An expired snapshot: the page is fetched again and each mounted component takes its new snapshot.
@@ -42,6 +45,34 @@ export function createRuntime({
     for (const root of roots) {
       const snapshot = fresh.components[JSON.stringify(pathOf(root))];
       if (snapshot) root.dataset.snapshot = snapshot;
+    }
+    syncLive();
+  }
+
+  // The page's stream: the view's snapshot and the snapshots of its live children, so the server reads their channels
+  // from the current inputs. It is opened again when any of them changes.
+  // shortcut: a reopened stream does not resume from the last event id, so a message published meanwhile is lost; send the id in the query if that shows up.
+  function syncLive() {
+    const request = liveRequest();
+    const key = JSON.stringify(request);
+    if (key === liveKey) return;
+    liveKey = key;
+    stopLive?.();
+    stopLive = request ? liveRefresh(transport, request, refreshAt) : null;
+  }
+
+  function liveRequest() {
+    if (!live.size) return null;
+    const children = [...live].filter((root) => pathOf(root).length);
+    const components = children.map((root) => ({ path: pathOf(root), snapshot: root.dataset.snapshot }));
+    return { view: viewToken, components };
+  }
+
+  // A message's path names the root to refresh ([] is the view); a root that is gone refreshes nothing.
+  function refreshAt(path) {
+    const key = JSON.stringify(path);
+    for (const root of roots) {
+      if (JSON.stringify(pathOf(root)) === key) components.get(root)?.refresh();
     }
   }
 
@@ -53,6 +84,7 @@ export function createRuntime({
     setViewToken(token) {
       viewToken = token;
     },
+    syncLive,
     // build() runs on each try, so the retry reads the renewed snapshots; a second expiry propagates.
     async send(build) {
       try {
@@ -63,13 +95,12 @@ export function createRuntime({
         return transport.send(build());
       }
     },
-    // Drops the removed roots and stops their live refresh.
+    // Drops the removed roots and their live flag; the page stream follows at the next syncLive.
     sweep() {
       for (const root of roots) {
         if (root.isConnected) continue;
         roots.delete(root);
-        stops.get(root)?.();
-        stops.delete(root);
+        live.delete(root);
       }
     },
     async start(doc) {
@@ -95,10 +126,9 @@ export function createRuntime({
         const component = mountComponent(node, { module, runtime });
         roots.add(node);
         components.set(node, component);
-        if (module.live && node.localName === "boto-view") {
-          stops.set(node, liveRefresh(transport, runtime.viewToken(), component.refresh));
-        }
+        if (module.live) live.add(node);
       }
+      syncLive();
     },
   };
   return runtime;

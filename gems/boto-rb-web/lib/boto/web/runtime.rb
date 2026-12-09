@@ -5,7 +5,8 @@ module Boto
     # The objects one project shares across its views, built once at boot: the same registry, snapshot key and
     # renderer for every request. In development the snapshot key is generated per process (see Snapshot.build).
     class Runtime
-      attr_reader :registry, :views, :renderer, :modules, :dispatcher, :layouts, :project_name, :route_labels
+      attr_reader :registry, :views, :renderer, :modules, :dispatcher, :layouts, :project_name, :route_labels,
+                  :snapshot
 
       # layout: the project's Boto::ProjectLayout (nil in tests): where the templates and the _layouts folder are.
       def self.build(namespace:, env:, environment:, options:, credentials: nil, layout: nil, clock: -> { Time.now })
@@ -23,7 +24,7 @@ module Boto
         new(registry: registry, views: ViewLoader.new(snapshot: snapshot, registry: registry), renderer: renderer,
             modules: Modules.new(registry: registry, scope: scope, client_helpers: helpers.client_helpers),
             dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry, route_labels:),
-            layouts: layouts, project_name: namespace.name.freeze, route_labels:)
+            layouts: layouts, project_name: namespace.name.freeze, route_labels:, snapshot: snapshot)
       end
 
       # The helper modules of Projeto::Helpers, when the project has them.
@@ -33,8 +34,10 @@ module Boto
         ProjectHelpers.from(namespace.const_get(:Helpers, false))
       end
 
-      def initialize(registry:, views:, renderer:, modules:, dispatcher:, layouts:, project_name:, route_labels:)
+      def initialize(registry:, views:, renderer:, modules:, dispatcher:, layouts:, project_name:, route_labels:,
+                     snapshot:)
         @registry = registry
+        @snapshot = snapshot
         @views = views
         @renderer = renderer
         @modules = modules

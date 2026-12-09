@@ -32,9 +32,11 @@ export class HttpTransport {
     return parseResponse(await response.json());
   }
 
-  subscribe(viewSnapshot, handler) {
+  // components: the live children as [{ path, snapshot }]; the server reads their channels from the snapshots.
+  subscribe(viewSnapshot, handler, components = []) {
+    const query = components.length ? `&components=${encodeURIComponent(JSON.stringify(components))}` : "";
     const stream = openEventStream({
-      url: `${this.#base}/_boto/web/events?view=${encodeURIComponent(viewSnapshot)}`,
+      url: `${this.#base}/_boto/web/events?view=${encodeURIComponent(viewSnapshot)}${query}`,
       fetch: this.#fetch,
       timers: this.#timers,
       onEvent: (name, data) => toChannelEvent(name, data, handler),
@@ -64,7 +66,9 @@ function toChannelEvent(name, data, handler) {
   } catch {
     return;
   }
-  handler({ channel: payload?.channel, name });
+  const { channel, paths } = payload ?? {};
+  // A frame without paths is a view's: the handler gets the channel alone, as before the children.
+  handler(paths ? { channel, paths, name } : { channel, name });
 }
 
 // Fake, in memory: the handler plays the server.

@@ -82,12 +82,15 @@ module Boto
         end
       end
 
-      # Only the views that subscribe get an entry: the others have no live updates to stream.
+      # Only the views with a live part get an entry: their own channels or a component's below them, at any depth.
       def install_events(builder, runtime)
-        streams = runtime.registry.views.select { |view| view.definition.channels_block }.to_h do |view|
+        child_path = ChildPath.new(renderer: runtime.renderer, registry: runtime.registry)
+        streams = runtime.registry.views.select { child_path.live_below?(_1) }.to_h do |view|
           [view, builder.unrouted_entry(EventsEndpoint.for(view), EVENTS_ROUTE)]
         end
-        transport = Transports::Sse.new(builder: builder, views: runtime.views, streams: streams)
+        live_children = ChildChannels.new(snapshot: runtime.snapshot, child_path:)
+        transport = Transports::Sse.new(builder: builder, views: runtime.views, streams: streams,
+                                        live_children:)
         builder.raw("GET", EVENTS_PATH, transport.method(:call))
       end
 

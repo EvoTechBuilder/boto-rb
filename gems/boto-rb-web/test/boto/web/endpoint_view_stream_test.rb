@@ -5,6 +5,7 @@ require "async"
 require "rack/mock"
 require "rack/utils"
 require "stringio"
+require "json"
 require "support/web_app_helpers"
 require "support/shop_layout"
 require "support/shop/src/schemas/product_schema"
@@ -65,6 +66,37 @@ class Boto::Web::EndpointViewStreamTest < Minitest::Test
     refute_includes io.text, "event:"
   end
 
+  def test_a_live_child_adds_its_channel_and_the_frame_names_its_path
+    _status, _headers, body = shop_app.call(stream_env(show_token(1), components: [badge_entry(1)]))
+    @store.publish("stock:1", Boto::PubSub.encode(:stock_changed, {}, 6))
+    io = deliver(body)
+
+    frame = %({"channel":"stock:1","paths":[["boto-stock-badge:0"]]})
+    assert_includes io.text, "event: stock_changed\ndata: #{frame}\n\n"
+  end
+
+  def test_a_channel_of_another_product_does_not_reach_the_stream
+    _status, _headers, body = shop_app.call(stream_env(show_token(1), components: [badge_entry(1)]))
+    @store.publish("stock:2", Boto::PubSub.encode(:stock_changed, {}, 7))
+    io = deliver(body)
+
+    refute_includes io.text, "event:"
+  end
+
+  def test_a_tampered_child_snapshot_is_refused_before_the_stream
+    tampered = badge_entry(1).merge("snapshot" => stock_token(1).sub(/.\z/) { |last| last == "A" ? "B" : "A" })
+    status, _headers, _body = shop_app.call(stream_env(show_token(1), components: [tampered]))
+
+    assert_equal 400, status
+  end
+
+  def test_a_components_param_that_is_not_json_is_refused_before_the_stream
+    env = Rack::MockRequest.env_for("#{EVENTS}?view=#{Rack::Utils.escape(show_token(1))}&components=nope")
+    status, _headers, _body = shop_app.call(env)
+
+    assert_equal 400, status
+  end
+
   private
 
   def shop_app
@@ -75,7 +107,16 @@ class Boto::Web::EndpointViewStreamTest < Minitest::Test
 
   def show_token(id) = app_snapshot.dump(ShopProject::Views::Products::Show.instance_for(id: id))
 
-  def stream_env(token) = Rack::MockRequest.env_for("#{EVENTS}?view=#{Rack::Utils.escape(token)}")
+  def stock_token(id) = app_snapshot.dump(ShopProject::Components::StockBadge.new({ product_id: id }))
+
+  def badge_entry(id) = { "path" => ["boto-stock-badge:0"], "snapshot" => stock_token(id) }
+
+  # components: the live children the browser sends, each as its path and signed snapshot.
+  def stream_env(token, components: nil)
+    query = "view=#{Rack::Utils.escape(token)}"
+    query += "&components=#{Rack::Utils.escape(JSON.generate(components))}" if components
+    Rack::MockRequest.env_for("#{EVENTS}?#{query}")
+  end
 
   # Runs the stream body as the server would: the sibling fiber stops the store once the queued messages are written.
   def deliver(body)
