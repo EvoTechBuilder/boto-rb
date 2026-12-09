@@ -29,6 +29,7 @@ module Boto
           warn_memory_pub_sub(plan, names)
           warn_database_outside_http(plan, names)
           warn_project_lockfile(plan, names)
+          warn_credentials_key(plan, names)
           warn_web(plan, names)
           problems = problems(plan, names)
           return report_problems(problems) if problems.any?
@@ -129,6 +130,14 @@ module Boto
 
         def project_lockfile_warnings(project)
           Warnings::ProjectLockfile.new(project: project, dir: File.join(cwd, project.path)).warnings
+        end
+
+        def warn_credentials_key(plan, names)
+          selected_projects(plan, names).flat_map { credentials_key_warnings(_1) }.each { err.puts _1 }
+        end
+
+        def credentials_key_warnings(project)
+          Warnings::CredentialsKey.new(project: project, root: cwd, env: env).warnings
         end
 
         # The configuration is read before the code loads: a second boot inside the first would load the constants twice.

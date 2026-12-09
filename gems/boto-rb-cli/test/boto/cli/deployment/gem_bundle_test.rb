@@ -53,6 +53,20 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
     end
   end
 
+  def test_keeps_the_encrypted_credentials_and_leaves_out_the_master_key
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      write(root, "apps/pedidos/config/master.key", "secret")
+      write(root, "apps/pedidos/config/credentials.yml.enc", "encrypted")
+
+      copy(root, out, "pedidos")
+
+      assert_path_exists File.join(out, "apps/pedidos/config/credentials.yml.enc")
+      refute_path_exists File.join(out, "apps/pedidos/config/master.key")
+    end
+  end
+
   def test_copies_root_files
     Dir.mktmpdir do |base|
       root, out = paths(base)

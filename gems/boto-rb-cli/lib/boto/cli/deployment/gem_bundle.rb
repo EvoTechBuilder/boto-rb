@@ -18,6 +18,8 @@ module Boto
         ENV_FILE_PREFIX = ".env."
         # A local SQLite database (and its -wal, -shm, -journal) is data of this machine, never part of the deploy.
         SQLITE_FILE = /\.sqlite3(-\w+)?\z/
+        # Keys (config/master.key and the like) stay with the developer: the image gets the encrypted file only.
+        KEY_SUFFIX = ".key"
         PARENT_DIR = ".."
         PATH_SOURCE = :path
         GATEWAY_TEMPLATE = :gateway
@@ -81,10 +83,12 @@ module Boto
 
         def excluded?(relative)
           EXCLUDED_DIRS.include?(relative.split("/").first) || env_file?(File.basename(relative)) ||
-            SQLITE_FILE.match?(relative)
+            SQLITE_FILE.match?(relative) || key_file?(File.basename(relative))
         end
 
         def env_file?(name) = name == ENV_FILE || name.start_with?(ENV_FILE_PREFIX)
+
+        def key_file?(name) = name.end_with?(KEY_SUFFIX)
 
         def copy_file(relative)
           destination = File.join(@out, relative)
