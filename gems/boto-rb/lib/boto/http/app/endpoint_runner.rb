@@ -7,10 +7,11 @@ module Boto
     class EndpointRunner
       NO_SUBSCRIPTIONS = [].freeze
 
-      def initialize(upload_max_size:, file_types:, stream_response:)
+      def initialize(upload_max_size:, file_types:, stream_response:, env_name:)
         @upload_max_size = upload_max_size
         @file_types = file_types
         @stream_response = stream_response
+        @cookie_policy = Boto::Endpoint::Cookies::Policy.new(env_name: env_name).freeze
       end
 
       def respond(match, env)
@@ -65,12 +66,29 @@ module Boto
       end
 
       def invoke(entry, args, env)
+        cookies = entry.endpoint.cookies?
+        env[Boto::Endpoint::Cookies::POLICY_KEY] = @cookie_policy if cookies
         result = entry.endpoint.new(env).call(**args)
-        return ResponseBuilder.success_response(entry, result) unless entry.events
+        response = success_response(entry, result, env)
+        cookies ? with_cookies(env, response) : response
+      rescue Boto::Error => e
+        # A failed call still answers its cookies, e.g. a delete_cookie before unauthorized.
+        raise unless cookies && Boto::Endpoint::Cookies.queued?(env)
 
-        @stream_response.call(entry, result, env)
+        with_cookies(env, e.to_response)
       ensure
         close_unadopted(env, result)
+      end
+
+      def success_response(entry, result, env)
+        return @stream_response.call(entry, result, env) if entry.events
+
+        ResponseBuilder.success_response(entry, result)
+      end
+
+      # Copies the headers: a response may share its hash, and only cookie endpoints pay for the copy.
+      def with_cookies(env, response)
+        [response[0], Boto::Endpoint::Cookies.apply(env, response[1].dup), response[2]]
       end
 
       def close_unadopted(env, result)

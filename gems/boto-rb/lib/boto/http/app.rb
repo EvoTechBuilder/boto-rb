@@ -88,7 +88,7 @@ module Boto
       @stream_response = StreamResponse.new(settings: streams, error_output: error_output,
                                            client_ip: stream_client_ip(plugins))
       @endpoint_runner = EndpointRunner.new(upload_max_size: upload_max_size, file_types: file_types,
-                                            stream_response: @stream_response)
+                                            stream_response: @stream_response, env_name: env_name)
       @entry_builder = EntryBuilder.new(
         endpoint_plugins: @endpoint_plugins, env_name: env_name, env: env, file_types: file_types,
         plugin_wrapper: @plugin_wrapper, on_error: @on_error, runner: @endpoint_runner

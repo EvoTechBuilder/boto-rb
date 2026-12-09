@@ -55,6 +55,9 @@ module Boto
     extend Dsl::RateLimit
     extend Dsl::Middlewares
     extend Dsl::Events
+    extend Dsl::Cookies
+
+    include Cookies
 
     def self.compile!
       ensure_no_body_conflict!
