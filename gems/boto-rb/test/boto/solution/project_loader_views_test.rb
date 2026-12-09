@@ -8,6 +8,7 @@ class Boto::ProjectLoaderViewsTest < Minitest::Test
   PAINEL = 'project "painel", template: :webapi'
   PAINEL_UI = 'project "painel", template: :webapi, paths: { components: "ui" }'
   CART = "class Painel::Components::Cart\n  def self.ok = true\nend\n"
+  ORDER_VIEW = "class Painel::Views::Orders::Show\n  def self.ok = true\nend\n"
 
   def teardown
     @loader&.unload
@@ -40,13 +41,29 @@ class Boto::ProjectLoaderViewsTest < Minitest::Test
     end
   end
 
-  def test_ruby_files_in_views_are_not_loaded
+  def test_views_folder_loads_under_the_project_views_namespace
     Dir.mktmpdir do |root|
-      write_file(root, "apps/painel/src/views/orders/show.rb", "class Painel::Orders::Show\nend\n")
-      write_file(root, "apps/painel/src/views/_components/cart.rb", "class Painel::Components::Cart\nend\n")
+      write_file(root, "apps/painel/src/views/orders/show.rb", ORDER_VIEW)
       @loader = load_project(root)
 
-      refute defined?(Painel::Orders::Show)
+      assert Painel::Views::Orders::Show.ok
+    end
+  end
+
+  def test_flat_views_folder_loads_under_the_project_views_namespace
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/painel/views/orders/show.rb", ORDER_VIEW)
+      @loader = load_project(root)
+
+      assert Painel::Views::Orders::Show.ok
+    end
+  end
+
+  def test_components_templates_folder_is_not_loaded_as_code
+    Dir.mktmpdir do |root|
+      write_file(root, "apps/painel/src/views/_components/cart.rb", CART)
+      @loader = load_project(root)
+
       refute defined?(Painel::Components::Cart)
     end
   end

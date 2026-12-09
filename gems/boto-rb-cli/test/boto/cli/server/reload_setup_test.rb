@@ -46,13 +46,13 @@ class Boto::CLI::ReloadSetupTest < Minitest::Test
     assert_includes patterns, File.join(src, "helpers", "**/*.{erb,css,js}")
   end
 
-  def test_a_web_project_watches_the_ruby_of_its_components_but_not_of_its_views
+  def test_a_web_project_watches_the_ruby_of_its_components_and_of_its_views_as_code
     src = File.join(@root, API_DIR, "src")
     FileUtils.mkdir_p(src)
     patterns = reload_setup.code_patterns(solution(%(project "#{API}", template: :web\n)))
 
     assert_includes patterns, File.join(src, "components", "**/*.rb")
-    refute_includes patterns, File.join(src, "views", "**/*.rb")
+    assert_includes patterns, File.join(src, "views", "**/*.rb")
   end
 
   def test_a_webapi_project_watches_no_templates

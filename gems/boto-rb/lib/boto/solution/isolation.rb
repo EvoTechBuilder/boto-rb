@@ -73,7 +73,7 @@ module Boto
       layout = ProjectLayout.new(project, dir: dir)
       ignored = layout.ignored - SCANNED_RESERVED.map { File.join(dir, _1) }
 
-      (layout.source_dirs + SCANNED_RESERVED).flat_map do |folder|
+      (layout.code_dirs + SCANNED_RESERVED).flat_map do |folder|
         Dir.glob(RUBY_GLOB, base: File.join(dir, folder)).map { File.join(project.path, folder, _1) }
       end.reject { |path| ignored_file?(File.join(root, path), ignored) }.sort
     end

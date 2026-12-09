@@ -53,7 +53,7 @@ module Boto
         # while boto run is up is watched. An ignore: nested under a loaded folder is still watched (at most a reload).
         def code_globs(project, dir)
           layout = Boto::ProjectLayout.new(project, dir: dir)
-          folders = layout.source_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(_1) }
+          folders = layout.code_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(_1) }
           folders.uniq.map { File.join(dir, _1, RUBY_TREE) }
         end
 

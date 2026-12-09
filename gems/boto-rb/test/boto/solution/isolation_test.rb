@@ -154,6 +154,18 @@ class Boto::IsolationTest < Minitest::Test
                  violations
   end
 
+  def test_reference_in_views_folder_is_a_violation
+    violations = check({ "apps/orders/views/orders/index.rb" => "Domain::Customer\n" })
+
+    assert_equal ["apps/orders/views/orders/index.rb"], violations.map(&:path)
+  end
+
+  def test_templates_folders_under_views_are_not_scanned
+    violations = check({ "apps/orders/views/_components/cart.rb" => "Domain::Customer\n" })
+
+    assert_empty violations
+  end
+
   def test_src_layout_keeps_config_and_test_scanned
     files = {
       "apps/orders/src/models/order.rb" => "Billing::Invoice\n",

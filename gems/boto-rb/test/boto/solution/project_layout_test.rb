@@ -180,6 +180,15 @@ class Boto::ProjectLayoutTest < Minitest::Test
     end
   end
 
+  def test_mixed_folders_lists_a_top_views_folder_with_ruby_files
+    with_project_dir("src") do |dir|
+      write_file(dir, "views/home/index.rb")
+      write_file(dir, "views/home/show.html.erb")
+
+      assert_equal %w[views], layout_for(dir).mixed_folders
+    end
+  end
+
   def test_layouts_root_is_the_private_layouts_folder_of_the_views
     layout = layout_for("/app/pedidos", paths: { views: "ui/views" })
 
@@ -208,7 +217,7 @@ class Boto::ProjectLayoutTest < Minitest::Test
 
       assert_equal "components", layout.folder(:components)
       assert_equal File.join(dir, "components"), layout.components_root
-      assert_equal [File.join(dir, "components")], layout.roots
+      assert_equal [File.join(dir, "components"), File.join(dir, "views")], layout.roots
     end
   end
 
@@ -218,56 +227,83 @@ class Boto::ProjectLayoutTest < Minitest::Test
     end
   end
 
-  def test_views_folder_is_ignored_as_code
+  def test_views_folder_is_a_root_of_its_own_and_not_ignored
     with_project_dir("views") do |dir|
       layout = layout_for(dir)
 
-      assert_includes layout.ignored, File.join(dir, "views")
-      refute_includes layout.roots, File.join(dir, "views")
+      assert_includes layout.roots, File.join(dir, "views")
+      refute_includes layout.ignored, File.join(dir, "views")
     end
   end
 
-  def test_src_views_folder_is_ignored_and_left_out_of_source_dirs
+  def test_src_views_folder_is_a_root_left_out_of_source_dirs
     with_project_dir("src/views", "src/endpoints") do |dir|
       layout = layout_for(dir)
 
-      assert_includes layout.ignored, File.join(dir, "src", "views")
+      assert_includes layout.roots, File.join(dir, "src", "views")
       assert_equal %w[src/endpoints], layout.source_dirs
+      assert_equal %w[src/endpoints src/views], layout.code_dirs
     end
   end
 
-  def test_misplaced_view_files_lists_every_ruby_file_in_views_sorted
-    with_project_dir("src/views/_components", "src/views/orders") do |dir|
-      write_file(dir, "src/views/orders/index.rb")
-      write_file(dir, "src/views/orders/index.html.erb")
-      write_file(dir, "src/views/_components/cart.rb")
-      write_file(dir, "src/views/_layouts/deep/x.rb")
-
-      assert_equal %w[src/views/_components/cart.rb src/views/_layouts/deep/x.rb src/views/orders/index.rb],
-                   layout_for(dir).misplaced_view_files
-    end
-  end
-
-  def test_misplaced_view_files_is_empty_without_views
-    with_project_dir("endpoints") do |dir|
-      assert_empty layout_for(dir).misplaced_view_files
-    end
-  end
-
-  def test_view_file_destination_sends_components_to_components_and_the_rest_to_endpoints
-    with_project_dir("src") do |dir|
+  def test_views_templates_folders_are_ignored
+    with_project_dir("src/views") do |dir|
       layout = layout_for(dir)
 
-      assert_equal "src/endpoints/orders/index.rb", layout.view_file_destination("src/views/orders/index.rb")
-      assert_equal "src/components/cart.rb", layout.view_file_destination("src/views/_components/cart.rb")
+      assert_includes layout.ignored, File.join(dir, "src", "views", "_layouts")
+      assert_includes layout.ignored, File.join(dir, "src", "views", "_components")
     end
   end
 
-  def test_view_file_destination_respects_declared_paths
-    layout = layout_for("/app/pedidos", paths: { endpoints: "http/endpoints", components: "ui" })
+  def test_template_path_for_a_view_class_is_the_template_beside_it
+    with_project_dir("src/views") do |dir|
+      layout = layout_for(dir)
 
-    assert_equal "http/endpoints/index.rb", layout.view_file_destination("views/index.rb")
-    assert_equal "ui/cart.rb", layout.view_file_destination("views/_components/cart.rb")
+      assert_equal File.join(dir, "src/views/products/index.html.erb"),
+                   layout.template_path_for(File.join(dir, "src/views/products/index.rb"))
+    end
+  end
+
+  def test_template_path_for_keeps_the_endpoint_and_component_mappings
+    with_project_dir("src/endpoints", "src/components") do |dir|
+      layout = layout_for(dir)
+
+      assert_equal File.join(dir, "src/views/orders/show.html.erb"),
+                   layout.template_path_for(File.join(dir, "src/endpoints/orders/show.rb"))
+      assert_equal File.join(dir, "src/views/_components/cart.html.erb"),
+                   layout.template_path_for(File.join(dir, "src/components/cart.rb"))
+    end
+  end
+
+  def test_view_and_endpoint_mirror_each_other_under_src
+    with_project_dir("src/endpoints", "src/views") do |dir|
+      layout = layout_for(dir)
+      endpoint = File.join(dir, "src/endpoints/orders/show.rb")
+      view = File.join(dir, "src/views/orders/show.rb")
+
+      assert_equal view, layout.view_for_endpoint(endpoint)
+      assert_equal endpoint, layout.endpoint_for_view(view)
+    end
+  end
+
+  def test_view_and_endpoint_mirror_each_other_in_the_flat_layout
+    with_project_dir("endpoints", "views") do |dir|
+      layout = layout_for(dir)
+
+      assert_equal File.join(dir, "views/orders/show.rb"),
+                   layout.view_for_endpoint(File.join(dir, "endpoints/orders/show.rb"))
+      assert_equal File.join(dir, "endpoints/orders/show.rb"),
+                   layout.endpoint_for_view(File.join(dir, "views/orders/show.rb"))
+    end
+  end
+
+  def test_mirror_is_nil_outside_the_mirrored_folders
+    with_project_dir("endpoints", "views") do |dir|
+      layout = layout_for(dir)
+
+      assert_nil layout.view_for_endpoint(File.join(dir, "operations/x.rb"))
+      assert_nil layout.endpoint_for_view(File.join(dir, "views/_layouts/x.rb"))
+    end
   end
 
   def test_template_path_for_an_endpoint_mirrors_it_under_views

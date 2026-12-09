@@ -12,6 +12,8 @@ module Boto
     MIDDLEWARES_NAMESPACE = :Middlewares
     # The components folder loads under the project's own Components, next to its endpoints.
     COMPONENTS_NAMESPACE = :Components
+    # The views folder loads under the project's own Views, so a view class is `Project::Views::X`.
+    VIEWS_NAMESPACE = :Views
     # Zeitwerk's message for a file that does not define the constant its name implies.
     MISNAMED_FILE = /expected file (?<path>.+) to define constant (?<constant>[\w:]+), but didn't/
     MISNAMED_MIDDLEWARE_MESSAGE = %(project "%<project>s": %<file>s must define %<constant>s ) +
@@ -89,6 +91,7 @@ module Boto
       case dir
       when @layout.middlewares_root then resolve_namespace(MIDDLEWARES_NAMESPACE, parent: namespace)
       when @layout.components_root then resolve_namespace(COMPONENTS_NAMESPACE, parent: namespace)
+      when @layout.views_root then resolve_namespace(VIEWS_NAMESPACE, parent: namespace)
       else namespace
       end
     end
