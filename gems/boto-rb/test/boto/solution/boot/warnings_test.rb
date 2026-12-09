@@ -17,10 +17,10 @@ class BootWarningsTest < Minitest::Test
   end
 
   def test_once_prints_a_key_only_the_first_time
-    @warnings.once(:legacy, "legacy")
-    @warnings.once(:legacy, "legacy again")
+    @warnings.once(:notice, "notice")
+    @warnings.once(:notice, "notice again")
 
-    assert_equal "legacy\n", @output.string
+    assert_equal "notice\n", @output.string
   end
 
   def test_each_key_keeps_its_own_message

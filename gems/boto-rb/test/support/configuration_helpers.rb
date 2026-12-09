@@ -77,7 +77,7 @@ module Boto
     HOSTS_PLUGINS_FILE = "Boto::Plugin.configure { |plugin| plugin.use ConfigurationTestPlugins::Hosts }\n"
 
     # Relative to a project's config folder, in the order Configuration.load expects.
-    CONFIG_PATHS = ["app.rb", "plugins.rb", "environments/development.rb",
+    CONFIG_PATHS = ["app.rb", "plugins.rb",
                     "environments/development/app.rb", "environments/development/plugins.rb"].freeze
 
     def config_paths(dir) = CONFIG_PATHS.map { File.join(dir, _1) }

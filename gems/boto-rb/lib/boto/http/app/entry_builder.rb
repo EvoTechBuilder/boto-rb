@@ -75,7 +75,7 @@ module Boto
 
       def standalone_rate_limit(rule)
         Configuration.new(env_name: @env_name, env: @env)
-                     .use(RATE_LIMIT_PLUGIN, limit: rule.limit, period: rule.period)
+                     .declare_plugin(RATE_LIMIT_PLUGIN, limit: rule.limit, period: rule.period)
                      .plugin(RATE_LIMIT_PLUGIN)
       end
 

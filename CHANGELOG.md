@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- `boto-rb`: `app.use` in a config file and the single file `config/environments/<env>.rb`; both now stop the boot with `Boto::Configuration::RemovedError`, which says where to move them. Code that builds a `Boto::Configuration` by hand declares plugins with `declare_plugin` (proposal 0054).
 - `boto-rb`: the old middleware names outside `Middlewares` (`Pedidos::RequestId`); use `Pedidos::Middlewares::RequestId` (proposal 0054).
 - `boto-rb-security`: the aliases `Boto::Plugins::Auth::Bearer`, `Basic`, `ApiKey`, `Jwt` and `Signature`; use `Boto::Authentication::*` (proposal 0054).
 

@@ -28,9 +28,8 @@ Inside the block, `plugin.use` declares a plugin, `plugin.remove` takes one out 
 makes sense in the environments), `plugin.env` is the project's `Boto::Env` and
 `plugin.env_name` says the environment (`"development"`, `"production"`...).
 
-The old format, `app.use :name` inside `Boto.configure`, still works in this version and
-warns at boot. It goes away in 1.0: move each line to
-`config/plugins.rb` as `plugin.use`.
+`app.use :name` inside `Boto.configure` was removed in 1.0: the boot fails and
+points to the line. Move each one to `config/plugins.rb` as `plugin.use`.
 {: .note }
 
 An endpoint can opt out of an endpoint plugin (`skip :auth`,
@@ -100,8 +99,8 @@ end
   options. When the environment redeclares an option, the general lambda for it does not run in that
   environment.
 
-The file `config/environments/<env>.rb` (no folder) still loads in this
-version, with a warning at boot. It goes away in 1.0: move it to `config/environments/<env>/`.
+The file `config/environments/<env>.rb` (no folder) was removed in 1.0: with it,
+the boot fails. Move it to `config/environments/<env>/app.rb` and `plugins.rb`.
 
 ## Variables and `.env` files
 

@@ -7,21 +7,21 @@ module Boto
   class ConfigurationFilesTest < Minitest::Test
     include ConfigurationHelpers
 
-    def test_load_evaluates_app_then_environment_file
+    def test_load_evaluates_app_then_plugins_file
       Dir.mktmpdir do |dir|
         app = write_app(dir, <<~RUBY)
-          Boto.configure do |app|
-            app.use ConfigurationTestPlugins::Pooled, url: "general", pool: 4
-            app.use ConfigurationTestPlugins::Allowing, allow: %w[api.loja.com]
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Pooled, url: "general", pool: 4
+            plugin.use ConfigurationTestPlugins::Allowing, allow: %w[api.loja.com]
           end
         RUBY
-        environment = write_file(dir, "development.rb", <<~RUBY)
-          Boto.configure do |app|
-            app.use ConfigurationTestPlugins::Pooled, url: "development"
+        plugins = write_file(dir, "plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Pooled, url: "development"
           end
         RUBY
 
-        config = Boto::Configuration.load([app, environment], env_name: "development")
+        config = Boto::Configuration.load([app, plugins], env_name: "development")
 
         assert_equal "development", config.plugin(:pooled).url
         assert_equal 4, config.plugin(:pooled).pool
@@ -31,7 +31,7 @@ module Boto
 
     def test_load_skips_missing_environment_file
       Dir.mktmpdir do |dir|
-        app = write_app(dir, "Boto.configure { |app| app.use ConfigurationTestPlugins::Hosts }\n")
+        app = write_app(dir, HOSTS_PLUGINS_FILE)
         missing = File.join(dir, "environments", "production.rb")
 
         config = Boto::Configuration.load([app, missing], env_name: "production")
@@ -40,12 +40,12 @@ module Boto
       end
     end
 
-    def test_load_rejects_more_than_five_files
+    def test_load_rejects_more_than_four_files
       error = assert_raises(ArgumentError) do
-        Boto::Configuration.load(%w[a.rb b.rb c.rb d.rb e.rb f.rb], env_name: "test")
+        Boto::Configuration.load(%w[a.rb b.rb c.rb d.rb e.rb], env_name: "test")
       end
 
-      assert_equal "expected at most 5 config files", error.message
+      assert_equal "expected at most 4 config files", error.message
     end
 
     def test_plugins_file_declares_plugins_and_environment_plugins_file_merges_them
@@ -122,36 +122,34 @@ module Boto
       end
     end
 
-    def test_legacy_flags_report_the_old_forms
+    def test_app_use_in_a_config_file_is_removed_and_names_the_line
       Dir.mktmpdir do |dir|
-        write_config(dir, "app.rb", "Boto.configure { |app| app.use ConfigurationTestPlugins::Hosts }\n")
-        write_config(dir, "environments/development.rb", "Boto.configure { |_app| }\n")
+        app = write_config(dir, "config/app.rb", "Boto.configure { |app| app.use ConfigurationTestPlugins::Hosts }\n")
 
-        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+        error = assert_raises(Boto::Configuration::RemovedError) do
+          Boto::Configuration.load([app], env_name: "development", project_dir: dir)
+        end
 
-        assert config.legacy_use?
-        assert config.legacy_environment_file?
+        assert_includes error.message, "app.use was removed in 1.0 (#{app}:1)"
+        assert_includes error.message, "config/plugins.rb"
+        assert_includes error.message, "plugin.use ConfigurationTestPlugins::Hosts"
       end
     end
 
-    def test_new_forms_do_not_report_legacy_flags
-      Dir.mktmpdir do |dir|
-        write_config(dir, "plugins.rb", HOSTS_PLUGINS_FILE)
-        write_config(dir, "environments/development/app.rb", "Boto.configure { |_app| }\n")
-
-        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
-
-        refute config.legacy_use?
-        refute config.legacy_environment_file?
-      end
-    end
-
-    def test_use_outside_a_config_file_is_not_legacy
+    def test_app_use_outside_a_config_file_is_removed_too
       config = Boto::Configuration.new(env_name: "test")
 
-      config.use ConfigurationTestPlugins::Hosts
+      error = assert_raises(Boto::Configuration::RemovedError) { config.use ConfigurationTestPlugins::Hosts }
 
-      refute config.legacy_use?
+      assert_includes error.message, "app.use was removed in 1.0"
+      refute config.declared?(:hosts)
+    end
+
+    def test_declare_plugin_is_the_programmatic_form
+      config = Boto::Configuration.new(env_name: "test")
+
+      assert_same config, config.declare_plugin(ConfigurationTestPlugins::Hosts)
+      assert config.declared?(:hosts)
     end
   end
 end

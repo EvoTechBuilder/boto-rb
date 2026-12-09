@@ -14,11 +14,11 @@ module Boto
       assert_equal "production", config.env_name
     end
 
-    def test_load_evaluates_file_with_boto_configure
+    def test_load_evaluates_file_with_plugin_configure
       Dir.mktmpdir do |dir|
         path = write_app(dir, <<~RUBY)
-          Boto.configure do |app|
-            app.use ConfigurationTestPlugins::Allowing, allow: %w[api.loja.com]
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Allowing, allow: %w[api.loja.com]
           end
         RUBY
 
@@ -85,8 +85,8 @@ module Boto
     def test_load_gives_config_files_access_to_env
       Dir.mktmpdir do |dir|
         path = write_app(dir, <<~RUBY)
-          Boto.configure do |app|
-            app.use ConfigurationTestPlugins::Allowing, allow: [app.env.fetch("ALLOWED")]
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Allowing, allow: [plugin.env.fetch("ALLOWED")]
           end
         RUBY
 

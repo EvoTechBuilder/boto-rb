@@ -22,8 +22,8 @@ module BenchDbAuth
   end
 
   CONFIGURATION = Boto::Configuration.new(env_name: "production")
-  CONFIGURATION.use(:auth, strategy: :bearer, tokens: [TOKEN])
-  CONFIGURATION.use(:rate_limit, limit: RATE_LIMIT, period: RATE_PERIOD)
+  CONFIGURATION.declare_plugin(:auth, strategy: :bearer, tokens: [TOKEN])
+  CONFIGURATION.declare_plugin(:rate_limit, limit: RATE_LIMIT, period: RATE_PERIOD)
 end
 
 run Boto::App.new(namespace: BenchDbAuth, plugins: BenchDbAuth::CONFIGURATION.plugins,

@@ -47,7 +47,7 @@ class Boto::AutoPluginsTest < Minitest::Test
   def test_a_plugin_the_project_declares_is_not_added_twice
     write_registration
     File.write(File.join(@project_dir, "marker"), "")
-    config = configuration.use(:health)
+    config = configuration.declare_plugin(:health)
 
     Boto::AutoPlugins.apply(config, @project_dir)
 
@@ -55,7 +55,7 @@ class Boto::AutoPluginsTest < Minitest::Test
   end
 
   def test_the_project_dir_reaches_the_plugins
-    config = configuration.use(:health)
+    config = configuration.declare_plugin(:health)
 
     assert_equal @project_dir, config.plugin(:health).project_dir
   end

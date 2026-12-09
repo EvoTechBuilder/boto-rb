@@ -31,9 +31,10 @@ class Boto::BootEnvironmentTest < Minitest::Test
     FileUtils.remove_entry(@root)
   end
 
-  def test_environment_file_is_read_only_in_its_environment
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{LABELED}, label: \"base\" }")
-    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use #{LABELED}, label: \"dev\" }")
+  def test_environment_plugins_file_is_read_only_in_its_environment
+    write("apps/orders/config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use #{LABELED}, label: \"base\" }")
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{LABELED}, label: \"dev\" }")
     boot = build_boot
 
     assert_equal "dev", labeled(boot.app("orders", env_name: "development")).label
@@ -41,32 +42,44 @@ class Boto::BootEnvironmentTest < Minitest::Test
   end
 
   def test_environment_without_file_uses_only_the_general_config
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{LABELED}, label: \"base\" }")
+    write("apps/orders/config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use #{LABELED}, label: \"base\" }")
 
     assert_equal "base", labeled(build_boot.app("orders", env_name: "staging")).label
   end
 
-  def test_environment_file_merges_options_into_a_plugin_declared_in_app_rb
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{LABELED}, label: \"base\", limit: 5 }")
-    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use #{LABELED}, label: \"dev\" }")
+  def test_environment_plugins_file_merges_options_into_a_plugin_declared_in_plugins_rb
+    write("apps/orders/config/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{LABELED}, label: \"base\", limit: 5 }")
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{LABELED}, label: \"dev\" }")
 
     plugin = labeled(build_boot.app("orders", env_name: "development"))
 
     assert_equal ["dev", 5], [plugin.label, plugin.limit]
   end
 
-  def test_environment_file_adds_a_plugin_that_app_rb_does_not_declare
-    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use BootTestPlugins::Stamp }")
+  def test_environment_plugins_file_adds_a_plugin_that_plugins_rb_does_not_declare
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use BootTestPlugins::Stamp }")
     boot = build_boot
 
     assert_includes boot.app("orders", env_name: "development").plugins.map { _1.class.plugin_name }, :stamp
     refute_includes boot.app("orders", env_name: "production").plugins.map { _1.class.plugin_name }, :stamp
   end
 
-  def test_boto_env_selects_the_environment_file
-    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use #{LABELED}, label: \"dev\" }")
+  def test_boto_env_selects_the_environment_plugins_file
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{LABELED}, label: \"dev\" }")
 
     assert_equal "dev", labeled(build_boot(env: { "BOTO_ENV" => "development" }).app("orders")).label
+  end
+
+  def test_single_file_environment_form_stops_the_boot
+    write("apps/orders/config/environments/development.rb", "Boto.configure { |_app| }")
+
+    error = assert_raises(Boto::Configuration::RemovedError) { build_boot.app("orders", env_name: "development") }
+
+    assert_includes error.message, "config/environments/development/app.rb"
   end
 
   def test_invalid_environment_name_is_refused

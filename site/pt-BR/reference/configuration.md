@@ -149,5 +149,5 @@ app.web snapshot_ttl: 6 * 60 * 60
 
 ## Fora do `config/app.rb`
 
-- Plugins (`plugin.use`) ficam em `config/plugins.rb`, não aqui. O `app.use` ainda funciona, com aviso, e sai na 1.0.
+- Plugins (`plugin.use`) ficam em `config/plugins.rb`, não aqui. O `app.use` saiu na 1.0.
 - `app.plugin(:nome)` devolve um plugin em execução (por exemplo, `app.plugin(:auth).issue_token`). Não é uma configuração: só funciona depois do boot.

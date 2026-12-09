@@ -26,12 +26,6 @@ module Boto
         assert_equal "loja", @config.plugin(:pooled).url
       end
 
-      def test_use_is_not_the_legacy_form
-        @declarations.use(Pooled)
-
-        refute @config.legacy_use?
-      end
-
       def test_remove_drops_the_declared_plugin_and_returns_the_declarations
         @declarations.use(Hosts)
 

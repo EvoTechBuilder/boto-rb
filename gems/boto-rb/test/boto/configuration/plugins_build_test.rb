@@ -8,7 +8,7 @@ module Boto
     include ConfigurationHelpers
 
     def test_remove_drops_declared_plugin
-      @config.use ConfigurationTestPlugins::Hosts
+      @config.declare_plugin ConfigurationTestPlugins::Hosts
 
       assert_same @config, @config.remove(:hosts)
       assert_nil @config.plugin(:hosts)
@@ -21,10 +21,10 @@ module Boto
     end
 
     def test_remove_then_use_in_later_phase_starts_fresh
-      @config.use ConfigurationTestPlugins::Pooled, url: "general", pool: 10
-      with_phase(:legacy_environment) do
+      @config.declare_plugin ConfigurationTestPlugins::Pooled, url: "general", pool: 10
+      with_phase(:environment_app) do
         @config.remove(:pooled)
-        @config.use ConfigurationTestPlugins::Pooled, url: "development"
+        @config.declare_plugin ConfigurationTestPlugins::Pooled, url: "development"
       end
 
       plugin = @config.plugin(:pooled)
@@ -35,7 +35,7 @@ module Boto
 
     def test_plugin_is_built_once_with_merged_options
       log = []
-      @config.use ConfigurationTestPlugins::Counting, log: log
+      @config.declare_plugin ConfigurationTestPlugins::Counting, log: log
       @config.plugins
       @config.plugin(:counting)
       @config.plugins
@@ -44,35 +44,35 @@ module Boto
     end
 
     def test_overridden_option_lambda_is_not_called
-      with_phase(:app) { @config.use ConfigurationTestPlugins::Resolving, value: -> { raise "general lambda ran" } }
-      with_phase(:legacy_environment) { @config.use ConfigurationTestPlugins::Resolving, value: -> { "development" } }
+      with_phase(:app) { @config.declare_plugin ConfigurationTestPlugins::Resolving, value: -> { raise "general lambda ran" } }
+      with_phase(:environment_app) { @config.declare_plugin ConfigurationTestPlugins::Resolving, value: -> { "development" } }
 
       assert_equal "development", @config.plugin(:resolving).value
     end
 
     def test_redeclared_plugin_keeps_its_position_after_merge
-      @config.use ConfigurationTestPlugins::CustomThing
-      @config.use ConfigurationTestPlugins::RateLimit
-      @config.use ConfigurationTestPlugins::Other
-      with_phase(:legacy_environment) do
-        @config.use ConfigurationTestPlugins::Hosts
-        @config.use ConfigurationTestPlugins::RateLimit
+      @config.declare_plugin ConfigurationTestPlugins::CustomThing
+      @config.declare_plugin ConfigurationTestPlugins::RateLimit
+      @config.declare_plugin ConfigurationTestPlugins::Other
+      with_phase(:environment_app) do
+        @config.declare_plugin ConfigurationTestPlugins::Hosts
+        @config.declare_plugin ConfigurationTestPlugins::RateLimit
       end
 
       assert_equal %i[custom_thing rate_limit other hosts], names(@config.plugins)
     end
 
     def test_use_after_build_is_rejected
-      @config.use ConfigurationTestPlugins::Hosts
+      @config.declare_plugin ConfigurationTestPlugins::Hosts
       @config.plugins
 
-      error = assert_raises(ArgumentError) { @config.use ConfigurationTestPlugins::Other }
+      error = assert_raises(ArgumentError) { @config.declare_plugin ConfigurationTestPlugins::Other }
 
       assert_equal "configuration is already built", error.message
     end
 
     def test_remove_after_build_is_rejected
-      @config.use ConfigurationTestPlugins::Hosts
+      @config.declare_plugin ConfigurationTestPlugins::Hosts
       @config.plugins
 
       error = assert_raises(ArgumentError) { @config.remove(:hosts) }
@@ -81,9 +81,9 @@ module Boto
     end
 
     def test_build_only_builds_just_the_named_plugin
-      @config.use(ConfigurationTestPlugins::Resolving, value: -> { raise "other secrets must not be read" })
+      @config.declare_plugin(ConfigurationTestPlugins::Resolving, value: -> { raise "other secrets must not be read" })
       log = []
-      @config.use(ConfigurationTestPlugins::Counting, log: log)
+      @config.declare_plugin(ConfigurationTestPlugins::Counting, log: log)
 
       assert_instance_of ConfigurationTestPlugins::Counting, @config.build_only(:counting)
       assert_equal 1, log.size
@@ -91,9 +91,9 @@ module Boto
     end
 
     def test_plugin_classes_lists_declarations_without_building_them
-      @config.use(ConfigurationTestPlugins::Resolving, value: -> { raise "secrets must not be read" })
+      @config.declare_plugin(ConfigurationTestPlugins::Resolving, value: -> { raise "secrets must not be read" })
       log = []
-      @config.use(ConfigurationTestPlugins::Counting, log: log)
+      @config.declare_plugin(ConfigurationTestPlugins::Counting, log: log)
 
       assert_equal [ConfigurationTestPlugins::Resolving, ConfigurationTestPlugins::Counting], @config.plugin_classes
       assert_empty log

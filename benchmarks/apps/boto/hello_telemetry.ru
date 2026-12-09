@@ -14,7 +14,7 @@ module BenchHelloTelemetry
 
   # Env vazio: o benchmark nao le o BOTO_MONITOR_* do ambiente da maquina.
   CONFIGURATION = Boto::Configuration.new(env_name: "production", env: Boto::Env.new({}))
-  CONFIGURATION.use(:telemetry, log: false, transport: ->(_batch) {})
+  CONFIGURATION.declare_plugin(:telemetry, log: false, transport: ->(_batch) {})
 end
 
 APP = Boto::App.new(namespace: BenchHelloTelemetry, plugins: BenchHelloTelemetry::CONFIGURATION.plugins,

@@ -15,12 +15,12 @@ module Boto
     OUTSIDE_BOOT_MESSAGE = "config blocks must run while a project boots (config/app.rb, config/plugins.rb)"
     APP_PHASE = :app
     PLUGINS_PHASE = :plugins
-    # The single-file environment form (config/environments/<env>.rb), kept for old projects.
-    LEGACY_ENVIRONMENT_PHASE = :legacy_environment
     ENVIRONMENT_APP_PHASE = :environment_app
     ENVIRONMENT_PLUGINS_PHASE = :environment_plugins
-    PHASES = [APP_PHASE, PLUGINS_PHASE, LEGACY_ENVIRONMENT_PHASE,
-              ENVIRONMENT_APP_PHASE, ENVIRONMENT_PLUGINS_PHASE].freeze
+    PHASES = [APP_PHASE, PLUGINS_PHASE, ENVIRONMENT_APP_PHASE, ENVIRONMENT_PLUGINS_PHASE].freeze
+    APP_USE_REMOVED_MESSAGE = "app.use was removed in 1.0 (%<location>s)\n" \
+                              "Fix: declare the plugin in config/plugins.rb with " \
+                              "Boto::Plugin.configure { |plugin| plugin.use %<name>s }"
     BUILT_MESSAGE = "configuration is already built"
     DEFAULT_UPLOAD_MAX_SIZE = 10 * 1024 * 1024
     UPLOAD_SIZE_MESSAGE = "uploads: max_size must be a positive Integer"
@@ -47,7 +47,6 @@ module Boto
         next unless File.file?(path)
 
         config.with_phase(phase) { evaluate(path, config) }
-        config.mark_loaded(phase)
       end
       config
     end
@@ -78,17 +77,15 @@ module Boto
       @streams = Streams.new
       @web_options = {}.freeze
       @middlewares = MiddlewareList.new
-      @loaded_phases = []
-      @legacy_use = false
-      # nil outside a config file: the auto plugins are declared there, so they are not legacy declarations.
+      # nil outside a config file: the auto plugins are declared there, in the app phase.
       @phase = nil
     end
 
-    # The legacy form (app.use inside a config file). config/plugins.rb declares through Boto::Plugin.configure instead.
-    def use(plugin_ref, **options)
-      declare_plugin(plugin_ref, **options)
-      @legacy_use = true unless @phase.nil?
-      self
+    # app.use inside a config file was removed in 1.0: the error names the line that called it.
+    def use(plugin_ref, **)
+      location = caller_locations(1, 1).first
+      raise RemovedError, format(APP_USE_REMOVED_MESSAGE, location: "#{location.path}:#{location.lineno}",
+                                                          name: plugin_ref.inspect)
     end
 
     def declare_plugin(plugin_ref, **options)
@@ -96,15 +93,6 @@ module Boto
       declare(PluginLookup.resolve(plugin_ref), options)
       self
     end
-
-    # True when a config file declared a plugin with app.use; the boot warns about it.
-    def legacy_use? = @legacy_use
-
-    # True when config/environments/<env>.rb was loaded; the boot warns about it.
-    def legacy_environment_file? = @loaded_phases.include?(LEGACY_ENVIRONMENT_PHASE)
-
-    # Called by .load after a file ran, so the phases that loaded are known.
-    def mark_loaded(phase) = @loaded_phases << phase
 
     # Runs after the plugins, in declaration order: the first class is the outermost and sees the request first.
     def middleware(classes)

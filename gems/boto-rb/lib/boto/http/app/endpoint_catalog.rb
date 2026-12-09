@@ -177,7 +177,7 @@ module Boto
       def endpoint_auth(endpoint)
         strategy, options = endpoint.authentication
         Configuration.new(env_name: @env_name, env: @env)
-                     .use(AUTH_PLUGIN, strategy: strategy, **options)
+                     .declare_plugin(AUTH_PLUGIN, strategy: strategy, **options)
                      .plugin(AUTH_PLUGIN)
       end
     end

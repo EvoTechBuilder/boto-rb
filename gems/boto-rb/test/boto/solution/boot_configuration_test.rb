@@ -11,10 +11,7 @@ class Boto::BootConfigurationTest < Minitest::Test
   RECORDER = "Boto::BootConfigurationTest::Recorder"
   RECORDER_OTHER = "Boto::BootConfigurationTest::Other"
   BASE_PLUGINS_FILE = "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"base\" }"
-  APP_USE_WARNING = "[boto] orders: app.use is deprecated; declare plugins in config/plugins.rb " \
-                    "(Boto::Plugin.configure)"
-  ENVIRONMENT_WARNING = "[boto] orders: config/environments/development.rb is deprecated; " \
-                        "move it to config/environments/development/app.rb and plugins.rb"
+  ENVIRONMENT_FILE_REMOVED = "project \"orders\": config/environments/development.rb was removed in 1.0"
 
   class Other < Boto::Plugin; end
 
@@ -45,9 +42,9 @@ class Boto::BootConfigurationTest < Minitest::Test
   end
 
   def test_configuration_merges_app_and_environment_plugins
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{RECORDER}, label: \"base\", limit: 5 }")
-    write("apps/orders/config/environments/development.rb",
-          "Boto.configure { |app| app.use #{RECORDER}, label: \"dev\" }")
+    write("apps/orders/config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"base\", limit: 5 }")
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"dev\" }")
 
     plugin = recorder(build_boot.configuration("orders", env_name: "development"))
 
@@ -55,13 +52,14 @@ class Boto::BootConfigurationTest < Minitest::Test
   end
 
   def test_environment_redeclaration_merges_options_and_keeps_the_position
-    write("apps/orders/config/app.rb", <<~RUBY)
-      Boto.configure do |app|
-        app.use #{RECORDER}, label: "base"
-        app.use #{RECORDER_OTHER}
+    write("apps/orders/config/plugins.rb", <<~RUBY)
+      Boto::Plugin.configure do |plugin|
+        plugin.use #{RECORDER}, label: "base"
+        plugin.use #{RECORDER_OTHER}
       end
     RUBY
-    write("apps/orders/config/environments/development.rb", "Boto.configure { |app| app.use #{RECORDER}, limit: 9 }")
+    write("apps/orders/config/environments/development/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, limit: 9 }")
 
     config = build_boot.configuration("orders", env_name: "development")
 
@@ -79,7 +77,7 @@ class Boto::BootConfigurationTest < Minitest::Test
   end
 
   def test_configuration_does_not_start_plugins_or_check_isolation
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{RECORDER}, label: \"base\" }")
+    write("apps/orders/config/plugins.rb", BASE_PLUGINS_FILE)
     boot = build_boot
 
     plugin = recorder(boot.configuration("orders", env_name: "production"))
@@ -98,25 +96,39 @@ class Boto::BootConfigurationTest < Minitest::Test
     assert_equal "dev", plugin.label
   end
 
-  def test_app_use_warns_once_per_project
+  def test_app_use_in_config_app_stops_the_boot
     write("apps/orders/config/app.rb", "Boto.configure { |app| app.use #{RECORDER}, label: \"base\" }")
     output = StringIO.new
-    boot = build_boot(warn_output: output)
 
-    boot.configuration("orders", env_name: "development")
-    boot.configuration("orders", env_name: "production")
+    error = assert_raises(Boto::Configuration::RemovedError) do
+      build_boot(warn_output: output).configuration("orders", env_name: "development")
+    end
 
-    assert_equal [APP_USE_WARNING], output.string.lines.map(&:chomp)
+    assert_includes error.message, "app.use was removed in 1.0 (#{@root}/apps/orders/config/app.rb:1)"
+    assert_includes error.message, "config/plugins.rb"
+    assert_empty output.string
   end
 
-  def test_legacy_environment_file_warns_with_the_environment_name
+  def test_environment_file_stops_the_boot_and_names_the_new_paths
     write("apps/orders/config/plugins.rb", BASE_PLUGINS_FILE)
     write("apps/orders/config/environments/development.rb", "Boto.configure { |_app| }")
-    output = StringIO.new
 
-    build_boot(warn_output: output).configuration("orders", env_name: "development")
+    error = assert_raises(Boto::Configuration::RemovedError) do
+      build_boot.configuration("orders", env_name: "development")
+    end
 
-    assert_equal [ENVIRONMENT_WARNING], output.string.lines.map(&:chomp)
+    assert_equal ENVIRONMENT_FILE_REMOVED, error.message.lines.first.chomp
+    assert_includes error.message, "config/environments/development/app.rb"
+    assert_includes error.message, "config/environments/development/plugins.rb"
+  end
+
+  def test_environment_file_is_refused_only_for_its_environment
+    write("apps/orders/config/plugins.rb", BASE_PLUGINS_FILE)
+    write("apps/orders/config/environments/development.rb", "Boto.configure { |_app| }")
+
+    config = build_boot.configuration("orders", env_name: "production")
+
+    assert_equal "production", config.env_name
   end
 
   def test_plugins_file_does_not_warn
@@ -147,7 +159,6 @@ class Boto::BootConfigurationTest < Minitest::Test
   # The usual pre-0.29 project: config/app.rb names the middleware before the eager load reaches it.
   def test_app_explains_a_middleware_still_named_after_the_old_namespace
     write("apps/orders/middlewares/stamp.rb", "class Orders::Stamp < Boto::Middleware\nend\n")
-    write("apps/orders/config/app.rb", "Boto.configure { |app| app.middleware [Orders::Stamp] }")
 
     error = assert_raises(Boto::App::BootError) { build_boot.app("orders", env_name: "test") }
 

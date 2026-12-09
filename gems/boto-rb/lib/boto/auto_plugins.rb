@@ -21,7 +21,7 @@ module Boto
         registry.each do |name, condition|
           next if config.declared?(name) || !condition.call(project_dir)
 
-          config.use(name)
+          config.declare_plugin(name)
         end
         config
       end

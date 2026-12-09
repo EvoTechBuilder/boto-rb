@@ -22,7 +22,7 @@ module BenchHelloTelemetryPlugins
   end
 
   CONFIGURATION = Boto::Configuration.new(env_name: "production", env: Boto::Env.new({}))
-  CONFIGURATION.use(:telemetry, log: false, transport: ->(_batch) {})
+  CONFIGURATION.declare_plugin(:telemetry, log: false, transport: ->(_batch) {})
 end
 
 PLUGINS = BenchHelloTelemetryPlugins::CONFIGURATION.plugins + [

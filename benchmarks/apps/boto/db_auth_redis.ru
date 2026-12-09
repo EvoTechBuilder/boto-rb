@@ -26,8 +26,8 @@ module BenchDbAuthRedis
 
   STORE = Boto::Redis::RateLimitStore.new(url: REDIS_URL, prefix: REDIS_PREFIX)
   CONFIGURATION = Boto::Configuration.new(env_name: "production")
-  CONFIGURATION.use(:auth, strategy: :bearer, tokens: [TOKEN])
-  CONFIGURATION.use(:rate_limit, limit: RATE_LIMIT, period: RATE_PERIOD, store: STORE)
+  CONFIGURATION.declare_plugin(:auth, strategy: :bearer, tokens: [TOKEN])
+  CONFIGURATION.declare_plugin(:rate_limit, limit: RATE_LIMIT, period: RATE_PERIOD, store: STORE)
 end
 
 run Boto::App.new(namespace: BenchDbAuthRedis, plugins: BenchDbAuthRedis::CONFIGURATION.plugins,

@@ -5,7 +5,7 @@ require "fileutils"
 require "stringio"
 require "tmpdir"
 
-# A plugin gem required by app.use can define a base class the project code inherits from (boto-rb-data defines
+# A plugin gem declared with plugin.use can define a base class the project code inherits from (boto-rb-data defines
 # Boto::Repository), so the configuration must be read before the project code is eager loaded.
 class Boto::BootLoadOrderTest < Minitest::Test
   PLUGIN_SOURCE = <<~RUBY
@@ -27,7 +27,7 @@ class Boto::BootLoadOrderTest < Minitest::Test
     @lib = File.join(@root, "lib")
     write("lib/boto/load_order_probe.rb", PLUGIN_SOURCE)
     write("Botofile", %(solution "shop"\nproject "ordering", template: :webapi\n))
-    write("apps/ordering/config/app.rb", "Boto.configure { |app| app.use :load_order_probe }\n")
+    write("apps/ordering/config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use :load_order_probe }\n")
     write("apps/ordering/models/thing.rb", "class Ordering::Thing < LoadOrderProbeBase; end\n")
     $LOAD_PATH.unshift(@lib)
   end
