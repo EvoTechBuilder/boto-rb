@@ -7,8 +7,9 @@ class ConfigFileTest < Minitest::Test
   PATH = "/app/config/database.yml"
   SECRET = "s3cret"
 
-  def parse(text, env_name: "production", env: {}, project_dir: nil)
-    Boto::Database::ConfigFile.parse(text, path: PATH, env_name: env_name, env: env, project_dir: project_dir)
+  def parse(text, env_name: "production", env: {}, project_dir: nil, credentials: nil)
+    Boto::Database::ConfigFile.parse(text, path: PATH, env_name: env_name, env: env, project_dir: project_dir,
+                                           credentials: credentials)
   end
 
   def assert_config_error(message, text, **options)
@@ -192,5 +193,48 @@ class ConfigFileTest < Minitest::Test
 
       assert_equal "sqlite::memory:", settings.url
     end
+  end
+
+  def test_credentials_fill_the_block
+    credentials = Boto::Credentials.new({ database: { password: SECRET } }, project: "shop")
+    settings = parse("production:\n  url: \"sqlite::memory:\"\n  password: <%= credentials.fetch(:database, :password) %>\n",
+                     credentials: credentials)
+
+    assert_equal({ password: SECRET }, settings.options)
+  end
+
+  def test_a_missing_credential_of_the_chosen_block_fails_with_its_path
+    assert_config_error "#{PATH}: credentials key not found: database.password",
+                        "production:\n  password: <%= credentials.fetch(:database, :password) %>\n",
+                        credentials: Boto::Credentials.empty(project: "shop")
+  end
+
+  def test_a_missing_credential_inside_driver_options_fails_with_its_path
+    assert_config_error "#{PATH}: credentials key not found: pg.keepalives",
+                        "production:\n  url: \"sqlite::memory:\"\n  driver_options:\n" \
+                        "    keepalives: <%= credentials.fetch(:pg, :keepalives) %>\n",
+                        credentials: Boto::Credentials.empty(project: "shop")
+  end
+
+  def test_a_missing_credential_of_another_environment_does_not_break_this_one
+    text = "development:\n  url: 'sqlite::memory:'\nproduction:\n  password: <%= credentials.fetch(:database, :password) %>\n"
+    settings = parse(text, env_name: "development", credentials: Boto::Credentials.empty(project: "shop"))
+
+    assert_equal "sqlite::memory:", settings.url
+  end
+
+  def test_dig_of_a_missing_path_is_nil_without_failing
+    settings = parse("production:\n  url: \"sqlite::memory:\"\n  password: <%= credentials.dig(:database, :password) %>\n",
+                     credentials: Boto::Credentials.empty(project: "shop"))
+
+    assert_nil settings.options[:password]
+  end
+
+  def test_a_missing_master_key_fails_only_in_the_chosen_block
+    credentials = Boto::Credentials.missing_key(project: "shop", message: "no key")
+    text = "development:\n  url: 'sqlite::memory:'\nproduction:\n  password: <%= credentials.fetch(:database, :password) %>\n"
+
+    assert_equal "sqlite::memory:", parse(text, env_name: "development", credentials: credentials).url
+    assert_config_error "#{PATH}: credentials master key not found", text, credentials: credentials
   end
 end

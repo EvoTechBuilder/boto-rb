@@ -215,6 +215,26 @@ class DatabasePluginTest < Minitest::Test
     database&.disconnect
   end
 
+  def test_the_file_reads_the_project_credentials
+    dir = project_with_yaml("test:\n  adapter: sqlite\n  database: \"<%= credentials.fetch(:db, :path) %>\"\n")
+    credentials = Boto::Credentials.new({ db: { path: ":memory:" } }, project: "shop")
+    plugin = build_plugin(project_dir: dir, project_credentials: credentials)
+
+    assert_includes plugin.inspect, ":memory:"
+    database = plugin.open_connection
+    assert database.test_connection
+  ensure
+    database&.disconnect
+  end
+
+  def test_a_missing_credential_fails_at_boot_with_its_path
+    dir = project_with_yaml("test:\n  adapter: sqlite\n  database: \"<%= credentials.fetch(:db, :path) %>\"\n")
+    credentials = Boto::Credentials.empty(project: "shop")
+    error = assert_raises(Boto::Database::ConfigFile::Error) { build_plugin(project_dir: dir, project_credentials: credentials) }
+
+    assert_equal "#{File.join(dir, "config", "database.yml")}: credentials key not found: db.path", error.message
+  end
+
   private
 
   def build_plugin(project_dir: project_with_yaml(MEMORY_YAML), **options)

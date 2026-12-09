@@ -67,7 +67,8 @@ module Boto
       def configure_file(pool)
         raise ArgumentError, NO_SOURCE_MESSAGE unless config_file?
 
-        settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env, project_dir: project_dir)
+        settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env, project_dir: project_dir,
+                                                               credentials: project_credentials)
         @url = settings.url
         @options = settings.options
         @pool = validate_pool(pool || settings.pool)
