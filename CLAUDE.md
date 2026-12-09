@@ -188,7 +188,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   produção e pastas
   extras que passam a ser carregadas, proposta 0038; falha com o cliente de um spa
   desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
-  e avisa sobre endpoint `GET /` num gateway; avisa sobre endpoint com
+  e avisa sobre endpoint `GET /` num gateway; avisa sobre cookie de endpoint
+  não declarado e sobre endpoint que altera estado lendo cookie sem `:csrf`
+  nem `same_site: :strict`; avisa sobre endpoint com
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
   em produção; avisa sobre `db/migrations` ou `config/database.yml` num
   projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto; num
@@ -462,6 +464,15 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   resposta própria; resto -> 500 logado uma vez). Quem chama o próximo
   (`app.call` no plugin, `call_next` no middleware) sempre recebe a tripla.
 - Endpoints são testados chamando `call` direto, sem subir servidor.
+- **Cookies no endpoint** (proposta 0057): `cookie :nome` (lido) e
+  `sets_cookie :nome, path:, domain:, same_site:, http_only:, secure:`
+  (gravado, opções conferidas no boot); `get_cookie`, `set_cookie(nome,
+  valor, expires:, max_age:)` e `delete_cookie` (`Boto::Endpoint::Cookies`),
+  com `http_only`, `lax` e `secure` fora de development por padrão; recusa o
+  cookie do `:sessions`, levanta com cookie não declarado em development e
+  test, e o `Set-Cookie` vai também na resposta de erro. No OpenAPI,
+  `in: cookie`, `Set-Cookie` e `x-boto-cookies`; o cliente TypeScript não
+  pede o cookie como argumento.
 - **Telemetria e monitor** (proposta 0036, sem OpenTelemetry): `plugin.use
   :telemetry` (gem `boto-rb-telemetry`), de preferência logo depois do
   `:health`, é um agente que mede requests por rota e status, operations,
