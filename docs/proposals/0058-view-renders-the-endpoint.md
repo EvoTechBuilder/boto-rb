@@ -130,9 +130,11 @@ end
     endpoint (422, 403) chega à ação como `Boto::View::EndpointError`, com
     o status e os erros, para a view mostrar.
   - `reload` roda de novo o endpoint da página e chama o `mount`.
-- **Sem request:** a view não tem `env`, `request`, `principal` nem
-  cookies. O que ela precisa mostrar (o nome do usuário, por exemplo) vem
-  no retorno do endpoint. Cookies ficam no endpoint (proposta 0057).
+- **O navegador é da view; o negócio é do endpoint.** A view tem os
+  objetos do navegador (veja "Objetos do navegador", abaixo), que são
+  estado de apresentação: tema, painel aberto, filtro lembrado, idioma.
+  Ela não tem `env`, `request` nem `principal`: quem é o usuário e o que
+  ele pode ver vêm no retorno do endpoint.
 - **Componentes:** seguem em `src/components/` com template em
   `views/_components/`, com a mesma regra: recebem dados por `input` e
   chamam endpoints nas ações. Um componente pode ter o próprio endpoint,
@@ -355,7 +357,130 @@ página de erro na montagem; num aviso do `subscribe`, o componente mantém o
 | `call_endpoint`, `reload` | sim | sim |
 | `emit` | não | sim |
 | `subscribe` | sim | sim |
-| operation, repository, model, `env`, cookies | não | não |
+| `cookies`, `set_cookie`, `delete_cookie` | sim | sim |
+| `state ..., store: :local`, `:session`, `:cookie` | sim | sim |
+| `browser` (endereço, navegação, idioma, fuso, área de transferência) | sim | sim |
+| `action def nome(event)` | sim | sim |
+| operation, repository, model, `env`, `request`, `principal` | não | não |
+
+### Objetos do navegador
+
+A view e o componente têm acesso ao navegador, no servidor e no código que
+o compilador leva ao navegador.
+
+**Estado guardado no navegador.** Um `state` com `store:` sobrevive ao
+recarregar a página, sem endpoint nenhum:
+
+```ruby
+class Console::Views::Tickets::Index < Boto::View
+  state :sidebar_open, Boolean, default: true, store: :local    # localStorage
+  state :draft_filter, String, default: "", store: :session     # sessionStorage
+  state :theme, String, default: "light", store: :cookie        # cookie: o servidor já renderiza com ele
+
+  action def toggle_sidebar = self.sidebar_open = !sidebar_open
+end
+```
+
+- **`:local` e `:session`:** o servidor renderiza com o `default`; ao
+  montar, o runtime lê o valor guardado (chave
+  `boto:<classe>:<state>`), aplica e o manda nas ações seguintes, como um
+  `[(model)]`. Toda mudança do state é gravada de volta.
+- **`:cookie`:** o servidor lê o cookie no GET e já renderiza com ele, sem
+  piscar o tema errado. O cookie é gravado pelo navegador, então não é
+  `HttpOnly`: `SameSite=Lax`, `Secure` fora de development, `path` da
+  página.
+- **Valor vindo do navegador é entrada não confiável:** passa pelo tipo do
+  `state` (e `min:`, `max:`, `values:`); um valor que não converte volta
+  ao `default`, sem erro.
+
+**Cookies.** `cookies[:nome]` lê um cookie (no servidor, os do request; no
+navegador, os que não são `HttpOnly`). `set_cookie` e `delete_cookie` numa
+ação gravam na resposta, com os padrões da 0057 (`http_only: true`,
+`same_site: :lax`, `secure` fora de development). O cookie do `:sessions`
+é recusado, como hoje.
+
+```ruby
+class Storefront::Views::Products::Index < Boto::View
+  action def dismiss_banner
+    set_cookie :banner_dismissed, "1", max_age: 30 * 86_400, http_only: false
+    self.banner_visible = false
+  end
+
+  def mount(products)
+    self.products = products
+    self.banner_visible = cookies[:banner_dismissed] != "1"
+  end
+end
+```
+
+**`browser`.** Leitura do navegador e comandos que a resposta da ação leva
+ao navegador:
+
+| Chamada | O que faz |
+|---|---|
+| `browser.location` | `path`, `query` (Hash) e `hash` da página |
+| `browser.language`, `browser.time_zone` | idioma e fuso do navegador (no GET vêm do `Accept-Language` e do cookie que o runtime grava no primeiro acesso) |
+| `browser.navigate(url)`, `browser.replace(url)` | troca de página, com ou sem entrada no histórico; só caminhos do mesmo site |
+| `browser.back` | volta no histórico |
+| `browser.copy(texto)` | copia para a área de transferência |
+| `browser.focus(seletor)`, `browser.scroll_to(seletor)` | foco e rolagem num elemento do template |
+
+Os comandos rodam no navegador depois de aplicar os estados da resposta, na
+ordem em que a ação os chamou.
+
+**O `event` na ação.** Além dos argumentos que a tag passa, uma ação pode
+receber o evento que a disparou, declarando o parâmetro `event`. A tag só
+diz qual ação chamar; o que a ação precisa saber do clique, da tecla ou do
+campo vem do `event`, qualquer que seja a tag:
+
+```erb
+<button data-id="<%= item.id %>" (click)="choose">Escolher</button>
+<input name="quantity" (change)="choose">
+<li tabindex="0" data-id="<%= message.id %>" (keydown)="handle_key"></li>
+```
+
+```ruby
+action def choose(event)
+  self.selected_id = Integer(event.target.data[:id]) if event.target.data[:id]
+  self.quantity = Integer(event.value) if event.target.name == "quantity"
+end
+
+action def handle_key(event)
+  hide_message(id: Integer(event.target.data[:id])) if event.key == "Delete"
+  self.selected = nil if event.key == "Escape"
+end
+
+arg :step, Integer
+action def bump(event, step: 1)                  # argumentos da tag e o event juntos
+  self.count += event.shift ? step * 10 : step
+end
+```
+
+- **Como chega:** o runtime vê no módulo compilado quais ações declaram
+  `event` e só nelas manda o evento no envelope. Uma ação sem `event`
+  continua como hoje, sem bytes a mais.
+- **O que tem:** um `Boto::View::Event` congelado, montado a partir do
+  `Event` do DOM, só com campos serializáveis:
+
+| Campo | De onde vem |
+|---|---|
+| `type` | `"click"`, `"keydown"`, `"change"`... |
+| `value`, `checked` | o campo que disparou (já existem no `event` do template) |
+| `key`, `ctrl`, `shift`, `alt`, `meta` | teclado (e as teclas modificadoras num clique) |
+| `x`, `y`, `button` | mouse |
+| `target.id`, `target.name`, `target.tag`, `target.data` | o elemento: id, name, tag e os `data-*` (Hash com chaves Symbol) |
+
+- **Entrada não confiável:** tudo no `event` vem do navegador, como Strings
+  e booleanos. A ação converte o que usar (`Integer(...)`), e nada nele
+  decide permissão: o endpoint chamado com `call_endpoint` confere de novo.
+  `target.data` só traz os atributos `data-*` do próprio elemento, até um
+  limite de tamanho (o envelope inteiro já tem limite).
+- **No navegador:** o `event` do template (`(input)="query = event.value"`)
+  ganha os mesmos campos, para o subconjunto que o compilador leva ao
+  navegador.
+- **Nos testes:** `Boto::View::Event.new(type: "click", target: { data:
+  { id: "3" } })` monta um evento para chamar a ação direto. Fora disso (uma API do navegador que a
+tabela não cobre), o caminho é um hook em `src/assets/hooks/`, como hoje.
 
 ### A regra é conferida
 
@@ -408,6 +533,13 @@ página de erro na montagem; num aviso do `subscribe`, o componente mantém o
   adivinha.
 - **`source` de componente:** roda com o principal do request e os plugins
   do endpoint, como o `call_endpoint`.
+- **Objetos do navegador:** o que vem do `localStorage`, do
+  `sessionStorage` e dos cookies é entrada do usuário, convertida pelo tipo
+  do `state`; nunca decide permissão (isso é do endpoint). O `boto check`
+  avisa sobre um `state` com `store:` e nome de segredo (`token`,
+  `password`...), porque o navegador guarda em texto puro; o cookie do
+  `:sessions` continua recusado; `browser.navigate` recusa URL de outro
+  host (open redirect).
 - O snapshot assinado e o `:csrf` das ações seguem como estão.
 
 ## Compatibilidade
@@ -427,6 +559,15 @@ ações por `call_endpoint`.
 ## Testes planejados
 
 - Componente com `source`: o endpoint roda com o principal do request.
+- `state ..., store:` (`:local`, `:session`, `:cookie`): valor guardado
+  aplicado ao montar, enviado nas ações, gravado de volta; valor inválido
+  volta ao `default`; `:cookie` renderizado já no GET (e2e).
+- `cookies`, `set_cookie` e `delete_cookie` na view; cookie do `:sessions`
+  recusado.
+- `browser`: cada comando, na ordem, depois dos estados; `navigate` para
+  outro host recusado.
+- `event` na ação: só as ações que o declaram recebem; cada campo por
+  tipo de evento; `target.data`; ação sem `event` com o envelope de hoje.
 - `subscribe`: o aviso roda o endpoint de novo; um principal que perdeu a
   permissão recebe o 403 do endpoint, não o dado.
 - `call_endpoint` no `mount` recusado.
@@ -453,4 +594,8 @@ ações por `call_endpoint`.
 - **Só o `boto check`, sem checagem em development:** a regra só seria
   vista ao rodar o check; o erro no momento da chamada ensina na hora.
 - **Passar o `env` à view:** abriria de novo a porta para a view decidir
-  com base no request, o que é papel do endpoint.
+  com base no request, o que é papel do endpoint. Os objetos do navegador
+  entram como uma API própria, que não traz o principal nem os headers.
+- **Expor o `localStorage` como Hash solto na view:** sem tipo, o valor do
+  navegador entraria sem conversão; o `state ..., store:` dá o tipo e a
+  reatividade de graça.

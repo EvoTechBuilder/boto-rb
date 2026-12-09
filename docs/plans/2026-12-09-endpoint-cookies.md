@@ -78,10 +78,9 @@ seguros, descritos no OpenAPI e no cliente TypeScript, e conferidos pelo
 ### 3. CLI: cliente TypeScript e `boto check`
 
 - **Objetivo:**
-  - O cliente gerado manda `credentials: "same-origin"` no `fetch` das
-    operações com `x-boto-cookies` (e no leitor de SSE, se a operação de
-    eventos tiver cookie). O parâmetro `in: cookie` não vira argumento da
-    função (o navegador manda o cookie sozinho).
+  - O parâmetro `in: cookie` não vira argumento da função gerada: o
+    navegador manda o cookie sozinho (o `fetch` já usa `credentials:
+    "same-origin"` por padrão, e o `EventSource` manda os da mesma origem).
   - Aviso do `boto check` (`warnings/endpoint_cookie_csrf.rb`): um endpoint
     com verbo que altera estado (`post`, `put`, `patch`, `delete`) que
     declara `cookie :x`, num projeto sem `:csrf`, quando o `sets_cookie :x`

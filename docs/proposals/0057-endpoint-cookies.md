@@ -68,7 +68,8 @@ end
   `domain:` declarados, que precisam ser os mesmos do `set_cookie`.
 - **OpenAPI:** o documento descreve os cookies (`in: cookie` nos
   parâmetros, `Set-Cookie` nos headers da resposta). O cliente TypeScript
-  gerado manda `credentials: "same-origin"` nas operações com cookie.
+  gerado não pede o cookie como argumento: o `fetch` já manda os cookies
+  da mesma origem.
 
 `get_cookie` de um cookie não declarado e `set_cookie` de um não declarado
 levantam `ArgumentError` no primeiro uso em development e test, e o

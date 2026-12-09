@@ -98,8 +98,9 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
   - `gems/boto-rb-web/lib/boto/view.rb`: `Boto::View < Boto::Component`
     com `layout`, `mount(retorno)`, `call_endpoint`, `reload`,
     `Boto::View::EndpointError` (`status`, `messages`) e
-    `Boto::View::LayerError`; sem `env`, `request`, `principal` nem
-    cookies; `call_endpoint` dentro do `mount` levanta `ArgumentError`.
+    `Boto::View::LayerError`; sem `env`, `request` nem `principal`
+    (cookies ficam, na task 7); `call_endpoint` dentro do `mount` levanta
+    `ArgumentError`.
   - `Registry`: views de `<NS>::Views`, cada uma ligada ao endpoint
     espelhado (sem endpoint, sem `get`/`query` ou sem `returns`:
     `RegistryError`); template obrigatório.
@@ -107,7 +108,8 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
     de `builder.endpoint(PageRoute.for(...))`; `PageResponder` monta a
     view com o retorno, renderiza com o layout e serve `ErrorPage` nos
     erros.
-  - Sai `page_endpoint.rb`, `page_route.rb` e `page_cookies.rb`.
+  - Sai `page_endpoint.rb` e `page_route.rb`; `page_cookies.rb` fica para
+    a task 7.
 - **Arquivos:** os acima, mais `web/registry.rb`, `web/runtime.rb`,
   `web/layouts.rb`, `web/view_loader.rb`, `web/error_page.rb`,
   `web/compiler/module_writer.rb` e `web/compiler/type_scope.rb`,
@@ -154,7 +156,36 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
 - **Depende de:** 5.
 - **Comando:** `cd gems/boto-rb-web && bundle exec rake test && npm test`.
 
-### 7. Web: fixture ponta a ponta e benchmark
+### 7. Web: objetos do navegador
+
+- **Objetivo:** a seção "Objetos do navegador" da proposta:
+  - `state ..., store: :local | :session | :cookie` (DSL, snapshot,
+    runtime JS que lê e grava o storage com a chave
+    `boto:<classe>:<state>`, conversão pelo tipo com volta ao `default`,
+    `:cookie` lido no GET);
+  - `cookies[:nome]`, `set_cookie` e `delete_cookie` na view e no
+    componente (o `PageCookies` passa a ser usado por eles; o env do
+    request chega pelo `Dispatcher` e pelo GET, sem ser exposto);
+  - `browser` (`location`, `language`, `time_zone`, `navigate`,
+    `replace`, `back`, `copy`, `focus`, `scroll_to`): leitura no servidor
+    e no subconjunto compilado; comandos enfileirados na resposta da ação
+    e rodados no navegador depois dos estados; `navigate` recusa outro
+    host.
+  - `action def nome(event)`: `Boto::View::Event` (campos da proposta),
+    o módulo compilado marca as ações que recebem o evento, o runtime o
+    monta a partir do `Event` do DOM só nelas; o `event` do template
+    ganha os mesmos campos.
+- **Arquivos:** `component.rb`, `component/definition.rb`,
+  `web/page_cookies.rb`, um novo `web/browser.rb`, `web/snapshot.rb`,
+  `web/dispatcher.rb`, `web/compiler/*` (o `browser` no subconjunto),
+  `assets/boto-web/runtime/*` (storage e comandos; orçamento de 15 KB).
+- **Testes:** `component/store_test.rb`, `component/action_event_test.rb`,
+  `web/browser_test.rb`, os testes
+  JS do storage e dos comandos, e um spec e2e (`browser-objects.spec.js`).
+- **Depende de:** 6.
+- **Comando:** `cd gems/boto-rb-web && bundle exec rake test && npm test`.
+
+### 8. Web: fixture ponta a ponta e benchmark
 
 - **Objetivo:** as 11 páginas da fixture `test/e2e/fixture/apps/shop`
   viram endpoint + view, o negócio dos `mount` vai para os endpoints, os
@@ -163,9 +194,9 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
 - **Arquivos:** `gems/boto-rb-web/test/e2e/fixture/apps/shop/src/**`,
   `test/e2e/*.spec.js` (só onde mudar), `benchmarks/apps/boto/web/**`.
 - **Testes:** `cd gems/boto-rb-web && npx playwright test`.
-- **Depende de:** 6.
+- **Depende de:** 7.
 
-### 8. CLI: gerador, template web e `boto check`
+### 9. CLI: gerador, template web e `boto check`
 
 - **Objetivo:**
   - `boto g view <feature>/<action> [get <rota>]` gera o endpoint (se
@@ -184,10 +215,10 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
 - **Testes:** os 7 de `test/` que citam `PageEndpoint`,
   `commands/generate/{view,component}_test.rb`, `commands/add/web_test.rb`,
   `warnings/view_layer_test.rb`.
-- **Depende de:** 4 (pode rodar em paralelo com 5 a 7).
+- **Depende de:** 4 (pode rodar em paralelo com 5 a 8).
 - **Comando:** `cd gems/boto-rb-cli && bundle exec rake test`.
 
-### 9. Fechamento (sem subagente)
+### 10. Fechamento (sem subagente)
 
 - Tutorial: `site/_tutorial/09-frontend/**` (endpoints, views, testes,
   `output.txt`) e `replay.sh`, rodado de verdade.
@@ -198,9 +229,9 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
 - `CLAUDE.md` pela skill `sync-claude-context`.
 - Suíte completa com e sem YJIT, prova do site e a release 2.0.0 pela
   skill `release`.
-- **Depende de:** 1 a 8 e a 0057.
+- **Depende de:** 1 a 9 e a 0057.
 
 ## Ordem
 
-0057 inteira; depois 1 e 3 em paralelo; 2; 4; então 5 → 6 → 7 em
-sequência e 8 em paralelo com elas; por fim 9.
+0057 inteira; depois 1 e 3 em paralelo; 2; 4; então 5 → 6 → 7 → 8 em
+sequência e 9 em paralelo com elas; por fim 10.
