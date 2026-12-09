@@ -109,6 +109,31 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
     end
   end
 
+  def test_a_layout_asking_a_missing_asset_fails_check
+    Dir.mktmpdir do |cwd|
+      write_web_solution(cwd, ROUTED_HOME)
+      write(cwd, "apps/painel/src/views/_layouts/application.html.erb", "<%= asset_path(\"nao.svg\") %>\n")
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "painel: src/views/_layouts/application.html.erb:1 asks asset_path(\"nao.svg\"), " \
+                           "but src/assets/nao.svg is not served"
+    end
+  end
+
+  def test_a_file_the_web_project_does_not_serve_is_pointed_out_by_check_without_failing
+    Dir.mktmpdir do |cwd|
+      write_web_solution(cwd, ROUTED_HOME)
+      write(cwd, "apps/painel/src/assets/notes.txt", "notes\n")
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_includes err, "painel: src/assets/notes.txt is not served"
+    end
+  end
+
   def test_a_solution_without_a_web_project_has_no_web_warnings
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
