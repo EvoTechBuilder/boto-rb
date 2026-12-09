@@ -25,6 +25,22 @@ module Boto
         def to_response = Boto::Problem.response(status, detail: detail, code: code)
       end
 
+      # The :auth plugin of the target refused the request: its status (401) and challenge headers.
+      class Rejected < Boto::Error
+        attr_reader :status, :headers
+
+        def initialize(status, headers)
+          @status = status
+          @headers = headers
+          super(nil)
+        end
+
+        def to_response = Boto::Problem.response(status, headers: headers.except(CONTENT_TYPE))
+      end
+
+      AUTHENTICATED_STATUS = 200
+      AUTHENTICATED = ->(_env) { [AUTHENTICATED_STATUS, {}.freeze, [].freeze] }
+      CONTENT_TYPE = "content-type"
       EVENTS_MESSAGE = "%<name>s declares events, so it cannot be invoked in process"
       UNREGISTERED_MESSAGE = "%<endpoint>s is not an endpoint of this app (%<from>s -> %<to>s)"
       AUTHENTICATE_MESSAGE = "%<to>s is called by %<from>s, which already authenticated: declare the same authenticate"
@@ -39,6 +55,7 @@ module Boto
       # params are keyword args of the endpoint, Strings are coerced as in HTTP. Errors of the call are raised as-is.
       def invoke(endpoint_class, env, **params)
         entry = running_entry!(endpoint_class)
+        authenticate!(endpoint_class, env)
         args = arguments(entry, params)
         entry.guard&.check!(env, args)
         opened = open_count(env)
@@ -57,6 +74,16 @@ module Boto
       end
 
       private
+
+      # The target's own :auth runs against the request: the caller may skip :auth or use another strategy, and a
+      # principal left in the env by it must not open an endpoint that authenticates differently.
+      def authenticate!(endpoint_class, env)
+        auth = @catalog.auth_by_endpoint[endpoint_class]
+        return unless auth
+
+        status, headers, = auth.call(env, AUTHENTICATED)
+        raise Rejected.new(status, headers) unless status == AUTHENTICATED_STATUS
+      end
 
       def running_entry!(endpoint_class)
         entry = @catalog.entry_for(endpoint_class)

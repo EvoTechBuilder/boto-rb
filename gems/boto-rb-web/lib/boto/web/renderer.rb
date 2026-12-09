@@ -35,8 +35,9 @@ module Boto
       end
 
       # The child's inputs ride in data-inputs, so the browser refreshes them after each morph of the parent.
-      def render_child(klass, inputs:, tag:, path:, attrs:)
-        instance = klass.build(**inputs)
+      # shortcut: sources run one after another; run them with Boto.concurrently once the render collects children before mounting
+      def render_child(klass, inputs:, tag:, path:, attrs:, invoker: nil)
+        instance = klass.build(invoker:, **inputs)
         render_root(instance, tag:, path:, attrs: attrs + Html.attr("data-inputs", inputs_json(instance)))
       end
 

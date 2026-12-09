@@ -10,6 +10,12 @@ require "support/shop/src/endpoints/products/show"
 require "support/shop/src/endpoints/cart/add"
 require "support/shop/src/views/products/index"
 require "support/shop/src/views/products/show"
+require "support/shop/src/schemas/me_schema"
+require "support/shop/src/schemas/stock_schema"
+require "support/shop/src/endpoints/me/show"
+require "support/shop/src/endpoints/products/stock"
+require "support/shop/src/components/current_user"
+require "support/shop/src/components/stock_badge"
 
 # The actions and the refresh of an endpoint view: they run through the endpoint it mirrors, and the snapshot signs the
 # params of that endpoint.

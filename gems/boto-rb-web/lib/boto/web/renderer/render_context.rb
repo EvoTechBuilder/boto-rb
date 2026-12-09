@@ -29,7 +29,8 @@ module Boto
         # The index comes from the template (see ErbSource#slot_code), so a block renders the same paths.
         def child(selector, inputs, attrs, index)
           klass = @renderer.component_for(selector)
-          @renderer.render_child(klass, inputs:, tag: selector, path: "#{selector}:#{index}", attrs:)
+          @renderer.render_child(klass, inputs:, tag: selector, path: "#{selector}:#{index}", attrs:,
+                                        invoker: @instance.invoker)
         end
       end
     end

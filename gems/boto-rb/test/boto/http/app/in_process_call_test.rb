@@ -20,6 +20,25 @@ module InProcessFakes
     def configure(**) = nil
   end
 
+  # A real :auth refuses a request without credentials: 401 with a challenge, the stack never reached.
+  class StrictAuth < Boto::Plugin
+    CHALLENGE = { "www-authenticate" => "Bearer" }.freeze
+
+    def self.plugin_name = :auth
+
+    def call(env, app)
+      user = env["HTTP_X_USER"]
+      return Boto::Problem.response(401, headers: CHALLENGE) unless user
+
+      env["boto.principal"] = user
+      app.call(env)
+    end
+
+    private
+
+    def configure(**) = nil
+  end
+
   # Counts per key and raises TooManyRequests past the limit. Passed as the project plugin, so the endpoint does not
   # fall back to the standalone :rate_limit lookup (which other tests may or may not have loaded).
   class RateLimit < Boto::Plugin
@@ -366,9 +385,41 @@ class Boto::App::InProcessCallTest < Minitest::Test
     assert_equal({ "id" => 7, "name" => "Ana" }, JSON.parse(response.body))
   end
 
+  def test_the_targets_auth_refuses_a_request_without_credentials
+    _app, builder = boot_strict
+
+    error = assert_raises(Boto::App::InProcessCall::Rejected) { builder.invoke(InProcessAuthShop::Auth::Open, env) }
+
+    assert_equal 401, error.status
+    assert_equal "Bearer", error.to_response[1]["www-authenticate"]
+  end
+
+  def test_the_targets_auth_lets_an_authenticated_request_through
+    _app, builder = boot_strict
+    request = Rack::MockRequest.env_for("/", "HTTP_X_USER" => "ana")
+
+    assert_equal({ ok: true }, builder.invoke(InProcessAuthShop::Auth::Open, request))
+    assert_equal "ana", request["boto.principal"]
+  end
+
+  def test_a_target_that_skips_auth_runs_without_credentials
+    _app, builder = boot_strict
+
+    assert_equal({ ok: true }, builder.invoke(InProcessAuthShop::Auth::Public, env))
+  end
+
   private
 
   def env = Rack::MockRequest.env_for("/")
+
+  def boot_strict
+    builder = nil
+    plugins = [InProcessFakes::StrictAuth.new(env_name: "production"),
+               InProcessFakes::RateLimit.new(env_name: "production")]
+    app = Boto::App.new(namespace: InProcessAuthShop, plugins:, env_name: "production", error_output: StringIO.new,
+                        extensions: [->(kept) { builder = kept }])
+    [app, builder]
+  end
 
   def env_with_principal(user)
     Rack::MockRequest.env_for("/").merge("boto.principal" => user)

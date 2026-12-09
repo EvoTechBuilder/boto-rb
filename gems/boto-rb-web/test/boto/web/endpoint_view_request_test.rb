@@ -9,6 +9,12 @@ require "support/shop/src/endpoints/products/index"
 require "support/shop/src/endpoints/products/show"
 require "support/shop/src/views/products/index"
 require "support/shop/src/views/products/show"
+require "support/shop/src/schemas/me_schema"
+require "support/shop/src/schemas/stock_schema"
+require "support/shop/src/endpoints/me/show"
+require "support/shop/src/endpoints/products/stock"
+require "support/shop/src/components/current_user"
+require "support/shop/src/components/stock_badge"
 
 # An endpoint with a view answers HTML to a browser and its JSON to any other client, through a whole Boto::App.
 class Boto::Web::EndpointViewRequestTest < Minitest::Test

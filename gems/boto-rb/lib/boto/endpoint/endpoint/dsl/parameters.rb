@@ -12,6 +12,8 @@ module Boto
         def params
           @params ||= Boto::Params.new
         end
+
+        def declared_param_types = params.declared_types
       end
     end
   end

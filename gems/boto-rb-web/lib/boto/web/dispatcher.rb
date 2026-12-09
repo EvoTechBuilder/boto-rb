@@ -7,10 +7,11 @@ module Boto
     class Dispatcher
       class UnknownAction < Boto::Error::BadRequest; end
 
-      def initialize(snapshot:, renderer:, registry:, route_labels: RouteLabels::NONE)
+      def initialize(snapshot:, renderer:, registry:, route_labels: RouteLabels::NONE, error_output: $stderr)
         @snapshot = snapshot
         @renderer = renderer
         @route_labels = route_labels
+        @error_output = error_output
         @views = ViewLoader.new(snapshot:, registry:)
         @children = ChildPath.new(renderer:, registry:)
       end
@@ -18,7 +19,7 @@ module Boto
       # The env is the request of this call: the page reads it (cookies, session); the invoker runs the endpoints of a
       # view's action. Neither is kept on the dispatcher.
       def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil)
-        return mount(envelope, env) if envelope["kind"] == "mount"
+        return mount(envelope, env, invoker) if envelope["kind"] == "mount"
 
         view, component = load_targets(envelope, env, invoker)
         instance = component || view
@@ -38,18 +39,19 @@ module Boto
         return [page(envelope, env, invoker:, changed: envelope["changed"]), nil] if envelope["path"].empty?
 
         view = page(envelope, env, invoker:)
-        [view, load_component(view, envelope)]
+        [view, load_component(view, envelope, invoker)]
       end
 
-      # Only the page gets the request, and only a view gets the invoker: a child component has neither.
+      # Only the page gets the request (env); a view gets the invoker, and so do its children: only a source runs with it.
       def page(envelope, env, invoker: nil, changed: {})
         view = @views.call(envelope["view"], changed:)
         view.is_a?(Boto::View) ? view.attach_invoker(invoker) : view.attach_request(env)
       end
 
-      def load_component(view, envelope)
+      def load_component(view, envelope, invoker)
         klass = @children.class_at(view.class, envelope["path"])
-        @snapshot.load(envelope["component"], component: klass, changed: envelope["changed"], inputs: refresh_inputs(envelope))
+        @snapshot.load(envelope["component"], component: klass, changed: envelope["changed"],
+                                              inputs: refresh_inputs(envelope)).attach_invoker(invoker)
       end
 
       # Only a child's refresh carries inputs: they are coerced by the input types before the refresh runs.
@@ -58,12 +60,12 @@ module Boto
       end
 
       # The server renders a child the browser just added: its snapshot is new, so only the page and the path are read.
-      def mount(envelope, env)
-        view = page(envelope, env)
+      def mount(envelope, env, invoker)
+        view = page(envelope, env, invoker:)
         klass = @children.class_at(view.class, envelope["path"])
         label_route(env, klass, :mount)
         segment = envelope["path"].last
-        html = @renderer.render_child(klass, inputs: mount_inputs(klass, envelope["inputs"]),
+        html = @renderer.render_child(klass, inputs: mount_inputs(klass, envelope["inputs"]), invoker:,
                                              tag: segment.rpartition(":").first, path: segment, attrs: "")
         [200, Protocol.mounted(html)]
       end
@@ -84,9 +86,15 @@ module Boto
         changed_blocks(instance, envelope["changed"])
       end
 
+      # A source that fails on a refresh keeps the component's state and logs the error; the view's refresh raises it.
       def refresh(instance, env)
         label_route(env, instance.class, :refresh)
         instance.refresh
+      rescue Boto::Error => error
+        raise unless instance.class.definition.source
+
+        @error_output.puts "#{instance.class.name}: refresh kept its state, the source failed: #{error.message}"
+        nil
       end
 
       # The label is written once the action is found, so a 422 on its args still names the action.

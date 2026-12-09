@@ -16,6 +16,12 @@ module Boto
       error.errors
     end
 
+    def test_declared_types_keep_the_type_each_param_was_declared_with
+      params = Params.new.declare(:id, Integer).declare(:tags, [String], required: false)
+
+      assert_equal({ id: Integer, tags: [String] }, params.declared_types)
+    end
+
     def test_string_accepts_only_strings
       params = Params.new.declare(:name, String)
       assert_equal({ name: "ana" }, call(params, query: { "name" => "ana" }))

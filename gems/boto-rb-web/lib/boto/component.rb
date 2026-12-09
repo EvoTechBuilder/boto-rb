@@ -37,14 +37,22 @@ module Boto
         definition.channels_block = block
       end
 
+      # The endpoint the mount takes its data from: its return is the mount's argument (see Component::Source).
+      def source(endpoint, **mapping)
+        raise ArgumentError, "#{name} declares its source twice" if definition.source
+
+        definition.source = Source.new(endpoint:, mapping: mapping.freeze)
+      end
+
       # The HTML of the instance's template, as the page renders it: for tests, with no app or server.
       def render(instance) = Boto::Web::TemplatePreview.render(instance)
 
-      def build(**attrs)
+      # invoker: the request's endpoint invoker, needed only by a component with a source.
+      def build(invoker: nil, **attrs)
         check_known_attributes!(attrs)
         inputs = coerce_inputs(attrs.slice(*definition.input_names))
-        instance = new(inputs, attrs.slice(*definition.state_names))
-        instance.mount
+        instance = new(inputs, attrs.slice(*definition.state_names), invoker:)
+        instance.run_mount
         instance.clear_changes!
         instance
       end
@@ -65,8 +73,9 @@ module Boto
       end
     end
 
-    def initialize(inputs, states = {})
+    def initialize(inputs, states = {}, invoker: nil)
       @inputs = inputs.freeze
+      @invoker = invoker
       @values = {}
       @changed = {}
       @events = []
@@ -74,11 +83,23 @@ module Boto
       states.each { |name, value| write_state(name, value) }
     end
 
-    attr_reader :events
+    attr_reader :events, :invoker
+
+    # The invoker of the request this instance renders in: only a source runs an endpoint with it.
+    def attach_invoker(invoker)
+      @invoker = invoker
+      self
+    end
 
     def mount; end
 
-    def refresh = mount
+    def refresh = run_mount
+
+    # The mount of a build or a refresh: a component with a source mounts its endpoint's return, the others nothing.
+    def run_mount
+      source = self.class.definition.source
+      source ? mount(source.fetch(@invoker, @inputs)) : mount
+    end
 
     def pending?(_name) = false
 

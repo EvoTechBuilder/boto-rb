@@ -40,6 +40,9 @@ module Boto
       # The params of the mirrored endpoint: read from the request, kept in the snapshot and read again on a reload.
       def params = endpoint.params
 
+      # The view's params are the endpoint's, so the templates compile against the types the endpoint declares.
+      def declared_params = endpoint.declared_param_types
+
       # Symbol name of the layout in _layouts/, or false for a view without one. Inherited by subclasses.
       def layout(name = nil)
         return declare_layout(name) unless name.nil?
@@ -83,15 +86,8 @@ module Boto
     end
 
     def initialize(inputs, states = {}, invoker: nil)
-      super(inputs, states)
-      @invoker = invoker
+      super(inputs, states, invoker:)
       @loading = false
-    end
-
-    # The invoker of the request that runs the view's action: the view never holds the env.
-    def attach_invoker(invoker)
-      @invoker = invoker
-      self
     end
 
     # The default view has nothing to read from the endpoint's return.

@@ -10,6 +10,12 @@ require "support/shop_layout"
 require "support/shop/src/schemas/product_schema"
 require "support/shop/src/endpoints/products/show"
 require "support/shop/src/views/products/show"
+require "support/shop/src/schemas/me_schema"
+require "support/shop/src/schemas/stock_schema"
+require "support/shop/src/endpoints/me/show"
+require "support/shop/src/endpoints/products/stock"
+require "support/shop/src/components/current_user"
+require "support/shop/src/components/stock_badge"
 
 # The live stream of an endpoint view: it subscribes to the channels of the view, with the params of its endpoint.
 class Boto::Web::EndpointViewStreamTest < Minitest::Test

@@ -3,7 +3,7 @@
 module Boto
   # Declares typed request params and extracts them from path, query and body.
   class Params
-    Definition = Data.define(:name, :key, :type, :default, :required, :list)
+    Definition = Data.define(:name, :key, :type, :declared_type, :default, :required, :list)
 
     MISSING = Object.new.freeze
     EMPTY = {}.freeze
@@ -29,6 +29,9 @@ module Boto
     end
 
     attr_reader :definitions
+
+    # The types as the class declared them (Integer, [String]): what a view's template compiles against.
+    def declared_types = @definitions.to_h { [_1.name, _1.declared_type] }
 
     def freeze
       @definitions.freeze
@@ -58,6 +61,7 @@ module Boto
         name: name,
         key: name.name,
         type: Types.build(type, **constraints),
+        declared_type: type,
         default: default,
         required: required && default.equal?(MISSING),
         list: type.is_a?(Array)

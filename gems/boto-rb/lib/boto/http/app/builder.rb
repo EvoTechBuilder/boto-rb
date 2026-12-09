@@ -62,6 +62,11 @@ module Boto
         @labels << RouteLabel.new(verb: verb.freeze, route: route.freeze, operation: nil, kind: kind, endpoint: nil)
       end
 
+      # Boot only: the entry of an endpoint of this app (nil for any other class), to check what an extension declares.
+      def endpoint_entry(endpoint_class)
+        @catalog.entry_for(endpoint_class)
+      end
+
       # An endpoint run without a route of its own, for an extension's own route to call through #run.
       def unrouted_entry(endpoint, route)
         @catalog.unrouted_entry(endpoint, route)

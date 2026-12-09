@@ -43,7 +43,7 @@ module Boto
       # The type of one keyword of an action, declared by `arg` right above the `action def`.
       Arg = Data.define(:name, :type, :declared_type)
 
-      attr_accessor :selector, :channels_block
+      attr_accessor :selector, :channels_block, :source
       attr_reader :inputs, :states, :computeds, :actions, :pending_args
 
       def initialize
