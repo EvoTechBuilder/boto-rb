@@ -20,9 +20,10 @@ module Boto
         end
       end
 
-      # The snapshot of a project: its key comes from the env (or the development fallback), its lifetime from app.web.
-      def self.build(env:, environment:, ttl:, clock: -> { Time.now })
-        key = SecretKey.subkey(:snapshot, secret: SecretKey.secret(env:, environment:))
+      # The snapshot of a project: its key comes from the env, then its credentials (or the development fallback);
+      # its lifetime from app.web.
+      def self.build(env:, environment:, ttl:, credentials: nil, clock: -> { Time.now })
+        key = SecretKey.subkey(:snapshot, secret: SecretKey.secret(env:, environment:, credentials:))
         new(key:, ttl:, clock:)
       end
 

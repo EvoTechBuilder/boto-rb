@@ -4,6 +4,7 @@ require "test_helper"
 
 class SecuritySecretKeyTest < Minitest::Test
   SECRET = "0123456789abcdef0123456789abcdef-secret"
+  OTHER_SECRET = "fedcba9876543210fedcba9876543210-other"
 
   def test_subkey_is_32_bytes
     assert_equal 32, Boto::Security::SecretKey.subkey(:snapshot, secret: SECRET).bytesize
@@ -36,8 +37,46 @@ class SecuritySecretKeyTest < Minitest::Test
       Boto::Security::SecretKey.secret(env: {}, environment: "production")
     end
 
-    assert_includes error.message, "BOTO_SECRET_KEY is required outside development"
+    assert_includes error.message, "BOTO_SECRET_KEY (or secret_key in the project's credentials) is required outside development"
     assert_includes error.message, "ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
+  end
+
+  def test_secret_comes_from_the_credentials_when_the_env_has_none
+    credentials = Boto::Credentials.new({ secret_key: SECRET }, project: "loja")
+
+    assert_equal SECRET, Boto::Security::SecretKey.secret(env: {}, environment: "production", credentials: credentials)
+  end
+
+  def test_env_wins_over_the_credentials
+    credentials = Boto::Credentials.new({ secret_key: OTHER_SECRET }, project: "loja")
+
+    assert_equal SECRET,
+                 Boto::Security::SecretKey.secret(env: { "BOTO_SECRET_KEY" => SECRET }, environment: "production",
+                                                  credentials: credentials)
+  end
+
+  def test_empty_credentials_key_falls_back_to_the_missing_error
+    credentials = Boto::Credentials.new({ secret_key: "" }, project: "loja")
+
+    assert_raises(Boto::Security::SecretKey::Missing) do
+      Boto::Security::SecretKey.secret(env: {}, environment: "production", credentials: credentials)
+    end
+  end
+
+  def test_credentials_without_the_key_keep_the_development_fallback
+    credentials = Boto::Credentials.new({ other: "x" }, project: "loja")
+
+    assert_equal SECRET,
+                 Boto::Security::SecretKey.secret(env: {}, environment: "development", credentials: credentials,
+                                                  generate: -> { SECRET })
+  end
+
+  def test_credentials_file_without_its_key_raises_instead_of_falling_back
+    credentials = Boto::Credentials.missing_key(project: "loja", message: "no key for loja")
+
+    assert_raises(Boto::Credentials::MissingKey) do
+      Boto::Security::SecretKey.secret(env: {}, environment: "development", credentials: credentials)
+    end
   end
 
   def test_production_with_an_empty_key_raises

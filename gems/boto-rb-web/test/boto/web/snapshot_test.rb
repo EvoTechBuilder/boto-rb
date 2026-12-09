@@ -224,6 +224,14 @@ class SnapshotTest < Minitest::Test
     assert_instance_of SnapshotTestCart, @snapshot.load(token)
   end
 
+  def test_build_takes_the_key_from_the_project_credentials_in_production
+    credentials = Boto::Credentials.new({ secret_key: SECRET }, project: "loja")
+    snapshot = Boto::Web::Snapshot.build(env: {}, environment: "production", ttl: TTL, credentials: credentials,
+                                         clock: -> { Time.at(@now) })
+
+    assert_instance_of SnapshotTestCart, snapshot.load(snapshot.dump(cart))
+  end
+
   def test_custom_snapshot_ttl_expires_the_token_at_its_own_limit
     snapshot = Boto::Web::Snapshot.build(env: { "BOTO_SECRET_KEY" => SECRET }, environment: "production", ttl: 60,
                                          clock: -> { Time.at(@now) })

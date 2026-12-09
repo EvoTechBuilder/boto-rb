@@ -15,15 +15,20 @@ module Boto
       DEVELOPMENT = "development"
       GENERATE_HINT = "generate one with: ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
       GENERATE = -> { SecureRandom.hex(32) }
+      CREDENTIALS_KEY = :secret_key
+      MISSING_MESSAGE = "#{ENV_NAME} (or #{CREDENTIALS_KEY} in the project's credentials) " \
+                        "is required outside development: #{GENERATE_HINT}"
 
-      # The project's secret: from env. Without one, development gets a random secret (valid until the process restarts);
-      # any other environment fails the boot.
-      def self.secret(env:, environment:, generate: GENERATE)
+      # The project's secret: from env, then from its credentials. Without either, development gets a random secret
+      # (valid until the process restarts); any other environment fails the boot.
+      def self.secret(env:, environment:, credentials: nil, generate: GENERATE)
         value = env[ENV_NAME]
         return value unless value.nil? || value.empty?
+        stored = credentials&.dig(CREDENTIALS_KEY)
+        return stored if stored.is_a?(String) && !stored.empty?
         return generate.call if environment.to_s == DEVELOPMENT
 
-        raise Missing, "#{ENV_NAME} is required outside development: #{GENERATE_HINT}"
+        raise Missing, MISSING_MESSAGE
       end
 
       def self.subkey(purpose, secret:)

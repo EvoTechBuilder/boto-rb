@@ -52,7 +52,7 @@ module Boto
       end
 
       def session_key
-        secret = Boto::Security::SecretKey.secret(env: env || {}, environment: env_name)
+        secret = Boto::Security::SecretKey.secret(env: env || {}, environment: env_name, credentials: project_credentials)
         Boto::Security::SecretKey.subkey(KEY_PURPOSE, secret: secret)
       end
 

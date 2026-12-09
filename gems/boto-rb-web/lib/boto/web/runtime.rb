@@ -8,14 +8,15 @@ module Boto
       attr_reader :registry, :views, :renderer, :modules, :dispatcher, :layouts, :project_name, :route_labels
 
       # layout: the project's Boto::ProjectLayout (nil in tests): where the templates and the _layouts folder are.
-      def self.build(namespace:, env:, environment:, options:, layout: nil, clock: -> { Time.now })
+      def self.build(namespace:, env:, environment:, options:, credentials: nil, layout: nil, clock: -> { Time.now })
         settings = Settings.new(**options)
         helpers = project_helpers(namespace)
         locator = TemplateLocator.new(layout)
         scope = ->(klass) { ScopedCss.attribute(klass, locator) }
         registry = Registry.from_namespace(namespace, locator:)
         route_labels = RouteLabels.new(registry:, namespace:)
-        snapshot = Snapshot.build(env: env, environment: environment, ttl: settings.snapshot_ttl, clock: clock)
+        snapshot = Snapshot.build(env: env, environment: environment, credentials: credentials,
+                                  ttl: settings.snapshot_ttl, clock: clock)
         renderer = Renderer.new(snapshot: snapshot, registry: registry, scope: scope, helpers: helpers.modules,
                                 client_helper_names: helpers.client_helper_names)
         layouts = Layouts.load(dir: layout&.layouts_root, helpers: renderer.helpers).tap { _1.check!(registry.views) }

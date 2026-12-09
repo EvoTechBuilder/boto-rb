@@ -187,7 +187,15 @@ class SessionsTest < Minitest::Test
   def test_production_without_a_key_fails_at_boot
     error = assert_raises(Boto::Security::SecretKey::Missing) { build(secret: nil) }
 
-    assert_includes error.message, "BOTO_SECRET_KEY is required outside development"
+    assert_includes error.message, "BOTO_SECRET_KEY (or secret_key in the project's credentials) is required outside development"
+  end
+
+  def test_production_takes_the_key_from_the_project_credentials
+    credentials = Boto::Credentials.new({ secret_key: SECRET }, project: "painel")
+    plugin = build(secret: nil, project_credentials: credentials)
+    cookie = cookie_pair(writing(plugin)[1])
+
+    assert_equal "ana", read_back(plugin, cookie)
   end
 
   def test_session_is_also_reachable_through_request_session
