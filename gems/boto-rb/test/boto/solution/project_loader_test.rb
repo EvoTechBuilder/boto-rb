@@ -75,18 +75,13 @@ class Boto::ProjectLoaderTest < Minitest::Test
     end
   end
 
-  def test_legacy_middleware_name_resolves_and_warns_once
+  def test_legacy_middleware_name_no_longer_resolves
     Dir.mktmpdir do |root|
       write_file(root, "apps/pedidos/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
       @loader = load_project(root)
 
-      _out, err = capture_io do
-        assert_same Pedidos::Middlewares::RequestId, Pedidos::RequestId
-        assert_same Pedidos::Middlewares::RequestId, Pedidos::RequestId
-      end
-
-      assert_equal 1, err.scan("Pedidos::RequestId is deprecated").size
-      assert_includes err, "use Pedidos::Middlewares::RequestId"
+      assert_raises(NameError) { Pedidos::RequestId }
+      assert Pedidos::Middlewares::RequestId.ok
     end
   end
 
@@ -296,7 +291,9 @@ class Boto::ProjectLoaderTest < Minitest::Test
       error = assert_raises(Boto::App::BootError) { @loader.eager_load }
 
       assert_includes error.message, 'project "pedidos": middlewares/request_id.rb must define Pedidos::Middlewares::RequestId'
-      assert_includes error.message, "Fix: rename the class to Pedidos::Middlewares::RequestId; references to Pedidos::RequestId keep working"
+      assert_includes error.message, "Fix: rename the class to Pedidos::Middlewares::RequestId"
+      refute_includes error.message, "keep working"
+      refute_includes error.message, "Pedidos::RequestId"
       # The file defined the old name before Zeitwerk complained, and unload does not track that constant.
       Pedidos.send(:remove_const, :RequestId)
     end

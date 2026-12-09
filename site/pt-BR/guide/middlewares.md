@@ -57,7 +57,5 @@ end
   um `Boto::Error`, que vira resposta JSON como em qualquer endpoint.
 - A mesma instância atende todos os requests: não guarde estado do request
   em variáveis de instância.
-- Os arquivos de `src/middlewares/` carregam sob `Pedidos::Middlewares` (0.29).
-  Referências ao nome antigo (`Pedidos::RequestId`) funcionam com aviso até a
-  1.0, mas a classe do arquivo precisa ter o nome novo; senão o boot falha e
-  diz a correção. O `boto check` aponta os arquivos antes de atualizar.
+- Os arquivos de `src/middlewares/` carregam sob `Pedidos::Middlewares`. Uma
+  classe com outro nome no arquivo faz o boot falhar, com a correção.

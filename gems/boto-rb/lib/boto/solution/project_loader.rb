@@ -16,8 +16,7 @@ module Boto
     MISNAMED_FILE = /expected file (?<path>.+) to define constant (?<constant>[\w:]+), but didn't/
     MISNAMED_MIDDLEWARE_MESSAGE = %(project "%<project>s": %<file>s must define %<constant>s ) +
                                   "(0.29 loads the middlewares folder under %<namespace>s)"
-    MISNAMED_MIDDLEWARE_FIX = "Fix: rename the class to %<constant>s; references to %<legacy>s keep working, " \
-                              "with a warning, until 1.0"
+    MISNAMED_MIDDLEWARE_FIX = "Fix: rename the class to %<constant>s"
 
     attr_reader :namespace
 
@@ -40,7 +39,6 @@ module Boto
       verify_roots_inside_project
       @loader.ignore(*@layout.ignored)
       push_dirs
-      @namespace.extend(LegacyMiddlewareAliases)
       @loader.setup
       @set_up = true
       self
@@ -119,10 +117,9 @@ module Boto
 
     def misnamed_middleware_message(file, constant)
       middlewares = "#{@namespace.name}::#{MIDDLEWARES_NAMESPACE}"
-      legacy = "#{@namespace.name}::#{constant.delete_prefix("#{middlewares}::")}"
       message = format(MISNAMED_MIDDLEWARE_MESSAGE, project: @project.name, file: file, constant: constant,
                                                     namespace: middlewares)
-      "#{message}\n#{format(MISNAMED_MIDDLEWARE_FIX, constant: constant, legacy: legacy)}"
+      "#{message}\n#{format(MISNAMED_MIDDLEWARE_FIX, constant: constant)}"
     end
   end
 end

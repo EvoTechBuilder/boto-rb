@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Removed
 
+- `boto-rb`: the old middleware names outside `Middlewares` (`Pedidos::RequestId`); use `Pedidos::Middlewares::RequestId` (proposal 0054).
 - `boto-rb-security`: the aliases `Boto::Plugins::Auth::Bearer`, `Basic`, `ApiKey`, `Jwt` and `Signature`; use `Boto::Authentication::*` (proposal 0054).
 
 ### Fixed

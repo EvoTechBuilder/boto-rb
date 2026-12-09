@@ -57,8 +57,6 @@ end
   `Boto::Error`, which becomes a JSON response like in any endpoint.
 - The same instance serves every request: do not keep request state in
   instance variables.
-- The files in `src/middlewares/` load under `Pedidos::Middlewares` (0.29).
-  References to the old name (`Pedidos::RequestId`) work with a warning until
-  1.0, but the class in the file must have the new name; otherwise the boot fails and
-  says how to fix it. `boto check` points out the files before you update.
+- The files in `src/middlewares/` load under `Pedidos::Middlewares`. A class
+  in the file with another name makes the boot fail, saying how to fix it.
 </content>
