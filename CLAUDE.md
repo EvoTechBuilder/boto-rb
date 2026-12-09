@@ -184,11 +184,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
-  `app.use`, `config/environments/<env>.rb`, ordem de plugins diferente da
-  anterior à 0034, `:telemetry` sem `BOTO_MONITOR_URL` ou com `browser: { sample: 1.0 }` em
+  `:telemetry` sem `BOTO_MONITOR_URL` ou com `browser: { sample: 1.0 }` em
   produção e pastas
-  extras que passam a ser carregadas, proposta 0038, e middlewares ainda com o
-  nome sem `Middlewares`, proposta 0039; falha com o cliente de um spa
+  extras que passam a ser carregadas, proposta 0038; falha com o cliente de um spa
   desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
   e avisa sobre endpoint `GET /` num gateway; avisa sobre endpoint com
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
@@ -250,7 +248,7 @@ apps/pedidos/
 │   ├── app.rb           # Boto.configure: api_version, middleware, uploads (todos os ambientes)
 │   ├── plugins.rb       # Boto::Plugin.configure: plugins, na ordem em que rodam
 │   ├── environments/    # <env>/app.rb e <env>/plugins.rb: mudam opções ou removem
-│   └── database.yml     # banco por ambiente (ERB com o env do projeto); liga o :database
+│   └── database.yml     # conexão por ambiente (ERB com o env do projeto): url e/ou campos, pool, opções do PostgreSQL; liga o :database
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
 ├── src/                 # o código (proposta 0048); raiz do namespace
 │   ├── endpoints/       # um endpoint por classe
@@ -301,8 +299,8 @@ A estrutura acima é a padrão (o `boto add` a cria), não a única:
 
 - **Pastas padrão e as de `paths:`** são raiz do namespace (`src/models/order.rb`
   -> `Pedidos::Order`), exceto a de middlewares, que carrega sob
-  `Pedidos::Middlewares` (proposta 0039; o nome antigo resolve com aviso até
-  a 1.0, mas o arquivo precisa definir o nome novo). O Botofile declara o `paths:`, por exemplo
+  `Pedidos::Middlewares` (proposta 0039; o arquivo com outro nome falha no
+  boot). O Botofile declara o `paths:`, por exemplo
   `project "pedidos", template: :webapi, paths: { models: "domain/models" }`,
   com as chaves `endpoints`, `middlewares`, `operations`, `models`,
   `repositories`, `schemas`, `migrations` e `ignore`, sempre relativas à pasta
@@ -421,8 +419,10 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   (`apps/pedidos/endpoints/users/show.rb` -> `Pedidos::Users::Show`).
 - **Plugins no nível do projeto**, nunca dentro dos endpoints. Núcleo mínimo;
   telemetria, auth, CORS etc. são plugins, declarados em `config/plugins.rb`
-  na ordem em que rodam (proposta 0034); `app.use` e
-  `config/environments/<env>.rb` ainda funcionam com aviso e saem na 1.0.
+  na ordem em que rodam (proposta 0034). `app.use` e
+  `config/environments/<env>.rb` saíram na 1.0 (proposta 0054): param o boot
+  com `Boto::Configuration::RemovedError`, que diz para onde mover; à mão, a
+  `Configuration` declara com `declare_plugin`.
   ```ruby
   # apps/pedidos/config/plugins.rb
   Boto::Plugin.configure do |plugin|
@@ -597,8 +597,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `authenticate(dado)`, que o projeto sobrescreve numa subclasse (pasta
     recomendada `middlewares/auth/`); o retorno é o `principal`, `nil` é 401.
     `strategy:`/`authenticate` aceitam o símbolo (atalho do nome da classe) ou
-    a subclasse; uma estratégia por endpoint. `Boto::Plugins::Auth::*` são
-    aliases depreciados até a 1.0.
+    a subclasse; uma estratégia por endpoint.
   - **No endpoint:** `authorize { |principal, id:| }` (403, montado no boot
     num `Guard` do `Entry`), `rate_limit limit:, period:, key:` (store do
     `:rate_limit` do projeto, chave em digest, conta antes do `authorize`,
@@ -648,8 +647,10 @@ planos em `docs/plans/`.
   inglês e português, tutorial de 11 capítulos rodado de verdade, guia e
   referência; o README só aponta para ele) e geradores entre projetos
   (proposta 0046) e o management-ui (proposta 0047: painel e monitor fora
-  do gateway); faltam exemplos e o beta num serviço real da Evo antes do
-  lançamento público.
+  do gateway) e a remoção das depreciações da 1.0 (proposta 0054: `app.use`,
+  arquivo único por ambiente, aliases de middleware e de auth, `:database,
+  url:`; o `database.yml` ganhou campos e opções do PostgreSQL); faltam
+  exemplos e o beta num serviço real da Evo antes do lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

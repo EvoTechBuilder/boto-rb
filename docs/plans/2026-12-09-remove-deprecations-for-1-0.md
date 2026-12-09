@@ -1,5 +1,7 @@
 # Plano: remover as depreciações da 1.0
 
+Status: concluído (2026-12-09)
+
 Proposta: [0054](../proposals/0054-remove-deprecations-for-1-0.md) (aprovada; o `url:` sai do plugin e o `database.yml` ganha os campos e as opções do PostgreSQL).
 
 ## Objetivo
