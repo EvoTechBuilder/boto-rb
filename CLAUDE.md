@@ -631,7 +631,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 ## Roadmap
 
-Versão atual: 0.36.0. As propostas aprovadas ficam em `docs/proposals/` e os
+Versão atual: 1.0.0. As propostas aprovadas ficam em `docs/proposals/` e os
 planos em `docs/plans/`.
 
 - **Fase 0 (concluída)**: monorepo com as gems `boto-rb` (core) e
@@ -662,15 +662,16 @@ planos em `docs/plans/`.
   pub/sub (propostas 0043 e 0044) e o template `web` com views com estado (proposta 0050: gem
   `boto-rb-web`, plugins `:sessions`, `:csrf` e `:secure_headers`, geradores
   `view` e `component`, testes ponta a ponta com Playwright).
-- **Fase 4 (em andamento)**: site de docs entregue (proposta 0045: `site/`,
+- **Fase 4 (concluída na 1.0.0)**: site de docs entregue (proposta 0045: `site/`,
   inglês e português, tutorial de 11 capítulos rodado de verdade, guia e
   referência; o README só aponta para ele) e geradores entre projetos
   (proposta 0046) e o management-ui (proposta 0047: painel e monitor fora
   do gateway) e a remoção das depreciações da 1.0 (proposta 0054: `app.use`,
   arquivo único por ambiente, aliases de middleware e de auth, `:database,
   url:`; o `database.yml` ganhou campos e opções do PostgreSQL) e as
-  credentials criptografadas por projeto (proposta 0055); faltam
-  exemplos e o beta num serviço real da Evo antes do lançamento público.
+  credentials criptografadas por projeto (proposta 0055).
+- **1.x (em andamento)**: exemplos em `examples/` (proposta 0056, só a
+  partir da 1.0) e o beta num serviço real da Evo.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

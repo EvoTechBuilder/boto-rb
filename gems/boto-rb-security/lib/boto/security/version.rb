@@ -2,6 +2,6 @@
 
 module Boto
   module Security
-    VERSION = "0.36.0"
+    VERSION = "1.0.0"
   end
 end

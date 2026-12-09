@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
 ### Added
 
 - `boto-rb`: encrypted credentials per project (proposal 0055): `config/credentials.yml.enc` (AES-256-GCM, OpenSSL) with the key in `BOTO_MASTER_KEY` or `config/master.key`; top-level keys named after an environment apply only there, the others everywhere. Read with `app.credentials` (`config/app.rb`, endpoints, operations), `plugin.credentials` (`config/plugins.rb`) and `Boto::Plugin#project_credentials`; `Boto::Credentials#fetch` and `#dig`, with `inspect` showing only the keys. `Boto::App` and `Boto::App::Builder` take `credentials:`.
