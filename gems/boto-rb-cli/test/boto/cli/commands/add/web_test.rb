@@ -15,16 +15,19 @@ class Boto::CLI::AddWebTest < Minitest::Test
     dir = ARGV.fetch(0)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir,
                           env: { "BOTO_SECRET_KEY" => "t" * 64 }, warn_output: $stderr)
-    response = Rack::MockRequest.new(boot.app("painel", env_name: "test")).get("/", "HTTP_HOST" => "example.org")
+    response = Rack::MockRequest.new(boot.app("painel", env_name: "test"))
+                                .get("/", "HTTP_HOST" => "example.org", "HTTP_ACCEPT" => "text/html")
     puts "STATUS #{response.status}", response.body
     boot.shutdown
   RUBY
   WEB_FILES = %w[
-    src/endpoints/home/index.rb src/views/home/index.html.erb src/views/_layouts/application.html.erb
+    src/endpoints/home/index.rb src/schemas/counter_schema.rb src/views/home/index.rb
+    src/views/home/index.html.erb src/views/_layouts/application.html.erb
     src/components/.keep src/helpers/.keep src/assets/application.css src/assets/hooks/.keep
     config/app.rb config/plugins.rb config/environments/test/plugins.rb Dockerfile .gitignore
-    test/test_helper.rb test/endpoints/home/index_test.rb
+    test/test_helper.rb test/endpoints/home/index_test.rb test/views/home/index_test.rb
   ].freeze
+  HOME_TESTS = %w[test/endpoints/home/index_test.rb test/views/home/index_test.rb].freeze
 
   def test_web_generates_the_project_files
     with_solution do |dir|
@@ -33,7 +36,8 @@ class Boto::CLI::AddWebTest < Minitest::Test
 
       WEB_FILES.each { |file| assert File.file?(File.join(dir, "apps/painel", file)), file }
       assert_includes out.string, "create apps/painel/src/endpoints/home/index.rb"
-      refute File.exist?(File.join(dir, "apps/painel/src/views/home/index.rb"))
+      assert_includes out.string, "create apps/painel/src/views/home/index.rb"
+      refute_includes read(dir, "apps/painel/src/endpoints/home/index.rb"), "Boto::PageEndpoint"
     end
   end
 
@@ -146,15 +150,17 @@ class Boto::CLI::AddWebTest < Minitest::Test
     end
   end
 
-  def test_generated_home_test_passes
+  def test_generated_home_tests_pass
     with_solution do |dir|
       add_command(%w[web painel], cwd: dir).call
 
-      out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-Itest", "test/endpoints/home/index_test.rb",
-                                    chdir: File.join(dir, "apps/painel"))
+      HOME_TESTS.each do |file|
+        out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-Itest", file,
+                                      chdir: File.join(dir, "apps/painel"))
 
-      assert status.success?, out
-      assert_includes out, "0 failures"
+        assert status.success?, "#{file}: #{out}"
+        assert_includes out, "0 failures"
+      end
     end
   end
 end
