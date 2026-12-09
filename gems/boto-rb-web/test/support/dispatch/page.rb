@@ -1,14 +1,21 @@
 # frozen_string_literal: true
 
+# Fixture: the endpoint of DispatchPage: its return is the state the mount takes, from the id.
+class DispatchPageApi < Boto::Endpoint
+  get "/pages/:id"
+  param :id, Integer
+  param :page, Integer
+
+  def call(id:, **) = { count: id, total: id * 10 }
+end
+
 # Fixture: a view with actions, a browser state, a readonly state, a server block inside an if, and a subscription.
 module DispatchShipping
   def self.fee(count) = count * 2
 end
 
-class DispatchPage < Boto::PageEndpoint
-  get "/pages/:id"
-  param :id, Integer
-  param :page, Integer
+class DispatchPage < Boto::View
+  self.endpoint = DispatchPageApi
 
   state :count, Integer, default: 0
   state :open, Boto::Boolean, default: true
@@ -19,9 +26,9 @@ class DispatchPage < Boto::PageEndpoint
 
   subscribe { ["orders:#{id}"] }
 
-  def mount
-    self.count = id
-    self.total = id * 10
+  def mount(value)
+    self.count = value[:count]
+    self.total = value[:total]
   end
 
   arg :by, Integer

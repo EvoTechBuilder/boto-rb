@@ -12,10 +12,13 @@ require "support/templates/scoped_badge"
 require "support/templates/writer_unbound_page"
 require "support/templates/renderer_helper"
 require "support/templates/writer_param_page"
+require "support/view_builder"
 
 # The browser module must render the same HTML as the server, byte for byte, once the server's block contents
 # and the children's contents and snapshots are left out (the browser keeps those).
 class ModuleParityTest < Minitest::Test
+  include ViewBuilder
+
   SECRET = "0123456789abcdef0123456789abcdef-parity"
   KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: SECRET)
   ROOT = File.expand_path("../../../..", __dir__)
@@ -88,7 +91,7 @@ class ModuleParityTest < Minitest::Test
   end
 
   def test_a_view_param_renders_the_same_in_the_browser
-    assert_parity WriterParamPage.build(id: 7)
+    assert_parity build_view(WriterParamPage, id: 7)
   end
 
   private

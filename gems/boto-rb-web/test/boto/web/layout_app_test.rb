@@ -4,8 +4,11 @@ require "test_helper"
 require "rack/mock"
 require "stringio"
 require "support/app/endpoints/counter"
+require "support/app/views/counter"
 require "support/app/endpoints/admin_panel"
+require "support/app/views/admin_panel"
 require "support/app/endpoints/bare"
+require "support/app/views/bare"
 require "support/app_layout"
 
 # The layouts, boto_head, app.css and the hooks inside a real Boto::App.
@@ -14,30 +17,31 @@ class Boto::Web::LayoutAppTest < Minitest::Test
   TOKEN = "alpha"
   ENV_HASH = { "BOTO_SECRET_KEY" => SECRET }.freeze
   BEARER = { "HTTP_AUTHORIZATION" => "Bearer #{TOKEN}" }.freeze
+  BROWSER = { "HTTP_ACCEPT" => "text/html" }.freeze
 
   def test_a_page_is_wrapped_in_the_project_application_layout
-    html = get("/counter", BEARER).body
+    html = get("/counter", BEARER.merge(BROWSER)).body
 
     assert_includes html, "<title>WebAppProject</title>"
     assert_includes html, %(<body>\n<boto-view data-component="WebAppProject::Views::Counter")
   end
 
   def test_a_view_asks_for_its_layout_and_its_title
-    html = get("/admin", BEARER).body
+    html = get("/admin", BEARER.merge(BROWSER)).body
 
     assert_includes html, %(<body class="admin">)
     assert_includes html, "<title>Painel</title>"
   end
 
   def test_a_view_with_layout_false_is_the_page_alone
-    html = get("/bare", BEARER).body
+    html = get("/bare", BEARER.merge(BROWSER)).body
 
     assert html.start_with?("<boto-view ")
     refute_includes html, "<!DOCTYPE html>"
   end
 
   def test_the_page_loads_the_project_stylesheet_and_the_boot_script
-    html = get("/counter", BEARER).body
+    html = get("/counter", BEARER.merge(BROWSER)).body
 
     assert_includes html, %(href="/boto-web/app.css")
     assert_includes html, %(src="/boto-web/boot.js")

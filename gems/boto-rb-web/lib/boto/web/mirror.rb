@@ -9,9 +9,6 @@ module Boto
 
       module_function
 
-      # A view's declarations come from the endpoint it mirrors; a page keeps its own (see PageEndpoint).
-      def source(view) = view < Boto::View ? view.endpoint : view
-
       def copy(klass, source)
         DECLARATIONS.each { |ivar| klass.instance_variable_set(ivar, source.instance_variable_get(ivar)) }
         klass

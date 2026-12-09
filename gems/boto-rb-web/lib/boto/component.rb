@@ -148,7 +148,7 @@ module Boto
     # The request's cookies (see RequestCookies): the empty ones when the instance was built with no request.
     def cookies = @invoker ? @invoker.cookies : Boto::Web::RequestCookies::NONE
 
-    # The browser of the request (see Web::Browser): a page's mount only reads it, an action may also run its commands.
+    # The browser of the request (see Web::Browser): a view's mount only reads it, an action may also run its commands.
     def browser = @invoker ? @invoker.browser : Boto::Web::Browser::NONE
 
     def set_cookie(name, value, **options) = cookies.set(name, value, **options)

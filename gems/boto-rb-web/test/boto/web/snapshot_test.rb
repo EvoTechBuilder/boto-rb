@@ -26,8 +26,13 @@ class SnapshotTestCart < Boto::Component
   end
 end
 
-class SnapshotTestView < Boto::PageEndpoint
+class SnapshotTestEndpoint < Boto::Endpoint
+  get "/snapshot/:id"
   param :id, Integer
+end
+
+class SnapshotTestView < Boto::View
+  self.endpoint = SnapshotTestEndpoint
 end
 
 class SnapshotTest < Minitest::Test

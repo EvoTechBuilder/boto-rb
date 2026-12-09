@@ -1,17 +1,13 @@
 # frozen_string_literal: true
 
+require_relative "../schemas/page_schema"
+
 module WebAppProject
-  module Views
-    # Fixture: a protected view with one action that takes an argument (the page needs :auth like any endpoint).
-    class Counter < Boto::PageEndpoint
-      get "/counter"
+  # Fixture: the endpoint of the counter view, which is protected like any endpoint.
+  class Counter < Boto::Endpoint
+    get "/counter"
+    returns PageSchema
 
-      state :count, Integer, default: 0
-
-      arg :by, Integer
-      action def bump(by:)
-        self.count = count + by
-      end
-    end
+    def call = {}
   end
 end

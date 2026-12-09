@@ -19,7 +19,7 @@ module Boto
 
       # A component built with no request (a test, or a mount outside the app): nothing to read, nothing to write.
       class Absent
-        NO_REQUEST = "set_cookie needs the request (build the view with env:, or run it through the app)"
+        NO_REQUEST = "set_cookie needs the request (run it through the app)"
 
         def [](_name) = nil
 

@@ -43,9 +43,9 @@ module Boto
 
       def queue(env) = env[KEY] ||= []
 
-      # A frozen env is a page built without a request; the session cookie belongs to the plugin.
+      # A frozen env is a run without a request; the session cookie belongs to the plugin.
       def guard!(env, name)
-        raise ArgumentError, "set_cookie needs the request (build the page with env:)" if env.frozen?
+        raise ArgumentError, "set_cookie needs the request (run it through the app)" if env.frozen?
         raise ArgumentError, "#{name} is the session cookie" if name.to_s == env[SESSION_COOKIE_ENV]
       end
     end

@@ -66,7 +66,7 @@ class PageCookiesTest < Minitest::Test
   def test_set_without_request_raises
     error = assert_raises(ArgumentError) { Boto::Web::PageCookies.set({}.freeze, "currency", "USD") }
 
-    assert_equal "set_cookie needs the request (build the page with env:)", error.message
+    assert_equal "set_cookie needs the request (run it through the app)", error.message
   end
 
   def test_apply_without_cookies_keeps_the_headers

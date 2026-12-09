@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-module WebAppProject
-  module Views
-    # Fixture: a page in the admin layout, with its own title.
-    class AdminPanel < Boto::PageEndpoint
-      get "/admin"
-      layout :admin
+require_relative "../schemas/page_schema"
 
-      def title = "Painel"
-    end
+module WebAppProject
+  # Fixture: the endpoint of a view in the admin layout.
+  class AdminPanel < Boto::Endpoint
+    get "/admin"
+    returns PageSchema
+
+    def call = {}
   end
 end

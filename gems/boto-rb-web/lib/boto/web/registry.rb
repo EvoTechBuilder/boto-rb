@@ -3,34 +3,31 @@
 module Boto
   module Web
     # The components and views of one project, indexed once at boot. Refuses what the browser could not
-    # resolve: a selector used twice, a component with a route, a component without a selector.
+    # resolve: a selector used twice, a component without a selector, a view under Components.
     class Registry
       COMPONENTS_FOLDER = :Components
       VIEWS_FOLDER = :Views
-      MISSING_TEMPLATE = "%<page>s has no template: %<path>s"
+      MISSING_TEMPLATE = "%<view>s has no template: %<path>s"
       MISSING_ENDPOINT = "%<view>s has no endpoint: %<endpoint>s (the endpoint it mirrors, a Boto::Endpoint)"
-      VERSIONED_PAGE = "%<page>s is under a version folder (%<version>s); versions are for JSON endpoints, " \
-                       "pages have none"
+      VERSIONED_VIEW = "%<view>s is under a version folder (%<version>s); versions are for JSON endpoints, " \
+                       "views have none"
 
       class << self
-        # Pages are the Boto::PageEndpoint classes anywhere in the project, like its endpoints; components are the
-        # Boto::Component classes under Components (a page found there is refused for its route).
         # Views are the Boto::View classes under Views: each one is attached to the endpoint it mirrors (same name, one
-        # folder up in the namespace). The registry keeps them with the pages: see #pages and #endpoint_views.
+        # folder up in the namespace). Components are the Boto::Component classes under Components.
         def from_namespace(namespace, locator: TemplateLocator.new)
-          pages = collect(namespace, Boto::PageEndpoint).select(&:route)
-          pages.each { check_version!(_1, namespace) }
-          endpoint_views = classes_in(namespace, VIEWS_FOLDER, Boto::View)
-          endpoint_views.each { attach_endpoint!(_1, namespace) }
-          new(components: classes_in(namespace, COMPONENTS_FOLDER, Boto::Component), views: pages + endpoint_views,
-              locator:)
+          views = classes_in(namespace, VIEWS_FOLDER, Boto::View)
+          views.each { attach_endpoint!(_1, namespace) }
+          views.each { check_version!(_1, namespace) }
+          new(components: classes_in(namespace, COMPONENTS_FOLDER, Boto::Component), views:, locator:)
         end
 
         private
 
+        # The version is the endpoint's: a view answers no route of its own, so the folder of the endpoint decides.
         def check_version!(view, namespace)
-          version = Boto::ApiVersion.of(view, namespace)
-          raise RegistryError, format(VERSIONED_PAGE, page: view.name, version:) if version
+          version = Boto::ApiVersion.of(view.endpoint, namespace)
+          raise RegistryError, format(VERSIONED_VIEW, view: view.name, version:) if version
         end
 
         # Shop::Views::Products::Index mirrors Shop::Products::Index.
@@ -76,14 +73,11 @@ module Boto
         end
       end
 
-      attr_reader :components, :views, :pages, :endpoint_views, :locator
+      attr_reader :components, :views, :locator
 
-      # views: every view of the project, pages (Boto::PageEndpoint) and endpoint views (Boto::View) alike.
       def initialize(components: [], views: [], locator: TemplateLocator.new)
         @components = components.dup.freeze
         @views = views.dup.freeze
-        @pages = @views.select { _1 < Boto::PageEndpoint }.freeze
-        @endpoint_views = @views.select { _1 < Boto::View }.freeze
         @locator = locator
         @views.each { check_template!(_1) }
         @by_selector = index_components(@components)
@@ -98,7 +92,7 @@ module Boto
 
       def check_template!(view)
         path = template_path(view)
-        raise RegistryError, format(MISSING_TEMPLATE, page: view.name, path:) unless File.file?(path)
+        raise RegistryError, format(MISSING_TEMPLATE, view: view.name, path:) unless File.file?(path)
       end
 
       def index_components(components)
@@ -109,11 +103,10 @@ module Boto
         end.freeze
       end
 
+      # A view is a component too: found under Components it would pass for one, so it is refused here.
       def check_component!(klass)
+        raise RegistryError, "#{describe(klass)} is a view: views go under Views" if klass < Boto::View
         raise RegistryError, "#{describe(klass)} has no selector" unless klass.definition.selector
-        return unless klass.respond_to?(:route) && klass.route
-
-        raise RegistryError, "#{describe(klass)} has a route (#{klass.route.join(" ")}); components have none, use a page endpoint"
       end
 
       def check_selector!(index, klass)

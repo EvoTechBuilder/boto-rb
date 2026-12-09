@@ -16,17 +16,31 @@ class RegistryTest < Minitest::Test
     end
 
     module Orders
-      class Show < Boto::PageEndpoint
+      class Show < Boto::Endpoint
         get "/orders/:id"
         param :id, Integer
+      end
+    end
+
+    module Views
+      module Orders
+        class Show < Boto::View
+        end
       end
     end
   end
 
   module Versioned
     module V2
-      class Home < Boto::PageEndpoint
+      class Home < Boto::Endpoint
         get "/"
+      end
+    end
+
+    module Views
+      module V2
+        class Home < Boto::View
+        end
       end
     end
   end
@@ -43,12 +57,10 @@ class RegistryTest < Minitest::Test
     selector "boto-cart"
   end
 
-  class RoutedCart < Boto::PageEndpoint
-    selector "boto-routed"
-    get "/routed"
+  class UnselectedCart < Boto::Component
   end
 
-  class UnselectedCart < Boto::Component
+  class MisplacedView < Boto::View
   end
 
   def test_component_for_finds_a_component_by_selector
@@ -58,10 +70,10 @@ class RegistryTest < Minitest::Test
     assert_nil registry.component_for("boto-missing")
   end
 
-  def test_views_lists_the_pages
-    registry = Boto::Web::Registry.new(views: [Painel::Orders::Show], locator: FOUND)
+  def test_views_lists_the_views
+    registry = Boto::Web::Registry.new(views: [Painel::Views::Orders::Show], locator: FOUND)
 
-    assert_equal [Painel::Orders::Show], registry.views
+    assert_equal [Painel::Views::Orders::Show], registry.views
     assert_empty registry.components
   end
 
@@ -69,11 +81,11 @@ class RegistryTest < Minitest::Test
     registry = Boto::Web::Registry.from_namespace(Painel, locator: FOUND)
 
     assert_equal [Painel::Components::Badge, Painel::Components::Cart], registry.components.sort_by(&:name)
-    assert_equal [Painel::Orders::Show], registry.views
+    assert_equal [Painel::Views::Orders::Show], registry.views
     assert_equal Painel::Components::Cart, registry.component_for("boto-cart")
   end
 
-  # An endpoint view mirrors the endpoint of the same name, one folder up in the namespace.
+  # A view mirrors the endpoint of the same name, one folder up in the namespace.
   module Store
     module Products
       class Index < Boto::Endpoint
@@ -98,30 +110,21 @@ class RegistryTest < Minitest::Test
     end
   end
 
-  def test_from_namespace_attaches_each_endpoint_view_to_its_endpoint
+  def test_from_namespace_attaches_each_view_to_its_endpoint
     registry = Boto::Web::Registry.from_namespace(Store, locator: FOUND)
 
-    assert_equal [Store::Views::Products::Index], registry.endpoint_views
     assert_equal [Store::Views::Products::Index], registry.views
-    assert_empty registry.pages
     assert_equal Store::Products::Index, Store::Views::Products::Index.endpoint
   end
 
-  def test_pages_and_endpoint_views_split_the_views_by_their_class
-    registry = Boto::Web::Registry.new(views: [Painel::Orders::Show, Store::Views::Products::Index], locator: FOUND)
-
-    assert_equal [Painel::Orders::Show], registry.pages
-    assert_equal [Store::Views::Products::Index], registry.endpoint_views
-  end
-
-  def test_refuses_an_endpoint_view_without_the_endpoint_it_mirrors
+  def test_refuses_a_view_without_the_endpoint_it_mirrors
     error = assert_raises(Boto::Web::RegistryError) { Boto::Web::Registry.from_namespace(Orphans, locator: FOUND) }
 
     assert_equal "RegistryTest::Orphans::Views::Shelf::Index has no endpoint: RegistryTest::Orphans::Shelf::Index " \
                  "(the endpoint it mirrors, a Boto::Endpoint)", error.message
   end
 
-  def test_refuses_an_endpoint_view_without_its_template
+  def test_refuses_a_view_without_its_template
     error = assert_raises(Boto::Web::RegistryError) do
       Boto::Web::Registry.new(views: [Store::Views::Products::Index], locator: MISSING)
     end
@@ -146,11 +149,10 @@ class RegistryTest < Minitest::Test
     assert_includes error.message, "RegistryTest::Painel::Components::Cart (#{__FILE__})"
   end
 
-  def test_refuses_a_component_with_a_route
-    error = assert_raises(Boto::Web::RegistryError) { Boto::Web::Registry.new(components: [RoutedCart]) }
+  def test_refuses_a_view_under_components
+    error = assert_raises(Boto::Web::RegistryError) { Boto::Web::Registry.new(components: [MisplacedView]) }
 
-    assert_includes error.message, "RegistryTest::RoutedCart (#{__FILE__})"
-    assert_includes error.message, "GET /routed"
+    assert_equal "RegistryTest::MisplacedView (#{__FILE__}) is a view: views go under Views", error.message
   end
 
   def test_refuses_a_component_without_selector
@@ -160,25 +162,26 @@ class RegistryTest < Minitest::Test
   end
 
   def test_registry_is_frozen_after_it_is_built
-    registry = Boto::Web::Registry.new(components: [Painel::Components::Cart], views: [Painel::Orders::Show],
-                                                  locator: FOUND)
+    registry = Boto::Web::Registry.new(components: [Painel::Components::Cart], views: [Painel::Views::Orders::Show],
+                                       locator: FOUND)
 
     assert_predicate registry, :frozen?
     assert_predicate registry.components, :frozen?
     assert_predicate registry.views, :frozen?
   end
 
-  def test_refuses_a_page_without_its_template
+  def test_refuses_a_view_without_its_template_at_its_path
     error = assert_raises(Boto::Web::RegistryError) do
-      Boto::Web::Registry.new(views: [Painel::Orders::Show], locator: MISSING)
+      Boto::Web::Registry.new(views: [Painel::Views::Orders::Show], locator: MISSING)
     end
 
-    assert_equal "RegistryTest::Painel::Orders::Show has no template: /missing/orders/show.html.erb", error.message
+    assert_equal "RegistryTest::Painel::Views::Orders::Show has no template: /missing/orders/show.html.erb",
+                 error.message
   end
 
-  def test_refuses_a_page_under_a_version_folder
+  def test_refuses_a_view_under_a_version_folder
     error = assert_raises(Boto::Web::RegistryError) { Boto::Web::Registry.from_namespace(Versioned, locator: FOUND) }
 
-    assert_includes error.message, "RegistryTest::Versioned::V2::Home is under a version folder (v2)"
+    assert_includes error.message, "RegistryTest::Versioned::Views::V2::Home is under a version folder (v2)"
   end
 end

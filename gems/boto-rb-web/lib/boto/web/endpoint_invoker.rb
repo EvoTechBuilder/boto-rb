@@ -14,7 +14,7 @@ module Boto
 
       def call(klass, **params) = @builder.invoke(klass, @env, **params)
 
-      # The request's browser: the envelope's for an action, the request's for a page's GET.
+      # The request's browser: the envelope's for an action, the request's for a view's GET.
       def browser = @browser ||= @envelope ? Browser.for_envelope(@envelope, @env) : Browser.for_page(@env)
 
       # The commands the action queued on the browser; none when the view never read it.

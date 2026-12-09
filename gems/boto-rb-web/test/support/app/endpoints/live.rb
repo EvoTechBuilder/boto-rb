@@ -1,13 +1,14 @@
 # frozen_string_literal: true
 
-module WebAppProject
-  module Views
-    # Fixture: subscribes to the orders channel of its id, so its live stream follows that channel only.
-    class Live < Boto::PageEndpoint
-      get "/live/:id"
-      param :id, Integer
+require_relative "../schemas/page_schema"
 
-      subscribe { ["orders:#{id}"] }
-    end
+module WebAppProject
+  # Fixture: the endpoint of the live view, which takes the id of the order.
+  class Live < Boto::Endpoint
+    get "/live/:id"
+    returns PageSchema
+    param :id, Integer
+
+    def call(**) = {}
   end
 end

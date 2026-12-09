@@ -2,19 +2,30 @@
 
 require "test_helper"
 require "cgi"
+require "support/view_builder"
 require "support/dispatch/page"
 require "support/dispatch/fresh"
 require "support/dispatch/panel"
 require "support/dispatch/badge"
-require "support/dispatch/cookie"
 
 class DispatcherTest < Minitest::Test
+  include ViewBuilder
+
   KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: "0123456789abcdef0123456789abcdef-dispatch")
   TTL = 12 * 3600
   REGISTRY = Boto::Web::Registry.new(components: [DispatchBadge], views: [DispatchPage, DispatchFresh, DispatchPanel])
   # The fixtures are top-level classes, so their labels keep the whole name (dispatch_page).
   LABELS = Boto::Web::RouteLabels.new(registry: REGISTRY, namespace: Object)
   BUMP = { "by" => 1 }.freeze
+  # What the endpoint of DispatchPage answers for id 1: the mount of the view takes it.
+  PAGE_VALUE = { count: 1, total: 10 }.freeze
+
+  # Answers the endpoint of a view's refresh with the endpoint's own call, as the App's invoker does.
+  class ViewInvoker
+    def call(klass, **params) = klass.new.call(**params)
+
+    def commands = Boto::Web::Browser::NO_QUEUED
+  end
 
   def setup
     @snapshot = Boto::Web::Snapshot.new(key: KEY, ttl: TTL)
@@ -26,7 +37,7 @@ class DispatcherTest < Minitest::Test
     Boto::Web::Dispatcher.new(snapshot:, renderer: @renderer, registry:, route_labels:)
   end
 
-  def page_token(**attrs) = @snapshot.dump(DispatchPage.build(id: 1, page: 1, **attrs))
+  def page_token = @snapshot.dump(build_view(DispatchPage, PAGE_VALUE, id: 1, page: 1))
 
   def action(name, args: {}, changed: {}, view: page_token)
     { "v" => 1, "kind" => "action", "view" => view, "path" => [], "changed" => changed, "action" => name, "args" => args }
@@ -40,7 +51,8 @@ class DispatcherTest < Minitest::Test
     { "v" => 1, "kind" => "block", "view" => view, "path" => [], "changed" => {}, "block" => id }
   end
 
-  def child(kind: "action", view: @snapshot.dump(DispatchPanel.build), component: @snapshot.dump(DispatchBadge.build(count: 1)), **extra)
+  def child(kind: "action", view: @snapshot.dump(build_view(DispatchPanel)),
+            component: @snapshot.dump(DispatchBadge.build(count: 1)), **extra)
     { "v" => 1, "kind" => kind, "view" => view, "path" => ["dispatch-badge:0"], "component" => component,
       "changed" => {}, "action" => "hit", "args" => {} }.merge(extra.transform_keys(&:to_s))
   end
@@ -88,9 +100,9 @@ class DispatcherTest < Minitest::Test
   end
 
   def test_refresh_runs_the_mount_and_keeps_a_state_the_mount_does_not_assign
-    token = @snapshot.dump(DispatchPage.build(id: 1, page: 1, note: "rascunho"))
+    token = @snapshot.dump(build_view(DispatchPage, PAGE_VALUE, states: { note: "rascunho" }, id: 1, page: 1))
 
-    status, body = @dispatcher.call(refresh(view: token))
+    status, body = @dispatcher.call(refresh(view: token), invoker: ViewInvoker.new)
 
     assert_equal 200, status
     assert_equal 1, body["states"]["count"]
@@ -98,7 +110,7 @@ class DispatcherTest < Minitest::Test
   end
 
   def test_a_refresh_defined_in_the_view_replaces_the_mount
-    _, body = @dispatcher.call(refresh(view: @snapshot.dump(DispatchFresh.build)))
+    _, body = @dispatcher.call(refresh(view: @snapshot.dump(build_view(DispatchFresh))))
 
     assert_equal({ "refreshed" => true }, body["states"])
   end
@@ -115,7 +127,7 @@ class DispatcherTest < Minitest::Test
   def test_an_expired_snapshot_is_refused
     old = Boto::Web::Snapshot.new(key: KEY, ttl: 60, clock: -> { Time.at(0) })
     late = Boto::Web::Snapshot.new(key: KEY, ttl: 60, clock: -> { Time.at(120) })
-    token = old.dump(DispatchPage.build(id: 1, page: 1))
+    token = old.dump(build_view(DispatchPage, PAGE_VALUE, id: 1, page: 1))
 
     status, body = dispatcher(snapshot: late).call(action("bump", args: BUMP, view: token))
 
@@ -180,7 +192,7 @@ class DispatcherTest < Minitest::Test
     assert_equal [422, "invalid_input"], [status, reason(body)]
   end
 
-  def mount(inputs: { "count" => "3" }, path: ["dispatch-badge:0"], view: @snapshot.dump(DispatchPanel.build))
+  def mount(inputs: { "count" => "3" }, path: ["dispatch-badge:0"], view: @snapshot.dump(build_view(DispatchPanel)))
     { "v" => 1, "kind" => "mount", "view" => view, "path" => path, "changed" => {}, "inputs" => inputs }
   end
 
@@ -271,14 +283,6 @@ class DispatcherTest < Minitest::Test
     assert_equal 2, @snapshot.load(body["view"]).count
   end
 
-  def test_the_page_reads_the_request_of_the_call_in_its_mount
-    token = @snapshot.dump(DispatchCookie.instance_for)
-
-    status, body = dispatcher(registry: Boto::Web::Registry.new(views: [DispatchCookie])).call(refresh(view: token), env: request_env)
-
-    assert_equal [200, { "currency" => "USD" }], [status, body["states"]]
-  end
-
   def test_a_child_component_is_rendered_without_the_request
     status, body = @dispatcher.call(child, env: request_env)
 
@@ -312,7 +316,7 @@ class DispatcherTest < Minitest::Test
 
   def test_a_refresh_and_a_block_of_the_page_write_their_labels
     env = {}
-    @dispatcher.call(refresh(view: page_token), env:)
+    @dispatcher.call(refresh(view: page_token), env:, invoker: ViewInvoker.new)
     assert_equal "/_boto/web/dispatch_page#refresh", env["boto.route"]
 
     env = {}
@@ -347,6 +351,6 @@ class DispatcherTest < Minitest::Test
     assert_equal 200, status
   end
 
-  # Not frozen: a frozen env is a page built without a request (see PageEndpoint#request).
+  # Not frozen: Rack caches the parsed cookies in the env.
   def request_env = { "HTTP_COOKIE" => "currency=USD" }
 end

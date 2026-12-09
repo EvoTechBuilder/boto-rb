@@ -5,6 +5,7 @@ require "rack/mock"
 require "stringio"
 require "support/web_app_helpers"
 require "support/app/endpoints/counter"
+require "support/app/views/counter"
 require "support/app_layout"
 
 # The route the telemetry reads once a request ran through the real app: the page's route, then the action's label.
@@ -14,7 +15,7 @@ class Boto::Web::AppRouteLabelsTest < Minitest::Test
   def test_a_page_request_keeps_the_route_of_the_page
     app, seen = observed(build_app)
 
-    get(app, "/counter", bearer)
+    page(app, "/counter", bearer)
 
     assert_equal ["/counter"], seen
   end
@@ -45,5 +46,5 @@ class Boto::Web::AppRouteLabelsTest < Minitest::Test
     [wrapper, seen]
   end
 
-  def counter_token = app_snapshot.dump(WebAppProject::Views::Counter.build)
+  def counter_token = app_snapshot.dump(build_view(WebAppProject::Views::Counter))
 end

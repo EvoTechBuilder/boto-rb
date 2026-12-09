@@ -2,9 +2,8 @@
 
 module Boto
   module Web
-    # Loads a view from its snapshot. Only the views of the registry are loaded (the pages and the endpoint views): a
-    # component's snapshot is not a view, and a class the registry does not know is refused even when its snapshot is
-    # signed.
+    # Loads a view from its snapshot. Only the views of the registry are loaded: a component's snapshot is not a view,
+    # and a class the registry does not know is refused even when its snapshot is signed.
     class ViewLoader
       def initialize(snapshot:, registry:)
         @snapshot = snapshot

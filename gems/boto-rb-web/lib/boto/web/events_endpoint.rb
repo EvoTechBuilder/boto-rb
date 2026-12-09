@@ -26,7 +26,7 @@ module Boto
         def for(view)
           klass = Class.new(self)
           klass.view = view
-          Mirror.copy(klass, Mirror.source(view))
+          Mirror.copy(klass, view.endpoint)
         end
       end
 

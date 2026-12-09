@@ -14,10 +14,16 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
     end
 
     module Products
-      class Index < Boto::PageEndpoint
+      class Index < Boto::Endpoint
         get "/products"
+      end
+    end
 
-        action def add
+    module Views
+      module Products
+        class Index < Boto::View
+          action def add
+          end
         end
       end
     end
@@ -28,7 +34,7 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
     def template(_klass) = path
   end.new(__FILE__)
 
-  PAGE = Storefront::Products::Index
+  PAGE = Storefront::Views::Products::Index
   BUTTON = Storefront::Components::BuyButton
 
   def labels
@@ -37,10 +43,10 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
   end
 
   def test_a_page_labels_its_actions_and_its_protocol_kinds
-    assert_equal "/_boto/web/products/index#add", labels.for(PAGE, "add")
-    assert_equal "/_boto/web/products/index#refresh", labels.for(PAGE, :refresh)
-    assert_equal "/_boto/web/products/index#block", labels.for(PAGE, :block)
-    assert_equal "/_boto/web/products/index#mount", labels.for(PAGE, :mount)
+    assert_equal "/_boto/web/views/products/index#add", labels.for(PAGE, "add")
+    assert_equal "/_boto/web/views/products/index#refresh", labels.for(PAGE, :refresh)
+    assert_equal "/_boto/web/views/products/index#block", labels.for(PAGE, :block)
+    assert_equal "/_boto/web/views/products/index#mount", labels.for(PAGE, :mount)
   end
 
   def test_a_component_leaves_out_the_namespace_and_snake_cases_the_rest
@@ -61,7 +67,7 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
 
     assert_equal 8, routes.size
     assert_includes routes, "/_boto/web/components/buy_button#mount"
-    assert_includes routes, "/_boto/web/products/index#add"
+    assert_includes routes, "/_boto/web/views/products/index#add"
   end
 
   def test_the_labels_are_frozen

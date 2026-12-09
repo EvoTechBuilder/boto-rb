@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require_relative "../schemas/page_schema"
+
 module WebAppProject
-  module Views
-    # Fixture: a page without any layout.
-    class Bare < Boto::PageEndpoint
-      get "/bare"
-      layout false
-    end
+  # Fixture: the endpoint of a view without any layout.
+  class Bare < Boto::Endpoint
+    get "/bare"
+    returns PageSchema
+
+    def call = {}
   end
 end

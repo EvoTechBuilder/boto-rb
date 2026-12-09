@@ -2,8 +2,8 @@
 
 module Boto
   module Web
-    # The HTML of a page: its root tag inside its layout, with the request's head (csrf token) and the page's title.
-    # Shared by the page endpoint (PageRoute) and the view's responder (PageResponder).
+    # The HTML of a view: its root tag inside its layout, with the request's head (csrf token) and the view's title.
+    # Used by the view's responder (PageResponder) for the GET of the endpoint.
     module PageDocument
       HTML_TYPE = "text/html; charset=utf-8"
       TAG = "boto-view"

@@ -1,17 +1,14 @@
 # frozen_string_literal: true
 
+require_relative "../schemas/page_schema"
+
 module WebAppProject
-  module Views
-    # Fixture: skips :auth, so the page and its action answer without a token.
-    class Open < Boto::PageEndpoint
-      get "/open"
-      skip :auth
+  # Fixture: skips :auth, so the view and its action answer without a token.
+  class Open < Boto::Endpoint
+    get "/open"
+    returns PageSchema
+    skip :auth
 
-      state :hits, Integer, default: 0
-
-      action def ping
-        self.hits = hits + 1
-      end
-    end
+    def call = {}
   end
 end

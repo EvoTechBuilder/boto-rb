@@ -1,25 +1,19 @@
 # frozen_string_literal: true
 
+require_relative "../schemas/currency_schema"
+
 module WebAppProject
-  module Views
-    # Fixture: the mount reads the currency cookie and sets it back; the action sets it to the choice and, with the
-    # sessions plugin, keeps the choice in the session.
-    class Currency < Boto::PageEndpoint
-      get "/currency"
+  # Fixture: the call reads the currency cookie and sets it back; the view mounts the currency it answers.
+  class Currency < Boto::Endpoint
+    get "/currency"
+    returns CurrencySchema
+    cookie :currency
+    sets_cookie :currency
 
-      state :code, String, default: "BRL"
-
-      arg :choice, String
-      action def choose(choice:)
-        self.code = choice
-        set_cookie "currency", choice
-        request.session["seen"] = choice if request.session
-      end
-
-      def mount
-        self.code = request.cookies.fetch("currency", "BRL")
-        set_cookie "currency", code
-      end
+    def call
+      code = get_cookie("currency") || "BRL"
+      set_cookie "currency", code
+      { code: }
     end
   end
 end

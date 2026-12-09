@@ -30,10 +30,9 @@ module Boto
                                 credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:)
         check_sources!(builder, runtime.registry)
         check_layers!(builder)
-        pages =runtime.registry.pages.to_h { |view| [view, builder.endpoint(PageRoute.for(view, runtime))] }
-        install_actions(builder, runtime, pages)
+        install_actions(builder, runtime)
         install_events(builder, runtime)
-        install_endpoint_views(builder, runtime)
+        install_views(builder, runtime)
         install_assets(builder, runtime.modules)
         install_project_files(builder, runtime, layout)
         install_route_labels(builder, runtime.route_labels)
@@ -77,15 +76,15 @@ module Boto
         File.file?(path) ? path : nil
       end
 
-      def install_actions(builder, runtime, pages)
-        entries = pages.merge(install_view_actions(builder, runtime))
+      def install_actions(builder, runtime)
+        entries = install_view_actions(builder, runtime)
         transport = Transports::Http.new(builder: builder, views: runtime.views, entries: entries)
         builder.raw("POST", ACTIONS_PATH, transport.method(:call))
       end
 
-      # The actions of an endpoint view run through the endpoint's declarations, with the action route as their label.
+      # The actions of a view run through its endpoint's declarations, with the action route as their label.
       def install_view_actions(builder, runtime)
-        runtime.registry.endpoint_views.to_h do |view|
+        runtime.registry.views.to_h do |view|
           [view, builder.unrouted_entry(ViewAction.for(view, runtime, builder), ACTION_ROUTE)]
         end
       end
@@ -102,9 +101,9 @@ module Boto
         builder.raw("GET", EVENTS_PATH, transport.method(:call))
       end
 
-      # The GET of each endpoint view: the endpoint answers HTML to a browser through its responder, JSON otherwise.
-      def install_endpoint_views(builder, runtime)
-        runtime.registry.endpoint_views.each do |view|
+      # The GET of each view: the endpoint answers HTML to a browser through its responder, JSON otherwise.
+      def install_views(builder, runtime)
+        runtime.registry.views.each do |view|
           builder.attach_view(view.endpoint, PageResponder.new(view:, builder:, runtime:))
         end
       end

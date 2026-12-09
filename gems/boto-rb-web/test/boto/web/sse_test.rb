@@ -7,12 +7,18 @@ require "rack/utils"
 require "stringio"
 require "json"
 require "support/app/endpoints/live"
+require "support/app/views/live"
 require "support/app/endpoints/ticket"
+require "support/app/views/ticket"
 require "support/app/endpoints/watched"
+require "support/app/views/watched"
 require "support/app_layout"
+require "support/view_builder"
 
 # The live stream of a view: GET <base>/_boto/web/events?view=, run through the view's pipeline and the App's streams.
 class Boto::Web::SseTest < Minitest::Test
+  include ViewBuilder
+
   SECRET = "0123456789abcdef0123456789abcdef-web-sse"
   TOKEN = "alpha"
   ENV_HASH = { "BOTO_SECRET_KEY" => SECRET }.freeze
@@ -75,7 +81,7 @@ class Boto::Web::SseTest < Minitest::Test
   end
 
   def test_view_without_subscribe_is_refused_with_400
-    status, _headers, body = build_app.call(stream_env(snapshot.dump(WebAppProject::Views::Ticket.build(id: 3))))
+    status, _headers, body = build_app.call(stream_env(snapshot.dump(build_view(WebAppProject::Views::Ticket, id: 3))))
 
     assert_equal 400, status
     assert_equal "error", JSON.parse(body.first).fetch("reason")
@@ -155,7 +161,7 @@ class Boto::Web::SseTest < Minitest::Test
 
   def snapshot = Boto::Web::Snapshot.build(env: ENV_HASH, environment: "test", ttl: 3600)
 
-  def live_token(id) = snapshot.dump(WebAppProject::Views::Live.build(id:))
+  def live_token(id) = snapshot.dump(build_view(WebAppProject::Views::Live, id:))
 
   def stream_env(token, extra = {})
     Rack::MockRequest.env_for("#{EVENTS}?view=#{Rack::Utils.escape(token)}", bearer.merge(extra))

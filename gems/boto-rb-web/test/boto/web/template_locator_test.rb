@@ -4,7 +4,7 @@ require "test_helper"
 require "tmpdir"
 
 class TemplateLocatorTest < Minitest::Test
-  class Page < Boto::PageEndpoint; end
+  class Page < Boto::View; end
 
   # Stands in for Boto::ProjectLayout: maps the class's source file to the template it mirrors to.
   MirrorLayout = Struct.new(:paths) do

@@ -37,7 +37,8 @@ class Boto::CLI::AddWebTest < Minitest::Test
       WEB_FILES.each { |file| assert File.file?(File.join(dir, "apps/painel", file)), file }
       assert_includes out.string, "create apps/painel/src/endpoints/home/index.rb"
       assert_includes out.string, "create apps/painel/src/views/home/index.rb"
-      refute_includes read(dir, "apps/painel/src/endpoints/home/index.rb"), "Boto::PageEndpoint"
+      assert_includes read(dir, "apps/painel/src/endpoints/home/index.rb"), "< Boto::Endpoint"
+      assert_includes read(dir, "apps/painel/src/views/home/index.rb"), "< Boto::View"
     end
   end
 

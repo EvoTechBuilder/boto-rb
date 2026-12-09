@@ -6,6 +6,7 @@ module Boto
     # Every class it instantiates comes from the registry, never from a name the browser sent.
     class Dispatcher
       class UnknownAction < Boto::Error::BadRequest; end
+      NO_ENV = {}.freeze
 
       def initialize(snapshot:, renderer:, registry:, route_labels: RouteLabels::NONE, error_output: $stderr)
         @snapshot = snapshot
@@ -16,12 +17,12 @@ module Boto
         @children = ChildPath.new(renderer:, registry:)
       end
 
-      # The env is the request of this call: the page reads it (cookies, session); the invoker runs the endpoints of a
-      # view's action and keeps the browser, whose commands the action's answer carries. None of them is kept here.
-      def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil)
+      # The env is the request of this call (the action's label goes on it); the invoker runs the endpoints of a view's
+      # action and keeps the browser, whose commands the action's answer carries. None of them is kept here.
+      def call(envelope, env: NO_ENV, invoker: nil)
         return mount(envelope, env, invoker) if envelope["kind"] == "mount"
 
-        view, component = load_targets(envelope, env, invoker)
+        view, component = load_targets(envelope, invoker)
         instance = component || view
         blocks = run(instance, envelope, env)
         body = Protocol.result(
@@ -38,17 +39,16 @@ module Boto
       # A request without an invoker (a mount, a child) has no browser to answer with: no commands.
       def commands_of(invoker) = invoker ? invoker.commands : Browser::NO_QUEUED
 
-      def load_targets(envelope, env, invoker)
-        return [page(envelope, env, invoker:, changed: envelope["changed"]), nil] if envelope["path"].empty?
+      def load_targets(envelope, invoker)
+        return [load_view(envelope, invoker:, changed: envelope["changed"]), nil] if envelope["path"].empty?
 
-        view = page(envelope, env, invoker:)
+        view = load_view(envelope, invoker:)
         [view, load_component(view, envelope, invoker)]
       end
 
-      # Only the page gets the request (env); a view gets the invoker, and so do its children: only a source runs with it.
-      def page(envelope, env, invoker: nil, changed: {})
-        view = @views.call(envelope["view"], changed:, invoker:)
-        view.is_a?(Boto::View) ? view.attach_invoker(invoker) : view.attach_request(env)
+      # A view gets the invoker, and so do its children: only a source runs with it.
+      def load_view(envelope, invoker: nil, changed: {})
+        @views.call(envelope["view"], changed:, invoker:).attach_invoker(invoker)
       end
 
       def load_component(view, envelope, invoker)
@@ -62,9 +62,9 @@ module Boto
         envelope["kind"] == "refresh" ? envelope.fetch("inputs", {}) : {}
       end
 
-      # The server renders a child the browser just added: its snapshot is new, so only the page and the path are read.
+      # The server renders a child the browser just added: its snapshot is new, so only the view and the path are read.
       def mount(envelope, env, invoker)
-        view = page(envelope, env, invoker:)
+        view = load_view(envelope, invoker:)
         klass = @children.class_at(view.class, envelope["path"])
         label_route(env, klass, :mount)
         segment = envelope["path"].last

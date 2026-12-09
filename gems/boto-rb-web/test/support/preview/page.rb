@@ -2,11 +2,18 @@
 
 require_relative "tag"
 
-# Fixture: a project's page with a state and a child component.
+# Fixture: a project's view with a state and a child component.
 module PreviewProject
+  # Fixture: the endpoint of the preview view.
+  class Page < Boto::Endpoint
+    get "/preview"
+
+    def call = {}
+  end
+
   module Views
-    class Page < Boto::PageEndpoint
-      get "/preview"
+    class Page < Boto::View
+      self.endpoint = PreviewProject::Page
 
       state :count, Integer, default: 0
 

@@ -9,7 +9,7 @@ module Boto
     LAYOUT_MESSAGE = "layout must be a Symbol or false"
     NO_INPUTS = {}.freeze
     PARAM_CLASH_MESSAGE = "%<view>s: the endpoint param %<name>s clashes with a method of the view; rename the param"
-    IN_MOUNT_MESSAGE = "call_endpoint inside mount: return the data from the page's endpoint"
+    IN_MOUNT_MESSAGE = "call_endpoint inside mount: return the data from the view's endpoint"
 
     # An endpoint of the view failed: the status and the messages of the Boto::Error it answered.
     class EndpointError < StandardError
@@ -100,7 +100,7 @@ module Boto
       @loading = false
     end
 
-    # As a component's, refused in mount: the page's data comes from its own endpoint.
+    # As a component's, refused in mount: the view's data comes from its own endpoint.
     def call_endpoint(klass, **params)
       refuse_in_mount!
       super
