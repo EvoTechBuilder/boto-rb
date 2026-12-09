@@ -71,6 +71,8 @@ Synopsis: `boto check [project]`
 
 Checks isolation (a project only uses the projects it references), an outdated `Gemfile.projects`, the gems of the declared plugins, the client of each spa, `:telemetry` without `BOTO_MONITOR_URL` and a `Gemfile.lock` inside a project (only the root's is read). Isolation, Gemfile, plugin gem and outdated client problems fail with exit status `1`; warnings go to stderr and do not fail. Without a project, checks all of them (or the one in `BOTO_PROJECT`).
 
+It also warns, without failing, about a `config/master.key` that git does not ignore or that is in the index, and about a `config/credentials.yml.enc` that does not open with the local key.
+
 In a `web` project, it also warns, without failing, about: a page without a route; a template in `views/` that no page renders; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a page with `subscribe` in a project without `:pubsub`.
 
 Has no options.
@@ -84,6 +86,12 @@ Writes, in each spa, the typed TypeScript client built from the OpenAPI of the r
 | Flag | Default | Description |
 |---|---|---|
 | `--check` | off | Only compares: lists the outdated files and exits with `1` if there is any. Writes nothing. |
+
+## `boto credentials`
+
+Synopsis: `boto credentials <edit|show> [project]`
+
+Edits or shows the encrypted credentials of a project, in `config/credentials.yml.enc` (see [Credentials]({{ '/guide/credentials/' | relative_url }})). `edit` decrypts the file into a temporary file with permission `0600`, outside the solution, opens `$VISUAL` or `$EDITOR` and encrypts the text again when the editor closes. Invalid YAML is not saved: in a terminal, the command offers to open the editor again on the same text. The first `edit` creates `config/master.key` (permission `0600`) and a commented template. `show` prints the decrypted YAML, with every environment. Without a project, uses the one of the current folder, then `BOTO_PROJECT`. Has no options.
 
 ## `boto console`
 
@@ -207,7 +215,7 @@ Has no flags.
 
 Synopsis: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
 
-Starts in production the only HTTP or spa project of the reduced solution. In production, listens on `0.0.0.0`, on the port in the `PORT` variable, without reload. If `BOTO_ENV` is not set, the command sets `production`. A spa with `dist/` is served as static files. With `BOTO_PROJECT=management-ui`, starts the management UI instead: the panel and the monitor, with no project of its own, and it needs the `boto-rb-management-ui` gem in the bundle. A `web` project needs `BOTO_SECRET_KEY` in the environment outside `development`: without it, the command refuses to start (see [Environment variables]({{ '/reference/environment/' | relative_url }})).
+Starts in production the only HTTP or spa project of the reduced solution. In production, listens on `0.0.0.0`, on the port in the `PORT` variable, without reload. If `BOTO_ENV` is not set, the command sets `production`. A spa with `dist/` is served as static files. With `BOTO_PROJECT=management-ui`, starts the management UI instead: the panel and the monitor, with no project of its own, and it needs the `boto-rb-management-ui` gem in the bundle. A `web` project needs `BOTO_SECRET_KEY` in the environment, or `secret_key` in its credentials, outside `development`: without either, the command refuses to start (see [Environment variables]({{ '/reference/environment/' | relative_url }})).
 
 | Flag | Default | Description |
 |---|---|---|
@@ -219,7 +227,7 @@ Starts in production the only HTTP or spa project of the reduced solution. In pr
 
 Synopsis: `boto deploy prepare <project> --out DIR`
 
-Assembles the reduced solution of a service: the closure of the refs, a Botofile with only them and only the gems of those groups. A spa without refs takes the fresh `src/api/`. The `DIR` must be outside the solution and empty. Without a project, uses `BOTO_PROJECT`. The management UI has no project folder, so `boto deploy prepare management-ui --out DIR` ships no project.
+Assembles the reduced solution of a service: the closure of the refs, a Botofile with only them and only the gems of those groups. A spa without refs takes the fresh `src/api/`. The `DIR` must be outside the solution and empty. No `*.key` file is copied: `config/credentials.yml.enc` goes, `config/master.key` does not. Without a project, uses `BOTO_PROJECT`. The management UI has no project folder, so `boto deploy prepare management-ui --out DIR` ships no project.
 
 | Flag | Default | Description |
 |---|---|---|

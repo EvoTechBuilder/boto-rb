@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb`: encrypted credentials per project (proposal 0055): `config/credentials.yml.enc` (AES-256-GCM, OpenSSL) with the key in `BOTO_MASTER_KEY` or `config/master.key`; top-level keys named after an environment apply only there, the others everywhere. Read with `app.credentials` (`config/app.rb`, endpoints, operations), `plugin.credentials` (`config/plugins.rb`) and `Boto::Plugin#project_credentials`; `Boto::Credentials#fetch` and `#dig`, with `inspect` showing only the keys. `Boto::App` and `Boto::App::Builder` take `credentials:`.
+- `boto-rb-cli`: `boto credentials edit|show [project]`. `boto check` warns about a `config/master.key` git does not ignore and about credentials the local key does not open; `boto deploy prepare` never copies `*.key` files; `boto deploy` accepts a web project with credentials and no `BOTO_SECRET_KEY`.
+- `boto-rb-data`: `credentials` in the ERB of `config/database.yml`; a missing key fails only in the chosen environment's block.
+- `boto-rb-security` and `boto-rb-web`: without `BOTO_SECRET_KEY`, `secret_key` from the project's credentials is the secret of `:sessions`, `:csrf` and the views' snapshot.
+
 ### Changed
 
 - `boto-rb-data`: `config/database.yml` accepts `url` together with separate fields (the fields win), `username` (instead of `user`), `pool_timeout`, the PostgreSQL options `sslmode`, `sslrootcert`, `connect_timeout`, `search_path`, `encoding` and `application_name`, and `driver_options` for the rest of libpq (proposal 0054).

@@ -34,8 +34,9 @@ production:
 - **The `:database` plugin turns on by itself** when the project has
   `config/database.yml`: it connects at boot, checks the tables and joins the
   `/health/ready`. There is no `plugin.use :database` in `config/plugins.rb`.
-- **The ERB reads the project's `env`** (`.env` and the process). Passwords stay
-  out of the file, and only the environment being read needs its variables.
+- **The ERB reads the project's `env`** (`.env` and the process) **and `credentials`**
+  (`credentials.fetch(:database, :password)`, see [Credentials]({{ '/guide/credentials/' | relative_url }})). Passwords stay
+  out of the file, and only the environment being read needs its variables and credentials.
 - **SQLite is relative to the project folder:** `sqlite://db/development.sqlite3` lives
   in `apps/catalogo/db/`. Put the URL in quotes in the YAML.
 

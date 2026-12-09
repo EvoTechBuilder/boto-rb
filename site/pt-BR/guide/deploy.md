@@ -32,6 +32,7 @@ cd ../build/pedidos && bundle exec boto deploy
 
 - As credenciais de gems privadas entram só no estágio de build, como secret; a imagem final não as carrega e roda com um usuário sem privilégios.
 - Em produção as variáveis vêm do ambiente: nenhum `.env` vai para a imagem.
+- As credentials criptografadas (`config/credentials.yml.enc`) vão para a imagem; o `config/master.key` não. Passe a chave ao container como `BOTO_MASTER_KEY` (veja [Credentials]({{ '/guide/credentials/' | relative_url }})).
 - Migrations não rodam no `boto deploy`: rode `boto db migrate` como etapa do seu pipeline.
 - **Host:** o `boto run` escuta em `127.0.0.1`; `--host` ou `BOTO_HOST` trocam (o dev container usa `BOTO_HOST=0.0.0.0`, para as portas encaminhadas alcançarem o servidor).
 - **Processos:** `--processes N` ou `BOTO_PROCESSES=N` fixa o número (`auto`, o padrão, usa a contagem de CPUs). Num container com limite de CPU o `auto` pode contar mais núcleos do que a cota: fixe `BOTO_PROCESSES` no Kubernetes. Estado em memória fica por worker; o store `:memory` do `:rate_limit`, por exemplo, conta separado em cada um (use o store Redis).

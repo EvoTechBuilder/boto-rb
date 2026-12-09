@@ -71,6 +71,8 @@ Sinopse: `boto check [projeto]`
 
 Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile.projects` desatualizado, as gems dos plugins declarados, o cliente de cada spa, o `:telemetry` sem `BOTO_MONITOR_URL` e um `Gemfile.lock` dentro de um projeto (só o da raiz é lido). Problemas de isolamento, de Gemfile, de gems de plugin e de cliente desatualizado falham com saída `1`; os avisos saem no stderr e não falham. Sem projeto, confere todos (ou o de `BOTO_PROJECT`).
 
+Avisa também, sem falhar, sobre um `config/master.key` que o git não ignora ou que está no índice, e sobre um `config/credentials.yml.enc` que não abre com a chave local.
+
 Em um projeto `web`, avisa também, sem falhar, sobre: uma página sem rota; um template em `views/` que nenhuma página renderiza; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma página com `subscribe` em um projeto sem `:pubsub`.
 
 Não tem opções.
@@ -84,6 +86,12 @@ Escreve, em cada spa, o cliente TypeScript tipado a partir do OpenAPI das APIs r
 | Flag | Padrão | Descrição |
 |---|---|---|
 | `--check` | desligado | Só compara: lista os arquivos desatualizados e sai com `1` se houver algum. Não escreve nada. |
+
+## `boto credentials`
+
+Sinopse: `boto credentials <edit|show> [projeto]`
+
+Edita ou mostra as credentials criptografadas de um projeto, em `config/credentials.yml.enc` (veja [Credentials]({{ '/guide/credentials/' | relative_url }})). O `edit` decifra o arquivo num arquivo temporário com permissão `0600`, fora da solution, abre o `$VISUAL` ou o `$EDITOR` e criptografa o texto de novo quando o editor fecha. YAML inválido não é gravado: num terminal, o comando oferece reabrir o editor sobre o mesmo texto. O primeiro `edit` cria o `config/master.key` (permissão `0600`) e um modelo comentado. O `show` imprime o YAML decifrado, com todos os ambientes. Sem projeto, usa o da pasta atual e depois o `BOTO_PROJECT`. Não tem opções.
 
 ## `boto console`
 
@@ -207,7 +215,7 @@ Não tem flags.
 
 Sinopse: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
 
-Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos. Com `BOTO_PROJECT=management-ui`, sobe o management UI no lugar: o painel e o monitor, sem projeto próprio, e precisa da gem `boto-rb-management-ui` no bundle. Um projeto `web` precisa de `BOTO_SECRET_KEY` no ambiente fora de `development`: sem ela, o comando recusa subir (veja {{ '/reference/environment/' | relative_url }}).
+Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produção, escuta em `0.0.0.0`, na porta da variável `PORT`, sem reload. Se `BOTO_ENV` não estiver definida, o comando define `production`. Um spa com `dist/` é servido como arquivos estáticos. Com `BOTO_PROJECT=management-ui`, sobe o management UI no lugar: o painel e o monitor, sem projeto próprio, e precisa da gem `boto-rb-management-ui` no bundle. Um projeto `web` precisa de `BOTO_SECRET_KEY` no ambiente, ou de `secret_key` nas credentials dele, fora de `development`: sem nenhuma das duas, o comando recusa subir (veja {{ '/reference/environment/' | relative_url }}).
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -219,7 +227,7 @@ Sobe em produção o único projeto HTTP ou spa da solution reduzida. Em produç
 
 Sinopse: `boto deploy prepare <projeto> --out DIR`
 
-Monta a solution reduzida de um serviço: o fecho das refs, um Botofile só com eles e só as gems desses grupos. Um spa sem refs leva o `src/api/` fresco. O `DIR` precisa estar fora da solution e vazio. Sem projeto, usa `BOTO_PROJECT`. O management UI é preparado com `boto deploy prepare management-ui --out DIR`: ele não tem pasta de projeto, então o comando não leva projeto nenhum.
+Monta a solution reduzida de um serviço: o fecho das refs, um Botofile só com eles e só as gems desses grupos. Um spa sem refs leva o `src/api/` fresco. O `DIR` precisa estar fora da solution e vazio. Nenhum arquivo `*.key` é copiado: o `config/credentials.yml.enc` vai, o `config/master.key` não. Sem projeto, usa `BOTO_PROJECT`. O management UI é preparado com `boto deploy prepare management-ui --out DIR`: ele não tem pasta de projeto, então o comando não leva projeto nenhum.
 
 | Flag | Padrão | Descrição |
 |---|---|---|

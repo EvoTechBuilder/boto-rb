@@ -32,6 +32,7 @@ cd ../build/pedidos && bundle exec boto deploy
 
 - Private gem credentials come in only at the build stage, as a secret; the final image does not carry them and runs as an unprivileged user.
 - In production the variables come from the environment: no `.env` goes into the image.
+- The encrypted credentials (`config/credentials.yml.enc`) go into the image; `config/master.key` does not. Give the key to the container as `BOTO_MASTER_KEY` (see [Credentials]({{ '/guide/credentials/' | relative_url }})).
 - Migrations do not run in `boto deploy`: run `boto db migrate` as a step of your pipeline.
 - **Host:** `boto run` listens on `127.0.0.1`; `--host` or `BOTO_HOST` change it (the dev container uses `BOTO_HOST=0.0.0.0`, so the forwarded ports reach the server).
 - **Processes:** `--processes N` or `BOTO_PROCESSES=N` sets the number (`auto`, the default, uses the CPU count). In a container with a CPU limit, `auto` can count more cores than the quota: set `BOTO_PROCESSES` in Kubernetes. In-memory state stays per worker; the `:memory` store of `:rate_limit`, for example, counts separately in each one (use the Redis store).

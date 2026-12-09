@@ -1,5 +1,7 @@
 # Plano: credentials criptografadas por projeto
 
+Status: concluído (2026-12-09)
+
 Proposta: [0055](../proposals/0055-encrypted-credentials.md) (aprovada).
 
 ## Objetivo
