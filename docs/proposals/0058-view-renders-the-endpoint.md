@@ -276,9 +276,10 @@ end
 <main><%= yield %></main>
 ```
 
-Ao montar a página, o servidor roda o `Tickets::Show` da página e o
-`Tickets::Me::Show` do componente em paralelo (`concurrently`), cada um com
-o `:auth` e o `authorize` dele.
+Ao montar a página, o servidor roda o `Tickets::Show` da página e depois o
+`Tickets::Me::Show` do componente, na ordem do render, cada um com o
+`:auth` e o `authorize` dele. (Na 2.0.0 os `source` rodam em sequência;
+rodá-los com `concurrently` exige montar os filhos antes do render.)
 
 #### 4. Dados próprios que dependem de um input, ao vivo: `source` com params e `subscribe`
 
@@ -487,9 +488,10 @@ tabela não cobre), o caminho é um hook em `src/assets/hooks/`, como hoje.
 - **`boto check` falha** com uma view ou um componente que referencia uma
   operation, um repository, um model ou uma constante das pastas deles
   (análise do Prism, com arquivo e linha).
-- **Em development e test,** chamar uma operation ou um repository durante
-  o `mount`, uma ação ou o render levanta `Boto::View::LayerError`, com o
-  caminho certo (`call_endpoint`). Em produção a checagem não roda.
+- **Em development e test,** o boot faz a mesma análise e levanta
+  `Boto::View::LayerError` com cada uso e o caminho certo
+  (`call_endpoint` ou `source`), antes de o código rodar. Em produção a
+  checagem não roda.
 
 ## Estrutura
 

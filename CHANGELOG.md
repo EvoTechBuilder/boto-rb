@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `boto-rb`: cookies in endpoints (proposal 0057). `cookie :name` and `sets_cookie :name, path:, domain:, same_site:, http_only:, secure:` declare them, checked at boot; `get_cookie`, `set_cookie(name, value, expires:, max_age:)` and `delete_cookie` read and write them, with `http_only: true`, `same_site: :lax` and `secure` outside development or on HTTPS by default. The `:sessions` cookie is refused, an undeclared cookie raises in development and test, and the `Set-Cookie` headers also go on an error response. The OpenAPI document describes them (`in: cookie`, `Set-Cookie`, `x-boto-cookies`).
 - `boto-rb-cli`: the TypeScript client no longer takes cookie parameters as arguments; `boto check` warns about an undeclared endpoint cookie and about a state-changing endpoint that reads a cookie without `:csrf` or `same_site: :strict`.
+- `boto-rb`: an endpoint with a view answers HTML to a browser (proposal 0058). `Builder#attach_view(endpoint, responder)` links a responder to a `get` or `query` endpoint with `returns`; a request that prefers `text/html` runs the endpoint and hands the serialized return to `responder.call(value, env)`, and any error of that request to `responder.error(status, env)`; other clients still get JSON. `Builder#invoke(endpoint, env, **params)` runs an endpoint in process (its `:auth`, `authorize`, `rate_limit` and params, serialized by `returns`) and `Builder#check_invocable!` checks a pair at boot. `Boto::ViewLayer` finds, with Prism, the operations, repositories and models a view or component references.
+- `boto-rb-web`: `Boto::View` (proposal 0058), in `src/views/<feature>/<action>.rb` beside its template, mirrors the endpoint at `src/endpoints/<feature>/<action>.rb`: `mount(value)` receives the endpoint's return, the endpoint's params are its readers and stay signed in the snapshot, actions and `subscribe` run through the endpoint's plugins and middlewares, `reload` (and the browser's refresh) runs the endpoint again, and `call_endpoint(Endpoint, **params)` runs another one, an error arriving as `Boto::View::EndpointError` (`status`, `messages`). Errors of the page render a minimal error page.
+- `boto-rb-web`: components declare `source Endpoint, **mapping` to mount with an endpoint's return, refreshed when their inputs change or when a channel of their `subscribe` is published (over the page's single stream), and have `call_endpoint`.
+- `boto-rb-web`: browser objects in views and components: `state ..., store: :local | :session | :cookie`, `cookies[:name]` with `set_cookie` and `delete_cookie`, `browser` (`location`, `language`, `time_zone`, and `navigate`, `replace`, `back`, `copy`, `focus`, `scroll_to` from an action, run after the states; `navigate` stays on the same site), and `action def name(event)` with a `Boto::View::Event` whose `target.data` keys are snake_case symbols.
+- `boto-rb-web`: in development and test, the boot raises `Boto::View::LayerError` for a view or component that references an operation, repository or model of the project or its refs.
+- `boto-rb-cli`: `boto g view <feature>/<action>` writes the endpoint (with a schema and `returns`) when missing, the `Boto::View`, its template and tests; `boto g component --source <endpoint>`; `boto add web` starts with an endpoint and its view; `boto check` fails on the `view_layer` rule and its web warnings read `views/`.
+
+### Changed
+
+- **BREAKING** `boto-rb-web`: a page is a `Boto::Endpoint` with `returns` and a `Boto::View` (proposal 0058). To migrate each `Boto::PageEndpoint`: keep its route, params and plugins in a `Boto::Endpoint` under `src/endpoints/`, with the data its `mount` loaded returned by `call` through a schema in `returns`; move its states, actions and `subscribe` to a `Boto::View` at the mirrored path under `src/views/` whose `mount(value)` copies the return into states; replace operations and repositories in actions with `call_endpoint`, and `env`, `request` and `principal` (the view has none) with endpoint params, `cookies` and `browser`.
+- **BREAKING** `boto-rb`: `.rb` files in `views/` load under `<Project>::Views`; `Boto::ViewsLayoutError` is gone.
+- `boto-rb-web`: the runtime budget is 16 KB gzipped.
+
+### Removed
+
+- **BREAKING** `boto-rb-web`: `Boto::PageEndpoint`.
 
 ## [1.0.0] - 2026-12-09
 
