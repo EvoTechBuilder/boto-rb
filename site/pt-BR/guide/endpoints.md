@@ -42,6 +42,7 @@ end
 | `authorize { \|principal, id:\| ... }` | Regra de acesso depois do `:auth`: falso responde `403`. O bloco recebe o principal e os params que declarar. |
 | `rate_limit limit:, period:, key:` | Limite próprio do endpoint, por um param, um campo do body ou um bloco (ex.: tentativas de login por email). Passou, `429`. |
 | `middleware Classe, ...` | [Middleware]({{ '/guide/middlewares/' | relative_url }}) só deste endpoint. |
+| `cookie :nome` / `sets_cookie :nome, ...` | Cookies que o endpoint lê e grava (veja [Cookies](#cookies)). |
 
 Só os params declarados chegam ao `call`, já convertidos para o tipo.
 
@@ -60,6 +61,66 @@ class Pedidos::Users::Search < Boto::Endpoint
 end
 ```
 {: data-file="apps/pedidos/src/endpoints/users/search.rb" }
+
+## Cookies
+
+Um endpoint lê e grava os cookies que declara. `cookie` declara um que ele
+lê; `sets_cookie` declara um que ele grava, com as opções fixas.
+
+```ruby
+class Tickets::Auth::Refresh < Boto::Endpoint
+  post "/auth/refresh"
+  cookie :refresh_token
+  sets_cookie :refresh_token, path: "/auth", same_site: :strict
+
+  def call
+    token = get_cookie(:refresh_token) or unauthorized
+    set_cookie :refresh_token, "#{token}-next", max_age: 60
+    { token: token }
+  end
+end
+```
+{: data-file="apps/tickets/src/endpoints/auth/refresh.rb" }
+
+```ruby
+class Tickets::Auth::Revoke < Boto::Endpoint
+  post "/auth/revoke"
+  cookie :refresh_token
+  sets_cookie :refresh_token, path: "/auth", same_site: :strict
+
+  def call
+    delete_cookie :refresh_token
+    unauthorized
+  end
+end
+```
+{: data-file="apps/tickets/src/endpoints/auth/revoke.rb" }
+
+- **`get_cookie(nome)`:** o cookie do request, ou `nil`.
+- **`set_cookie(nome, valor, expires:, max_age:)`:** grava o cookie na
+  resposta, com as opções do `sets_cookie`.
+- **`delete_cookie(nome)`:** expira o cookie, com o `path:` e o `domain:`
+  do `sets_cookie`. O `Set-Cookie` também vai numa resposta de erro: um
+  `delete_cookie` antes do `unauthorized` apaga o cookie.
+- **Padrões seguros:** `http_only: true`, `same_site: :lax` e `path: "/"`;
+  `secure: true` fora de development e em HTTPS (lê o
+  `X-Forwarded-Proto`). O `sets_cookie` aceita `path:`, `domain:`,
+  `same_site:` (`:strict`, `:lax` ou `:none`, que exige `secure: true`),
+  `http_only:` e `secure:`, conferidos no boot.
+- **O cookie de sessão** do `:sessions` é recusado: ele é do plugin.
+- **Cookie não declarado:** em development e test, `get_cookie`,
+  `set_cookie` ou `delete_cookie` com um nome que a classe não declara
+  levanta `ArgumentError`, com a linha que falta; o `boto check` também
+  avisa.
+- **OpenAPI:** um cookie lido é um parâmetro opcional `in: cookie`; os
+  gravados aparecem no header `Set-Cookie` da resposta de sucesso. O
+  cliente TypeScript do spa não os pede como argumento: o navegador manda
+  os cookies da mesma origem.
+
+Um cookie que autoriza uma mudança (um `post` que o lê) pode ser enviado
+por um formulário de outro site. Use `same_site: :strict` nele ou o plugin
+`:csrf`; o `boto check` avisa quando não há nenhum dos dois.
+{: .warning }
 
 ## Versões da API
 

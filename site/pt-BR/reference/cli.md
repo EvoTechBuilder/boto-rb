@@ -73,6 +73,8 @@ Confere o isolamento (um projeto só usa os projetos que referencia), o `Gemfile
 
 Avisa também, sem falhar, sobre um `config/master.key` que o git não ignora ou que está no índice, e sobre um `config/credentials.yml.enc` que não abre com a chave local.
 
+Em um projeto HTTP, avisa também, sem falhar, sobre um cookie que um endpoint usa com `get_cookie`, `set_cookie` ou `delete_cookie` e não declara, com arquivo e linha, e sobre um `post`, `put`, `patch` ou `delete` que lê um cookie em um projeto sem `:csrf` quando nenhum `sets_cookie` desse cookie tem `same_site: :strict`.
+
 Em um projeto `web`, avisa também, sem falhar, sobre: uma página sem rota; um template em `views/` que nenhuma página renderiza; uma leitura que o navegador não roda, com arquivo e linha; um `client def` fora do subconjunto do navegador; uma classe do Tailwind montada por interpolação; um estado com nome de segredo; e uma página com `subscribe` em um projeto sem `:pubsub`.
 
 Não tem opções.

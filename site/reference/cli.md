@@ -73,6 +73,8 @@ Checks isolation (a project only uses the projects it references), an outdated `
 
 It also warns, without failing, about a `config/master.key` that git does not ignore or that is in the index, and about a `config/credentials.yml.enc` that does not open with the local key.
 
+In an HTTP project, it also warns, without failing, about a cookie that an endpoint uses with `get_cookie`, `set_cookie` or `delete_cookie` and does not declare, with file and line, and about a `post`, `put`, `patch` or `delete` that reads a cookie in a project without `:csrf` when no `sets_cookie` of that cookie has `same_site: :strict`.
+
 In a `web` project, it also warns, without failing, about: a page without a route; a template in `views/` that no page renders; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; and a page with `subscribe` in a project without `:pubsub`.
 
 Has no options.

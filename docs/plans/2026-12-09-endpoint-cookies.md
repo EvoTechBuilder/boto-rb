@@ -1,5 +1,7 @@
 # Plano: cookies no `Boto::Endpoint`
 
+Status: concluído (2026-12-09)
+
 Proposta: [0057](../proposals/0057-endpoint-cookies.md) (aprovada).
 
 ## Objetivo

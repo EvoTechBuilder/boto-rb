@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb`: cookies in endpoints (proposal 0057). `cookie :name` and `sets_cookie :name, path:, domain:, same_site:, http_only:, secure:` declare them, checked at boot; `get_cookie`, `set_cookie(name, value, expires:, max_age:)` and `delete_cookie` read and write them, with `http_only: true`, `same_site: :lax` and `secure` outside development or on HTTPS by default. The `:sessions` cookie is refused, an undeclared cookie raises in development and test, and the `Set-Cookie` headers also go on an error response. The OpenAPI document describes them (`in: cookie`, `Set-Cookie`, `x-boto-cookies`).
+- `boto-rb-cli`: the TypeScript client no longer takes cookie parameters as arguments; `boto check` warns about an undeclared endpoint cookie and about a state-changing endpoint that reads a cookie without `:csrf` or `same_site: :strict`.
+
 ## [1.0.0] - 2026-12-09
 
 ### Added

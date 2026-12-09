@@ -39,6 +39,7 @@ end
 | `authorize { \|principal, id:\| ... }` | Access rule after `:auth`: false answers `403`. The block receives the principal and the params it declares. |
 | `rate_limit limit:, period:, key:` | The endpoint's own limit, by a param, a body field or a block (e.g. login attempts by email). Over the limit, `429`. |
 | `middleware Class, ...` | [Middleware]({{ '/guide/middlewares/' | relative_url }}) only for this endpoint. |
+| `cookie :name` / `sets_cookie :name, ...` | Cookies the endpoint reads and writes (see [Cookies](#cookies)). |
 
 Only the declared params reach `call`, already converted to their type.
 
@@ -57,6 +58,66 @@ class Pedidos::Users::Search < Boto::Endpoint
 end
 ```
 {: data-file="apps/pedidos/src/endpoints/users/search.rb" }
+
+## Cookies
+
+An endpoint reads and writes cookies it declares. `cookie` declares one it
+reads; `sets_cookie` declares one it writes, with its fixed options.
+
+```ruby
+class Tickets::Auth::Refresh < Boto::Endpoint
+  post "/auth/refresh"
+  cookie :refresh_token
+  sets_cookie :refresh_token, path: "/auth", same_site: :strict
+
+  def call
+    token = get_cookie(:refresh_token) or unauthorized
+    set_cookie :refresh_token, "#{token}-next", max_age: 60
+    { token: token }
+  end
+end
+```
+{: data-file="apps/tickets/src/endpoints/auth/refresh.rb" }
+
+```ruby
+class Tickets::Auth::Revoke < Boto::Endpoint
+  post "/auth/revoke"
+  cookie :refresh_token
+  sets_cookie :refresh_token, path: "/auth", same_site: :strict
+
+  def call
+    delete_cookie :refresh_token
+    unauthorized
+  end
+end
+```
+{: data-file="apps/tickets/src/endpoints/auth/revoke.rb" }
+
+- **`get_cookie(name)`:** the request's cookie, or `nil`.
+- **`set_cookie(name, value, expires:, max_age:)`:** writes the cookie on
+  the response, with the options of `sets_cookie`.
+- **`delete_cookie(name)`:** expires the cookie, with the `path:` and
+  `domain:` of `sets_cookie`. The `Set-Cookie` also goes on an error
+  response: `delete_cookie` before `unauthorized` clears the cookie.
+- **Safe defaults:** `http_only: true`, `same_site: :lax` and `path: "/"`;
+  `secure: true` outside development and on HTTPS (it reads
+  `X-Forwarded-Proto`). `sets_cookie` accepts `path:`, `domain:`,
+  `same_site:` (`:strict`, `:lax` or `:none`, which needs `secure: true`),
+  `http_only:` and `secure:`, checked at boot.
+- **The session cookie** of `:sessions` is refused: it belongs to the plugin.
+- **Undeclared cookie:** in development and test, `get_cookie`,
+  `set_cookie` or `delete_cookie` with a name the class does not declare
+  raises `ArgumentError`, with the missing line; `boto check` warns about
+  it too.
+- **OpenAPI:** a read cookie is an optional parameter `in: cookie`; the
+  written ones appear in the `Set-Cookie` header of the success response.
+  The spa's TypeScript client does not take them as arguments: the browser
+  sends the cookies of the same origin.
+
+A cookie that authorizes a change (a `post` that reads it) can be sent by a
+form on another site. Use `same_site: :strict` on it or the `:csrf` plugin;
+`boto check` warns when neither is there.
+{: .warning }
 
 ## API versions
 
