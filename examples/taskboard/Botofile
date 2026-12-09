@@ -1,0 +1,6 @@
+solution "taskboard"
+database :sqlite
+
+# project "domain", template: :library
+# project "api",    template: :webapi, refs: %w[domain]
+project "tasks", template: :webapi

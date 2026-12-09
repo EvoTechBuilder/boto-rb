@@ -1,0 +1,64 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "securerandom"
+
+ROOT = File.expand_path("..", __dir__)
+PROJECT_DIRS = "{apps,libs,workers}/*"
+DEMO_PROJECT = "apps/tasks"
+DEV_ENV_FILE = "#{DEMO_PROJECT}/.env.development.local"
+SEED_SCRIPT = "#{DEMO_PROJECT}/script/seed_demo.rb"
+SECRET_BYTES = 32
+
+Dir.chdir(ROOT)
+
+def install_gems
+  # bundle check fails when a gem is missing; only then install.
+  system("bundle", "check") || system("bundle", "install") || abort("bin/setup: bundle install failed")
+end
+
+# Never overwrites a .env: it holds local secrets.
+def copy_env_examples
+  Dir.glob("#{PROJECT_DIRS}/.env.example").each do |example|
+    env = example.delete_suffix(".example")
+    next if File.exist?(env)
+
+    FileUtils.cp(example, env)
+    puts "create #{env} (fill in its values)"
+  end
+end
+
+# Random secrets for development and the demo switch. Never overwrites: a developer's secrets stay as they are.
+def write_development_env
+  return if File.exist?(DEV_ENV_FILE)
+
+  File.open(DEV_ENV_FILE, "w", 0o600) do |file|
+    file.puts "BOTO_SECRET_KEY=#{SecureRandom.hex(SECRET_BYTES)}"
+    file.puts "JWT_SECRET=#{SecureRandom.hex(SECRET_BYTES)}"
+    file.puts "BOTO_DEMO=1"
+  end
+  puts "create #{DEV_ENV_FILE} (local secrets, and BOTO_DEMO=1 for the demo accounts)"
+end
+
+def migrate_databases
+  return if Dir.glob("#{PROJECT_DIRS}/config/database.yml").empty?
+
+  system(File.join(ROOT, "bin/boto"), "db", "migrate") || abort("bin/setup: boto db migrate failed")
+end
+
+def seed_demo
+  system("bundle", "exec", "ruby", SEED_SCRIPT) || abort("bin/setup: demo seed failed")
+end
+
+if ARGV.include?("--demo")
+  seed_demo
+  exit
+end
+
+install_gems
+copy_env_examples
+write_development_env
+migrate_databases
+seed_demo
+puts "Done. Run bin/dev to start the solution."
