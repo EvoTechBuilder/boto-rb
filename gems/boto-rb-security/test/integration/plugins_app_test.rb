@@ -38,10 +38,10 @@ class PluginsAppTest < Minitest::Test
 
   def build_app
     config = Boto::Configuration.new(env_name: "production")
-                                .use(:hosts, allow: [HOST])
-                                .use(:cors, origins: [ORIGIN])
-                                .use(:auth, strategy: :bearer, tokens: [TOKEN])
-                                .use(:rate_limit, limit: 2, period: 60, clock: -> { 0 })
+                                .declare_plugin(:hosts, allow: [HOST])
+                                .declare_plugin(:cors, origins: [ORIGIN])
+                                .declare_plugin(:auth, strategy: :bearer, tokens: [TOKEN])
+                                .declare_plugin(:rate_limit, limit: 2, period: 60, clock: -> { 0 })
     Boto::App.new(namespace: PluginsAppShop, plugins: config.plugins, env_name: "production",
                   error_output: @error_output)
   end

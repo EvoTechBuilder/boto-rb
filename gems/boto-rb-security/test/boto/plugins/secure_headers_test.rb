@@ -159,7 +159,7 @@ class SecureHeadersTest < Minitest::Test
   end
 
   def test_unknown_route_in_the_app_gets_the_headers
-    config = Boto::Configuration.new(env_name: "production").use(:secure_headers)
+    config = Boto::Configuration.new(env_name: "production").declare_plugin(:secure_headers)
     app = Boto::App.new(namespace: SecureHeadersShop, plugins: config.plugins, env_name: "production",
                         error_output: StringIO.new)
 
