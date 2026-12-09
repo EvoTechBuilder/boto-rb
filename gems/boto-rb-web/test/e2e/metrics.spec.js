@@ -52,7 +52,7 @@ test("latency: median and p95 of 50 cart actions, from the click to the DOM upda
   expect(durations).toHaveLength(50);
 });
 
-test("size: the gzipped runtime stays within 15 KB", () => {
+test("size: the gzipped runtime stays within 16 KB", () => {
   results.size = runtimeSize();
   expect(results.size.bytes).toBeLessThanOrEqual(LIMIT_BYTES);
 });

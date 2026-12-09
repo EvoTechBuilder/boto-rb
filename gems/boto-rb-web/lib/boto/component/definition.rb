@@ -52,6 +52,7 @@ module Boto
         @computeds = []
         @actions = []
         @action_args = {}
+        @event_actions = []
         @pending_args = {}
         @names = []
       end
@@ -72,10 +73,11 @@ module Boto
       end
 
       # The args collected since the last action become this action's keywords.
-      def add_action(name, args)
+      def add_action(name, args, event: false)
         register(name) do
           @actions << name
           @action_args[name] = args
+          @event_actions << name if event
           @pending_args = {}
         end
       end
@@ -89,6 +91,9 @@ module Boto
       def action?(name) = @actions.include?(name)
 
       def action_args(name) = @action_args.fetch(name)
+
+      # An action declared `action def name(event)` gets the DOM event that fired it (see View::Event).
+      def action_event?(name) = @event_actions.include?(name)
 
       def input_names = @inputs.keys
 

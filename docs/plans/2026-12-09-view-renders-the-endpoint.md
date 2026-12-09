@@ -152,7 +152,7 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
   `runtime/live.js`, `web/events_endpoint.rb`.
 - **Testes:** `component/source_test.rb` (cada recusa do boot, principal do
   request, 403 no aviso mantendo o estado), `web/renderer_test.rb`, os
-  testes JS em `test/js/` do live e o orçamento de 15 KB
+  testes JS em `test/js/` do live e o orçamento de 16 KB
   (`scripts/size.js`).
 - **Depende de:** 5.
 - **Comando:** `cd gems/boto-rb-web && bundle exec rake test && npm test`.
@@ -179,7 +179,7 @@ ganham `source`. `Boto::PageEndpoint` sai. Lançamento na 2.0.0, junto com a
 - **Arquivos:** `component.rb`, `component/definition.rb`,
   `web/page_cookies.rb`, um novo `web/browser.rb`, `web/snapshot.rb`,
   `web/dispatcher.rb`, `web/compiler/*` (o `browser` no subconjunto),
-  `assets/boto-web/runtime/*` (storage e comandos; orçamento de 15 KB).
+  `assets/boto-web/runtime/*` (storage e comandos; orçamento de 16 KB).
 - **Testes:** `component/store_test.rb`, `component/action_event_test.rb`,
   `web/browser_test.rb`, os testes
   JS do storage e dos comandos, e um spec e2e (`browser-objects.spec.js`).

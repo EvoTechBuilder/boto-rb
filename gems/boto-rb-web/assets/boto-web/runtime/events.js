@@ -97,8 +97,13 @@ function debounced({ timers }, el, ms, fn) {
   timers.set(el, setTimeout(fn, ms));
 }
 
-// A child's emit arrives as a CustomEvent whose detail is the data; a DOM event gives its target's fields.
+// A child's emit arrives as a CustomEvent whose detail is the data; a DOM event gives its fields (see View::Event).
 export function eventData(ev) {
   if (ev instanceof CustomEvent) return ev.detail;
-  return { value: ev.target.value, checked: ev.target.checked, key: ev.key };
+  const el = ev.target;
+  return {
+    type: ev.type, value: el.value, checked: el.checked, key: ev.key, ctrl: ev.ctrlKey, shift: ev.shiftKey,
+    alt: ev.altKey, meta: ev.metaKey, x: ev.clientX, y: ev.clientY, button: ev.button,
+    target: { id: el.id, name: el.name, tag: el.localName, data: { ...el.dataset } },
+  };
 }

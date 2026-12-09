@@ -17,8 +17,8 @@ module Boto
       end
 
       # The env is the request of this call: the page reads it (cookies, session); the invoker runs the endpoints of a
-      # view's action. Neither is kept on the dispatcher.
-      def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil)
+      # view's action; the browser keeps the commands the action queues. None of them is kept on the dispatcher.
+      def call(envelope, env: PageEndpoint::EMPTY_ENV, invoker: nil, browser: Browser::NONE)
         return mount(envelope, env, invoker) if envelope["kind"] == "mount"
 
         view, component = load_targets(envelope, env, invoker)
@@ -26,7 +26,7 @@ module Boto
         blocks = run(instance, envelope, env)
         body = Protocol.result(
           view: @snapshot.dump(view), component: component && @snapshot.dump(component),
-          states: states_of(instance), events: events_of(instance), blocks:
+          states: states_of(instance), events: events_of(instance), blocks:, browser: browser.commands
         )
         [200, body]
       rescue *Failure::HANDLED => error
@@ -101,7 +101,13 @@ module Boto
       def invoke(instance, envelope, env)
         method_name = action_name(instance.class, envelope["action"])
         label_route(env, instance.class, envelope["action"])
-        instance.public_send(method_name, **action_arguments(instance.class, method_name, envelope["args"]))
+        instance.public_send(method_name, *event_arguments(instance.class, method_name, envelope),
+                             **action_arguments(instance.class, method_name, envelope["args"]))
+      end
+
+      # An action declared `action def name(event)` gets the DOM event the browser sent, read as untrusted input.
+      def event_arguments(klass, action, envelope)
+        klass.definition.action_event?(action) ? [View::Event.from(envelope["event"])] : []
       end
 
       # The label is the one the table holds for the name the browser sent, which equals the declared action's name.

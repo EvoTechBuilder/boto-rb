@@ -7,14 +7,16 @@ module Boto
     # The v1 envelopes between the browser runtime and the server. Every envelope carries "v": 1.
     #
     # Request (POST <base>/_boto/web), by "kind":
-    #   "action"   view, path, component (when path is not empty), changed, action, args
+    #   "action"   view, path, component (when path is not empty), changed, action, args, event (when the action
+    #              declares it: the DOM event, untrusted)
     #   "refresh"  view, path, component (when path is not empty), changed, inputs (a child's inputs, optional)
     #   "block"    view, path, component (when path is not empty), changed, block (the id, e.g. "b3")
     #   "mount"    view, path (not empty, no component: the snapshot is rendered, not read), changed, inputs
     #              (the child's inputs, required as an object): the browser asks for a child rendered by the server
     #
     # Response:
-    #   "result"   view, component (a child only), states (what changed), events, blocks
+    #   "result"   view, component (a child only), states (what changed), events, blocks, browser (the commands of an
+    #              action, when it queued any: run after the states)
     #   "mounted"  html (the child's element, with its own data-snapshot)
     #   "error"    status, reason, errors (each { path, message }, filled for "invalid_input")
     #   reasons:   invalid_snapshot (400), expired (400), bad_request (400), unknown_action (400),
@@ -39,9 +41,10 @@ module Boto
         envelope
       end
 
-      def result(view:, states:, events:, blocks:, component: nil)
+      def result(view:, states:, events:, blocks:, component: nil, browser: [])
         body = { "v" => VERSION, "kind" => "result", "view" => view, "states" => states, "events" => events, "blocks" => blocks }
         body["component"] = component if component
+        body["browser"] = browser if browser.any?
         body
       end
 

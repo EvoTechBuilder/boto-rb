@@ -5,6 +5,7 @@ import { runAction, applyResponse } from "../../../assets/boto-web/runtime/compo
 import { createScope } from "../../../assets/boto-web/runtime/scope.js";
 import { MemoryTransport } from "../../../assets/boto-web/net/transport.js";
 import { ProtocolError } from "../../../assets/boto-web/net/protocol.js";
+import { browserInfo } from "../../../assets/boto-web/dom/browser.js";
 
 const module = { types: { coupon: "string", total: "decimal" }, computeds: {}, handlers: {} };
 const payload = { c: "Cart", i: {}, s: { coupon: null, total: "1.0" }, t: 1 };
@@ -47,6 +48,7 @@ test("an action sends the view, the changed states and the action, then applies 
       view: "VIEW-OLD",
       path: [],
       changed: { coupon: "BLACK10" },
+      browser: browserInfo(),
       action: "apply_coupon",
       args: { code: "BLACK10" },
     },

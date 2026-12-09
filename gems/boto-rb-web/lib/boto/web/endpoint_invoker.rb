@@ -3,11 +3,14 @@
 module Boto
   module Web
     # How a view runs the app's endpoints: in this process, with the request's env (Builder#invoke). One per request;
-    # the env stays here, never in the view.
+    # the env stays here, never in the view. It also hands the view the request's browser (see Browser).
     class EndpointInvoker
-      def initialize(builder, env)
+      attr_reader :browser
+
+      def initialize(builder, env, browser: nil)
         @builder = builder
         @env = env
+        @browser = browser || Browser.for_page(env)
       end
 
       def call(klass, **params) = @builder.invoke(klass, @env, **params)

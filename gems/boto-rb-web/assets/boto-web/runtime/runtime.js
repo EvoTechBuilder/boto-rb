@@ -27,6 +27,7 @@ export function createRuntime({
   importModule = (url) => import(url),
   fetchSnapshots = fetchPageSnapshots,
   hooks = createHooks(),
+  runCommands = () => {},
 }) {
   let viewToken = null;
   const mounted = new WeakSet();
@@ -78,6 +79,7 @@ export function createRuntime({
 
   const runtime = {
     hooks,
+    runCommands,
     viewToken: () => viewToken,
     componentOf: (el) => components.get(el),
     takeEarlyEvents: (root) => takeEarly?.(root) ?? [],

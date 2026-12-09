@@ -11,7 +11,7 @@ export class ProtocolError extends Error {
   }
 }
 
-function envelope(kind, { view, path = [], component, changed = {} }, extra = {}) {
+function envelope(kind, { view, path = [], component, changed = {}, browser }, extra = {}) {
   return {
     v: PROTOCOL_VERSION,
     kind,
@@ -19,12 +19,14 @@ function envelope(kind, { view, path = [], component, changed = {} }, extra = {}
     path,
     ...(path.length > 0 ? { component } : {}),
     changed,
+    ...(browser && { browser }),
     ...extra,
   };
 }
 
-export function actionEnvelope({ action, args = {}, ...rest }) {
-  return envelope("action", rest, { action, args });
+// event: the DOM event, sent only to an action that declares it (the server's View::Event).
+export function actionEnvelope({ action, args = {}, event, ...rest }) {
+  return envelope("action", rest, { action, args, ...(event && { event }) });
 }
 
 // inputs: sent only by a child whose inputs the parent changed (untrusted on the server).
@@ -37,8 +39,8 @@ export function blockEnvelope({ block, ...rest }) {
 }
 
 // A child rendered in the browser has no snapshot yet: the mount has no component, the server answers its shell filled in.
-export function mountEnvelope({ view, path, inputs }) {
-  return { v: PROTOCOL_VERSION, kind: "mount", view, path, changed: {}, inputs };
+export function mountEnvelope({ view, path, inputs, browser }) {
+  return { v: PROTOCOL_VERSION, kind: "mount", view, path, changed: {}, inputs, ...(browser && { browser }) };
 }
 
 const ANSWERS = ["result", "mounted"];

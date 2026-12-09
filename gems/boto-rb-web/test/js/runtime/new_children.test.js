@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mountNewChildren } from "../../../assets/boto-web/runtime/component.js";
 import { MemoryTransport } from "../../../assets/boto-web/net/transport.js";
+import { browserInfo } from "../../../assets/boto-web/dom/browser.js";
 
 const ANSWER = { v: 1, kind: "mounted", html: '<stock-badge data-snapshot="SNAP"></stock-badge>' };
 
@@ -76,7 +77,7 @@ test("a shell without a snapshot sends one mount with its path and inputs, then 
   await mountNewChildren(root, runtime);
 
   assert.deepEqual(sent, [
-    { v: 1, kind: "mount", view: "VIEW", path: ["stock-badge:7"], changed: {}, inputs: { product_id: 7, stock: 12 } },
+    { v: 1, kind: "mount", view: "VIEW", path: ["stock-badge:7"], changed: {}, inputs: { product_id: 7, stock: 12 }, browser: browserInfo() },
   ]);
   assert.equal(el.dataset.snapshot, "SNAP");
   assert.deepEqual(el.children, [ANSWER.html]);

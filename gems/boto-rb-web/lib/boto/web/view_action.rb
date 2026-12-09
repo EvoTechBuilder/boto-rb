@@ -23,7 +23,9 @@ module Boto
 
       def call(**)
         env[Boto::App::ROUTE_KEY] = AppExtension::ACTIONS_PATH
-        status, body = self.class.runtime.dispatcher.call(env[PageRoute::ENVELOPE_KEY], env:, invoker:)
+        envelope = env[PageRoute::ENVELOPE_KEY]
+        browser = Browser.for_envelope(envelope, env)
+        status, body = self.class.runtime.dispatcher.call(envelope, env:, invoker: invoker(browser), browser:)
         response = Transports.json(status, body)
         PageCookies.apply(env, response.headers)
         response
@@ -31,7 +33,7 @@ module Boto
 
       private
 
-      def invoker = EndpointInvoker.new(self.class.builder, env)
+      def invoker(browser) = EndpointInvoker.new(self.class.builder, env, browser:)
     end
   end
 end

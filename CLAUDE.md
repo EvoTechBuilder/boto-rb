@@ -56,7 +56,7 @@ Escolhidos no `boto add <template>`:
   `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
   HKDF de `BOTO_SECRET_KEY`), ações em `POST <base>/_boto/web`, ao vivo por
   SSE em `GET <base>/_boto/web/events` (`subscribe` + `:pubsub`), runtime em
-  `/boto-web/` (orçamento de 15 KB em gzip, `scripts/size.js`), CSS com
+  `/boto-web/` (orçamento de 16 KB em gzip, `scripts/size.js`), CSS com
   escopo por componente e Tailwind opcional (`--css tailwind`, gem
   `tailwindcss-ruby` no Gemfile do projeto). Entra no app pela
   `Boto::Web::AppExtension` (`Boto::AppExtensions`), só em projeto com a

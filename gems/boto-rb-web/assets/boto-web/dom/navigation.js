@@ -24,7 +24,8 @@ export function shouldIntercept(link, event, location) {
 export function createNavigation({ runtime, env = globalThis }) {
   let shown = env.location.href;
 
-  async function navigate(url, { push }) {
+  // history: "push" or "replace" writes the address bar; nothing (a popstate) leaves it as it is.
+  async function navigate(url, history) {
     const doc = await fetchPage(url, env);
     if (!doc) return env.location.assign(url);
 
@@ -37,24 +38,23 @@ export function createNavigation({ runtime, env = globalThis }) {
     await (env.document.startViewTransition?.(swap).updateCallbackDone ?? swap());
 
     env.document.title = doc.title;
-    if (push) {
-      env.history.pushState(null, "", url);
-      env.scrollTo(0, 0);
-    }
+    if (history) env.history[history === "push" ? "pushState" : "replaceState"](null, "", url);
+    if (history === "push") env.scrollTo(0, 0);
     shown = url;
   }
 
   return {
+    navigate,
     listen() {
       env.document.addEventListener("click", (event) => {
         const link = event.target.closest("a[href]");
         if (!link || !shouldIntercept(link, event, env.location)) return;
         event.preventDefault();
-        navigate(link.href, { push: true });
+        navigate(link.href, "push");
       });
       // A fragment change needs no page.
       env.addEventListener("popstate", () => {
-        if (!samePath(new URL(shown), env.location)) navigate(env.location.href, { push: false });
+        if (!samePath(new URL(shown), env.location)) navigate(env.location.href);
       });
     },
   };

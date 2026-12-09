@@ -45,7 +45,7 @@ module Boto
 
         def render_export = "export const render = ($) => `#{TemplateJs.new(@result, @scope).call}`;\n"
 
-        def handlers_export = "export const handlers = #{HandlersJs.new(@result).call};\n"
+        def handlers_export = "export const handlers = #{HandlersJs.new(@result, @component).call};\n"
 
         def computeds_export
           entries = @component.definition.computeds.filter_map do |name|

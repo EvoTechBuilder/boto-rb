@@ -2,10 +2,13 @@
 
 module Boto
   class Component
-    # The `arg` declarations: each one types a keyword of the `action def` right below it.
+    # The `arg` declarations: each one types a keyword of the `action def` right below it. An action may also take the
+    # DOM event that fired it, as its only positional parameter (`action def choose(event)`).
     module Arguments
       KEYWORD_KINDS = %i[keyreq key].freeze
       REST_KIND = :keyrest
+      POSITIONAL_KINDS = %i[req opt].freeze
+      EVENT_PARAMETER = [:req, :event].freeze
 
       def arg(name, type, **constraints)
         definition.add_arg(Definition::Arg.new(name:, type: Boto::Types.build(type, **constraints), declared_type: type))
@@ -39,17 +42,31 @@ module Boto
         extra = pending.keys - keywords
         raise ArgumentError, "arg without keyword in #{action_name}: #{list(extra)}" if extra.any?
 
+        check_positional!(action_name)
         pending
       end
 
+      def check_positional!(action_name)
+        positional = action_parameters(action_name).select { |kind, _| POSITIONAL_KINDS.include?(kind) }
+        return if positional.empty? || positional == [EVENT_PARAMETER]
+
+        raise ArgumentError, "#{action_name} takes only the event as a positional parameter: (event)"
+      end
+
+      def event_parameter?(action_name) = action_parameters(action_name).include?(EVENT_PARAMETER)
+
       # An action with no method yet has no keywords; the name check of the definition reports that case.
       def action_keyword_names(action_name)
-        return [] unless method_defined?(action_name) || private_method_defined?(action_name)
-
-        parameters = instance_method(action_name).parameters
+        parameters = action_parameters(action_name)
         raise ArgumentError, "#{action_name} cannot take **rest: declare each keyword with arg" if parameters.any? { |kind, _| kind == REST_KIND }
 
         parameters.filter_map { |kind, keyword| keyword if KEYWORD_KINDS.include?(kind) }
+      end
+
+      def action_parameters(action_name)
+        return [] unless method_defined?(action_name) || private_method_defined?(action_name)
+
+        instance_method(action_name).parameters
       end
 
       def list(names) = names.map { |name| ":#{name}" }.join(", ")

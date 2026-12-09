@@ -7,6 +7,7 @@ import { morph, ownerOf } from "../dom/morph.js";
 import { MODEL_EVENTS, declaredTypes, dispatch, eventData, listen, typedModels } from "./events.js";
 import { actionEnvelope, blockEnvelope, mountEnvelope, refreshEnvelope } from "../net/protocol.js";
 import { browserAreas, restoreStores, saveStores } from "./store.js";
+import { browserInfo } from "../dom/browser.js";
 
 const INPUT_DELAY_MS = 100;
 // The shells already asked for: a morph can run again before the answer comes back.
@@ -86,7 +87,7 @@ export function mountNewChildren(root, runtime) {
 async function mountShell(el, doc, runtime) {
   requested.add(el);
   const response = await runtime.send(() =>
-    mountEnvelope({ view: runtime.viewToken(), path: pathOf(el), inputs: JSON.parse(el.dataset.inputs ?? "{}") }),
+    mountEnvelope({ view: runtime.viewToken(), path: pathOf(el), inputs: JSON.parse(el.dataset.inputs ?? "{}"), browser: browserInfo() }),
   );
   // The parent may have re-rendered while the answer was on the way: then the shell is gone.
   if (!el.isConnected) return;
@@ -100,10 +101,10 @@ async function mountShell(el, doc, runtime) {
 }
 
 // An action is pending while the server answers; the answer is applied before the flag goes down.
-export async function runAction(context, action, args) {
+export async function runAction(context, action, args, event) {
   context.scope.setPending(action, true);
   try {
-    return await exchange(context, (params) => actionEnvelope({ ...params, action, args }));
+    return await exchange(context, (params) => actionEnvelope({ ...params, action, args, event }));
   } finally {
     context.scope.setPending(action, false);
   }
@@ -136,6 +137,7 @@ function requestParams({ root, scope, runtime }) {
     path: pathOf(root),
     component: root.dataset.snapshot,
     changed: scope.changed(),
+    browser: browserInfo(),
   };
 }
 
@@ -148,6 +150,7 @@ export function applyResponse(response, { root, scope, runtime }, sent = {}) {
   for (const { name, data } of response.events ?? []) {
     root.dispatchEvent(new CustomEvent(name, { detail: data, bubbles: true }));
   }
+  if (response.browser) runtime.runCommands(response.browser);
   // A live child's new snapshot may carry other inputs, so its channels change: the stream follows them.
   runtime.syncLive?.();
   return response;
@@ -182,11 +185,11 @@ function watchBlock(context, id, deps) {
   });
 }
 
-function invokeHandler(context, el, handlerId, ev) {
+export function invokeHandler(context, el, handlerId, ev) {
   const { $ } = context.scope;
   const handler = context.module.handlers[handlerId];
   const event = eventData(ev);
   const locals = JSON.parse(el.dataset.locals ?? "{}");
   if (handler.assign) return batch(() => handler.assign($, event, locals));
-  return runAction(context, handler.action, handler.args($, event, locals));
+  return runAction(context, handler.action, handler.args($, event, locals), handler.event && event);
 }

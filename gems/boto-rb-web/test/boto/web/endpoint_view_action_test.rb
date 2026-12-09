@@ -82,6 +82,43 @@ class Boto::Web::EndpointViewActionTest < Minitest::Test
     assert_equal "invalid_snapshot", JSON.parse(response.body)["reason"]
   end
 
+  def test_an_action_answers_the_commands_it_queued_for_the_browser
+    envelope = action_envelope(index_token, "visit", "path" => "/products/1")
+    envelope["browser"] = { "location" => "/products", "language" => "pt-BR", "time_zone" => "America/Sao_Paulo" }
+    response = post_envelope(shop_app, envelope)
+
+    assert_equal 200, response.status
+    assert_equal [["navigate", "/products/1"]], JSON.parse(response.body).fetch("browser")
+  end
+
+  def test_an_action_without_commands_answers_no_browser_key
+    response = post_envelope(shop_app, action_envelope(index_token, "buy", "id" => 1))
+
+    refute_includes JSON.parse(response.body).keys, "browser"
+  end
+
+  def test_an_action_that_declares_the_event_gets_it_from_the_envelope
+    envelope = action_envelope(index_token, "note")
+    envelope["event"] = { "type" => "click", "target" => { "id" => "row-3", "data" => { "id" => "3" } } }
+
+    assert_equal "row-3", states(post_envelope(shop_app, envelope))["clicked"]
+  end
+
+  def test_an_event_field_of_the_wrong_type_is_nil_and_the_action_still_answers
+    envelope = action_envelope(index_token, "note")
+    envelope["event"] = { "target" => { "id" => 5 } }
+    response = post_envelope(shop_app, envelope)
+
+    assert_equal 200, response.status
+    assert_nil states(response)["clicked"]
+  end
+
+  def test_an_action_without_the_event_parameter_gets_no_event
+    response = post_envelope(shop_app, action_envelope(index_token, "buy", "id" => 1))
+
+    assert_equal 200, response.status
+  end
+
   private
 
   # The boot of the app sets each view's endpoint, which instance_for needs: it runs before every test, not by chance.

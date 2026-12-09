@@ -9,6 +9,7 @@ module ShopProject
         state :products, [ProductSchema], default: []
         state :added, ProductSchema, required: false
         state :messages, [String], default: []
+        state :clicked, String, required: false
 
         def mount(products)
           self.products = products
@@ -21,6 +22,11 @@ module ShopProject
         rescue Boto::View::EndpointError => error
           self.messages = error.messages
         end
+
+        arg :path, String
+        action def visit(path:) = browser.navigate(path)
+
+        action def note(event) = self.clicked = event.target.id
       end
     end
   end

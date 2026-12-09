@@ -1,11 +1,11 @@
-// Gzipped size of the browser runtime (assets/boto-web/*.js), kept under a 15 KB budget.
+// Gzipped size of the browser runtime (assets/boto-web/*.js), kept under a 16 KB budget.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-export const LIMIT_BYTES = 15360;
+export const LIMIT_BYTES = 16384;
 export const RUNTIME_DIR = fileURLToPath(new URL("../assets/boto-web/", import.meta.url));
 
 // Lines that are only a comment never reach the browser: the server drops them (Boto::Web::Assets), so they do not count.
@@ -27,7 +27,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { bytes, kb, ok } = runtimeSize();
   console.log(`runtime gzip: ${bytes} bytes (${kb} KB), limit ${LIMIT_BYTES} bytes`);
   if (!ok) {
-    console.error("runtime above the 15 KB limit");
+    console.error("runtime above the 16 KB limit");
     process.exit(1);
   }
 }

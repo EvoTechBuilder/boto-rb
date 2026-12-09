@@ -9,8 +9,9 @@ module Boto
       class ModuleWriter
         # The handlers export: an assignment runs in the browser, an action sends its keyword arguments to the server.
         class HandlersJs
-          def initialize(result)
+          def initialize(result, component)
             @result = result
+            @component = component
           end
 
           def call
@@ -33,9 +34,12 @@ module Boto
 
           def action(handler)
             call = Prism.parse(handler.source).value.statements.body.first
-            "{ action: #{JSON.generate(call.name.to_s)}, " \
+            "{ action: #{JSON.generate(call.name.to_s)}, #{takes_event(call)}" \
               "args: ($, event, L) => { #{destructure(handler)}return #{arguments(call, handler)}; } }"
           end
+
+          # An action that declares its event gets the DOM event in its envelope (see View::Event).
+          def takes_event(call) = @component.definition.action_event?(call.name) ? "event: true, " : ""
 
           # `**event` sends the DOM event's data (or the emit of a child) as it is; other keywords are compiled.
           def arguments(call, handler)
