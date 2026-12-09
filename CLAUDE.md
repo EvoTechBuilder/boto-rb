@@ -195,14 +195,20 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   projeto web, avisa sobre página sem rota, template órfão em `views/`, leitura do
   template que roda no servidor (arquivo e linha), `client def` fora do
   subconjunto, classe do Tailwind montada com ERB, state com nome de segredo
-  e view com `subscribe` sem `:pubsub`, um arquivo por aviso em `warnings/`)
+  e view com `subscribe` sem `:pubsub`, um arquivo por aviso em `warnings/`;
+  avisa sobre `config/master.key` que o git não ignora e credentials que a
+  chave local não abre)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
+- `boto credentials edit|show [projeto]` (proposta 0055: decifra num
+  temporário 0600 fora da solution, abre `$VISUAL`/`$EDITOR`, valida o YAML
+  e oferece reabrir; o primeiro `edit` cria `config/master.key` com 0600)
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
-  sozinho, sem as refs, e o spa leva o `src/api/` fresco) e `boto deploy`
+  sozinho, sem as refs, e o spa leva o `src/api/` fresco; nunca copia
+  `*.key`) e `boto deploy`
   (sobe o único projeto HTTP ou spa em produção: `0.0.0.0`, `PORT` do
   ambiente, sem reload, um processo por núcleo por padrão, proposta 0031;
-  recusa um projeto web sem `BOTO_SECRET_KEY`);
+  recusa um projeto web sem `BOTO_SECRET_KEY` e sem credentials);
   `deploy prepare management-ui` gera a solution sem projetos e
   `BOTO_PROJECT=management-ui boto deploy` serve o `Boto::ManagementUi::App`
 - `BOTO_PROJECT`: projeto padrão de `run`, `test`, `check`, `openapi`, `db`,
@@ -248,7 +254,9 @@ apps/pedidos/
 │   ├── app.rb           # Boto.configure: api_version, middleware, uploads (todos os ambientes)
 │   ├── plugins.rb       # Boto::Plugin.configure: plugins, na ordem em que rodam
 │   ├── environments/    # <env>/app.rb e <env>/plugins.rb: mudam opções ou removem
-│   └── database.yml     # conexão por ambiente (ERB com o env do projeto): url e/ou campos, pool, opções do PostgreSQL; liga o :database
+│   ├── database.yml     # conexão por ambiente (ERB com env e credentials do projeto): url e/ou campos, pool, opções do PostgreSQL; liga o :database
+│   ├── credentials.yml.enc # segredos criptografados (proposta 0055); vai para o git e a imagem
+│   └── master.key       # a chave (ou BOTO_MASTER_KEY); fora do git e da imagem (*.key)
 ├── .env*                # variáveis do projeto (só no app.env dele); fora do git
 ├── src/                 # o código (proposta 0048); raiz do namespace
 │   ├── endpoints/       # um endpoint por classe
@@ -544,9 +552,20 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - Cookies assinados e criptografados: `:sessions`, AES-256-GCM via OpenSSL
     (cookie `_<projeto>_session`), chave derivada da `BOTO_SECRET_KEY`
     (`Boto::Security::SecretKey`, HKDF).
-  - Credentials criptografadas (planejado): `boto credentials edit`, por
-    projeto ou compartilhadas na solution. Hoje os segredos vêm do ambiente e
-    dos `.env*`.
+  - Credentials criptografadas -> `boto credentials edit` (proposta 0055),
+    por projeto: `config/credentials.yml.enc` (AES-256-GCM, `boto1:`), chave
+    em `BOTO_MASTER_KEY` (vence) ou `config/master.key`. Chaves de topo com
+    nome de ambiente (`development`, `test`, `production`, o `BOTO_ENV` e as
+    pastas de `config/environments/`) valem só nele, as outras em todos
+    (mescla profunda no boot, decifrada uma vez). `Boto::Credentials`
+    (`fetch` com o caminho no erro, `dig`, `inspect` só com as chaves) em
+    `app.credentials` (`config/app.rb`, endpoint, operation),
+    `plugin.credentials` (`config/plugins.rb`),
+    `Boto::Plugin#project_credentials` (não `credentials:`, que o `:cors` e o
+    `:auth` basic já usam como opção) e `credentials` no ERB do
+    `database.yml` (falta só falha no bloco do ambiente). Sem chave, o boot
+    sobe e a leitura levanta `MissingKey`; chave errada para o boot. O
+    `secret_key` das credentials substitui a `BOTO_SECRET_KEY` ausente.
   - Headers de segurança (CSP, HSTS, X-Frame-Options) -> `:secure_headers`.
   - Host authorization (DNS rebinding) -> `:hosts`.
   - `rate_limit` -> `:rate_limit` (memória ou Redis).
@@ -649,7 +668,8 @@ planos em `docs/plans/`.
   (proposta 0046) e o management-ui (proposta 0047: painel e monitor fora
   do gateway) e a remoção das depreciações da 1.0 (proposta 0054: `app.use`,
   arquivo único por ambiente, aliases de middleware e de auth, `:database,
-  url:`; o `database.yml` ganhou campos e opções do PostgreSQL); faltam
+  url:`; o `database.yml` ganhou campos e opções do PostgreSQL) e as
+  credentials criptografadas por projeto (proposta 0055); faltam
   exemplos e o beta num serviço real da Evo antes do lançamento público.
 - **v2 (depois da 1.0)**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
