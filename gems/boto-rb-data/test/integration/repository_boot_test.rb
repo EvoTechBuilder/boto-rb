@@ -58,7 +58,9 @@ class RepositoryBootIntegrationTest < Minitest::Test
   end
 
   def app_with_database
-    config = Boto::Configuration.new(env_name: "test").use(:database, url: "sqlite://#{@path}")
+    FileUtils.mkdir_p(File.join(@dir, "config"))
+    File.write(File.join(@dir, "config", "database.yml"), "test:\n  url: \"sqlite://#{@path}\"\n")
+    config = Boto::Configuration.new(env_name: "test", project_dir: @dir).declare_plugin(:database)
     Boto::App.new(namespace: RepositoryBootShop, plugins: config.plugins, env_name: "test",
                   error_output: StringIO.new)
   end

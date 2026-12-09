@@ -3,22 +3,28 @@
 require "test_helper"
 require "json"
 require "rack/mock"
+require "fileutils"
 require "stringio"
+require "tmpdir"
 
 module DatabaseHealthShop
 end
 
 class DatabaseHealthIntegrationTest < Minitest::Test
   def setup
-    config = Boto::Configuration.new(env_name: "test")
-                                .use(:health)
-                                .use(:database, url: "sqlite::memory:")
+    @dir = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(@dir, "config"))
+    File.write(File.join(@dir, "config", "database.yml"), "test:\n  url: \"sqlite::memory:\"\n")
+    config = Boto::Configuration.new(env_name: "test", project_dir: @dir)
+                                .declare_plugin(:health)
+                                .declare_plugin(:database)
     @app = Boto::App.new(namespace: DatabaseHealthShop, plugins: config.plugins, env_name: "test",
                          error_output: StringIO.new)
   end
 
   def teardown
     @app.stop
+    FileUtils.remove_entry(@dir)
   end
 
   def test_ready_answers_200_with_database_ok

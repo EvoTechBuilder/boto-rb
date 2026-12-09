@@ -313,7 +313,7 @@ module Boto
       end
 
       def test_name_resolves_to_the_plugin
-        plugin = Boto::Configuration.new(env_name: "production").use(:scalar).plugin(:scalar)
+        plugin = Boto::Configuration.new(env_name: "production").declare_plugin(:scalar).plugin(:scalar)
         assert_instance_of Boto::Plugins::Scalar, plugin
       end
     end

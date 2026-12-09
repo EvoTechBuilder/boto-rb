@@ -203,7 +203,7 @@ plugin.use :rate_limit, limit: 100, period: 60, key: ->(env) { env["boto.princip
 
 **Gem:** `boto-rb-data`. Não tem `call`: só ciclo de vida (conecta no start, fecha no stop), então não entra na pilha de requisições. Em `/health/ready`, roda um teste de conexão.
 
-Lê `config/database.yml` do projeto, sem opções. Sem esse arquivo (e sem a `url:` depreciada), o plugin não sobe. Com a opção `pool:`, o valor passado vence o do arquivo.
+Lê `config/database.yml` do projeto, sem opções. Sem esse arquivo, o plugin não sobe; a conexão (URL, host, credenciais, SSL) fica só no arquivo, descrito no [guia de banco]({{ '/guide/database/' | relative_url }}). Com a opção `pool:`, o valor passado vence o do arquivo.
 
 ```ruby
 plugin.use :database
@@ -214,8 +214,6 @@ plugin.use :database, pool: 10
 |---|---|---|
 | `pool:` | `nil`: o do `config/database.yml`, ou `5` | Conexões do pool. Inteiro positivo. |
 | `logger:` | `nil` | Logger do Sequel, para o SQL executado. |
-| `url:` | — | **Depreciada.** Aceita uma URL ou um callable. Avisa no boot e vence o `config/database.yml`. Mova a URL para o arquivo. |
-| `warn_output:` | `$stderr` | Onde sai o aviso da `url:` depreciada (uso interno). |
 
 ## `:pubsub`
 

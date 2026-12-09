@@ -54,7 +54,7 @@ class RateLimitStoreIntegrationTest < Minitest::Test
 
   def build_app(store)
     config = Boto::Configuration.new(env_name: "production")
-                                .use(:rate_limit, limit: LIMIT, period: PERIOD, store: store)
+                                .declare_plugin(:rate_limit, limit: LIMIT, period: PERIOD, store: store)
     Boto::App.new(namespace: RedisRateLimitShop, plugins: config.plugins, env_name: "production",
                   error_output: StringIO.new)
   end

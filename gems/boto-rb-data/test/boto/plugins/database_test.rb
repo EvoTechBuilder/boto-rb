@@ -2,7 +2,6 @@
 
 require "test_helper"
 require "fileutils"
-require "stringio"
 require "tmpdir"
 
 # Only this namespace has a repository, so the other plugin tests never run the schema check.
@@ -17,6 +16,7 @@ end
 
 class DatabasePluginTest < Minitest::Test
   MEMORY_URL = "sqlite::memory:"
+  MEMORY_YAML = "test:\n  url: \"sqlite::memory:\"\n"
   SECRET_URL = "postgres://app:s3cret@127.0.0.1:1/shop"
   MISSING_DIR_URL = "sqlite:///nao/existe/x.db"
 
@@ -32,14 +32,10 @@ class DatabasePluginTest < Minitest::Test
   end
 
   def test_without_url_it_reads_config_database_yml_of_the_project
-    plugin = build_plugin(url: nil, project_dir: project_with_yaml(<<~YAML))
-      test:
-        url: "sqlite::memory:"
-        pool: 2
-    YAML
+    plugin = build_plugin(project_dir: project_with_yaml("test:\n  url: \"sqlite::memory:\"\n  pool: 2\n"))
 
     assert_includes plugin.inspect, "pool=2"
-    assert_includes plugin.inspect, "sqlite::memory:"
+    assert_includes plugin.inspect, MEMORY_URL
   end
 
   def test_file_connection_registers_and_answers_the_health_check
@@ -48,7 +44,7 @@ class DatabasePluginTest < Minitest::Test
         adapter: sqlite
         database: ":memory:"
     YAML
-    plugin = build_plugin(url: nil, project_dir: dir)
+    plugin = build_plugin(project_dir: dir)
     plugin.attach(app_named(DatabaseTestShop))
     @plugins << plugin
     plugin.start
@@ -57,26 +53,28 @@ class DatabasePluginTest < Minitest::Test
     assert plugin.health_checks.fetch(:database).call
   end
 
-  def test_without_url_or_project_file_it_fails_at_boot
-    error = assert_raises(ArgumentError) { build_plugin(url: nil) }
+  def test_without_project_file_it_fails_at_boot
+    error = assert_raises(ArgumentError) { build_plugin(project_dir: nil) }
 
-    assert_equal "database: needs url: or config/database.yml in the project", error.message
+    assert_equal "database: needs config/database.yml in the project", error.message
   end
 
-  def test_url_option_wins_over_the_file_and_warns_once
-    dir = project_with_yaml("test:\n  adapter: sqlite\n  database: other.db\n")
-    warnings = StringIO.new
-    plugin = build_plugin(project_dir: dir, warn_output: warnings)
+  def test_project_without_database_yml_fails_at_boot
+    error = assert_raises(ArgumentError) { build_plugin(project_dir: Dir.mktmpdir.tap { @dirs << _1 }) }
 
-    assert_includes plugin.inspect, MEMORY_URL
-    refute_includes plugin.inspect, "other.db"
-    assert_equal "database: url: in config/plugins.rb is deprecated; move it to config/database.yml\n", warnings.string
+    assert_equal "database: needs config/database.yml in the project", error.message
+  end
+
+  def test_url_option_was_removed_and_names_the_file
+    error = assert_raises(ArgumentError) { build_plugin(url: MEMORY_URL) }
+
+    assert_equal "database: url: was removed in 1.0; move it to config/database.yml", error.message
   end
 
   def test_pool_option_overrides_the_file_pool
     dir = project_with_yaml("test:\n  url: \"sqlite::memory:\"\n  pool: 2\n")
 
-    assert_includes build_plugin(url: nil, project_dir: dir, pool: 4).inspect, "pool=4"
+    assert_includes build_plugin(project_dir: dir, pool: 4).inspect, "pool=4"
   end
 
   def test_pool_must_be_a_positive_integer
@@ -85,22 +83,6 @@ class DatabasePluginTest < Minitest::Test
 
       assert_equal "database: pool must be a positive Integer", error.message
     end
-  end
-
-  def test_url_must_be_a_non_empty_string
-    error = assert_raises(ArgumentError) { build_plugin(url: "  ") }
-
-    assert_equal "database: url must be a non-empty String or a callable that returns one", error.message
-  end
-
-  def test_callable_url_is_resolved_at_configure_time
-    plugin = build_plugin(url: -> { MEMORY_URL })
-
-    assert_includes plugin.inspect, MEMORY_URL
-  end
-
-  def test_callable_url_with_a_missing_secret_fails_at_boot
-    assert_raises(KeyError) { build_plugin(url: -> { {}.fetch("DATABASE_URL") }) }
   end
 
   def test_start_registers_and_stop_unregisters
@@ -137,7 +119,7 @@ class DatabasePluginTest < Minitest::Test
   end
 
   def test_connection_failure_hides_the_url
-    plugin = build_plugin(url: MISSING_DIR_URL)
+    plugin = build_plugin(project_dir: project_with_url(MISSING_DIR_URL))
     plugin.attach(app_named(DatabaseTestShop))
 
     error = assert_raises(Boto::Database::ConnectionError) { plugin.start }
@@ -149,7 +131,7 @@ class DatabasePluginTest < Minitest::Test
   end
 
   def test_connection_failure_does_not_leak_the_password
-    plugin = build_plugin(url: SECRET_URL)
+    plugin = build_plugin(project_dir: project_with_url(SECRET_URL))
     plugin.attach(app_named(DatabaseTestShop))
 
     error = assert_raises(Boto::Database::ConnectionError) { plugin.start }
@@ -159,10 +141,26 @@ class DatabasePluginTest < Minitest::Test
     assert_nil error.cause
   end
 
-  def test_inspect_masks_the_password
-    plugin = build_plugin(url: SECRET_URL)
+  def test_inspect_masks_the_password_of_the_url
+    plugin = build_plugin(project_dir: project_with_url(SECRET_URL))
 
     assert_includes plugin.inspect, "postgres://app:***@127.0.0.1:1/shop"
+    refute_includes plugin.inspect, "s3cret"
+  end
+
+  def test_inspect_does_not_show_the_password_field
+    dir = project_with_yaml(<<~YAML)
+      test:
+        adapter: postgres
+        host: 127.0.0.1
+        database: shop
+        username: app
+        password: s3cret
+    YAML
+
+    plugin = build_plugin(project_dir: dir)
+
+    assert_includes plugin.inspect, "database"
     refute_includes plugin.inspect, "s3cret"
   end
 
@@ -201,14 +199,16 @@ class DatabasePluginTest < Minitest::Test
   end
 
   def test_open_connection_hides_the_url_on_failure
-    error = assert_raises(Boto::Database::ConnectionError) { build_plugin(url: MISSING_DIR_URL).open_connection }
+    error = assert_raises(Boto::Database::ConnectionError) do
+      build_plugin(project_dir: project_with_url(MISSING_DIR_URL)).open_connection
+    end
 
     assert_equal "database: could not connect (Sequel::DatabaseConnectionError)", error.message
   end
 
   def test_relative_sqlite_file_is_created_in_the_project_folder
     dir = project_with_yaml("test:\n  url: \"sqlite://db/test.sqlite3\"\n")
-    database = build_plugin(url: nil, project_dir: dir).open_connection
+    database = build_plugin(project_dir: dir).open_connection
 
     assert File.file?(File.join(dir, "db", "test.sqlite3"))
   ensure
@@ -217,10 +217,11 @@ class DatabasePluginTest < Minitest::Test
 
   private
 
-  def build_plugin(**options)
-    options = { url: MEMORY_URL, warn_output: StringIO.new }.merge(options)
-    Boto::Plugins::Database.new(env_name: "test", env: {}, **options)
+  def build_plugin(project_dir: project_with_yaml(MEMORY_YAML), **options)
+    Boto::Plugins::Database.new(env_name: "test", env: {}, project_dir: project_dir, **options)
   end
+
+  def project_with_url(url) = project_with_yaml("test:\n  url: #{url.inspect}\n")
 
   def project_with_yaml(text)
     dir = Dir.mktmpdir("database-plugin")

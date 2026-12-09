@@ -203,7 +203,7 @@ plugin.use :rate_limit, limit: 100, period: 60, key: ->(env) { env["boto.princip
 
 **Gem:** `boto-rb-data`. Has no `call`: only a lifecycle (connects on start, closes on stop), so it does not join the request stack. In `/health/ready`, runs a connection test.
 
-Reads the project's `config/database.yml`, with no options. Without that file (and without the deprecated `url:`), the plugin does not start. With the `pool:` option, the value passed wins over the one in the file.
+Reads the project's `config/database.yml`, with no options. Without that file, the plugin does not start; the connection (URL, host, credentials, SSL) lives only in the file, described in the [database guide]({{ '/guide/database/' | relative_url }}). With the `pool:` option, the value passed wins over the one in the file.
 
 ```ruby
 plugin.use :database
@@ -214,8 +214,6 @@ plugin.use :database, pool: 10
 |---|---|---|
 | `pool:` | `nil`: the one in `config/database.yml`, or `5` | Connections in the pool. Positive integer. |
 | `logger:` | `nil` | Sequel logger, for the executed SQL. |
-| `url:` | — | **Deprecated.** Accepts a URL or a callable. Warns at boot and wins over `config/database.yml`. Move the URL to the file. |
-| `warn_output:` | `$stderr` | Where the warning for the deprecated `url:` goes (internal use). |
 
 ## `:pubsub`
 

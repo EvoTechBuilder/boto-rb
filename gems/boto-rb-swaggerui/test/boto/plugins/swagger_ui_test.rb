@@ -279,7 +279,7 @@ module Boto
       end
 
       def test_name_resolves_to_the_plugin
-        plugin = Boto::Configuration.new(env_name: "production").use(:swagger_ui).plugin(:swagger_ui)
+        plugin = Boto::Configuration.new(env_name: "production").declare_plugin(:swagger_ui).plugin(:swagger_ui)
         assert_instance_of Boto::Plugins::SwaggerUi, plugin
       end
     end
