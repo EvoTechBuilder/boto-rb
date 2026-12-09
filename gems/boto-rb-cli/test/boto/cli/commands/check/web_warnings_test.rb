@@ -13,22 +13,27 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
   BOTOFILE
 
   HOME_PATH = "apps/painel/src/endpoints/home/index.rb"
+  HOME_VIEW_PATH = "apps/painel/src/views/home/index.rb"
   HOME_TEMPLATE_PATH = "apps/painel/src/views/home/index.html.erb"
 
   ROUTED_HOME = <<~RUBY
-    class Painel::Home::Index < Boto::PageEndpoint
+    class Painel::Home::Index < Boto::Endpoint
       get "/"
     end
   RUBY
 
   UNROUTED_HOME = <<~RUBY
-    class Painel::Home::Index < Boto::PageEndpoint
+    class Painel::Home::Index < Boto::Endpoint
     end
   RUBY
 
-  SERVER_READ_HOME = <<~RUBY
-    class Painel::Home::Index < Boto::PageEndpoint
-      get "/"
+  HOME_VIEW = <<~RUBY
+    class Painel::Views::Home::Index < Boto::View
+    end
+  RUBY
+
+  SERVER_READ_VIEW = <<~RUBY
+    class Painel::Views::Home::Index < Boto::View
       state :items, [Integer], default: []
     end
   RUBY
@@ -41,7 +46,7 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
 
       assert_equal 0, status
       assert_equal "No isolation violations in 1 project\n", out
-      assert_includes err, "painel: src/endpoints/home/index.rb defines a view without a route"
+      assert_includes err, "painel: src/endpoints/home/index.rb has no route, but src/views/home/index.rb renders it"
     end
   end
 
@@ -51,13 +56,13 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
 
       _status, _out, err = check_result(cwd)
 
-      refute_includes err, "without a route"
+      refute_includes err, "has no route"
     end
   end
 
   def test_a_read_the_browser_cannot_run_is_pointed_out_with_its_file_and_line
     Dir.mktmpdir do |cwd|
-      write_web_solution(cwd, SERVER_READ_HOME)
+      write_web_solution(cwd, ROUTED_HOME, SERVER_READ_VIEW)
       write(cwd, HOME_TEMPLATE_PATH, "<p><%= Painel::Shipping.quote(items) %></p>\n")
 
       _status, _out, err = check_result(cwd)
@@ -89,6 +94,21 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
     end
   end
 
+  def test_a_view_that_reaches_an_operation_of_a_ref_fails_check
+    Dir.mktmpdir do |cwd|
+      write(cwd, "Botofile", "solution \"shop\"\nproject \"sales\", template: :webapi\n" \
+                             "project \"painel\", template: :web, refs: %w[sales]\n")
+      write(cwd, "apps/sales/src/operations/products/list.rb", "class Sales::Products::List < Boto::Operation\nend\n")
+      write(cwd, "apps/painel/src/views/home/index.rb",
+            "class Painel::Views::Home::Index < Boto::View\n  def mount = Sales::Products::List.call\nend\n")
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "painel: src/views/home/index.rb:2 uses Sales::Products::List"
+    end
+  end
+
   def test_a_solution_without_a_web_project_has_no_web_warnings
     Dir.mktmpdir do |cwd|
       write_solution(cwd)
@@ -102,9 +122,10 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
 
   private
 
-  def write_web_solution(cwd, home)
+  def write_web_solution(cwd, endpoint, view = HOME_VIEW)
     write(cwd, "Botofile", WEB_BOTOFILE)
-    write(cwd, HOME_PATH, home)
+    write(cwd, HOME_PATH, endpoint)
+    write(cwd, HOME_VIEW_PATH, view)
     write(cwd, HOME_TEMPLATE_PATH, "<h1>Home</h1>\n")
   end
 end

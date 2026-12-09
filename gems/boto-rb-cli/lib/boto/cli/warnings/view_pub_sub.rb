@@ -4,7 +4,7 @@ module Boto
   module CLI
     module Warnings
       # Warning for `boto check`: a view that subscribes gets its live updates from :pubsub, so without it the page
-      # never refreshes. The endpoints warning (StreamPubSub) does not see views, which are not endpoints. Only warns.
+      # never refreshes, and so does a component. The endpoints warning (StreamPubSub) does not see views. Only warns.
       class ViewPubSub
         PUB_SUB = :pubsub
         SUBSCRIBE_CALL = :subscribe
@@ -21,7 +21,7 @@ module Boto
         def warnings
           return [] unless @configuration && !@configuration.declared?(PUB_SUB)
 
-          @source.pages.select { subscribes?(_1) }.map { format(MESSAGE, project: @project, file: _1) }
+          @source.view_ruby_files.select { subscribes?(_1) }.map { format(MESSAGE, project: @project, file: _1) }
         end
 
         private

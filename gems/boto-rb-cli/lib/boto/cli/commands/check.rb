@@ -46,7 +46,8 @@ module Boto
           gems = Gemfiles::GemCheck.new(plan, root: cwd)
           checked = ruby_projects(plan, names).map(&:name)
           isolation_problems(plan, checked) + gems.gemfile_problems +
-            gems.plugin_problems(checked + site_apps(plan, names)) + client_problems(plan, names)
+            gems.plugin_problems(checked + site_apps(plan, names)) + client_problems(plan, names) +
+            Warnings::ViewLayer.for_projects(selected_projects(plan, names), plan:, root: cwd)
         end
 
         # A spa with config/plugins.rb runs plugins too, so their gems are checked like any project's.

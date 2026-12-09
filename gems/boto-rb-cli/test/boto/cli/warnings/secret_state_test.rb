@@ -7,11 +7,11 @@ class Boto::CLI::Warnings::SecretStateTest < Minitest::Test
   include WebWarningsHelpers
 
   def test_a_state_named_like_a_secret_is_pointed_out_with_its_file_and_line
-    login = "class Login < Boto::PageEndpoint\n  state :password, String\n  state :name, String\nend\n"
-    warnings = warnings_for("endpoints/login.rb" => login)
+    login = "class Login < Boto::View\n  state :password, String\n  state :name, String\nend\n"
+    warnings = warnings_for("views/login.rb" => login)
 
     assert_equal 1, warnings.size
-    assert_includes warnings.first, "painel: endpoints/login.rb:2 declares the state :password, which looks like a secret"
+    assert_includes warnings.first, "painel: views/login.rb:2 declares the state :password, which looks like a secret"
   end
 
   def test_a_secret_state_in_a_component_is_pointed_out_too

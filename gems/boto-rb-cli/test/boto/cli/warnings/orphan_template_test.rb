@@ -8,10 +8,10 @@ class Boto::CLI::Warnings::OrphanTemplateTest < Minitest::Test
 
   TEMPLATE = "<p>Shown</p>\n"
 
-  def test_a_template_no_page_renders_is_pointed_out_with_its_file
+  def test_a_template_no_view_renders_is_pointed_out_with_its_file
     files = {
-      "endpoints/home.rb" => page("WebWarningsOrphanHome"),
-      "views/home.html.erb" => TEMPLATE,
+      "views/home/index.rb" => view("Home"),
+      "views/home/index.html.erb" => TEMPLATE,
       "views/old.html.erb" => TEMPLATE
     }
     warnings = warnings_for(files)
@@ -20,15 +20,21 @@ class Boto::CLI::Warnings::OrphanTemplateTest < Minitest::Test
     assert_includes warnings.first, "painel: views/old.html.erb is a template that no page renders"
   end
 
-  def test_a_template_a_page_renders_is_not_pointed_out
-    files = { "endpoints/routed.rb" => page("WebWarningsRoutedHome"), "views/routed.html.erb" => TEMPLATE }
+  def test_a_template_beside_its_view_class_is_not_pointed_out
+    files = { "views/routed.rb" => view("Routed"), "views/routed.html.erb" => TEMPLATE }
 
     assert_empty warnings_for(files)
   end
 
-  def test_the_template_of_a_page_without_a_route_is_not_pointed_out
-    files = { "endpoints/draft.rb" => "class WebWarningsDraft < Boto::PageEndpoint\nend\n",
-              "views/draft.html.erb" => TEMPLATE }
+  def test_the_template_of_a_view_without_an_endpoint_is_not_pointed_out
+    files = { "views/draft.rb" => view("Draft"), "views/draft.html.erb" => TEMPLATE }
+
+    assert_empty warnings_for(files)
+  end
+
+  def test_a_component_template_in_the_private_folder_is_not_pointed_out
+    files = { "components/cart.rb" => "class Cart < Boto::Component\nend\n",
+              "views/_components/cart.html.erb" => TEMPLATE }
 
     assert_empty warnings_for(files)
   end
@@ -41,9 +47,9 @@ class Boto::CLI::Warnings::OrphanTemplateTest < Minitest::Test
 
   private
 
-  def page(class_name) = "class #{class_name} < Boto::PageEndpoint\n  get \"/\"\nend\n"
+  def view(name) = "class WebWarningsOrphan#{name} < Boto::View\nend\n"
 
-  # Read from the files: no page class is loaded.
+  # Read from the files: no view class is loaded.
   def warnings_for(files)
     with_web_project(files) do |layout, dir|
       source = Boto::CLI::Warnings::ViewSource.new(layout, dir: dir)

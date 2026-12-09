@@ -6,15 +6,14 @@ module Boto
   module CLI
     module Warnings
       # The web files of a project, read for the web warnings without loading its code. Paths are relative to the
-      # project folder, as the Botofile and the generators name them. A page is a file of the endpoints folder whose
-      # class is a Boto::PageEndpoint; a component is a file of the components folder; templates are the .html.erb
-      # files of the views folder.
+      # project folder, as the Botofile and the generators name them. A view is a Ruby file of the views folder (its
+      # class is a Boto::View); its endpoint is the file that mirrors it in endpoints/; a component is a file of the
+      # components folder; templates are the .html.erb files of the views folder.
       class ViewSource
         RUBY_TREE = "**/*.rb"
         TEMPLATE_TREE = "**/*.html.erb"
         PRIVATE_PREFIX = "_"
         SEGMENT_SEPARATOR = "/"
-        PAGE_SUPERCLASS = "Boto::PageEndpoint"
 
         # Every node of a type in a tree, the root included.
         def self.nodes(node, type)
@@ -33,14 +32,21 @@ module Boto
           @dir = dir
         end
 
-        def pages = ruby_files_in(:endpoints).select { page?(_1) }
+        def views = ruby_files_in(:views)
 
         def components = ruby_files_in(:components)
 
-        # The files that declare the view DSL: the pages and the components.
-        def view_ruby_files = [*pages, *components]
+        # The files that declare the view DSL: the views and the components.
+        def view_ruby_files = [*views, *components]
 
         def templates = files(:views, TEMPLATE_TREE)
+
+        # The endpoint that mirrors a view (views/x/y.rb -> endpoints/x/y.rb), or nil when the file is not there.
+        def endpoint_of(view)
+          endpoint = @layout.endpoint_for_view(absolute(view))
+          relative = endpoint&.delete_prefix(File.join(@dir, ""))
+          relative if relative && File.file?(endpoint)
+        end
 
         def parse(relative) = Prism.parse(read(relative)).value
 
@@ -55,10 +61,6 @@ module Boto
         def files(kind, pattern)
           folder = @layout.folder(kind)
           Dir.glob(pattern, base: File.join(@dir, folder)).sort.map { File.join(folder, _1) }
-        end
-
-        def page?(relative)
-          self.class.nodes(parse(relative), Prism::ClassNode).any? { _1.superclass&.slice == PAGE_SUPERCLASS }
         end
       end
     end
