@@ -776,6 +776,30 @@ rec "$LOG" 'cat apps/storefront/test/endpoints/products/index_test.rb'
 rec "$LOG" 'cat apps/storefront/test/endpoints/orders/create_test.rb'
 rec "$LOG" 'cat apps/storefront/test/views/products/index_test.rb'
 rec "$LOG" 'cat apps/storefront/test/components/buy_button_test.rb'
+printf '\n# passo manual: o logo do Boto no layout (as imagens ficam em src/assets, e o layout pede o caminho com asset_path)\n' >> "$LOG"
+rec "$LOG" 'for f in boto-logo.svg boto-logo-dark.svg boto-mark.png; do curl -fsSL -o "apps/storefront/src/assets/$f" "https://raw.githubusercontent.com/EvoTechBuilder/boto-rb/main/site/assets/$f"; done'
+cat > apps/storefront/src/views/_layouts/application.html.erb <<'EOF2'
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title><%= title %></title>
+<link rel="icon" type="image/png" href="<%= asset_path("boto-mark.png") %>">
+<%== boto_head %>
+</head>
+<body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="<%= asset_path("boto-logo-dark.svg") %>">
+    <img src="<%= asset_path("boto-logo.svg") %>" alt="Boto" height="40">
+  </picture>
+</header>
+<%== yield %>
+</body>
+</html>
+EOF2
+rec "$LOG" 'ls apps/storefront/src/assets'
+rec "$LOG" 'cat apps/storefront/src/views/_layouts/application.html.erb'
 rec "$LOG" 'bin/boto test storefront'
 rec "$LOG" 'bin/boto check'
 # o POST de uma acao precisa do token CSRF, do cookie da sessao e dos snapshots, que vem do HTML da pagina
@@ -800,6 +824,8 @@ bin/dev > "$WORK/logs/dev-ch9.log" 2>&1 &
 PID=$!
 printf '\n# servidor em segundo plano (bin/dev), so pelo tempo dos curl e do script\n$ bin/dev &\n' >> "$LOG"
 c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 -H \"accept: text/html\" 127.0.0.1:3001/products"
+IMG=$(curl -s -H 'accept: text/html' 127.0.0.1:3001/products | sed -n 's/.*<img src="\([^"]*\)".*/\1/p')
+c "curl -s -I 127.0.0.1:3001$IMG"
 c 'sh "$WORK/action.sh"'
 kill $PID; wait $PID 2>/dev/null
 printf '$ kill %s   # encerra o bin/dev\n' "$PID" >> "$LOG"
@@ -868,4 +894,9 @@ for f in "$WORK"/logs/*.txt; do
     -e 's/data-snapshot="[^"]*"/data-snapshot="..."/g' \
     -e 's/"view":"[^"]*"/"view":"..."/g' -e 's/"component":"[^"]*"/"component":"..."/g' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 done
+# o exemplo examples/store e a solution do fim do capitulo 11, sem banco, log, bundle, build e segredos; o README fica
+find "$BOTO_REPO/examples/store" -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} + 2>/dev/null
+mkdir -p "$BOTO_REPO/examples/store"
+tar -C "$WORK/store" --exclude='*.sqlite3*' --exclude='log' --exclude='./.bundle' --exclude='tmp' --exclude='node_modules' \
+  --exclude='dist' --exclude='.env*' --exclude='*.key' -cf - . | tar -C "$BOTO_REPO/examples/store" -xf -
 echo REPLAY_DONE

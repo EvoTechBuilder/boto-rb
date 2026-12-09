@@ -353,15 +353,49 @@ class Storefront::Components::BuyButtonTest < Minitest::Test
 end
 # exit 0
 
+
+# passo manual: o logo do Boto no layout (as imagens ficam em src/assets, e o layout pede o caminho com asset_path)
+$ for f in boto-logo.svg boto-logo-dark.svg boto-mark.png; do curl -fsSL -o "apps/storefront/src/assets/$f" "https://raw.githubusercontent.com/EvoTechBuilder/boto-rb/main/site/assets/$f"; done
+# exit 0
+
+$ ls apps/storefront/src/assets
+application.css
+boto-logo-dark.svg
+boto-logo.svg
+boto-mark.png
+hooks
+# exit 0
+
+$ cat apps/storefront/src/views/_layouts/application.html.erb
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title><%= title %></title>
+<link rel="icon" type="image/png" href="<%= asset_path("boto-mark.png") %>">
+<%== boto_head %>
+</head>
+<body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="<%= asset_path("boto-logo-dark.svg") %>">
+    <img src="<%= asset_path("boto-logo.svg") %>" alt="Boto" height="40">
+  </picture>
+</header>
+<%== yield %>
+</body>
+</html>
+# exit 0
+
 $ bin/boto test storefront
 == storefront
-Run options: --seed 32708
+Run options: --seed 10458
 
 # Running:
 
 ........
 
-Finished in 0.005822s, 1374.0983 runs/s, 2404.6719 assertions/s.
+Finished in 0.005219s, 1532.8607 runs/s, 2682.5062 assertions/s.
 
 8 runs, 14 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -400,16 +434,23 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1660
+content-length: 1999
 
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <title>Storefront</title>
+<link rel="icon" type="image/png" href="/boto-web/assets/boto-mark.png?v=1d06377bf241b902">
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/boto-web/boto-web.css"><link rel="stylesheet" href="/boto-web/app.css"><script type="module" src="/boto-web/boot.js"></script>
 </head>
 <body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="/boto-web/assets/boto-logo-dark.svg?v=073cfa555b820e40">
+    <img src="/boto-web/assets/boto-logo.svg?v=bfbe885352724e44" alt="Boto" height="40">
+  </picture>
+</header>
 <boto-view data-component="Storefront::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   
@@ -428,6 +469,20 @@ content-length: 1660
 
 # exit 0
 
+$ curl -s -I 127.0.0.1:3001/boto-web/assets/boto-logo.svg?v=bfbe885352724e44
+HTTP/1.1 200 OK
+content-type: image/svg+xml
+x-content-type-options: nosniff
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox
+cache-control: public, max-age=31536000, immutable
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+cross-origin-opener-policy: same-origin
+content-length: 0
+
+
+# exit 0
+
 $ sh "$WORK/action.sh"
 HTTP/1.1 200 OK
 content-type: application/json
@@ -443,7 +498,7 @@ content-length: 565
 
 # exit 0
 
-$ kill 69758   # encerra o bin/dev
+$ kill 70174   # encerra o bin/dev
 # saida do bin/dev (stdout e stderr):
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
 boto run: BOTO_SECRET_KEY written to $WORK/store/apps/storefront/.env.development.local

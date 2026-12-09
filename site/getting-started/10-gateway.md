@@ -286,16 +286,23 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1693
+content-length: 2065
 
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <title>Storefront</title>
+<link rel="icon" type="image/png" href="/storefront/boto-web/assets/boto-mark.png?v=1d06377bf241b902">
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/storefront/boto-web/boto-web.css"><link rel="stylesheet" href="/storefront/boto-web/app.css"><script type="module" src="/storefront/boto-web/boot.js"></script>
 </head>
 <body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="/storefront/boto-web/assets/boto-logo-dark.svg?v=073cfa555b820e40">
+    <img src="/storefront/boto-web/assets/boto-logo.svg?v=bfbe885352724e44" alt="Boto" height="40">
+  </picture>
+</header>
 <boto-view data-component="Storefront::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   

@@ -1,0 +1,6 @@
+<h1>Products</h1>
+<ul>
+  <% products.each do |product| %>
+    <li><%= product.name %> - <%= product.price %> <boto-buy-button [product_id]="product.id"></boto-buy-button></li>
+  <% end %>
+</ul>

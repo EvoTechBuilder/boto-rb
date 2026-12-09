@@ -369,6 +369,49 @@ cat apps/storefront/src/views/_components/buy_button.html.erb
 ```
 {: data-file="apps/storefront/src/views/_components/buy_button.html.erb" }
 
+### O logo do Boto no layout
+
+Imagens, ícones e fontes de um projeto web ficam no primeiro nível de `src/assets/`, ao lado do `application.css`. Baixe o logo do Boto para lá:
+
+```bash
+for f in boto-logo.svg boto-logo-dark.svg boto-mark.png; do curl -fsSL -o "apps/storefront/src/assets/$f" "https://raw.githubusercontent.com/EvoTechBuilder/boto-rb/main/site/assets/$f"; done
+```
+
+```bash
+ls apps/storefront/src/assets
+```
+```text
+application.css
+boto-logo-dark.svg
+boto-logo.svg
+boto-mark.png
+hooks
+```
+
+O layout pede o caminho de cada arquivo com `asset_path`, que escreve `/boto-web/assets/<nome>?v=<digest>`. O `?v=` muda quando o arquivo muda, então o navegador pode guardar o arquivo em cache. O `<picture>` mostra a versão escura quando o sistema está no modo escuro:
+
+```erb
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title><%= title %></title>
+<link rel="icon" type="image/png" href="<%= asset_path("boto-mark.png") %>">
+<%== boto_head %>
+</head>
+<body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="<%= asset_path("boto-logo-dark.svg") %>">
+    <img src="<%= asset_path("boto-logo.svg") %>" alt="Boto" height="40">
+  </picture>
+</header>
+<%== yield %>
+</body>
+</html>
+```
+{: data-file="apps/storefront/src/views/_layouts/application.html.erb" }
+
 ## Passo 6: teste e confira o projeto
 
 O repository do `sales` usa o banco do `sales`, que é conectado quando o app `sales` sobe. Nos testes do `storefront`, a última linha do `test_helper.rb` sobe o `sales` no ambiente de teste:
@@ -591,16 +634,23 @@ x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 cross-origin-opener-policy: same-origin
 vary: accept-encoding
-content-length: 1660
+content-length: 1999
 
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <title>Storefront</title>
+<link rel="icon" type="image/png" href="/boto-web/assets/boto-mark.png?v=1d06377bf241b902">
 <meta name="csrf-token" content="<token>"><link rel="stylesheet" href="/boto-web/boto-web.css"><link rel="stylesheet" href="/boto-web/app.css"><script type="module" src="/boto-web/boot.js"></script>
 </head>
 <body>
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="/boto-web/assets/boto-logo-dark.svg?v=073cfa555b820e40">
+    <img src="/boto-web/assets/boto-logo.svg?v=bfbe885352724e44" alt="Boto" height="40">
+  </picture>
+</header>
 <boto-view data-component="Storefront::Views::Products::Index" data-path="" data-snapshot="..."><h1>Products</h1>
 <ul>
   
@@ -622,6 +672,23 @@ A página tem tudo o que o navegador precisa. `data-on="click:h1"` é o handler 
 
 Os valores dos snapshots são strings assinadas e longas, que mudam a cada execução, então aparecem como `...` aqui. Os valores `<token>` e `<cookie>` também são mascarados.
 {: .note }
+
+O logo do layout é servido pelo próprio projeto web. Com o `v` da página, a resposta pode ficar um ano no cache do navegador, e um SVG vai com uma política que não roda script:
+
+```bash
+curl -s -I 127.0.0.1:3001/boto-web/assets/boto-logo.svg?v=bfbe885352724e44
+```
+```text
+HTTP/1.1 200 OK
+content-type: image/svg+xml
+x-content-type-options: nosniff
+content-security-policy: default-src 'none'; style-src 'unsafe-inline'; sandbox
+cache-control: public, max-age=31536000, immutable
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+cross-origin-opener-policy: same-origin
+content-length: 0
+```
 
 ## Passo 8: envie uma ação ao servidor
 

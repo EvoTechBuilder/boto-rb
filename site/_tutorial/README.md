@@ -21,7 +21,8 @@ As pastas `01-` a `06-` ainda não estão aqui: a saída dos capítulos 1 a 6 fi
   `.env.development.local` (com a `BOTO_SECRET_KEY` que o `bin/dev` grava).
 - `11-deploy/`: a pasta que `boto deploy prepare sales` gera, sem `vendor/` (as
   gems instaladas) e sem os bancos.
-- `replay.sh`: a sequência completa de comandos, na ordem em que rodou. Ele
+- `replay.sh`: a sequência completa de comandos, na ordem em que rodou. No fim, copia a solution para
+  `examples/store/` (sem banco, log, bundle, build, `.env*` e `*.key`); o `README.md` de lá fica. Ele
   apaga a solution anterior e refaz os onze capítulos. No fim, sanitiza os logs:
   o caminho da pasta de trabalho vira `$WORK`, o do repositório vira
   `$BOTO_REPO` e o dono de `ls -l` vira `user`. Nos capítulos 9 e 10, a chave
@@ -112,8 +113,9 @@ Observações:
 09  bin/boto help add; bin/boto add web storefront --refs sales; bin/boto bundle; cat Botofile;
     cat Gemfile.projects; find apps/storefront; cat plugins.rb e a página home; bin/boto g view storefront products/index;
     bin/boto g component storefront buy_button "product_id:integer"; escrita da página (Sales::ProductRepository),
-    do botão (Sales::PlaceOrder), dos templates, dos testes e do BOOT.app("sales") no test_helper;
-    bin/boto test storefront; bin/boto check; bin/dev & + curl :3001/products + action.sh (clique em Buy) + kill; lsof
+    do botão (Sales::PlaceOrder), dos templates, dos testes e do BOOT.app("sales") no test_helper; o logo do Boto
+    (curl dos arquivos para src/assets, ls e o layout com asset_path); bin/boto test storefront; bin/boto check;
+    bin/dev & + curl :3001/products + curl -I do logo + action.sh (clique em Buy) + kill; lsof
 10  bin/boto help add; bin/boto templates install boto-rb-gateway; bin/boto bundle; bin/boto templates list;
     bin/boto add gateway gateway --refs sales,storefront; cat apps/gateway/Gemfile; bin/boto bundle;
     cat Botofile, Gemfile.projects, plugins.rb; gem "boto-rb-management-ui" no Gemfile da raiz; cat Gemfile;
