@@ -49,8 +49,7 @@ plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
 - The recommended folder is `src/middlewares/auth/`. The strategy is not a
   `Boto::Middleware`: it does not go into `app.middleware`, only into `strategy:` and
   `authenticate`.
-- The old names (`Boto::Plugins::Auth::Jwt` and the others) work with a
-  warning until 1.0.
+- The old names (`Boto::Plugins::Auth::Jwt` and the others) were removed in 1.0.
 
 **Authorization.** `authorize` runs after `:auth`, with the principal and the
 params the block asks for:

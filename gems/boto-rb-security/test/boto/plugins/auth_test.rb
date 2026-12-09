@@ -131,40 +131,9 @@ class Boto::Plugins::AuthTest < Minitest::Test
     assert_equal [401, 413], plugin.error_statuses
   end
 
-  def test_deprecated_alias_resolves_to_the_authentication_scheme
-    AUTH.send(:reset_deprecated_aliases_warned)
-
-    capture_io { assert_same Boto::Authentication::Bearer, AUTH::Bearer }
-  end
-
-  def test_deprecated_alias_warns_once_per_name
-    AUTH.send(:reset_deprecated_aliases_warned)
-
-    _out, first = capture_io { AUTH::Bearer }
-    _out, second = capture_io { AUTH::Bearer }
-
-    assert_equal "Boto::Plugins::Auth::Bearer is deprecated; use Boto::Authentication::Bearer (removed in 1.0)\n", first
-    assert_empty second
-  end
-
-  def test_deprecated_alias_builds_a_working_strategy
-    _out, _err = capture_io do
-      plugin = build(strategy: AUTH::Bearer, tokens: ["t"])
-
-      assert_equal({ token_index: 0 }, plugin.strategy.call({ "HTTP_AUTHORIZATION" => "Bearer t" }))
-    end
-  end
-
-  def test_deprecated_jwt_and_signature_aliases_warn_once_and_resolve
-    AUTH.send(:reset_deprecated_aliases_warned)
-
-    { Jwt: Boto::Authentication::Jwt, Signature: Boto::Authentication::Signature }.each do |name, scheme|
-      _out, first = capture_io { assert_same scheme, AUTH.const_get(name) }
-      _out, second = capture_io { AUTH.const_get(name) }
-
-      assert_equal "Boto::Plugins::Auth::#{name} is deprecated; use Boto::Authentication::#{name} (removed in 1.0)\n", first
-      assert_empty second
-    end
+  def test_old_scheme_aliases_are_gone
+    assert_raises(NameError) { AUTH::Bearer }
+    assert_raises(NameError) { AUTH::Jwt }
   end
 
   def test_unknown_constant_still_raises_name_error

@@ -8,33 +8,6 @@ module Boto
 
       STRATEGY_FORMAT = /\A[a-z][a-z0-9_]*\z/
       PRINCIPAL_KEY = "boto.principal"
-      DEPRECATED_ALIASES = %i[Bearer Basic ApiKey Jwt Signature].freeze
-
-      class << self
-        # Old names kept for projects that still write Boto::Plugins::Auth::Bearer; removed in 1.0.
-        def const_missing(name)
-          return super unless DEPRECATED_ALIASES.include?(name)
-
-          warn_deprecated_alias(name)
-          Boto::Authentication.const_get(name, false)
-        end
-
-        private
-
-        def warn_deprecated_alias(name)
-          return unless deprecated_aliases_warned.add?(name)
-
-          warn "Boto::Plugins::Auth::#{name} is deprecated; use Boto::Authentication::#{name} (removed in 1.0)"
-        end
-
-        def deprecated_aliases_warned
-          @deprecated_aliases_warned ||= Set.new
-        end
-
-        def reset_deprecated_aliases_warned
-          @deprecated_aliases_warned = Set.new
-        end
-      end
 
       attr_reader :strategy
 

@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+
+- `boto-rb-security`: the aliases `Boto::Plugins::Auth::Bearer`, `Basic`, `ApiKey`, `Jwt` and `Signature`; use `Boto::Authentication::*` (proposal 0054).
+
 ### Fixed
 
 - `boto-rb-telemetry`: the trace sampler draws from Ruby's default generator, which each forked worker reseeds, instead of a `Random` built before the fork that gave every worker the same draws.

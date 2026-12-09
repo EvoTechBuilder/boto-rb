@@ -49,8 +49,7 @@ plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
 - A pasta recomendada é `src/middlewares/auth/`. A estratégia não é um
   `Boto::Middleware`: não entra no `app.middleware`, só no `strategy:` e no
   `authenticate`.
-- Os nomes antigos (`Boto::Plugins::Auth::Jwt` e os outros) funcionam com
-  aviso até a 1.0.
+- Os nomes antigos (`Boto::Plugins::Auth::Jwt` e os outros) saíram na 1.0.
 
 **Autorização.** `authorize` roda depois do `:auth`, com o principal e os
 params que o bloco pedir:
