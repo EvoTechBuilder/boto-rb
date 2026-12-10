@@ -44,6 +44,25 @@ module KitchenSupport
   end
 
   def json(response) = JSON.parse(response.body)
+
+  # The session cookie after a login and the token that its POSTs send back (the token belongs to that session).
+  def session_for(user)
+    cookie = cookie_of(sign_in(user.email))
+    [cookie, json(http(:get, "/login", cookie:))["csrf_token"]]
+  end
+
+  def new_dish(name: "Carne", station: "grill", price: BigDecimal("12.50"))
+    Kitchen::DishRepository.create(name:, station:, price:, prep_minutes: 15)
+  end
+
+  # Places an order of one dish through the operation, so the fixture is the one the app writes.
+  def place_order(dish, quantity: 1, table_number: 1)
+    Kitchen::Orders::Place.call(table_number:, items: [{ dish_id: dish.id, quantity: }]).value
+  end
+
+  def listen(channel) = Kitchen.app.plugin(:pubsub).store.subscribe([channel], queue_size: 10)
+
+  def next_event(subscription) = subscription.pop(timeout: 0.1)
 end
 
 # Every test runs in a transaction that is rolled back, so the rows of one test never reach the next.
