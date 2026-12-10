@@ -45,6 +45,14 @@ module Boto
     RATE_LIMIT_DUPLICATE_MESSAGE = "rate_limit already declared"
     RATE_LIMIT_KEY_MESSAGE = "rate_limit key must be a Symbol or respond to call"
     RATE_LIMIT_UNKNOWN_MESSAGE = "rate_limit asks for unknown key: %<key>s"
+    REDIRECTS_CONFLICT_MESSAGE = "redirects cannot be combined with events"
+    REDIRECT_UNDECLARED_MESSAGE = "%<klass>s redirects without declaring redirects: add `redirects` to the class"
+    REDIRECT_STATUSES = [302, 303, 307, 308].freeze
+    REDIRECT_DEFAULT_STATUS = 303
+    REDIRECT_STATUS_MESSAGE = "redirect status must be 302, 303, 307 or 308, not %<value>s"
+    REDIRECT_LOCATION_MESSAGE = "redirect location %<value>s must be a path of this site (no //, /\\, control chars)"
+    REDIRECT_UNSAFE_PREFIXES = ["//", "/\\"].freeze
+    REDIRECT_CONTROL_PATTERN = /[[:cntrl:]]/
     RateLimitRule = Data.define(:limit, :period, :key)
 
     # The class-level DSL runs at boot; each group of declarations lives in endpoint/dsl/.
@@ -106,6 +114,19 @@ module Boto
 
     def unauthorized(detail = nil)
       raise Boto::Error::Unauthorized.new(nil, detail)
+    end
+
+    def redirect_to(path, status: REDIRECT_DEFAULT_STATUS)
+      ensure_redirect_declared!
+      Redirect.new(location: path, status: status)
+    end
+
+    # Outside development and test the redirect works without the declaration, as the undeclared cookie does.
+    def ensure_redirect_declared!
+      return if self.class.redirects?
+      return unless Cookies::Policy.new(env_name: app.env_name).strict?
+
+      raise ArgumentError, format(REDIRECT_UNDECLARED_MESSAGE, klass: self.class)
     end
 
     # Only marks the response: the App runs the block once a slot in the stream registry is reserved.

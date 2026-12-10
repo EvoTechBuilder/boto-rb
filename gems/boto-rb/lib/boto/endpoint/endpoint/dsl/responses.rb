@@ -26,6 +26,15 @@ module Boto
 
         attr_reader :return_schema
 
+        # Declares that a call may answer with a redirect (redirect_to); it is what the boot-time checks read.
+        def redirects
+          raise ArgumentError, REDIRECTS_CONFLICT_MESSAGE if events?
+
+          @redirects = true
+        end
+
+        def redirects? = @redirects == true
+
         def returns_list?
           @returns_list == true
         end

@@ -4,6 +4,9 @@ module Boto
   class App
     # Per request: turns what an endpoint returned (a value, nil, an Operation result or a failure) into a Rack triple.
     module ResponseBuilder
+      LOCATION_HEADER = "location"
+      SCRIPT_NAME_KEY = "SCRIPT_NAME"
+
       module_function
 
       def success_response(entry, result)
@@ -12,6 +15,11 @@ module Boto
         return [NO_CONTENT, {}, []] if result.nil?
 
         [entry.status, { "content-type" => JSON_HEADERS_TYPE }, [JSON.generate(serialize_value(entry, result))]]
+      end
+
+      # The Location carries the SCRIPT_NAME the request came in under: a gateway mounts the project under /<name>.
+      def redirect_response(redirect, env)
+        [redirect.status, { LOCATION_HEADER => env[SCRIPT_NAME_KEY].to_s + redirect.location }, []]
       end
 
       # The payload the endpoint's returns declares (a Hash or an Array); without returns, the value as it is.

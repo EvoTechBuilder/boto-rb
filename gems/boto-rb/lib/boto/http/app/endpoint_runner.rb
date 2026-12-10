@@ -85,6 +85,7 @@ module Boto
 
       def success_response(entry, result, env)
         return @stream_response.call(entry, result, env) if entry.events
+        return ResponseBuilder.redirect_response(result, env) if result.is_a?(Boto::Endpoint::Redirect)
         return view_response(entry, result, env) if html_view?(entry, env)
 
         ResponseBuilder.success_response(entry, result)
