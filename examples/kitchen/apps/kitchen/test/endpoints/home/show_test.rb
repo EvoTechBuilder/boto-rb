@@ -18,4 +18,10 @@ class KitchenHomeShowTest < Minitest::Test
 
     assert_equal [303, "/orders/new"], [response.status, response.headers["location"]]
   end
+
+  def test_without_a_session_the_root_goes_to_the_login
+    response = http(:get, "/")
+
+    assert_equal [303, "/login"], [response.status, response.headers["location"]]
+  end
 end
