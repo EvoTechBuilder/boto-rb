@@ -2,9 +2,15 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "securerandom"
 
 ROOT = File.expand_path("..", __dir__)
 PROJECT_DIRS = "{apps,libs,workers}/*"
+SCHEDULING_DIR = "apps/scheduling"
+LOCAL_ENV = File.join(SCHEDULING_DIR, ".env.development.local")
+SEED_SCRIPT = File.join(SCHEDULING_DIR, "script/seed_demo.rb")
+SECRET_BYTES = 32
+LOCAL_ENV_MODE = 0o600
 
 Dir.chdir(ROOT)
 
@@ -24,13 +30,32 @@ def copy_env_examples
   end
 end
 
+# Random secrets for the development run, written once: O_EXCL refuses to overwrite a file that already exists.
+def write_local_secrets
+  return puts("keep #{LOCAL_ENV} (it already has the local secrets)") if File.exist?(LOCAL_ENV)
+
+  File.open(LOCAL_ENV, File::WRONLY | File::CREAT | File::EXCL, LOCAL_ENV_MODE) do |file|
+    file.puts("BOTO_SECRET_KEY=#{SecureRandom.hex(SECRET_BYTES)}")
+    file.puts("ADMIN_JWT_SECRET=#{SecureRandom.hex(SECRET_BYTES)}")
+    file.puts("BOTO_DEMO=1")
+  end
+  puts "create #{LOCAL_ENV} (local secrets and the demo data, mode 0600)"
+end
+
 def migrate_databases
   return if Dir.glob("#{PROJECT_DIRS}/config/database.yml").empty?
 
   system(File.join(ROOT, "bin/boto"), "db", "migrate") || abort("bin/setup: boto db migrate failed")
 end
 
+# The seed is idempotent and does nothing unless BOTO_DEMO=1 is set in the project env.
+def seed_demo
+  system("bundle", "exec", "ruby", SEED_SCRIPT) || abort("bin/setup: seed of the demo data failed")
+end
+
 install_gems
 copy_env_examples
+write_local_secrets
 migrate_databases
+seed_demo
 puts "Done. Run bin/dev to start the solution."

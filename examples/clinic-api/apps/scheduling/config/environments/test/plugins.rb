@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# Tests use a fixed token; see test/test_helper.rb.
+# Tests take the admin secret from the env that test/test_helper.rb passes to the boot; there are no overrides.
 Boto::Plugin.configure do |plugin|
-  plugin.use :auth, tokens: %w[test-token]
 end

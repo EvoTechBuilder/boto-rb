@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Development: a fixed token keeps boto run working without API_TOKENS.
+# Development uses the same partner keys and admin secret as production: bin/setup writes ADMIN_JWT_SECRET and the
+# demo data, so no environment override is needed.
 Boto::Plugin.configure do |plugin|
-  plugin.use :auth, tokens: %w[dev-token]
 end

@@ -2,15 +2,20 @@
 
 require "minitest/autorun"
 require "rack/mock"
+require "securerandom"
 require "boto"
 
 SOLUTION_ROOT = File.expand_path("../../..", __dir__)
-BOOT = Boto::Boot.new(Boto::Botofile.load(File.join(SOLUTION_ROOT, "Botofile")), root: SOLUTION_ROOT)
+# Fixed values for the tests only: the admin secret signs the admin tokens, and BOTO_DEMO=1 turns the demo on.
+# The tests that need the demo off call the operations with demo_enabled: false, because one process boots once.
+TEST_ENV = { "ADMIN_JWT_SECRET" => "test-admin-secret-for-clinic-tests-only-0123456789abcdef", "BOTO_DEMO" => "1" }.freeze
+BOOT = Boto::Boot.new(Boto::Botofile.load(File.join(SOLUTION_ROOT, "Botofile")), root: SOLUTION_ROOT, env: TEST_ENV)
 APP = BOOT.app("scheduling", env_name: "test")
 
-# Fixtures built with the app's own repositories, and requests with the token of the test plugins.
+# Fixtures built with the app's own repositories, and requests that carry a partner key or an admin token.
 module SchedulingSupport
-  AUTHORIZATION = "Bearer test-token"
+  PASSWORD = "password-for-tests-1"
+  ADMIN_TOKEN_SECONDS = 3600
 
   def new_specialty(name: "Cardiologia") = Scheduling::SpecialtyRepository.create(name:)
 
@@ -24,8 +29,33 @@ module SchedulingSupport
                                              ends_at: starts_at + 3600, price: doctor.price)
   end
 
-  def http(method, path, body: nil)
-    env = { "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => AUTHORIZATION }
+  # The key comes back only here, as it does once in the admin endpoint: the database keeps the digest.
+  def issue_partner(name: "Parceiro #{SecureRandom.hex(4)}") = Scheduling::Partners::Issue.call(name).value
+
+  def partner_key = @partner_key ||= issue_partner[:key]
+
+  def new_administrator(password: PASSWORD, demo: false)
+    Scheduling::AdministratorRepository.create(email: "admin-#{SecureRandom.hex(6)}@example.test", demo:,
+                                               password_digest: Boto::Security::Password.hash(password))
+  end
+
+  def admin_token(admin) = Scheduling.app.plugin(:auth).issue_token({ sub: admin.id, role: "admin" },
+                                                                    expires_in: ADMIN_TOKEN_SECONDS, strategy: :admin)
+
+  # Attack tokens: signed with another secret, or issued in the past so they are already expired (no sleep needed).
+  def token_signed_with(secret) = forged_token(secret:)
+
+  def expired_admin_token = forged_token(clock: Struct.new(:now).new(Time.now - (ADMIN_TOKEN_SECONDS * 2)))
+
+  def forged_token(secret: TEST_ENV.fetch("ADMIN_JWT_SECRET"), clock: Time)
+    Boto::Security::Token.issue({ sub: 1, role: "admin" }, expires_in: ADMIN_TOKEN_SECONDS, algorithm: "HS256",
+                                                           secret:, clock:)
+  end
+
+  def http(method, path, body: nil, key: partner_key, token: nil)
+    env = { "CONTENT_TYPE" => "application/json" }
+    env["HTTP_X_API_KEY"] = key if key
+    env["HTTP_AUTHORIZATION"] = "Bearer #{token}" if token
     env[:input] = JSON.generate(body) if body
     Rack::MockRequest.new(APP).request(method.to_s.upcase, path, env)
   end
