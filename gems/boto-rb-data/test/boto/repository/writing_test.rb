@@ -211,6 +211,62 @@ class WritingTest < Minitest::Test
     end
   end
 
+  def test_test_transaction_rolls_back_and_returns_the_block_value
+    created = PRODUCT_REPO.test_transaction { PRODUCT_REPO.create(name: "Caneca", price: 39.9) }
+
+    assert_equal "Caneca", created.name
+    assert_equal 0, PRODUCT_REPO.count
+  end
+
+  def test_test_transaction_marks_the_fiber_and_restores_nil
+    inside = PRODUCT_REPO.test_transaction { Fiber[Boto::Concurrency::TRANSACTION_KEY] }
+
+    assert_equal Boto::Concurrency::TEST_TRANSACTION, inside
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
+  end
+
+  def test_test_transaction_restores_the_flag_when_the_block_raises
+    assert_raises(BOOM) { PRODUCT_REPO.test_transaction { raise BOOM } }
+
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
+  end
+
+  def test_transaction_inside_a_test_transaction_restores_the_test_mark
+    inner_flag = nil
+    outer_flag = nil
+    PRODUCT_REPO.test_transaction do
+      PRODUCT_REPO.transaction { inner_flag = Fiber[Boto::Concurrency::TRANSACTION_KEY] }
+      outer_flag = Fiber[Boto::Concurrency::TRANSACTION_KEY]
+    end
+
+    assert_equal true, inner_flag
+    assert_equal Boto::Concurrency::TEST_TRANSACTION, outer_flag
+  end
+
+  def test_test_transaction_refuses_to_run_inside_a_transaction
+    PRODUCT_REPO.transaction do
+      assert_raises(ArgumentError) { PRODUCT_REPO.test_transaction { 1 } }
+
+      assert_equal true, Fiber[Boto::Concurrency::TRANSACTION_KEY]
+    end
+  end
+
+  def test_test_transaction_refuses_to_run_inside_another_test_transaction
+    PRODUCT_REPO.test_transaction do
+      assert_raises(ArgumentError) { PRODUCT_REPO.test_transaction { 1 } }
+
+      assert_equal Boto::Concurrency::TEST_TRANSACTION, Fiber[Boto::Concurrency::TRANSACTION_KEY]
+    end
+
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
+  end
+
+  def test_concurrently_inside_a_test_transaction_raises
+    PRODUCT_REPO.test_transaction do
+      assert_raises(Boto::Concurrency::TransactionError) { Boto.concurrently(-> { 1 }) }
+    end
+  end
+
   def test_quotes_in_values_are_stored_literally
     value = "x' OR '1'='1"
     created = PRODUCT_REPO.create(name: value, price: 1.0)

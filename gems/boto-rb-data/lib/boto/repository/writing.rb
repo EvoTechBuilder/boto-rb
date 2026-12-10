@@ -6,6 +6,8 @@ module Boto
     # timestamps are managed here, so a caller can never set them.
     module Writing
       MANAGED_FIELDS = %i[id created_at updated_at].freeze
+      TEST_TRANSACTION_NESTED = "test_transaction cannot run inside another transaction: " \
+                                "it would hide the outer one from publish"
 
       def create(**attrs)
         return create_model(attrs) if mapper.model?
@@ -40,18 +42,33 @@ module Boto
       end
 
       # Repository calls inside the block share its connection, which Sequel keeps per fiber or thread.
-      # Options go to Sequel: rollback: :always keeps a test's writes out of the database.
+      # Options go to Sequel. To isolate a test, use test_transaction.
       # The flag makes Boto.concurrently refuse to run inside the block: its fibers would use other connections.
       # The previous value is restored, so a nested transaction keeps the flag until the outer one ends.
       def transaction(**options, &)
-        previous = Fiber[Boto::Concurrency::TRANSACTION_KEY]
-        Fiber[Boto::Concurrency::TRANSACTION_KEY] = true
-        database.transaction(**options, &)
-      ensure
-        Fiber[Boto::Concurrency::TRANSACTION_KEY] = previous
+        mark_fiber(true) { database.transaction(**options, &) }
+      end
+
+      # For tests; always rolls back. publish after a commit works inside it, concurrently still refuses.
+      def test_transaction(&)
+        refuse_nested_test_transaction!
+        mark_fiber(Boto::Concurrency::TEST_TRANSACTION) { database.transaction(rollback: :always, &) }
       end
 
       private
+
+      # Checked before mark_fiber: raising inside it would restore a nil mark over the outer one.
+      def refuse_nested_test_transaction!
+        raise ArgumentError, TEST_TRANSACTION_NESTED if Fiber[Boto::Concurrency::TRANSACTION_KEY]
+      end
+
+      def mark_fiber(mark)
+        previous = Fiber[Boto::Concurrency::TRANSACTION_KEY]
+        Fiber[Boto::Concurrency::TRANSACTION_KEY] = mark
+        yield
+      ensure
+        Fiber[Boto::Concurrency::TRANSACTION_KEY] = previous
+      end
 
       def writable_values(attrs)
         attrs.to_h { |key, value| [writable_member(key), value] }
