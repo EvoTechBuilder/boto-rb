@@ -41,6 +41,11 @@ class ComponentLabel < Boto::Component
   input :title, String
 end
 
+class ComponentItemList < Boto::Component
+  input :items, [ComponentItemSchema]
+  input :pinned, ComponentItemSchema
+end
+
 class ComponentTest < Minitest::Test
   def item_attrs(id: 1, price: "10.5")
     { id:, name: "pen", price: }
@@ -152,6 +157,15 @@ class ComponentTest < Minitest::Test
 
   def test_missing_optional_input_is_nil
     assert_nil ComponentLabel.build.title
+  end
+
+  # A parent passes the schema instances of its own state to a child's input.
+  def test_schema_instances_are_kept_in_an_input
+    item = ComponentItemSchema.coerce(item_attrs)
+    list = ComponentItemList.build(items: [item], pinned: item)
+
+    assert_same item, list.items.first
+    assert_same item, list.pinned
   end
 
   def test_optional_input_is_coerced_when_given

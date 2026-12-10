@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `boto-rb-web`: a child's `input` declared with a schema (or a list of one) keeps the schema instances a parent passes from its own state, instead of refusing them with "must be an object".
 - `boto-rb-redis`: a lambda in `url:` of `PubSubStore` is read on `start` and of `RateLimitStore` on first use, no longer when the store is built, so `boto check` and `boto openapi` build an app whose production config names `REDIS_URL` without the variable.
 
 ## [2.2.0] - 2026-12-09

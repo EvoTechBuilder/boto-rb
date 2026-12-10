@@ -22,22 +22,27 @@ module Boto
 
         private
 
-        def already_typed?(value)
-          item = declared_type.is_a?(Array) ? declared_type.first : declared_type
-          return false unless Boto::Types::SchemaRef.schema?(item)
-          return value.is_a?(Array) && value.all?(item) if declared_type.is_a?(Array)
-
-          value.is_a?(item)
-        end
+        def already_typed?(value) = Definition.schema_typed?(declared_type, value)
       end
 
-      # An input is optional by default: a missing optional input is nil.
+      # An input is optional by default: a missing optional input is nil. Like a state, it keeps the
+      # schema instances a parent passes from its own state.
       Input = Data.define(:name, :type, :declared_type, :required) do
         def coerce(value)
           return nil if value.nil? && !required
+          return value if Definition.schema_typed?(declared_type, value)
 
           type.coerce(value)
         end
+      end
+
+      # A value already of the declared schema (or a list of it) needs no coercion.
+      def self.schema_typed?(declared_type, value)
+        item = declared_type.is_a?(Array) ? declared_type.first : declared_type
+        return false unless Boto::Types::SchemaRef.schema?(item)
+        return value.is_a?(Array) && value.all?(item) if declared_type.is_a?(Array)
+
+        value.is_a?(item)
       end
 
       # The type of one keyword of an action, declared by `arg` right above the `action def`.
