@@ -4,7 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb-data`: `Boto::Repository.test_transaction { ... }` isolates a test with a rollback (proposal 0061). A `publish` after an operation's commit runs inside it; a `publish` inside a `transaction` and `concurrently` are still refused, and it refuses to run inside another transaction. The generated repository test suggests it.
+
 ### Fixed
+
+- `boto-rb`: a `publish` after an operation's commit no longer raises `Boto::PubSub::TransactionError` in a test isolated by `test_transaction`; a test isolated with `transaction(rollback: :always)` still raises it.
 
 - `boto-rb-gateway`: the `test/test_helper.rb` of the gateway template boots with a fixed test
   `BOTO_SECRET_KEY`, so the gateway tests no longer fail when it routes to a web project.

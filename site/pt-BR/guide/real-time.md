@@ -49,7 +49,8 @@ publish("orders:#{order.id}", :status, order, id: order.version)
   produção com um processo). Com vários processos, use
   `store: Boto::Redis::PubSubStore.new(url: ENV.fetch("REDIS_URL"), solution: "loja")`
   (gem `boto-rb-redis`); o `boto check` avisa. `publish` dentro de
-  `transaction` levanta erro: publique depois do commit.
+  `transaction` levanta erro: publique depois do commit. Nos testes, isole com
+  `test_transaction` (veja [Banco de dados]({{ '/pt-BR/guide/database/' | relative_url }})), que deixa esse `publish` rodar.
 - **Limites** (`config/app.rb`): `app.streams heartbeat: 15,
   max_duration: 3600, max_connections: 1_000, max_per_client: 20,
   queue_size: 100`. Acima deles, 503 ou 429 com `Retry-After`. Um cliente que

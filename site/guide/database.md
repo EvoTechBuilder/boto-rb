@@ -128,6 +128,7 @@ repo.create(name: "Caneca", price: BigDecimal("39.9"), category: categoria)
 repo.update(1, price: BigDecimal("29.9"))
 repo.delete(1)
 repo.transaction { ... }
+repo.test_transaction { ... }             # tests: always rolls back
 ```
 
 - **`includes:` without N+1:** one query per relationship, never one per
@@ -140,6 +141,17 @@ repo.transaction { ... }
 - **Database errors:** `UniqueViolation` and `ForeignKeyViolation`, without the values
   in the message.
 - **Own query:** the private method `query { |dataset| ... }`.
+- **Isolating a test:** `test_transaction` wraps the test and rolls back what it
+  wrote. A `publish` after an operation's commit works inside it, as it does in
+  production; a `publish` inside a `transaction` and `concurrently` are still
+  refused. It cannot run inside another transaction. In `test/test_helper.rb`:
+
+  ```ruby
+  module RollbackEachTest
+    def run(...) = Pedidos::OrderRepository.test_transaction { super }
+  end
+  Minitest::Test.prepend(RollbackEachTest)
+  ```
 
 ## Tables without `id`
 

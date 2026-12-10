@@ -128,6 +128,7 @@ repo.create(name: "Caneca", price: BigDecimal("39.9"), category: categoria)
 repo.update(1, price: BigDecimal("29.9"))
 repo.delete(1)
 repo.transaction { ... }
+repo.test_transaction { ... }             # testes: sempre desfaz
 ```
 
 - **`includes:` sem N+1:** uma consulta por relacionamento, nunca uma por
@@ -140,6 +141,18 @@ repo.transaction { ... }
 - **Erros do banco:** `UniqueViolation` e `ForeignKeyViolation`, sem os valores
   na mensagem.
 - **Consulta própria:** o método privado `query { |dataset| ... }`.
+- **Isolar um teste:** o `test_transaction` envolve o teste e desfaz o que ele
+  gravou. Um `publish` depois do commit de uma operation funciona dentro dele,
+  como em produção; um `publish` dentro de `transaction` e o `concurrently`
+  continuam recusados. Ele não roda dentro de outra transação. No
+  `test/test_helper.rb`:
+
+  ```ruby
+  module RollbackEachTest
+    def run(...) = Pedidos::OrderRepository.test_transaction { super }
+  end
+  Minitest::Test.prepend(RollbackEachTest)
+  ```
 
 ## Tabelas sem `id`
 
