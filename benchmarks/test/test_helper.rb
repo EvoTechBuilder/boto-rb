@@ -29,6 +29,10 @@ module ScenarioStubs
 
   def without_web(&block) = with_availability(:web_available?, false, &block)
 
+  def with_layout_components(&block) = with_availability(:layout_components_available?, true, &block)
+
+  def without_layout_components(&block) = with_availability(:layout_components_available?, false, &block)
+
   private
 
   def with_availability(name, available)

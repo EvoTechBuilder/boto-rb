@@ -18,6 +18,8 @@ Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON f
 
 `web_page` é o `GET /cart` de uma view da boto-rb-web (`apps/boto/web/`): a página com 50 produtos num layout completo. `web_action` é o `POST /_boto/web` que soma 1 no contador do carrinho com o envelope do protocolo; o snapshot vem do `data-snapshot` da própria página, buscada uma vez antes da medição (fora dela). Só para o Boto; sem `gems/boto-rb-web` (bases antigas) os dois são pulados com um aviso. Entram na contagem de alocações.
 
+`web_layout` é o `web_page` com um layout próprio (`apps/boto/web_layout/`) que renderiza o componente `bench-counter` (um `state` e um `input`) em toda página, e mede o custo do componente no layout (proposta 0067). Só para o Boto; sem `gems/boto-rb-web` (bases antigas) ou sem `gems/boto-rb-web/lib/boto/web/layouts/component_tags.rb` (base sem a 0067) é pulado com um aviso. Entra na contagem de alocações.
+
 ## Cenário `sse` (server-sent events)
 
 Não cabe no modelo request/resposta do `run.rb`, então tem script próprio:

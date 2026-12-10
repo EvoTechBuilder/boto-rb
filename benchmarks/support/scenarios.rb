@@ -26,8 +26,11 @@ module BenchScenarios
   TELEMETRY_GEM_DIR = "gems/boto-rb-telemetry"
   WEB_PAGE_SCENARIO = "web_page"
   WEB_ACTION_SCENARIO = "web_action"
-  WEB_SCENARIOS = [WEB_PAGE_SCENARIO, WEB_ACTION_SCENARIO].freeze
+  WEB_LAYOUT_SCENARIO = "web_layout"
+  WEB_SCENARIOS = [WEB_PAGE_SCENARIO, WEB_ACTION_SCENARIO, WEB_LAYOUT_SCENARIO].freeze
   WEB_GEM_DIR = "gems/boto-rb-web"
+  # The component tags of a layout (proposta 0067): web_layout needs them, so a base without the file skips it.
+  LAYOUT_COMPONENTS_FILE = "gems/boto-rb-web/lib/boto/web/layouts/component_tags.rb"
   WEB_PAGE_PATH = "/cart"
   WEB_ACTIONS_PATH = "/_boto/web"
   FRAMEWORKS_BY_SCENARIO = {
@@ -42,9 +45,11 @@ module BenchScenarios
     "io" => BOTO_ONLY,
     CONCURRENTLY_SCENARIO => BOTO_ONLY,
     WEB_PAGE_SCENARIO => BOTO_ONLY,
-    WEB_ACTION_SCENARIO => BOTO_ONLY
+    WEB_ACTION_SCENARIO => BOTO_ONLY,
+    WEB_LAYOUT_SCENARIO => BOTO_ONLY
   }.freeze
-  LOAD_PATHS = { WEB_PAGE_SCENARIO => WEB_PAGE_PATH, WEB_ACTION_SCENARIO => WEB_ACTIONS_PATH }.freeze
+  LOAD_PATHS = { WEB_PAGE_SCENARIO => WEB_PAGE_PATH, WEB_ACTION_SCENARIO => WEB_ACTIONS_PATH,
+                 WEB_LAYOUT_SCENARIO => WEB_PAGE_PATH }.freeze
   NAMES = FRAMEWORKS_BY_SCENARIO.keys.freeze
   DB_SCENARIOS = %w[db db_schema db_auth db_auth_redis db_repository].freeze
   HELLO_PATH = "/"
@@ -58,7 +63,8 @@ module BenchScenarios
   HEADERS_BY_SCENARIO = {
     "db_auth" => AUTH_HEADERS,
     REDIS_SCENARIO => AUTH_HEADERS,
-    WEB_PAGE_SCENARIO => WEB_PAGE_HEADERS
+    WEB_PAGE_SCENARIO => WEB_PAGE_HEADERS,
+    WEB_LAYOUT_SCENARIO => WEB_PAGE_HEADERS
   }.freeze
   NO_HEADERS = {}.freeze
   REDIS_DEFAULT_URL = "redis://127.0.0.1:6379/15"
@@ -89,6 +95,7 @@ module BenchScenarios
     when DATA_SCENARIO then data_available?
     when CONCURRENTLY_SCENARIO then concurrently_available?
     when TELEMETRY_SCENARIO, TELEMETRY_PLUGINS_SCENARIO then telemetry_available?
+    when WEB_LAYOUT_SCENARIO then web_available? && layout_components_available?
     when *WEB_SCENARIOS then web_available?
     else true
     end
@@ -150,6 +157,8 @@ module BenchScenarios
 
   def self.web_available? = File.directory?(File.join(boto_root, WEB_GEM_DIR))
 
+  def self.layout_components_available? = File.file?(File.join(boto_root, LAYOUT_COMPONENTS_FILE))
+
   def self.redis_skip_notice
     return if redis_available?
 
@@ -177,11 +186,18 @@ module BenchScenarios
   def self.web_skip_notice
     return if web_available?
 
-    "#{WEB_PAGE_SCENARIO} and #{WEB_ACTION_SCENARIO} skipped: #{WEB_GEM_DIR} not found"
+    "#{WEB_SCENARIOS.join(", ")} skipped: #{WEB_GEM_DIR} not found"
+  end
+
+  def self.layout_skip_notice
+    return if !web_available? || layout_components_available?
+
+    "#{WEB_LAYOUT_SCENARIO} skipped: #{LAYOUT_COMPONENTS_FILE} not found"
   end
 
   def self.skip_notices
-    [redis_skip_notice, data_skip_notice, concurrently_skip_notice, telemetry_skip_notice, web_skip_notice].compact
+    [redis_skip_notice, data_skip_notice, concurrently_skip_notice, telemetry_skip_notice, web_skip_notice,
+     layout_skip_notice].compact
   end
 
   def self.warn_skipped(io: $stderr)

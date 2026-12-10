@@ -126,10 +126,16 @@ class BenchRunnerTest < Minitest::Test
 
   def test_web_scenarios_run_only_with_the_web_gem_and_only_for_boto
     result = without_redis do
-      with_data { without_concurrently { without_telemetry { with_web { build_runner(out: StringIO.new).run } } } }
+      with_data do
+        without_concurrently do
+          without_telemetry do
+            with_web { with_layout_components { build_runner(out: StringIO.new).run } }
+          end
+        end
+      end
     end
 
-    assert_equal %w[hello db db_schema db_auth db_repository io web_page web_action], result["boto"].keys
+    assert_equal %w[hello db db_schema db_auth db_repository io web_page web_action web_layout], result["boto"].keys
     assert_equal %w[hello db], result["sinatra"].keys
   end
 

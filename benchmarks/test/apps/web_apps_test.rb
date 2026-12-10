@@ -21,6 +21,16 @@ class BenchWebAppsTest < Minitest::Test
     assert_includes text, "Produto 50"
   end
 
+  def test_web_layout_renders_the_component_inside_the_layout
+    skip "component tags não disponíveis" unless BenchScenarios.layout_components_available?
+    status, type, text = call("web_layout", BenchScenarios.request_for("web_layout"))
+
+    assert_equal 200, status
+    assert_match %r{text/html}, type
+    assert_equal 50, text.scan("<li>").size
+    assert_includes text, %(data-component="BenchWebLayout::Components::Counter")
+  end
+
   def test_web_action_answers_the_count_of_the_snapshot_in_the_page
     _status, _type, page = call("web_page", BenchScenarios.request_for("web_page"))
     request = BenchScenarios.request_for("web_action", page: page)

@@ -138,7 +138,34 @@ class BenchScenariosTest < Minitest::Test
     without_web do
       assert_empty BenchScenarios.frameworks_for("web_page")
       assert_empty BenchScenarios.frameworks_for("web_action")
+      assert_empty BenchScenarios.frameworks_for("web_layout")
     end
+  end
+
+  def test_web_layout_needs_the_layout_components_too
+    with_web do
+      with_layout_components { assert_equal ["boto"], BenchScenarios.frameworks_for("web_layout") }
+      without_layout_components { assert_empty BenchScenarios.frameworks_for("web_layout") }
+    end
+  end
+
+  def test_web_layout_skip_notice_names_the_missing_file
+    with_web do
+      without_layout_components do
+        assert_equal "web_layout skipped: #{BenchScenarios::LAYOUT_COMPONENTS_FILE} not found",
+                     BenchScenarios.layout_skip_notice
+      end
+      with_layout_components { assert_nil BenchScenarios.layout_skip_notice }
+    end
+    without_web { assert_nil BenchScenarios.layout_skip_notice }
+  end
+
+  def test_web_layout_requests_the_cart_page_with_html
+    request = BenchScenarios.request_for("web_layout")
+    assert_predicate request, :get?
+    assert_equal "/cart", request.path
+    assert_equal "text/html", request.headers.fetch("Accept")
+    assert File.exist?(BenchScenarios.app_path("boto", "web_layout"))
   end
 
   def test_web_scenarios_request_the_cart_page_and_the_action_endpoint
@@ -168,7 +195,7 @@ class BenchScenariosTest < Minitest::Test
 
   def test_web_skip_notice_names_the_missing_folder
     without_web do
-      assert_equal "web_page and web_action skipped: gems/boto-rb-web not found", BenchScenarios.web_skip_notice
+      assert_equal "web_page, web_action, web_layout skipped: gems/boto-rb-web not found", BenchScenarios.web_skip_notice
     end
     with_web { assert_nil BenchScenarios.web_skip_notice }
   end
