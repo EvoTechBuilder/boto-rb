@@ -121,8 +121,9 @@ class Boto::Web::SseTest < Minitest::Test
   end
 
   def test_opening_the_stream_reads_the_channels_without_running_the_mount
+    app = build_app # the boot binds the view to its endpoint, which instance_for reads
     token = snapshot.dump(WebAppProject::Views::Watched.instance_for(id: 1))
-    status, = build_app.call(stream_env(token))
+    status, = app.call(stream_env(token))
 
     assert_equal 200, status
   end
