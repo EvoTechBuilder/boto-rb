@@ -408,7 +408,11 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
     endpoint, operation e middleware; plugin `:pubsub` (core, `store:`,
     `on_publish_error:`) com `Boto::PubSub::MemoryStore` compartilhado pela
     solution num processo, ou `Boto::Redis::PubSubStore` (`boto-rb-redis`)
-    para vários processos; health check `pubsub`.
+    para vários processos; health check `pubsub`. O `publish` recusa
+    rodar dentro de `transaction`; nos testes, `Repository.test_transaction`
+    (proposta 0061) isola com rollback e marca a fiber com
+    `Boto::Concurrency::TEST_TRANSACTION`, que o `publish` aceita e o
+    `concurrently` recusa.
   - **Limites:** `app.streams heartbeat:, max_duration:, max_connections:,
     max_per_client:, queue_size:` no `config/app.rb`; 503 (limite, drain) ou
     429 (por principal ou IP do cliente), com `Retry-After`. No shutdown,

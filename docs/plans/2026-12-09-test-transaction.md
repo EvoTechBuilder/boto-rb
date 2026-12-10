@@ -1,6 +1,6 @@
 # Plano: transação de teste (`test_transaction`)
 
-Proposta: [0061](../proposals/0061-test-transaction.md). Status: em revisão.
+Proposta: [0061](../proposals/0061-test-transaction.md). Status: concluído.
 
 ## Objetivo
 
