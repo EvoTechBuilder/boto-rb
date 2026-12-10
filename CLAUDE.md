@@ -210,7 +210,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   desatualizado, confere as gems dos plugins de um spa com `config/plugins.rb`
   e avisa sobre endpoint `GET /` num gateway; avisa sobre cookie de endpoint
   não declarado e sobre endpoint que altera estado lendo cookie sem `:csrf`
-  nem `same_site: :strict`; avisa sobre endpoint com
+  nem `same_site: :strict` e sobre endpoint com `form: true` num projeto com
+  `:sessions` sem `:csrf` (ou com `skip :csrf`); avisa sobre endpoint com
   `events` sem `:pubsub` e sobre `:pubsub` em memória com mais de um processo
   em produção; avisa sobre `db/migrations` ou `config/database.yml` num
   projeto que não é HTTP e sobre `Gemfile.lock` dentro de um projeto; num
@@ -395,6 +396,19 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   dígitos a mais, sem arredondar; o OpenAPI ganha `pattern`,
   `x-boto-precision` e `x-boto-scale`. O `Boto::Model` confere as mesmas
   opções, além de moldar a coluna.
+- **Redirect** (proposta 0065): `redirects` na classe e `redirect_to(path,
+  status: 303)` no `call` (`302`, `303`, `307`, `308`; só caminho do mesmo
+  site, com o `SCRIPT_NAME` no `Location` e os `Set-Cookie` do endpoint; sem
+  `redirects`, levanta em development e test). O OpenAPI ganha o `303` com
+  `x-boto-redirect`; `call_endpoint`/`Builder#invoke` recebem um
+  `Boto::Endpoint::Redirect` sem seguir; o cliente TypeScript devolve
+  `{ redirect }` (`null` no navegador, que esconde o `Location`).
+- **Formulário HTML** (proposta 0066): `body Schema, form: true` aceita
+  `application/x-www-form-urlencoded` além de JSON (`Boto::FormBody`, mesma
+  coerção e 422, 400 malformado, 413 acima de 1 MiB), reaproveita o
+  `rack.request.form_hash` que o `:csrf` já leu e é recusado com `FormFile`;
+  o OpenAPI lista os dois tipos e o cliente TypeScript segue em JSON. Caixa
+  de seleção: `Boto::Boolean` com `required: false`.
 - **Upload**: campo `Boto::FormFile` (só no primeiro nível do schema do
   `body`) faz o endpoint aceitar `multipart/form-data`. `types:` obrigatório,
   conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
@@ -722,8 +736,9 @@ planos em `docs/plans/`.
 - **2.0.0**: cookies no endpoint (proposta 0057) e a view que só renderiza
   o retorno do endpoint (proposta 0058: `Boto::View`, `source`,
   `call_endpoint`, objetos do navegador; `Boto::PageEndpoint` saiu).
-- **2.x (em andamento)**: exemplos em `examples/` (proposta 0056) e o beta
-  num serviço real da Evo.
+- **2.x (em andamento)**: exemplos em `examples/` (proposta 0056), que
+  trouxeram o redirect no endpoint (0065) e o corpo de formulário HTML
+  (0066), e o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
