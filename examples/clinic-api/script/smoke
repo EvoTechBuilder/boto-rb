@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Sets the solution up the way a fresh clone does (bin/setup), runs it in development with the demo on and checks the
+# partner key, the admin sign-in, the documentation pages and the telemetry that reaches the management UI.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=$(mktemp -d)
+# shortcut: the whole solution takes the default ports (scheduling 3000, management UI 3900): `boto run` ignores the
+# process PORT when it serves the solution, so a fixed port needs a PORT in the project's .env.
+url="http://127.0.0.1:3000"
+management_url="http://127.0.0.1:3900"
+pid=
+
+stop() {
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+  rm -rf "${out:?}"
+}
+trap stop EXIT
+
+# Fails with the response body, so a broken request shows why.
+request() {
+  local expected=$1; shift
+  local body status
+  body=$(curl -sS -w '\n%{http_code}' "$@")
+  status=${body##*$'\n'}
+  body=${body%$'\n'*}
+  if [ "$status" != "$expected" ]; then
+    echo "smoke: expected $expected, got $status from curl $*: $body" >&2
+    exit 1
+  fi
+  echo "$body"
+}
+
+# Reads a value from JSON on stdin with a Ruby expression on `data`.
+json_value() { ruby -rjson -e "data = JSON.parse(STDIN.read); puts($1)"; }
+
+cd "$root"
+bin/setup > "$out/setup.log" 2>&1 || { cat "$out/setup.log"; exit 1; }
+
+bin/boto run > "$out/run.log" 2>&1 &
+pid=$!
+
+curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null "$url/health/live" || { cat "$out/run.log"; exit 1; }
+request 200 "$url/health/ready" > /dev/null
+request 401 "$url/v2/specialties" > /dev/null
+
+demo=$(request 200 "$url/demo")
+partner_key=$(echo "$demo" | json_value 'data.find { _1["role"] == "partner" }["key"]')
+login=$(echo "$demo" | json_value 'data.find { _1["role"] == "administrator" }["login"]')
+password=$(echo "$demo" | json_value 'data.find { _1["role"] == "administrator" }["password"]')
+[ "$partner_key" = "demo-partner-key-2026" ] || { echo "smoke: /demo does not list the demo partner key" >&2; exit 1; }
+
+request 200 -H "X-API-Key: $partner_key" "$url/v2/specialties" > /dev/null
+
+session=$(request 200 -X POST -H "Content-Type: application/json" \
+  -d "{\"email\":\"$login\",\"password\":\"$password\"}" "$url/admin/sessions")
+token=$(echo "$session" | json_value 'data["token"]')
+request 200 -H "Authorization: Bearer $token" "$url/admin/partners" > /dev/null
+
+request 200 "$url/docs" > /dev/null
+request 200 "$url/scalar" > /dev/null
+document=$(request 200 "$url/openapi.json")
+echo "$document" | json_value 'data["components"]["securitySchemes"].keys.sort.join(" ")' | grep -qx "admin partner_key" \
+  || { echo "smoke: openapi does not declare the admin and partner_key schemes" >&2; exit 1; }
+echo "$document" | json_value 'data["info"]["description"].include?("demo-partner-key-2026")' | grep -qx true \
+  || { echo "smoke: openapi description does not tell the demo key" >&2; exit 1; }
+
+request 200 "$management_url/" > /dev/null
+# shortcut: the batch is polled from the management UI's JSON api, because in development the agent hands batches over
+# in the same process and never posts them to /ingest.
+for _ in $(seq 30); do
+  curl -s "$management_url/monitor/services/scheduling/routes.json" | grep -q "/v2/specialties" && break
+  sleep 1
+done
+curl -s "$management_url/monitor/services/scheduling/routes.json" | grep -q "/v2/specialties" \
+  || { echo "smoke: the management UI has no telemetry of /v2/specialties" >&2; cat "$out/run.log" >&2; exit 1; }
+
+echo "smoke: clinic-api passed"

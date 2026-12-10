@@ -41,9 +41,19 @@ GEM
     boto-rb-data (2.1.0)
       boto-rb (= 2.1.0)
       sequel (~> 5.0)
+    boto-rb-management-ui (2.1.0)
+      boto-rb (= 2.1.0)
+      boto-rb-data (= 2.1.0)
+      boto-rb-security (= 2.1.0)
+    boto-rb-scalar (2.1.0)
+      boto-rb (= 2.1.0)
     boto-rb-security (2.1.0)
       boto-rb (= 2.1.0)
       jwt (~> 3.0)
+    boto-rb-swaggerui (2.1.0)
+      boto-rb (= 2.1.0)
+    boto-rb-telemetry (2.1.0)
+      boto-rb (= 2.1.0)
     console (1.38.0)
       fiber-annotation
       fiber-local (~> 1.1)
@@ -131,7 +141,6 @@ PLATFORMS
   arm-linux-gnu
   arm-linux-musl
   arm64-darwin
-  ruby
   x86-linux-gnu
   x86-linux-musl
   x86_64-darwin
@@ -142,7 +151,11 @@ DEPENDENCIES
   boto-rb (~> 2.1.0)
   boto-rb-cli (~> 2.1.0)
   boto-rb-data (~> 2.1.0)
+  boto-rb-management-ui (~> 2.1.0)
+  boto-rb-scalar (~> 2.1.0)
   boto-rb-security (~> 2.1.0)
+  boto-rb-swaggerui (~> 2.1.0)
+  boto-rb-telemetry (~> 2.1.0)
   minitest (~> 6.0)
   sqlite3 (~> 2.0)
 
@@ -160,7 +173,11 @@ CHECKSUMS
   boto-rb (2.1.0) sha256=b2668a26c119e60179e2ae8dc41e18732857998792377fd0918cb6bb98b1c7f9
   boto-rb-cli (2.1.0) sha256=09663936dd85e0fc02781faf5b19d5b25fc918189e3e4cc1788870185a9d1d93
   boto-rb-data (2.1.0) sha256=59f7f6b5bcdee5bebffbaa38cd5c7b3d9b7315b00183719244cbc482548fbffc
+  boto-rb-management-ui (2.1.0) sha256=9a2f3ca01bd07ad7c6ad0e2a4fabb73bd6e1d32bfe5723950e622a072d9eb75c
+  boto-rb-scalar (2.1.0) sha256=e665cc36c30b1b29832d337edf48a7876074f387acc9069a19b3895f734a7074
   boto-rb-security (2.1.0) sha256=f88f179fc72f0b0a2444be86d00f6851c8e44541c5edf45dacee093869f9b460
+  boto-rb-swaggerui (2.1.0) sha256=fc5c2b2f31201549e88bc92eafc2632408df3ae55f65c4aafc6d1009761661fb
+  boto-rb-telemetry (2.1.0) sha256=acfa4a40c41de99feb738cc9ebd52b8802dfc56b797777be481bf55f397bd06d
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
   falcon (0.57.0) sha256=c9b060bc23a3b90a80376078aae037d8f48e0b2f12f5f30f360d4b29d7baf0f7
