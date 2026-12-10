@@ -8,6 +8,7 @@ require "support/shop/src/schemas/product_schema"
 require "support/shop/src/endpoints/products/index"
 require "support/shop/src/endpoints/products/show"
 require "support/shop/src/endpoints/cart/add"
+require "support/shop/src/endpoints/checkout/start"
 require "support/shop/src/views/products/index"
 require "support/shop/src/views/products/show"
 require "support/shop/src/schemas/me_schema"
@@ -89,6 +90,13 @@ class Boto::Web::EndpointViewActionTest < Minitest::Test
 
     assert_equal 200, response.status
     assert_equal [["navigate", "/products/1"]], JSON.parse(response.body).fetch("browser")
+  end
+
+  def test_an_action_navigates_to_the_location_of_the_redirect_its_endpoint_answered
+    response = post_envelope(shop_app, action_envelope(index_token, "checkout"))
+
+    assert_equal 200, response.status
+    assert_equal [["navigate", "/receipts/1"]], JSON.parse(response.body).fetch("browser")
   end
 
   def test_an_action_without_commands_answers_no_browser_key

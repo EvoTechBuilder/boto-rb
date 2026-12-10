@@ -112,8 +112,10 @@ module Boto
         result.value
       end
 
+      # A Redirect is not the return the schema declares: the caller gets it as it is, to follow or not.
       def serialize(entry, value)
         return nil if value.nil?
+        return value if value.is_a?(Boto::Endpoint::Redirect)
 
         ResponseBuilder.serialize_value(entry, value)
       end

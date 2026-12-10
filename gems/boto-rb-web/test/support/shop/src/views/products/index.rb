@@ -26,6 +26,12 @@ module ShopProject
         arg :path, String
         action def visit(path:) = browser.navigate(path)
 
+        # The redirect of the endpoint comes back as the value of call_endpoint: the action navigates to it.
+        action def checkout
+          receipt = call_endpoint(ShopProject::Checkout::Start)
+          browser.navigate(receipt.location)
+        end
+
         action def note(event) = self.clicked = event.target.id
       end
     end

@@ -173,6 +173,24 @@ module InProcessShop
       end
     end
   end
+
+  module Go
+    class Show < Boto::Endpoint
+      get "/go"
+      redirects
+
+      def call = redirect_to("/after")
+    end
+
+    # The schema of returns must not touch the redirect: it is not a user.
+    class Page < Boto::Endpoint
+      get "/go/page"
+      redirects
+      returns UserSchema
+
+      def call = redirect_to("/after", status: 302)
+    end
+  end
 end
 
 # Declared outside every namespace the apps discover, so the app never registers it.
@@ -332,6 +350,25 @@ class Boto::App::InProcessCallTest < Minitest::Test
     error = assert_raises(ArgumentError) { builder.invoke(InProcessShop::Live::Stream, env) }
 
     assert_includes error.message, "InProcessShop::Live::Stream"
+  end
+
+  def test_redirect_comes_back_as_the_redirect_and_is_not_followed
+    _app, builder = boot_with_builder
+
+    redirect = builder.invoke(InProcessShop::Go::Show, env)
+
+    assert_instance_of Boto::Endpoint::Redirect, redirect
+    assert_equal "/after", redirect.location
+    assert_equal 303, redirect.status
+  end
+
+  def test_redirect_with_returns_skips_the_schema_and_comes_back_as_it_is
+    _app, builder = boot_with_builder
+
+    redirect = builder.invoke(InProcessShop::Go::Page, env)
+
+    assert_equal "/after", redirect.location
+    assert_equal 302, redirect.status
   end
 
   def test_set_cookie_stays_queued_in_the_env_for_the_response
