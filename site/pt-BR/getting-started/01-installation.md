@@ -37,7 +37,7 @@ gem list boto-rb-cli
 ```
 
 ```text
-boto-rb-cli (2.1.0)
+boto-rb-cli (2.2.0)
 ```
 
 ```bash
@@ -45,7 +45,7 @@ boto --version
 ```
 
 ```text
-boto 2.1.0 (ruby 4.0.10)
+boto 2.2.0 (ruby 4.0.10)
 ```
 
 O comando `boto help` lista os comandos da CLI:
@@ -55,7 +55,7 @@ boto help
 ```
 
 ```text
-Boto 2.1.0 - Ruby framework for APIs and microservices organized as solutions
+Boto 2.2.0 - Ruby framework for APIs and microservices organized as solutions
 
 Usage: boto <command> [options]
 

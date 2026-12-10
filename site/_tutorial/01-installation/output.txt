@@ -3,15 +3,15 @@ ruby 4.0.10 (2026-11-19 revision a704b7cd95) +PRISM [arm64-darwin23]
 # exit 0
 
 $ gem list boto-rb-cli
-boto-rb-cli (2.1.0)
+boto-rb-cli (2.2.0)
 # exit 0
 
 $ boto --version
-boto 2.1.0 (ruby 4.0.10)
+boto 2.2.0 (ruby 4.0.10)
 # exit 0
 
 $ boto help
-Boto 2.1.0 - Ruby framework for APIs and microservices organized as solutions
+Boto 2.2.0 - Ruby framework for APIs and microservices organized as solutions
 
 Usage: boto <command> [options]
 

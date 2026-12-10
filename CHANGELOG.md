@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-09
+
 ### Added
 
 - `boto-rb-data`: `Boto::Repository.test_transaction { ... }` isolates a test with a rollback (proposal 0061). A `publish` after an operation's commit runs inside it; a `publish` inside a `transaction` and `concurrently` are still refused, and it refuses to run inside another transaction. The generated repository test suggests it.
