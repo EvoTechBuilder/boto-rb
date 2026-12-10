@@ -356,7 +356,7 @@ end
 {: data-file="gems/boto-rb-web/test/support/templates/module_stores_sidebar.rb" }
 
 - **`store: :local` e `store: :session`:** o servidor renderiza com o `default`. No mount, o runtime lê o valor salvo no `localStorage` ou no `sessionStorage`, aplica e o manda nas ações seguintes, como um `[(model)]`. Toda mudança do state é gravada de volta. A chave é `boto:<classe>:<state>`, por exemplo `boto:ModuleStoresSidebar:open`.
-- **`store: :cookie`:** o servidor lê o cookie no GET e já renderiza com ele, para a página nunca piscar o tema errado. O tipo precisa ser `String`, `Integer`, `Float` ou `Boolean`. O cookie se chama `boto_<classe em snake case>_<state>` e é gravado pelo navegador, então não é `HttpOnly`: `path=/`, `SameSite=Lax`, `Secure` em HTTPS e um ano de validade. O servidor o grava com os mesmos atributos quando uma ação muda o state.
+- **`store: :cookie`:** o servidor lê o cookie no GET e já renderiza com ele, para a página nunca piscar o tema errado. O tipo precisa ser `String`, `Integer`, `Float` ou `Boolean`. O cookie se chama `boto_<classe em snake case>_<state>`, ou o nome dado com `cookie:` (`cookie: :kitchen_theme`), para um layout ler; é gravado pelo navegador, então não é `HttpOnly`: `path=/`, `SameSite=Lax`, `Secure` em HTTPS e um ano de validade. O servidor o grava com os mesmos atributos quando uma ação muda o state.
 - **Valor vindo do navegador é entrada não confiável:** passa pelo tipo do `state` (e `min:`, `max:`, `values:`); um valor que não converte volta ao `default`, sem erro.
 
 **Cookies.** `cookies[:nome]` lê um cookie. No servidor, lê os cookies do request; no navegador, os que não são `HttpOnly`. `set_cookie` e `delete_cookie` numa ação gravam na resposta, com os padrões dos cookies do endpoint (`http_only: true`, `same_site: :lax` e `secure` fora de development). O cookie do `:sessions` é recusado, como num endpoint:
@@ -473,7 +473,7 @@ Regras do template:
 
 O compilador lê o template e o corpo dos métodos `computed def` e decide, bloco a bloco, pelo tipo de cada expressão. O que ele consegue tipar do início ao fim vai para o navegador; o resto fica no servidor.
 
-- **No navegador:** states, inputs, params e os campos declarados nos schemas (`item.name`); literais, comparações, `&&`, `||`, `!`, aritmética (`/` e `%` só entre inteiros, arredondando para baixo como no Ruby), ternário e interpolação; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` e `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` e `to_s`; decimais com `+`, `-`, `*` e comparações (sem `/`); e os helpers de cliente.
+- **No navegador:** states, inputs, params e os campos declarados nos schemas (`item.name`); literais, comparações, `&&`, `||`, `!`, aritmética (`/` e `%` só entre inteiros, arredondando para baixo como no Ruby), ternário e interpolação; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` e `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` e `to_s`; decimais com `+`, `-`, `*` e comparações (sem `/`); `csrf_token`, que lê a `<meta name="csrf-token">` da página; e os helpers de cliente.
 - **No servidor:** constantes (repositories, operations), métodos fora da lista e qualquer expressão de tipo desconhecido. O bloco fica no servidor: quando um state que ele lê muda, o navegador pede a renderização só desse bloco.
 
 Nada quebra fora do subconjunto; só aparece um request no meio. `boto check` lista cada leitura que cai no servidor, com arquivo e linha.
@@ -518,6 +518,87 @@ end
 
 - `boto_head` escreve o CSS do runtime, o CSS do projeto (`application.css`), o `<meta name="csrf-token">` quando o projeto tem `:csrf`, e o script de boot. Sem ele no `<head>`, a página não inicia o runtime.
 - `yield` é o template da página ou do componente. Use `<%==` para `boto_head` e `yield`, porque o HTML deles já vem pronto.
+
+### Componentes no layout
+
+O seletor de um componente num layout renderiza o componente no servidor, com o próprio snapshot, como no template de uma view. O `kitchen` põe o usuário logado e o tema no cabeçalho de todas as páginas:
+
+```erb
+<!DOCTYPE html>
+<html data-theme="<%= cookies[:kitchen_theme] || "light" %>">
+<head>
+<meta charset="utf-8">
+<title><%= title %></title>
+<link rel="icon" type="image/png" href="<%= asset_path("boto-mark.png") %>">
+<%== boto_head %>
+</head>
+<body class="bg-white text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
+<header class="flex flex-wrap items-center justify-between gap-4 border-b p-4">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="<%= asset_path("boto-logo-dark.svg") %>">
+    <img src="<%= asset_path("boto-logo.svg") %>" alt="Boto" height="40" class="h-10 w-auto">
+  </picture>
+  <kitchen-current-user></kitchen-current-user>
+  <kitchen-theme></kitchen-theme>
+</header>
+<%== yield %>
+</body>
+</html>
+```
+{: data-file="examples/kitchen/apps/kitchen/src/views/_layouts/application.html.erb" }
+
+
+- **Inputs** são atributos literais entre aspas duplas (`title="Cozinha"`); o boot recusa ERB neles. O componente não lê o estado da view, que fica dentro do `yield`.
+- **Ações, `source` e `subscribe`** passam pela pilha do endpoint espelhado da página, com o `:auth`, o `:csrf` e o `authorize` dele. Um componente cujo `source` lê um endpoint com `:auth` não pode estar no layout do login: o login usa outro layout (`layout :bare` na view).
+- **`cookies[:nome]`** lê um cookie do request, e o cookie de sessão do `:sessions` é recusado. Com o `cookie:` de um state `store: :cookie`, o `<html data-theme>` já vem com o tema no HTML, e a página não pisca.
+- **`csrf_token`** é o token mascarado do request, o mesmo da `<meta>`.
+- **Navegação:** quando o runtime abre outra página, os componentes do layout voltam com os snapshots da página nova.
+
+O tema grava o cookie; um hook copia o valor para o `<html>` quando o componente redesenha:
+
+```ruby
+# frozen_string_literal: true
+
+# The light or dark theme, kept in the kitchen_theme cookie: the server reads it on the GET, so the page starts with the
+# right one, and the layout sets it on <html> for the dark variant of the CSS.
+class Kitchen::Components::Theme < Boto::Component
+  selector "kitchen-theme"
+  state :theme, String, default: "light", store: :cookie, cookie: :kitchen_theme
+
+  action def toggle
+    self.theme = theme == "dark" ? "light" : "dark"
+  end
+end
+```
+{: data-file="examples/kitchen/apps/kitchen/src/components/theme.rb" }
+
+
+```erb
+<button type="button" (click)="toggle" data-test="theme-toggle" class="rounded border px-3 py-1 text-sm">
+  <%= theme == "dark" ? "Tema claro" : "Tema escuro" %>
+</button>
+<%# The hook keeps its inside, so it holds no label: only the theme, which the hook copies to <html>. %>
+<span hook="theme" [attr.data-theme]="theme" hidden></span>
+```
+{: data-file="examples/kitchen/apps/kitchen/src/views/_components/theme.html.erb" }
+
+
+```js
+// Copies the theme of the theme component to <html>, where the dark variant of application.css reads it.
+export function mounted(el) {
+  apply(el);
+}
+
+export function updated(el) {
+  apply(el);
+}
+
+function apply(el) {
+  document.documentElement.dataset.theme = el.dataset.theme;
+}
+```
+{: data-file="examples/kitchen/apps/kitchen/src/assets/hooks/theme.js" }
+
 
 ## Animações e listas
 
@@ -601,14 +682,16 @@ Um `<a href>` para uma view do mesmo projeto troca a página sem recarregar: o r
 
 ### Formulários sem JavaScript
 
-Um `<form method="post">` funciona sem o runtime: post, redirect e get. O endpoint que o recebe tem `body Schema, form: true` e `redirects` (veja [Formulários HTML]({{ '/guide/endpoints/' | relative_url }}#formulários-html)): responde `303` e o navegador abre a página seguinte com um `GET`. O token do `:csrf` vai num campo oculto `authenticity_token`; o endpoint da página o lê com `Boto::Plugins::Csrf.token(env)` e o devolve à view:
+Um `<form method="post">` funciona sem o runtime: post, redirect e get. O endpoint que o recebe tem `body Schema, form: true` e `redirects` (veja [Formulários HTML]({{ '/guide/endpoints/' | relative_url }}#formulários-html)): responde `303` e o navegador abre a página seguinte com um `GET`. O token do `:csrf` vai num campo oculto `authenticity_token`, com `csrf_token`, em qualquer template (view, componente ou layout). O logout do cabeçalho do `kitchen`:
 
-```ruby
-def call(failed:) = { csrf_token: Boto::Plugins::Csrf.token(env), demo: Kitchen::Demo::Accounts.listed(app.env) }
+```erb
+<p class="text-sm" data-test="current-user"><%= me.email %> · <% if me.role == "cook" %>cozinheiro<% else %>garçom<% end %></p>
+<form method="post" action="/logout">
+  <input type="hidden" name="authenticity_token" [attr.value]="csrf_token">
+  <button type="submit" class="rounded border px-3 py-1 text-sm">Sair</button>
+</form>
 ```
-{: data-file="examples/kitchen/apps/kitchen/src/endpoints/login/show.rb" }
-
-Um state de view com nome de segredo (`csrf_token`) ganha um aviso do `boto check`, então a view do `kitchen` o guarda num state chamado `authenticity`.
+{: data-file="examples/kitchen/apps/kitchen/src/views/_components/current_user.html.erb" }
 
 ## Atualizações ao vivo
 

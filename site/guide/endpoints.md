@@ -100,7 +100,7 @@ end
 
 ```html
 <form method="post" action="/login" class="mt-4 space-y-3">
-  <input type="hidden" name="authenticity_token" [value]="authenticity">
+  <input type="hidden" name="authenticity_token" [attr.value]="csrf_token">
 ```
 {: data-file="examples/kitchen/apps/kitchen/src/views/login/show.html.erb" }
 

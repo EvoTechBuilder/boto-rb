@@ -1,6 +1,6 @@
 # Plano: componentes no layout e token CSRF no template
 
-Status: aprovado
+Status: concluído
 Proposta: [0067](../proposals/0067-layout-components.md)
 
 ## Objetivo

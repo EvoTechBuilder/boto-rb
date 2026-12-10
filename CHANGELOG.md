@@ -11,6 +11,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb`: `body Schema, form: true` accepts an HTML form (`application/x-www-form-urlencoded`) besides JSON, with the same coercion and `422`, `400` for a malformed body and `413` above 1 MiB; it reuses the form `:csrf` already read and is refused with `Boto::FormFile`; the OpenAPI lists both content types (proposal 0066).
 - `boto-rb-cli`: `boto check` warns about an endpoint with `form: true` in a project with `:sessions` and without `:csrf`, or with `skip :csrf` (proposal 0066).
 - `boto-rb-web`: `/` and `%` between integers run in the browser, rounding down and raising on zero as Ruby does; float and decimal division stay on the server.
+- `boto-rb-web`: a component's selector in a layout renders the component with its own snapshot; its actions go through the page's mirrored endpoint, and the layout reads `cookies[:name]` and `csrf_token` (proposal 0067).
+- `boto-rb-web`: `csrf_token` in every template gives the request's masked token on the server and reads the page's `<meta name="csrf-token">` in the browser, for a native form in a component (proposal 0067).
+- `boto-rb-web`: `cookie:` names the cookie of a state with `store: :cookie`, so a layout can read it (proposal 0067).
 
 ### Fixed
 
