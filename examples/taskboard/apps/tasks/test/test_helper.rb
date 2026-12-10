@@ -30,6 +30,25 @@ module TaskSupport
 
   def json(response) = JSON.parse(response.body)
 
+  def new_board(name: "Sprint 1", member: nil)
+    board = Tasks::BoardRepository.create(name:)
+    Tasks::MembershipRepository.create(board_id: board.id, account_id: member.id) if member
+    board
+  end
+
+  def new_column(board, name: "To do", position: 0)
+    Tasks::ColumnRepository.create(board_id: board.id, name:, position:)
+  end
+
+  def new_card(board, column, title: "Card", description: nil, position: 0)
+    Tasks::CardRepository.create(board_id: board.id, column_id: column.id, title:, description:, position:)
+  end
+
+  # Subscribes to the board channel in the app's store, the way the stream of the board does.
+  def listen(board)
+    Tasks.app.plugin(:pubsub).store.subscribe([Tasks::Boards::Channel.for(board.id)], queue_size: 10)
+  end
+
   private
 
   def token_for(account) = Tasks.app.plugin(:auth).issue_token({ sub: account.id }, expires_in: TOKEN_SECONDS)
@@ -37,10 +56,7 @@ end
 
 # Every test runs in a transaction that is rolled back, so the rows of one test never reach the next.
 module RollbackEachTest
-  def run
-    Tasks::AccountRepository.transaction(rollback: :always) { super }
-    self
-  end
+  def run(...) = Tasks::AccountRepository.test_transaction { super }
 end
 
 Minitest::Test.include(TaskSupport)

@@ -32,4 +32,19 @@ class Tasks::Demo::SeedTest < Minitest::Test
     password = Tasks::Demo::Accounts.all.first[:password]
     assert Boto::Security::Password.verify(password, Tasks::AccountRepository.find!(demo.id).password_digest)
   end
+
+  def test_seeds_the_columns_and_cards_of_the_demo_board_in_order
+    board = Tasks::Demo::Seed.call(env: TEST_ENV).value
+
+    assert_equal ["To do", "Doing", "Done"], Tasks::ColumnRepository.where(board_id: board.id, order: :position).map(&:name)
+    assert_equal 4, Tasks::CardRepository.count(board_id: board.id)
+  end
+
+  def test_running_twice_does_not_duplicate_columns_or_cards
+    2.times { Tasks::Demo::Seed.call(env: TEST_ENV) }
+
+    board = Tasks::BoardRepository.find_by(:name, Tasks::Demo::Seed::BOARD_NAME)
+    assert_equal 3, Tasks::ColumnRepository.count(board_id: board.id)
+    assert_equal 4, Tasks::CardRepository.count(board_id: board.id)
+  end
 end

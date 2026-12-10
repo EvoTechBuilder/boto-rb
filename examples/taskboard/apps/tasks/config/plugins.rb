@@ -11,4 +11,6 @@ Boto::Plugin.configure do |plugin|
   # The token is signed with JWT_SECRET (process or .env file); the principal is the verified claims, with sub = account id.
   plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env.fetch("JWT_SECRET") }
   plugin.use :rate_limit, limit: 300, period: 60
+  # In memory, shared by the solution in one process. Several processes need the Redis store (boto-rb-redis) here.
+  plugin.use :pubsub
 end
