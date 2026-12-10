@@ -43,7 +43,8 @@ cannot change its password. The sign-in screen lists it under "Acesso de demonst
 | Board (spa) | <http://127.0.0.1:3001> | `demo@taskboard.example` / `demo-password-2026`, or a new account |
 | `tasks` API | <http://127.0.0.1:3000> | header `Authorization: Bearer <token>` from `POST /sessions` |
 
-Open the board in two windows and move a card in one: it moves in the other.
+Open the board in two windows and drag a card in one: it moves in the other. With the keyboard, select a card and
+use the arrow keys.
 
 ## Requests
 

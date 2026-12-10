@@ -190,13 +190,28 @@ main {
   background: var(--bg);
 }
 
-.card p {
-  margin: 0 0 6px;
+.card {
+  cursor: grab;
 }
 
-.card-actions {
-  display: flex;
-  gap: 4px;
+.card.dragging {
+  opacity: 0.4;
+}
+
+.column.drop-target {
+  border-color: var(--accent);
+}
+
+.drop-marker {
+  height: 3px;
+  margin-bottom: 8px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.hint {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
 }
 
 .new-card {

@@ -56,3 +56,31 @@ export function movesFor(columns: Columns, card: CardSchema): CardMoves {
     down: cardMove(column, cardIndex + 1),
   };
 }
+
+export function findCard(columns: Columns, id: number): CardSchema | undefined {
+  for (const column of columns) {
+    const found = column.cards.find((card) => card.id === id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// The move for a card dropped before the card at `index` of a column (index = length drops it last). The position
+// is counted without the card itself; dropping it where it already is gives no move.
+export function dropMove(columns: Columns, card: CardSchema, columnId: number, index: number): Move | undefined {
+  const target = columns.find((column) => column.id === columnId);
+  if (!target) return undefined;
+  const current = target.cards.findIndex((other) => other.id === card.id);
+  const position = current !== -1 && current < index ? index - 1 : index;
+  if (card.column_id === columnId && card.position === position) return undefined;
+  return { column_id: columnId, position };
+}
+
+// A card expected at a place: the focus waits for the event that puts it there.
+export interface Target extends Move {
+  id: number;
+}
+
+export function isAt(card: CardSchema, target: Target | null): boolean {
+  return target !== null && card.id === target.id && card.column_id === target.column_id && card.position === target.position;
+}

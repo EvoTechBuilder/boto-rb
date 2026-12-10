@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromState, movesFor, placeCard, type Columns } from "../src/columns.ts";
+import { dropMove, findCard, fromState, isAt, movesFor, placeCard, type Columns } from "../src/columns.ts";
 import type { CardSchema } from "../src/api/tasks/types.ts";
 
 const card = (id: number, column_id: number, position: number): CardSchema => ({
@@ -88,4 +88,37 @@ test("movesFor has no next column for the last column", () => {
   const moves = movesFor(columns, card(5, 3, 0));
   assert.equal(moves.nextColumn, undefined);
   assert.deepEqual(moves.previousColumn, { column_id: 2, position: 1 });
+});
+
+test("dropMove into another column lands at the drop index", () => {
+  const columns = board();
+  assert.deepEqual(dropMove(columns, columns[0].cards[0], 2, 0), { column_id: 2, position: 0 });
+  assert.deepEqual(dropMove(columns, columns[0].cards[0], 3, 0), { column_id: 3, position: 0 });
+});
+
+test("dropMove inside the same column does not count the card itself", () => {
+  const columns = board();
+  // card 1 dropped before card 3 (index 2) lands between 2 and 3.
+  assert.deepEqual(dropMove(columns, columns[0].cards[0], 1, 2), { column_id: 1, position: 1 });
+  // card 3 dropped before card 1 goes first.
+  assert.deepEqual(dropMove(columns, columns[0].cards[2], 1, 0), { column_id: 1, position: 0 });
+});
+
+test("dropMove where the card already is gives no move", () => {
+  const columns = board();
+  assert.equal(dropMove(columns, columns[0].cards[1], 1, 1), undefined);
+  assert.equal(dropMove(columns, columns[0].cards[1], 1, 2), undefined);
+  assert.equal(dropMove(columns, columns[0].cards[0], 99, 0), undefined);
+});
+
+test("findCard finds a card in any column", () => {
+  assert.equal(findCard(board(), 4)?.column_id, 2);
+  assert.equal(findCard(board(), 42), undefined);
+});
+
+test("isAt is true only for the card at the expected place", () => {
+  const moved = card(1, 2, 0);
+  assert.equal(isAt(moved, { id: 1, column_id: 2, position: 0 }), true);
+  assert.equal(isAt(moved, { id: 1, column_id: 1, position: 0 }), false);
+  assert.equal(isAt(moved, null), false);
 });

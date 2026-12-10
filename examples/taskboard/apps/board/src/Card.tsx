@@ -1,37 +1,62 @@
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import type { CardSchema } from "./api/tasks/types";
 import type { CardMoves, Move } from "./columns";
+
+export const CARD_DRAG_TYPE = "application/x-taskboard-card";
+export const KEYS_HINT_ID = "card-keys-hint";
 
 interface Props {
   card: CardSchema;
   moves: CardMoves;
   onMove: (move: Move) => void;
+  // True once the card stands where it was moved to: it takes the focus back, so the arrows keep moving it.
+  focus: boolean;
+  onFocused: () => void;
 }
 
-interface MoveButtonProps {
-  label: string;
-  symbol: string;
-  move: Move | undefined;
-  onMove: (move: Move) => void;
-}
+// The keyboard alternative to dragging: arrows move the focused card.
+const KEY_MOVES: Record<string, keyof CardMoves> = {
+  ArrowLeft: "previousColumn",
+  ArrowRight: "nextColumn",
+  ArrowUp: "up",
+  ArrowDown: "down",
+};
 
-function MoveButton({ label, symbol, move, onMove }: MoveButtonProps) {
+export function Card({ card, moves, onMove, focus, onFocused }: Props) {
+  const [dragging, setDragging] = useState(false);
+  const item = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (!focus) return;
+    item.current?.focus();
+    onFocused();
+  }, [focus, onFocused]);
+
+  function startDrag(event: DragEvent<HTMLLIElement>) {
+    event.dataTransfer.setData(CARD_DRAG_TYPE, String(card.id));
+    event.dataTransfer.effectAllowed = "move";
+    setDragging(true);
+  }
+
+  function moveWithKey(event: KeyboardEvent<HTMLLIElement>) {
+    const move = moves[KEY_MOVES[event.key]];
+    if (!move) return;
+    event.preventDefault();
+    onMove(move);
+  }
+
   return (
-    <button type="button" aria-label={label} disabled={!move} onClick={() => move && onMove(move)}>
-      {symbol}
-    </button>
-  );
-}
-
-export function Card({ card, moves, onMove }: Props) {
-  return (
-    <li className="card">
-      <p>{card.title}</p>
-      <div className="card-actions">
-        <MoveButton label={`Mover "${card.title}" para a coluna anterior`} symbol="←" move={moves.previousColumn} onMove={onMove} />
-        <MoveButton label={`Subir "${card.title}"`} symbol="↑" move={moves.up} onMove={onMove} />
-        <MoveButton label={`Descer "${card.title}"`} symbol="↓" move={moves.down} onMove={onMove} />
-        <MoveButton label={`Mover "${card.title}" para a coluna seguinte`} symbol="→" move={moves.nextColumn} onMove={onMove} />
-      </div>
+    <li
+      ref={item}
+      className={dragging ? "card dragging" : "card"}
+      draggable
+      tabIndex={0}
+      aria-describedby={KEYS_HINT_ID}
+      onDragStart={startDrag}
+      onDragEnd={() => setDragging(false)}
+      onKeyDown={moveWithKey}
+    >
+      {card.title}
     </li>
   );
 }

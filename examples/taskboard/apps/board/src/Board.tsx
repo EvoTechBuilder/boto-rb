@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { BoardSchema, CardSchema } from "./api/tasks/types";
-import { fromState, placeCard, type Columns, type Move } from "./columns";
+import { dropMove, findCard, fromState, placeCard, type Columns, type Move, type Target } from "./columns";
+import { KEYS_HINT_ID } from "./Card";
 import { Column } from "./Column";
 import { Search } from "./Search";
 import { FAILURE_MESSAGE, isUnauthorized, type Api } from "./session";
@@ -16,6 +17,8 @@ export function Board({ api, board, onBack, onSessionExpired }: Props) {
   const [columns, setColumns] = useState<Columns | null>(null);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focusTarget, setFocusTarget] = useState<Target | null>(null);
+  const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
 
   // Every change on screen comes from the stream, so each event is applied exactly once.
   useEffect(() => {
@@ -56,7 +59,16 @@ export function Board({ api, board, onBack, onSessionExpired }: Props) {
   }
 
   function moveCard(card: CardSchema, move: Move) {
-    void attempt(() => api.boardsCardsMove({ id: board.id, card_id: card.id, body: move }));
+    setFocusTarget({ id: card.id, ...move });
+    void attempt(() => api.boardsCardsMove({ id: board.id, card_id: card.id, body: move })).then((moved) => {
+      if (moved === undefined) clearFocusTarget();
+    });
+  }
+
+  function dropCard(cardId: number, columnId: number, index: number) {
+    const card = columns && findCard(columns, cardId);
+    const move = card && dropMove(columns, card, columnId, index);
+    if (card && move) moveCard(card, move);
   }
 
   function search(text: string) {
@@ -80,9 +92,21 @@ export function Board({ api, board, onBack, onSessionExpired }: Props) {
       ) : (
         <>
           <Search columns={columns} onSearch={search} />
+          <p id={KEYS_HINT_ID} className="muted hint">
+            Arraste os cards entre as colunas. Pelo teclado, selecione um card e use as setas.
+          </p>
           <div className="columns">
             {columns.map((column) => (
-              <Column key={column.id} column={column} columns={columns} onMove={moveCard} onCreate={createCard} />
+              <Column
+                key={column.id}
+                column={column}
+                columns={columns}
+                onMove={moveCard}
+                onDrop={dropCard}
+                onCreate={createCard}
+                focusTarget={focusTarget}
+                onFocused={clearFocusTarget}
+              />
             ))}
           </div>
         </>
