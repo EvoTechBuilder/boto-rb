@@ -17,6 +17,9 @@ module Boto
         INPUT_LOCATIONS = [PATH_LOCATION, QUERY_LOCATION].freeze
         INDENT = "    "
         EVENTS_EXTENSION = "x-boto-events"
+        REDIRECT_EXTENSION = "x-boto-redirect"
+        # A redirect answer comes back as data, not as the success body (see redirectTarget in the runtime).
+        REDIRECT_TYPE = "{ redirect: string | null }"
         HANDLERS = "handlers"
         OPTIONS = "options?: SubscribeOptions"
 
@@ -88,11 +91,17 @@ module Boto
           query = query_names
           options << "query: { #{query.join(', ')} }" if query.any?
           options << (multipart? ? "form: #{BODY}" : BODY) if body_media
+          options << "redirect: true" if redirect?
           options.empty? ? [] : ["{ #{options.join(', ')} }"]
         end
 
         # A success response without a schema (204, or no returns) gives void.
         def return_type
+          type = success_type
+          redirect? ? "#{type} | #{REDIRECT_TYPE}" : type
+        end
+
+        def success_type
           schema = success_schema
           return VOID if schema.nil? || schema.empty?
 
@@ -111,6 +120,8 @@ module Boto
         def events?
           @operation.key?(EVENTS_EXTENSION)
         end
+
+        def redirect? = @operation.key?(REDIRECT_EXTENSION)
 
         # nome: { subscribe(params, handlers, options?) }: the params are the path and query ones, never the body.
         def subscription_source
