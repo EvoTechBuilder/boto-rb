@@ -19,7 +19,7 @@ export class BotoApiError extends Error {
 export type HeaderMap = Record<string, string>;
 export type HeadersSource = HeaderMap | (() => HeaderMap | Promise<HeaderMap>);
 
-type RequestOptions = { query?: object; body?: unknown; form?: object };
+type RequestOptions = { query?: object; body?: unknown; form?: object; redirect?: boolean };
 
 function queryString(query: object = {}): string {
   const params = Object.entries(query)
@@ -40,12 +40,19 @@ async function resolveHeaders(source: HeadersSource): Promise<HeaderMap> {
   return typeof source === "function" ? await source() : source;
 }
 
+// A manual redirect is a 3xx with Location. In a browser the Location is hidden (opaqueredirect), so it is null.
+function redirectTarget(response: Response): { redirect: string | null } | undefined {
+  if (response.type === "opaqueredirect") return { redirect: null };
+  const location = response.headers.get("Location");
+  return response.status >= 300 && response.status < 400 && location !== null ? { redirect: location } : undefined;
+}
+
 const ref = "tasks";
 
 const baseUrl = import.meta.env.VITE_BOTO_API_TASKS ?? "/tasks";
 
 export function createClient({ headers = {} }: { headers?: HeadersSource } = {}) {
-  async function request<T>(op: string, method: string, path: string, { query, body, form }: RequestOptions = {}): Promise<T> {
+  async function request<T>(op: string, method: string, path: string, { query, body, form, redirect }: RequestOptions = {}): Promise<T> {
     const base = await resolveHeaders(headers);
     const { headers: tracing, trace } = traceHeaders();
     const started = performance.now();
@@ -53,6 +60,7 @@ export function createClient({ headers = {} }: { headers?: HeadersSource } = {})
     try {
       response = await fetch(`${baseUrl}${path}${queryString(query)}`, {
         method,
+        redirect: redirect ? "manual" : "follow",
         headers: form ? { ...base, ...tracing } : { "Content-Type": "application/json", ...base, ...tracing },
         body: form ? toFormData(form) : JSON.stringify(body),
       });
@@ -61,6 +69,8 @@ export function createClient({ headers = {} }: { headers?: HeadersSource } = {})
       throw error;
     }
     recordCall(ref, op, response.status, performance.now() - started, trace);
+    const target = redirect ? redirectTarget(response) : undefined;
+    if (target) return target as T;
     if (!response.ok) {
       const fallback = { type: "about:blank", title: response.statusText, status: response.status };
       throw new BotoApiError(await response.json().catch(() => fallback));
