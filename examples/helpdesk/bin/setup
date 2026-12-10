@@ -19,6 +19,16 @@ def install_gems
   system("bundle", "check") || system("bundle", "install") || abort("bin/setup: bundle install failed")
 end
 
+# npm ci when the spa has no node_modules yet: the lockfile in git decides the versions.
+def install_frontends
+  Dir.glob("#{PROJECT_DIRS}/package-lock.json").each do |lock|
+    dir = File.dirname(lock)
+    next if Dir.exist?(File.join(dir, "node_modules"))
+
+    system("npm", "ci", chdir: dir) || abort("bin/setup: npm ci failed in #{dir}")
+  end
+end
+
 # Never overwrites a .env: it holds local secrets.
 def copy_env_examples
   Dir.glob("#{PROJECT_DIRS}/.env.example").each do |example|
@@ -54,6 +64,7 @@ def seed_demo
 end
 
 install_gems
+install_frontends
 copy_env_examples
 write_local_secrets
 migrate_databases

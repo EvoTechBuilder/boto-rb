@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# Serves tickets in production with two processes on Redis, opens a ticket, and checks that every message posted by the
+# customer and the agent reaches the ticket's stream, whichever process took each request.
+set -euo pipefail
+
+# The pub/sub of production is Redis: without it the processes cannot see each other's publications.
+: "${REDIS_URL:?smoke needs REDIS_URL, a Redis for the pub/sub, e.g. redis://127.0.0.1:6379/0}"
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=$(mktemp -d)
+port=${SMOKE_PORT:-4570}
+url="http://127.0.0.1:$port"
+messages=${SMOKE_MESSAGES:-20}
+stream_timeout=${SMOKE_STREAM_TIMEOUT:-15}
+pid=
+stream=
+
+stop() {
+  [ -n "$stream" ] && kill "$stream" 2>/dev/null
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+  rm -rf "${out:?}"
+}
+trap stop EXIT
+
+# Fails with the response body, so a broken request shows why.
+request() {
+  local expected=$1; shift
+  local body status
+  body=$(curl -sS -w '\n%{http_code}' "$@")
+  status=${body##*$'\n'}
+  body=${body%$'\n'*}
+  if [ "$status" != "$expected" ]; then
+    echo "smoke: expected $expected, got $status from curl $*: $body" >&2
+    exit 1
+  fi
+  echo "$body"
+}
+
+# Reads a value from JSON on stdin with a Ruby expression on `data`.
+json_value() { ruby -rjson -e "data = JSON.parse(STDIN.read); puts($1)"; }
+
+# Number of message events the stream has delivered so far.
+messages_in_stream() { grep -c '^event: message$' "$out/events.txt" || true; }
+
+cd "$root"
+bin/boto deploy prepare tickets --out "$out/tickets"
+
+cd "$out/tickets"
+# In the CI, the deployment bundle got the published gems of Boto: the ones built from the repository replace them.
+if [ -n "${BOTO_GEMS:-}" ]; then
+  gem install --local --ignore-dependencies --no-document --install-dir vendor/bundle/ruby/* "$BOTO_GEMS"/*.gem
+fi
+
+# Production reads the JWT secret and the database password from the encrypted credentials, which the repository does
+# not have: the smoke writes them for this run only, under a key that lives in the temporary folder with them.
+export BOTO_ENV=production BOTO_PROCESSES=2 PORT=$port BOTO_DEMO=1 DATABASE_URL="sqlite://$out/tickets.sqlite3"
+BOTO_MASTER_KEY=$(ruby -rsecurerandom -e 'print SecureRandom.hex(32)')
+export BOTO_MASTER_KEY
+unset BUNDLE_GEMFILE
+bundle exec ruby -rboto -ryaml -rsecurerandom -e '
+  secrets = { "jwt" => { "secret" => SecureRandom.hex(32) }, "database" => { "password" => SecureRandom.hex(16) } }
+  Boto::Credentials::Store.write(enc_path: "apps/tickets/config/credentials.yml.enc", key: ENV.fetch("BOTO_MASTER_KEY"),
+                                 yaml_text: secrets.to_yaml)
+'
+bundle exec boto db migrate
+# The seed boots the app outside the reactor, and the Redis pub/sub of production needs one: the seed runs in
+# development, which writes the same database and starts the in-memory pub/sub.
+seed_secret=$(ruby -rsecurerandom -e 'print SecureRandom.hex(32)')
+BOTO_ENV=development JWT_SECRET=$seed_secret bundle exec ruby apps/tickets/script/seed_demo.rb
+bundle exec boto deploy > "$out/deploy.log" 2>&1 &
+pid=$!
+
+curl -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "$url/health/live" || { cat "$out/deploy.log"; exit 1; }
+request 200 "$url/health/ready" > /dev/null
+request 401 "$url/tickets" > /dev/null
+
+demo=$(request 200 "$url/demo")
+sign_in() {
+  local role=$1 login password
+  login=$(echo "$demo" | json_value "data.find { _1[\"role\"] == \"$role\" }[\"login\"]")
+  password=$(echo "$demo" | json_value "data.find { _1[\"role\"] == \"$role\" }[\"password\"]")
+  request 200 -X POST -H "Content-Type: application/json" \
+    -d "{\"email\":\"$login\",\"password\":\"$password\"}" "$url/auth/login" | json_value 'data["token"]'
+}
+customer=(-H "Authorization: Bearer $(sign_in customer)" -H "Content-Type: application/json")
+agent=(-H "Authorization: Bearer $(sign_in agent)" -H "Content-Type: application/json")
+
+ticket=$(request 200 -X POST "${customer[@]}" \
+  -d '{"subject":"Smoke","priority":"normal","text":"Opening the smoke ticket"}' "$url/tickets" \
+  | json_value 'data["id"]')
+
+# The stream stays open until the smoke ends it; the messages go out while it is open.
+curl -sN "${customer[@]}" "$url/tickets/$ticket/events" > "$out/events.txt" &
+stream=$!
+for _ in $(seq 10); do
+  grep -q "^event: state$" "$out/events.txt" 2>/dev/null && break
+  sleep 0.5
+done
+grep -q "^event: state$" "$out/events.txt" || { echo "smoke: the stream sent no state" >&2; exit 1; }
+
+# The customer posts on odd turns and the agent on even ones; each request may land on either process.
+posted=()
+for turn in $(seq "$messages"); do
+  if (( turn % 2 )); then side=("${customer[@]}"); else side=("${agent[@]}"); fi
+  id=$(request 200 -X POST "${side[@]}" -d "{\"text\":\"message $turn\"}" "$url/tickets/$ticket/messages" \
+    | json_value 'data["id"]')
+  posted+=("$id")
+done
+
+for _ in $(seq $((stream_timeout * 2))); do
+  [ "$(messages_in_stream)" -ge "$messages" ] && break
+  sleep 0.5
+done
+kill "$stream" 2>/dev/null || true
+wait "$stream" 2>/dev/null || true
+stream=
+
+expected=$(printf '%s\n' "${posted[@]}" | sort -n)
+received=$(ruby -rjson -e 'puts STDIN.read.scan(/^event: message\ndata: (.+)$/).map { |(json)| JSON.parse(json)["id"] }' \
+  < "$out/events.txt" | sort -n)
+if [ "$expected" != "$received" ]; then
+  echo "smoke: the stream lost messages; posted ids and received ids differ:" >&2
+  diff <(echo "$expected") <(echo "$received") >&2 || true
+  echo "--- deploy log" >&2
+  tail -n 40 "$out/deploy.log" >&2
+  exit 1
+fi
+
+echo "smoke: helpdesk passed, $messages messages posted and all $(echo "$received" | wc -l | tr -d ' ') reached the stream of ticket $ticket"

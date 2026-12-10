@@ -34,10 +34,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [store, taskboard, clinic-api, kitchen]
+        example: [store, taskboard, clinic-api, kitchen, helpdesk]
     defaults:
       run:
         working-directory: examples/${{ matrix.example }}
+    # The helpdesk smoke runs its production pub/sub on Redis; the other examples do not use it.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       # The gems built from the repository have the version of the published ones and other checksums.
       BUNDLE_DISABLE_CHECKSUM_VALIDATION: "true"
@@ -78,4 +89,6 @@ jobs:
           done
 
       - name: Smoke
+        env:
+          REDIS_URL: redis://localhost:6379/0
         run: script/smoke
