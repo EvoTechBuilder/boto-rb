@@ -6,9 +6,11 @@ class FakeInvoker
   NO_COOKIES = Boto::Web::RequestCookies::NONE
 
   attr_reader :calls
+  attr_accessor :csrf_token
 
   def initialize(answers = {})
     @answers = answers
+    @csrf_token = nil
     @calls = []
   end
 

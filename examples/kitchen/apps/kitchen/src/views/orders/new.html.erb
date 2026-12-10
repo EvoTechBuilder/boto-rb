@@ -13,7 +13,7 @@
     <input id="table" type="number" min="1" [(model)]="table_number" class="mt-1 w-32 rounded border px-3 py-2">
   </label>
 
-  <kitchen-dish-picker [dishes]="dish_rows" (added)="add(**event)"></kitchen-dish-picker>
+  <kitchen-dish-picker [dishes]="dishes" (added)="add(**event)"></kitchen-dish-picker>
 
   <section>
     <h2 class="font-semibold">Itens do pedido</h2>

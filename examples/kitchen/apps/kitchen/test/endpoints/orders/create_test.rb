@@ -34,9 +34,9 @@ class KitchenOrdersCreateTest < Minitest::Test
   end
 
   def test_a_request_without_a_session_is_401
-    page = http(:get, "/login")
+    page = http(:get, "/login", accept: "text/html")
 
-    response = post_order(cookie_of(page), json(page)["csrf_token"], [{ dish_id: @dish.id, quantity: 1 }])
+    response = post_order(cookie_of(page), csrf_of(page), [{ dish_id: @dish.id, quantity: 1 }])
 
     assert_equal 401, response.status
   end

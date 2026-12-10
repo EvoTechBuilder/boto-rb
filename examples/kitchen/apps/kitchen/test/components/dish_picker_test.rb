@@ -20,6 +20,16 @@ class KitchenDishPickerTest < Minitest::Test
     assert_includes html, 'data-id="2"'
   end
 
+  def test_it_takes_the_dish_instances_of_the_page
+    dishes = DISHES.map { Kitchen::DishSchema.coerce(_1) }
+    picker = Kitchen::Components::DishPicker.build(dishes:)
+
+    html = Boto::Component.render(picker)
+
+    assert_includes html, "Caipirinha"
+    assert_includes html, "18,00"
+  end
+
   def test_a_pick_emits_the_dish_id_to_the_page
     picker = Kitchen::Components::DishPicker.build(dishes: DISHES)
     event = Boto::View::Event.from("type" => "click", "target" => { "id" => "", "data" => { "id" => "2" } })

@@ -1,1 +1,5 @@
 <p class="text-sm" data-test="current-user"><%= me.email %> · <% if me.role == "cook" %>cozinheiro<% else %>garçom<% end %></p>
+<form method="post" action="/logout">
+  <input type="hidden" name="authenticity_token" [attr.value]="csrf_token">
+  <button type="submit" class="rounded border px-3 py-1 text-sm">Sair</button>
+</form>

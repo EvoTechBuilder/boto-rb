@@ -4,7 +4,7 @@
     <p role="alert" class="mt-2 text-sm text-red-700">E-mail ou senha inválidos.</p>
   <% end %>
   <form method="post" action="/login" class="mt-4 space-y-3">
-    <input type="hidden" name="authenticity_token" [value]="authenticity">
+    <input type="hidden" name="authenticity_token" [attr.value]="csrf_token">
     <label class="block">E-mail
       <input name="email" type="email" [value]="email" required class="mt-1 w-full rounded border px-3 py-2">
     </label>

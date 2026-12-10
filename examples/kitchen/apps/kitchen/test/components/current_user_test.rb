@@ -15,6 +15,17 @@ class KitchenCurrentUserComponentTest < Minitest::Test
     assert_includes html, "cozinheiro"
   end
 
+  def test_the_logout_form_posts_to_logout_with_the_csrf_token
+    invoker = FakeInvoker.new(Kitchen::Me::Show => USER)
+    invoker.csrf_token = "masked-token"
+    component = Kitchen::Components::CurrentUser.build(invoker:)
+
+    html = Boto::Component.render(component)
+
+    assert_includes html, 'method="post" action="/logout"'
+    assert_includes html, 'name="authenticity_token" value="masked-token"'
+  end
+
   def test_the_waiter_role_is_shown_as_garcom
     waiter = USER.merge(role: "waiter")
     component = Kitchen::Components::CurrentUser.build(invoker: FakeInvoker.new(Kitchen::Me::Show => waiter))

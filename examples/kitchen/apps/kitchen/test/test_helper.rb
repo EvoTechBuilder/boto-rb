@@ -15,6 +15,7 @@ APP = BOOT.app("kitchen", env_name: "test")
 # Fixtures built with the app's own repositories, and requests that carry the session cookie and the CSRF token.
 module KitchenSupport
   PASSWORD = "password-for-tests-1"
+  CSRF_META = /name="csrf-token" content="([^"]+)"/
 
   def new_user(role: "waiter", demo: false, password: PASSWORD)
     Kitchen::UserRepository.create(email: "user-#{SecureRandom.hex(6)}@example.test", role:, demo:,
@@ -39,16 +40,19 @@ module KitchenSupport
 
   # Signs in the way the login form does: reads the page's token, then posts the credentials with it.
   def sign_in(email, password = PASSWORD)
-    page = http(:get, "/login")
-    http(:post, "/login", body: { email:, password: }, cookie: cookie_of(page), csrf: json(page)["csrf_token"])
+    page = http(:get, "/login", accept: "text/html")
+    http(:post, "/login", body: { email:, password: }, cookie: cookie_of(page), csrf: csrf_of(page))
   end
 
   def json(response) = JSON.parse(response.body)
 
+  # The CSRF token of a page: the <meta name="csrf-token"> of its head, which the page's POSTs send back.
+  def csrf_of(response) = response.body[CSRF_META, 1]
+
   # The session cookie after a login and the token that its POSTs send back (the token belongs to that session).
   def session_for(user)
     cookie = cookie_of(sign_in(user.email))
-    [cookie, json(http(:get, "/login", cookie:))["csrf_token"]]
+    [cookie, csrf_of(http(:get, "/login", cookie:, accept: "text/html"))]
   end
 
   def new_dish(name: "Carne", station: "grill", price: BigDecimal("12.50"))

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The page of the login: the token of its form and the demo accounts. The view mounts this return.
+# The page of the login: the demo accounts. The view mounts this return; its CSRF token comes from the request.
 class Kitchen::Login::Show < Boto::Endpoint
   get "/login"
   skip :auth
@@ -8,5 +8,5 @@ class Kitchen::Login::Show < Boto::Endpoint
   returns Kitchen::LoginPageSchema
 
   # failed: the view reads it to say the last try did not sign in.
-  def call(failed:) = { csrf_token: Boto::Plugins::Csrf.token(env), demo: Kitchen::Demo::Accounts.listed(app.env) }
+  def call(failed:) = { demo: Kitchen::Demo::Accounts.listed(app.env) }
 end

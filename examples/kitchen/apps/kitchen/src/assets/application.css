@@ -2,4 +2,6 @@
 @source "../views";
 @source "../helpers";
 
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 body { margin: 0; }

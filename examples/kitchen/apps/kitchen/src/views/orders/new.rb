@@ -16,9 +16,6 @@ class Kitchen::Views::Orders::New < Boto::View
 
   computed def total = lines.sum { _1.price * _1.quantity }
 
-  # The picker's input takes the hash of the schema, not an instance of it (a child renders from hashes).
-  computed def dish_rows = dishes.map { { id: _1.id, name: _1.name, station: _1.station, price: _1.price, prep_minutes: _1.prep_minutes } }
-
   arg :dish_id, Integer
   action def add(dish_id:)
     dish = dishes.find { _1.id == dish_id } or return

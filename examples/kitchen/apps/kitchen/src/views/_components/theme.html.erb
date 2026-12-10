@@ -1,3 +1,5 @@
 <button type="button" (click)="toggle" data-test="theme-toggle" class="rounded border px-3 py-1 text-sm">
   <%= theme == "dark" ? "Tema claro" : "Tema escuro" %>
 </button>
+<%# The hook keeps its inside, so it holds no label: only the theme, which the hook copies to <html>. %>
+<span hook="theme" [attr.data-theme]="theme" hidden></span>

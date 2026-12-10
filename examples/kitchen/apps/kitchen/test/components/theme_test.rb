@@ -20,4 +20,13 @@ class KitchenThemeComponentTest < Minitest::Test
     theme.toggle
     assert_equal "light", theme.theme
   end
+
+  def test_the_hook_carries_the_theme_and_no_label
+    theme = Kitchen::Components::Theme.build
+    theme.toggle
+
+    html = Boto::Component.render(theme)
+
+    assert_includes html, '<span data-hook="theme" hidden data-theme="dark"></span>'
+  end
 end

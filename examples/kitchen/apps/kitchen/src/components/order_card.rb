@@ -20,6 +20,9 @@ class Kitchen::Components::OrderCard < Boto::Component
 
   computed def advanceable = order.status != "delivered"
 
+  # Whole minutes from the Integer state: the division is typed, so the browser can run it.
+  computed def waited_minutes = waited_seconds / 60
+
   # The four statuses of Menu::OrderStatus; a value outside them reads as unknown.
   computed def status_label =
     order.status == "received" ? "Recebido" :

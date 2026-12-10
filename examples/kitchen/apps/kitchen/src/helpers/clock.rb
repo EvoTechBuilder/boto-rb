@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-# The waiting time of an order, counted in whole minutes. Server-side only: the browser subset has no integer division,
-# so the card's block re-renders on the server when its seconds change.
+# The waiting time of an order in whole minutes, as the card shows it. It runs in the browser too: the card divides the
+# seconds itself, where the Integer type reaches the browser, since a helper's untyped argument cannot be divided there.
 module Kitchen::Helpers::Clock
   extend Boto::Helper
 
-  def waiting(seconds) = "#{seconds / 60} min"
+  client def waiting(minutes) = "#{minutes} min"
 end

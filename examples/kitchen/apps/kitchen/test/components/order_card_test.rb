@@ -35,6 +35,11 @@ class KitchenOrderCardComponentTest < Minitest::Test
     assert_includes html, 'data-status="received"'
   end
 
+  def test_the_wait_is_counted_in_whole_minutes
+    assert_equal 2, card.waited_minutes
+    assert_equal 0, card(Kitchen::Orders::Show => ORDER.merge(placed_at: Time.now - 59)).waited_minutes
+  end
+
   def test_a_delivered_order_has_no_advance_button
     delivered = card(Kitchen::Orders::Show => ORDER.merge(status: "delivered"))
 

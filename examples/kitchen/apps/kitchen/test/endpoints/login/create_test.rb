@@ -46,8 +46,8 @@ class KitchenLoginCreateTest < Minitest::Test
   # The page's form posts natively, form-encoded, with the token in authenticity_token.
   def test_the_native_form_post_signs_in
     user = new_user
-    page = http(:get, "/login")
-    form = URI.encode_www_form(email: user.email, password: PASSWORD, authenticity_token: json(page)["csrf_token"])
+    page = http(:get, "/login", accept: "text/html")
+    form = URI.encode_www_form(email: user.email, password: PASSWORD, authenticity_token: csrf_of(page))
 
     response = Rack::MockRequest.new(APP).post("/login", "HTTP_HOST" => "example.org", "HTTP_COOKIE" => cookie_of(page),
                                                          "CONTENT_TYPE" => "application/x-www-form-urlencoded", input: form)
