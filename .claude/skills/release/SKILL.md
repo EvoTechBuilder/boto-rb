@@ -44,22 +44,24 @@ Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
   `## [NEW] - AAAA-MM-DD` (data de hoje); o conteúdo do Unreleased passa a ser
   dessa versão.
 - **CLAUDE.md:** `Versão atual: NEW.` no Roadmap.
-- **Site e exemplos:** a versão escrita nas páginas do tutorial (as duas
-  línguas), nos arquivos de `site/_tutorial/` (Gemfile, Gemfile.lock,
-  Gemfile.projects, `output.txt`, AGENTS.md) e nos Gemfiles e locks de
-  `examples/`:
+- **Site:** a versão escrita nas páginas do tutorial (as duas línguas) e
+  nos arquivos de `site/_tutorial/` (Gemfile, Gemfile.lock,
+  Gemfile.projects, `output.txt`, AGENTS.md):
   ```sh
-  grep -rlF --exclude-dir=node_modules "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial examples | xargs sed -i '' "/[Bb]oto/s/${OLD//./\\.}/$NEW/g"
+  grep -rlF --exclude-dir=node_modules "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial | xargs sed -i '' "/[Bb]oto/s/${OLD//./\\.}/$NEW/g"
   ```
   Só as linhas que citam o Boto mudam: outras gems com a mesma versão
-  (`prism`, `marcel`) ficam como estão, e os `node_modules` dos spas nunca
-  entram.
+  (`prism`, `marcel`) ficam como estão, e os `node_modules` nunca entram.
   Os checksums das gems do Boto nesses locks ficam os da versão antiga até
-  o passo 5. Leia o `git diff --stat site/ examples/` e confira que só mudaram nomes e versões
-  das gems do Boto (`boto-rb-*`, `boto NEW`, `Boto NEW`). Se uma linha
-  de outra gem mudou, desfaça essa linha.
+  o passo 5. Leia o `git diff --stat site/` e confira que só mudaram nomes
+  e versões das gems do Boto (`boto-rb-*`, `boto NEW`, `Boto NEW`). Se uma
+  linha de outra gem mudou, desfaça essa linha.
   O guia e a referência não levam a versão atual; um "desde a 0.26"
   continua como está.
+- **Exemplos: não aqui.** Os Gemfiles e locks de `examples/` só passam a
+  NEW no passo 5, depois da publicação: o push da `main` roda o
+  `examples.yml`, e um exemplo que cita uma versão ainda não publicada
+  falha nele.
 
 ## 3. Provar
 
@@ -81,20 +83,24 @@ Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
   ```
 - Push recusado: não force. Pare, mostre o erro e pergunte.
 
-## 5. Gravar os checksums
+## 5. Exemplos e checksums
 
-Os locks de `examples/` e `site/_tutorial/` precisam dos checksums das gems
-publicadas: com os da versão antiga, o `bundle install` de quem clona um
-exemplo recusa as gems. Espere o job de publicação do `ci.yml` da tag
-terminar (`gh run watch` no run da tag) e rode:
+Espere o job de publicação do `ci.yml` da tag terminar (`gh run watch` no
+run da tag, ou até `https://rubygems.org/api/v2/rubygems/boto-rb/versions/NEW.json`
+responder 200 para cada gem). Só então os exemplos mudam de versão, e os
+locks de `examples/` e `site/_tutorial/` recebem os checksums das gems
+publicadas (com os da versão antiga, o `bundle install` de quem clona
+recusa as gems):
 
 ```sh
+grep -rlF --exclude-dir=node_modules "$OLD" examples | xargs sed -i '' "/[Bb]oto/s/${OLD//./\\.}/$NEW/g"
 examples/script/record_checksums NEW
 ```
 
-O script lê os checksums da API do RubyGems e para se uma gem ainda não
-está lá. Commit pela skill `commit` (`chore: record the checksums of NEW`,
-com os locks pelo nome) e `git push origin main`.
+Confira o `git diff --stat examples/` como no passo 2. O script lê os
+checksums da API do RubyGems e para se uma gem ainda não está lá. Commit
+pela skill `commit` (`chore: move the examples to NEW`, com os Gemfiles e
+locks pelo nome) e `git push origin main`.
 
 ## 6. Fechar
 
