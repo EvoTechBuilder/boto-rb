@@ -147,7 +147,7 @@ Roda `ruby -Itest` em cada projeto que tem `test/`. Antes, prepara o banco de te
 
 Sinopse: `boto openapi <projeto> [-o FILE] [--api V] [--api-version V]`
 
-Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas em `development`, porque não dependem de segredos de produção.
+Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas em `development`, sem subir os plugins: o comando não precisa do banco nem dos segredos do projeto. O `boto client` e o `boto check` leem o contrato do mesmo jeito.
 
 | Flag | Padrão | Descrição |
 |---|---|---|

@@ -33,6 +33,8 @@ plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
 ```
 {: data-file="apps/pedidos/config/plugins.rb" }
 
+Um segredo dado como lambda (`secret:`, `public_key:`, `tokens:`, `credentials:`, `keys:`) é lido uma vez, quando o app sobe: uma variável que falta para o boot com `plugin :auth failed to start`. Os comandos que só leem o contrato da API (`boto openapi`, `boto client`, `boto check`) não sobem os plugins, então rodam sem o segredo. Um valor dado direto, sem lambda, é conferido quando o plugin é configurado.
+
 | Esquema | `authenticate` recebe | Sem sobrescrever |
 |---|---|---|
 | `Bearer` | o token | confere contra `tokens:` |

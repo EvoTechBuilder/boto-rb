@@ -7,9 +7,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `boto-rb-data`: `Boto::Repository.test_transaction { ... }` isolates a test with a rollback (proposal 0061). A `publish` after an operation's commit runs inside it; a `publish` inside a `transaction` and `concurrently` are still refused, and it refuses to run inside another transaction. The generated repository test suggests it.
+- `boto-rb`: `Boto::Boot#app(name, start: false)` builds an app without starting its plugins, for the commands that read only its API contract (proposal 0062).
+
+### Changed
+
+- `boto-rb-security`: the `:auth` strategies read a secret given as a lambda when the plugin starts (or on first use), not when it is configured; a missing one stops the boot with `plugin :auth failed to start`. A `:jwt` `secret:` must be a non-empty String.
 
 ### Fixed
 
+- `boto-rb-cli`: `boto openapi`, `boto client` and `boto check` no longer need a migrated database nor the project's secrets to read the API contract (proposal 0062).
 - `boto-rb`: a `publish` after an operation's commit no longer raises `Boto::PubSub::TransactionError` in a test isolated by `test_transaction`; a test isolated with `transaction(rollback: :always)` still raises it.
 
 - `boto-rb-gateway`: the `test/test_helper.rb` of the gateway template boots with a fixed test

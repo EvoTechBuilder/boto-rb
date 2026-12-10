@@ -147,7 +147,7 @@ Runs `ruby -Itest` in each project that has a `test/`. Before that, prepares the
 
 Synopsis: `boto openapi <project> [-o FILE] [--api V] [--api-version V]`
 
-Prints (or writes) the OpenAPI document of an HTTP project. The routes are read in `development`, because they do not depend on production secrets.
+Prints (or writes) the OpenAPI document of an HTTP project. The routes are read in `development`, without starting the plugins: the command needs neither the database nor the project's secrets. `boto client` and `boto check` read the contract the same way.
 
 | Flag | Default | Description |
 |---|---|---|
