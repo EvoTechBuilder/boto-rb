@@ -9,6 +9,9 @@ Boto::Plugin.configure do |plugin|
   plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env.fetch("JWT_SECRET") }
   # One limit per client IP for the whole API; the login has its own limit per email in its endpoint.
   plugin.use :rate_limit, limit: 300, period: 60
+  # Pub/sub of the live streams. In memory here: development and test run the solution in one process. Production
+  # uses the Redis store (config/environments/production/plugins.rb).
+  plugin.use :pubsub
   # Public documentation: the description tells how to get in, with the demo accounts (BOTO_DEMO=1 only).
   plugin.use :openapi, auth: false, title: "Helpdesk tickets API",
                        description: "Customers open tickets and talk to the agents; agents take the queue.\n\n" \

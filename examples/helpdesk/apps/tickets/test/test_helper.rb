@@ -81,6 +81,15 @@ module TicketsSupport
   end
 
   def json(response) = JSON.parse(response.body)
+
+  # A subscription of the app's store, the way a stream holds one: what publish sends to the channel lands in its queue.
+  def listen(channel) = Tickets.app.plugin(:pubsub).store.subscribe([channel], queue_size: 10)
+
+  # The next message of a subscription, or nil: pop waits up to the timeout and does not sleep.
+  def next_event(subscription) = subscription.pop(timeout: 0.1)
+
+  # The principal the auth plugin gives an endpoint for a token of this user: symbol keys, as the JWT scheme returns.
+  def principal_of(user) = { sub: user.id, role: user.role }
 end
 
 # Every test runs in a transaction that is rolled back, so the rows of one test never reach the next.
