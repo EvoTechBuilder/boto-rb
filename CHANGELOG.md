@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-10
+
 ### Added
 
 - `examples/` (proposal 0056): five complete solutions to run, each with its README, demo accounts and a smoke test the CI runs: `store` (the tutorial's solution), `taskboard` (JWT, server-sent events and a React frontend), `clinic-api` (API versions, partner keys and a named JWT strategy), `kitchen` (the `web` template without Node) and `helpdesk` (live queue over Redis with two processes and a React console). `examples/README.md` lists them with their demo access.

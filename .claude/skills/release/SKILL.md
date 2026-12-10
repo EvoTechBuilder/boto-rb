@@ -49,8 +49,11 @@ Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
   Gemfile.projects, `output.txt`, AGENTS.md) e nos Gemfiles e locks de
   `examples/`:
   ```sh
-  grep -rlF "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial examples | xargs sed -i '' "s/${OLD//./\\.}/$NEW/g"
+  grep -rlF --exclude-dir=node_modules "$OLD" site/getting-started site/pt-BR/getting-started site/_tutorial examples | xargs sed -i '' "/[Bb]oto/s/${OLD//./\\.}/$NEW/g"
   ```
+  Só as linhas que citam o Boto mudam: outras gems com a mesma versão
+  (`prism`, `marcel`) ficam como estão, e os `node_modules` dos spas nunca
+  entram.
   Os checksums das gems do Boto nesses locks ficam os da versão antiga até
   o passo 5. Leia o `git diff --stat site/ examples/` e confira que só mudaram nomes e versões
   das gems do Boto (`boto-rb-*`, `boto NEW`, `Boto NEW`). Se uma linha
