@@ -4,6 +4,11 @@ module Boto
   module OpenAPI
     # The operation object of one endpoint: its parameters, body and responses.
     class Operation
+      REDIRECT_EXTENSION = "x-boto-redirect"
+      SEE_OTHER = 303
+      LOCATION_HEADER = "Location"
+      LOCATION_DESCRIPTION = "Where the client goes: the path given to redirect_to."
+
       # auth: the :auth plugin guarding the endpoint, or nil. secured: whether the document declares any security.
       # plugins: every plugin that runs on the endpoint, each one declaring the errors it can answer.
       # deprecated: the endpoint's API version is deprecated. form_files: [key, patterns, list?] per file field, or nil.
@@ -27,6 +32,7 @@ module Boto
         operation["responses"] = responses
         operation[EventStream::EXTENSION] = EventStream.refs(@endpoint.event_schemas) if @endpoint.events?
         operation[Cookies::EXTENSION] = true if @endpoint.cookies?
+        operation[REDIRECT_EXTENSION] = true if @endpoint.redirects?
         operation
       end
 
@@ -83,8 +89,14 @@ module Boto
 
       def responses
         result = { status.to_s => success_response }
+        result[SEE_OTHER.to_s] = redirect_response if @endpoint.redirects?
         error_codes.each { |code| result[code.to_s] = problem_response(code) }
         result
+      end
+
+      def redirect_response
+        location = { "description" => LOCATION_DESCRIPTION, "schema" => { "type" => "string" } }
+        { "description" => title_for(SEE_OTHER), "headers" => { LOCATION_HEADER => location } }
       end
 
       def status
