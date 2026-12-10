@@ -19,10 +19,12 @@ module Boto
         define_method(name) { @inputs[name] }
       end
 
-      def state(name, declared_type, default: nil, required: true, readonly: false, store: nil, **constraints)
+      def state(name, declared_type, default: nil, required: true, readonly: false, store: nil, cookie: nil,
+                **constraints)
         type = Boto::Types.build(declared_type, **constraints)
         Store.check!(name, store, declared_type)
-        cookie_name = Store.cookie_name(self.name, name) if store == :cookie
+        Store.check_cookie!(name, store, cookie)
+        cookie_name = Store.cookie_name_for(self.name, name, cookie) if store == :cookie
         definition.add_state(Definition::State.new(name:, type:, declared_type:, default:, required:, readonly:,
                                                    store:, cookie_name:))
         define_method(name) { @values[name] }

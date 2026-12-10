@@ -41,6 +41,63 @@ class ComponentCookiesTest < Minitest::Test
     action def write = set_cookie(:lang, "pt")
   end
 
+  class Theme < Boto::Component
+    state :mode, String, default: "light", store: :cookie, cookie: :kitchen_theme
+
+    action def dark
+      self.mode = "dark"
+    end
+  end
+
+  class DerivedTheme < Boto::Component
+    state :mode, String, default: "light", store: :cookie
+
+    action def dark
+      self.mode = "dark"
+    end
+  end
+
+  def test_a_named_cookie_state_is_read_under_its_name
+    assert_equal "dark", Theme.build(invoker: invoker(request("kitchen_theme=dark"))).mode
+  end
+
+  def test_a_named_cookie_state_is_written_under_its_name
+    env = request("")
+    Theme.build(invoker: invoker(env)).dark
+
+    assert_includes set_cookies(env), "kitchen_theme=dark"
+    refute_includes set_cookies(env), "boto_component_cookies_test_theme_mode"
+  end
+
+  def test_a_cookie_state_without_a_name_reads_the_derived_one
+    env = request("boto_component_cookies_test_derived_theme_mode=dark")
+
+    assert_equal "dark", DerivedTheme.build(invoker: invoker(env)).mode
+  end
+
+  def test_a_cookie_state_without_a_name_writes_the_derived_name
+    env = request("")
+    DerivedTheme.build(invoker: invoker(env)).dark
+
+    assert_includes set_cookies(env), "boto_component_cookies_test_derived_theme_mode=dark"
+  end
+
+  def test_cookie_without_a_cookie_store_is_refused_at_boot
+    error = assert_raises(ArgumentError) { Class.new(Boto::Component) { state :mode, String, cookie: :kitchen_theme } }
+
+    assert_includes error.message, "cookie: needs store: :cookie"
+  end
+
+  def test_a_cookie_name_that_is_not_a_token_is_refused_at_boot
+    ["kitchen theme", "kitchen;theme", "kitchen=theme", ""].each do |cookie|
+      error = assert_raises(ArgumentError) do
+        Class.new(Boto::Component) { state :mode, String, store: :cookie, cookie: }
+      end
+
+      assert_includes error.message, "is not a valid cookie name"
+    end
+  end
+
   def test_the_view_reads_its_cookies_when_it_mounts
     env = request("banner=1")
     banner = Banner.build({}, invoker: invoker(env), params: {})
