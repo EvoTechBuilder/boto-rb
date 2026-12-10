@@ -1,6 +1,14 @@
 // Helpers shared by the e2e specs: the requests the page sends to the boto endpoints, and the
 // states an element goes through (classes, data-leaving, inline transform) while the DOM changes.
 
+// Opens a page with live components and waits for its stream: the server subscribes before it answers, so a publish
+// after this reaches the page (one sent while the stream connects would be lost).
+export async function gotoLive(page, path) {
+  const stream = page.waitForResponse((response) => response.url().includes("/_boto/web/events"));
+  await page.goto(path);
+  await stream;
+}
+
 export function botoRequests(page) {
   const requests = [];
   page.on("request", (request) => {

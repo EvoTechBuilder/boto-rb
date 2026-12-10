@@ -1,4 +1,5 @@
-// Interface of PROTOCOL.md: send(envelope), subscribe(view, handler), close().
+// Interface: send(envelope), subscribe(view, handler, components) and close(). The function subscribe returns may carry
+// opened, a promise of the moment the server takes the messages; without it, the runtime takes the stream as open.
 // Swapping the transport (WebSocket, later) changes nothing else in the runtime.
 
 import { parseResponse } from "./protocol.js";
@@ -35,17 +36,24 @@ export class HttpTransport {
   // components: the live children as [{ path, snapshot }]; the server reads their channels from the snapshots.
   subscribe(viewSnapshot, handler, components = []) {
     const query = components.length ? `&components=${encodeURIComponent(JSON.stringify(components))}` : "";
+    let markOpen;
+    const opened = new Promise((resolve) => (markOpen = resolve));
     const stream = openEventStream({
       url: `${this.#base}/_boto/web/events?view=${encodeURIComponent(viewSnapshot)}${query}`,
       fetch: this.#fetch,
       timers: this.#timers,
       onEvent: (name, data) => toChannelEvent(name, data, handler),
+      onOpen: markOpen,
     });
     this.#streams.add(stream);
-    return () => {
+    // A stream stopped before it opened settles opened too, so whoever waits for it does not wait forever.
+    const unsubscribe = () => {
+      markOpen();
       stream.stop();
       this.#streams.delete(stream);
     };
+    unsubscribe.opened = opened;
+    return unsubscribe;
   }
 
   close() {

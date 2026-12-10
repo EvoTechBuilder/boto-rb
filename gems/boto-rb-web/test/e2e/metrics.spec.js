@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LIMIT_BYTES, runtimeSize } from "../../scripts/size.js";
+import { gotoLive } from "./support.js";
 
 // The numbers are printed and kept in test-results/, not asserted: only the size has a limit, and the fps needs a frame.
 const OUT = fileURLToPath(new URL("../../test-results/metrics.json", import.meta.url));
@@ -58,7 +59,7 @@ test("size: the gzipped runtime stays within 16 KB", () => {
 });
 
 test("fps: a 200-item list reordered with FLIP, frames counted for one second after the reorder", async ({ page }) => {
-  await page.goto("/orders");
+  await gotoLive(page, "/orders");
   const orders = page.getByTestId("order");
   const before = await orders.count();
   await page.getByTestId("seed").click();

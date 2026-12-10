@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liveRefresh } from "../../../assets/boto-web/runtime/live.js";
+import { createLive, liveRefresh } from "../../../assets/boto-web/runtime/live.js";
 import { MemoryTransport } from "../../../assets/boto-web/net/transport.js";
 
 const DELAY = 10;
@@ -67,4 +67,69 @@ test("the stream asks the transport for the view and its live children", () => {
   liveRefresh(transport, { view: "view-1", components }, () => {});
 
   assert.deepEqual(asked, [{ view: "view-1", components }]);
+});
+
+// A transport whose streams open when the test says: each subscribe is recorded with its open() and whether it stopped.
+function gatedTransport() {
+  const streams = [];
+  return {
+    streams,
+    subscribe(view, handler) {
+      let open;
+      const stream = { view, handler, stopped: false };
+      const unsubscribe = () => (stream.stopped = true);
+      unsubscribe.opened = new Promise((resolve) => (open = resolve));
+      stream.open = open;
+      streams.push(stream);
+      return unsubscribe;
+    },
+  };
+}
+
+test("a new request keeps the previous stream until the new one is open", async () => {
+  const transport = gatedTransport();
+  const refreshed = [];
+  const live = createLive(transport, (path) => refreshed.push(path), { delay: DELAY });
+  live.open({ view: "view-1" });
+  live.open({ view: "view-2" });
+  const [first, second] = transport.streams;
+
+  first.handler({ channel: "orders" });
+  await wait();
+  assert.equal(first.stopped, false);
+  assert.deepEqual(refreshed, [[]]);
+
+  second.open();
+  await wait();
+  assert.equal(first.stopped, true);
+  assert.equal(second.stopped, false);
+  live.stop();
+  assert.equal(second.stopped, true);
+});
+
+test("a refresh waiting its delay survives a new request", async () => {
+  const transport = gatedTransport();
+  const refreshed = [];
+  const live = createLive(transport, (path) => refreshed.push(path), { delay: DELAY });
+  live.open({ view: "view-1" });
+
+  transport.streams[0].handler({ channel: "orders" });
+  live.open({ view: "view-2" });
+  transport.streams[1].open();
+  await wait();
+
+  assert.deepEqual(refreshed, [[]]);
+  live.stop();
+});
+
+test("a transport without opened stops the previous stream at once", async () => {
+  const stopped = [];
+  const transport = { subscribe: (view) => () => stopped.push(view) };
+  const live = createLive(transport, () => {});
+  live.open({ view: "view-1" });
+  live.open({ view: "view-2" });
+  await Promise.resolve();
+
+  assert.deepEqual(stopped, ["view-1"]);
+  live.stop();
 });

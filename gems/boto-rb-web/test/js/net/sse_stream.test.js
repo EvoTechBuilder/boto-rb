@@ -160,3 +160,17 @@ test("stop clears the pending reconnect, makes no new fetch and aborts the open 
   assert.equal(calls.length, 1);
 });
 
+
+test("onOpen runs when the server accepts the stream, not on a refused one", async () => {
+  const opened = [];
+  const { fetch } = fakeFetch([new Response("", { status: 503 }), sse("", { close: false })]);
+  const clock = fakeClock();
+  const stream = openEventStream({ url: "http://api.test/e", fetch, timers: clock, onEvent: () => {}, onOpen: () => opened.push(true) });
+  await settle();
+  assert.deepEqual(opened, []);
+
+  clock.timers[0].fn();
+  await settle();
+  assert.deepEqual(opened, [true]);
+  stream.stop();
+});

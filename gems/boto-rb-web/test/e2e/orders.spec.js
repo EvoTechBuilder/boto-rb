@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { recordMutations, recorded } from "./support.js";
+import { gotoLive, recordMutations, recorded } from "./support.js";
 
 const ORDER = "[data-test=order]";
 
@@ -7,7 +7,7 @@ test("two pages share the live list over SSE; enter, leave and reorder animate",
   const writer = await browser.newPage();
   const reader = await browser.newPage();
   await writer.goto("/orders");
-  await reader.goto("/orders");
+  await gotoLive(reader, "/orders");
 
   await recordMutations(reader, ORDER);
   const start = await reader.getByTestId("order").count();

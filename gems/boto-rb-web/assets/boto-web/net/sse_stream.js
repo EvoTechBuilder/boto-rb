@@ -12,7 +12,8 @@ const retryAfterMs = (response) => {
   return value !== null && Number.isFinite(Number(value)) ? Number(value) * 1000 : undefined;
 };
 
-export function openEventStream({ url, fetch, timers = globalThis, onEvent }) {
+// onOpen runs on each connection the server accepted: from then on, a message published reaches it.
+export function openEventStream({ url, fetch, timers = globalThis, onEvent, onOpen = () => {} }) {
   const controller = new AbortController();
   let lastEventId;
   let retryMs = BASE_DELAY_MS;
@@ -74,6 +75,7 @@ export function openEventStream({ url, fetch, timers = globalThis, onEvent }) {
     }
     if (!response.ok) return refused(response);
     if (!response.body) return reconnect();
+    onOpen();
     // A broken body is a dropped connection: it reconnects below.
     await consume(response).catch(() => {});
     reconnect();

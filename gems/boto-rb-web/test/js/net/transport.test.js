@@ -204,3 +204,19 @@ test("send has no CSRF header without the meta tag", async () => {
 
   assert.equal("X-CSRF-Token" in calls[0].headers, false);
 });
+
+test("subscribe's opened settles when the server takes the stream", async () => {
+  const transport = new HttpTransport({ fetch: async () => new Response(liveBody(""), { status: 200 }), timers: fakeClock() });
+  const unsubscribe = transport.subscribe("v1", () => {});
+
+  await unsubscribe.opened;
+  unsubscribe();
+});
+
+test("subscribe's opened settles when the stream stops before it opens", async () => {
+  const transport = new HttpTransport({ fetch: () => new Promise(() => {}), timers: fakeClock() });
+  const unsubscribe = transport.subscribe("v1", () => {});
+
+  unsubscribe();
+  await unsubscribe.opened;
+});

@@ -2,7 +2,7 @@
 
 import { mountComponent, pathOf } from "./component.js";
 import { createHooks } from "./hooks.js";
-import { liveRefresh } from "./live.js";
+import { createLive } from "./live.js";
 import { holdEarlyEvents } from "./events.js";
 import { ProtocolError } from "../net/protocol.js";
 
@@ -35,7 +35,7 @@ export function createRuntime({
   const components = new WeakMap();
   // The roots whose module subscribes, and the page's one live stream (opened again when its request changes).
   const live = new Set();
-  let stopLive = null;
+  const liveStream = createLive(transport, refreshAt);
   let liveKey;
   let takeEarly = null;
 
@@ -51,15 +51,13 @@ export function createRuntime({
   }
 
   // The page's stream: the view's snapshot and the snapshots of its live children, so the server reads their channels
-  // from the current inputs. It is opened again when any of them changes.
-  // shortcut: a reopened stream does not resume from the last event id, so a message published meanwhile is lost; send the id in the query if that shows up.
+  // from the current inputs. It is opened again when any of them changes (see createLive: nothing is lost meanwhile).
   function syncLive() {
     const request = liveRequest();
     const key = JSON.stringify(request);
     if (key === liveKey) return;
     liveKey = key;
-    stopLive?.();
-    stopLive = request ? liveRefresh(transport, request, refreshAt) : null;
+    liveStream.open(request);
   }
 
   function liveRequest() {

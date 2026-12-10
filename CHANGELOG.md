@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `boto-rb-web`: a page no longer misses a live refresh when an action re-signs its snapshot. The stream of the new snapshot opens before the previous one closes, and the refreshes already waiting are kept; before, a message published while the stream changed (often the action's own) was lost.
 - `boto-rb-cli`: `boto openapi`, `boto client` and `boto check` no longer need a migrated database nor the project's secrets to read the API contract (proposal 0062).
 - `boto-rb`: a `publish` after an operation's commit no longer raises `Boto::PubSub::TransactionError` in a test isolated by `test_transaction`; a test isolated with `transaction(rollback: :always)` still raises it.
 
