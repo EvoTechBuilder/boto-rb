@@ -104,7 +104,8 @@ Escolhidos no `boto add <template>`:
   (`:health` e `:telemetry, browser: {}`) e, em solution com
   `Gemfile.projects`, `Gemfile` e grupo próprios. Só referencia projetos HTTP
   (nunca library nem gateway). `boto run` sobe o Vite com proxy para as APIs
-  (sem CORS no dev); com gateway, o spa responde em `/<nome>/` com HMR. Com
+  (sem CORS no dev; o proxy põe o prefixo da ref no `path` dos cookies,
+  proposta 0068); com gateway, o spa responde em `/<nome>/` com HMR. Com
   `config/plugins.rb`, o spa bota como um `Boto::App` sem endpoints, com os
   plugins na frente e `fallback: Boto::StaticSite` (o `dist/`, com a
   `<meta name="boto-telemetry">`), e o `boto deploy` o serve como um serviço;
@@ -517,7 +518,8 @@ Ainda não existe: `examples/` (solutions completas de exemplo).
   `sets_cookie :nome, path:, domain:, same_site:, http_only:, secure:`
   (gravado, opções conferidas no boot); `get_cookie`, `set_cookie(nome,
   valor, expires:, max_age:)` e `delete_cookie` (`Boto::Endpoint::Cookies`),
-  com `http_only`, `lax` e `secure` fora de development por padrão; recusa o
+  com `http_only`, `lax` e `secure` fora de development por padrão, e o
+  `path` com o `SCRIPT_NAME` na frente (proposta 0068); recusa o
   cookie do `:sessions`, levanta com cookie não declarado em development e
   test, e o `Set-Cookie` vai também na resposta de erro. No OpenAPI,
   `in: cookie`, `Set-Cookie` e `x-boto-cookies`; o cliente TypeScript não
@@ -742,7 +744,8 @@ planos em `docs/plans/`.
   `call_endpoint`, objetos do navegador; `Boto::PageEndpoint` saiu).
 - **2.x (em andamento)**: exemplos em `examples/` (proposta 0056), que
   trouxeram o redirect no endpoint (0065), o corpo de formulário HTML
-  (0066) e os componentes no layout (0067), e o beta num serviço real da Evo.
+  (0066), os componentes no layout (0067) e o caminho do cookie com o
+  prefixo (0068), e o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
