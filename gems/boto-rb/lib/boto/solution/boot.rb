@@ -74,18 +74,12 @@ module Boto
       @apps_by_key[[name, env_name, start]] ||= build_app(name, start:, **app_options)
     end
 
-    # Builds the project's Configuration without loading its code or starting its plugins, so the CLI can
+    # Builds the project's Configuration without eager loading its code or starting its plugins, so the CLI can
     # read plugin options (e.g. a database URL) before the tables exist.
     # Auto plugins are applied after all config files, so an environment file can still remove one.
     def configuration(name, env_name:)
       env_name = validate_environment_name(env_name)
-      env = @env_sources.project_env(name, project_dir(name), env_name)
-      dir = project_dir(name)
-      reject_removed_environment_file!(name, dir, env_name)
-      config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir,
-                                                                plugin_defaults: method(:plugin_defaults),
-                                                                credentials: credentials(name, env:, env_name:, dir:))
-      AutoPlugins.apply(config, dir)
+      with_project_constants(name) { load_configuration(name, env_name) }
     end
 
     # Stops the apps before unloading, so plugins still see the project code. Safe to call twice.
@@ -96,6 +90,26 @@ module Boto
     end
 
     private
+
+    # config/plugins.rb may name the project's classes (an auth strategy, a rate limit key), so the loaders this
+    # boot does not have yet are set up while it is read, and removed after: a later boot starts from clean.
+    def with_project_constants(name)
+      created = load_order(name).reject { @loaders.key?(_1) || @project_loaders.managed_elsewhere?(_1) }
+      @project_loaders.setup_projects(created)
+      yield
+    ensure
+      @project_loaders.discard(created) if created
+    end
+
+    def load_configuration(name, env_name)
+      env = @env_sources.project_env(name, project_dir(name), env_name)
+      dir = project_dir(name)
+      reject_removed_environment_file!(name, dir, env_name)
+      config = Configuration.load(config_paths(name, env_name), env_name: env_name, env: env, project_dir: dir,
+                                                                plugin_defaults: method(:plugin_defaults),
+                                                                credentials: credentials(name, env:, env_name:, dir:))
+      AutoPlugins.apply(config, dir)
+    end
 
     def build_app(name, start:, **app_options)
       env_name = environment_name(app_options)

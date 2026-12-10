@@ -42,6 +42,19 @@ module Boto
         Model::Discovery.models_in(loader_for(name).namespace).each(&:compile!)
       end
 
+      # Without the eager load: the constants resolve on use, so config/plugins.rb can name the project's classes.
+      def setup_projects(names)
+        names.each { loader_for(_1).setup }
+      end
+
+      # Another boot of this process (boto run keeps one per server) already autoloads it: a second loader would
+      # be refused by Zeitwerk, and the constants resolve through the first one.
+      def managed_elsewhere?(name)
+        project = @solution.project(name)
+        source_root = ProjectLayout.new(project, dir: File.join(@root, project.path)).source_root
+        Zeitwerk::Loader.all_dirs.include?(source_root)
+      end
+
       def discard(names)
         names.each { |name| unload_quietly(name, @loaders.delete(name)) }
       end
