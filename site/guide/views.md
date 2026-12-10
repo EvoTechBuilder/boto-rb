@@ -473,7 +473,7 @@ Rules of the template:
 
 The compiler reads the template and the body of the `computed def` methods and decides, block by block, from the type of each expression. What it can type from start to end goes to the browser; the rest stays on the server.
 
-- **In the browser:** states, inputs, params and the fields declared in the schemas (`item.name`); literals, comparisons, `&&`, `||`, `!`, arithmetic, ternary and interpolation; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` and `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` and `to_s`; decimals with `+`, `-`, `*` and comparisons (no `/`); and the client helpers.
+- **In the browser:** states, inputs, params and the fields declared in the schemas (`item.name`); literals, comparisons, `&&`, `||`, `!`, arithmetic (`/` and `%` only between integers, rounding down as in Ruby), ternary and interpolation; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` and `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` and `to_s`; decimals with `+`, `-`, `*` and comparisons (no `/`); and the client helpers.
 - **On the server:** constants (repositories, operations), methods outside the list and any expression of unknown type. The block stays on the server: when a state it reads changes, the browser asks for the render of that block only.
 
 Nothing breaks outside the subset; a request just appears in between. `boto check` lists each read that falls to the server, with file and line.

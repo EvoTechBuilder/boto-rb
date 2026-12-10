@@ -4,13 +4,15 @@ module Boto
   module Web
     module Compiler
       class Expression
-        # Binary operators. Decimals go through the runtime (D.*) and never through floats.
+        # Binary operators. Decimals go through the runtime (D.*) and never through floats; integer division and
+        # modulo through R.div and R.mod, which round as Ruby does. Float and decimal division stay on the server.
         module Operators
-          NAMES = %i[== != < > <= >= + - *].freeze
+          NAMES = %i[== != < > <= >= + - * / %].freeze
           EQUALITY = %i[== !=].freeze
           ORDERING_JS = { :< => "<", :> => ">", :<= => "<=", :>= => ">=" }.freeze
           ORDERING_DECIMAL = { :< => "D.lt", :> => "D.gt", :<= => "D.lte", :>= => "D.gte" }.freeze
           ARITHMETIC_DECIMAL = { :+ => "D.add", :- => "D.sub", :* => "D.mul" }.freeze
+          INTEGER_DIVISION = { :/ => "R.div", :% => "R.mod" }.freeze
           NUMERIC = %i[integer float].freeze
           DECIMAL_OPERAND = %i[decimal integer].freeze
 
@@ -53,6 +55,8 @@ module Boto
           end
 
           def arithmetic(name, left, right)
+            return integer_division(name, left, right) if INTEGER_DIVISION.key?(name)
+
             deps = deps_of(left, right)
             if decimal_operands?(left, right)
               result("#{ARITHMETIC_DECIMAL[name]}(#{decimal_arg(left)}, #{decimal_arg(right)})", :decimal, deps)
@@ -63,6 +67,12 @@ module Boto
             else
               SERVER
             end
+          end
+
+          def integer_division(name, left, right)
+            return SERVER unless left.type == :integer && right.type == :integer
+
+            result("#{INTEGER_DIVISION[name]}(#{left.js}, #{right.js})", :integer, deps_of(left, right))
           end
 
           def decimal_operands?(left, right)

@@ -11,6 +11,16 @@ test("only nil and false are falsy", () => {
   assert.equal(R.t(false), false);
 });
 
+test("div and mod round toward negative infinity, as Ruby's Integer does", () => {
+  assert.equal(R.div(7, 2), 3);
+  assert.equal(R.div(-7, 2), -4);
+  assert.equal(R.mod(7, 3), 1);
+  assert.equal(R.mod(-7, 3), 2);
+  assert.equal(R.mod(7, -3), -2);
+  assert.throws(() => R.div(1, 0), /divided by 0/);
+  assert.throws(() => R.mod(1, 0), /divided by 0/);
+});
+
 test("and and or give back an operand and run the right side only when needed", () => {
   assert.equal(R.and(0, () => "yes"), "yes");
   assert.equal(R.and(null, () => assert.fail("must not run")), null);

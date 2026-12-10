@@ -473,7 +473,7 @@ Regras do template:
 
 O compilador lê o template e o corpo dos métodos `computed def` e decide, bloco a bloco, pelo tipo de cada expressão. O que ele consegue tipar do início ao fim vai para o navegador; o resto fica no servidor.
 
-- **No navegador:** states, inputs, params e os campos declarados nos schemas (`item.name`); literais, comparações, `&&`, `||`, `!`, aritmética, ternário e interpolação; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` e `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` e `to_s`; decimais com `+`, `-`, `*` e comparações (sem `/`); e os helpers de cliente.
+- **No navegador:** states, inputs, params e os campos declarados nos schemas (`item.name`); literais, comparações, `&&`, `||`, `!`, aritmética (`/` e `%` só entre inteiros, arredondando para baixo como no Ruby), ternário e interpolação; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` e `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` e `to_s`; decimais com `+`, `-`, `*` e comparações (sem `/`); e os helpers de cliente.
 - **No servidor:** constantes (repositories, operations), métodos fora da lista e qualquer expressão de tipo desconhecido. O bloco fica no servidor: quando um state que ele lê muda, o navegador pede a renderização só desse bloco.
 
 Nada quebra fora do subconjunto; só aparece um request no meio. `boto check` lista cada leitura que cai no servidor, com arquivo e linha.

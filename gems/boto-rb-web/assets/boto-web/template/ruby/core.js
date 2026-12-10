@@ -18,6 +18,20 @@ export function or(a, b) {
   return t(a) ? a : b();
 }
 
+// Integer#/ and Integer#%: the quotient rounds down and the remainder takes the divisor's sign.
+export function div(a, b) {
+  return Math.floor(a / nonZero(b));
+}
+
+export function mod(a, b) {
+  return ((a % nonZero(b)) + b) % b;
+}
+
+function nonZero(b) {
+  if (b === 0) throw new RangeError("divided by 0");
+  return b;
+}
+
 export function eq(a, b) {
   if (isNil(a) || isNil(b)) return isNil(a) && isNil(b);
   if (Array.isArray(a) || Array.isArray(b)) return eqList(a, b);

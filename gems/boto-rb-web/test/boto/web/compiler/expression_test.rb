@@ -151,9 +151,14 @@ class ExpressionTest < Minitest::Test
                                     deps: %i[discount quantity]
   end
 
-  def test_division_and_modulo_stay_on_the_server
-    assert_server "quantity / 2"
-    assert_server "quantity % 2"
+  def test_integer_division_and_modulo_go_through_the_runtime
+    assert_js "quantity / 60", js: "R.div($.quantity, 60)", type: :integer, deps: [:quantity]
+    assert_js "quantity % 60", js: "R.mod($.quantity, 60)", type: :integer, deps: [:quantity]
+  end
+
+  def test_float_and_decimal_division_stay_on_the_server
+    assert_server "quantity / 2.0"
+    assert_server "quantity % 2.0"
     assert_server "items.sum(&:price) / 2"
     assert_server "coupon * 2"
   end
