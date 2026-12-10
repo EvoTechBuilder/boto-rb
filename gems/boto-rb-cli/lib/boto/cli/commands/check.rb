@@ -25,7 +25,7 @@ module Boto
           warn_monitor_url(plan, names)
           warn_loaded_folders(plan, names)
           warn_gateway_root(plan, names)
-          warn_stream_pub_sub(plan, names)
+          warn_booted_endpoints(plan, names)
           warn_memory_pub_sub(plan, names)
           http_projects(plan, names).flat_map { endpoint_cookie_warnings(plan, _1) }.each { err.puts _1 }
           warn_database_outside_http(plan, names)
@@ -111,8 +111,8 @@ module Boto
                                         .each { err.puts _1 }
         end
 
-        def warn_stream_pub_sub(plan, names)
-          http_projects(plan, names).flat_map { stream_pub_sub_warnings(plan, _1) }.each { err.puts _1 }
+        def warn_booted_endpoints(plan, names)
+          http_projects(plan, names).flat_map { booted_endpoint_warnings(plan, _1) }.each { err.puts _1 }
         end
 
         def warn_memory_pub_sub(plan, names)
@@ -178,9 +178,12 @@ module Boto
           Warnings::GatewayRoot.new(project: project.name, endpoints: endpoints_of(plan, project)).warnings
         end
 
-        def stream_pub_sub_warnings(plan, project)
-          Warnings::StreamPubSub.new(project: project.name, endpoints: endpoints_of(plan, project),
-                                     configuration: configuration_for(plan, project.name)).warnings
+        # One boot per project feeds every warning that reads the endpoint classes.
+        def booted_endpoint_warnings(plan, project)
+          endpoints = endpoints_of(plan, project)
+          configuration = configuration_for(plan, project.name)
+          Warnings::StreamPubSub.new(project: project.name, endpoints:, configuration:).warnings +
+            Warnings::FormBodyCsrf.new(project: project.name, endpoints:, configuration:).warnings
         end
 
         def memory_pub_sub_warnings(plan, project)
