@@ -71,7 +71,15 @@ module Boto
       end
 
       def request_body
-        { "required" => true, "content" => { content_type => media_object } }
+        { "required" => true, "content" => request_content }
+      end
+
+      # form: true accepts the same schema as JSON and as an HTML form, so both types share one media object.
+      def request_content
+        media = media_object
+        return { content_type => media } unless @endpoint.form_body?
+
+        { JSON_CONTENT => media, FORM_CONTENT => media }
       end
 
       def content_type = @form_files ? MULTIPART_CONTENT : JSON_CONTENT

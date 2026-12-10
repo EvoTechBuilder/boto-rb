@@ -12,6 +12,7 @@ module Boto
     QUERY_VERB = "QUERY"
     JSON_CONTENT = "application/json"
     MULTIPART_CONTENT = "multipart/form-data"
+    FORM_CONTENT = "application/x-www-form-urlencoded"
     PROBLEM_CONTENT = "application/problem+json"
     PROBLEM_SCHEMA_NAME = "Problem"
     PROBLEM_REF = { "$ref" => "#/components/schemas/#{PROBLEM_SCHEMA_NAME}" }.freeze
