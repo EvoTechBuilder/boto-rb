@@ -8,6 +8,7 @@ module Boto
     # Set-Cookie headers the runner puts on the response. Writes are queued in the request env until then.
     module Cookies
       KEY = "boto.endpoint.cookies"
+      SCRIPT_NAME_KEY = "SCRIPT_NAME"
       POLICY_KEY = "boto.endpoint.cookies.policy"
       # The :sessions plugin stores its cookie name here on every request (the security gem may not be loaded).
       SESSION_COOKIE_ENV = "boto.session.cookie"
@@ -40,8 +41,16 @@ module Boto
       def self.queued?(env) = env.key?(KEY)
 
       def self.apply(env, headers)
-        env[KEY]&.each { |action, name, options| write(headers, action, name, options) }
+        prefix = env[SCRIPT_NAME_KEY]
+        env[KEY]&.each { |action, name, options| write(headers, action, name, under_prefix(options, prefix)) }
         headers
+      end
+
+      # A gateway mounts the project under /<name>, so a cookie path must carry that prefix to be sent back.
+      def self.under_prefix(options, prefix)
+        return options if prefix.nil? || prefix.empty?
+
+        options.merge(path: prefix + options[:path])
       end
 
       def self.write(headers, action, name, options)

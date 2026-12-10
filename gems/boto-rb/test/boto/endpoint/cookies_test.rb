@@ -29,6 +29,27 @@ module EndpointCookieShop
     end
   end
 
+  class Visit < Boto::Endpoint
+    post "/visit"
+    sets_cookie :visit
+
+    def call
+      set_cookie :visit, "v"
+      { ok: true }
+    end
+  end
+
+  class Login < Boto::Endpoint
+    post "/login"
+    redirects
+    sets_cookie :session_token
+
+    def call
+      set_cookie :session_token, "abc"
+      redirect_to "/board"
+    end
+  end
+
   class Plain < Boto::Endpoint
     get "/plain"
 
@@ -172,6 +193,60 @@ module Boto
       assert_equal 401, response.status
       assert_includes attributes_of(response), "max-age=0"
       assert_includes attributes_of(response), "path=/auth"
+    end
+
+    def test_script_name_prefixes_the_declared_path_through_the_rack_stack
+      rack = Rack::MockRequest.new(app_for(EndpointCookieShop))
+
+      response = rack.post("/auth/refresh", "SCRIPT_NAME" => "/tickets", "HTTP_COOKIE" => "refresh_token=abc")
+
+      assert_includes attributes_of(response), "path=/tickets/auth"
+    end
+
+    def test_empty_script_name_keeps_the_declared_path
+      rack = Rack::MockRequest.new(app_for(EndpointCookieShop))
+
+      with_empty = rack.post("/auth/refresh", "SCRIPT_NAME" => "", "HTTP_COOKIE" => "refresh_token=abc")
+      without = rack.post("/auth/refresh", "HTTP_COOKIE" => "refresh_token=abc")
+
+      assert_includes attributes_of(with_empty), "path=/auth"
+      assert_includes attributes_of(without), "path=/auth"
+    end
+
+    def test_script_name_prefixes_the_default_root_path
+      klass = Class.new(Boto::Endpoint) { sets_cookie :visit }
+
+      attributes = written_attributes(klass, headers: { "SCRIPT_NAME" => "/tickets" }) do |endpoint|
+        endpoint.send(:set_cookie, :visit, "v")
+      end
+
+      assert_includes attributes, "path=/tickets/"
+    end
+
+    def test_script_name_prefixes_the_path_of_a_deleted_cookie
+      rack = Rack::MockRequest.new(app_for(EndpointCookieShop))
+
+      response = rack.post("/auth/revoke", "SCRIPT_NAME" => "/tickets", "HTTP_COOKIE" => "refresh_token=abc")
+
+      assert_includes attributes_of(response), "path=/tickets/auth"
+      assert_includes attributes_of(response), "max-age=0"
+    end
+
+    def test_script_name_prefixes_the_location_and_the_cookie_path_of_a_redirect
+      response = Rack::MockRequest.new(app_for(EndpointCookieShop)).post("/login", "SCRIPT_NAME" => "/tickets")
+
+      assert_equal 303, response.status
+      assert_equal "/tickets/board", response.headers["location"]
+      assert_includes attributes_of(response), "path=/tickets/"
+    end
+
+    def test_queued_cookie_options_are_not_changed_by_the_prefix
+      endpoint = endpoint_for(EndpointCookieShop::Visit, headers: { "SCRIPT_NAME" => "/tickets" })
+      endpoint.send(:set_cookie, :visit, "v")
+
+      Boto::Endpoint::Cookies.apply(endpoint.env, {})
+
+      assert_equal "/", endpoint.env[Boto::Endpoint::Cookies::KEY].first[2][:path]
     end
 
     def test_unauthorized_without_cookie_writes_no_set_cookie
