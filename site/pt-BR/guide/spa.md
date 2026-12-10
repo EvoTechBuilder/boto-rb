@@ -42,6 +42,8 @@ boto run painel
 
 Em development, com um processo só, o `boto run` sobe um servidor Vite para cada spa. O Vite recebe o mapa de proxy: cada API referenciada vira um prefixo, como `/pedidos`, apontando para a porta em que a API está escutando. O cliente gerado chama `/pedidos/...`, o Vite remove o prefixo e encaminha a chamada à API. Como a página e as APIs respondem pela mesma origem no dev, não há CORS.
 
+O Vite também põe o prefixo na frente do `path` de cada `Set-Cookie` que a API devolve: um cookie com `path=/auth` volta ao navegador como `path=/pedidos/auth`, o caminho que o cliente chama. Um spa gerado antes ganha isso copiando o `prefixCookiePath` e o `configure` do `proxyFor` do `vite.config.ts` que o `boto add spa` gera hoje.
+
 Atrás de um gateway, a página fica em `/<nome>/` e o HMR conecta direto na porta do Vite. Sem gateway, o spa responde na própria porta.
 
 Fora de development, ou com mais de um processo, o `boto run` não sobe o Vite e avisa que o frontend não foi iniciado. Sem `node_modules` ou sem `npm`, o Vite não sobe e o `boto run` avisa com o motivo. As APIs seguem no ar.

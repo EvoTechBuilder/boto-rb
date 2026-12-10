@@ -157,6 +157,11 @@ end
   `X-Forwarded-Proto`). `sets_cookie` accepts `path:`, `domain:`,
   `same_site:` (`:strict`, `:lax` or `:none`, which needs `secure: true`),
   `http_only:` and `secure:`, checked at boot.
+- **Mount prefix:** behind a gateway, the project answers under
+  `/<project>` (the `SCRIPT_NAME`), and the `path` of the `Set-Cookie` gets
+  that prefix in front: `path: "/auth"` goes out as `path=/tickets/auth`,
+  and the default `/` as `/tickets/`. Write the path as the endpoint sees
+  it, without the prefix.
 - **The session cookie** of `:sessions` is refused: it belongs to the plugin.
 - **Undeclared cookie:** in development and test, `get_cookie`,
   `set_cookie` or `delete_cookie` with a name the class does not declare

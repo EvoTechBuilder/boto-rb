@@ -2,7 +2,7 @@
 
 Proposta: [0068](../proposals/0068-cookie-path-prefix.md) (aprovada).
 
-Status: aprovado
+Status: concluído
 
 ## Objetivo
 

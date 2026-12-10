@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `boto-rb-cli`: the proxy of the `vite.config.ts` generated for a spa puts the ref's prefix in front of the `path` of each `Set-Cookie` (proposal 0068), so a cookie the API writes with `path=/auth` comes back to `/<ref>/auth`. A spa generated before copies `prefixCookiePath` and the `configure` of `proxyFor` from a newly generated `vite.config.ts`.
 - `boto-rb`: `redirects` and `redirect_to(path, status: 303)` in the endpoint answer a redirect to a path of the same site (`302`, `303`, `307` or `308`), with the `SCRIPT_NAME` in the `Location` and the endpoint's cookies; the OpenAPI gets the `303` response with `x-boto-redirect`, and `call_endpoint` and `Builder#invoke` receive a `Boto::Endpoint::Redirect` without following it (proposal 0065).
 - `boto-rb-cli`: the TypeScript client of an operation with `redirects` does not follow the redirect and returns `{ redirect }` (proposal 0065).
 - `boto-rb`: `body Schema, form: true` accepts an HTML form (`application/x-www-form-urlencoded`) besides JSON, with the same coercion and `422`, `400` for a malformed body and `413` above 1 MiB; it reuses the form `:csrf` already read and is refused with `Boto::FormFile`; the OpenAPI lists both content types (proposal 0066).
@@ -14,6 +15,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-web`: a component's selector in a layout renders the component with its own snapshot; its actions go through the page's mirrored endpoint, and the layout reads `cookies[:name]` and `csrf_token` (proposal 0067).
 - `boto-rb-web`: `csrf_token` in every template gives the request's masked token on the server and reads the page's `<meta name="csrf-token">` in the browser, for a native form in a component (proposal 0067).
 - `boto-rb-web`: `cookie:` names the cookie of a state with `store: :cookie`, so a layout can read it (proposal 0067).
+
+### Changed
+
+- `boto-rb`: the `path` of an endpoint's `Set-Cookie` (`set_cookie` and `delete_cookie`) gets the `SCRIPT_NAME` in front (proposal 0068), as the `Location` of a redirect does: behind a gateway, `path: "/auth"` goes out as `path=/tickets/auth`. Without a mount prefix nothing changes.
 
 ### Fixed
 

@@ -160,6 +160,11 @@ end
   `X-Forwarded-Proto`). O `sets_cookie` aceita `path:`, `domain:`,
   `same_site:` (`:strict`, `:lax` ou `:none`, que exige `secure: true`),
   `http_only:` e `secure:`, conferidos no boot.
+- **Prefixo de montagem:** atrás de um gateway, o projeto responde em
+  `/<projeto>` (o `SCRIPT_NAME`), e o `path` do `Set-Cookie` ganha esse
+  prefixo na frente: `path: "/auth"` sai como `path=/tickets/auth`, e o `/`
+  padrão como `/tickets/`. Escreva o caminho como o endpoint o enxerga, sem
+  o prefixo.
 - **O cookie de sessão** do `:sessions` é recusado: ele é do plugin.
 - **Cookie não declarado:** em development e test, `get_cookie`,
   `set_cookie` ou `delete_cookie` com um nome que a classe não declara

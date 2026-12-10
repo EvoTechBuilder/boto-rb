@@ -42,6 +42,8 @@ boto run painel
 
 In development, with a single process, `boto run` starts a Vite server for each spa. Vite receives the proxy map: each referenced API becomes a prefix, such as `/pedidos`, pointing to the port where the API is listening. The generated client calls `/pedidos/...`, Vite removes the prefix and forwards the call to the API. Because the page and the APIs respond on the same origin in dev, there is no CORS.
 
+Vite also puts the prefix in front of the `path` of each `Set-Cookie` the API returns: a cookie with `path=/auth` comes back to the browser as `path=/pedidos/auth`, the path the client calls. A spa generated earlier gets this by copying `prefixCookiePath` and the `configure` of `proxyFor` from the `vite.config.ts` that `boto add spa` generates today.
+
 Behind a gateway, the page lives at `/<name>/` and HMR connects directly to Vite's port. Without a gateway, the spa responds on its own port.
 
 Outside development, or with more than one process, `boto run` does not start Vite and warns that the frontend was not started. Without `node_modules` or without `npm`, Vite does not start and `boto run` warns with the reason. The APIs stay up.
