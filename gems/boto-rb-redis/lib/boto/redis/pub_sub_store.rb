@@ -4,7 +4,8 @@ require "uri"
 
 module Boto
   module Redis
-    # Pub/sub over Redis, shared by the processes of one solution. Needs a Fiber scheduler: start reads with Fiber.schedule.
+    # Pub/sub over Redis, shared by the processes of one solution. The reader is a thread: the boot starts the plugins
+    # before the server opens its reactor, and the reader must outlive every request.
     # The URL never reaches errors or inspect: only host:port is described.
     class PubSubStore
       include Reconnection
@@ -13,6 +14,7 @@ module Boto
       DEFAULT_POOL_SIZE = 20
       # Messages published before Redis confirms a SUBSCRIBE are lost, so subscribe waits for it up to this long.
       SUBSCRIBE_TIMEOUT = 2
+      STOP_JOIN_TIMEOUT = 2
       NO_SUBSCRIPTIONS = [].freeze
       MESSAGE_KIND = "message"
       CONFIRMATION_KIND = "subscribe"
@@ -48,13 +50,14 @@ module Boto
 
       # Opens the subscription connection of this process and starts its reader. Later calls do nothing, so
       # every project that starts the shared store keeps a single reader.
+      # Also after a stop: the parent of a worker pool starts and stops its apps before the fork, and each worker starts
+      # them again.
       def start
         return self if @reader
 
-        connect(read_url) unless @config
-        subscriber = open_subscriber
-        adopt(subscriber)
-        @reader = Fiber.schedule { read_forever(subscriber) }
+        @config ? reopen : connect(read_url)
+        subscriber = adopt(open_subscriber)
+        @reader = Thread.new { read_forever(subscriber) }
         self
       end
 
@@ -92,6 +95,7 @@ module Boto
         release(@subscriber)
         close_all(:shutdown)
         close_pool
+        join_reader
         nil
       end
 
@@ -117,6 +121,12 @@ module Boto
         @pool = @config.new_pool(size: @pool_size, timeout: @timeout)
       end
 
+      def reopen
+        @pool ||= @config.new_pool(size: @pool_size, timeout: @timeout)
+        @mutex.synchronize { @draining = false }
+        @drain_signal = Thread::Queue.new if @drain_signal.closed?
+      end
+
       # endpoint_of runs before any client parses the URL: parse errors echo the whole URL.
       def endpoint_of(url)
         uri = URI(url)
@@ -126,6 +136,12 @@ module Boto
       end
 
       def draining? = @draining
+
+      # The closed connection and the drain signal end the reader's loop; the join only waits for it to return.
+      def join_reader
+        reader, @reader = @reader, nil
+        reader&.join(STOP_JOIN_TIMEOUT)
+      end
 
       def open_subscriber
         @config.new_client.pubsub

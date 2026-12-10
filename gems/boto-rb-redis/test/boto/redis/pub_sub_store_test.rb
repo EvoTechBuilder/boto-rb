@@ -33,6 +33,30 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
     end
   end
 
+  # The boot starts the plugins before the server opens its reactor (boto deploy, and each worker of a pool).
+  def test_start_outside_a_reactor_then_subscribe_inside_one
+    url = redis_url_or_skip
+    store = Store.new(url: -> { url }, solution: unique_solution).start
+
+    assert_predicate store, :available?
+    Sync { assert_delivered(store) }
+  ensure
+    store&.stop
+  end
+
+  # The parent of a worker pool starts and stops the apps before the fork; each worker starts them again.
+  def test_start_after_stop_opens_the_store_again
+    url = redis_url_or_skip
+    store = Store.new(url: url, solution: unique_solution)
+    store.start.stop
+    store.start
+
+    assert_predicate store, :available?
+    Sync { assert_delivered(store) }
+  ensure
+    store&.stop
+  end
+
   def test_two_subscribers_share_the_channel_and_the_last_close_unsubscribes
     url = redis_url_or_skip
     solution = unique_solution
@@ -233,6 +257,13 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   def monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
   # Stops the stores before the reactor ends: the reader fiber would keep Sync waiting otherwise.
+  def assert_delivered(store)
+    subscription = store.subscribe(["orders"], queue_size: 10)
+    store.publish("orders", PubSub.encode(:created, { "id" => 1 }, "7"))
+
+    assert_equal({ "id" => 1 }, subscription.pop(timeout: 1).data)
+  end
+
   def in_reactor(*stores)
     Sync do
       stores.each(&:start)
