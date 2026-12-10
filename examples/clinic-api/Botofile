@@ -1,0 +1,7 @@
+solution "clinic"
+database :sqlite
+
+# project "domain", template: :library
+# project "api",    template: :webapi, refs: %w[domain]
+project "domain", template: :library
+project "scheduling", template: :webapi, refs: %w[domain]

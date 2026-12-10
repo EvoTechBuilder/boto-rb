@@ -1,0 +1,36 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+
+ROOT = File.expand_path("..", __dir__)
+PROJECT_DIRS = "{apps,libs,workers}/*"
+
+Dir.chdir(ROOT)
+
+def install_gems
+  # bundle check fails when a gem is missing; only then install.
+  system("bundle", "check") || system("bundle", "install") || abort("bin/setup: bundle install failed")
+end
+
+# Never overwrites a .env: it holds local secrets.
+def copy_env_examples
+  Dir.glob("#{PROJECT_DIRS}/.env.example").each do |example|
+    env = example.delete_suffix(".example")
+    next if File.exist?(env)
+
+    FileUtils.cp(example, env)
+    puts "create #{env} (fill in its values)"
+  end
+end
+
+def migrate_databases
+  return if Dir.glob("#{PROJECT_DIRS}/config/database.yml").empty?
+
+  system(File.join(ROOT, "bin/boto"), "db", "migrate") || abort("bin/setup: boto db migrate failed")
+end
+
+install_gems
+copy_env_examples
+migrate_databases
+puts "Done. Run bin/dev to start the solution."
