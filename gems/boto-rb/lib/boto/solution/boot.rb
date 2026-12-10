@@ -64,10 +64,14 @@ module Boto
       loader_for(name).namespace
     end
 
-    # Keyed by environment too: one Boot can build the same project for several environments.
-    def app(name, **app_options)
-      key = [name, environment_name(app_options)]
-      @apps_by_key[key] ||= build_app(name, **app_options)
+    # Keyed by environment too: one Boot can build the same project for several environments. start: false
+    # skips the plugins' start (the CLI reads only the API contract), but a started app is still reused.
+    def app(name, start: true, **app_options)
+      env_name = environment_name(app_options)
+      started_key = [name, env_name, true]
+      return @apps_by_key[started_key] if @apps_by_key.key?(started_key)
+
+      @apps_by_key[[name, env_name, start]] ||= build_app(name, start:, **app_options)
     end
 
     # Builds the project's Configuration without loading its code or starting its plugins, so the CLI can
@@ -93,7 +97,7 @@ module Boto
 
     private
 
-    def build_app(name, **app_options)
+    def build_app(name, start:, **app_options)
       env_name = environment_name(app_options)
       project = @solution.project(name)
       mounts = @mounts.options_for(project, env_name)
@@ -112,7 +116,7 @@ module Boto
                     project_layout: Boto::ProjectLayout.new(project, dir: project_dir(name)),
                     view_layers: ViewLayer.owners(project, solution: @solution, root: @root),
                     credentials: config.credentials)
-      app.start
+      app.start if start
       load_order(name).each { @project_loaders.compile_models(_1) }
       app
     end
