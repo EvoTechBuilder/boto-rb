@@ -8,7 +8,8 @@ Boto::Plugin.configure do |plugin|
   plugin.use :secure_headers
   plugin.use :sessions
   plugin.use :csrf
-  # In-memory: one process only. Production swaps it for the Redis store (boto-rb-redis), so every worker sees the events.
+  # In-memory: one process only. config/environments/production/plugins.rb swaps it for the Redis store
+  # (boto-rb-redis), so every worker sees the events.
   plugin.use :pubsub
   # The session's user; the endpoints that serve the login and the demo skip it.
   plugin.use :auth, strategy: Kitchen::Middlewares::Auth::SessionUser

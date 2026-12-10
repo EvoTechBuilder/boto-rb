@@ -41,12 +41,17 @@ GEM
     boto-rb-data (2.2.0)
       boto-rb (= 2.2.0)
       sequel (~> 5.0)
+    boto-rb-redis (2.2.0)
+      boto-rb-security (= 2.2.0)
+      connection_pool (~> 3.0)
+      redis-client (~> 0.31)
     boto-rb-security (2.2.0)
       boto-rb (= 2.2.0)
       jwt (~> 3.0)
     boto-rb-web (2.2.0)
       boto-rb (= 2.2.0)
       boto-rb-security (= 2.2.0)
+    connection_pool (3.0.3)
     console (1.38.0)
       fiber-annotation
       fiber-local (~> 1.1)
@@ -108,6 +113,8 @@ GEM
       rack (>= 1.0)
     protocol-url (0.19.0)
     rack (3.2.9)
+    redis-client (0.31.0)
+      connection_pool
     samovar (2.5.1)
       console (~> 1.0)
     sequel (5.111.1)
@@ -151,6 +158,7 @@ DEPENDENCIES
   boto-rb (~> 2.2.0)
   boto-rb-cli (~> 2.2.0)
   boto-rb-data (~> 2.2.0)
+  boto-rb-redis (~> 2.2.0)
   boto-rb-security (~> 2.2.0)
   boto-rb-web (~> 2.2.0)
   minitest (~> 6.0)
@@ -171,8 +179,10 @@ CHECKSUMS
   boto-rb (2.2.0) sha256=10159d3fed16822537cf1383359e9b679edebe06fe78cf39e24f3c538e63dd4c
   boto-rb-cli (2.2.0) sha256=a877f6f31f615c6861dd83afb0f0705c608b0ec8192e437f035b8ce6008d1252
   boto-rb-data (2.2.0) sha256=c97140ffb8e1ee3d804d4dd72479195b11bb728b955d40204b92f4f47b9d41bf
+  boto-rb-redis (2.2.0) sha256=afeeb3e91d798f51407b37f8fc8d9feb57abb27fae711e382d704ffba92e7fe3
   boto-rb-security (2.2.0) sha256=df8fb29f14d8a8208c83886c621eecdd66cae8e4da4de0760ba7db0ad6a94146
   boto-rb-web (2.2.0) sha256=e0f25e922652fbbdcc254831cd45998a7b587127b048aa6248ead941a3320756
+  connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
   falcon (0.57.0) sha256=c9b060bc23a3b90a80376078aae037d8f48e0b2f12f5f30f360d4b29d7baf0f7
@@ -205,6 +215,7 @@ CHECKSUMS
   protocol-rack (0.23.0) sha256=63eec3341b20565b3dd155345fd1426ecbbed322cdc8a6accc993905388c03d7
   protocol-url (0.19.0) sha256=3f6b9f6aa742a259a0b3610fbbd9685dcd9506adf6734f428ff96259faabfb21
   rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
+  redis-client (0.31.0) sha256=6820cb2a21e6795a823141f50fd25e655de2b8dc8ff833b43509a27b0263fd75
   samovar (2.5.1) sha256=8a9fc41eb8868084f0321eb41678c485cfbc7d282fb306c0be67c3284b1d2394
   sequel (5.111.1) sha256=0dfe8b7e2d517e195604e62a8e531b29c451ce749aabc02178828c33a95d8b06
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
