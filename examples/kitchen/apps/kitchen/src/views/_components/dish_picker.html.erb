@@ -1,0 +1,10 @@
+<section data-test="dish-picker" class="space-y-2">
+  <ul class="space-y-2">
+    <% dishes.each do |dish| %>
+      <li class="flex items-center justify-between rounded border px-3 py-2">
+        <span><%= dish.name %> <span class="text-sm text-gray-600"><%= dish.station %> · <%= currency(dish.price) %></span></span>
+        <button data-test="pick-dish" [attr.data-id]="dish.id" (click)="pick" class="rounded bg-black px-3 py-1 text-sm text-white">Adicionar</button>
+      </li>
+    <% end %>
+  </ul>
+</section>

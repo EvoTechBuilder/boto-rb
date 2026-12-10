@@ -1,0 +1,19 @@
+<article class="space-y-2 rounded border p-4" data-test="order-card">
+  <header class="flex items-baseline justify-between">
+    <h2 class="font-semibold">Mesa <%= order.table_number %></h2>
+    <span class="font-mono text-sm"><%= order.code %></span>
+  </header>
+  <p class="text-sm" data-test="order-status"><%= status_label %> · esperando <%= waiting(waited_seconds) %></p>
+  <ul class="space-y-1 text-sm">
+    <% order.items.each do |item| %>
+      <li><%= item.quantity %> × <%= item.name %> <span class="text-zinc-500">(<%= item.station %>)</span></li>
+    <% end %>
+  </ul>
+  <% messages.each do |message| %>
+    <p role="alert" class="text-sm text-red-700"><%= message %></p>
+  <% end %>
+  <% if advanceable %>
+    <button type="button" (click)="advance" [attr.data-status]="order.status" data-test="advance"
+            class="rounded bg-black px-3 py-1 text-sm text-white">Avançar</button>
+  <% end %>
+</article>

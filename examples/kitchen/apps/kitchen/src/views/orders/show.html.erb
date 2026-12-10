@@ -1,0 +1,27 @@
+<main class="mx-auto max-w-md space-y-6 p-6">
+  <h1 class="text-2xl font-semibold">Pedido</h1>
+
+  <p class="text-sm text-gray-600">Mesa <%= order.table_number %></p>
+
+  <div class="flex items-center gap-3">
+    <strong data-test="order-code" class="font-mono text-xl"><%= order.code %></strong>
+    <button (click)="copy_code" class="rounded border px-3 py-1 text-sm">Copiar</button>
+  </div>
+
+  <p data-test="order-status" class="inline-block rounded px-3 py-1 font-semibold" [class.bg-green-600]="order.status == 'ready'" [class.text-white]="order.status == 'ready'" [class.bg-amber-100]="order.status != 'ready'" [class.text-amber-900]="order.status != 'ready'">
+    <% if order.status == "received" %>Recebido<% elsif order.status == "preparing" %>Em preparo<% elsif order.status == "ready" %>Pronto<% else %>Entregue<% end %>
+  </p>
+
+  <ul class="space-y-2">
+    <% order.items.each do |item| %>
+      <li data-test="order-item" class="flex justify-between border-b py-2">
+        <span><%= item.quantity %> × <%= item.name %></span>
+        <span><%= currency(item.unit_price * item.quantity) %></span>
+      </li>
+    <% end %>
+  </ul>
+
+  <p class="font-semibold">Total: <span data-test="order-total"><%= currency(order.total) %></span></p>
+
+  <a href="/orders/new" class="inline-block rounded border px-4 py-2">Novo pedido</a>
+</main>

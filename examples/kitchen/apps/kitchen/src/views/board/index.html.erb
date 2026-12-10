@@ -1,0 +1,17 @@
+<main class="mx-auto max-w-5xl space-y-6 p-6">
+  <h1 class="text-2xl font-semibold">Fila da cozinha</h1>
+  <nav class="flex flex-wrap gap-2" data-test="station-filter">
+    <button type="button" (click)="filter(station: '')" class="rounded border px-3 py-1 text-sm">Todas</button>
+    <% stations.each do |name| %>
+      <button type="button" (click)="filter(station: name)" class="rounded border px-3 py-1 text-sm"><%= name %></button>
+    <% end %>
+  </nav>
+  <% if visible_orders.empty? %>
+    <p class="text-sm text-zinc-600">Nenhum pedido na fila.</p>
+  <% end %>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <% visible_orders.each do |order| %>
+      <kitchen-order-card [track]="order.id" [order_id]="order.id" (advanced)="queue_changed"></kitchen-order-card>
+    <% end %>
+  </div>
+</main>
