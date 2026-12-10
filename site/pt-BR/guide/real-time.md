@@ -83,4 +83,4 @@ publish("orders:#{order.id}", :status, order, id: order.version)
   de assinantes (veja `benchmarks/README.md`).
 - WebSocket fica para depois.
 
-O [exemplo taskboard](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/taskboard) usa: mover um card publica no canal do quadro, e `GET /boards/:id/events` leva o evento a cada janela aberta.
+O [exemplo taskboard](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/taskboard) usa: mover um card publica no canal do quadro, e `GET /boards/:id/events` leva o evento a cada janela aberta. O [exemplo helpdesk](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/helpdesk) serve a fila e cada conversa a partir de dois processos em produção, com o store do Redis.

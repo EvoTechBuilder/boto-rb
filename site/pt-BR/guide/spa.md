@@ -104,6 +104,8 @@ subscription.stop(); // encerra a conexão
 
 A leitura fica em `src/api/boto/events.ts`. Ele reconecta com backoff quando a conexão cai, retoma do último `id` recebido (com `Last-Event-ID`) e para no evento `boto.end`, que o servidor manda ao fim do stream. Quando o servidor recusa a conexão com um status que não se recupera, a promise `done` é rejeitada com um `EventStreamError`, que traz `status` e `problem`.
 
+O console do [exemplo helpdesk](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/helpdesk) lê assim a fila dos atendentes e a conversa aberta.
+
 ## Telemetria do navegador
 
 O `main.tsx` gerado chama `startTelemetry()` antes de montar a página. O agente, em `src/api/boto/telemetry.ts`, envia ao servidor do spa:

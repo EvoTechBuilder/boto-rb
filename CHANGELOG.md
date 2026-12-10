@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `examples/` (proposal 0056): five complete solutions to run, each with its README, demo accounts and a smoke test the CI runs: `store` (the tutorial's solution), `taskboard` (JWT, server-sent events and a React frontend), `clinic-api` (API versions, partner keys and a named JWT strategy), `kitchen` (the `web` template without Node) and `helpdesk` (live queue over Redis with two processes and a React console). `examples/README.md` lists them with their demo access.
 - `boto-rb-cli`: the proxy of the `vite.config.ts` generated for a spa puts the ref's prefix in front of the `path` of each `Set-Cookie` (proposal 0068), so a cookie the API writes with `path=/auth` comes back to `/<ref>/auth`. A spa generated before copies `prefixCookiePath` and the `configure` of `proxyFor` from a newly generated `vite.config.ts`.
 - `boto-rb`: `redirects` and `redirect_to(path, status: 303)` in the endpoint answer a redirect to a path of the same site (`302`, `303`, `307` or `308`), with the `SCRIPT_NAME` in the `Location` and the endpoint's cookies; the OpenAPI gets the `303` response with `x-boto-redirect`, and `call_endpoint` and `Builder#invoke` receive a `Boto::Endpoint::Redirect` without following it (proposal 0065).
 - `boto-rb-cli`: the TypeScript client of an operation with `redirects` does not follow the redirect and returns `{ redirect }` (proposal 0065).

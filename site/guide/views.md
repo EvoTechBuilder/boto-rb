@@ -12,7 +12,7 @@ A page is an endpoint plus a view. The endpoint is a `Boto::Endpoint` in `endpoi
 
 Components are reusable pieces of a screen. They have the same reactive state and actions, but no route: they receive data through inputs or from an endpoint of their own (`source`). This page covers the folders of a web project, the endpoint and the view of a page, the components and their four roles, the browser objects (stores, cookies, `browser` and `event`), the rule that keeps the view away from the business code, the template, the helpers, the animations, the styles, the live updates, the tests and the security.
 
-The [store example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/store) has a `storefront` web project: a products page with a buy button that places the order without a reload.
+The [store example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/store) has a `storefront` web project: a products page with a buy button that places the order without a reload. The [kitchen example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/kitchen) is a whole solution in this template: a waiter's order page and a kitchen board that update live, with components in the layout.
 
 ## Creating a web project
 
