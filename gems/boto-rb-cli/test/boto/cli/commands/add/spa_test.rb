@@ -46,6 +46,17 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     end
   end
 
+  def test_spa_vite_config_prefixes_the_cookie_path_of_each_proxied_api
+    with_solution do |dir|
+      add_command(%w[spa painel], cwd: dir).call
+
+      config = read(dir, "apps/painel/vite.config.ts")
+      assert_includes config, 'proxy.on("proxyRes"'
+      assert_includes config, "export function prefixCookiePath(cookie: string, prefix: string): string"
+      assert_includes config, "prefixCookiePath(cookie, prefix)"
+    end
+  end
+
   def test_spa_type_checks_the_vite_config_with_the_node_types
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call
