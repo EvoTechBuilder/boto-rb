@@ -112,6 +112,8 @@ export function createRuntime({
         viewToken = view.dataset.snapshot;
         await runtime.mount(view);
       }
+      // The layout's components are outside the view: mount runs once per root, so a repeat is a no-op.
+      for (const root of doc.querySelectorAll("[data-layout][data-component]")) await runtime.mount(root);
       // The page's own hooks; the components' hooks are synced by each component's morph.
       await hooks.sync(doc, { owner: null, update: false });
     },

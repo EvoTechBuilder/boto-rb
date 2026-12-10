@@ -10,14 +10,18 @@ import { browserAreas, restoreStores, saveStores } from "./store.js";
 import { browserInfo } from "../dom/browser.js";
 
 const INPUT_DELAY_MS = 100;
+// The first segment of a path that names a component of the layout (the server's ChildPath reads the same word).
+const LAYOUT_SEGMENT = "_layout";
 // The shells already asked for: a morph can run again before the answer comes back.
 const requested = new WeakSet();
 
 // The data-path of each component from the view down to this one (the view has none).
+// A root of the layout sits outside the view, so its path starts with the segment ChildPath reads from the layout.
 export function pathOf(root) {
   const path = [];
   for (let el = root; el; el = ownerOf(el)) {
     if (el.dataset.path) path.unshift(el.dataset.path);
+    if (el.hasAttribute("data-layout")) path.unshift(LAYOUT_SEGMENT);
   }
   return path;
 }

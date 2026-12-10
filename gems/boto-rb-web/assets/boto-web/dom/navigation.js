@@ -32,6 +32,8 @@ export function createNavigation({ runtime, env = globalThis }) {
     // The old view goes first: a morph would keep its frozen interior.
     const swap = async () => {
       env.document.querySelector("boto-view")?.remove();
+      // The layout's components too: they come back with the new page's snapshots.
+      for (const root of env.document.querySelectorAll("[data-layout][data-component]")) root.remove();
       morph(env.document.body, doc.body.innerHTML);
       await runtime.start(env.document);
     };

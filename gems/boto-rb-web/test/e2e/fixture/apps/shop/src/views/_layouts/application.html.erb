@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html>
+<html data-theme="<%= cookies[:fixture_theme] || "light" %>">
 <head>
 <meta charset="utf-8">
 <title><%= title %></title>
 <%== boto_head %>
 </head>
 <body>
+<shop-theme></shop-theme>
+<shop-sign-out></shop-sign-out>
 <%== yield %>
 </body>
 </html>
