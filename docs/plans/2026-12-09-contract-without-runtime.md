@@ -1,6 +1,6 @@
 # Plano: o contrato da API sem segredos nem banco
 
-Proposta: [0062](../proposals/0062-contract-without-runtime.md). Status: em revisão.
+Proposta: [0062](../proposals/0062-contract-without-runtime.md). Status: concluído.
 
 ## Objetivo
 

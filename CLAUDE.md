@@ -198,7 +198,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   arquivos desatualizados. O Botofile recusa os projetos `boto` e
   `management-ui` (`RESERVED_PROJECTS`)
 - `boto test [projeto] [--affected] [--base REF]`
-- `boto openapi <projeto> [-o arquivo] [--api vN]`
+- `boto openapi <projeto> [-o arquivo] [--api vN]` (proposta 0062: monta o
+  app com `Boot#app(start: false)`, sem subir os plugins, então ele, o
+  `boto client` e o `boto check` não precisam de banco nem de segredos)
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
@@ -656,7 +658,9 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `authenticate(dado)`, que o projeto sobrescreve numa subclasse (pasta
     recomendada `middlewares/auth/`); o retorno é o `principal`, `nil` é 401.
     `strategy:`/`authenticate` aceitam o símbolo (atalho do nome da classe) ou
-    a subclasse; uma estratégia por endpoint.
+    a subclasse; uma estratégia por endpoint. Segredo em lambda (`secret:`,
+    `tokens:`, `credentials:`, `keys:`, `public_key:`) é lido no `start` do
+    `:auth` (`load!`) ou no primeiro uso; valor literal, ao configurar.
   - **No endpoint:** `authorize { |principal, id:| }` (403, montado no boot
     num `Guard` do `Entry`), `rate_limit limit:, period:, key:` (store do
     `:rate_limit` do projeto, chave em digest, conta antes do `authorize`,
