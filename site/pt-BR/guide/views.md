@@ -325,6 +325,16 @@ O boot confere um `source` e cita a classe e o endpoint na mensagem:
 
 O mesmo endpoint pode ser o `source` de um componente e um endpoint da API pública (o `Me::Show` do fixture atende os dois). Ele roda com os plugins de endpoint (`:auth`, `authorize`, `rate_limit`) e com o principal do request. Um 403 ou um 404 do `source` na montagem vira a página de erro; num aviso do `subscribe`, o componente mantém o último estado e o erro vai para o log.
 
+Um endpoint com [`redirects`]({{ '/guide/endpoints/' | relative_url }}#redirect) volta ao `call_endpoint` como um `Boto::Endpoint::Redirect` (`location`, `status`), sem ser seguido. A ação decide o que fazer, por exemplo navegar:
+
+```ruby
+action def checkout
+  receipt = call_endpoint(ShopProject::Checkout::Start)
+  browser.navigate(receipt.location)
+end
+```
+{: data-file="gems/boto-rb-web/test/support/shop/src/views/products/index.rb" }
+
 ### Objetos do navegador
 
 Uma view e um componente podem guardar estado no navegador e ler dados do navegador. Os dois rodam no servidor, e o código que o compilador leva ao navegador segue as mesmas regras.
@@ -588,6 +598,17 @@ Com `--css tailwind`, o `application.css` começa com:
 ## Navegação
 
 Um `<a href>` para uma view do mesmo projeto troca a página sem recarregar: o runtime busca o HTML, troca o `<body>` e atualiza o histórico. Para forçar a navegação comum, use `data-reload` no link. Links com `download` também seguem o caminho normal.
+
+### Formulários sem JavaScript
+
+Um `<form method="post">` funciona sem o runtime: post, redirect e get. O endpoint que o recebe tem `body Schema, form: true` e `redirects` (veja [Formulários HTML]({{ '/guide/endpoints/' | relative_url }}#formulários-html)): responde `303` e o navegador abre a página seguinte com um `GET`. O token do `:csrf` vai num campo oculto `authenticity_token`; o endpoint da página o lê com `Boto::Plugins::Csrf.token(env)` e o devolve à view:
+
+```ruby
+def call(failed:) = { csrf_token: Boto::Plugins::Csrf.token(env), demo: Kitchen::Demo::Accounts.listed(app.env) }
+```
+{: data-file="examples/kitchen/apps/kitchen/src/endpoints/login/show.rb" }
+
+Um state de view com nome de segredo (`csrf_token`) ganha um aviso do `boto check`, então a view do `kitchen` o guarda num state chamado `authenticity`.
 
 ## Atualizações ao vivo
 

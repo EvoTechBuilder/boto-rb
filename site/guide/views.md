@@ -325,6 +325,16 @@ The boot checks a `source` and names the class and the endpoint in the message:
 
 The same endpoint can be the `source` of a component and an endpoint of the public API (the `Me::Show` of the fixture serves both). It runs with the endpoint's plugins (`:auth`, `authorize`, `rate_limit`) and with the principal of the request. A 403 or a 404 of the `source` at the mount is the error page; on a `subscribe` signal, the component keeps its last state and the error goes to the log.
 
+An endpoint with [`redirects`]({{ '/guide/endpoints/' | relative_url }}#redirect) comes back to `call_endpoint` as a `Boto::Endpoint::Redirect` (`location`, `status`), without being followed. The action decides what to do, for example navigate:
+
+```ruby
+action def checkout
+  receipt = call_endpoint(ShopProject::Checkout::Start)
+  browser.navigate(receipt.location)
+end
+```
+{: data-file="gems/boto-rb-web/test/support/shop/src/views/products/index.rb" }
+
 ### Browser objects
 
 A view and a component can keep state in the browser and read the browser's data. Both run on the server, and the code the compiler sends to the browser keeps the same rules.
@@ -588,6 +598,17 @@ With `--css tailwind`, `application.css` starts with:
 ## Navigation
 
 An `<a href>` to a view of the same project changes the page without reloading: the runtime fetches the HTML, swaps the `<body>` and updates the history. To force the usual navigation, use `data-reload` on the link. Links with `download` also take the normal path.
+
+### Forms without JavaScript
+
+A `<form method="post">` works without the runtime: post, redirect and get. The endpoint that receives it has `body Schema, form: true` and `redirects` (see [HTML forms]({{ '/guide/endpoints/' | relative_url }}#html-forms)): it answers `303` and the browser opens the next page with a `GET`. The `:csrf` token goes in a hidden `authenticity_token` field; the page's endpoint reads it with `Boto::Plugins::Csrf.token(env)` and returns it to the view:
+
+```ruby
+def call(failed:) = { csrf_token: Boto::Plugins::Csrf.token(env), demo: Kitchen::Demo::Accounts.listed(app.env) }
+```
+{: data-file="examples/kitchen/apps/kitchen/src/endpoints/login/show.rb" }
+
+A view state with a secret's name (`csrf_token`) gets a `boto check` warning, so the `kitchen` view keeps it in a state called `authenticity`.
 
 ## Live updates
 

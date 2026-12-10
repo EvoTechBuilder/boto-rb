@@ -31,7 +31,8 @@ end
 |---|---|
 | `get`, `post`, `put`, `patch`, `delete`, `query` | Verb and route. `HEAD` answers from `get`. |
 | `param :name, Type, ...` | Typed param. Path params come from the route; the others come from the query string or the JSON body. Options: `required: false`, `default:`, `min:`, `max:`, `enum:` and `pattern:`. Lists use brackets: `[Integer]`. |
-| `body Schema` | Body validated by the schema, passed to `call` as `body:`. |
+| `body Schema` | Body validated by the schema, passed to `call` as `body:`. With `form: true`, it also accepts an HTML form (see [HTML forms](#html-forms)). |
+| `redirects` / `redirect_to "/path"` | The endpoint can answer with a redirect (see [Redirect](#redirect)). |
 | `returns Schema` / `returns [Schema]` | Serializes the output. Without `returns`, the return value becomes JSON as is, and `nil` becomes `204`. |
 | `status 201` | Success status. |
 | `summary "..."` / `errors 404, 409` | Documentation in the OpenAPI. |
@@ -58,6 +59,58 @@ class Pedidos::Users::Search < Boto::Endpoint
 end
 ```
 {: data-file="apps/pedidos/src/endpoints/users/search.rb" }
+
+## Redirect
+
+`redirects` declares that the endpoint can answer with a redirect, and `redirect_to(path, status: 303)` builds it: `call` returns it. It combines with `returns` (the endpoint returns the value in one case and the redirect in another) and is refused together with `events`. The login of the `kitchen` example redirects to the board or back to the form:
+
+```ruby
+class Kitchen::Login::Create < Boto::Endpoint
+  post "/login"
+  skip :auth
+  rate_limit limit: 5, period: 60, key: :email
+  body Kitchen::LoginInputSchema, form: true
+  redirects
+
+  HOME = "/"
+  FAILED = "/login?failed=true"
+
+  def call(body:)
+    result = Kitchen::Login::Authenticate.call(body, demo_enabled: Kitchen::Demo::Accounts.enabled?(app.env))
+    return redirect_to(FAILED) if result.failure?
+
+    env["rack.session"][Kitchen::Middlewares::Auth::SessionUser::USER_KEY] = result.value.id
+    redirect_to(HOME)
+  end
+end
+```
+{: data-file="examples/kitchen/apps/kitchen/src/endpoints/login/create.rb" }
+
+- **Status:** `303` by default (the browser follows with a `GET`); `302`, `307` and `308` are accepted, and another value raises `ArgumentError`.
+- **Only paths of the same site:** the path starts with `/`, not with `//` nor `/\`, and has no control character. A full URL raises `ArgumentError`, so a redirect never takes the user to another site.
+- **Prefix:** the `SCRIPT_NAME` (the gateway's `/<project>`) goes into the `Location` by itself: the endpoint writes `/board`.
+- **Cookies:** the `Set-Cookie` of the endpoint (`set_cookie`, the `:sessions` session) goes in the redirect.
+- **Without `redirects`:** `redirect_to` raises `ArgumentError` in development and test, with the line to add; in production, it answers the redirect.
+- **OpenAPI:** the operation gets the `303` response with the `Location` header and `x-boto-redirect: true`. The spa's [TypeScript client]({{ '/guide/spa/' | relative_url }}) returns `{ redirect }` on it.
+- **In the same process:** `call_endpoint` in a [view]({{ '/guide/views/' | relative_url }}) receives a `Boto::Endpoint::Redirect` (`location`, `status`), without following it.
+
+## HTML forms
+
+`body Schema, form: true` makes the endpoint accept an HTML form (`application/x-www-form-urlencoded`) besides JSON. The form posts to the endpoint, without JavaScript, and the fields go through the same schema: `"42"` becomes `Integer`, `"true"` becomes `Boto::Boolean`, `"9.90"` becomes `BigDecimal`, and a wrong field answers the same `422`. Nested names follow Rack: `address[city]` for a nested schema and `tags[]` for a list. Fields the schema does not declare, such as the `authenticity_token`, are discarded.
+
+```html
+<form method="post" action="/login" class="mt-4 space-y-3">
+  <input type="hidden" name="authenticity_token" [value]="authenticity">
+```
+{: data-file="examples/kitchen/apps/kitchen/src/views/login/show.html.erb" }
+
+- **Checkbox:** an unchecked box is not sent, so its `Boto::Boolean` field needs `required: false` (it arrives as `nil`).
+- **Limits:** the body is read up to 1 MiB (`413` above); a malformed body answers `400`.
+- **With files:** a schema with `Boto::FormFile` already accepts `multipart/form-data`, the form with files; `form: true` on it is refused at boot.
+- **OpenAPI:** the `requestBody` lists `application/json` and `application/x-www-form-urlencoded`, with the same schema. The spa's TypeScript client keeps sending JSON.
+
+A form on another site can post to the endpoint with the session cookie. In a project with `:sessions`, use the `:csrf` plugin, which reads the `authenticity_token` field of the form; `boto check` warns about an endpoint with `form: true` in a project with `:sessions` and without `:csrf`, or with `skip :csrf`.
+{: .warning }
 
 ## Cookies
 

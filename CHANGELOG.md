@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb`: `redirects` and `redirect_to(path, status: 303)` in the endpoint answer a redirect to a path of the same site (`302`, `303`, `307` or `308`), with the `SCRIPT_NAME` in the `Location` and the endpoint's cookies; the OpenAPI gets the `303` response with `x-boto-redirect`, and `call_endpoint` and `Builder#invoke` receive a `Boto::Endpoint::Redirect` without following it (proposal 0065).
+- `boto-rb-cli`: the TypeScript client of an operation with `redirects` does not follow the redirect and returns `{ redirect }` (proposal 0065).
+- `boto-rb`: `body Schema, form: true` accepts an HTML form (`application/x-www-form-urlencoded`) besides JSON, with the same coercion and `422`, `400` for a malformed body and `413` above 1 MiB; it reuses the form `:csrf` already read and is refused with `Boto::FormFile`; the OpenAPI lists both content types (proposal 0066).
+- `boto-rb-cli`: `boto check` warns about an endpoint with `form: true` in a project with `:sessions` and without `:csrf`, or with `skip :csrf` (proposal 0066).
+
 ### Fixed
 
 - `boto-rb-redis`: a lambda in `url:` of `PubSubStore` is read on `start` and of `RateLimitStore` on first use, no longer when the store is built, so `boto check` and `boto openapi` build an app whose production config names `REDIS_URL` without the variable.

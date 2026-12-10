@@ -59,6 +59,8 @@ import { pedidos } from "./api/pedidos/client";
 
 A base do cliente é `/<ref>`, o mesmo prefixo do proxy do Vite. Uma variável de build `VITE_BOTO_API_<REF>` (por exemplo `VITE_BOTO_API_PEDIDOS`) troca essa base, para quando a API fica em outra origem. O `createClient` aceita `headers`, um objeto ou uma função que devolve os cabeçalhos, para mandar um token, por exemplo.
 
+Uma operação cujo endpoint tem [`redirects`]({{ '/guide/endpoints/' | relative_url }}#redirect) não segue o redirect: devolve `{ redirect }`. O navegador esconde o `Location` de um redirect que ele não segue, então ali o `redirect` é `null`: a chamada só sabe que o servidor redirecionou. Fora do navegador (Node, testes), ele traz o `Location`.
+
 Dois pontos importam:
 
 - **Nunca edite `src/api/` à mão.** A pasta é escrita só pelo Boto e é comparada a cada build. Quando o contrato de uma API muda, o build do frontend quebra onde o cliente deixou de bater com os tipos. Depois de uma mudança no contrato, rode `boto client` de novo.

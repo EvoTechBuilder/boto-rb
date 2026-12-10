@@ -2,7 +2,7 @@
 
 Proposta: [0065](../proposals/0065-endpoint-redirect.md) (aprovada).
 
-Status: em andamento
+Status: concluído
 
 ## Objetivo
 
