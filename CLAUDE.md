@@ -53,15 +53,19 @@ Escolhidos no `boto add <template>`:
   `mount(value)`; `Boto::Component` (`state`, `input`, `computed`, `arg` +
   `action def`, `selector`, `subscribe`, `emit`, `source Endpoint, **map`,
   `call_endpoint`); templates `.html.erb` compilados (Prism) para JS no subconjunto
-  que o navegador roda, o resto vira bloco renderizado no servidor;
-  `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
+  que o navegador roda (`/` e `%` só entre inteiros, por `R.div`/`R.mod`;
+  `csrf_token` lê a `<meta name="csrf-token">`), o resto vira bloco
+  renderizado no servidor; `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
   HKDF de `BOTO_SECRET_KEY`), ações em `POST <base>/_boto/web`, ao vivo por
   SSE em `GET <base>/_boto/web/events` (`subscribe` + `:pubsub`), runtime em
   `/boto-web/` (orçamento de 16 KB em gzip, `scripts/size.js`), imagens e
   fontes de `src/assets/` em `/boto-web/assets/:name` (proposta 0060:
   `Boto::Web::ProjectAssets`, lidas no boot, `?v=<digest>` com `immutable`,
   `nosniff` e CSP no SVG; o `asset_path` só existe no layout, que tem o
-  `SCRIPT_NAME`), CSS com
+  `SCRIPT_NAME`); componentes no layout (proposta 0067: o seletor vira o
+  componente com snapshot e `data-layout`, ações pelo caminho `_layout`
+  que o `ChildPath` confere no layout da view; o layout lê `cookies[:nome]`
+  e `csrf_token`), CSS com
   escopo por componente e Tailwind opcional (`--css tailwind`, gem
   `tailwindcss-ruby` no Gemfile do projeto). Entra no app pela
   `Boto::Web::AppExtension` (`Boto::AppExtensions`), só em projeto com a
@@ -79,7 +83,7 @@ Escolhidos no `boto add <template>`:
   (`RequestCookies`, recusa o cookie do `:sessions`), `browser`
   (`Boto::Web::Browser`: leituras e comandos `navigate`, `replace`, `back`,
   `copy`, `focus`, `scroll_to` da ação) e `state ..., store: :local |
-  :session | :cookie`; `action def nome(event)` recebe um
+  :session | :cookie` (`cookie: :nome` fixa o nome do cookie); `action def nome(event)` recebe um
   `Boto::View::Event`. Ações, `refresh` (vira `reload`) e SSE passam pela
   pilha do endpoint espelhado (`ViewAction`, `EventsEndpoint`, `Mirror`);
   os params do endpoint ficam assinados no snapshot; componentes com
@@ -737,8 +741,8 @@ planos em `docs/plans/`.
   o retorno do endpoint (proposta 0058: `Boto::View`, `source`,
   `call_endpoint`, objetos do navegador; `Boto::PageEndpoint` saiu).
 - **2.x (em andamento)**: exemplos em `examples/` (proposta 0056), que
-  trouxeram o redirect no endpoint (0065) e o corpo de formulário HTML
-  (0066), e o beta num serviço real da Evo.
+  trouxeram o redirect no endpoint (0065), o corpo de formulário HTML
+  (0066) e os componentes no layout (0067), e o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
