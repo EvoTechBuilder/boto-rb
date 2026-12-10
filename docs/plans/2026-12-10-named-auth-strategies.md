@@ -49,8 +49,7 @@ o OpenAPI mostra o esquema `admin`.
   o core não depende da gem de segurança, então o teste de ponta a ponta
   fica nela, como o `openapi_security_test.rb`).
 - **Comportamento:**
-  - `endpoint_auth`: se o `:auth` do projeto (em `@endpoint_plugins`, mesmo
-    que o endpoint dê `skip :auth`) responde a `named_strategy?` e tem o
+  - `endpoint_auth`: se o `:auth` do projeto (em `@endpoint_plugins`) responde a `named_strategy?` e tem o
     nome, usa `project_auth.for_strategy(name)`; com opções no
     `authenticate` junto, levanta `ArgumentError` no boot. Senão, o caminho
     de hoje.
@@ -60,8 +59,7 @@ o OpenAPI mostra o esquema `admin`.
 - **Testes (integração):** um app com `:auth` de bearer (parceiro) e
   `strategies: { admin: jwt }`; endpoint `authenticate :admin` aceita o JWT
   e recusa o bearer (401); endpoint comum aceita o bearer e recusa o JWT;
-  token expirado e assinado com outro segredo dão 401; `skip :auth` com
-  `authenticate :admin` funciona; nome inexistente e nome com opções param o
+  token expirado e assinado com outro segredo dão 401; nome inexistente e nome com opções param o
   boot; dois endpoints compartilham a mesma estratégia; o OpenAPI tem os
   esquemas `bearer` e `admin` e o `security` certo em cada endpoint.
 - **Depende de:** 1.

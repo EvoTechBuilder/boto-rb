@@ -11,6 +11,7 @@ module Boto
       VIEW_RETURNS = "%<name>s needs returns to have a view"
       VIEW_EVENTS = "%<name>s declares events, so it cannot have a view"
       VIEW_TAKEN = "%<name>s already has a view"
+      NAMED_AUTH_OPTIONS = "authenticate %<strategy>s uses a strategy of config/plugins.rb; its options go there"
 
       attr_reader :endpoints, :versions, :routes, :plugins_by_endpoint, :auth_by_endpoint, :versions_by_endpoint
 
@@ -217,9 +218,27 @@ module Boto
 
       def endpoint_auth(endpoint)
         strategy, options = endpoint.authentication
+        return named_auth(strategy, options) if named_strategy?(strategy)
+
         Configuration.new(env_name: @env_name, env: @env)
                      .declare_plugin(AUTH_PLUGIN, strategy: strategy, **options)
                      .plugin(AUTH_PLUGIN)
+      end
+
+      # A named strategy is declared once in config/plugins.rb, so the endpoint borrows it and cannot set options.
+      def named_auth(strategy, options)
+        raise ArgumentError, format(NAMED_AUTH_OPTIONS, strategy: strategy.inspect) unless options.empty?
+
+        project_auth.for_strategy(strategy)
+      end
+
+      def named_strategy?(strategy)
+        auth = project_auth
+        auth.respond_to?(:named_strategy?) && auth.named_strategy?(strategy)
+      end
+
+      def project_auth
+        @endpoint_plugins.find { |plugin| plugin.class.plugin_name == AUTH_PLUGIN }
       end
     end
   end

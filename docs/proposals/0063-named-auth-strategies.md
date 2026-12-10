@@ -126,7 +126,7 @@ projeto) e a referência do `:auth` (`strategies:`).
   nomeada e recusa uma que não é JWT.
 - `boto-rb`: endpoint com `authenticate :admin` usa a estratégia nomeada (a
   mesma instância em dois endpoints); nome inexistente e nome com opções
-  param o boot; `skip :auth` com `authenticate :admin` funciona; o OpenAPI
+  param o boot (`skip :auth` com `authenticate` já é recusado pelo DSL); o OpenAPI
   tem o esquema `admin` e o `security` do endpoint.
 - `examples/clinic-api`: parceiro e admin no mesmo projeto, com os testes de
   ataque acima.

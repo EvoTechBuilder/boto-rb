@@ -94,6 +94,12 @@ module Boto
     end
 
     # The name of a strategy's security scheme: its class name in snake_case (Auth::ApiKey -> "api_key").
+    # A named strategy of the project's :auth (authenticate :admin) is documented under its own name.
+    def self.auth_scheme_name(auth)
+      named = auth.scheme_name if auth.respond_to?(:scheme_name)
+      named || scheme_name(auth.strategy)
+    end
+
     def self.scheme_name(strategy)
       class_name = strategy.class.name.split(NAMESPACE_SEPARATOR).last
       class_name.gsub(CAMEL_ACRONYM_BOUNDARY, SNAKE_JOIN).gsub(CAMEL_WORD_BOUNDARY, SNAKE_JOIN).downcase
@@ -107,7 +113,7 @@ module Boto
     end
 
     def self.security_schemes(auths)
-      auths.map { |auth| [scheme_name(auth.strategy), auth.strategy.security_scheme] }
+      auths.map { |auth| [auth_scheme_name(auth), auth.strategy.security_scheme] }
            .uniq.sort_by(&:first).to_h
     end
 

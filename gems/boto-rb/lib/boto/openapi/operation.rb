@@ -36,7 +36,7 @@ module Boto
       def security
         return [] unless @auth
 
-        [{ OpenAPI.scheme_name(@auth.strategy) => [] }]
+        [{ OpenAPI.auth_scheme_name(@auth) => [] }]
       end
 
       def definitions
