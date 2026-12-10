@@ -108,7 +108,10 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[webapi api], cwd: dir).call
 
-      error = assert_raises(KeyError) { with_api_app(dir, env_name: "production") { flunk "booted" } }
+      # The tokens are read when :auth starts, so the database of production must be reachable first.
+      env = { "DATABASE_URL" => "sqlite://#{File.join(dir, "production.sqlite3")}" }
+      error = assert_raises(Boto::App::BootError) { with_api_app(dir, env_name: "production", env:) { flunk "booted" } }
+      assert_includes error.message, "plugin :auth failed to start"
       assert_includes error.message, "API_TOKENS"
     end
   end

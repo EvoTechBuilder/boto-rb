@@ -65,8 +65,9 @@ module Boto
           Boto::Templates.http?(project.template)
         end
 
+        # The contract needs no plugin started: no database, no secret read from the environment.
         def document(boot, project, options)
-          app = boot.app(project.name, env_name: ENV_NAME, error_output: err)
+          app = boot.app(project.name, env_name: ENV_NAME, error_output: err, start: false)
           return full_document(app, project, options[:api_version]) unless options[:api]
 
           version = known_api_version(app, project, options[:api])

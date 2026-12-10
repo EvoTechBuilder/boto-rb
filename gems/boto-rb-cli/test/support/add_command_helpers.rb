@@ -44,9 +44,9 @@ module AddCommandHelpers
   end
 
   # Boots the generated api with an empty env, so the test never reads or writes the real ENV.
-  def with_api_app(dir, env_name:, warn_output: StringIO.new)
+  def with_api_app(dir, env_name:, env: {}, warn_output: StringIO.new)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(dir, "Botofile")),
-                          root: dir, env: {}, warn_output: warn_output)
+                          root: dir, env: env, warn_output: warn_output)
     yield boot.app("api", env_name: env_name)
   ensure
     boot&.shutdown
