@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Runs the solution in development with the demo on and a temporary database, signs the two demo accounts in with the
+# CSRF token of the login form, reads the pages as HTML, places an order and checks that the open board stream gets
+# it, then checks that the management UI has the telemetry of the board's page.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=$(mktemp -d)
+# shortcut: the solution takes the default port of its web project (3000); `boto run` ignores the process PORT when it
+# serves the solution, so a fixed port needs a PORT in the project's .env. The management UI port is BOTO_MANAGEMENT_PORT.
+url="http://127.0.0.1:3000"
+management_port=${SMOKE_MANAGEMENT_PORT:-3900}
+management_url="http://127.0.0.1:$management_port"
+waiter_jar="$out/waiter.jar"
+cook_jar="$out/cook.jar"
+pid=
+stream=
+
+stop() {
+  if [ -n "$stream" ]; then kill "$stream" 2>/dev/null || true; fi
+  if [ -n "$pid" ]; then kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null || true; fi
+  rm -rf "${out:?}"
+}
+trap stop EXIT
+
+# Fails with the response body, so a broken request shows why.
+request() {
+  local expected=$1; shift
+  local body status
+  body=$(curl -sS -w '\n%{http_code}' "$@")
+  status=${body##*$'\n'}
+  body=${body%$'\n'*}
+  if [ "$status" != "$expected" ]; then
+    echo "smoke: expected $expected, got $status from curl $*: $body" >&2
+    exit 1
+  fi
+  echo "$body"
+}
+
+# Reads a value from JSON on stdin with a Ruby expression on `data`.
+json_value() { ruby -EUTF-8 -rjson -e "data = JSON.parse(STDIN.read); puts($1)"; }
+
+# The CSRF token of a page, from its <meta name="csrf-token">; a page without one is a failure.
+csrf_token() {
+  ruby -EUTF-8 -rcgi -e 'token = STDIN.read[/<meta name="csrf-token" content="([^"]+)"/, 1] or abort("no csrf-token meta")
+                 print CGI.unescapeHTML(token)'
+}
+
+# The signed snapshot of the page's view, the param of its live stream.
+view_snapshot() {
+  ruby -EUTF-8 -rcgi -e 'snapshot = STDIN.read[/<boto-view[^>]*data-snapshot="([^"]+)"/, 1] or abort("no boto-view snapshot")
+                 print CGI.unescapeHTML(snapshot)'
+}
+
+# Signs in through the login form, the way a browser does: the token comes from the page, the session in the jar.
+sign_in() {
+  local jar=$1 login=$2 password=$3 token
+  token=$(request 200 -c "$jar" -b "$jar" -H "Accept: text/html" "$url/login" | csrf_token)
+  request 303 -c "$jar" -b "$jar" -X POST \
+    --data-urlencode "email=$login" --data-urlencode "password=$password" \
+    --data-urlencode "authenticity_token=$token" "$url/login" > /dev/null
+}
+
+cd "$root"
+export BOTO_DEMO=1 DATABASE_URL="sqlite://$out/kitchen.sqlite3"
+bin/boto db migrate > "$out/migrate.log" 2>&1 || { cat "$out/migrate.log"; exit 1; }
+bundle exec ruby apps/kitchen/script/seed_demo.rb > "$out/seed.log" 2>&1 || { cat "$out/seed.log"; exit 1; }
+
+BOTO_MANAGEMENT_PORT=$management_port bin/boto run > "$out/run.log" 2>&1 &
+pid=$!
+
+curl -s --retry 60 --retry-connrefused --retry-delay 1 -o /dev/null "$url/health/live" || { cat "$out/run.log"; exit 1; }
+request 200 "$url/health/ready" > /dev/null
+
+demo=$(request 200 "$url/demo")
+waiter=$(echo "$demo" | json_value 'data.find { _1["role"] == "waiter" }["login"]')
+cook=$(echo "$demo" | json_value 'data.find { _1["role"] == "cook" }["login"]')
+password=$(echo "$demo" | json_value 'data.find { _1["role"] == "waiter" }["password"]')
+
+sign_in "$waiter_jar" "$waiter" "$password"
+sign_in "$cook_jar" "$cook" "$password"
+
+waiter_page=$(request 200 -b "$waiter_jar" -H "Accept: text/html" "$url/orders/new")
+echo "$waiter_page" | grep -q "data-layout" || { echo "smoke: the waiter's page has no layout header" >&2; exit 1; }
+request 200 -b "$cook_jar" -H "Accept: text/html" "$url/board" > "$out/board.html"
+
+dish=$(request 200 -b "$waiter_jar" "$url/orders/new" | json_value 'data["dishes"].first["id"]')
+csrf=$(echo "$waiter_page" | csrf_token)
+
+# The stream stays open until --max-time; the order is placed while it is open.
+view=$(view_snapshot < "$out/board.html")
+curl -sN --max-time 5 -b "$cook_jar" --get --data-urlencode "view=$view" "$url/_boto/web/events" > "$out/events.txt" &
+stream=$!
+sleep 1
+request 201 -X POST -b "$waiter_jar" -H "Content-Type: application/json" -H "X-CSRF-Token: $csrf" \
+  -d "{\"table_number\":1,\"items\":[{\"dish_id\":$dish,\"quantity\":1}]}" "$url/orders" > /dev/null
+wait "$stream" || true
+stream=
+grep -q "event: order" "$out/events.txt" || { echo "smoke: the board stream got no order event" >&2; cat "$out/events.txt" >&2; exit 1; }
+
+request 200 "$management_url/" > /dev/null
+# shortcut: the batch is polled from the management UI's JSON api, because in development the agent hands batches over
+# in the same process and never posts them to /ingest.
+for _ in $(seq 30); do
+  curl -s "$management_url/monitor/services/kitchen/routes.json" | grep -q "/board" && break
+  sleep 1
+done
+curl -s "$management_url/monitor/services/kitchen/routes.json" | grep -q "/board" \
+  || { echo "smoke: the management UI has no telemetry of /board" >&2; cat "$out/run.log" >&2; exit 1; }
+
+echo "smoke: kitchen passed"

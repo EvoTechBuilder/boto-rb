@@ -4,6 +4,8 @@
 # hosts needs ALLOWED_HOSTS outside development (a comma list); config/environments/<env>/plugins.rb changes them.
 Boto::Plugin.configure do |plugin|
   plugin.use :health
+  # The monitoring agent: in development the batches go to the management UI of `boto run` (port 3900).
+  plugin.use :telemetry
   plugin.use :hosts, allow: plugin.env.fetch("ALLOWED_HOSTS", "").split(",").reject(&:empty?)
   plugin.use :secure_headers
   plugin.use :sessions

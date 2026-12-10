@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [store, taskboard, clinic-api]
+        example: [store, taskboard, clinic-api, kitchen]
     defaults:
       run:
         working-directory: examples/${{ matrix.example }}

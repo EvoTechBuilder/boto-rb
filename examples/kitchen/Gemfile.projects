@@ -3,6 +3,7 @@
 gem "boto-rb-data", "~> 2.2.0", group: [:boto_project_kitchen]
 gem "boto-rb-redis", "~> 2.2.0", group: [:boto_project_kitchen]
 gem "boto-rb-security", "~> 2.2.0", group: [:boto_project_kitchen]
+gem "boto-rb-telemetry", "~> 2.2.0", group: [:boto_project_kitchen]
 gem "boto-rb-web", "~> 2.2.0", group: [:boto_project_kitchen]
 gem "sqlite3", "~> 2.0", group: [:boto_project_kitchen]
 gem "tailwindcss-ruby", "~> 4.0", group: [:boto_project_kitchen]
