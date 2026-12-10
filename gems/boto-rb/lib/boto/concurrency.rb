@@ -5,6 +5,8 @@ module Boto
   # Results come back in the order of the callables, and the first error by that order is the one raised.
   module Concurrency
     TRANSACTION_KEY = :"boto.transaction"
+    # The mark inside Boto::Repository.test_transaction: publish accepts it, concurrently refuses it.
+    TEST_TRANSACTION = :test
     TRANSACTION_MESSAGE = "concurrently cannot run inside a repository transaction: " \
                           "the blocks would use other connections and write outside it"
     TIMEOUT_MESSAGE = "concurrently timed out after %<seconds>s seconds"

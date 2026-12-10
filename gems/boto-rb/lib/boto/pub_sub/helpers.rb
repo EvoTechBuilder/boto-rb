@@ -16,7 +16,7 @@ module Boto
 
       # Returns how many subscriptions took the message; 0 when the store was down and on_publish_error is :log.
       def publish(channel, event, data, id: nil)
-        raise TransactionError, TRANSACTION_MESSAGE if Fiber[Boto::Concurrency::TRANSACTION_KEY]
+        raise TransactionError, TRANSACTION_MESSAGE if inside_transaction?
 
         plugin = pub_sub_plugin
         payload = Boto::PubSub.encode(event, data, id)
@@ -38,6 +38,12 @@ module Boto
 
         plugin.error_output.puts(format(PUBLISH_FAILED_LOG, channel:, detail: error.message))
         0
+      end
+
+      # The test transaction always rolls back and marks the fiber with TEST_TRANSACTION, so publish may run in it.
+      def inside_transaction?
+        mark = Fiber[Boto::Concurrency::TRANSACTION_KEY]
+        mark && mark != Boto::Concurrency::TEST_TRANSACTION
       end
 
       def pub_sub_plugin

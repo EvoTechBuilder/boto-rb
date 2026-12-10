@@ -75,6 +75,16 @@ class Boto::PubSub::HelpersTest < Minitest::Test
     end
   end
 
+  def test_publish_inside_test_transaction_delivers
+    subscription = HelpersNotify::Listener.call.value
+
+    with_transaction(Boto::Concurrency::TEST_TRANSACTION) do
+      assert_equal 1, HelpersShop::Charge.call(7).value
+    end
+
+    assert_equal :paid, subscription.pop(timeout: 0).event
+  end
+
   def test_transaction_flag_is_restored_after_the_check
     with_transaction(true) { assert_raises(Boto::PubSub::TransactionError) { HelpersShop::Charge.call(1) } }
 

@@ -67,6 +67,15 @@ module Boto
       Fiber[Concurrency::TRANSACTION_KEY] = previous
     end
 
+    def test_test_transaction_still_raises_transaction_error
+      previous = Fiber[Concurrency::TRANSACTION_KEY]
+      Fiber[Concurrency::TRANSACTION_KEY] = Concurrency::TEST_TRANSACTION
+
+      assert_raises(Concurrency::TransactionError) { Concurrency.run([-> { 1 }]) }
+    ensure
+      Fiber[Concurrency::TRANSACTION_KEY] = previous
+    end
+
     def test_empty_list_returns_empty_array
       assert_equal [], Concurrency.run([])
     end
