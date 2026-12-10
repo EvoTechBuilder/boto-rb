@@ -661,6 +661,11 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     a subclasse; uma estratégia por endpoint. Segredo em lambda (`secret:`,
     `tokens:`, `credentials:`, `keys:`, `public_key:`) é lido no `start` do
     `:auth` (`load!`) ou no primeiro uso; valor literal, ao configurar.
+    Estratégias com nome (proposta 0063): `plugin.use :auth, strategies: {
+    admin: { strategy: :jwt, ... } }` no `config/plugins.rb` (com o env do
+    projeto); o endpoint usa com `authenticate :admin` (sem opções; nome de
+    esquema embutido é recusado), o login assina com `issue_token(...,
+    strategy: :admin)` e o OpenAPI mostra o esquema `admin`.
   - **No endpoint:** `authorize { |principal, id:| }` (403, montado no boot
     num `Guard` do `Entry`), `rate_limit limit:, period:, key:` (store do
     `:rate_limit` do projeto, chave em digest, conta antes do `authorize`,

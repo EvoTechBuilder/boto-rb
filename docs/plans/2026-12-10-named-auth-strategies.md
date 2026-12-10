@@ -1,6 +1,6 @@
 # Plano: estratégias de autenticação com nome
 
-Proposta: [0063](../proposals/0063-named-auth-strategies.md). Status: em revisão.
+Proposta: [0063](../proposals/0063-named-auth-strategies.md). Status: concluído.
 
 ## Objetivo
 
