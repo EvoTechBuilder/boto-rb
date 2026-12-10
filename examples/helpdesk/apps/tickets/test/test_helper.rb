@@ -43,11 +43,28 @@ module TicketsSupport
                                                            secret: TEST_ENV.fetch("JWT_SECRET"), clock:)
   end
 
-  def http(method, path, body: nil, token: nil, env: {})
+  def http(method, path, body: nil, token: nil, cookie: nil, env: {})
     env = { "CONTENT_TYPE" => "application/json" }.merge(env)
     env["HTTP_AUTHORIZATION"] = "Bearer #{token}" if token
+    env["HTTP_COOKIE"] = "refresh_token=#{cookie}" if cookie
     env[:input] = JSON.generate(body) if body
     Rack::MockRequest.new(APP).request(method.to_s.upcase, path, env)
+  end
+
+  # The Set-Cookie line of the refresh cookie in a response, or nil when the response sets none.
+  def refresh_set_cookie(response)
+    response.headers["set-cookie"].to_s.split("\n").find { _1.start_with?("refresh_token=") }
+  end
+
+  # The value the browser keeps: what the response sets, up to the first attribute.
+  def refresh_value(response) = refresh_set_cookie(response)&.then { _1[/\Arefresh_token=([^;]*)/, 1] }
+
+  # A refresh token of a family, stored as the endpoints store it; the raw token is what the test sends back.
+  def stored_refresh(user, expires_at: Time.now + 3600, family: Boto::Security::Token.random)
+    token = Boto::Security::Token.random
+    Tickets::RefreshTokenRepository.create(user_id: user.id, family:, expires_at:,
+                                           token_digest: Tickets::Sessions::TokenDigest.of(token))
+    token
   end
 
   # One file part of a multipart/form-data body: the bytes are what the type is sniffed from.

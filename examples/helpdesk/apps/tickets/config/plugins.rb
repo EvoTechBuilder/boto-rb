@@ -12,7 +12,9 @@ Boto::Plugin.configure do |plugin|
   # Public documentation: the description tells how to get in, with the demo accounts (BOTO_DEMO=1 only).
   plugin.use :openapi, auth: false, title: "Helpdesk tickets API",
                        description: "Customers open tickets and talk to the agents; agents take the queue.\n\n" \
-                                    "Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`.\n\n" \
+                                    "Sign in with `POST /auth/login`, then send `Authorization: Bearer <token>`. " \
+                                    "The refresh token comes in an HttpOnly cookie: `POST /auth/refresh` renews " \
+                                    "both tokens and `POST /auth/logout` ends the session.\n\n" \
                                     "Demo customer: `customer@helpdesk.example` / `demo-customer-2026`.\n\n" \
                                     "Demo agent: `agent@helpdesk.example` / `demo-agent-2026`.\n\n" \
                                     "The demo accounts exist only with BOTO_DEMO=1; `GET /demo` lists them."

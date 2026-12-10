@@ -24,6 +24,32 @@ class Tickets::Auth::LoginTest < Minitest::Test
     assert_equal 200, http(:get, "/queue", token:).status
   end
 
+  def test_the_refresh_token_comes_in_the_cookie_and_not_in_the_body
+    response = login(new_user.email)
+    token = refresh_value(response)
+
+    refute_nil token
+    refute_includes response.body, token
+  end
+
+  def test_the_refresh_cookie_has_its_attributes
+    # Rack writes the attributes in lowercase, and the attribute names are not case-sensitive in a Set-Cookie.
+    cookie = refresh_set_cookie(login(new_user.email)).downcase
+
+    assert_includes cookie, "httponly"
+    assert_includes cookie, "samesite=strict"
+    assert_includes cookie, "path=/auth"
+    assert_includes cookie, "secure"
+    assert_includes cookie, "max-age=#{Tickets::Sessions::Lifetimes::REFRESH_SECONDS}"
+  end
+
+  def test_only_the_digest_of_the_refresh_token_is_stored
+    token = refresh_value(login(new_user.email))
+
+    assert Tickets::RefreshTokenRepository.find_by(:token_digest, Tickets::Sessions::TokenDigest.of(token))
+    assert_nil Tickets::RefreshTokenRepository.find_by(:token_digest, token)
+  end
+
   def test_a_wrong_password_is_401
     assert_equal 401, login(new_user.email, "wrong-password").status
   end
