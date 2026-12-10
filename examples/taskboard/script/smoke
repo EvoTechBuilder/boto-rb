@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Prepares tasks the way its Dockerfile does, starts it in production with the demo on, signs in with the demo account,
+# moves a card and checks that the board's stream delivers the move.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=$(mktemp -d)
+port=${SMOKE_PORT:-4568}
+url="http://127.0.0.1:$port"
+pid=
+stream=
+
+stop() {
+  [ -n "$stream" ] && kill "$stream" 2>/dev/null
+  [ -n "$pid" ] && kill "$pid" 2>/dev/null && wait "$pid" 2>/dev/null
+  rm -rf "${out:?}"
+}
+trap stop EXIT
+
+# Fails with the response body, so a broken request shows why.
+request() {
+  local expected=$1; shift
+  local body status
+  body=$(curl -sS -w '\n%{http_code}' "$@")
+  status=${body##*$'\n'}
+  body=${body%$'\n'*}
+  if [ "$status" != "$expected" ]; then
+    echo "smoke: expected $expected, got $status from curl $*: $body" >&2
+    exit 1
+  fi
+  echo "$body"
+}
+
+# Reads a value from JSON on stdin with a Ruby expression on `data`.
+json_value() { ruby -rjson -e "data = JSON.parse(STDIN.read); puts($1)"; }
+
+cd "$root"
+bin/boto deploy prepare tasks --out "$out/tasks"
+
+cd "$out/tasks"
+# In the CI, the deployment bundle got the published gems of Boto: the ones built from the repository replace them.
+if [ -n "${BOTO_GEMS:-}" ]; then
+  gem install --local --ignore-dependencies --no-document --install-dir vendor/bundle/ruby/* "$BOTO_GEMS"/*.gem
+fi
+
+export BOTO_ENV=production BOTO_PROCESSES=1 PORT=$port BOTO_DEMO=1 DATABASE_URL="sqlite://$out/tasks.sqlite3"
+JWT_SECRET=$(ruby -rsecurerandom -e 'print SecureRandom.hex(32)')
+export JWT_SECRET
+unset BUNDLE_GEMFILE
+bundle exec boto db migrate
+bundle exec ruby apps/tasks/script/seed_demo.rb
+bundle exec boto deploy > "$out/deploy.log" 2>&1 &
+pid=$!
+
+curl -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "$url/health/live" || { cat "$out/deploy.log"; exit 1; }
+request 200 "$url/health/ready"
+request 401 "$url/boards"
+
+login=$(request 200 "$url/demo" | json_value 'data.first["login"]')
+password=$(request 200 "$url/demo" | json_value 'data.first["password"]')
+session=$(request 200 -X POST -H "Content-Type: application/json" \
+  -d "{\"email\":\"$login\",\"password\":\"$password\"}" "$url/sessions")
+token=$(echo "$session" | json_value 'data["token"]')
+auth=(-H "Authorization: Bearer $token" -H "Content-Type: application/json")
+
+board=$(request 200 "${auth[@]}" "$url/boards" | json_value 'data.find { _1["name"] == "Demo sprint" }["id"]')
+state=$(request 200 "${auth[@]}" "$url/boards/$board/columns")
+card=$(echo "$state" | json_value 'data["columns"].first["cards"].first["id"]')
+done_column=$(echo "$state" | json_value 'data["columns"].last["id"]')
+
+# The stream stays open until --max-time; the move happens while it is open.
+curl -sN --max-time 5 "${auth[@]}" "$url/boards/$board/events" > "$out/events.txt" &
+stream=$!
+sleep 1
+request 200 -X PATCH "${auth[@]}" -d "{\"column_id\":$done_column,\"position\":0}" "$url/boards/$board/cards/$card/move" > /dev/null
+wait "$stream" || true
+stream=
+grep -q "event: status" "$out/events.txt" || { echo "smoke: no status event" >&2; cat "$out/events.txt" >&2; exit 1; }
+grep -q "event: card_moved" "$out/events.txt" || { echo "smoke: no card_moved event" >&2; cat "$out/events.txt" >&2; exit 1; }
+
+request 200 -X QUERY "${auth[@]}" -d '{"text":"readme"}' "$url/boards/$board/cards/search" | grep -q "README"
+echo "smoke: taskboard passed"

@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [store]
+        example: [store, taskboard]
     defaults:
       run:
         working-directory: examples/${{ matrix.example }}
@@ -62,6 +62,20 @@ jobs:
 
       - name: Test
         run: bin/boto test
+
+      # Only an example with a spa: its typed client must match the APIs, and the spa must build.
+      - uses: actions/setup-node@v4
+        if: hashFiles(format('examples/{0}/apps/*/package-lock.json', matrix.example)) != ''
+        with:
+          node-version: "24"
+
+      - name: Frontends
+        if: hashFiles(format('examples/{0}/apps/*/package-lock.json', matrix.example)) != ''
+        run: |
+          bin/boto client --check
+          for lock in apps/*/package-lock.json; do
+            (cd "$(dirname "$lock")" && npm ci && npm test --if-present && npm run build)
+          done
 
       - name: Smoke
         run: script/smoke

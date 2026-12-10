@@ -2,4 +2,5 @@
 # add gems to apps/<project>/Gemfile (or libs/, workers/) and run `boto bundle`.
 gem "boto-rb-data", "~> 2.1.0", group: [:boto_project_tasks]
 gem "boto-rb-security", "~> 2.1.0", group: [:boto_project_tasks]
+gem "boto-rb-telemetry", "~> 2.1.0", group: [:boto_project_board]
 gem "sqlite3", "~> 2.0", group: [:boto_project_tasks]
