@@ -94,6 +94,7 @@ plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env
 | Opção | Padrão | Descrição |
 |---|---|---|
 | `strategy:` | obrigatório | `:basic`, `:bearer`, `:api_key`, `:jwt`, `:signature` ou uma subclasse de `Boto::Authentication`. |
+| `strategies:` | `{}` | Estratégias com nome, `{ admin: { strategy: :jwt, ... } }`, usadas por um endpoint com `authenticate :admin`. Um nome de esquema embutido é recusado. |
 
 As demais opções são repassadas à estratégia. Segredos aceitam um valor ou um callable, lido no boot.
 
@@ -120,7 +121,7 @@ As demais opções são repassadas à estratégia. Segredos aceitam um valor ou 
 
 ### Estratégia `:jwt`
 
-Valida assinatura, `exp`, e `iss` e `aud` quando informados. O algoritmo `none` é recusado. Com `secret:`, o projeto também emite tokens com `app.plugin(:auth).issue_token`.
+Valida assinatura, `exp`, e `iss` e `aud` quando informados. O algoritmo `none` é recusado. Com `secret:`, o projeto também emite tokens com `app.plugin(:auth).issue_token` (`strategy: :nome` assina com um `:jwt` nomeado).
 
 | Opção | Padrão | Descrição |
 |---|---|---|

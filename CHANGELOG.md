@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `boto-rb-data`: `Boto::Repository.test_transaction { ... }` isolates a test with a rollback (proposal 0061). A `publish` after an operation's commit runs inside it; a `publish` inside a `transaction` and `concurrently` are still refused, and it refuses to run inside another transaction. The generated repository test suggests it.
 - `boto-rb`: `Boto::Boot#app(name, start: false)` builds an app without starting its plugins, for the commands that read only its API contract (proposal 0062).
+- `boto-rb-security`: `plugin.use :auth, strategies: { admin: { strategy: :jwt, ... } }` declares strategies by name in `config/plugins.rb`, with the project env; an endpoint uses one with `authenticate :admin`, and `issue_token(..., strategy: :admin)` signs with it. OpenAPI documents it under its name (proposal 0063).
 
 ### Changed
 

@@ -53,6 +53,40 @@ A secret given as a lambda (`secret:`, `public_key:`, `tokens:`, `credentials:`,
   `authenticate`.
 - The old names (`Boto::Plugins::Auth::Jwt` and the others) were removed in 1.0.
 
+**Two authentications in one project.** When some endpoints take another
+kind of client (partners with a key, administrators with a JWT), declare the
+extra strategy by name in `strategies:` of the `:auth`, where the project env
+exists, and borrow it in the endpoint with `authenticate`:
+
+```ruby
+plugin.use :auth, strategy: Scheduling::Middlewares::Auth::PartnerKey,
+                  strategies: {
+                    admin: { strategy: :jwt, algorithms: %w[HS256],
+                             secret: -> { plugin.env.fetch("ADMIN_JWT_SECRET") } }
+                  }
+```
+{: data-file="apps/scheduling/config/plugins.rb" }
+
+```ruby
+class Scheduling::Admin::Partners::Index < Boto::Endpoint
+  get "/admin/partners"
+  authenticate :admin
+
+  def call = Scheduling::PartnerRepository.all
+end
+```
+{: data-file="apps/scheduling/src/endpoints/admin/partners/index.rb" }
+
+- The options stay in `config/plugins.rb`: `authenticate :admin, header: "X"`
+  stops the boot, and so does a name that does not exist. A name equal to a
+  built-in scheme (`:basic`, `:bearer`, `:api_key`, `:jwt`, `:signature`) is
+  refused, because the endpoint would be ambiguous.
+- Each named strategy is built once and reads its secrets when `:auth` starts,
+  like the main one. `config/environments/<env>/plugins.rb` changes it like any
+  other option.
+- The login signs with it: `app.plugin(:auth).issue_token(claims, expires_in: 3600, strategy: :admin)`.
+- OpenAPI documents it as a security scheme with its name (`admin`).
+
 **Authorization.** `authorize` runs after `:auth`, with the principal and the
 params the block asks for:
 

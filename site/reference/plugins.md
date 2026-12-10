@@ -94,6 +94,7 @@ plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env
 | Option | Default | Description |
 |---|---|---|
 | `strategy:` | required | `:basic`, `:bearer`, `:api_key`, `:jwt`, `:signature`, or a subclass of `Boto::Authentication`. |
+| `strategies:` | `{}` | Strategies by name, `{ admin: { strategy: :jwt, ... } }`, used by an endpoint with `authenticate :admin`. A built-in scheme name is refused. |
 
 The other options are passed to the strategy. Secrets accept a value or a callable, read at boot.
 
@@ -120,7 +121,7 @@ The other options are passed to the strategy. Secrets accept a value or a callab
 
 ### `:jwt` strategy
 
-Validates the signature, `exp`, and `iss` and `aud` when given. The `none` algorithm is refused. With `secret:`, the project also issues tokens with `app.plugin(:auth).issue_token`.
+Validates the signature, `exp`, and `iss` and `aud` when given. The `none` algorithm is refused. With `secret:`, the project also issues tokens with `app.plugin(:auth).issue_token` (`strategy: :name` signs with a named `:jwt`).
 
 | Option | Default | Description |
 |---|---|---|
