@@ -11,6 +11,7 @@ module Boto
       SECURITY_SCHEME = { "type" => "http", "scheme" => "basic" }.freeze
 
       def call(env)
+        load!
         user, password = decode(env[AUTHORIZATION])
         authenticate(user, password) if password
       end
@@ -23,9 +24,13 @@ module Boto
       private
 
       def configure(credentials: nil, realm: DEFAULT_REALM)
-        @credentials = credentials_option(credentials)
+        @credentials_source = credentials
         @challenge = %(Basic realm="#{realm}").freeze
         @security_scheme = SECURITY_SCHEME
+      end
+
+      def load_secrets
+        @credentials = credentials_option(@credentials_source)
       end
 
       def credentials_option(credentials)

@@ -15,6 +15,7 @@ module Boto
       SECURITY_SCHEME = { "type" => "http", "scheme" => "bearer", "bearerFormat" => "JWT" }.freeze
 
       def call(env)
+        load!
         claims = verified_claims(env)
         authenticate(claims) if claims
       end
@@ -26,6 +27,7 @@ module Boto
       def issue(claims, expires_in:)
         raise ArgumentError, PUBLIC_KEY_ISSUE_ERROR unless @signable
 
+        load!
         Boto::Security::Token.issue(claims, expires_in: expires_in, algorithm: algorithm, secret: @key,
                                     issuer: issuer, audience: audience)
       end
@@ -36,13 +38,20 @@ module Boto
 
       def configure(algorithms:, secret: nil, public_key: nil, issuer: nil, audience: nil, leeway: 0, realm: DEFAULT_REALM)
         @algorithms = validate_algorithms(algorithms)
-        @key = load_key(secret, public_key)
+        raise ArgumentError, "informe secret ou public_key, exatamente um" if secret.nil? == public_key.nil?
+
+        @secret_source = secret
+        @public_key_source = public_key
         @signable = !secret.nil?
         @issuer = Boto::Security::Secrets.frozen_copy(issuer)
         @audience = Boto::Security::Secrets.frozen_copy(audience)
         @decode_options = build_decode_options(validate_leeway(leeway))
         @challenge = %(Bearer realm="#{Boto::Security::Secrets.frozen_copy(realm)}").freeze
         @security_scheme = SECURITY_SCHEME
+      end
+
+      def load_secrets
+        @key = load_key(@secret_source, @public_key_source)
       end
 
       def algorithm = @algorithms.first
@@ -68,13 +77,14 @@ module Boto
       end
 
       def load_key(secret, public_key)
-        raise ArgumentError, "informe secret ou public_key, exatamente um" if secret.nil? == public_key.nil?
-
         secret ? frozen_secret(secret) : parse_public_key(Boto::Security::Secrets.resolve(public_key))
       end
 
       def frozen_secret(secret)
-        Boto::Security::Secrets.frozen_copy(Boto::Security::Secrets.resolve(secret))
+        value = Boto::Security::Secrets.resolve(secret)
+        raise ArgumentError, "secret deve ser uma String não vazia" unless value.is_a?(String) && !value.empty?
+
+        Boto::Security::Secrets.frozen_copy(value)
       end
 
       def parse_public_key(key)

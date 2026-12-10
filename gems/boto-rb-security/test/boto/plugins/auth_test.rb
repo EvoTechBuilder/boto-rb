@@ -111,6 +111,21 @@ class Boto::Plugins::AuthTest < Minitest::Test
     assert_empty calls
   end
 
+  def test_start_loads_the_strategy_secrets
+    reads = []
+    plugin = build(strategy: :bearer, tokens: -> { reads << :read; ["t"] })
+
+    assert_empty reads
+    plugin.start
+    assert_equal 1, reads.size
+  end
+
+  def test_start_propagates_a_secret_that_cannot_be_read
+    plugin = build(strategy: :basic, credentials: -> { raise KeyError, "key not found: :admin" })
+
+    assert_raises(KeyError) { plugin.start }
+  end
+
   def test_exposes_strategy_object
     plugin = build(strategy: :bearer, tokens: ["t"])
 

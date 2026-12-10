@@ -18,6 +18,7 @@ module Boto
       SIGNED_MESSAGE_SEPARATOR = "."
 
       def call(env)
+        load!
         given = signature_from(env)
         return unless given
 
@@ -36,7 +37,7 @@ module Boto
       def configure(secret:, header: DEFAULT_HEADER, algorithm: DEFAULT_ALGORITHM, prefix: nil,
                     tolerance: nil, timestamp_header: DEFAULT_TIMESTAMP_HEADER,
                     clock: -> { Time.now.to_i })
-        @secret = validate_secret(Boto::Security::Secrets.resolve(secret))
+        @secret_source = secret
         @algorithm = validate_algorithm(algorithm)
         @tolerance = validate_tolerance(tolerance)
         @header = Boto::Security::Secrets.frozen_copy(header)
@@ -46,6 +47,10 @@ module Boto
         @clock = clock
         @challenge = %(Signature header="#{@header}").freeze
         @security_scheme = { "type" => "apiKey", "in" => "header", "name" => @header }
+      end
+
+      def load_secrets
+        @secret = validate_secret(Boto::Security::Secrets.resolve(@secret_source))
       end
 
       def verified?(env, given, body)

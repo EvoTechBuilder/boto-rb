@@ -74,11 +74,43 @@ class Boto::Authentication::BasicTest < Minitest::Test
   def test_credentials_from_lambda_are_copied_and_frozen
     credentials = { "admin" => +"s3cret" }
     strategy = BASIC.new(credentials: -> { credentials })
+    strategy.load!
 
     credentials["admin"].replace("changed")
 
     assert_equal({ user: "admin" }, strategy.call(env(basic_header("admin", "s3cret"))))
     assert_predicate strategy.instance_variable_get(:@credentials), :frozen?
+  end
+
+  def test_lambda_credentials_are_not_read_on_new
+    reads = []
+    BASIC.new(credentials: -> { reads << :read; CREDENTIALS })
+
+    assert_empty reads
+  end
+
+  def test_load_reads_lambda_credentials_once
+    reads = []
+    strategy = BASIC.new(credentials: -> { reads << :read; CREDENTIALS })
+
+    assert_same strategy, strategy.load!
+    strategy.load!
+
+    assert_equal 1, reads.size
+  end
+
+  def test_first_call_loads_lambda_credentials_when_not_loaded
+    reads = []
+    strategy = BASIC.new(credentials: -> { reads << :read; CREDENTIALS })
+
+    assert_equal({ user: "admin" }, strategy.call(env(basic_header("admin", "s3cret"))))
+    assert_equal 1, reads.size
+  end
+
+  def test_lambda_returning_invalid_credentials_raises_on_load
+    strategy = BASIC.new(credentials: -> { {} })
+
+    assert_raises(ArgumentError) { strategy.load! }
   end
 
   def test_challenge_uses_realm

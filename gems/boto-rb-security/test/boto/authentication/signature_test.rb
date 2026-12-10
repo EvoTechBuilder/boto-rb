@@ -154,6 +154,37 @@ class Boto::Authentication::SignatureTest < Minitest::Test
     assert_equal({ signed: true }, strategy(secret: -> { SECRET }).call(env))
   end
 
+  def test_lambda_secret_is_not_read_on_new
+    reads = []
+    Boto::Authentication::Signature.new(secret: -> { reads << :read; SECRET })
+
+    assert_empty reads
+  end
+
+  def test_load_reads_lambda_secret_once
+    reads = []
+    verifier = Boto::Authentication::Signature.new(secret: -> { reads << :read; SECRET })
+
+    assert_same verifier, verifier.load!
+    verifier.load!
+
+    assert_equal 1, reads.size
+  end
+
+  def test_first_call_loads_lambda_secret_when_not_loaded
+    reads = []
+    verifier = Boto::Authentication::Signature.new(secret: -> { reads << :read; SECRET })
+
+    assert_equal({ signed: true }, verifier.call(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))
+    assert_equal 1, reads.size
+  end
+
+  def test_lambda_returning_empty_secret_raises_on_load
+    verifier = Boto::Authentication::Signature.new(secret: -> { "" })
+
+    assert_raises(ArgumentError) { verifier.load! }
+  end
+
   def test_invalid_tolerance_raises
     assert_raises(ArgumentError) { strategy(tolerance: 0) }
     assert_raises(ArgumentError) { strategy(tolerance: "300") }
@@ -170,6 +201,7 @@ class Boto::Authentication::SignatureTest < Minitest::Test
   def test_secret_from_lambda_is_copied_and_frozen
     secret = +SECRET
     verifier = strategy(secret: -> { secret })
+    verifier.load!
     secret.replace("changed")
 
     assert_equal({ signed: true }, verifier.call(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))

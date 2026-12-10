@@ -8,6 +8,7 @@ module Boto
       DEFAULT_HEADER = "X-API-Key"
 
       def call(env)
+        load!
         given = env[@rack_key]
         authenticate(given) if given
       end
@@ -21,11 +22,15 @@ module Boto
       private
 
       def configure(keys: nil, header: DEFAULT_HEADER)
-        @keys = keys_option(keys)
+        @keys_source = keys
         header = validate_header(header)
         @rack_key = rack_key(header)
         @challenge = %(API-Key header="#{header}").freeze
         @security_scheme = { "type" => "apiKey", "in" => "header", "name" => header }.freeze
+      end
+
+      def load_secrets
+        @keys = keys_option(@keys_source)
       end
 
       def keys_option(keys)

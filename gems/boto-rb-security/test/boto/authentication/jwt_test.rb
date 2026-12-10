@@ -182,9 +182,50 @@ class Boto::Authentication::JwtTest < Minitest::Test
     refute_nil verifier.call(bearer(hs256(valid_claims)))
   end
 
+  def test_lambda_secret_is_not_read_on_new
+    reads = []
+    Boto::Authentication::Jwt.new(algorithms: ["HS256"], secret: -> { reads << :read; SECRET })
+
+    assert_empty reads
+  end
+
+  def test_load_reads_lambda_secret_once
+    reads = []
+    verifier = strategy(secret: -> { reads << :read; SECRET })
+
+    assert_same verifier, verifier.load!
+    verifier.load!
+
+    assert_equal 1, reads.size
+  end
+
+  def test_first_call_loads_lambda_secret_when_not_loaded
+    reads = []
+    verifier = strategy(secret: -> { reads << :read; SECRET })
+
+    refute_nil verifier.call(bearer(hs256(valid_claims)))
+    assert_equal 1, reads.size
+  end
+
+  def test_issue_loads_lambda_secret_when_not_loaded
+    reads = []
+    verifier = strategy(secret: -> { reads << :read; SECRET })
+
+    verifier.issue({ "sub" => "user-1" }, expires_in: 60)
+
+    assert_equal 1, reads.size
+  end
+
+  def test_lambda_returning_empty_secret_raises_on_load
+    verifier = strategy(secret: -> { "" })
+
+    assert_raises(ArgumentError) { verifier.load! }
+  end
+
   def test_secret_from_lambda_is_copied_and_frozen
     secret = +SECRET
     verifier = strategy(secret: -> { secret })
+    verifier.load!
 
     secret.replace("changed")
 

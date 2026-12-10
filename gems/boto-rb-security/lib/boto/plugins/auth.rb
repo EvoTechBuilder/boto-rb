@@ -11,6 +11,9 @@ module Boto
 
       attr_reader :strategy
 
+      # Reads the strategy's lambda secrets at boot, so a missing one fails the start, not the first request.
+      def start = strategy.load!
+
       # The strategy adds its own statuses (e.g. a signature that reads the body answers 413).
       def error_statuses
         [Boto::Error::Unauthorized::STATUS, *strategy_error_statuses]

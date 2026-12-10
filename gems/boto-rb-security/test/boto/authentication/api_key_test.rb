@@ -63,11 +63,43 @@ class Boto::Authentication::ApiKeyTest < Minitest::Test
   def test_keys_from_lambda_are_copied_and_frozen
     keys = { "ci" => +"k1" }
     strategy = API_KEY.new(keys: -> { keys })
+    strategy.load!
 
     keys["ci"].replace("changed")
 
     assert_equal({ key_id: "ci" }, strategy.call({ "HTTP_X_API_KEY" => "k1" }))
     assert_predicate strategy.instance_variable_get(:@keys), :frozen?
+  end
+
+  def test_lambda_keys_are_not_read_on_new
+    reads = []
+    API_KEY.new(keys: -> { reads << :read; KEYS })
+
+    assert_empty reads
+  end
+
+  def test_load_reads_lambda_keys_once
+    reads = []
+    strategy = API_KEY.new(keys: -> { reads << :read; KEYS })
+
+    assert_same strategy, strategy.load!
+    strategy.load!
+
+    assert_equal 1, reads.size
+  end
+
+  def test_first_call_loads_lambda_keys_when_not_loaded
+    reads = []
+    strategy = API_KEY.new(keys: -> { reads << :read; KEYS })
+
+    assert_equal({ key_id: "ci" }, strategy.call({ "HTTP_X_API_KEY" => "k1" }))
+    assert_equal 1, reads.size
+  end
+
+  def test_lambda_returning_invalid_keys_raises_on_load
+    strategy = API_KEY.new(keys: -> { {} })
+
+    assert_raises(ArgumentError) { strategy.load! }
   end
 
   def test_challenge

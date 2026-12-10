@@ -6,11 +6,23 @@ module Boto
   class Authentication
     AUTHORIZATION = "HTTP_AUTHORIZATION"
     BEARER_PREFIX = "Bearer "
+    SECRET_OPTIONS = %i[secret public_key tokens credentials keys].freeze
 
     attr_reader :challenge, :security_scheme
 
     def initialize(**options)
       configure(**options)
+      # Lambdas are read on start or on first use, so building the app (e.g. OpenAPI) needs no secrets.
+      load! unless options.any? { |name, value| SECRET_OPTIONS.include?(name) && value.respond_to?(:call) }
+    end
+
+    # Reads the secrets once. Literals are already loaded by #initialize; the returned self allows chaining.
+    def load!
+      return self if @loaded
+
+      load_secrets
+      @loaded = true
+      self
     end
 
     # Base form: the scheme gets the whole env, so a subclass with its own protocol overrides #call instead.
@@ -23,6 +35,8 @@ module Boto
     private
 
     def configure = nil
+
+    def load_secrets = nil
 
     def bearer_token(env)
       header = env[AUTHORIZATION]

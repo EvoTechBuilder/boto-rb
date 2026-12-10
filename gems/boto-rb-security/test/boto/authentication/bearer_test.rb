@@ -59,11 +59,43 @@ class Boto::Authentication::BearerTest < Minitest::Test
   def test_tokens_from_lambda_are_copied_and_frozen
     tokens = [+"alpha"]
     strategy = BEARER.new(tokens: -> { tokens })
+    strategy.load!
 
     tokens.clear
 
     assert_equal({ token_index: 0 }, strategy.call(env("Bearer alpha")))
     assert_predicate strategy.instance_variable_get(:@tokens), :frozen?
+  end
+
+  def test_lambda_tokens_are_not_read_on_new
+    reads = []
+    BEARER.new(tokens: -> { reads << :read; TOKENS })
+
+    assert_empty reads
+  end
+
+  def test_load_reads_lambda_tokens_once
+    reads = []
+    strategy = BEARER.new(tokens: -> { reads << :read; TOKENS })
+
+    assert_same strategy, strategy.load!
+    strategy.load!
+
+    assert_equal 1, reads.size
+  end
+
+  def test_first_call_loads_lambda_tokens_when_not_loaded
+    reads = []
+    strategy = BEARER.new(tokens: -> { reads << :read; TOKENS })
+
+    assert_equal({ token_index: 1 }, strategy.call(env("Bearer beta")))
+    assert_equal 1, reads.size
+  end
+
+  def test_lambda_returning_invalid_tokens_raises_on_load
+    strategy = BEARER.new(tokens: -> { [] })
+
+    assert_raises(ArgumentError) { strategy.load! }
   end
 
   def test_challenge_uses_realm

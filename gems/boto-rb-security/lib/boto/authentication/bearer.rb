@@ -8,6 +8,7 @@ module Boto
       SECURITY_SCHEME = { "type" => "http", "scheme" => "bearer" }.freeze
 
       def call(env)
+        load!
         token = bearer_token(env)
         authenticate(token) if token
       end
@@ -20,9 +21,13 @@ module Boto
       private
 
       def configure(tokens: nil, realm: DEFAULT_REALM)
-        @tokens = tokens_option(tokens)
+        @tokens_source = tokens
         @challenge = %(Bearer realm="#{realm}").freeze
         @security_scheme = SECURITY_SCHEME
+      end
+
+      def load_secrets
+        @tokens = tokens_option(@tokens_source)
       end
 
       def tokens_option(tokens)
