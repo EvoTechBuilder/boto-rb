@@ -32,7 +32,7 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
 
       class Catalogo::ProductRepositoryTest < Minitest::Test
         def test_create_and_find
-          flunk "inside Catalogo::ProductRepository.transaction(rollback: :always) { ... }, create a record and assert it is found"
+          flunk "inside Catalogo::ProductRepository.test_transaction { ... }, create a record and assert it is found"
         end
       end
     RUBY
