@@ -107,3 +107,16 @@ test("include uses Ruby equality", () => {
   assert.equal(R.include([{ id: 1 }], { id: 1 }), true);
   assert.equal(R.include(["a"], "b"), false);
 });
+
+test("csrf reads the page's csrf meta, and gives nil without a document or the meta", () => {
+  const meta = { content: "token-abc" };
+  globalThis.document = { querySelector: (selector) => (selector === 'meta[name="csrf-token"]' ? meta : null) };
+  try {
+    assert.equal(R.csrf(), "token-abc");
+    globalThis.document = { querySelector: () => null };
+    assert.equal(R.csrf(), null);
+  } finally {
+    delete globalThis.document;
+  }
+  assert.equal(R.csrf(), null);
+});

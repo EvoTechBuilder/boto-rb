@@ -11,6 +11,7 @@ require "support/templates/renderer_badge"
 require "support/templates/scoped_badge"
 require "support/templates/writer_unbound_page"
 require "support/templates/renderer_helper"
+require "support/templates/renderer_csrf"
 require "support/templates/writer_param_page"
 require "support/view_builder"
 
@@ -49,6 +50,11 @@ class ModuleParityTest < Minitest::Test
                                        helpers: helpers.modules, client_helper_names: helpers.client_helper_names)
 
     assert_parity RendererHelper.build(word: "oi"), renderer:, client_helpers: helpers.client_helpers
+  end
+
+  # No session on either side: the token is empty in both, since node has no document with the meta.
+  def test_the_csrf_token_renders_the_same_without_a_session
+    assert_parity RendererCsrf.build
   end
 
   def setup

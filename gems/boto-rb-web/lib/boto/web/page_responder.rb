@@ -14,8 +14,9 @@ module Boto
       end
 
       def call(value, env)
-        page = @view.build(value, invoker: EndpointInvoker.new(@builder, env), params: params_of(env))
-        body = PageDocument.render(@runtime, page, env)
+        invoker = EndpointInvoker.new(@builder, env)
+        page = @view.build(value, invoker:, params: params_of(env))
+        body = PageDocument.render(@runtime, page, env, invoker)
         [OK, PageCookies.apply(env, html_headers), [body]]
       end
 

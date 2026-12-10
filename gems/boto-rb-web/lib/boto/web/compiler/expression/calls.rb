@@ -8,6 +8,8 @@ module Boto
         module Calls
           HELPERS = Boto::Web::Helpers::NAMES
           IDENTIFIER = /\A[a-z_][a-z0-9_]*\z/
+          CSRF_TOKEN = :csrf_token
+          CSRF_JS = "R.csrf()"
 
           private
 
@@ -33,9 +35,11 @@ module Boto
             SERVER
           end
 
-          # A name is a local or a component name first; without either, a client helper with no argument.
+          # A name is a local or a component name first; without either, the csrf token or a client helper.
           def plain_name(name)
-            return client_helper(name, []) if !@scope.lookup(name) && @scope.client_helper?(name)
+            return read_name(name) if @scope.lookup(name)
+            return result(CSRF_JS, :string) if name == CSRF_TOKEN
+            return client_helper(name, []) if @scope.client_helper?(name)
 
             read_name(name)
           end

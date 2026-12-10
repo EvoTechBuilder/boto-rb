@@ -10,6 +10,7 @@ require "support/templates/renderer_list"
 require "support/templates/renderer_price"
 require "support/templates/renderer_total"
 require "support/templates/renderer_helper"
+require "support/templates/renderer_csrf"
 
 class RendererTest < Minitest::Test
   SECRET = "0123456789abcdef0123456789abcdef-renderer"
@@ -191,5 +192,20 @@ class RendererTest < Minitest::Test
     assert_includes html, "<p>1 itens</p>"
     refute_includes html, "<section>"
     assert_includes @renderer.render(note), %(<boto-block data-block="b1" data-deps="items" style="display:contents">)
+  end
+
+  def test_csrf_token_is_nil_in_a_component_built_without_an_app
+    html = @renderer.render(RendererCsrf.build)
+
+    refute_includes html, "value="
+  end
+
+  def test_csrf_token_comes_from_the_invoker_of_the_request
+    env = { Boto::Plugins::Sessions::SESSION_ENV => {} }
+    invoker = Boto::Web::EndpointInvoker.new(nil, env)
+
+    html = @renderer.render(RendererCsrf.build(invoker:))
+
+    assert_includes html, %(value="#{invoker.csrf_token}")
   end
 end

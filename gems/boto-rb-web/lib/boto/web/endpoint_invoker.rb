@@ -22,6 +22,22 @@ module Boto
 
       # The request's cookies for the view or component this invoker serves (see RequestCookies).
       def cookies = @cookies ||= RequestCookies.new(@env)
+
+      # The masked csrf token for the templates and the page's meta tag. Memoized, nil included.
+      def csrf_token
+        return @csrf_token if defined?(@csrf_token)
+
+        @csrf_token = csrf_token_of(@env)
+      end
+
+      private
+
+      # The token lives in the session, so there is none when the sessions plugin did not run for this request.
+      def csrf_token_of(env)
+        return unless defined?(Boto::Plugins::Csrf) && env[Boto::Plugins::Sessions::SESSION_ENV]
+
+        Boto::Plugins::Csrf.token(env)
+      end
     end
   end
 end

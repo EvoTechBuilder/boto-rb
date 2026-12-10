@@ -42,4 +42,19 @@ class Boto::Web::EndpointInvokerTest < Minitest::Test
 
     assert_equal [["copy", "BLACK10"]], invoker.commands
   end
+
+  def test_csrf_token_is_nil_without_the_sessions_plugin
+    invoker = Boto::Web::EndpointInvoker.new(Builder.new, { "PATH_INFO" => "/cart" })
+
+    assert_nil invoker.csrf_token
+  end
+
+  def test_csrf_token_is_the_session_token_and_is_the_same_object_each_time
+    env = { Boto::Plugins::Sessions::SESSION_ENV => {} }
+    invoker = Boto::Web::EndpointInvoker.new(Builder.new, env)
+    token = invoker.csrf_token
+
+    assert Boto::Plugins::Csrf.valid?(env, token)
+    assert_same token, invoker.csrf_token
+  end
 end

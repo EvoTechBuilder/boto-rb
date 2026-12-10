@@ -84,3 +84,8 @@ export function startWith(x, prefix) {
 export function endWith(x, suffix) {
   return str(x).endsWith(str(suffix));
 }
+
+// The same token the server writes in the page's <meta>; no document (or no meta) gives nil, as the server does.
+export function csrf() {
+  return globalThis.document?.querySelector('meta[name="csrf-token"]')?.content ?? null;
+}

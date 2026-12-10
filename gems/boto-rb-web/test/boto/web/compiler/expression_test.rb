@@ -73,6 +73,11 @@ class ExpressionTest < Minitest::Test
     assert_server "ratio"
   end
 
+  def test_csrf_token_reads_the_meta_in_the_browser
+    assert_js "csrf_token", js: "R.csrf()", type: :string, deps: []
+    assert_js "csrf_token", js: "csrf_token", type: :string, scope: scope(csrf_token: :string)
+  end
+
   def test_schema_field_and_element_field
     assert_js "items.first.name", js: "R.first($.items).name", type: :string, deps: [:items]
   end

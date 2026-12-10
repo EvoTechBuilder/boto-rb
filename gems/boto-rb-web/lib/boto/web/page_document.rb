@@ -11,27 +11,20 @@ module Boto
 
       module_function
 
-      def render(runtime, page, env)
+      def render(runtime, page, env, invoker)
         html = runtime.renderer.render_root(page, tag: TAG, path: ROOT_PATH)
-        runtime.layouts.render(page.class.layout, context(runtime, page, env), html)
+        runtime.layouts.render(page.class.layout, context(runtime, page, env, invoker), html)
       end
 
-      def context(runtime, page, env)
+      def context(runtime, page, env, invoker)
         script_name = env["SCRIPT_NAME"].to_s
-        head = Head.html(script_name:, csrf_token: csrf_token(env))
+        head = Head.html(script_name:, csrf_token: invoker.csrf_token)
         runtime.layouts.context(title: title(runtime, page), head:,
                                 asset_path: ->(name) { runtime.assets.path(name, script_name:) })
       end
 
       # The page's own title when it defines one, else the project's name.
       def title(runtime, page) = page.respond_to?(:title) ? page.title : runtime.project_name
-
-      # The masked token of the session, for the meta tag; only when the sessions plugin has run for this request.
-      def csrf_token(env)
-        return unless defined?(Boto::Plugins::Csrf) && env[Boto::Plugins::Sessions::SESSION_ENV]
-
-        Boto::Plugins::Csrf.token(env)
-      end
     end
   end
 end

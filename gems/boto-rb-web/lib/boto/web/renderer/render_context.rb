@@ -26,6 +26,9 @@ module Boto
           @renderer = renderer
         end
 
+        # Nil without an invoker, as in a test that renders a component with no app.
+        def csrf_token = @instance.invoker&.csrf_token
+
         # The index comes from the template (see ErbSource#slot_code), so a block renders the same paths.
         def child(selector, inputs, attrs, index)
           klass = @renderer.component_for(selector)
