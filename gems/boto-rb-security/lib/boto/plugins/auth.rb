@@ -7,25 +7,35 @@ module Boto
       scope :endpoint
 
       STRATEGY_FORMAT = /\A[a-z][a-z0-9_]*\z/
+      BUILT_IN = %i[basic bearer api_key jwt signature].freeze
       PRINCIPAL_KEY = "boto.principal"
 
-      attr_reader :strategy
+      attr_reader :strategy, :scheme_name
 
       # Reads the strategy's lambda secrets at boot, so a missing one fails the start, not the first request.
-      def start = strategy.load!
+      def start = [strategy, *@strategies.values].each(&:load!)
 
       # The strategy adds its own statuses (e.g. a signature that reads the body answers 413).
       def error_statuses
         [Boto::Error::Unauthorized::STATUS, *strategy_error_statuses]
       end
 
+      def named_strategy?(name) = @strategies.key?(strategy_key(name))
+
+      # A copy that uses the named strategy. It shares the instance, so each name is built once, at boot.
+      def for_strategy(name)
+        instance = named_instance(name)
+        dup.tap { |copy| copy.use_strategy(name.to_s, instance) }
+      end
+
       # The login endpoint signs with the same :jwt that verifies the requests after it.
-      def issue_token(claims, expires_in:)
-        unless strategy.is_a?(Boto::Authentication::Jwt)
-          raise ArgumentError, "issue_token needs a :jwt strategy, got #{strategy.class}"
+      def issue_token(claims, expires_in:, strategy: nil)
+        signer = strategy.nil? ? self.strategy : named_instance(strategy)
+        unless signer.is_a?(Boto::Authentication::Jwt)
+          raise ArgumentError, "issue_token needs a :jwt strategy, got #{signer.class}"
         end
 
-        strategy.issue(claims, expires_in: expires_in)
+        signer.issue(claims, expires_in: expires_in)
       end
 
       def call(env, app)
@@ -36,15 +46,54 @@ module Boto
         app.call(env)
       end
 
+      protected
+
+      def use_strategy(name, instance)
+        @scheme_name = name
+        @strategy = instance
+      end
+
       private
 
       def strategy_error_statuses
         strategy.respond_to?(:error_statuses) ? strategy.error_statuses : []
       end
 
-      def configure(strategy:, **options)
+      def configure(strategy:, strategies: {}, **options)
         @strategy = build_strategy(strategy, options)
+        @strategies = build_named_strategies(strategies)
       end
+
+      def build_named_strategies(definitions)
+        raise ArgumentError, "auth strategies must be a Hash, got #{definitions.class}" unless definitions.is_a?(Hash)
+
+        definitions.to_h { |name, definition| [named_key(name), build_named_strategy(name, definition)] }.freeze
+      end
+
+      def named_key(name)
+        unless name.is_a?(Symbol) && STRATEGY_FORMAT.match?(name.to_s)
+          raise ArgumentError, "auth strategy name #{name.inspect} must be a Symbol like :admin"
+        end
+        if BUILT_IN.include?(name)
+          raise ArgumentError, "auth strategy name #{name.inspect} is a built-in scheme; pick another name"
+        end
+
+        name
+      end
+
+      def build_named_strategy(name, definition)
+        unless definition.is_a?(Hash) && definition.key?(:strategy)
+          raise ArgumentError, "auth strategy #{name.inspect} must be a Hash with a strategy: key"
+        end
+
+        build_strategy(definition[:strategy], definition.except(:strategy))
+      end
+
+      def named_instance(name)
+        @strategies.fetch(strategy_key(name)) { raise ArgumentError, "unknown auth strategy #{name.inspect}" }
+      end
+
+      def strategy_key(name) = name.to_s.to_sym
 
       def build_strategy(name, options)
         strategy_class(name).new(**options)
