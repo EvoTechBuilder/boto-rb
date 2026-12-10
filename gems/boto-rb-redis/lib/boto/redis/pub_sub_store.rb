@@ -20,16 +20,19 @@ module Boto
       PREFIX_TEMPLATE = "boto:pubsub:%s:"
       # CLIENT SETNAME of every connection, so CLIENT LIST shows which solution opened it.
       CLIENT_NAME_TEMPLATE = "boto-pubsub-%s"
+      # Named in errors before a lambda url is read on start.
+      UNRESOLVED_ENDPOINT = "redis"
 
       def initialize(url:, solution:, timeout: DEFAULT_TIMEOUT, pool_size: DEFAULT_POOL_SIZE, backoff: Backoff.new)
-        url = url.call if url.respond_to?(:call)
         validate!(url, solution, timeout, pool_size)
 
-        @endpoint = endpoint_of(url)
         @prefix = (PREFIX_TEMPLATE % solution).freeze
-        @config = ::RedisClient.config(url: url, connect_timeout: timeout, write_timeout: timeout,
-                                       id: format(CLIENT_NAME_TEMPLATE, solution))
-        @pool = @config.new_pool(size: pool_size, timeout: timeout)
+        @client_name = format(CLIENT_NAME_TEMPLATE, solution)
+        @timeout = timeout
+        @pool_size = pool_size
+        @endpoint = UNRESOLVED_ENDPOINT
+        # A lambda is read on start, so building the app (boto check, boto openapi) needs no REDIS_URL.
+        url.respond_to?(:call) ? @url_source = url : connect(url)
         @backoff = backoff
         @subscriptions = {}
         @pending = {}
@@ -48,6 +51,7 @@ module Boto
       def start
         return self if @reader
 
+        connect(read_url) unless @config
         subscriber = open_subscriber
         adopt(subscriber)
         @reader = Fiber.schedule { read_forever(subscriber) }
@@ -94,10 +98,23 @@ module Boto
       private
 
       def validate!(url, solution, timeout, pool_size)
-        raise ArgumentError, "url must be a String" unless url.is_a?(String)
+        raise ArgumentError, "url must be a String or a lambda" unless url.is_a?(String) || url.respond_to?(:call)
         raise ArgumentError, "solution must be a non-empty String" unless solution.is_a?(String) && !solution.empty?
         raise ArgumentError, "timeout must be a positive Numeric" unless timeout.is_a?(Numeric) && timeout.positive?
         raise ArgumentError, "pool_size must be a positive Integer" unless pool_size.is_a?(Integer) && pool_size.positive?
+      end
+
+      def read_url
+        url = @url_source.call
+        raise ArgumentError, "url must be a String" unless url.is_a?(String)
+
+        url
+      end
+
+      def connect(url)
+        @endpoint = endpoint_of(url)
+        @config = ::RedisClient.config(url: url, connect_timeout: @timeout, write_timeout: @timeout, id: @client_name)
+        @pool = @config.new_pool(size: @pool_size, timeout: @timeout)
       end
 
       # endpoint_of runs before any client parses the URL: parse errors echo the whole URL.

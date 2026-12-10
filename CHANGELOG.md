@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto-rb-redis`: a lambda in `url:` of `PubSubStore` is read on `start` and of `RateLimitStore` on first use, no longer when the store is built, so `boto check` and `boto openapi` build an app whose production config names `REDIS_URL` without the variable.
+
 ## [2.2.0] - 2026-12-09
 
 ### Added

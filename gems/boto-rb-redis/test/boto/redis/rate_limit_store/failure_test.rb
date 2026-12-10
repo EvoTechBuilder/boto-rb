@@ -82,6 +82,15 @@ class Boto::Redis::RateLimitStore::FailureTest < Minitest::Test
     refute_includes allow.inspect, "redis://"
   end
 
+  # boto check and boto openapi build the app without REDIS_URL: a lambda is read on first use, not on new.
+  def test_lambda_url_is_not_read_on_new
+    reads = 0
+    Boto::Redis::RateLimitStore.new(url: -> { reads += 1; format(SECRET_URL, port: closed_port) }, logger: @log,
+                                    clock: @clock)
+
+    assert_equal 0, reads
+  end
+
   def test_lambda_url_is_read_once
     reads = 0
     url = -> { reads += 1; format(SECRET_URL, port: closed_port) }

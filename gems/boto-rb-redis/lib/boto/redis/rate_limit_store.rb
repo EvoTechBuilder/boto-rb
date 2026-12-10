@@ -16,6 +16,8 @@ module Boto
       ON_ERROR_MODES = %i[allow deny].freeze
       FAILURES = [::RedisClient::Error, ConnectionPool::TimeoutError].freeze
       CUSTOM_CLIENT = "custom client"
+      # Named in errors before a lambda url is read on first use.
+      UNRESOLVED_ENDPOINT = "redis"
       UNAVAILABLE_MESSAGE = "rate limit store unavailable"
       PING_REPLY = "PONG"
       MIN_RESET_SECONDS = 1
@@ -24,7 +26,6 @@ module Boto
 
       def initialize(url: nil, client: nil, prefix: DEFAULT_PREFIX, timeout: DEFAULT_TIMEOUT,
                      pool_size: DEFAULT_POOL_SIZE, on_error: :allow, logger: $stderr, clock: DEFAULT_CLOCK)
-        url = url.call if url.respond_to?(:call)
         validate_source!(url, client)
         validate_options!(prefix, timeout, pool_size, on_error)
 
@@ -37,14 +38,23 @@ module Boto
         @key_prefixes = {}
         @owns_client = !url.nil?
         @closed = false
-        @client, @endpoint = url ? connect(url, timeout, pool_size) : [client, CUSTOM_CLIENT]
+        @timeout = timeout
+        @pool_size = pool_size
+        @connect_mutex = Mutex.new
+        # A lambda is read on first use, so building the app (boto check, boto openapi) needs no REDIS_URL.
+        if url.respond_to?(:call)
+          @url_source = url
+          @endpoint = UNRESOLVED_ENDPOINT
+        else
+          @client, @endpoint = url ? connect(url, timeout, pool_size) : [client, CUSTOM_CLIENT]
+        end
       end
 
       # Returns [count, reset_in]: requests counted for key in the current window and whole seconds until it ends.
       def increment(key, period)
         now = @clock.call
         window = window_of(now, period)
-        count, pttl = Script.run(@client, counter_key(key, period, window), ms_until_window_end(now, window, period))
+        count, pttl = Script.run(client, counter_key(key, period, window), ms_until_window_end(now, window, period))
         [count, seconds_from_ms(pttl)]
       rescue *FAILURES => error
         handle_failure(error, now, period)
@@ -52,7 +62,7 @@ module Boto
 
       # Only FAILURES count as unhealthy, like in increment: any other error is a bug and should surface.
       def healthy?
-        @client.call("PING") == PING_REPLY
+        client.call("PING") == PING_REPLY
       rescue *FAILURES
         false
       end
@@ -71,14 +81,28 @@ module Boto
         return if @closed
 
         @closed = true
-        @client.close if @owns_client
+        @client&.close if @owns_client
       end
 
       private
 
       def validate_source!(url, client)
         raise ArgumentError, "pass exactly one of url: or client:" if url.nil? == client.nil?
-        raise ArgumentError, "url must be a String" unless url.nil? || url.is_a?(String)
+        return if url.nil? || url.is_a?(String) || url.respond_to?(:call)
+
+        raise ArgumentError, "url must be a String or a lambda"
+      end
+
+      def client
+        @client || @connect_mutex.synchronize { @client ||= connect_lazily }
+      end
+
+      def connect_lazily
+        url = @url_source.call
+        raise ArgumentError, "url must be a String" unless url.is_a?(String)
+
+        pool, @endpoint = connect(url, @timeout, @pool_size)
+        pool
       end
 
       def validate_options!(prefix, timeout, pool_size, on_error)

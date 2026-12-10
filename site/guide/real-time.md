@@ -47,8 +47,9 @@ publish("orders:#{order.id}", :status, order, id: order.version)
 - **Pub/sub:** `plugin.use :pubsub` in `config/plugins.rb`. Without `store:`, the
   queue stays in memory and serves the whole solution in one process (dev, or
   production with one process). With several processes, use
-  `store: Boto::Redis::PubSubStore.new(url: ENV.fetch("REDIS_URL"), solution: "loja")`
-  (`boto-rb-redis` gem); `boto check` warns about it. `publish` inside a
+  `store: Boto::Redis::PubSubStore.new(url: -> { plugin.env.fetch("REDIS_URL") }, solution: "loja")`
+  (`boto-rb-redis` gem); `boto check` warns about it. The lambda is read on the plugin's
+  start, so `boto check` and `boto openapi` build the app without `REDIS_URL`. `publish` inside a
   `transaction` raises an error: publish after the commit. In tests, isolate with
   `test_transaction` (see [Database]({{ '/guide/database/' | relative_url }})), which lets that `publish` run.
 - **Limits** (`config/app.rb`): `app.streams heartbeat: 15,

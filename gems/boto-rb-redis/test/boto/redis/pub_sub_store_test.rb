@@ -80,6 +80,22 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
     refute_includes error.message, CLOSED_PORT_URL
   end
 
+  # boto check and boto openapi build the app without REDIS_URL: a lambda is read on start, not on new.
+  def test_lambda_url_is_read_on_start
+    reads = 0
+    store = Store.new(url: -> { reads += 1; CLOSED_PORT_URL }, solution: unique_solution)
+    assert_equal 0, reads
+
+    assert_raises(PubSub::Unavailable) { Sync { store.start } }
+    assert_equal 1, reads
+  end
+
+  def test_lambda_url_that_is_not_a_string_raises_on_start
+    store = Store.new(url: -> { nil }, solution: unique_solution)
+
+    assert_raises(ArgumentError) { Sync { store.start } }
+  end
+
   def test_publish_with_redis_down_raises_without_the_url
     store = Store.new(url: CLOSED_PORT_URL, solution: unique_solution)
 

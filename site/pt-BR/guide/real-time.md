@@ -47,8 +47,9 @@ publish("orders:#{order.id}", :status, order, id: order.version)
 - **Pub/sub:** `plugin.use :pubsub` no `config/plugins.rb`. Sem `store:`, a
   fila fica em memória e serve a solution inteira num processo (dev, ou
   produção com um processo). Com vários processos, use
-  `store: Boto::Redis::PubSubStore.new(url: ENV.fetch("REDIS_URL"), solution: "loja")`
-  (gem `boto-rb-redis`); o `boto check` avisa. `publish` dentro de
+  `store: Boto::Redis::PubSubStore.new(url: -> { plugin.env.fetch("REDIS_URL") }, solution: "loja")`
+  (gem `boto-rb-redis`); o `boto check` avisa. A lambda é lida no start do plugin,
+  então o `boto check` e o `boto openapi` montam o app sem o `REDIS_URL`. `publish` dentro de
   `transaction` levanta erro: publique depois do commit. Nos testes, isole com
   `test_transaction` (veja [Banco de dados]({{ '/pt-BR/guide/database/' | relative_url }})), que deixa esse `publish` rodar.
 - **Limites** (`config/app.rb`): `app.streams heartbeat: 15,
