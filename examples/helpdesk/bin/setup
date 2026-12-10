@@ -1,0 +1,61 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "securerandom"
+
+ROOT = File.expand_path("..", __dir__)
+PROJECT_DIRS = "{apps,libs,workers}/*"
+TICKETS_DIR = "apps/tickets"
+LOCAL_ENV = File.join(TICKETS_DIR, ".env.development.local")
+SEED_SCRIPT = File.join(TICKETS_DIR, "script/seed_demo.rb")
+SECRET_BYTES = 32
+LOCAL_ENV_MODE = 0o600
+
+Dir.chdir(ROOT)
+
+def install_gems
+  # bundle check fails when a gem is missing; only then install.
+  system("bundle", "check") || system("bundle", "install") || abort("bin/setup: bundle install failed")
+end
+
+# Never overwrites a .env: it holds local secrets.
+def copy_env_examples
+  Dir.glob("#{PROJECT_DIRS}/.env.example").each do |example|
+    env = example.delete_suffix(".example")
+    next if File.exist?(env)
+
+    FileUtils.cp(example, env)
+    puts "create #{env} (fill in its values)"
+  end
+end
+
+# Random secrets for the development run, written once: O_EXCL refuses to overwrite a file that already exists.
+def write_local_secrets
+  return puts("keep #{LOCAL_ENV} (it already has the local secrets)") if File.exist?(LOCAL_ENV)
+
+  File.open(LOCAL_ENV, File::WRONLY | File::CREAT | File::EXCL, LOCAL_ENV_MODE) do |file|
+    file.puts("BOTO_SECRET_KEY=#{SecureRandom.hex(SECRET_BYTES)}")
+    file.puts("JWT_SECRET=#{SecureRandom.hex(SECRET_BYTES)}")
+    file.puts("BOTO_DEMO=1")
+  end
+  puts "create #{LOCAL_ENV} (local secrets and the demo data, mode 0600)"
+end
+
+def migrate_databases
+  return if Dir.glob("#{PROJECT_DIRS}/config/database.yml").empty?
+
+  system(File.join(ROOT, "bin/boto"), "db", "migrate") || abort("bin/setup: boto db migrate failed")
+end
+
+# The seed is idempotent and does nothing unless BOTO_DEMO=1 is set in the project env.
+def seed_demo
+  system("bundle", "exec", "ruby", SEED_SCRIPT) || abort("bin/setup: seed of the demo data failed")
+end
+
+install_gems
+copy_env_examples
+write_local_secrets
+migrate_databases
+seed_demo
+puts "Done. Run bin/dev to start the solution."

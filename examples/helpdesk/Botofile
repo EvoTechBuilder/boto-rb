@@ -1,0 +1,6 @@
+solution "helpdesk"
+database :sqlite
+
+# project "domain", template: :library
+# project "api",    template: :webapi, refs: %w[domain]
+project "tickets", template: :webapi

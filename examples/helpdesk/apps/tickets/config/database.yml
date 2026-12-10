@@ -1,0 +1,12 @@
+# Database of tickets. Values come from the project env (.env files and the process); the production password comes
+# from the credentials, so it stays out of this file.
+development:
+  url: "<%= env.fetch("DATABASE_URL", "sqlite://db/development.sqlite3") %>"
+  pool: 5
+test:
+  url: "<%= env.fetch("DATABASE_URL", "sqlite://db/test.sqlite3") %>"
+  pool: 5
+production:
+  url: "<%= env.fetch("DATABASE_URL") %>"
+  password: "<%= credentials.fetch(:database, :password) %>"
+  pool: <%= env.fetch("DB_POOL", "10") %>
