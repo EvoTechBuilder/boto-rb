@@ -9,6 +9,7 @@ module Boto
 
       EXTENSION = ".html.erb"
       DEFAULT = Boto::View::DEFAULT_LAYOUT
+      NO_TAGS = [].freeze
       # The page's HTML goes where the layout yields; boto_head brings the stylesheets and the boot script.
       MINIMAL = <<~HTML
         <!DOCTYPE html>
@@ -24,28 +25,37 @@ module Boto
 
       class << self
         # dir is the _layouts folder; nil or a missing folder means the project has no layouts of its own.
-        def load(dir:, helpers: [])
+        # registry tells the component tags of the layouts apart from the other tags.
+        def load(dir:, helpers: [], registry: Registry.new)
           files = dir && File.directory?(dir) ? Dir.glob("*#{EXTENSION}", base: dir) : []
-          new(files.to_h { |file| [file.delete_suffix(EXTENSION).to_sym, read(File.join(dir, file))] }, helpers)
+          templates = files.to_h { |file| [file.delete_suffix(EXTENSION).to_sym, read(File.join(dir, file), registry)] }
+          new(templates, helpers, registry)
         end
 
         private
 
-        def read(path) = Template.compile(File.read(path, encoding: Encoding::UTF_8))
+        def read(path, registry) = Template.compile(File.read(path, encoding: Encoding::UTF_8), registry:)
       end
 
-      # The context class is built here, once, with the project's helpers. helpers is positional so that a
-      # braceless `new(name: template)` still reads as the templates.
-      def initialize(templates, helpers = [])
-        templates = { DEFAULT => Template.compile(MINIMAL), **templates }.freeze
+      # The context class is built here, once, with the project's helpers. helpers and registry are positional so
+      # that a braceless `new(name: template)` still reads as the templates.
+      def initialize(templates, helpers = [], registry = Registry.new)
+        templates = { DEFAULT => Template.compile(MINIMAL, registry:), **templates }.freeze
         @methods = templates.keys.each_with_index.to_h { |name, index| [name, :"__layout_#{index}__"] }.freeze
+        @tag_names = templates.transform_values(&:tag_names).freeze
         codes = templates.to_h { |name, template| [@methods.fetch(name), template.code] }
         @context_class = CodeClass.build(Context, helpers:, codes:, file: "boto layouts")
         freeze
       end
 
       # A context for one page: the title, boto_head and asset_path of the request, on the class built at boot.
-      def context(title:, head:, asset_path:) = @context_class.new(title:, head:, asset_path:)
+      # The invoker and the renderer serve the layout's cookies, csrf token and components; a test may leave them out.
+      def context(title:, head:, asset_path:, invoker: nil, renderer: nil)
+        @context_class.new(title:, head:, asset_path:, invoker:, renderer:)
+      end
+
+      # The selectors of the components a layout renders, in the order of the page; none for a missing layout.
+      def tag_names(name) = @tag_names.fetch(name, NO_TAGS)
 
       # Refused at boot: a view whose layout the project does not have.
       def check!(views)

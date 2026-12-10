@@ -25,7 +25,7 @@ class Boto::Web::ChildChannelsTest < Minitest::Test
     runtime = Boto::Web::Runtime.build(namespace: ShopProject, env: ENV_HASH, environment: "test", options: {},
                                        layout: ShopLayout::LAYOUT)
     @snapshot = runtime.snapshot
-    child_path = Boto::Web::ChildPath.new(renderer: runtime.renderer, registry: runtime.registry)
+    child_path = Boto::Web::ChildPath.new(renderer: runtime.renderer, registry: runtime.registry, layouts: runtime.layouts)
     @children = Boto::Web::ChildChannels.new(snapshot: @snapshot, child_path:)
   end
 

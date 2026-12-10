@@ -37,7 +37,7 @@ class Boto::Web::DispatcherSourceTest < Minitest::Test
                                         layout: ShopLayout::LAYOUT)
     @snapshot = Boto::Web::Snapshot.build(env: ENV_HASH, environment: "test", ttl: 3600)
     @dispatcher = Boto::Web::Dispatcher.new(snapshot: @snapshot, renderer: @runtime.renderer,
-                                            registry: @runtime.registry, error_output: @errors)
+                                            registry: @runtime.registry, layouts: @runtime.layouts, error_output: @errors)
   end
 
   def test_a_refresh_mounts_the_new_return_of_the_source

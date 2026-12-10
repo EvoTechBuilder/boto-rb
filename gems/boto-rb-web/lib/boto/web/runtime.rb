@@ -22,10 +22,12 @@ module Boto
                                   ttl: settings.snapshot_ttl, clock: clock)
         renderer = Renderer.new(snapshot: snapshot, registry: registry, scope: scope, helpers: helpers.modules,
                                 client_helper_names: helpers.client_helper_names)
-        layouts = Layouts.load(dir: layout&.layouts_root, helpers: renderer.helpers).tap { _1.check!(registry.views) }
+        layouts = Layouts.load(dir: layout&.layouts_root, helpers: renderer.helpers, registry:)
+                         .tap { _1.check!(registry.views) }
         new(registry: registry, views: ViewLoader.new(snapshot: snapshot, registry: registry), renderer: renderer,
             modules: Modules.new(registry: registry, scope: scope, client_helpers: helpers.client_helpers),
-            dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry, route_labels:),
+            dispatcher: Dispatcher.new(snapshot: snapshot, renderer: renderer, registry: registry, layouts: layouts,
+                                        route_labels:),
             layouts: layouts, project_name: namespace.name.freeze, route_labels:, snapshot: snapshot,
             assets: build_assets(layout:, environment:))
       end

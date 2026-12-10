@@ -19,7 +19,7 @@ module Boto
       def context(runtime, page, env, invoker)
         script_name = env["SCRIPT_NAME"].to_s
         head = Head.html(script_name:, csrf_token: invoker.csrf_token)
-        runtime.layouts.context(title: title(runtime, page), head:,
+        runtime.layouts.context(title: title(runtime, page), head:, invoker:, renderer: runtime.renderer,
                                 asset_path: ->(name) { runtime.assets.path(name, script_name:) })
       end
 

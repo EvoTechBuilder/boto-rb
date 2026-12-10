@@ -7,11 +7,18 @@ module Boto
     # The cookies of one request, as a view or a component sees them: reads the request's cookies and queues the writes
     # in the env (PageCookies). The env stays here, so the view never gets it.
     class RequestCookies
+      SESSION_MESSAGE = "%<name>s is the session cookie"
+
       def initialize(env)
         @env = env
       end
 
-      def [](name) = Rack::Request.new(@env).cookies[name.to_s]
+      # The session cookie belongs to the :sessions plugin, so a page reads its own cookies, never that one.
+      def [](name)
+        raise ArgumentError, format(SESSION_MESSAGE, name:) if name.to_s == @env[PageCookies::SESSION_COOKIE_ENV]
+
+        Rack::Request.new(@env).cookies[name.to_s]
+      end
 
       def set(name, value, **options) = PageCookies.set(@env, name, value, **options)
 

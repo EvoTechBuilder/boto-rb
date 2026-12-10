@@ -98,7 +98,7 @@ module Boto
 
       # Only the views with a live part get an entry: their own channels or a component's below them, at any depth.
       def install_events(builder, runtime)
-        child_path = ChildPath.new(renderer: runtime.renderer, registry: runtime.registry)
+        child_path = ChildPath.new(renderer: runtime.renderer, registry: runtime.registry, layouts: runtime.layouts)
         streams = runtime.registry.views.select { child_path.live_below?(_1) }.to_h do |view|
           [view, builder.unrouted_entry(EventsEndpoint.for(view), EVENTS_ROUTE)]
         end

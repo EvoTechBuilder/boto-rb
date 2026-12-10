@@ -8,13 +8,13 @@ module Boto
       class UnknownAction < Boto::Error::BadRequest; end
       NO_ENV = {}.freeze
 
-      def initialize(snapshot:, renderer:, registry:, route_labels: RouteLabels::NONE, error_output: $stderr)
+      def initialize(snapshot:, renderer:, registry:, layouts:, route_labels: RouteLabels::NONE, error_output: $stderr)
         @snapshot = snapshot
         @renderer = renderer
         @route_labels = route_labels
         @error_output = error_output
         @views = ViewLoader.new(snapshot:, registry:)
-        @children = ChildPath.new(renderer:, registry:)
+        @children = ChildPath.new(renderer:, registry:, layouts:)
       end
 
       # The env is the request of this call (the action's label goes on it); the invoker runs the endpoints of a view's

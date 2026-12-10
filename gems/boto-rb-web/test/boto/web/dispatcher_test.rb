@@ -16,6 +16,7 @@ class DispatcherTest < Minitest::Test
   REGISTRY = Boto::Web::Registry.new(components: [DispatchBadge], views: [DispatchPage, DispatchFresh, DispatchPanel])
   # The fixtures are top-level classes, so their labels keep the whole name (dispatch_page).
   LABELS = Boto::Web::RouteLabels.new(registry: REGISTRY, namespace: Object)
+  NO_LAYOUTS = Boto::Web::Layouts.new({})
   BUMP = { "by" => 1 }.freeze
   # What the endpoint of DispatchPage answers for id 1: the mount of the view takes it.
   PAGE_VALUE = { count: 1, total: 10 }.freeze
@@ -34,7 +35,7 @@ class DispatcherTest < Minitest::Test
   end
 
   def dispatcher(registry: REGISTRY, snapshot: @snapshot, route_labels: LABELS)
-    Boto::Web::Dispatcher.new(snapshot:, renderer: @renderer, registry:, route_labels:)
+    Boto::Web::Dispatcher.new(snapshot:, renderer: @renderer, registry:, layouts: NO_LAYOUTS, route_labels:)
   end
 
   def page_token = @snapshot.dump(build_view(DispatchPage, PAGE_VALUE, id: 1, page: 1))

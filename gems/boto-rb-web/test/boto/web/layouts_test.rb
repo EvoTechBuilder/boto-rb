@@ -8,6 +8,9 @@ require "support/app/endpoints/admin_panel"
 require "support/app/views/admin_panel"
 require "support/app/endpoints/bare"
 require "support/app/views/bare"
+require "support/dispatch/badge"
+require "cgi"
+require "rack/mock"
 
 class Boto::Web::LayoutsTest < Minitest::Test
   Layouts = Boto::Web::Layouts
@@ -15,6 +18,89 @@ class Boto::Web::LayoutsTest < Minitest::Test
   Head = Boto::Web::Head
   PROJECT_LAYOUTS = File.join(WebAppLayout::DIR, "views/_layouts")
   ASSET_PATH = ->(name) { "/assets/#{name}" }
+  Invoker = Struct.new(:cookies, :csrf_token)
+  KEY = Boto::Web::SecretKey.subkey(:snapshot, secret: "0123456789abcdef0123456789abcdef-layouts")
+  REGISTRY = Boto::Web::Registry.new(components: [DispatchBadge])
+  SNAPSHOT = Boto::Web::Snapshot.new(key: KEY, ttl: 3600)
+  RENDERER = Boto::Web::Renderer.new(snapshot: SNAPSHOT, registry: REGISTRY)
+
+  def test_a_layout_without_components_compiles_to_the_same_code
+    source = %(<header><p>Oi</p></header><%== yield %>)
+
+    assert_equal Template.compile(source).code, Template.compile(source, registry: REGISTRY).code
+  end
+
+  def test_a_component_tag_renders_the_component_with_its_literal_inputs
+    html = render_layout(%(<dispatch-badge count="3"></dispatch-badge>))
+
+    assert_includes html, %(data-component="DispatchBadge")
+    assert_includes html, %(data-path="dispatch-badge:0")
+    assert_includes html, %(data-layout="")
+    assert_equal 3, SNAPSHOT.load(snapshot_of(html), component: DispatchBadge).count
+  end
+
+  def test_each_tag_of_a_selector_gets_its_own_index
+    html = render_layout(%(<dispatch-badge count="1"></dispatch-badge><dispatch-badge count="2"></dispatch-badge>))
+
+    assert_includes html, %(data-path="dispatch-badge:0")
+    assert_includes html, %(data-path="dispatch-badge:1")
+  end
+
+  def test_a_tag_that_is_not_a_registered_component_stays_as_it_is
+    assert_equal %(<kitchen-nope title="x"></kitchen-nope>), render_layout(%(<kitchen-nope title="x"></kitchen-nope>))
+  end
+
+  def test_an_erb_attribute_of_a_component_tag_is_refused_at_boot
+    assert_raises(Layouts::Error) do
+      Template.compile(%(<dispatch-badge count="<%= 3 %>"></dispatch-badge>), registry: REGISTRY)
+    end
+  end
+
+  def test_an_unquoted_attribute_of_a_component_tag_is_refused_at_boot
+    assert_raises(Layouts::Error) { Template.compile(%(<dispatch-badge count=3></dispatch-badge>), registry: REGISTRY) }
+  end
+
+  def test_tag_names_are_the_selectors_each_layout_renders
+    layouts = Layouts.new({ application: Template.compile(%(<dispatch-badge count="1"></dispatch-badge>) * 2,
+                                                          registry: REGISTRY),
+                            admin: Template.compile("<p></p>", registry: REGISTRY) }, [], REGISTRY)
+
+    assert_equal ["dispatch-badge"], layouts.tag_names(:application)
+    assert_empty layouts.tag_names(:admin)
+    assert_empty layouts.tag_names(false)
+  end
+
+  def test_cookies_reads_a_cookie_of_the_request
+    html = render_layout(%(<%= cookies[:kitchen_theme] %>), invoker: invoker(cookie: "kitchen_theme=dark"))
+
+    assert_equal "dark", html
+  end
+
+  def test_cookies_refuses_the_session_cookie
+    error = assert_raises(ArgumentError) do
+      render_layout(%(<%= cookies[:_shop_session] %>),
+                    invoker: invoker(cookie: "_shop_session=x", session: "_shop_session"))
+    end
+
+    assert_includes error.message, "_shop_session is the session cookie"
+  end
+
+  def test_a_cookie_value_is_escaped_in_the_layout
+    html = render_layout(%(<%= cookies[:kitchen_theme] %>), invoker: invoker(cookie: "kitchen_theme=%3Cb%3E"))
+
+    assert_equal "&lt;b&gt;", html
+  end
+
+  def test_cookies_and_csrf_token_are_empty_without_an_invoker
+    context = context_for(nil)
+
+    assert_nil context.cookies[:kitchen_theme]
+    assert_nil context.csrf_token
+  end
+
+  def test_csrf_token_is_the_one_of_the_invoker
+    assert_equal "tok", context_for(invoker(csrf: "tok")).csrf_token
+  end
 
   def test_the_project_layout_wraps_the_page_with_its_title_and_boto_head
     html = render(Layouts.load(dir: PROJECT_LAYOUTS), :application, html: "<p>Oi</p>")
@@ -99,6 +185,23 @@ class Boto::Web::LayoutsTest < Minitest::Test
   end
 
   private
+
+  def render_layout(source, invoker: nil)
+    layouts = Layouts.new({ application: Template.compile(source, registry: REGISTRY) }, [], REGISTRY)
+    layouts.render(:application, context_for(invoker, layouts), "")
+  end
+
+  def context_for(invoker, layouts = Layouts.new({}, [], REGISTRY))
+    layouts.context(title: "t", head: "", asset_path: ASSET_PATH, invoker:, renderer: RENDERER)
+  end
+
+  def invoker(cookie: "", csrf: nil, session: nil)
+    env = Rack::MockRequest.env_for("/", "HTTP_COOKIE" => cookie)
+    env["boto.session.cookie"] = session if session
+    Invoker.new(Boto::Web::RequestCookies.new(env), csrf)
+  end
+
+  def snapshot_of(html) = CGI.unescapeHTML(html[/data-snapshot="([^"]+)"/, 1])
 
   def render(layouts, name, title: "Contador", html: "<p>x</p>")
     context = layouts.context(title:, head: Head.html(script_name: ""), asset_path: ASSET_PATH)
