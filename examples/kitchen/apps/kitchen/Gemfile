@@ -1,0 +1,7 @@
+# Gems this project uses. Run `boto bundle` after changing this file.
+source "https://rubygems.org"
+gem "boto-rb-web"
+gem "boto-rb-security"
+gem "boto-rb-data"
+gem "sqlite3", "~> 2.0"
+gem "tailwindcss-ruby", "~> 4.0"

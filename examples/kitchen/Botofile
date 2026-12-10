@@ -1,0 +1,4 @@
+solution "kitchen"
+database :sqlite
+project "menu", template: :library
+project "kitchen", template: :web, refs: %w[menu]
