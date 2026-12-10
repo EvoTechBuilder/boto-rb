@@ -55,7 +55,8 @@ class Boto::AppResponseBuilderTest < Minitest::Test
     Boto::App::Entry.new(
       endpoint: ResponseBuilderFakes::Endpoint.new("Orders::List"), status: 200, needs_input: false,
       needs_query: false, body_schema: nil, return_schema: return_schema, returns_list: returns_list,
-      handler: nil, deprecation: nil, form_files: nil, route: nil, guard: nil, events: nil, view: nil
+      handler: nil, deprecation: nil, form_files: nil, route: nil, guard: nil, events: nil, view: nil,
+      form_body: false
     )
   end
 end

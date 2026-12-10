@@ -15,11 +15,16 @@ module Boto
       def body_args(entry, path_params, env, files = nil)
         query = entry.needs_query ? query_hash(env) : EMPTY
         args = entry.endpoint.params.call(path: path_params, query: query, body: EMPTY)
-        args.merge(body: files ? form_body(entry, files) : json_body(entry, env))
+        args.merge(body: files ? form_body(entry, files) : parsed_body(entry, env))
       end
 
-      def json_body(entry, env)
-        coerce_body(entry.body_schema, Boto::RequestBody.parse(env))
+      def parsed_body(entry, env)
+        coerce_body(entry.body_schema, body_hash(entry, env))
+      end
+
+      def body_hash(entry, env)
+        form = entry.form_body && Boto::FormBody.form_content_type?(env["CONTENT_TYPE"])
+        form ? Boto::FormBody.parse(env) : Boto::RequestBody.parse(env)
       end
 
       def read_input(env)

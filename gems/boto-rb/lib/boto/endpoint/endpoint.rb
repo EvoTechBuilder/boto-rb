@@ -17,6 +17,8 @@ module Boto
     ERROR_STATUS_RANGE = (400..599)
     NO_ERROR_STATUSES = [].freeze
     BODY_MESSAGE = "body must be a Boto::Schema subclass"
+    FORM_OPTION_MESSAGE = "body form: must be true or false"
+    FORM_FILE_MESSAGE = "body form: true cannot be combined with Boto::FormFile (multipart already takes forms)"
     RETURNS_MESSAGE = "returns must be a Boto::Schema subclass or [subclass]"
     SUMMARY_MESSAGE = "summary must be a non-empty String"
     EVENTS_DUPLICATE_MESSAGE = "events already declared"
