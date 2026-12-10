@@ -21,6 +21,8 @@ gem "boto-rb-telemetry"
 ```
 {: data-file="apps/pedidos/Gemfile" }
 
+O [exemplo clinic-api](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/clinic-api) manda as requests, as operations e as consultas N+1 ao management-ui, que o `boto run` sobe na porta 3900.
+
 ```ruby
 Boto::Plugin.configure do |plugin|
   plugin.use :health

@@ -81,3 +81,5 @@ publish("orders:#{order.id}", :status, order, id: order.version)
   110 KiB por stream parado e o p99 de entrega cresce num canal com milhares
   de assinantes (veja `benchmarks/README.md`).
 - WebSocket fica para depois.
+
+O [exemplo taskboard](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/taskboard) usa: mover um card publica no canal do quadro, e `GET /boards/:id/events` leva o evento a cada janela aberta.

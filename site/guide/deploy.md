@@ -36,3 +36,5 @@ cd ../build/pedidos && bundle exec boto deploy
 - Migrations do not run in `boto deploy`: run `boto db migrate` as a step of your pipeline.
 - **Host:** `boto run` listens on `127.0.0.1`; `--host` or `BOTO_HOST` change it (the dev container uses `BOTO_HOST=0.0.0.0`, so the forwarded ports reach the server).
 - **Processes:** `--processes N` or `BOTO_PROCESSES=N` sets the number (`auto`, the default, uses the CPU count). In a container with a CPU limit, `auto` can count more cores than the quota: set `BOTO_PROCESSES` in Kubernetes. In-memory state stays per worker; the `:memory` store of `:rate_limit`, for example, counts separately in each one (use the Redis store).
+
+The [store example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/store) uses this same Dockerfile for its `sales` API, as in chapter 11 of the tutorial.

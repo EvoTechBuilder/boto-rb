@@ -147,3 +147,5 @@ end
 - **CLI:** `boto g endpoint catalogo v2/products/show` generates `GET /v2/products/:id`
   and looks for schemas in `src/schemas/v2/` first; `boto openapi catalogo --api v2`
   writes only v2.
+
+The [clinic-api example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/clinic-api) keeps `v1` deprecated, with `Sunset`, and serves `v2` as the current version.

@@ -87,6 +87,8 @@ end
 - The login signs with it: `app.plugin(:auth).issue_token(claims, expires_in: 3600, strategy: :admin)`.
 - OpenAPI documents it as a security scheme with its name (`admin`).
 
+The [clinic-api example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/clinic-api) uses both: partners send an `X-API-Key`, and the admin routes take the `admin` JWT.
+
 **Authorization.** `authorize` runs after `:auth`, with the principal and the
 params the block asks for:
 

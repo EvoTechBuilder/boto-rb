@@ -53,6 +53,7 @@ tutorial builds a full solution step by step.
 - [Guide](https://evotechbuilder.github.io/boto-rb/guide/): endpoints, schemas, database, plugins, authentication, telemetry, deploy and more.
 - [Reference](https://evotechbuilder.github.io/boto-rb/reference/): every CLI command, plugin option and environment variable.
 - [Extending Boto](https://evotechbuilder.github.io/boto-rb/extending/): plugins and templates as gems.
+- [Examples](examples/): complete solutions you can run, one folder each.
 
 ## Gems
 

@@ -208,3 +208,5 @@ When you finish, delete the test image with `docker image rm store-sales-tutoria
 {: .note }
 
 You have reached the end of the tutorial. For what this tutorial does not cover, start with the [Guide]({{ '/guide/' | relative_url }}), and for the full list of commands, the [CLI reference]({{ '/reference/cli/' | relative_url }}).
+
+The [store example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/store) is the solution this tutorial builds, as it is at the end of chapter 11. The [taskboard](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/taskboard) and the [clinic-api](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/clinic-api) show more of Boto, and all of them are in the [examples](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples) folder.

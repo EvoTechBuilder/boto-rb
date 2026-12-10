@@ -21,6 +21,8 @@ gem "boto-rb-telemetry"
 ```
 {: data-file="apps/pedidos/Gemfile" }
 
+The [clinic-api example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/clinic-api) sends its requests, operations and N+1 queries to the management UI, which `boto run` serves on port 3900.
+
 ```ruby
 Boto::Plugin.configure do |plugin|
   plugin.use :health

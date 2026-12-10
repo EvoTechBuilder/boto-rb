@@ -81,3 +81,5 @@ publish("orders:#{order.id}", :status, order, id: order.version)
   110 KiB per idle stream, and the delivery p99 grows on a channel with thousands
   of subscribers (see `benchmarks/README.md`).
 - WebSocket is left for later.
+
+The [taskboard example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/taskboard) uses it: moving a card publishes on the board's channel, and `GET /boards/:id/events` streams it to every open window.
