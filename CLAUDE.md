@@ -375,10 +375,9 @@ boto/
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra
 ├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
+├── examples/            # solutions completas (store, taskboard, clinic-api, kitchen, helpdesk), com smoke na CI (veja `.claude/rules/examples.md`)
 └── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages a cada push na `main` em `site/` e a cada tag `v*`
 ```
-
-Ainda não existe: `examples/` (solutions completas de exemplo).
 
 ## Core do framework
 
@@ -742,7 +741,8 @@ planos em `docs/plans/`.
 - **2.0.0**: cookies no endpoint (proposta 0057) e a view que só renderiza
   o retorno do endpoint (proposta 0058: `Boto::View`, `source`,
   `call_endpoint`, objetos do navegador; `Boto::PageEndpoint` saiu).
-- **2.x (em andamento)**: exemplos em `examples/` (proposta 0056), que
+- **2.x (em andamento)**: os cinco exemplos em `examples/` (proposta 0056,
+  concluída), que
   trouxeram o redirect no endpoint (0065), o corpo de formulário HTML
   (0066), os componentes no layout (0067) e o caminho do cookie com o
   prefixo (0068), e o beta num serviço real da Evo.
