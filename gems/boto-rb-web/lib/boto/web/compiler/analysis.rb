@@ -31,13 +31,24 @@ module Boto
         end
 
         def call
-          # The template is UTF-8 whatever the locale says: a US-ASCII read fails on any accented text.
-          tree = Template.parse(File.read(@path, encoding: "UTF-8"), path: @path)
+          tree = Template.parse(source, path: @path)
           walker = Walker.new(@component, registry: @registry, path: @path, helpers: @helpers)
           nodes = walker.call(tree)
           Result.new(tree: nodes, handlers: walker.handlers, blocks: walker.blocks, deps: walker.deps, scope: @scope,
                      server_reads: walker.server_reads)
         end
+
+        private
+
+        # The template is UTF-8 whatever the locale says: a US-ASCII read fails on any accented text.
+        def source
+          text = File.read(@path, encoding: "UTF-8")
+          return text unless form_view?
+
+          FormHelpers.rewrite(text, path: @path, view: @component)
+        end
+
+        def form_view? = @component < Boto::View && !@component.definition.forms.empty?
       end
     end
   end

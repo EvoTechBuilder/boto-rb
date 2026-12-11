@@ -1,0 +1,7 @@
+<%= form :dish, submit: :save, class: "space-y-5" do |f| %>
+  <%= f.errors class: "text-sm" %>
+  <%= f.label :name, "Nome" %>
+  <%= f.input :name, class: "input" %>
+  <%= f.error :name %>
+  <%= f.submit "Salvar" %>
+<% end %>
