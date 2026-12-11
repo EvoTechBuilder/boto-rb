@@ -1,0 +1,19 @@
+<main data-test="dish-page">
+  <%= form :dish, submit: :save, class: "space-y-5" do |f| %>
+    <%= f.errors %>
+    <%= f.label :name, "Nome" %>
+    <%= f.input :name %>
+    <%= f.error :name %>
+    <%= f.label :quantity, "Quantidade" %>
+    <%= f.input :quantity %>
+    <%= f.error :quantity %>
+    <%= f.label :price, "Preço" %>
+    <%= f.input :price %>
+    <%= f.label :notes, "Observações" %>
+    <%= f.textarea :notes, rows: 3 %>
+    <%= f.checkbox :vegan, "Vegetariano" %>
+    <%= f.select :category, CATEGORIES, prompt: "Escolha" %>
+    <%= f.submit "Salvar" %>
+  <% end %>
+  <p id="preview"><%= name %></p>
+</main>
