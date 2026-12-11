@@ -31,29 +31,29 @@ GEM
       samovar (~> 2.1)
     base64 (0.3.0)
     bigdecimal (4.1.3)
-    boto-rb (2.3.0)
+    boto-rb (2.3.1)
       marcel (~> 2.1)
       rack (~> 3.1)
       zeitwerk (~> 2.7)
-    boto-rb-cli (2.3.0)
-      boto-rb (= 2.3.0)
+    boto-rb-cli (2.3.1)
+      boto-rb (= 2.3.1)
       falcon (~> 0.57)
-    boto-rb-data (2.3.0)
-      boto-rb (= 2.3.0)
+    boto-rb-data (2.3.1)
+      boto-rb (= 2.3.1)
       sequel (~> 5.0)
-    boto-rb-management-ui (2.3.0)
-      boto-rb (= 2.3.0)
-      boto-rb-data (= 2.3.0)
-      boto-rb-security (= 2.3.0)
-    boto-rb-scalar (2.3.0)
-      boto-rb (= 2.3.0)
-    boto-rb-security (2.3.0)
-      boto-rb (= 2.3.0)
+    boto-rb-management-ui (2.3.1)
+      boto-rb (= 2.3.1)
+      boto-rb-data (= 2.3.1)
+      boto-rb-security (= 2.3.1)
+    boto-rb-scalar (2.3.1)
+      boto-rb (= 2.3.1)
+    boto-rb-security (2.3.1)
+      boto-rb (= 2.3.1)
       jwt (~> 3.0)
-    boto-rb-swaggerui (2.3.0)
-      boto-rb (= 2.3.0)
-    boto-rb-telemetry (2.3.0)
-      boto-rb (= 2.3.0)
+    boto-rb-swaggerui (2.3.1)
+      boto-rb (= 2.3.1)
+    boto-rb-telemetry (2.3.1)
+      boto-rb (= 2.3.1)
     console (1.38.0)
       fiber-annotation
       fiber-local (~> 1.1)
@@ -148,14 +148,14 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  boto-rb (~> 2.3.0)
-  boto-rb-cli (~> 2.3.0)
-  boto-rb-data (~> 2.3.0)
-  boto-rb-management-ui (~> 2.3.0)
-  boto-rb-scalar (~> 2.3.0)
-  boto-rb-security (~> 2.3.0)
-  boto-rb-swaggerui (~> 2.3.0)
-  boto-rb-telemetry (~> 2.3.0)
+  boto-rb (~> 2.3.1)
+  boto-rb-cli (~> 2.3.1)
+  boto-rb-data (~> 2.3.1)
+  boto-rb-management-ui (~> 2.3.1)
+  boto-rb-scalar (~> 2.3.1)
+  boto-rb-security (~> 2.3.1)
+  boto-rb-swaggerui (~> 2.3.1)
+  boto-rb-telemetry (~> 2.3.1)
   minitest (~> 6.0)
   sqlite3 (~> 2.0)
 
@@ -170,14 +170,14 @@ CHECKSUMS
   bake (0.25.0) sha256=a47bdc6a26addc048827debc36fe27bb4d5d71ac2958ad910b5386e9baf49869
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
-  boto-rb (2.3.0) sha256=689926a45577faaddd3665f8d7f35daf0d3b0eb7bdd02fdc23784d41ade5df86
-  boto-rb-cli (2.3.0) sha256=181c8ff75f197a134c76f44fb344ab4eb96249bbc1c42307bf1e8ad272d0da4b
-  boto-rb-data (2.3.0) sha256=ca827491f5c04ef01d3032c6646146f4c95524ec8cac4b9c058205dfa20aa64c
-  boto-rb-management-ui (2.3.0) sha256=4640e5546ea02ba321f6615a083e46b398c5e41dd79557ee4a222d723a385d29
-  boto-rb-scalar (2.3.0) sha256=6efb4c1abea4b4903185dbf96aebcc2c8f1a4ef21c17cb6664f576d0e265c1e3
-  boto-rb-security (2.3.0) sha256=791bf9419b99abe6317ce7e9a455dfe3996ef3c0c6a1dfa7fac2925e3f0f5797
-  boto-rb-swaggerui (2.3.0) sha256=c31a115362a84b8846c4e7e65d29aebfd32ff533c67e6fc28888165ef2115d80
-  boto-rb-telemetry (2.3.0) sha256=48f72baa0c38123dbd0cbaf5194de1694d50c6d2248de946ef8dc6b6ac8fcdd3
+  boto-rb (2.3.1) sha256=37d3fd18b7e7243bc9fbf4133ced084e5365eadcb6408bf7149fc3aabef12e47
+  boto-rb-cli (2.3.1) sha256=bfb1f84372eb92e666bdb02262a34b493477c50e98d44c5cce679f7c8808894b
+  boto-rb-data (2.3.1) sha256=8900b54665f93801f31fe99175b3975c630436a0bf593b6cbcb2db3771f74421
+  boto-rb-management-ui (2.3.1) sha256=2868b42b27f193fce6908f09a37da6bc8f0b5d0628bf9031a66dbca5842e8353
+  boto-rb-scalar (2.3.1) sha256=62c158e00c857d12a63986eb7d3bfa1abb31ffd1d7a70474e41245d626c8f53b
+  boto-rb-security (2.3.1) sha256=5cfc6298a906da265008f1d414f1e277836897e0d9539c4c201366e46bec10cf
+  boto-rb-swaggerui (2.3.1) sha256=568501b6a6fe81f070cb0a60705ce0d710114483f0e66f9e168e89bc9914aebf
+  boto-rb-telemetry (2.3.1) sha256=15948f85052d086f04642f80a3f96258c24f344c952f3e7d1e1efa45023bf16d
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
   falcon (0.57.0) sha256=c9b060bc23a3b90a80376078aae037d8f48e0b2f12f5f30f360d4b29d7baf0f7
