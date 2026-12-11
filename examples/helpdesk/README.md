@@ -24,8 +24,9 @@ conversation update live, from two processes in production.
 - Upload: `POST /tickets/:id/attachments` takes `multipart/form-data` with `Boto::FormFile` (PNG, JPEG or PDF, up to
   2 MiB, checked by the bytes).
 - Credentials in production: the JWT secret comes from `config/credentials.yml.enc`.
-- OpenAPI and Swagger UI with the demo accounts in the description, and browser telemetry of the console in the
-  management UI (`:telemetry, browser: {}`).
+- OpenAPI and Swagger UI with the demo accounts in the description, and in the management UI's monitor the
+  requests, errors, traces and streams of `tickets` (`:telemetry`) and the browser telemetry of the console
+  (`:telemetry, browser: {}`).
 
 ## Running
 

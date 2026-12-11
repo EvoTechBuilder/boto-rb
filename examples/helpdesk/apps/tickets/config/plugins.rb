@@ -5,6 +5,8 @@
 Boto::Plugin.configure do |plugin|
   # Probes: GET /health/live (always 200) and GET /health/ready (503 while a check fails). No token needed.
   plugin.use :health
+  # The monitoring agent: in development the batches go to the management UI of `boto run` (port 3900).
+  plugin.use :telemetry
   # Bearer JWT of the customers and the agents. The secret comes from .env.development.local in development.
   plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env.fetch("JWT_SECRET") }
   # One limit per client IP for the whole API; the login has its own limit per email in its endpoint.
