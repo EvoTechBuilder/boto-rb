@@ -9,6 +9,8 @@ module Boto
       module Token
         SEPARATOR = "."
         DIGEST = "SHA256"
+        # The padding unpack puts back, by how many characters the unpadded text is short of a multiple of 4.
+        PADDING = ["", "=", "==", "==="].freeze
 
         def self.encode(json, signature) = "#{pack(json)}#{SEPARATOR}#{pack(signature)}"
 
@@ -26,13 +28,19 @@ module Boto
           json.force_encoding(Encoding::UTF_8)
         end
 
-        # pack("m0") is strict base64 with no line breaks; the urlsafe form drops the padding.
-        def self.pack(bytes) = [bytes].pack("m0").tr("+/", "-_").delete("=")
+        # pack("m0") is strict base64 with no line breaks; the urlsafe form drops the padding. The changes go in place:
+        # pack already returned a new string.
+        def self.pack(bytes)
+          text = [bytes].pack("m0")
+          text.tr!("+/", "-_")
+          text.delete!("=")
+          text
+        end
 
         def self.unpack(text)
           raise Invalid, "malformed token" unless text
 
-          text.tr("-_", "+/").concat("=" * ((4 - text.size % 4) % 4)).unpack1("m0")
+          text.tr("-_", "+/").concat(PADDING[-text.size % 4]).unpack1("m0")
         rescue ArgumentError
           raise Invalid, "malformed token"
         end

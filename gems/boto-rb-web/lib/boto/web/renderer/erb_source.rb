@@ -8,6 +8,12 @@ module Boto
       class ErbSource
         BOOLEAN_PROPERTIES = %w[disabled checked selected hidden readonly required open].freeze
 
+        # Attribute text known at compile time.
+        Literal = Data.define(:text) do
+          # Inside <%= %> the literal must not contain the ERB closing tag, so %> is written as an escape.
+          def code = "#{text.inspect.gsub("%>") { '\u0025>' }}.freeze"
+        end
+
         # The ERB of a block's node, without the wrapper of that block itself.
         def self.block(result, block)
           skip = block.node.respond_to?(:block) ? block.node.block : nil
@@ -80,7 +86,20 @@ module Boto
         def tag(tag)
           return child(tag) if tag.child
 
-          "<#{tag.name}<%= Boto::Web::Html.attrs(#{tag_parts(tag).join(", ")}) %>>"
+          "<#{tag.name}#{attrs_erb(tag_parts(tag))}>"
+        end
+
+        # A literal part goes in as template text and each helper call as its own <%= %>: no array or joined string
+        # per tag at render time.
+        def attrs_erb(parts)
+          parts.map { _1.is_a?(Literal) ? _1.text.gsub("<%", "<%%") : "<%= #{_1} %>" }.join
+        end
+
+        # The attributes of a child's root, as one Ruby expression: a frozen literal when nothing in it is dynamic.
+        def attrs_code(parts)
+          return Literal.new(parts.map(&:text).join).code if parts.all?(Literal)
+
+          "Boto::Web::Html.attrs(#{parts.map { _1.is_a?(Literal) ? _1.code : _1 }.join(", ")})"
         end
 
         # content is the name of the ERB variable with the content's HTML; without it the child has no content.
@@ -88,7 +107,7 @@ module Boto
           inputs = directives(tag).select { _1.kind == :property }.map { "#{_1.name.to_sym.inspect} => (#{_1.source})" }
           extra = content ? ", #{content}" : ""
           "<%= child(#{tag.name.inspect}, { #{[*inputs, *model_input(tag)].join(", ")} }, " \
-            "Boto::Web::Html.attrs(#{[*event_parts(tag), *locals_part(tag), *model_attrs(tag)].join(", ")}), " \
+            "#{attrs_code([*event_parts(tag), *locals_part(tag), *model_attrs(tag)])}, " \
             "#{slot_code(tag)}#{extra}) %>"
         end
 
@@ -199,8 +218,7 @@ module Boto
 
         def directives(tag) = tag.attributes.grep(Compiler::Directives::Directive)
 
-        # A literal inside <%= %> must not contain the ERB closing tag, so %> is written as an escape.
-        def literal(text) = text.inspect.gsub("%>") { '\u0025>' }
+        def literal(text) = Literal.new(text)
 
         def if_erb(node)
           body = node.branches.each_with_index.map do |(condition, children), index|

@@ -11,13 +11,23 @@ module Boto
           klass.respond_to?(:params) ? inputs + klass.params.definitions : inputs
         end
 
+        # Walks the inputs and then the params without joining them: restore and dump run on every action.
+        def self.each_item(klass, &)
+          klass.definition.inputs.each_value(&)
+          klass.params.definitions.each(&) if klass.respond_to?(:params)
+        end
+
         def self.restore(klass, dumped)
-          items(klass).to_h { |item| [item.name, coerce_value(item, dumped.fetch(item.name.to_s))] }
+          restored = {}
+          each_item(klass) { |item| restored[item.name] = coerce_value(item, dumped.fetch(item.name.to_s)) }
+          restored
         end
 
         # The values as the snapshot's "i" holds them: each one dumped by its type, nil when missing.
         def self.dump(instance)
-          items(instance.class).to_h { [_1.name.to_s, dump_value(instance, _1)] }
+          dumped = {}
+          each_item(instance.class) { dumped[_1.name.to_s] = dump_value(instance, _1) }
+          dumped
         end
 
         # A child's data-inputs: its inputs, and its model's state when the parent binds it (given has its name).

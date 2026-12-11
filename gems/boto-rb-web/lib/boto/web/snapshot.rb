@@ -108,9 +108,10 @@ module Boto
       def restored_inputs(klass, payload) = Inputs.restore(klass, payload.fetch("i"))
 
       def restored_states(klass, payload)
-        klass.definition.states.each_value.to_h do |state|
-          [state.name, payload.fetch("s").fetch(state.name.to_s)]
-        end
+        dumped = payload.fetch("s")
+        states = {}
+        klass.definition.states.each_value { |state| states[state.name] = dumped.fetch(state.name.to_s) }
+        states
       end
     end
   end
