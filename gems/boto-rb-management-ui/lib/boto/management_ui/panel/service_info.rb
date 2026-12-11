@@ -19,6 +19,7 @@ module Boto
         SWAGGER_PLUGIN = :swagger_ui
         SCALAR_PLUGIN = :scalar
         SERVICE = :service
+        FRONTEND = :frontend
 
         # host: the panel request's host, so a service with :hosts accepts the probe as it accepts the panel.
         # origin: where the doc links point (the panel's own mount by default, a gateway or the service's port otherwise).
@@ -28,6 +29,14 @@ module Boto
               openapi: "#{origin}#{openapi_path(app)}", swagger: doc_link(app, origin, SWAGGER_PLUGIN),
               scalar: doc_link(app, origin, SCALAR_PLUGIN),
               env: EnvRows.project(app.env, solution_keys), type: nil, via: nil, tabs: nil)
+        end
+
+        # A spa served by Vite: no routes nor docs. configuration: its Boto::Configuration, nil without config/plugins.rb.
+        def self.frontend(name, prefix, configuration, solution_keys, port:, health:)
+          new(name: name, prefix: prefix, kind: FRONTEND, port: port,
+              random_port: configuration && random_port?(configuration), health: health, routes: [], openapi: nil,
+              swagger: nil, scalar: nil, env: EnvRows.project(configuration&.env, solution_keys), type: nil, via: nil,
+              tabs: nil)
         end
 
         def self.random_port?(app)

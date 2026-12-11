@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Boto gateway panel</title>
+<title><%= h(page.title) %> · Boto management UI</title>
 <link rel="stylesheet" href="<%= h(page.link(page.paths.css)) %>">
 </head>
 <body>
@@ -79,12 +79,14 @@
           <% if service.via %><span class="muted">via gateway <a class="port-link" href="<%= h(service.via) %>"><%= h(service.via) %></a></span><% end %>
           <% if service.port %>
           <a class="port-link" href="<%= h("http://localhost:#{service.port}") %>">localhost:<%= h(service.port) %></a>
-          <span class="muted"><%= service.random_port ? "random port" : "fixed PORT" %></span>
+          <% unless service.random_port.nil? %><span class="muted"><%= service.random_port ? "random port" : "fixed PORT" %></span><% end %>
           <% end %>
         </div>
         <div class="service__status">
           <span class="health health--<%= h(service.health.status) %>"><% case service.health.status %><% when :ready %><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#16a34a"></circle><path d="M5 8.2 L7.1 10.2 L11 6" stroke="#ffffff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg><% when :failing %><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#dc2626"></circle><path d="M5.5 5.5 L10.5 10.5 M10.5 5.5 L5.5 10.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"></path></svg><% else %><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="#71717a" stroke-width="1.6" fill="none"></circle><path d="M5.5 8 H10.5" stroke="#71717a" stroke-width="1.6" stroke-linecap="round"></path></svg><% end %><%= health_label(service.health.status) %></span>
+          <% if service.openapi %>
           <a class="link-strong" href="<%= h(page.link(service.openapi)) %>">OpenAPI</a>
+          <% end %>
           <% if service.swagger %>
           <a class="link-strong" href="<%= h(page.link(service.swagger)) %>">Swagger</a>
           <% end %>
@@ -98,6 +100,7 @@
       <div class="health-detail"><%= h(service.health.detail) %></div>
       <% end %>
 
+      <% unless service.kind == Panel::ServiceInfo::FRONTEND %>
       <div class="table-wrap">
         <table class="routes">
           <caption><%= plural(service.routes.size, "route") %></caption>
@@ -115,6 +118,7 @@
           </tbody>
         </table>
       </div>
+      <% end %>
 
       <details class="service__env"<% if index.zero? %> open<% end %>>
         <summary class="service__env-summary">Environment <span class="muted">· <%= plural(service.env.size, "variable") %> · app.env, this project only</span></summary>

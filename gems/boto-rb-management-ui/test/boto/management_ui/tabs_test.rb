@@ -38,7 +38,7 @@ module Boto
       end
 
       def test_a_frontend_without_telemetry_has_no_monitor
-        frontends = { "storefront" => PanelFakes::FrontendConfiguration.new(plugins: []) }
+        frontends = { "storefront" => PanelFakes::FrontendConfiguration.new(plugins: [], env: nil) }
 
         assert_equal %w[services], Tabs.main(PanelFakes.context(apps: {}, frontends: frontends))
       end

@@ -35,6 +35,9 @@ module Boto
         tabs << STREAMS if AppTraits.streams?(app)
         tabs
       end
+
+      # A spa served by Vite has the browser subtabs only when its configuration takes browser telemetry.
+      def frontend(configuration) = configuration && AppTraits.spa?(configuration) ? SPA_SUBTABS : []
     end
   end
 end

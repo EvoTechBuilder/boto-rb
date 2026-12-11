@@ -84,6 +84,7 @@ module Boto
         assert_includes html, "data-main=\"services\""
         assert_includes html, "data-main=\"monitor\""
         assert_includes html, "<span class=\"gateway-name\">loja</span>"
+        assert_includes html, "<title>loja · Boto management UI</title>"
         refute_includes html, "borda"
       end
 

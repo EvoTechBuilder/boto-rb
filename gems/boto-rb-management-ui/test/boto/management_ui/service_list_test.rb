@@ -38,7 +38,45 @@ module Boto
                      types)
       end
 
+      def test_a_spa_served_by_vite_is_listed_with_its_port_and_health
+        context = run_context.with(frontends: { "board" => PanelFakes.frontend(browser: true) },
+                                   ports: run_context.ports.merge("board" => 5173))
+        board = ServiceList.new(context, frontend_check: answering(5173)).entries.last
+
+        assert_equal ["board", "spa", 5173, HealthProbe::READY], [board.name, board.type, board.port, board.health.status]
+        assert_equal Tabs::SPA_SUBTABS, board.tabs
+        assert_nil board.openapi
+        assert_empty board.routes
+      end
+
+      def test_a_spa_without_config_plugins_is_listed_without_env_nor_subtabs
+        context = run_context.with(ports: run_context.ports.merge("board" => 5173))
+        board = ServiceList.new(context, frontend_check: answering(5173)).entries.last
+
+        assert_equal ["board", "spa"], [board.name, board.type]
+        assert_nil board.random_port
+        assert_empty board.env
+        assert_empty board.tabs
+      end
+
+      def test_a_spa_behind_the_gateway_gets_its_address
+        board_mount = ["board", "/board", PanelFakes.frontend]
+        catalogo = PanelFakes.catalogo_app(port: 4101)
+        gateway = PanelFakes.run_app(PanelFakes::Gateway, port: 3000, plugins: [PanelFakes.gateway_plugin([board_mount])])
+        context = PanelFakes.context(apps: { "gateway" => gateway, "catalogo" => catalogo },
+                                     ports: { "gateway" => 3000, "catalogo" => 4101, "board" => 5173 },
+                                     gateways: { "gateway" => ["board"] })
+        board = ServiceList.new(context, frontend_check: answering(5173)).entries.last
+
+        assert_equal ["/board", "http://127.0.0.1:3000/board"], [board.prefix, board.via]
+      end
+
       private
+
+      # The Vite of the port answers; any other port is a test error.
+      def answering(port)
+        ->(asked) { asked == port ? HealthProbe::Result.new(status: HealthProbe::READY, detail: nil) : flunk }
+      end
 
       # catalogo is mounted by the gateway under /contas; pedidos is not a ref of it; painel is a spa.
       def run_context(with_gateway: false)

@@ -71,7 +71,7 @@ module PanelFakes
   Context = Data.define(:solution, :apps, :frontends, :ports, :gateways, :env_name, :host)
   Solution = Data.define(:name)
   # What a spa served by Vite gives the companions: its Configuration, which only answers plugins.
-  FrontendConfiguration = Data.define(:plugins)
+  FrontendConfiguration = Data.define(:plugins, :env)
 
   # The plugins below are found by their class name (Telemetry -> :telemetry), as the panel finds the real ones.
   class Telemetry < Boto::Plugin
@@ -202,7 +202,7 @@ module PanelFakes
 
   def telemetry(browser: false) = Telemetry.new(env_name: "development", browser: browser)
 
-  def frontend(browser: false) = FrontendConfiguration.new(plugins: [telemetry(browser: browser)])
+  def frontend(browser: false, env: nil) = FrontendConfiguration.new(plugins: [telemetry(browser: browser)], env: env)
 
   def database = Database.new(env_name: "development")
 
