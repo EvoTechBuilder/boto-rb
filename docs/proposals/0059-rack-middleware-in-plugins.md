@@ -1,6 +1,6 @@
 # 0059: middleware Rack no `config/plugins.rb` (`plugin.rack`)
 
-Status: em revisão
+Status: aprovada
 
 ## Problema
 
