@@ -11,12 +11,14 @@ module Boto
                   :snapshot, :assets
 
       # layout: the project's Boto::ProjectLayout (nil in tests): where the templates and the _layouts folder are.
-      def self.build(namespace:, env:, environment:, options:, credentials: nil, layout: nil, clock: -> { Time.now })
+      # kits: the UI kits the project's gems declare (UI.for_project); their components join the registry.
+      def self.build(namespace:, env:, environment:, options:, credentials: nil, layout: nil, kits: [],
+                     clock: -> { Time.now })
         settings = Settings.new(**options)
         helpers = project_helpers(namespace)
-        locator = TemplateLocator.new(layout)
+        locator = TemplateLocator.new(layout, kits:)
         scope = ->(klass) { ScopedCss.attribute(klass, locator) }
-        registry = Registry.from_namespace(namespace, locator:)
+        registry = Registry.from_namespace(namespace, locator:, kits:)
         route_labels = RouteLabels.new(registry:, namespace:)
         snapshot = Snapshot.build(env: env, environment: environment, credentials: credentials,
                                   ttl: settings.snapshot_ttl, clock: clock)

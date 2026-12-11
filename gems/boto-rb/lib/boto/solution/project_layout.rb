@@ -33,6 +33,9 @@ module Boto
       @dir = dir
     end
 
+    # The Bundler group of the project's gems: the web extension keeps the UI kits the group declares.
+    def bundle_group = @project.bundle_group
+
     def src? = File.directory?(absolute(SRC_FOLDER)) && !::Boto::Templates.frontend?(@project.template)
 
     # The folder whose tree is the project's namespace root.

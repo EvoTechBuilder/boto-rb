@@ -28,7 +28,8 @@ module Boto
         return unless File.directory?(layout.views_root)
 
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
-                                credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:)
+                                credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:,
+                                kits: kits_for(layout))
         check_sources!(builder, runtime.registry)
         warn_deprecated_inputs!(builder, runtime.registry)
         check_layers!(builder)
@@ -42,6 +43,9 @@ module Boto
       end
 
       private
+
+      # The kits of the gems in the project's Bundler group; an empty list for a project without any.
+      def kits_for(layout) = UI.for_project(layout.bundle_group, kits: UI.load)
 
       # Every component's source is checked against the endpoints of this app, before any route is installed.
       def check_sources!(builder, registry)

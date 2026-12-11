@@ -6,7 +6,27 @@ module Boto
     # lib/boto/ui/<name>/ui.rb declares the kit, and load finds those files in the bundle.
     # Like Boto::Templates, the registry fills once per process when the kit files load.
     module UI
-      Kit = Data.define(:name, :prefix, :root, :gem_name)
+      COMPONENTS_PATH = File.join("src", "components")
+      TEMPLATES_PATH = File.join("src", "views", "_components")
+      WORD_SEPARATOR = "_"
+
+      Kit = Data.define(:name, :prefix, :root, :gem_name) do
+        # Boto::UI::Testkit for the kit :testkit, as a project's namespace is derived from its name.
+        def namespace_name = "Boto::UI::#{name.to_s.split(WORD_SEPARATOR).map(&:capitalize).join}"
+        def components_namespace_name = "#{namespace_name}::Components"
+        def components_root = File.join(root, COMPONENTS_PATH)
+        def templates_root = File.join(root, TEMPLATES_PATH)
+
+        # Nil until the kit is mounted (see UI.load): the constants exist only after its components load.
+        def components_module
+          Object.const_get(components_namespace_name) if Object.const_defined?(components_namespace_name)
+        end
+
+        def owns?(klass) = klass.name.to_s.start_with?("#{components_namespace_name}::")
+
+        # The selector a project's templates write: the kit's prefix goes in front, as "tk-card".
+        def selector_for(selector) = prefix ? "#{prefix}-#{selector}" : selector
+      end
 
       class Error < StandardError; end
       class DuplicateKitError < Error; end
@@ -29,9 +49,13 @@ module Boto
           registry[kit.name] = kit
         end
 
-        # Loads each kit file once, by realpath, so a second call loads nothing new.
+        # Loads each kit file once, by realpath, so a second call loads nothing new. Each kit's components are
+        # mounted once per process: their constants stay defined, so a later boot reuses them.
         def load(find_files: Gem.method(:find_latest_files))
-          LOCK.synchronize { load_new_files(find_files.call(GEM_PATTERN)) }
+          LOCK.synchronize do
+            load_new_files(find_files.call(GEM_PATTERN))
+            registry.each_value { mount_components(_1) }
+          end
           registry.values
         end
 
@@ -43,7 +67,8 @@ module Boto
           kits.select { |kit| gems.include?(kit.gem_name) }
         end
 
-        # For tests: forgets the kits and the files loaded, so the next load runs them again.
+        # For tests: forgets the kits and the files loaded, so the next load runs them again. The mounted
+        # components stay: their constants cannot be defined twice.
         def reset!
           LOCK.synchronize do
             @registry = nil
@@ -57,6 +82,8 @@ module Boto
 
         def loaded_paths = @loaded_paths ||= Set.new
 
+        def mounted_components = @mounted_components ||= {}
+
         def load_new_files(paths)
           paths.map { |path| File.realpath(path) }.uniq.each do |path|
             next if loaded_paths.include?(path)
@@ -65,6 +92,10 @@ module Boto
             Kernel.load(path)
             loaded_paths << path
           end
+        end
+
+        def mount_components(kit)
+          mounted_components.fetch(kit.root) { mounted_components[kit.root] = ComponentsLoader.new(kit).mount }
         end
 
         def checked_prefix(prefix)

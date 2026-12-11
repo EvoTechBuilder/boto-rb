@@ -14,12 +14,14 @@ module Boto
 
       class << self
         # Views are the Boto::View classes under Views: each one is attached to the endpoint it mirrors (same name, one
-        # folder up in the namespace). Components are the Boto::Component classes under Components.
-        def from_namespace(namespace, locator: TemplateLocator.new)
+        # folder up in the namespace). Components are the Boto::Component classes under Components, plus the ones
+        # of the kits the project's gems ship (kits: from UI.for_project).
+        def from_namespace(namespace, locator: TemplateLocator.new, kits: [])
           views = classes_in(namespace, VIEWS_FOLDER, Boto::View)
           views.each { attach_endpoint!(_1, namespace) }
           views.each { check_version!(_1, namespace) }
-          new(components: classes_in(namespace, COMPONENTS_FOLDER, Boto::Component), views:, locator:)
+          components = classes_in(namespace, COMPONENTS_FOLDER, Boto::Component) + kits.flat_map { kit_components(_1) }
+          new(components:, views:, locator:, kits:)
         end
 
         private
@@ -55,6 +57,12 @@ module Boto
           collect(namespace.const_get(folder, false), kind)
         end
 
+        # Nothing until the kit is mounted (see UI.load), so a kit that did not load adds no component.
+        def kit_components(kit)
+          mod = kit.components_module
+          mod ? collect(mod, Boto::Component) : []
+        end
+
         def collect(mod, kind)
           mod.constants(false).flat_map { |name| found_in(mod, mod.const_get(name, false), kind) }
         end
@@ -75,10 +83,11 @@ module Boto
 
       attr_reader :components, :views, :locator
 
-      def initialize(components: [], views: [], locator: TemplateLocator.new)
+      def initialize(components: [], views: [], locator: TemplateLocator.new, kits: [])
         @components = components.dup.freeze
         @views = views.dup.freeze
         @locator = locator
+        @kits = kits.dup.freeze
         @views.each { check_template!(_1) }
         @by_selector = index_components(@components)
         freeze
@@ -98,10 +107,19 @@ module Boto
       def index_components(components)
         components.each_with_object({}) do |klass, index|
           check_component!(klass)
-          check_selector!(index, klass)
-          index[klass.definition.selector] = klass
+          selector = selector_for(klass)
+          check_selector!(index, klass, selector)
+          index[selector] = klass
         end.freeze
       end
+
+      # A kit's component answers to the selector its templates write, with the kit's prefix ("tk-card").
+      def selector_for(klass)
+        kit = kit_for(klass)
+        kit ? kit.selector_for(klass.definition.selector) : klass.definition.selector
+      end
+
+      def kit_for(klass) = @kits.find { _1.owns?(klass) }
 
       # A view is a component too: found under Components it would pass for one, so it is refused here.
       def check_component!(klass)
@@ -109,8 +127,7 @@ module Boto
         raise RegistryError, "#{describe(klass)} has no selector" unless klass.definition.selector
       end
 
-      def check_selector!(index, klass)
-        selector = klass.definition.selector
+      def check_selector!(index, klass, selector)
         return unless index.key?(selector)
 
         raise RegistryError, "selector \"#{selector}\" is declared twice: " \
@@ -119,7 +136,13 @@ module Boto
 
       def describe(klass)
         file = klass.name && Object.const_source_location(klass.name).first
-        "#{klass.name || klass.inspect} (#{file || "unknown file"})"
+        origin = [file || "unknown file", kit_gem(klass)].compact.join(", ")
+        "#{klass.name || klass.inspect} (#{origin})"
+      end
+
+      def kit_gem(klass)
+        kit = kit_for(klass)
+        "gem #{kit.gem_name}" if kit
       end
     end
   end

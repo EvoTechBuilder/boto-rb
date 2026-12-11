@@ -25,6 +25,10 @@ class Boto::ProjectLayoutTest < Minitest::Test
     File.write(File.join(dir, relative), content)
   end
 
+  def test_bundle_group_is_the_project_group
+    assert_equal :boto_project_pedidos, Boto::ProjectLayout.new(project, dir: "/unused").bundle_group
+  end
+
   def test_folder_defaults_to_the_default_path
     layout = Boto::ProjectLayout.new(project, dir: "/unused")
 
