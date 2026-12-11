@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `boto-rb-web`: forms in the view (proposal 0069). `form :dish, Endpoint` turns each scalar field of the endpoint's body into a state (with its type and constraints), a `<field>_error` and the form's `dish_errors`; `submit(:dish, **extra)` sends them with `call_endpoint` and, on a 422, spreads the errors, focuses the first invalid field and answers `nil`; `reset(:dish)` empties them. In the template, `<%= form :dish, submit: :save do |f| %>` with `f.input`, `f.textarea`, `f.checkbox`, `f.select`, `f.label`, `f.error`, `f.errors` and `f.submit` is rewritten at boot into HTML with `[(model)]`, the `authenticity_token` field and the attributes of the schema (`required`, `type`, `min`/`max`, `maxlength`, `pattern`, `step`, `aria-*`).
+- `boto-rb-web`: `Boto::View::EndpointError#errors`, the messages of a 422 by param.
 - `boto-rb-web`: `prop :name, Type` declares what a component receives from its parent (proposal 0069), with the same signature and behavior as `input`.
 
 ### Deprecated

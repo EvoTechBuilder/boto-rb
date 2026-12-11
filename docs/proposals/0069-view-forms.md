@@ -393,7 +393,7 @@ error.errors # => { "name" => ["is required"], "items[0].quantity" => [...] }
   - cada campo também ganha um `state :<campo>_error, String, required:
     false`;
   - o form ganha um `state :<nome>_errors, [String]` para os erros que não
-    são de um campo do form (`items[0].quantity`, ou o `detail` de um 409),
+    são de um campo do form (`items[0].quantity`, ou um 422 sem param),
     com o caminho na frente da mensagem;
   - `store:` vale para os campos, nunca para os erros;
   - listas e schemas aninhados ficam de fora: a view os passa no `submit`.
