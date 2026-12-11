@@ -2,7 +2,7 @@
 
 Proposta: [0069](../proposals/0069-view-forms.md) (aprovada).
 
-Status: aprovado
+Status: concluído
 
 ## Objetivo
 
