@@ -162,8 +162,7 @@ In the `webapi` template, the resulting order is `:health`, `:cors`, `:auth` and
 Boto::Plugin.configure do |plugin|
   plugin.use :health
   plugin.use :hosts
-  plugin.rack Rack::Deflater,
-              if: ->(_env, _status, headers, _body) { headers["content-type"] != "text/event-stream" }
+  plugin.rack Rack::ConditionalGet
   plugin.rack Rack::ETag
   plugin.use :cors, origins: %w[https://painel.loja.com]
   plugin.use :auth, strategy: :jwt
@@ -186,8 +185,8 @@ end
 
 ```ruby
 Boto::Plugin.configure do |plugin|
-  plugin.rack Rack::Deflater                   # replaces the arguments (the if: is gone here); the position stays
-  plugin.remove Rack::ETag                     # takes it out in development
+  plugin.remove Rack::ConditionalGet           # takes it out in development
+  plugin.remove Rack::ETag
   plugin.rack Rack::MiniProfiler               # only here: goes to the end of the globals
 end
 ```
@@ -197,7 +196,7 @@ end
   boundary, as the plugins do, and becomes the project's JSON error response
   (500, logged once). Whatever comes before it in the stack always gets the response triple.
 - **Telemetry:** with `:telemetry` before it, the middleware gets a `plugin` span with
-  its own time (without the rest of the chain), named after its class (`Rack::Deflater`).
+  its own time (without the rest of the chain), named after its class (`Rack::ETag`).
 - **Invalid class:** if `new(app, ...)` fails or the object does not respond to
   `#call`, the boot fails with the message, the file and the line of `plugin.rack`.
 
@@ -206,8 +205,9 @@ Things to know:
 - Declare it after `:health` and `:hosts`, as the other global plugins. The middleware
   sees the raw request, so one declared before `:hosts` runs before the host check.
   Nothing is on by default.
-- **Compression and SSE:** `Rack::Deflater` holds the events of a `text/event-stream`
-  in its buffer, which is why the example skips the stream with `if:`.
+- **Compression:** Falcon, Boto's server, already compresses the response (gzip)
+  when the client asks for it, so do not declare `Rack::Deflater`. Besides doing the
+  work twice, it holds the events of a `text/event-stream` in its buffer.
 - **BREACH:** compressing a page that has a secret and reflected input leaks the
   secret by its size. The `:csrf` token is masked on each request, which cuts this
   attack; other secrets on the page are your responsibility.

@@ -163,8 +163,7 @@ dele em `config/plugins.rb`, junto dos plugins do Boto:
 Boto::Plugin.configure do |plugin|
   plugin.use :health
   plugin.use :hosts
-  plugin.rack Rack::Deflater,
-              if: ->(_env, _status, headers, _body) { headers["content-type"] != "text/event-stream" }
+  plugin.rack Rack::ConditionalGet
   plugin.rack Rack::ETag
   plugin.use :cors, origins: %w[https://painel.loja.com]
   plugin.use :auth, strategy: :jwt
@@ -187,8 +186,8 @@ end
 
 ```ruby
 Boto::Plugin.configure do |plugin|
-  plugin.rack Rack::Deflater                   # troca os argumentos (o if: some aqui); a posição continua
-  plugin.remove Rack::ETag                     # tira em development
+  plugin.remove Rack::ConditionalGet           # tira em development
+  plugin.remove Rack::ETag
   plugin.rack Rack::MiniProfiler               # só aqui: entra no fim dos globais
 end
 ```
@@ -198,7 +197,7 @@ end
   como nos plugins, e vira a resposta JSON de erro do projeto (500, logado uma
   vez). Quem está antes dele na pilha sempre recebe a tripla de resposta.
 - **Telemetria:** com o `:telemetry` antes dele, o middleware ganha um span `plugin`
-  com o próprio tempo (sem o resto da cadeia), com o nome da classe (`Rack::Deflater`).
+  com o próprio tempo (sem o resto da cadeia), com o nome da classe (`Rack::ETag`).
 - **Classe inválida:** se o `new(app, ...)` falha ou o objeto não responde a
   `#call`, o boot falha com a mensagem, o arquivo e a linha do `plugin.rack`.
 
@@ -207,8 +206,9 @@ Coisas para saber:
 - Declare depois do `:health` e do `:hosts`, como os outros plugins globais. O
   middleware vê o request cru, então um declarado antes do `:hosts` roda antes da
   checagem de host. Nada vem ligado por padrão.
-- **Compressão e SSE:** o `Rack::Deflater` segura no buffer os eventos de um
-  `text/event-stream`, por isso o exemplo pula o stream com o `if:`.
+- **Compressão:** o Falcon, o servidor do Boto, já comprime a resposta (gzip)
+  quando o cliente pede, então não declare o `Rack::Deflater`. Além de repetir o
+  trabalho, ele segura no buffer os eventos de um `text/event-stream`.
 - **BREACH:** comprimir uma página que tem segredo e entrada refletida vaza o
   segredo pelo tamanho. O token do `:csrf` é mascarado a cada request, o que corta
   esse ataque; os outros segredos da página são responsabilidade sua.

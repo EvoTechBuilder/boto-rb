@@ -541,6 +541,17 @@ kill $PID; wait $PID 2>/dev/null
 printf '$ kill %s   # encerra o bin/dev\n' "$PID" >> "$LOG"
 printf '# saida do bin/dev:\n' >> "$LOG"; cat "$WORK/logs/dev-ch8.log" >> "$LOG"; echo >> "$LOG"
 sleep 2; printf '$ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar\n' >> "$LOG"; lsof -nP -iTCP:3000 -sTCP:LISTEN >> "$LOG" 2>&1; printf '# exit %s (1 = porta livre)\n\n' "$?" >> "$LOG"
+printf '\n# passo manual: Rack::ConditionalGet e Rack::ETag com plugin.rack, logo depois do :health\n' >> "$LOG"
+ruby -i -pe 'print %(  # Answers 304 Not Modified when the client already has the response (If-None-Match with the ETag).\n  plugin.rack Rack::ConditionalGet\n  plugin.rack Rack::ETag\n) if $_.include?("# The cors plugin")' apps/sales/config/plugins.rb
+rec "$LOG" 'cat apps/sales/config/plugins.rb'
+bin/dev > "$WORK/logs/dev-ch8-rack.log" 2>&1 &
+PID=$!
+printf '\n$ bin/dev &\n' >> "$LOG"
+c "curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/products"
+ETAG=$(curl -s -D - -o /dev/null 127.0.0.1:3000/products | sed -n 's/^etag: //Ip' | tr -d '\r')
+c "curl -s -i -H 'If-None-Match: $ETAG' 127.0.0.1:3000/products"
+kill $PID; wait $PID 2>/dev/null
+printf '$ kill %s   # encerra o bin/dev\n' "$PID" >> "$LOG"
 printf '\n# passo manual: testes do 401 sem token e da listagem publica\n' >> "$LOG"
 cat > apps/sales/test/endpoints/products/index_auth_test.rb <<'EOF'
 # frozen_string_literal: true

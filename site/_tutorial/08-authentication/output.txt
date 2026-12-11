@@ -178,3 +178,26 @@ $ bin/boto check
 No isolation violations in 2 projects
 # exit 0
 
+
+# passo 4 (plugin.rack), gravado a parte com as gems locais da 2.6.0 antes da release, no sales com os dois produtos;
+# o replay.sh grava este passo entre o kill do bin/dev e os testes
+$ curl -s -i 127.0.0.1:3000/products
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 300
+ratelimit-remaining: 297
+ratelimit-reset: 12
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
+vary: accept-encoding
+content-length: 83
+
+[{"id":1,"name":"Caneca","price":"19.9"},{"id":2,"name":"Camiseta","price":"49.9"}]
+$ curl -s -i -H 'If-None-Match: W/"b66069e294f29cab61f0a371677f5d12"' 127.0.0.1:3000/products
+HTTP/1.1 304 Not Modified
+ratelimit-limit: 300
+ratelimit-remaining: 295
+ratelimit-reset: 12
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
+content-length: 0

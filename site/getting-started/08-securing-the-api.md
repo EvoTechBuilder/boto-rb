@@ -167,7 +167,72 @@ www-authenticate: Bearer realm="Boto"
 
 In the `bin/dev` terminal, press `Ctrl-C` to stop.
 
-## Step 4: test the rule
+## Step 4: add a Rack middleware
+
+Boto speaks Rack, so any Rack middleware goes into the plugin stack with `plugin.rack`. To keep the client from downloading again a response it already has, use two middlewares that come with Rack itself: `Rack::ETag` puts an `etag` with a digest of the body in the response, and `Rack::ConditionalGet` answers `304 Not Modified`, with no body, when the client sends the same value in `If-None-Match`.
+
+Edit `apps/sales/config/plugins.rb`, with the two `plugin.rack` lines right after `:health`:
+
+```ruby
+# frozen_string_literal: true
+
+# Plugins of sales, in the order they run. Plugins of the endpoint (auth, rate_limit) always run after the
+# routing, and the others run in the order of these lines. config/environments/<env>/plugins.rb changes their
+# options or removes them. Secrets come from plugin.env (process, .env files) at boot.
+Boto::Plugin.configure do |plugin|
+  # Probes: GET /health/live (always 200) and GET /health/ready (503 while a check fails). No token needed.
+  plugin.use :health
+  # Answers 304 Not Modified when the client already has the response (If-None-Match with the ETag).
+  plugin.rack Rack::ConditionalGet
+  plugin.rack Rack::ETag
+  # The cors plugin takes the origins Array itself (no lambda), so it is read once here at boot.
+  plugin.use :cors, origins: plugin.env.fetch("CORS_ORIGINS", "").split(",")
+  plugin.use :auth, strategy: :bearer, tokens: -> { plugin.env.fetch("API_TOKENS").split(",") }
+  plugin.use :rate_limit, limit: 300, period: 60
+end
+```
+{: data-file="apps/sales/config/plugins.rb" }
+
+The middleware goes in at the position of its line and runs before routing, like the global plugins. `Rack::ConditionalGet` comes first because it checks the `etag` that `Rack::ETag`, after it, puts in the response.
+
+A file in `config/` is only read at boot. Start `bin/dev` again and ask for the list, which is public:
+
+```bash
+curl -s -i 127.0.0.1:3000/products
+```
+
+```text
+HTTP/1.1 200 OK
+content-type: application/json
+...
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
+vary: accept-encoding
+content-length: 83
+
+[{"id":1,"name":"Caneca","price":"19.9"},{"id":2,"name":"Camiseta","price":"49.9"}]
+```
+
+Ask again, sending the `etag` you got in `If-None-Match`:
+
+```bash
+curl -s -i -H 'If-None-Match: W/"b66069e294f29cab61f0a371677f5d12"' 127.0.0.1:3000/products
+```
+
+```text
+HTTP/1.1 304 Not Modified
+...
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
+content-length: 0
+```
+
+The body does not come back: the client uses the one it already has. In the `bin/dev` terminal, press `Ctrl-C` to stop.
+
+Falcon, Boto's server, already compresses the response (gzip) when the client asks for it, so you do not need `Rack::Deflater`. For environments, `plugin.remove` with the class and the care a third-party middleware needs, see [Rack middleware]({{ '/guide/plugins/#rack-middleware' | relative_url }}).
+{: .note }
+
+## Step 5: test the rule
 
 The authentication tests sit next to the others. One checks that the list is public:
 
