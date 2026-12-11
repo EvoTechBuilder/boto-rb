@@ -10,7 +10,10 @@ module Boto
         Output = Data.define(:source, :line, :block)
         If = Data.define(:branches, :negate, :block, :line)
         Each = Data.define(:collection, :vars, :with_index, :children, :line, :block)
+        # Where a component's content goes: <%= content %>, which is not a read of the component.
+        Content = Data.define(:line)
 
+        CONTENT = "content"
         ERB_TAG = /<%(=|#)?(.*?)%>/m
         # An open tag right before an ERB tag: the ERB would land inside the tag.
         # shortcut: a '>' inside a quoted attribute value hides the open tag, so ERB there is not caught; upgrade when a template hits it.
@@ -59,7 +62,7 @@ module Boto
           body = match[2].strip
           case match[1]
           when "#" then nil
-          when "=" then add(Output.new(source: body, line:, block: nil))
+          when "=" then add(body == CONTENT ? Content.new(line:) : Output.new(source: body, line:, block: nil))
           else statement(body, line)
           end
         end

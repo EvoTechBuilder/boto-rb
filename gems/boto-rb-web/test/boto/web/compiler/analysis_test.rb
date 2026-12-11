@@ -24,7 +24,7 @@ class AnalysisTest < Minitest::Test
 
   def cart_registry = Registry.new(components: [AnalysisCart])
 
-  def tags_of(result) = result.tree.first.pieces.grep(Directives::Tag)
+  def tags_of(result) = result.tree.grep(Analysis::Markup).flat_map(&:pieces).grep(Directives::Tag)
 
   def test_handlers_are_numbered_in_document_order_by_kind
     handlers = analyze(AnalysisHandlers).handlers
@@ -107,11 +107,11 @@ class AnalysisTest < Minitest::Test
     assert_equal [0, 1], carts.map(&:slot)
   end
 
-  def test_a_component_tag_that_does_not_close_right_away_is_an_error
+  def test_a_component_without_content_refuses_a_tag_with_content
     error = assert_raises(Error) { analyze(AnalysisOpenChild, registry: cart_registry) }
 
     assert_includes error.message, "analysis_open_child.html.erb:1:"
-    assert_includes error.message, "must close right after the open tag"
+    assert_includes error.message, "<boto-cart> has no <%= content %>"
   end
 
   def test_the_css_scope_is_given_by_the_caller

@@ -36,7 +36,18 @@ module Boto
           when Compiler::Template::Output then wrapped(item) { "<%= Boto::Web::Html.escape((#{item.source})) %>" }
           when Compiler::Template::If then wrapped(item) { if_erb(item) }
           when Compiler::Template::Each then wrapped(item) { each_erb(item) }
+          when Compiler::Template::Content then "<boto-content><%= content %></boto-content>"
+          when Compiler::Analysis::ChildContent then child_content(item)
           end
+        end
+
+        # The content is rendered into a buffer of its own, in the same scope (its each variables are in reach),
+        # and the child is written where its open tag was, with that buffer as its content.
+        def child_content(item)
+          outer = "__boto_outer_#{item.id}"
+          captured = "__boto_content_#{item.id}"
+          "<% #{outer} = _erbout; _erbout = +'' %>#{nodes(item.children)}" \
+            "<% #{captured} = _erbout; _erbout = #{outer} %>#{child(item.tag, captured)}"
         end
 
         def wrapped(node)
@@ -72,10 +83,12 @@ module Boto
           "<#{tag.name}<%= Boto::Web::Html.attrs(#{tag_parts(tag).join(", ")}) %>>"
         end
 
-        def child(tag)
+        # content is the name of the ERB variable with the content's HTML; without it the child has no content.
+        def child(tag, content = nil)
           inputs = directives(tag).select { _1.kind == :property }.map { "#{_1.name.to_sym.inspect} => (#{_1.source})" }
+          extra = content ? ", #{content}" : ""
           "<%= child(#{tag.name.inspect}, { #{inputs.join(", ")} }, " \
-            "Boto::Web::Html.attrs(#{event_parts(tag).concat(locals_part(tag)).join(", ")}), #{slot_code(tag)}) %>"
+            "Boto::Web::Html.attrs(#{event_parts(tag).concat(locals_part(tag)).join(", ")}), #{slot_code(tag)}#{extra}) %>"
         end
 
         # The data-path index: the static slot, then the index of each each around the tag.

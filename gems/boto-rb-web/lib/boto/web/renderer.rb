@@ -24,21 +24,21 @@ module Boto
         @compiled = {}
       end
 
-      def render(instance)
-        context_class(instance.class).new(instance, self).__render__
+      def render(instance, content: "")
+        context_class(instance.class).new(instance, self, content:).__render__
       end
 
-      def render_root(instance, tag:, path:, attrs: "")
+      def render_root(instance, tag:, path:, attrs: "", content: "")
         snapshot = Html.escape(@snapshot.dump(instance))
         %(<#{tag} data-component="#{instance.class.name}" data-path="#{Html.escape(path)}" data-snapshot="#{snapshot}"#{attrs}>) +
-          render(instance) + "</#{tag}>"
+          render(instance, content:) + "</#{tag}>"
       end
 
       # The child's inputs ride in data-inputs, so the browser refreshes them after each morph of the parent.
       # shortcut: sources run one after another; run them with Boto.concurrently once the render collects children before mounting
-      def render_child(klass, inputs:, tag:, path:, attrs:, invoker: nil)
+      def render_child(klass, inputs:, tag:, path:, attrs:, invoker: nil, content: "")
         instance = klass.build(invoker:, **inputs)
-        render_root(instance, tag:, path:, attrs: attrs + Html.attr("data-inputs", inputs_json(instance)))
+        render_root(instance, tag:, path:, content:, attrs: attrs + Html.attr("data-inputs", inputs_json(instance)))
       end
 
       def render_block(instance, id)

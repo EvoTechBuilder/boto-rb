@@ -12,6 +12,8 @@ module Boto
         Handler = Data.define(:kind, :source, :locals, :scope)
         # node is the If/Each node (or the array of nodes, for the root block).
         Block = Data.define(:id, :deps, :node)
+        # A component tag with content: id names the ERB variable that holds the content's HTML; children are the parent's nodes.
+        ChildContent = Data.define(:id, :tag, :children)
         # A read the browser cannot run: line is in the template, source is the Ruby expression.
         ServerRead = Data.define(:line, :source)
         # blocks is keyed by the node's seq: 0 is the root. deps are all the states, inputs and computeds read.

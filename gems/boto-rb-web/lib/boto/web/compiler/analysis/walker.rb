@@ -28,6 +28,7 @@ module Boto
             @root = Frame.new(0, :root, [], false, nil)
             @seq = 0
             @slots = Hash.new(0)
+            @contents = 0
           end
 
           def call(tree)
@@ -44,15 +45,35 @@ module Boto
 
           private
 
-          def visit_all(nodes, locals) = nodes.map { visit(_1, locals) }
+          def visit_all(nodes, locals) = Nesting.new(registry: @registry, path: @path).call(nodes).map { visit(_1, locals) }
 
           def visit(node, locals)
             case node
             when Template::Text then markup(node, locals)
             when Template::Output then output(node, locals)
+            when Template::Content then content_node(node)
             when Template::If then if_node(node, locals)
             when Template::Each then each_node(node, locals)
+            when Nesting::Nested then child_content(node, locals)
             end
+          end
+
+          # The content goes where a component's template says, so only a component has one.
+          def content_node(node)
+            raise Error, "#{@path}:#{node.line}: <%= content %> only works in a component" if @component < Boto::View
+
+            node
+          end
+
+          # The tag is annotated first, so its slot is claimed before the content's tags, in document order.
+          def child_content(nested, locals)
+            tag = annotated(Directives.split(nested.open, path: @path, line: nested.line).first, locals)
+            unless ContentCheck.accepted?(@registry.template_path(tag.child))
+              raise Error, "#{@path}:#{nested.line}: <#{nested.name}> has no <%= content %>"
+            end
+
+            @contents += 1
+            Analysis::ChildContent.new(id: "c#{@contents}", tag:, children: visit_all(nested.children, locals))
           end
 
           # An output outside an each is a block of its own: its frame is the innermost owner.
@@ -74,8 +95,12 @@ module Boto
 
           # A tag whose selector the registry knows is a child component; any other tag stays plain HTML.
           def tag(tag, following, locals)
+            check_child_closed!(tag, following) if @registry.component_for(tag.name)
+            annotated(tag, locals)
+          end
+
+          def annotated(tag, locals)
             child = @registry.component_for(tag.name)
-            check_child_closed!(tag, following) if child
             attributes = tag.attributes.map { attribute(_1, tag, locals) }
             tag.with(attributes:, child:, slot: child && claim_slot(tag.name))
           end
