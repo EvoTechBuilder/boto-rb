@@ -36,6 +36,7 @@ module Boto
             ViewRoute.new(project: name, source:).warnings,
             TailwindInterpolation.new(project: name, source:, gemfile: File.join(@dir, GEMFILE)).warnings,
             SecretState.new(project: name, source:).warnings,
+            DeprecatedInput.new(project: name, source:).warnings,
             ViewPubSub.new(project: name, source:, configuration: @configuration).warnings,
             OrphanTemplate.new(project: name, source:, layout:).warnings,
             UnservedAsset.new(project: name, dir: @dir, layout:).warnings
