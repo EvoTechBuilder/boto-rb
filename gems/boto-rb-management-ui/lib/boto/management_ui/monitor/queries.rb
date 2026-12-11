@@ -34,6 +34,7 @@ module Boto
           Points.summary(@cards.total(period), period.seconds).merge(
             "period" => period.name, "services" => live.count { |_name, infos| infos.any? },
             "instances" => live_infos.size, "in_flight" => live_infos.sum { |info| info["in_flight"].to_i },
+            "streams_open" => live_infos.sum { |info| info["streams_open"].to_i },
             "last_batch_at" => self.class.iso(all.values.flatten.map { |info| info["last_seen"] }.max)
           )
         end

@@ -2,7 +2,10 @@
 
   // ---------- Spa (frontend telemetry) ----------
 
-  function isSpa(service) { return service.kind === "spa"; }
+  // The monitor learns a spa from its page views; the panel lists a spa it serves before any view arrives.
+  function isSpa(service) {
+    return service.kind === "spa" || (subtabs[service.name] || []).indexOf(SPA_DEFAULT_SUB) !== -1;
+  }
 
   function kindBadge(service) {
     return isSpa(service) ? el("span", { className: "badge badge--spa" }, "spa") : null;

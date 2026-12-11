@@ -12,7 +12,7 @@
   function streamsSection(data) {
     return [
       el("h3", { className: "streams__title" }, "Streams"),
-      el("p", { className: "muted" }, fmt(data.open, 0) + " abertos agora"),
+      el("p", { className: "muted streams__open" }, fmt(data.open, 0) + " abertos agora"),
       grid(STREAM_HEADERS, data.routes.map(streamRow), null)
     ];
   }

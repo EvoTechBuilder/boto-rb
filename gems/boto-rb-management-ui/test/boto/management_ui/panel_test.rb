@@ -158,6 +158,9 @@ module Boto
 
         assert_includes script, "streams.json"
         assert_includes script, "streamsSection"
+        assert_includes script, "streams abertos"
+        assert_includes script, "scrollIntoView"
+        assert_includes stylesheet, ".streams__open"
         assert_includes stylesheet, ".badge--stream"
       end
 

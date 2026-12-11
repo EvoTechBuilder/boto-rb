@@ -27,10 +27,10 @@
   function summary(solution) {
     var rate = solution.error_rate;
     return el("section", { className: "summary", "aria-label": "Resumo" }, [
-      stat("Requests", fmt(solution.requests_per_second, 1), "req/s", fmt(solution.requests, 0) + " requests no período"),
+      stat("Requests", fmt(solution.requests_per_second, 1), "req/s", "média " + PERIOD_LABELS[solution.period] + " · " + fmt(solution.requests, 0) + " requests"),
       stat("Latência p95", msValue(solution.latency.p95), "ms", "p50 " + ms(solution.latency.p50) + " · p99 " + ms(solution.latency.p99)),
       stat("Erros (5xx)", rate == null ? "—" : fmt(rate * 100, 1), "%", "sobre os requests do período", rate > 0 ? "failing" : null),
-      stat("Em andamento", fmt(solution.in_flight, 0), null, "soma das instâncias, agora")
+      stat("Em andamento", fmt(solution.in_flight, 0), "requests", fmt(solution.streams_open, 0) + " streams abertos · agora")
     ]);
   }
 
@@ -69,8 +69,10 @@
     });
   }
 
+  // The detail is drawn under the list, which can be 50 rows long: showSub scrolls it into view once drawn.
   function openTrace(traceId) {
     state.traceId = traceId;
+    state.scrollToTrace = true;
     openService(state.service, "traces");
   }
 
@@ -158,7 +160,15 @@
     show(PANES[sub](), function (nodes) {
       fill(pane, nodes);
       drawAll(pane);
+      scrollToTrace(pane);
     });
+  }
+
+  function scrollToTrace(pane) {
+    if (!state.scrollToTrace) return;
+    state.scrollToTrace = false;
+    var detail = $(".trace", pane);
+    if (detail) detail.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   var PANES = {

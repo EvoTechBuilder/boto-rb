@@ -1,4 +1,6 @@
   var DEFAULT_PERIOD = "1h";
+  // "média de 15 min": the requests card divides by the whole period, so it names the period.
+  var PERIOD_LABELS = { "15m": "de 15 min", "1h": "de 1 h", "24h": "de 24 h", "7d": "de 7 dias" };
   var DEFAULT_SUB = "routes";
   var MINUTE_STEP = 60;
   var WARN_SHARE = 90;

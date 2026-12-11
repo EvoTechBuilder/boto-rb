@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `boto-rb-management-ui`: in the monitor, a spa that `boto run` serves gets its own subtabs (Pages, JS errors, APIs) before any page view arrives; the Streams section of a service sits inside its card; opening a trace scrolls to its detail, drawn under a list of up to 50; the Requests card says its rate is the average of the period, and the In progress card shows the open streams beside the requests.
+
 ## [2.3.1] - 2026-12-11
 
 ### Fixed

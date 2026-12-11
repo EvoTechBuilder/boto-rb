@@ -24,6 +24,14 @@ module Boto
           assert_equal 5, streams_of("pedidos")["open"]
         end
 
+        # The solution's "in progress" card shows them beside the requests, which end in milliseconds.
+        def test_open_streams_of_every_service_sum_into_the_solution
+          ingest("streams" => BatchFixture.streams("open" => 2))
+          ingest("service" => "catalogo", "instance" => "catalogo-1", "streams" => BatchFixture.streams("open" => 3))
+
+          assert_equal 5, @queries.solution(period: "1h")["streams_open"]
+        end
+
         def test_routes_sum_their_reasons_and_give_the_duration_quantiles
           2.times { |index| ingest("instance" => "pedidos-#{index}", "streams" => slow_streams) }
 
