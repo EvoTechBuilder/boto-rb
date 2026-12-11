@@ -97,9 +97,10 @@ module Boto
       # A model given with the inputs goes to the states: it is the child's state, not one of its inputs.
       def rebuild(klass, payload, inputs, invoker)
         given = Inputs.coerce(klass, inputs)
-        states = klass.definition.state_names
-        values = restored_inputs(klass, payload).merge(given.except(*states))
-        klass.new(values, restored_states(klass, payload).merge(given.slice(*states)), invoker:)
+        states = restored_states(klass, payload)
+        model = klass.definition.model_name
+        states = states.merge(model => given.delete(model)) if model && given.key?(model)
+        klass.new(restored_inputs(klass, payload).merge(given), states, invoker:)
       rescue KeyError, Boto::Types::Invalid => e
         raise Invalid, e.message
       end
