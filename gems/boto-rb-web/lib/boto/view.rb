@@ -66,6 +66,17 @@ module Boto
       # The view with its params coerced and no mount: what reads its channels without loading its data.
       def instance_for(**attrs) = new(params.call(path: attrs, query: NO_INPUTS, body: NO_INPUTS), {})
 
+      # A state per scalar field of the endpoint's body, a <field>_error for each and <name>_errors for the rest.
+      def form(name, endpoint, store: nil)
+        built = Form.new(name:, endpoint:)
+        definition.add_form(built)
+        built.fields.each do |field|
+          declare_state(field.name, type: field.type, declared_type: field.declared_type, required: false, store:)
+          state(built.field_error_state(field), String, required: false)
+        end
+        state(built.errors_state, [String], default: [])
+      end
+
       private
 
       # A param gets a reader like an input; a name the view already answers (mount, reload, a state) would be

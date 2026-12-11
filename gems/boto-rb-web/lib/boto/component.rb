@@ -29,13 +29,7 @@ module Boto
       def state(name, declared_type, default: nil, required: true, readonly: false, store: nil, cookie: nil,
                 **constraints)
         type = Boto::Types.build(declared_type, **constraints)
-        Store.check!(name, store, declared_type)
-        Store.check_cookie!(name, store, cookie)
-        cookie_name = Store.cookie_name_for(self.name, name, cookie) if store == :cookie
-        definition.add_state(Definition::State.new(name:, type:, declared_type:, default:, required:, readonly:,
-                                                   store:, cookie_name:))
-        define_method(name) { @values[name] }
-        define_method("#{name}=") { |value| write_state(name, value) }
+        declare_state(name, type:, declared_type:, default:, required:, readonly:, store:, cookie:)
       end
 
       def computed(name) = definition.add_computed(name)
@@ -72,6 +66,18 @@ module Boto
       end
 
       private
+
+      # A state whose type is already built: `state` builds it from the declared type, a form from its field's.
+      def declare_state(name, type:, declared_type:, default: nil, required: true, readonly: false, store: nil,
+                        cookie: nil)
+        Store.check!(name, store, declared_type)
+        Store.check_cookie!(name, store, cookie)
+        cookie_name = Store.cookie_name_for(self.name, name, cookie) if store == :cookie
+        definition.add_state(Definition::State.new(name:, type:, declared_type:, default:, required:, readonly:,
+                                                   store:, cookie_name:))
+        define_method(name) { @values[name] }
+        define_method("#{name}=") { |value| write_state(name, value) }
+      end
 
       def check_known_attributes!(attrs)
         unknown = attrs.keys - definition.input_names - definition.state_names

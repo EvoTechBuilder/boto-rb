@@ -52,12 +52,13 @@ module Boto
       # A declaration made with the old `input` name, in the order of the class body.
       DeprecatedInput = Data.define(:name, :path, :line)
 
-      attr_reader :inputs, :states, :computeds, :actions, :pending_args, :deprecated_inputs
+      attr_reader :inputs, :states, :forms, :computeds, :actions, :pending_args, :deprecated_inputs
 
       def initialize
         @deprecated_inputs = []
         @inputs = {}
         @states = {}
+        @forms = {}
         @computeds = []
         @actions = []
         @action_args = {}
@@ -78,6 +79,11 @@ module Boto
       def add_state(state)
         ensure_no_pending_args!
         register(state.name) { @states[state.name] = state }
+      end
+
+      def add_form(form)
+        ensure_no_pending_args!
+        register(form.name) { @forms[form.name] = form }
       end
 
       def add_computed(name)
