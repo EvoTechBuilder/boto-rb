@@ -432,6 +432,51 @@ An element with `data-id="3"` arrives as `event.target.data[:id]`, a String. The
 
   For an API of the browser that the table does not cover, the way is a hook in `src/assets/hooks/`, as before.
 
+### Content in a component's tag
+
+A component whose template has `<%= content %>` takes content in its own tag. The content belongs to whoever wrote it: its states and actions are the page's (or the parent component's), and the child only decides where it goes.
+
+```erb
+<%# the page, with state :note and action def rename %>
+<boto-card [title]="'Order'">
+  <p><%= note %></p>
+  <button (click)="rename">Rename</button>
+</boto-card>
+
+<%# the template of boto-card %>
+<section class="card">
+  <h2><%= title %></h2>
+  <%= content %>
+</section>
+```
+
+- **On the server**, the content goes inside the child, where its template puts `<%= content %>`, wrapped in a `<boto-content>`.
+- **In the browser**, the child's redraw keeps the content as it is, and the parent's redraw updates only the content. A click inside it runs the parent's action.
+- **Errors at boot:** content in the tag of a component with no `<%= content %>`, and `<%= content %>` in a view.
+
+### `model`: a component bound to a state of its parent
+
+`model :value, Type` is a state the parent can bind with `[(model)]`, as it binds an `<input>`. A component has one `model` at most.
+
+```ruby
+class Shop::Components::TextField < Boto::Component
+  selector "boto-text-field"
+  model :value, String
+  prop :label, String
+end
+```
+
+```erb
+<%# the page, with state :name %>
+<boto-text-field [(model)]="name" [label]="'Name'"></boto-text-field>
+
+<%# the template of boto-text-field %>
+<label><%= label %> <input [(model)]="value"></label>
+```
+
+- **Both ways:** what the child writes in `value` (typed, or in one of its actions) goes to the page's `name`, through the type of `name`; what the page writes in `name` reaches the child's `value`.
+- **Errors at boot:** `[(model)]` on the tag of a component with no `model`, and two `model` in one class.
+
 ## The rule is checked
 
 A view and a component read their data through their endpoint, never through the operations, repositories or models of their project or its refs.
@@ -738,6 +783,7 @@ The template writes the form with helpers. They are rewritten at boot into plain
 
 - **From the schema:** `required` for a required field; `type` from the field's type (`number` for `Integer` and `BigDecimal`, `checkbox`, `date`, `datetime-local`, `text`); `min`/`max`, `minlength`/`maxlength`, `pattern`, and `step` from the scale (`0.01` with `scale: 2`). An attribute you pass wins; `required: false` drops it.
 - **Arguments:** literals, constants and names of states only, read at boot. Anything else, a field the form does not have, `f.*` out of the form and a form inside another stop the boot with the file and the line.
+- **A component in place of a field:** `f.input :name, as: "boto-text-field"` (also `f.textarea`, `f.select` and `f.checkbox`) writes the component's tag, bound to the field's state with `[(model)]` (the component needs a `model`). It passes, as props, only what the component declares among `name`, `id`, `type`, `required`, `min`, `max`, `minlength`, `maxlength`, `step`, `pattern`, `options` and `error` (bound to `<field>_error`). `f.submit "Save", as: "boto-button"` puts the text as the component's content. A selector that is not a component, a component with no `model`, or a submit component with no `<%= content %>` stops the boot.
 - **Without JavaScript:** the helpers' form needs the runtime. For a post that works without it, write the `<form>` by hand (below).
 
 ## Navigation

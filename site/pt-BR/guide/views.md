@@ -432,6 +432,51 @@ Um elemento com `data-id="3"` chega como `event.target.data[:id]`, uma String. O
 
   Para uma API do navegador que a tabela não cobre, o caminho é um hook em `src/assets/hooks/`, como antes.
 
+### Conteúdo na tag de um componente
+
+Um componente cujo template tem `<%= content %>` aceita conteúdo na própria tag. O conteúdo é de quem o escreveu: os states e as ações são da página (ou do componente pai), e o filho só decide onde ele fica.
+
+```erb
+<%# a página, com state :note e action def rename %>
+<boto-card [title]="'Pedido'">
+  <p><%= note %></p>
+  <button (click)="rename">Renomear</button>
+</boto-card>
+
+<%# o template do boto-card %>
+<section class="card">
+  <h2><%= title %></h2>
+  <%= content %>
+</section>
+```
+
+- **No servidor**, o conteúdo vai dentro do filho, onde o template dele põe o `<%= content %>`, envolto num `<boto-content>`.
+- **No navegador**, o redesenho do filho mantém o conteúdo como está, e o redesenho do pai atualiza só o conteúdo. Um clique dentro dele roda a ação do pai.
+- **Erros no boot:** conteúdo na tag de um componente sem `<%= content %>`, e `<%= content %>` numa view.
+
+### `model`: um componente ligado a um state do pai
+
+`model :value, Tipo` é um state que o pai pode ligar com `[(model)]`, como liga um `<input>`. Um componente tem no máximo um `model`.
+
+```ruby
+class Shop::Components::TextField < Boto::Component
+  selector "boto-text-field"
+  model :value, String
+  prop :label, String
+end
+```
+
+```erb
+<%# a página, com state :name %>
+<boto-text-field [(model)]="name" [label]="'Nome'"></boto-text-field>
+
+<%# o template do boto-text-field %>
+<label><%= label %> <input [(model)]="value"></label>
+```
+
+- **Nos dois sentidos:** o que o filho grava em `value` (digitado, ou numa ação dele) vai para o `name` da página, pelo tipo de `name`; o que a página grava em `name` chega ao `value` do filho.
+- **Erros no boot:** `[(model)]` na tag de um componente sem `model`, e dois `model` na mesma classe.
+
 ## A regra é conferida
 
 Uma view e um componente leem os dados pelo endpoint deles, nunca pelas operations, repositories ou models do projeto ou das refs.
@@ -738,6 +783,7 @@ O template escreve o form com helpers. Eles são reescritos no boot em HTML comu
 
 - **Do schema:** `required` num campo obrigatório; `type` pelo tipo do campo (`number` para `Integer` e `BigDecimal`, `checkbox`, `date`, `datetime-local`, `text`); `min`/`max`, `minlength`/`maxlength`, `pattern` e `step` pela escala (`0.01` com `scale: 2`). Um atributo passado vence; `required: false` o tira.
 - **Argumentos:** só literais, constantes e nomes de states, lidos no boot. O resto, um campo que o form não tem, `f.*` fora do form e um form dentro de outro param o boot com o arquivo e a linha.
+- **Um componente no lugar de um campo:** `f.input :name, as: "boto-text-field"` (também `f.textarea`, `f.select` e `f.checkbox`) escreve a tag do componente, ligada ao state do campo com `[(model)]` (o componente precisa de um `model`). Ele passa, como props, só o que o componente declara entre `name`, `id`, `type`, `required`, `min`, `max`, `minlength`, `maxlength`, `step`, `pattern`, `options` e `error` (ligado ao `<campo>_error`). `f.submit "Salvar", as: "boto-button"` põe o texto como conteúdo do componente. Um seletor que não é componente, um componente sem `model` ou um componente de envio sem `<%= content %>` param o boot.
 - **Sem JavaScript:** o form dos helpers precisa do runtime. Para um envio que funciona sem ele, escreva o `<form>` à mão (abaixo).
 
 ## Navegação

@@ -7,6 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `boto-rb-web`: forms in the view (proposal 0069). `form :dish, Endpoint` turns each scalar field of the endpoint's body into a state (with its type and constraints), a `<field>_error` and the form's `dish_errors`; `submit(:dish, **extra)` sends them with `call_endpoint` and, on a 422, spreads the errors, focuses the first invalid field and answers `nil`; `reset(:dish)` empties them. In the template, `<%= form :dish, submit: :save do |f| %>` with `f.input`, `f.textarea`, `f.checkbox`, `f.select`, `f.label`, `f.error`, `f.errors` and `f.submit` is rewritten at boot into HTML with `[(model)]`, the `authenticity_token` field and the attributes of the schema (`required`, `type`, `min`/`max`, `maxlength`, `pattern`, `step`, `aria-*`).
+- `boto-rb-web`: content in a component's tag (proposal 0069). A component whose template has `<%= content %>` takes content in its own tag; the content keeps the states and actions of whoever wrote it, goes inside the child in a `<boto-content>`, and only the parent's redraw updates it.
+- `boto-rb-web`: `model :value, Type` in a component, a state the parent binds with `[(model)]`, both ways, in the browser and in an action.
+- `boto-rb-web`: `as: "selector"` in `f.input`, `f.textarea`, `f.select`, `f.checkbox` and `f.submit` writes a component in place of the field, bound to its state and with only the props it declares.
 - `boto-rb-web`: `Boto::View::EndpointError#errors`, the messages of a 422 by param.
 - `boto-rb-web`: `prop :name, Type` declares what a component receives from its parent (proposal 0069), with the same signature and behavior as `input`.
 
