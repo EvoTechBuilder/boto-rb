@@ -17,7 +17,8 @@ class KitchenOrdersNewViewTest < Minitest::Test
     html = Boto::Component.render(view)
 
     assert_includes html, "Carne"
-    assert_includes html, 'id="table"'
+    assert_includes html, 'id="order_table_number"'
+    assert_includes html, 'type="number"'
     assert_includes html, "Nenhum prato escolhido"
     assert_includes html, "Enviar para a cozinha"
   end
@@ -69,23 +70,37 @@ class KitchenOrdersNewViewTest < Minitest::Test
 
     klass, params = invoker.calls.first
     assert_equal Kitchen::Orders::Create, klass
-    assert_equal({ table_number: 4, items: [{ dish_id: 1, quantity: 1 }] }, params[:body])
+    # The form sends the body as the browser would, keyed by the schema's names; the endpoint coerces it.
+    assert_equal({ "table_number" => 4, "items" => [{ dish_id: 1, quantity: 1 }] }, params[:body])
     assert_equal [["navigate", "/orders/7"]], invoker.browser.commands
     assert_empty view.lines
     assert_nil view.table_number
   end
 
-  def test_place_with_a_422_keeps_the_draft_shows_the_messages_and_focuses_the_table
-    error = Boto::Error::Unprocessable.new([{ message: "table_number: must be at least 1" }])
+  def test_place_with_a_422_on_the_table_keeps_the_draft_and_focuses_the_table_field
+    error = Boto::Error::Unprocessable.new([{ param: "table_number", message: "must be at least 1" }])
     invoker = KitchenViewInvoker.new(error:)
     view = Kitchen::Views::Orders::New.build({ dishes: DISHES }, invoker:)
     view.add(dish_id: 2)
 
     view.place
 
-    assert_equal ["table_number: must be at least 1"], view.messages
+    assert_equal "must be at least 1", view.table_number_error
     assert_equal [2], view.lines.map(&:dish_id)
-    assert_equal [["focus", "#table"]], invoker.browser.commands
-    assert_includes Boto::Component.render(view), "table_number: must be at least 1"
+    assert_equal [["focus", "#order_table_number"]], invoker.browser.commands
+    assert_includes Boto::Component.render(view), "must be at least 1"
+  end
+
+  def test_place_with_a_422_of_the_order_shows_it_above_the_form
+    error = Boto::Error::Unprocessable.new([{ message: "an order needs at least one item" }])
+    invoker = KitchenViewInvoker.new(error:)
+    view = Kitchen::Views::Orders::New.build({ dishes: DISHES }, invoker:)
+    view.table_number = 4
+
+    view.place
+
+    assert_equal ["an order needs at least one item"], view.order_errors
+    assert_equal 4, view.table_number
+    assert_includes Boto::Component.render(view), "an order needs at least one item"
   end
 end

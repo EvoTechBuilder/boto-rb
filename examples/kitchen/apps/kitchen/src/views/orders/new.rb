@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
-# The waiter's page for a new order. The draft lives in the session storage, so a reload keeps it. Placing it calls the
-# create endpoint: a 422 stays on this page with its messages, and the table field gets the focus.
+# The waiter's page for a new order. The draft lives in the session storage, so a reload keeps it. The table is the
+# create endpoint's form field; placing submits it with the lines: a 422 stays on this page, the table's message next to
+# its field (which gets the focus) and the others above the form.
 class Kitchen::Views::Orders::New < Boto::View
   state :dishes, [Kitchen::DishSchema], default: []
-  state :table_number, Integer, required: false, store: :session
+  form :order, Kitchen::Orders::Create, store: :session
   state :lines, [Kitchen::DraftLineSchema], default: [], store: :session
-  state :messages, [String], default: []
 
   def title = "Novo pedido"
 
@@ -34,25 +34,13 @@ class Kitchen::Views::Orders::New < Boto::View
   end
 
   action def place
-    order = call_endpoint(Kitchen::Orders::Create, body: order_body)
-    clear_draft
+    order = submit(:order, items: lines.map { { dish_id: _1.dish_id, quantity: _1.quantity } }) or return
+    self.lines = []
+    reset(:order)
     browser.navigate("/orders/#{order[:id]}")
-  rescue Boto::View::EndpointError => error
-    self.messages = error.messages
-    browser.focus("#table")
   end
 
   private
-
-  def order_body
-    { table_number:, items: lines.map { { dish_id: _1.dish_id, quantity: _1.quantity } } }
-  end
-
-  def clear_draft
-    self.lines = []
-    self.table_number = nil
-    self.messages = []
-  end
 
   def draft_line(dish, quantity)
     Kitchen::DraftLineSchema.coerce(dish_id: dish.id, name: dish.name, price: dish.price, quantity:)
