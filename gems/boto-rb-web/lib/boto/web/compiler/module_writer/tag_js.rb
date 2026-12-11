@@ -33,7 +33,7 @@ module Boto
           # A child is the element the server renders in its place; content is the parent's, already template-literal text.
           def child(tag, content)
             path = [tag.slot.to_s, *@loops.map { "${#{_1}}" }].join(".")
-            attrs = [*event_parts(tag), *locals_part(tag), *inputs_part(tag)].join
+            attrs = [*event_parts(tag), *locals_part(tag), *model_attrs(tag), *inputs_part(tag)].join
 
             %(<#{tag.name} data-component="#{tag.child.name}" data-path="#{tag.name}:#{path}"#{attrs}>#{content}</#{tag.name}>)
           end
@@ -43,8 +43,25 @@ module Boto
             bound = tag.attributes.grep(Directives::Directive).select { _1.kind == :property }.to_h { [_1.name.to_s, _1] }
             entries = Snapshot::Inputs.items(tag.child).map { input_entry(_1, bound[_1.name.to_s]) }
 
-            [%(${attr("data-inputs", JSON.stringify({ #{entries.join(", ")} }))})]
+            [%(${attr("data-inputs", JSON.stringify({ #{[*entries, *model_entry(tag)].join(", ")} }))})]
           end
+
+          # The bound model travels with the inputs, as the state the parent's value is written to (see Snapshot::Inputs).
+          def model_entry(tag)
+            binding = model_binding(tag)
+            return [] unless binding
+
+            [input_entry(tag.child.definition.states.fetch(tag.child.definition.model_name), binding)]
+          end
+
+          def model_attrs(tag)
+            binding = model_binding(tag)
+            return [] unless binding
+
+            [%( data-model="#{binding.source}" data-model-name="#{tag.child.definition.model_name}")]
+          end
+
+          def model_binding(tag) = directives(tag).find { _1.kind == :model }
 
           def input_entry(item, binding)
             name = JSON.generate(item.name.to_s)

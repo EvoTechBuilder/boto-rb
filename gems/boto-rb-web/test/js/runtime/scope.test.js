@@ -95,7 +95,37 @@ test("a model assignment takes the type of its state", () => {
   assert.deepEqual(scope.$.total, D.from("3.50"));
   assert.equal(scope.$.on, true);
   assert.equal(scope.$.coupon, null);
-  assert.deepEqual(scope.changed(), { qty: 7, total: "3.50", on: true, coupon: null });
+  // coupon was already null: the same value is not a change, so it is not marked.
+  assert.deepEqual(scope.changed(), { qty: 7, total: "3.50", on: true });
+});
+
+test("a model with the value its state holds is not assigned again", () => {
+  const scope = make();
+  scope.setModel("qty", "2");
+  assert.deepEqual(scope.changed(), {});
+});
+
+test("a decimal model reaches the parent as the text the child's state dehydrates to", () => {
+  const child = make();
+  const parent = make();
+  child.$.total = D.from("3.25");
+  parent.setModel("total", child.dehydrated("total"));
+  assert.deepEqual(parent.$.total, D.from("3.25"));
+});
+
+test("setInputs writes a state the parent sends, as a change the server gets back", () => {
+  const scope = make();
+  assert.equal(scope.setInputs({ coupon: "SAVE" }), true);
+  assert.equal(scope.$.coupon, "SAVE");
+  assert.deepEqual(scope.changed(), { coupon: "SAVE" });
+  assert.equal(scope.setInputs({ coupon: "SAVE" }), false);
+});
+
+test("a model null from a child reaches the state as null, even an integer one", () => {
+  const scope = make();
+  scope.setModel("qty", null);
+  assert.equal(scope.$.qty, null);
+  assert.deepEqual(scope.changed(), { qty: null });
 });
 
 test("a model text the type cannot read is skipped, not assigned", () => {

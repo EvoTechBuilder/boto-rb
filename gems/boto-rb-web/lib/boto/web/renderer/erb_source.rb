@@ -87,9 +87,28 @@ module Boto
         def child(tag, content = nil)
           inputs = directives(tag).select { _1.kind == :property }.map { "#{_1.name.to_sym.inspect} => (#{_1.source})" }
           extra = content ? ", #{content}" : ""
-          "<%= child(#{tag.name.inspect}, { #{inputs.join(", ")} }, " \
-            "Boto::Web::Html.attrs(#{event_parts(tag).concat(locals_part(tag)).join(", ")}), #{slot_code(tag)}#{extra}) %>"
+          "<%= child(#{tag.name.inspect}, { #{[*inputs, *model_input(tag)].join(", ")} }, " \
+            "Boto::Web::Html.attrs(#{[*event_parts(tag), *locals_part(tag), *model_attrs(tag)].join(", ")}), " \
+            "#{slot_code(tag)}#{extra}) %>"
         end
+
+        # The bound model goes in with the props, under the child's model name: the child builds it as its state.
+        def model_input(tag)
+          binding = model_binding(tag)
+          return [] unless binding
+
+          ["#{tag.child.definition.model_name.inspect} => (#{binding.source})"]
+        end
+
+        # The child's root names the parent's state it is bound to; the browser writes between the two.
+        def model_attrs(tag)
+          binding = model_binding(tag)
+          return [] unless binding
+
+          [literal(%( data-model="#{binding.source}" data-model-name="#{tag.child.definition.model_name}"))]
+        end
+
+        def model_binding(tag) = directives(tag).find { _1.kind == :model }
 
         # The data-path index: the static slot, then the index of each each around the tag.
         def slot_code(tag)

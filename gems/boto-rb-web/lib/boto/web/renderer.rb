@@ -38,7 +38,8 @@ module Boto
       # shortcut: sources run one after another; run them with Boto.concurrently once the render collects children before mounting
       def render_child(klass, inputs:, tag:, path:, attrs:, invoker: nil, content: "")
         instance = klass.build(invoker:, **inputs)
-        render_root(instance, tag:, path:, content:, attrs: attrs + Html.attr("data-inputs", inputs_json(instance)))
+        render_root(instance, tag:, path:, content:,
+                              attrs: attrs + Html.attr("data-inputs", inputs_json(instance, inputs)))
       end
 
       def render_block(instance, id)
@@ -89,7 +90,7 @@ module Boto
       def scope_for(klass) = @scope&.call(klass)
 
       # The same values the snapshot's "i" holds, so the browser reads them back with the same types.
-      def inputs_json(instance) = JSON.generate(Snapshot::Inputs.dump(instance))
+      def inputs_json(instance, given) = JSON.generate(Snapshot::Inputs.child_dump(instance, given))
     end
   end
 end

@@ -17,10 +17,21 @@ module Boto
 
         # The values as the snapshot's "i" holds them: each one dumped by its type, nil when missing.
         def self.dump(instance)
-          items(instance.class).to_h do |item|
-            value = instance.public_send(item.name)
-            [item.name.to_s, value.nil? ? nil : item.type.dump(value)]
-          end
+          items(instance.class).to_h { [_1.name.to_s, dump_value(instance, _1)] }
+        end
+
+        # A child's data-inputs: its inputs, and its model's state when the parent binds it (given has its name).
+        def self.child_dump(instance, given)
+          dumped = dump(instance)
+          model = instance.class.definition.model_name
+          return dumped unless model && given.key?(model)
+
+          dumped.merge(model.to_s => dump_value(instance, instance.class.definition.states.fetch(model)))
+        end
+
+        def self.dump_value(instance, item)
+          value = instance.public_send(item.name)
+          value.nil? ? nil : item.type.dump(value)
         end
 
         # A missing value stays nil, as the constructor leaves it.
@@ -37,12 +48,22 @@ module Boto
         end
 
         def self.coerce_one(klass, name, value, coerced, errors)
-          item = items(klass).find { |candidate| candidate.name.to_s == name }
+          item = find_item(klass, name)
           return errors << { path: name, message: "is not a prop" } unless item
 
           coerced[item.name] = coerce_value(item, value)
         rescue Boto::Types::Invalid => e
           errors.concat(e.errors.map { |error| error.merge(path: Boto::Types.join_path(name, error[:path])) })
+        end
+
+        # The model is given like an input, but it is the state the parent's value is written to.
+        def self.find_item(klass, name)
+          items(klass).find { |candidate| candidate.name.to_s == name } || model_state(klass, name)
+        end
+
+        def self.model_state(klass, name)
+          model = klass.definition.model_name
+          klass.definition.states.fetch(model) if model && model.to_s == name
         end
       end
     end

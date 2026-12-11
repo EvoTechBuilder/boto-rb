@@ -48,7 +48,7 @@ module Boto
       # The type of one keyword of an action, declared by `arg` right above the `action def`.
       Arg = Data.define(:name, :type, :declared_type)
 
-      attr_accessor :selector, :channels_block, :source
+      attr_accessor :selector, :channels_block, :source, :model_name
       # A declaration made with the old `input` name, in the order of the class body.
       DeprecatedInput = Data.define(:name, :path, :line)
 

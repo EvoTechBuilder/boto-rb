@@ -137,6 +137,9 @@ module Boto
           end
 
           def check_model!(attr, tag, locals)
+            child = @registry.component_for(tag.name)
+            raise Error, "#{@path}:#{tag.line}: <#{tag.name}> has no model" if child && child.definition.model_name.nil?
+
             kind = scope_for(locals).lookup(attr.source.to_sym)&.fetch(:kind)
             return if kind == :state
 

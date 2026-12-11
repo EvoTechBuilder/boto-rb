@@ -32,6 +32,14 @@ module Boto
         declare_state(name, type:, declared_type:, default:, required:, readonly:, store:, cookie:)
       end
 
+      # The state a tag binds with [(model)]: a parent's state flows in and out of it. One per component.
+      def model(name, type, **constraints)
+        raise ArgumentError, "#{self.name} declares its model twice" if definition.model_name
+
+        state(name, type, required: false, **constraints)
+        definition.model_name = name
+      end
+
       def computed(name) = definition.add_computed(name)
 
       # The declared types of the params a view reads like inputs; a component has none.

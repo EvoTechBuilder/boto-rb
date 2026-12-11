@@ -1,0 +1,5 @@
+<main data-test="field-page">
+  <boto-text-field [(model)]="name" [label]="'Nome'"></boto-text-field>
+  <p data-test="echo"><%= name %></p>
+  <button data-test="page-rename" (click)="rename">Trocar</button>
+</main>

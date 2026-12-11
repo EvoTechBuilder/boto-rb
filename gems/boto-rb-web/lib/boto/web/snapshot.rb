@@ -94,9 +94,12 @@ module Boto
       end
 
       # Builds the instance without mount: the dumped values are the truth, not a fresh render.
+      # A model given with the inputs goes to the states: it is the child's state, not one of its inputs.
       def rebuild(klass, payload, inputs, invoker)
-        values = restored_inputs(klass, payload).merge(Inputs.coerce(klass, inputs))
-        klass.new(values, restored_states(klass, payload), invoker:)
+        given = Inputs.coerce(klass, inputs)
+        states = klass.definition.state_names
+        values = restored_inputs(klass, payload).merge(given.except(*states))
+        klass.new(values, restored_states(klass, payload).merge(given.slice(*states)), invoker:)
       rescue KeyError, Boto::Types::Invalid => e
         raise Invalid, e.message
       end

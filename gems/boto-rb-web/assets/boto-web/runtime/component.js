@@ -29,6 +29,8 @@ export function pathOf(root) {
 export function mountComponent(root, { module, runtime }) {
   const scope = createScope({ module, payload: readPayload(root.dataset.snapshot) });
   const context = { root, module, scope, runtime, timers: new WeakMap(), listened: new Set() };
+  // Created before the typed replay below: the typed value then differs from the first run, and it reaches the parent.
+  watchModel(root, scope, runtime);
   // The storage is only touched by a component that keeps a state in it.
   const stores = module.stores ?? {};
   const areas = Object.keys(stores).length ? browserAreas() : null;
@@ -50,7 +52,6 @@ export function mountComponent(root, { module, runtime }) {
   });
   for (const type of MODEL_EVENTS) listen(context, type, invokeHandler);
   for (const [id, deps] of Object.entries(module.blocks ?? {})) watchBlock(context, id, deps);
-  watchModel(root, scope, runtime);
   // Replayed once the listeners exist, so the field's handlers run as if the typing came after the mount.
   for (const { el } of typed) el.dispatchEvent(new Event(modelEvent(el), { bubbles: true }));
   // Clicks and submits held before the mount run through the same delegation, after the typing.
@@ -190,19 +191,20 @@ function watchBlock(context, id, deps) {
   });
 }
 
-// [(model)] of a child: when its model state changes, the parent's state it is bound to changes too.
-// shortcut: the value goes as the raw state, so a decimal model does not reach the parent yet
+// [(model)] of a child: when its model state changes, the parent's state it is bound to changes too. The write waits
+// a microtask: setModel reads the parent's state, which must not be tracked by this effect, or a newer parent value
+// would be overwritten by this older child one.
 function watchModel(root, scope, runtime) {
   const name = root.dataset.modelName;
   if (!root.dataset.model || !name) return;
   let first = true;
   effect(() => {
-    const value = scope.$[name];
+    const json = scope.dehydrated(name);
     if (first) {
       first = false;
       return;
     }
-    runtime.componentOf(ownerOf(root))?.scope.setModel(root.dataset.model, value);
+    queueMicrotask(() => runtime.componentOf(ownerOf(root))?.scope.setModel(root.dataset.model, json));
   });
 }
 

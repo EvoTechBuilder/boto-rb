@@ -18,7 +18,7 @@ const READERS = {
 const sameJson = (type, value, json) => JSON.stringify(dehydrate(type, value)) === JSON.stringify(json);
 
 function modelValue(type, raw) {
-  if (type === "boolean") return raw;
+  if (raw === null || type === "boolean") return raw;
   if (raw === "") return null;
   const read = READERS[type];
   return read ? read(raw) : raw;
@@ -85,25 +85,29 @@ export function createScope({ module, payload }) {
         }
       });
     },
+    // A state among the values is the child's model the parent writes: it goes through $, so it is sent back.
     setInputs(values) {
       let changed = false;
       batch(() => {
         for (const [name, json] of Object.entries(values)) {
-          const cell = inputs.get(name);
+          const cell = inputs.get(name) ?? states.get(name);
           if (cell && !sameJson(types[name], cell.value, json)) {
-            cell.value = hydrate(types[name], json);
+            if (inputs.has(name)) cell.value = hydrate(types[name], json);
+            else $[name] = hydrate(types[name], json);
             changed = true;
           }
         }
       });
       return changed;
     },
+    dehydrated,
     inputs() {
       return Object.fromEntries([...inputs].map(([name, cell]) => [name, dehydrate(types[name], cell.value)]));
     },
+    // Equal values are skipped, so a child and its parent bound to each other cannot keep writing one another.
     setModel(name, raw) {
       const value = modelValue(types[name], raw);
-      if (value !== undefined) $[name] = value;
+      if (value !== undefined && !sameJson(types[name], $[name], dehydrate(types[name], value))) $[name] = value;
     },
     setPending(name, on) {
       pendingOf(name).value = on;
