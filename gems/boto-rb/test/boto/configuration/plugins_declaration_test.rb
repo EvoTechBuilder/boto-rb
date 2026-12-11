@@ -7,6 +7,17 @@ module Boto
   class ConfigurationPluginsDeclarationTest < Minitest::Test
     include ConfigurationHelpers
 
+    # A plain Rack middleware: keeps the block's value so a test can check the block reached #new.
+    class Tagger
+      attr_reader :block_value
+
+      def initialize(_app, *_args, **_options, &block)
+        @block_value = block&.call
+      end
+
+      def call(_env) = [200, {}, []]
+    end
+
     def test_stores_env_name
       assert_equal "test", @config.env_name
     end
@@ -92,6 +103,17 @@ module Boto
       @config.declare_plugin ConfigurationTestPlugins::Hosts
 
       assert_equal %i[custom_thing rate_limit other hosts], names(@config.plugins)
+    end
+
+    def test_rack_middleware_keeps_its_position_between_plugins_and_builds_with_its_data
+      @config.declare_plugin ConfigurationTestPlugins::Hosts
+      Boto::Plugin::Declarations.new(@config).rack(Tagger, "a", mode: :on) { :block }
+      @config.declare_plugin ConfigurationTestPlugins::Other
+
+      assert_equal %i[hosts rack_middleware other], names(@config.plugins)
+      rack = @config.plugins[1]
+      assert_equal [Tagger, ["a"], { mode: :on }], [rack.middleware, rack.args, rack.options]
+      assert_equal :block, rack.build(nil).block_value
     end
 
     def test_plugins_list_is_frozen

@@ -13,6 +13,13 @@ module Boto
         self
       end
 
+      def rack(middleware, *args, **options, &block)
+        location = caller_locations(1, 1).first
+        @config.declare_rack(middleware, args: args, options: options, block: block,
+                                         location: "#{location.path}:#{location.lineno}")
+        self
+      end
+
       def remove(name)
         @config.remove(name)
         self

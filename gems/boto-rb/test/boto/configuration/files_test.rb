@@ -111,6 +111,82 @@ module Boto
       end
     end
 
+    # A plain Rack middleware named in the config files as Boto::ConfigurationFilesTest::Tagger.
+    class Tagger
+      def initialize(_app, *_args, **_options, &block)
+        block&.call
+      end
+
+      def call(_env) = [200, {}, []]
+    end
+
+    def test_environment_rack_replaces_the_declaration_and_keeps_its_position
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Hosts
+            plugin.rack Boto::ConfigurationFilesTest::Tagger, "general", mode: :on
+            plugin.use ConfigurationTestPlugins::Other
+          end
+        RUBY
+        write_config(dir, "environments/development/plugins.rb", <<~RUBY)
+          Boto::Plugin.configure { |plugin| plugin.rack Boto::ConfigurationFilesTest::Tagger, "development" }
+        RUBY
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+        rack = config.plugins[1]
+
+        assert_equal %i[hosts rack_middleware other], names(config.plugins)
+        assert_equal [["development"], {}], [rack.args, rack.options]
+      end
+    end
+
+    def test_environment_only_rack_is_added_at_the_end
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", HOSTS_PLUGINS_FILE)
+        write_config(dir, "environments/development/plugins.rb", <<~RUBY)
+          Boto::Plugin.configure { |plugin| plugin.rack Boto::ConfigurationFilesTest::Tagger, "development" }
+        RUBY
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        assert_equal %i[hosts rack_middleware], names(config.plugins)
+      end
+    end
+
+    def test_environment_remove_drops_a_rack_middleware_declared_by_class
+      Dir.mktmpdir do |dir|
+        write_config(dir, "plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.use ConfigurationTestPlugins::Hosts
+            plugin.rack Boto::ConfigurationFilesTest::Tagger, "general"
+          end
+        RUBY
+        write_config(dir, "environments/development/plugins.rb", <<~RUBY)
+          Boto::Plugin.configure { |plugin| plugin.remove Boto::ConfigurationFilesTest::Tagger }
+        RUBY
+
+        config = Boto::Configuration.load(config_paths(dir), env_name: "development")
+
+        assert_equal %i[hosts], names(config.plugins)
+      end
+    end
+
+    def test_rack_class_twice_in_the_same_file_is_rejected_with_file_and_line
+      Dir.mktmpdir do |dir|
+        plugins = write_config(dir, "plugins.rb", <<~RUBY)
+          Boto::Plugin.configure do |plugin|
+            plugin.rack Boto::ConfigurationFilesTest::Tagger, "a"
+            plugin.rack Boto::ConfigurationFilesTest::Tagger, "b"
+          end
+        RUBY
+
+        error = assert_raises(ArgumentError) { Boto::Configuration.load(config_paths(dir), env_name: "development") }
+
+        assert_equal "plugin.rack Boto::ConfigurationFilesTest::Tagger already declared (#{plugins}:3)", error.message
+      end
+    end
+
     def test_environment_app_file_overrides_the_app_file
       Dir.mktmpdir do |dir|
         write_config(dir, "app.rb", "Boto.configure { |app| app.uploads max_size: 1_000 }\n")

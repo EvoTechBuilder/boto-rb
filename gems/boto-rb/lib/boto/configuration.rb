@@ -34,6 +34,9 @@ module Boto
     MIDDLEWARE_LIST_MESSAGE = "middleware expects an Array of Boto::Middleware subclasses"
     MIDDLEWARE_CLASS_MESSAGE = "middleware %<klass>s is not a Boto::Middleware subclass"
     MIDDLEWARE_DUPLICATE_MESSAGE = "middleware %<klass>s already added"
+    RACK_CLASS_MESSAGE = "plugin.rack expects a class, got %<value>s"
+    RACK_DUPLICATE_MESSAGE = "plugin.rack %<klass>s already declared (%<location>s)"
+    RACK_NOT_DECLARED_MESSAGE = "plugin.rack %<klass>s is not declared"
 
     attr_reader :env_name, :env, :project_dir, :credentials
 
@@ -96,6 +99,16 @@ module Boto
     def declare_plugin(plugin_ref, **options)
       ensure_not_built!
       declare(PluginLookup.resolve(plugin_ref), options)
+      self
+    end
+
+    # plugin.rack: the class is the key, so a later file replaces the whole declaration and keeps its position.
+    def declare_rack(middleware, args: [], options: {}, block: nil, location: nil)
+      ensure_not_built!
+      check_rack_declaration!(middleware, location)
+      @declarations[middleware] = Declaration.new(klass: Plugin::RackMiddleware, phase: current_phase,
+                                                  options: { middleware: middleware, args: args, options: options,
+                                                             block: block, location: location })
       self
     end
 
@@ -174,8 +187,8 @@ module Boto
 
     def remove(name)
       ensure_not_built!
-      removed = @declarations.delete(name.to_sym)
-      raise ArgumentError, "plugin :#{name} is not enabled" unless removed
+      removed = @declarations.delete(name.is_a?(Module) ? name : name.to_sym)
+      raise ArgumentError, not_enabled_message(name) unless removed
 
       self
     end
@@ -225,6 +238,20 @@ module Boto
 
       merged = existing ? existing.options.merge(options) : options
       @declarations[name] = Declaration.new(klass: klass, options: merged, phase: current_phase)
+    end
+
+    # Same phase twice is a mistake (two lines of one file); a class declared in an earlier phase is replaced.
+    def check_rack_declaration!(middleware, location)
+      raise ArgumentError, format(RACK_CLASS_MESSAGE, value: middleware.inspect) unless middleware.is_a?(Class)
+      return unless @declarations[middleware]&.phase == current_phase
+
+      raise ArgumentError, format(RACK_DUPLICATE_MESSAGE, klass: middleware, location: location)
+    end
+
+    def not_enabled_message(name)
+      return format(RACK_NOT_DECLARED_MESSAGE, klass: name) if name.is_a?(Module)
+
+      "plugin :#{name} is not enabled"
     end
 
     # Outside a config file (direct calls, auto plugins) declarations count as the app phase, as they always did.
