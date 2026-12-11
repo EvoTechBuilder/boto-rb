@@ -50,6 +50,7 @@ export function mountComponent(root, { module, runtime }) {
   });
   for (const type of MODEL_EVENTS) listen(context, type, invokeHandler);
   for (const [id, deps] of Object.entries(module.blocks ?? {})) watchBlock(context, id, deps);
+  watchModel(root, scope, runtime);
   // Replayed once the listeners exist, so the field's handlers run as if the typing came after the mount.
   for (const { el } of typed) el.dispatchEvent(new Event(modelEvent(el), { bubbles: true }));
   // Clicks and submits held before the mount run through the same delegation, after the typing.
@@ -186,6 +187,22 @@ function watchBlock(context, id, deps) {
       return;
     }
     queueMicrotask(() => exchange(context, (params) => blockEnvelope({ ...params, block: id })));
+  });
+}
+
+// [(model)] of a child: when its model state changes, the parent's state it is bound to changes too.
+// shortcut: the value goes as the raw state, so a decimal model does not reach the parent yet
+function watchModel(root, scope, runtime) {
+  const name = root.dataset.modelName;
+  if (!root.dataset.model || !name) return;
+  let first = true;
+  effect(() => {
+    const value = scope.$[name];
+    if (first) {
+      first = false;
+      return;
+    }
+    runtime.componentOf(ownerOf(root))?.scope.setModel(root.dataset.model, value);
   });
 }
 

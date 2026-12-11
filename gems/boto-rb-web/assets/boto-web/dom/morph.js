@@ -6,13 +6,19 @@ import { enter, leave } from "./animate.js";
 import { measure, play } from "./flip.js";
 import { syncAttributes, syncProps } from "./sync.js";
 
-const FROZEN = "[data-component], boto-block, [data-hook], [data-leaving]";
+const FROZEN = "[data-component], boto-block, [data-hook], [data-leaving], boto-content";
+const OWNER = "[data-component], boto-content";
 
 // A frozen element keeps its interior: the render brings only its attributes.
 export const isFrozen = (el) => el.matches(FROZEN);
 
-export const ownerOf = (el) =>
-  (el.hasAttribute("data-component") ? el.parentElement : el)?.closest("[data-component]") ?? null;
+// The content a parent passes to a child is in the child's boto-content, so its elements belong to the parent.
+export function ownerOf(el) {
+  if (!el) return null;
+  if (el.localName === "boto-content") return ownerOf(el.closest("[data-component]"));
+  const owner = (el.hasAttribute("data-component") ? el.parentElement : el)?.closest(OWNER) ?? null;
+  return owner?.localName === "boto-content" ? ownerOf(owner) : owner;
+}
 
 export function morph(root, html) {
   const fresh = root.ownerDocument.createElement("template");
@@ -78,10 +84,23 @@ function update(old, node) {
     return;
   }
   syncAttributes(old, node);
-  if (isFrozen(old)) return;
+  if (isFrozen(old)) {
+    if (old.hasAttribute("data-component")) reconcileContent(old, node);
+    return;
+  }
   reconcile(old, node);
   syncProps(old, node);
 }
+
+// The parent's redraw brings the new content of its child; the child's own redraw keeps it.
+export function reconcileContent(component, fresh) {
+  const content = contentOf(component);
+  const next = contentOf(fresh);
+  if (content && next) reconcile(content, next);
+}
+
+export const contentOf = (component) =>
+  [...component.querySelectorAll("boto-content")].find((el) => el.closest("[data-component]") === component);
 
 function placeInOrder(parent, nodes) {
   let cursor = parent.firstChild;

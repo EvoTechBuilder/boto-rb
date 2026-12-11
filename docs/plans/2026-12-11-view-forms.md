@@ -327,6 +327,13 @@ Entregar, em quatro fases que podem sair em versões separadas:
   `events.js`, sem commit se for descartado.
 - **Depende de:** nada.
 
+- **Resultado (medido):** cabe. 15.939 bytes antes; o `content` soma 151
+  (`boto-content` congelado no redesenho do filho, reconciliado pelo do pai,
+  e o `ownerOf` que pula o filho) e o `model` soma 65 (`watchModel` no
+  `component.js`): 16.155 de 16.384. O JS fica como base das tasks 13 e 14.
+  Atalho: um `model` decimal ainda não chega ao pai (vai cru, sem
+  desidratar); a task 14 resolve.
+
 ### 12. `content` no compilador e no servidor
 
 - **Objetivo:**
