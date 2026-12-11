@@ -343,6 +343,45 @@ O `<form>` em si continua do `<%= form %>`, com o token, o `method` e o
 `action`. Um kit que queira um visual próprio para o formulário entrega um
 componente com `<%= content %>` para ir dentro dele.
 
+#### Campos agrupados, como o `Field` do shadcn/ui
+
+Um kit monta o agrupamento de campos (`Field`, `FieldSet`, `FieldGroup` no
+shadcn/ui) com componentes que só têm `content`. Os `f.*` vão dentro deles:
+
+```erb
+<%= form :dish, submit: :save do |f| %>
+  <ui-field-set legend="Prato">
+    <ui-field description="Em reais">
+      <%= f.label :price, "Preço" %>
+      <%= f.input :price, as: "ui-input" %>
+      <%= f.error :price, class: "text-sm text-destructive" %>
+    </ui-field>
+  </ui-field-set>
+<% end %>
+```
+
+```erb
+<%# o template do ui-field %>
+<div class="field grid gap-2"><%= content %>
+  <p [hidden]="description.nil?" class="text-sm text-muted-foreground"><%= description %></p>
+</div>
+```
+
+```css
+/* o CSS do ui-field: o estado de inválido vem do aria-invalid do f.input */
+.field:has([aria-invalid="true"]) { color: var(--destructive); }
+```
+
+- **`f.*` dentro do conteúdo de um componente vale.** O bloco do `form` é
+  textual: a reescrita roda antes da compilação, e o conteúdo é da view.
+- **O inválido vem do `aria-invalid`** que o `f.input` já escreve, então o
+  `ui-field` não recebe o erro como `prop`.
+- **O label e o erro ficam com os helpers.** O `aria-describedby` do
+  `f.input` aponta para o `id` que o `f.error` cria; um `ui-field` que
+  desenhasse o erro quebraria esse vínculo.
+- **A legenda é uma `prop` de texto**, porque não há slots com nome nesta
+  versão.
+
 #### Criar um kit
 
 ```sh
@@ -426,7 +465,8 @@ Levantam no boot, com arquivo e linha, e o `boto check` os mostra:
 - campo que não está no form, como `f.input :foo`;
 - argumento que não é literal, constante ou state, como uma chamada de
   método ou variável local;
-- `f.*` fora do bloco do `form`, ou um `form` dentro de outro;
+- `f.*` fora do bloco do `form`, ou um `form` dentro de outro (um `f.*` no
+  conteúdo de um componente dentro do bloco está dentro do `form`);
 - um `[(model)]` escrito à mão no mesmo campo que um `f.*`;
 - um `Boto::Helper` do projeto com o nome `form`;
 - `as:` com um seletor que não é componente, ou com um componente sem
@@ -507,7 +547,8 @@ Na gem `boto-rb-web`, exceto onde indicado.
 e2e. Um kit oficial, inspirado no shadcn/ui, é outra proposta.
 
 **Site:** o guia do template web (en e pt-BR) ganha as seções de
-formulários, de conteúdo e `model` nos componentes e de kits de UI; a
+formulários, de conteúdo e `model` nos componentes e de kits de UI (com o
+exemplo de campos agrupados, como o `Field` do shadcn/ui); a
 referência ganha os helpers, o `content`, o `model`, o `Boto::Web::UI` e o
 `--ui` do `boto plugin new`.
 
@@ -632,7 +673,9 @@ saídas são, nessa ordem:
   - um state da view lido no conteúdo atualiza sem redesenhar o filho, e uma
     ação no conteúdo chama a view;
   - um componente sem `<%= content %>` com conteúdo na tag é erro de
-    compilação.
+    compilação;
+  - `f.input` e `f.error` no conteúdo de um componente dentro do `form`
+    geram os mesmos atributos, com o `[(model)]` no state da view.
 - **`model`:**
   - o filho grava o `value` e o state da view muda, no navegador e numa ação
     do filho;

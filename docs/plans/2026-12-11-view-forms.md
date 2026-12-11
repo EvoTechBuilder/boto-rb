@@ -345,7 +345,10 @@ Entregar, em quatro fases que podem sair em versões separadas:
   - o HTML com conteúdo;
   - um state da view lido no conteúdo e uma ação no conteúdo resolvidos na
     view;
-  - o erro sem `content`.
+  - o erro sem `content`;
+  - `f.label`, `f.input` e `f.error` no conteúdo de um componente dentro do
+    `form` (o padrão `Field` do shadcn/ui): os mesmos atributos de fora, com
+    o `[(model)]` no state da view, sem o erro de `f.*` fora do bloco.
 - **Depende de:** 11, se coube.
 
 ### 13. `content` no navegador
@@ -525,8 +528,10 @@ Cada fase fecha antes da próxima:
   - fase 1: o guia de views com `prop` e a nota do `input` depreciado;
   - fase 2: a seção de formulários e a referência dos helpers;
   - fase 3: as seções de `content` e `model`;
-  - fase 4: a seção de kits, a referência do `Boto::Web::UI` e o `--ui` em
-    `reference/cli.md`;
+  - fase 4: a seção de kits (com o exemplo de campos agrupados, como o
+    `Field` do shadcn/ui: `content`, o inválido por `:has([aria-invalid])`
+    e o label e o erro pelos helpers), a referência do `Boto::Web::UI` e o
+    `--ui` em `reference/cli.md`;
   - a prova do site;
 - sem benchmark: nada disso toca o roteador, o dispatch de endpoint nem os
   params. O `web_page` e o `web_action` rodam na fase 3, porque o render dos
