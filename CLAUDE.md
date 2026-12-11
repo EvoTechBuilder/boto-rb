@@ -519,6 +519,15 @@ boto/
   ```
 - Um endpoint pode abrir mão de um plugin do projeto quando necessário
   (ex.: `skip :auth` em health check ou login).
+- **Middleware Rack** (proposta 0059): `plugin.rack Classe, *args, **opts,
+  &bloco` no `config/plugins.rb` liga qualquer middleware Rack 3
+  (`Boto::Plugin::RackMiddleware`, sempre global, sem `skip`), construído uma
+  vez no boot pela `Plugin::Stack`, na posição da linha. A classe é a chave:
+  o ambiente troca todos os argumentos e mantém a posição, `plugin.remove
+  Classe` tira, repetida no mesmo arquivo para o boot. Erro passa pela
+  `ErrorBoundary`; com `:telemetry` antes, span `plugin` com o nome da classe
+  (tempo interno no estado da fiber). `app.middleware` segue só com
+  `Boto::Middleware`.
 - **Middlewares do projeto**: código próprio em volta do request, fora do
   formato de plugin. Subclasse de `Boto::Middleware` em `middlewares/`
   (`Pedidos::Middlewares::RequestId`), com
@@ -683,7 +692,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   ambiente entra no fim; `authenticate` no endpoint fica na posição do
   `:auth`. O template recomenda `:health` antes de `:hosts`.
   - **Plugins globais** (health, hosts, cors, os de sessão/CSRF e os de
-    documentação: openapi, swagger_ui, scalar) rodam antes do roteamento,
+    documentação: openapi, swagger_ui, scalar, e os `plugin.rack`) rodam antes do roteamento,
     então também valem para 404, 405 e preflight.
   - **Plugins de endpoint** (auth, rate_limit) rodam depois do roteamento e
     podem ser pulados com `skip`.
@@ -767,7 +776,7 @@ planos em `docs/plans/`.
   trouxeram o redirect no endpoint (0065), o corpo de formulário HTML
   (0066), os componentes no layout (0067) e o caminho do cookie com o
   prefixo (0068), os formulários na view, `content`/`model` e os kits de UI
-  (0069), e o beta num serviço real da Evo.
+  (0069), o `plugin.rack` (0059), e o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

@@ -2,7 +2,7 @@
 
 Proposta: [0059](../proposals/0059-rack-middleware-in-plugins.md) (aprovada).
 
-Status: em andamento
+Status: concluído
 
 ## Objetivo
 
