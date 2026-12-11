@@ -5,7 +5,7 @@ module PreviewProject
   module Components
     class Tag < Boto::Component
       selector "preview-tag"
-      input :label, String
+      prop :label, String
     end
   end
 end

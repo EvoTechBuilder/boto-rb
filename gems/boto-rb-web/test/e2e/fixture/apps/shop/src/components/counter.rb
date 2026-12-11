@@ -6,7 +6,7 @@ module Shop
     class Counter < Boto::Component
       selector "shop-counter"
 
-      input :start, Integer
+      prop :start, Integer
       state :clicks, Integer, default: 0
 
       computed def value = start + clicks

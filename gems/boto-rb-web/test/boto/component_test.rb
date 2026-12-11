@@ -11,7 +11,7 @@ end
 class ComponentCart < Boto::Component
   selector "boto-cart"
 
-  input :customer_id, Integer, required: true
+  prop :customer_id, Integer, required: true
 
   state :open, Boto::Boolean, default: false
   state :items, [ComponentItemSchema], default: []
@@ -38,12 +38,12 @@ class ComponentCounter < Boto::Component
 end
 
 class ComponentLabel < Boto::Component
-  input :title, String
+  prop :title, String
 end
 
 class ComponentItemList < Boto::Component
-  input :items, [ComponentItemSchema]
-  input :pinned, ComponentItemSchema
+  prop :items, [ComponentItemSchema]
+  prop :pinned, ComponentItemSchema
 end
 
 class ComponentTest < Minitest::Test
@@ -141,7 +141,7 @@ class ComponentTest < Minitest::Test
   def test_name_repeated_between_input_and_computed_raises
     assert_raises(ArgumentError) do
       Class.new(Boto::Component) do
-        input :id, Integer
+        prop :id, Integer
         computed :id
       end
     end

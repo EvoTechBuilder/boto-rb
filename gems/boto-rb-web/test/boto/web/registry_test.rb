@@ -7,7 +7,7 @@ class RegistryTest < Minitest::Test
     module Components
       class Cart < Boto::Component
         selector "boto-cart"
-        input :customer_id, Integer
+        prop :customer_id, Integer
       end
 
       class Badge < Boto::Component

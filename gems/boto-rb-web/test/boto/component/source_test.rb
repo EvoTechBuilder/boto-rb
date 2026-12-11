@@ -28,7 +28,7 @@ module SourceTest
 
   class Panel < Boto::Component
     selector "source-test-panel"
-    input :ticket_id, Integer
+    prop :ticket_id, Integer
     state :text, String, default: "none"
     source Show, ticket_id: :ticket_id
 
@@ -37,7 +37,7 @@ module SourceTest
 
   class FixedPanel < Boto::Component
     selector "source-test-fixed"
-    input :ticket_id, Integer
+    prop :ticket_id, Integer
     state :text, String, default: "none"
     source Show, ticket_id: :ticket_id, limit: 5
 

@@ -5,7 +5,7 @@ module Shop
     # A child component: its label is an input, so the page that holds it changes the label from outside.
     class Badge < Boto::Component
       selector "shop-badge"
-      input :label, String
+      prop :label, String
     end
   end
 end

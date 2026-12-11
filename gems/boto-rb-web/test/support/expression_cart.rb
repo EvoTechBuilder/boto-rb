@@ -9,7 +9,7 @@ class ExpressionTestItem < Boto::Schema
 end
 
 class ExpressionTestCart < Boto::Component
-  input :customer_id, Integer
+  prop :customer_id, Integer
 
   state :open, Boto::Boolean, default: false
   state :items, [ExpressionTestItem], default: []

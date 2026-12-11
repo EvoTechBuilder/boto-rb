@@ -6,7 +6,7 @@ module ShopProject
     # subscribes to the product's stock channel, so a page that renders it streams its changes.
     class StockBadge < Boto::Component
       selector "boto-stock-badge"
-      input :product_id, Integer
+      prop :product_id, Integer
       source ShopProject::Products::Stock, id: :product_id
       state :stock, StockSchema, required: false
 

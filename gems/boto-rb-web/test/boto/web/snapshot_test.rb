@@ -9,7 +9,7 @@ class SnapshotTestItem < Boto::Schema
 end
 
 class SnapshotTestCart < Boto::Component
-  input :customer_id, Integer
+  prop :customer_id, Integer
 
   state :items, [SnapshotTestItem], default: []
   state :discount, BigDecimal, default: 0
