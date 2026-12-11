@@ -10,7 +10,7 @@ nav_order: 17
 
 Uma página é um endpoint mais uma view. O endpoint é um `Boto::Endpoint` em `endpoints/`, do mesmo tipo de um endpoint JSON: tem a rota, os params e os dados que a página mostra. A view é um `Boto::View` em `views/`, ao lado do template: ela monta o que o endpoint devolve, guarda o estado reativo e roda as ações no servidor. O que o template consegue ler no navegador vira JavaScript e reage sem request; o resto roda no servidor.
 
-Componentes são pedaços de tela reutilizáveis. Eles têm o mesmo estado reativo e as mesmas ações, mas não têm rota: recebem dados por inputs ou de um endpoint próprio (`source`). Esta página cobre a pasta de um projeto web, o endpoint e a view de uma página, os componentes e seus quatro papéis, os objetos do navegador (stores, cookies, `browser` e `event`), a regra que mantém a view longe do código de negócio, o template, os helpers, as animações, os estilos, o ao vivo, os testes e a segurança.
+Componentes são pedaços de tela reutilizáveis. Eles têm o mesmo estado reativo e as mesmas ações, mas não têm rota: recebem dados por props ou de um endpoint próprio (`source`). Esta página cobre a pasta de um projeto web, o endpoint e a view de uma página, os componentes e seus quatro papéis, os objetos do navegador (stores, cookies, `browser` e `event`), a regra que mantém a view longe do código de negócio, o template, os helpers, as animações, os estilos, o ao vivo, os testes e a segurança.
 
 O [exemplo store](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/store) tem um projeto web `storefront`: uma página de produtos com um botão de compra que faz o pedido sem recarregar a página. O [exemplo kitchen](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/kitchen) é uma solution inteira neste template: a página de pedido do garçom e o quadro da cozinha, que se atualizam ao vivo, com componentes no layout.
 
@@ -203,7 +203,7 @@ end
 
 ## Componentes
 
-Um componente tem um `selector`, que é o nome da tag que o pai usa. Um `input` é o valor que o pai passa:
+Um componente tem um `selector`, que é o nome da tag que o pai usa. Uma `prop` é o valor que o pai passa:
 
 ```ruby
 # frozen_string_literal: true
@@ -213,7 +213,7 @@ module Shop
     # A child component: its label is an input, so the page that holds it changes the label from outside.
     class Badge < Boto::Component
       selector "shop-badge"
-      input :label, String
+      prop :label, String
     end
   end
 end
@@ -225,9 +225,9 @@ end
 <shop-badge [label]="label"></shop-badge>
 ```
 
-Quando o pai muda `label` no navegador, o filho renderiza de novo na hora e o servidor recebe um refresh com o input novo. O filho nunca atribui ao estado do pai: ele só recebe o input.
+Quando o pai muda `label` no navegador, o filho renderiza de novo na hora e o servidor recebe um refresh com a prop nova. O filho nunca atribui ao estado do pai: ele só recebe a prop.
 
-Um filho também pode aparecer numa linha que o navegador renderizou, como um `each` que ganhou mais um item. A tag chega vazia, sem snapshot: o runtime pede ao servidor (o servidor confere a classe com os templates e coage os inputs), preenche a tag com o HTML do filho e o monta.
+Um filho também pode aparecer numa linha que o navegador renderizou, como um `each` que ganhou mais um item. A tag chega vazia, sem snapshot: o runtime pede ao servidor (o servidor confere a classe com os templates e coage as props), preenche a tag com o HTML do filho e o monta.
 
 | Peça | View | Componente | Para que serve |
 |---|---|---|---|
@@ -235,8 +235,8 @@ Um filho também pode aparecer numa linha que o navegador renderizou, como um `e
 | `layout` | sim | não | o layout de `_layouts/` |
 | `cookies`, `set_cookie`, `delete_cookie` | sim | sim | os cookies do navegador (veja abaixo) |
 | `selector "boto-cart"` | não | sim | o nome da tag do componente |
-| `input :nome, Tipo` | não | sim | valor que o pai passa, tipado |
-| `source Endpoint, param: :input` | não (o endpoint é o espelho) | sim | dados de um endpoint próprio |
+| `prop :nome, Tipo` | não | sim | valor que o pai passa, tipado |
+| `source Endpoint, param: :prop` | não (o endpoint é o espelho) | sim | dados de um endpoint próprio |
 | `state :nome, Tipo, default:` | sim | sim | estado reativo, no navegador e no servidor |
 | `computed def` | sim | sim | valor derivado, em Ruby |
 | `action def` | sim | sim | o que roda no servidor |
@@ -246,11 +246,13 @@ Um filho também pode aparecer numa linha que o navegador renderizou, como um `e
 | `mount(value)` | sim, com o retorno do endpoint | sim, com o retorno do source (se tiver) | carga inicial no servidor |
 | `subscribe { "canal" }` | sim | sim | atualizações ao vivo |
 
+`prop` se chamava `input` até a 2.4. O `input` continua funcionando na 2.x como alias depreciado: o boot avisa uma vez por classe em development e test, o `boto check` lista cada declaração, e ele sai na 3.0.
+
 ### Os quatro papéis de um componente
 
 Um componente tem um dos quatro papéis, e a regra é a mesma em todos: dado do servidor chega a um componente só por um endpoint.
 
-1. **Só apresentação.** Ele recebe `input`s e desenha, sem endpoint e sem ação. A maioria dos componentes é assim: o `shop-badge` acima.
+1. **Só apresentação.** Ele recebe `prop`s e desenha, sem endpoint e sem ação. A maioria dos componentes é assim: o `shop-badge` acima.
 2. **Estado local e ações que gravam.** O texto que o usuário digita é o estado do componente, e não vai a lugar nenhum até ser enviado. A ação chama `call_endpoint` com o endpoint que grava os dados, e assim valem o `:auth`, o `authorize` e o schema dele. Um `422` volta como `Boto::View::EndpointError`, e o componente mostra as mensagens sem sair da tela. No sucesso, ele avisa o pai com `emit`. O componente conhece só o endpoint, não as operations por trás dele. O `call_endpoint` de um componente é o mesmo que aparece no exemplo de ações da view, acima.
 3. **Dados próprios, iguais em toda página: `source`.** O usuário logado no layout é o exemplo. O componente declara um endpoint sem params, e o `mount` recebe o retorno. Na página, o servidor roda o endpoint da página e o `source` do componente em sequência, cada um com o seu `:auth` e o seu `authorize`:
 
@@ -274,7 +276,7 @@ Um componente tem um dos quatro papéis, e a regra é a mesma em todos: dado do 
    ```
    {: data-file="gems/boto-rb-web/test/support/shop/src/components/current_user.rb" }
 
-4. **Dados próprios que dependem de um input, e atualizações ao vivo: `source` com params e `subscribe`.** O `source` tira os params dos inputs do componente (`id: :product_id` liga o `id` do endpoint ao input `product_id`). Um `subscribe` no mesmo componente roda o `source` de novo quando o canal avisa. O evento não leva dados: ele só avisa.
+4. **Dados próprios que dependem de uma prop, e atualizações ao vivo: `source` com params e `subscribe`.** O `source` tira os params das props do componente (`id: :product_id` liga o `id` do endpoint à prop `product_id`). Um `subscribe` no mesmo componente roda o `source` de novo quando o canal avisa. O evento não leva dados: ele só avisa.
 
    ```ruby
    # frozen_string_literal: true
@@ -285,7 +287,7 @@ Um componente tem um dos quatro papéis, e a regra é a mesma em todos: dado do 
        # subscribes to the product's stock channel, so a page that renders it streams its changes.
        class StockBadge < Boto::Component
          selector "boto-stock-badge"
-         input :product_id, Integer
+         prop :product_id, Integer
          source ShopProject::Products::Stock, id: :product_id
          state :stock, StockSchema, required: false
 
@@ -320,7 +322,7 @@ O boot confere um `source` e cita a classe e o endpoint na mensagem:
    Vale também para o `call_endpoint`.
 2. **Só leitura: `get` ou `query`.** O `source` roda na montagem e a cada aviso do `subscribe`, sem o usuário pedir; um `post` gravaria a cada recarga. Alterar dados é papel do `call_endpoint`, numa ação, que aceita qualquer verbo.
 3. **Com `returns`.** O `mount` recebe o retorno serializado pelo schema; sem contrato, o boot recusa.
-4. **Todos os params obrigatórios mapeados.** Em `source ShopProject::Products::Stock, id: :product_id`, cada param obrigatório do endpoint vem de um `input` do componente, ou de um valor fixo. Param faltando, ou input que o componente não declara, para o boot com os dois nomes.
+4. **Todos os params obrigatórios mapeados.** Em `source ShopProject::Products::Stock, id: :product_id`, cada param obrigatório do endpoint vem de uma `prop` do componente, ou de um valor fixo. Param faltando, ou prop que o componente não declara, para o boot com os dois nomes.
 5. **Nada de stream.** Um endpoint com `events` (SSE) não serve de `source`. A atualização ao vivo de um componente é o `subscribe`, que roda o `source` de novo.
 
 O mesmo endpoint pode ser o `source` de um componente e um endpoint da API pública (o `Me::Show` do fixture atende os dois). Ele roda com os plugins de endpoint (`:auth`, `authorize`, `rate_limit`) e com o principal do request. Um 403 ou um 404 do `source` na montagem vira a página de erro; num aviso do `subscribe`, o componente mantém o último estado e o erro vai para o log.
@@ -466,14 +468,14 @@ Regras do template:
 
 - **Um comando por evento:** `(evento)` recebe uma ação ou uma atribuição a um state. Dois comandos separados por `;` são recusados no boot; mais de um passo vira um `action def`.
 - **Uma troca por vez:** as ações, refreshes e blocos do servidor de um componente seguem um após o outro, cada um com o snapshot que a resposta anterior trouxe; dois cliques rápidos não partem do mesmo estado. Um clique ou um submit feito antes de o módulo do componente carregar roda quando ele montar.
-- **Quem altera o quê:** à esquerda do `=`, o nome é sempre um state do dono do template. O pai nunca atribui ao state do filho: ele passa um `[input]`.
+- **Quem altera o quê:** à esquerda do `=`, o nome é sempre um state do dono do template. O pai nunca atribui ao state do filho: ele passa uma `[prop]`.
 - **`emit`:** o filho avisa o pai com um evento, e o pai reage com `(evento)`. Com `**event`, os dados do evento passam como estão, e a ação do pai os trata como entrada não confiável.
 
 ### O que reage no navegador
 
 O compilador lê o template e o corpo dos métodos `computed def` e decide, bloco a bloco, pelo tipo de cada expressão. O que ele consegue tipar do início ao fim vai para o navegador; o resto fica no servidor.
 
-- **No navegador:** states, inputs, params e os campos declarados nos schemas (`item.name`); literais, comparações, `&&`, `||`, `!`, aritmética (`/` e `%` só entre inteiros, arredondando para baixo como no Ruby), ternário e interpolação; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` e `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` e `to_s`; decimais com `+`, `-`, `*` e comparações (sem `/`); `csrf_token`, que lê a `<meta name="csrf-token">` da página; e os helpers de cliente.
+- **No navegador:** states, props, params e os campos declarados nos schemas (`item.name`); literais, comparações, `&&`, `||`, `!`, aritmética (`/` e `%` só entre inteiros, arredondando para baixo como no Ruby), ternário e interpolação; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` e `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` e `to_s`; decimais com `+`, `-`, `*` e comparações (sem `/`); `csrf_token`, que lê a `<meta name="csrf-token">` da página; e os helpers de cliente.
 - **No servidor:** constantes (repositories, operations), métodos fora da lista e qualquer expressão de tipo desconhecido. O bloco fica no servidor: quando um state que ele lê muda, o navegador pede a renderização só desse bloco.
 
 Nada quebra fora do subconjunto; só aparece um request no meio. `boto check` lista cada leitura que cai no servidor, com arquivo e linha.
@@ -844,7 +846,7 @@ A classe de página da versão anterior saiu. Uma página que a usava vira um en
 - **O state fica visível:** ele vai para o navegador, e o mesmo vale para um `store:`. Um valor em `:local`, `:session` ou `:cookie` é texto puro no navegador. Nunca guarde um segredo num `state`. `boto check` avisa sobre states com nomes como `password`, `token` e `secret`.
 - **Cookies de um state `store: :cookie`** são legíveis pelos scripts do navegador (não são `HttpOnly`). Use-os só para apresentação, como o tema.
 - **Sessão num state:** o que uma página copia de `request.session` ou de um cookie `http_only` para um `state` fica visível no navegador. Guarde na `request.session`, que é criptografada. O cookie do `:sessions` é recusado por `set_cookie` e `delete_cookie`.
-- **Entrada do navegador:** states alterados pelo cliente, argumentos de ação (`arg`), o `event` de uma ação e inputs de filhos são coagidos pelos tipos, com um `422` quando inválidos. Nada neles decide permissão: o endpoint chamado por `call_endpoint` confere de novo. `readonly` só muda no servidor, e só `action def` pode ser chamado.
+- **Entrada do navegador:** states alterados pelo cliente, argumentos de ação (`arg`), o `event` de uma ação e props de filhos são coagidos pelos tipos, com um `422` quando inválidos. Nada neles decide permissão: o endpoint chamado por `call_endpoint` confere de novo. `readonly` só muda no servidor, e só `action def` pode ser chamado.
 - **Open redirect:** `browser.navigate` e `browser.replace` aceitam só caminhos do mesmo site.
 - **Plugins:** `:sessions` guarda a sessão num cookie assinado e criptografado, `:csrf` exige o token em cada ação, e `:secure_headers` põe os headers de segurança. Os três estão em [Plugins]({{ '/reference/plugins/' | relative_url }}). `:csrf` cobre as ações da view, que passam pela pilha própria da view.
 

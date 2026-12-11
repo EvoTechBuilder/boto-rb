@@ -4,6 +4,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb-web`: `prop :name, Type` declares what a component receives from its parent (proposal 0069), with the same signature and behavior as `input`.
+
+### Deprecated
+
+- `boto-rb-web`: `input` in a `Boto::Component`, renamed to `prop`. It still works in 2.x: the boot warns once per class in development and test, and `boto check` lists each declaration. It goes away in 3.0.
+
 ## [2.4.0] - 2026-12-11
 
 ### Changed

@@ -10,7 +10,7 @@ nav_order: 17
 
 A page is an endpoint plus a view. The endpoint is a `Boto::Endpoint` in `endpoints/`, the same kind as a JSON endpoint: it has the route, the params and the data the page shows. The view is a `Boto::View` in `views/`, next to its template: it mounts what the endpoint returns, keeps the reactive state and runs the actions on the server. What the template can read in the browser becomes JavaScript and reacts without a request; the rest runs on the server.
 
-Components are reusable pieces of a screen. They have the same reactive state and actions, but no route: they receive data through inputs or from an endpoint of their own (`source`). This page covers the folders of a web project, the endpoint and the view of a page, the components and their four roles, the browser objects (stores, cookies, `browser` and `event`), the rule that keeps the view away from the business code, the template, the helpers, the animations, the styles, the live updates, the tests and the security.
+Components are reusable pieces of a screen. They have the same reactive state and actions, but no route: they receive data through props or from an endpoint of their own (`source`). This page covers the folders of a web project, the endpoint and the view of a page, the components and their four roles, the browser objects (stores, cookies, `browser` and `event`), the rule that keeps the view away from the business code, the template, the helpers, the animations, the styles, the live updates, the tests and the security.
 
 The [store example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/store) has a `storefront` web project: a products page with a buy button that places the order without a reload. The [kitchen example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/kitchen) is a whole solution in this template: a waiter's order page and a kitchen board that update live, with components in the layout.
 
@@ -203,7 +203,7 @@ end
 
 ## Components
 
-A component has a `selector`, which is the name of the tag the parent uses. An `input` is the value the parent passes:
+A component has a `selector`, which is the name of the tag the parent uses. A `prop` is the value the parent passes:
 
 ```ruby
 # frozen_string_literal: true
@@ -213,7 +213,7 @@ module Shop
     # A child component: its label is an input, so the page that holds it changes the label from outside.
     class Badge < Boto::Component
       selector "shop-badge"
-      input :label, String
+      prop :label, String
     end
   end
 end
@@ -225,9 +225,9 @@ end
 <shop-badge [label]="label"></shop-badge>
 ```
 
-When the parent changes `label` in the browser, the child re-renders at once and the server receives a refresh with the new input. The child never assigns to the parent's state: it only receives the input.
+When the parent changes `label` in the browser, the child re-renders at once and the server receives a refresh with the new prop. The child never assigns to the parent's state: it only receives the prop.
 
-A child can also appear in a row the browser rendered, such as an `each` that gets one more item. Its tag arrives empty, with no snapshot: the runtime asks the server for it (the server checks the class against the templates and coerces the inputs), fills the tag with the child's HTML and mounts it.
+A child can also appear in a row the browser rendered, such as an `each` that gets one more item. Its tag arrives empty, with no snapshot: the runtime asks the server for it (the server checks the class against the templates and coerces the props), fills the tag with the child's HTML and mounts it.
 
 | Piece | View | Component | What it is for |
 |---|---|---|---|
@@ -235,8 +235,8 @@ A child can also appear in a row the browser rendered, such as an `each` that ge
 | `layout` | yes | no | the layout from `_layouts/` |
 | `cookies`, `set_cookie`, `delete_cookie` | yes | yes | the browser's cookies (see below) |
 | `selector "boto-cart"` | no | yes | the name of the component's tag |
-| `input :name, Type` | no | yes | value the parent passes, typed |
-| `source Endpoint, param: :input` | no (the endpoint is the mirror) | yes | data from an endpoint of its own |
+| `prop :name, Type` | no | yes | value the parent passes, typed |
+| `source Endpoint, param: :prop` | no (the endpoint is the mirror) | yes | data from an endpoint of its own |
 | `state :name, Type, default:` | yes | yes | reactive state, in the browser and on the server |
 | `computed def` | yes | yes | derived value, in Ruby |
 | `action def` | yes | yes | what runs on the server |
@@ -246,11 +246,13 @@ A child can also appear in a row the browser rendered, such as an `each` that ge
 | `mount(value)` | yes, with the endpoint's return | yes, with the source's return (if any) | initial load on the server |
 | `subscribe { "channel" }` | yes | yes | live updates |
 
+`prop` was called `input` up to 2.4. `input` still works in 2.x as a deprecated alias: the boot warns once per class in development and test, `boto check` lists each declaration, and it goes away in 3.0.
+
 ### The four roles of a component
 
 A component has one of four roles, and the rule is the same in all of them: data from the server reaches a component only through an endpoint.
 
-1. **Presentation only.** It receives `input`s and draws them, with no endpoint and no action. Most components are this: the `shop-badge` above.
+1. **Presentation only.** It receives `prop`s and draws them, with no endpoint and no action. Most components are this: the `shop-badge` above.
 2. **Local state and actions that write.** The text the user types is the component's state, and it goes nowhere until it is sent. The action calls `call_endpoint` with the endpoint that writes the data, so the endpoint's `:auth`, `authorize` and schema apply. A `422` comes back as `Boto::View::EndpointError`, and the component shows its messages without leaving the screen. On success it tells the parent with `emit`. The component knows only the endpoint, not the operations behind it. The `call_endpoint` of a component is the same one shown in the view example above.
 3. **Data of its own, the same on every page: `source`.** The signed-in user in the layout is the example. The component declares an endpoint without params, and its `mount` receives the return. On the page, the server runs the page's endpoint and the component's `source` in sequence, each with its own `:auth` and `authorize`:
 
@@ -274,7 +276,7 @@ A component has one of four roles, and the rule is the same in all of them: data
    ```
    {: data-file="gems/boto-rb-web/test/support/shop/src/components/current_user.rb" }
 
-4. **Data of its own that depends on an input, and live updates: `source` with params and `subscribe`.** The `source` takes its params from the component's inputs (`id: :product_id` maps the endpoint's `id` to the input `product_id`). A `subscribe` on the same component runs the `source` again when the channel says something. The event carries no data: it only signals.
+4. **Data of its own that depends on a prop, and live updates: `source` with params and `subscribe`.** The `source` takes its params from the component's props (`id: :product_id` maps the endpoint's `id` to the prop `product_id`). A `subscribe` on the same component runs the `source` again when the channel says something. The event carries no data: it only signals.
 
    ```ruby
    # frozen_string_literal: true
@@ -285,7 +287,7 @@ A component has one of four roles, and the rule is the same in all of them: data
        # subscribes to the product's stock channel, so a page that renders it streams its changes.
        class StockBadge < Boto::Component
          selector "boto-stock-badge"
-         input :product_id, Integer
+         prop :product_id, Integer
          source ShopProject::Products::Stock, id: :product_id
          state :stock, StockSchema, required: false
 
@@ -320,7 +322,7 @@ The boot checks a `source` and names the class and the endpoint in the message:
    The same rule holds for `call_endpoint`.
 2. **Only reads: `get` or `query`.** The `source` runs at the mount and at each `subscribe` signal, without the user asking; a `post` would write at each reload. Writing is the job of `call_endpoint`, in an action, and it accepts any verb.
 3. **With `returns`.** The `mount` receives the return serialized by the schema; without a contract, the boot refuses.
-4. **Every required param mapped.** In `source ShopProject::Products::Stock, id: :product_id`, each required param of the endpoint comes from an `input` of the component, or from a fixed value. A param missing, or an input that the component does not declare, stops the boot with both names.
+4. **Every required param mapped.** In `source ShopProject::Products::Stock, id: :product_id`, each required param of the endpoint comes from a `prop` of the component, or from a fixed value. A param missing, or a prop that the component does not declare, stops the boot with both names.
 5. **No stream.** An endpoint with `events` (SSE) is not a `source`. The live update of a component is the `subscribe`, which runs the `source` again.
 
 The same endpoint can be the `source` of a component and an endpoint of the public API (the `Me::Show` of the fixture serves both). It runs with the endpoint's plugins (`:auth`, `authorize`, `rate_limit`) and with the principal of the request. A 403 or a 404 of the `source` at the mount is the error page; on a `subscribe` signal, the component keeps its last state and the error goes to the log.
@@ -466,14 +468,14 @@ Rules of the template:
 
 - **One command per event:** `(event)` takes an action or an assignment to a state. Two commands separated by `;` are refused at boot; more than one step becomes an `action def`.
 - **One exchange at a time:** the actions, refreshes and server blocks of a component go one after the other, each with the snapshot the previous answer brought; two quick clicks do not start from the same state. A click or submit made before the component's module loads runs when it mounts.
-- **Who changes what:** on the left of `=`, the name is always a state of the owner of the template. The parent never assigns to the child's state: it passes an `[input]`.
+- **Who changes what:** on the left of `=`, the name is always a state of the owner of the template. The parent never assigns to the child's state: it passes a `[prop]`.
 - **`emit`:** the child tells the parent with an event, and the parent reacts with `(event)`. With `**event`, the event's data goes through as it is, and the parent's action handles it as untrusted input.
 
 ### What reacts in the browser
 
 The compiler reads the template and the body of the `computed def` methods and decides, block by block, from the type of each expression. What it can type from start to end goes to the browser; the rest stays on the server.
 
-- **In the browser:** states, inputs, params and the fields declared in the schemas (`item.name`); literals, comparisons, `&&`, `||`, `!`, arithmetic (`/` and `%` only between integers, rounding down as in Ruby), ternary and interpolation; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` and `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` and `to_s`; decimals with `+`, `-`, `*` and comparisons (no `/`); `csrf_token`, which reads the page's `<meta name="csrf-token">`; and the client helpers.
+- **In the browser:** states, props, params and the fields declared in the schemas (`item.name`); literals, comparisons, `&&`, `||`, `!`, arithmetic (`/` and `%` only between integers, rounding down as in Ruby), ternary and interpolation; `nil?`, `empty?`, `any?`, `all?`, `none?`, `size`, `length`, `count`, `first`, `last`, `sum`, `map`, `select`/`filter`, `reject`, `find` and `sort_by`; `strip`, `upcase`, `downcase`, `start_with?`, `end_with?` and `to_s`; decimals with `+`, `-`, `*` and comparisons (no `/`); `csrf_token`, which reads the page's `<meta name="csrf-token">`; and the client helpers.
 - **On the server:** constants (repositories, operations), methods outside the list and any expression of unknown type. The block stays on the server: when a state it reads changes, the browser asks for the render of that block only.
 
 Nothing breaks outside the subset; a request just appears in between. `boto check` lists each read that falls to the server, with file and line.
@@ -844,7 +846,7 @@ The previous page class is gone. A page that used it becomes an endpoint and a v
 - **State is visible:** it goes to the browser, and so does a `store:`. A `:local`, `:session` or `:cookie` value is plain text in the browser. Never keep a secret in a `state`. `boto check` warns about states with names such as `password`, `token` and `secret`.
 - **Cookies of a `store: :cookie` state** are readable by the browser's scripts (they are not `HttpOnly`). Use them only for presentation, such as the theme.
 - **Session in a state:** what a page copies from `request.session` or from an `http_only` cookie into a `state` becomes visible in the browser. Keep it in `request.session`, which is encrypted. The cookie of `:sessions` is refused by `set_cookie` and `delete_cookie`.
-- **Browser input:** states changed by the client, action arguments (`arg`), the `event` of an action and child inputs are coerced by their types, with a `422` when invalid. Nothing in them decides permission: the endpoint called by `call_endpoint` checks again. `readonly` changes only on the server, and only `action def` can be called.
+- **Browser input:** states changed by the client, action arguments (`arg`), the `event` of an action and child props are coerced by their types, with a `422` when invalid. Nothing in them decides permission: the endpoint called by `call_endpoint` checks again. `readonly` changes only on the server, and only `action def` can be called.
 - **Open redirect:** `browser.navigate` and `browser.replace` take only paths of the same site.
 - **Plugins:** `:sessions` keeps the session in a signed and encrypted cookie, `:csrf` requires the token on each action, and `:secure_headers` sets the security headers. All three are in [Plugins]({{ '/reference/plugins/' | relative_url }}). `:csrf` covers the actions of the view, which go through the view's own stack.
 
