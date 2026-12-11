@@ -141,6 +141,31 @@ module Boto
         assert_equal %i[watched only inner], env[:trail]
       end
 
+      class Passing
+        def initialize(app) = @app = app
+
+        def call(env) = @app.call(env)
+      end
+
+      # Records the plugins it is given and runs each one as is.
+      class RecordingWrapper
+        def seen = @seen ||= []
+
+        def wrap_plugin(plugin, app)
+          seen << plugin
+          app
+        end
+      end
+
+      def test_wrapper_receives_a_rack_middleware
+        wrapper = RecordingWrapper.new
+        rack = Boto::Plugin::RackMiddleware.new(env_name: "test", middleware: Passing)
+        inner = ->(_env) { [200, {}, ["ok"]] }
+
+        assert_equal 200, Boto::Plugin::Stack.build([rack], inner, wrapper: wrapper).call({}).first
+        assert_equal [rack], wrapper.seen
+      end
+
       def test_without_wrapper_the_stack_is_the_same_as_before
         env = { trail: [] }
         inner = ->(inner_env) { inner_env[:trail] << :inner }

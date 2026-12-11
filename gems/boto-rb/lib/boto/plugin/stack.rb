@@ -18,10 +18,10 @@ module Boto
       end
 
       # The wrapper itself runs plain: wrapping it would make it observe its own call.
-      # A Rack middleware is built here, once at boot, and has no #call(env, app) for the wrapper to observe.
+      # The wrapper gets Rack middlewares too, since it builds them (once, at boot) with their next app.
       def self.wrap(plugin, app, wrapper)
-        return plugin.build(app) if plugin.is_a?(RackMiddleware)
         return wrapper.wrap_plugin(plugin, app) if wrapper && !plugin.equal?(wrapper)
+        return plugin.build(app) if plugin.is_a?(RackMiddleware)
 
         ->(env) { plugin.call(env, app) }
       end

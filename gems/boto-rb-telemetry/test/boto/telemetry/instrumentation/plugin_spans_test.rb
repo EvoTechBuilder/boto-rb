@@ -119,6 +119,65 @@ class PluginSpansTest < Minitest::Test
     assert_operator allocations_of(&wrapped_loop), :<=, allocations_of(&bare)
   end
 
+  # A Rack middleware: spends `before`, calls the next app, then spends `after`.
+  class RackTimed
+    def initialize(app, clock:, before: 0.0, after: 0.0)
+      @app = app
+      @clock = clock
+      @before = before
+      @after = after
+    end
+
+    def call(env)
+      @clock.now += @before
+      response = @app.call(env)
+      @clock.now += @after
+      response
+    end
+  end
+
+  def rack(before: 0.0, after: 0.0)
+    Boto::Plugin::RackMiddleware.new(env_name: "test", middleware: RackTimed,
+                                     options: { clock: @clock, before: before, after: after })
+  end
+
+  def pausing_then(seconds) = ->(_env) { Fiber.yield; @clock.now += seconds; OK }
+
+  def test_the_rack_span_is_named_after_the_middleware_and_lasts_its_own_time
+    wrapped(rack(before: 1.0), spending(5.0)).call({})
+
+    assert_equal [RackTimed.name], plugin_spans.map(&:name)
+    assert_in_delta 1.0, plugin_spans.first.duration
+  end
+
+  def test_without_a_trace_the_rack_middleware_runs_and_records_nothing
+    Boto::Telemetry::Tracing::Current.set(nil)
+    response = wrapped(rack(before: 1.0), spending(2.0)).call({})
+
+    assert_same OK, response
+    assert_in_delta 3.0, @clock.now
+    assert_empty @trace.spans
+  end
+
+  def test_nested_rack_middlewares_each_keep_only_their_own_time
+    wrapped(rack(before: 1.0, after: 1.0), wrapped(rack(before: 3.0), spending(4.0))).call({})
+
+    # The inner span finishes first, so it is recorded first.
+    assert_in_delta 3.0, plugin_spans[0].duration
+    assert_in_delta 2.0, plugin_spans[1].duration
+  end
+
+  def test_concurrent_fibers_do_not_mix_their_rack_inner_time
+    left = Fiber.new { wrapped(rack(after: 1.0), pausing_then(2.0)).call({}) }
+    right = Fiber.new { wrapped(rack(before: 2.0), spending(3.0)).call({}) }
+
+    left.resume
+    right.resume
+    assert_same OK, left.resume
+
+    assert_equal [1.0, 2.0], plugin_spans.map(&:duration).sort
+  end
+
   def allocations_of
     GC.disable
     before = GC.stat(:total_allocated_objects)

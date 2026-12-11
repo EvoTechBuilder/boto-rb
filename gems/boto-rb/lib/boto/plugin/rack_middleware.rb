@@ -11,7 +11,7 @@ module Boto
 
       attr_reader :middleware, :args, :options, :location
 
-      def middleware_name = middleware.name
+      def middleware_name = middleware.name || middleware.inspect
 
       def handles_requests? = true
 
