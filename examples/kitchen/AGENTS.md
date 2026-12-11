@@ -1,6 +1,6 @@
 # kitchen
 
-This is a solution written using the Boto framework (Boto 2.3.1, Ruby 4.0.10).
+This is a solution written using the Boto framework (Boto 2.4.0, Ruby 4.0.10).
 A solution holds several Ruby projects (APIs, workers, shared libraries) in one
 repository, with explicit references between them. In development the whole
 solution runs in one process; in production each service runs on its own,
