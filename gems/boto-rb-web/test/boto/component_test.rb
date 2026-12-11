@@ -197,6 +197,33 @@ class ComponentTest < Minitest::Test
     assert_equal [:customer_id], ComponentCart.definition.inputs.keys
   end
 
+  def test_prop_coerces_and_reads_without_a_writer
+    label = Class.new(Boto::Component) { prop :title, String }
+    instance = label.build(title: "Cart")
+
+    assert_equal "Cart", instance.title
+    assert_nil label.build.title
+    refute_respond_to instance, :title=
+    assert_empty label.definition.deprecated_inputs
+  end
+
+  def test_required_prop_raises_naming_the_prop
+    cart = Class.new(Boto::Component) { prop :customer_id, Integer, required: true }
+    error = assert_raises(ArgumentError) { cart.build }
+
+    assert_equal "missing prop: customer_id", error.message
+  end
+
+  def test_input_is_an_alias_of_prop_that_records_its_declaration
+    line = __LINE__ + 2
+    label = Class.new(Boto::Component) do
+      input :title, String
+    end
+
+    assert_equal "Cart", label.build(title: "Cart").title
+    assert_equal [{ name: :title, path: __FILE__, line: }], label.definition.deprecated_inputs.map(&:to_h)
+  end
+
   def test_component_has_no_route_dsl
     refute Boto::Component.respond_to?(:get)
     refute Boto::Component.respond_to?(:param)

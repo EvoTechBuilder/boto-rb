@@ -38,7 +38,7 @@ module Boto
 
         def self.coerce_one(klass, name, value, coerced, errors)
           item = items(klass).find { |candidate| candidate.name.to_s == name }
-          return errors << { path: name, message: "is not an input" } unless item
+          return errors << { path: name, message: "is not a prop" } unless item
 
           coerced[item.name] = coerce_value(item, value)
         rescue Boto::Types::Invalid => e

@@ -30,6 +30,7 @@ module Boto
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
                                 credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:)
         check_sources!(builder, runtime.registry)
+        warn_deprecated_inputs!(builder, runtime.registry)
         check_layers!(builder)
         install_actions(builder, runtime)
         install_events(builder, runtime)
@@ -46,6 +47,13 @@ module Boto
       def check_sources!(builder, registry)
         checker = SourceCheck.new(builder)
         registry.components.each { checker.call(_1) }
+      end
+
+      # `input` still works, so the boot only points at the declarations (development and test only).
+      def warn_deprecated_inputs!(builder, registry)
+        return unless DeprecatedInputs.checked?(builder.env_name)
+
+        DeprecatedInputs.new(registry.components + registry.views).call
       end
 
       # Views and components must read through their endpoints: checked in development and test only.

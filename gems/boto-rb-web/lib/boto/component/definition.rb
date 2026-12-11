@@ -49,9 +49,13 @@ module Boto
       Arg = Data.define(:name, :type, :declared_type)
 
       attr_accessor :selector, :channels_block, :source
-      attr_reader :inputs, :states, :computeds, :actions, :pending_args
+      # A declaration made with the old `input` name, in the order of the class body.
+      DeprecatedInput = Data.define(:name, :path, :line)
+
+      attr_reader :inputs, :states, :computeds, :actions, :pending_args, :deprecated_inputs
 
       def initialize
+        @deprecated_inputs = []
         @inputs = {}
         @states = {}
         @computeds = []
@@ -65,6 +69,10 @@ module Boto
       def add_input(input)
         ensure_no_pending_args!
         register(input.name) { @inputs[input.name] = input }
+      end
+
+      def add_deprecated_input(name, path, line)
+        @deprecated_inputs << DeprecatedInput.new(name:, path:, line:)
       end
 
       def add_state(state)

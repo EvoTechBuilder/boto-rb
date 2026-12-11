@@ -120,7 +120,7 @@ module SourceCheckTest
     def test_refuses_a_mapping_to_an_input_the_component_does_not_declare
       message = refused(FULL, component(Show, { ticket_id: :missing }, inputs: []))
 
-      assert_includes message, "the input missing"
+      assert_includes message, "the prop missing"
     end
   end
 end

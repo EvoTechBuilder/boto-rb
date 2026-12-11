@@ -200,7 +200,7 @@ class SnapshotTest < Minitest::Test
       @snapshot.load(token_for, inputs: { "nome_inexistente" => 1 })
     end
 
-    assert_equal "is not an input", error.errors.first[:message]
+    assert_equal "is not a prop", error.errors.first[:message]
   end
 
   def test_refresh_inputs_do_not_change_the_states

@@ -14,9 +14,16 @@ module Boto
         definition.selector = name
       end
 
-      def input(name, type, required: false, **constraints)
+      def prop(name, type, required: false, **constraints)
         definition.add_input(Definition::Input.new(name:, type: Boto::Types.build(type, **constraints), declared_type: type, required:))
         define_method(name) { @inputs[name] }
+      end
+
+      # The old name of prop: it still works, and the boot warns about the declaration (Boto::Web::DeprecatedInputs).
+      def input(name, type, **options)
+        location = caller_locations(1, 1).first
+        prop(name, type, **options)
+        definition.add_deprecated_input(name, location.path, location.lineno)
       end
 
       def state(name, declared_type, default: nil, required: true, readonly: false, store: nil, cookie: nil,
@@ -73,7 +80,7 @@ module Boto
 
       def coerce_inputs(given)
         definition.inputs.values.to_h do |input|
-          raise ArgumentError, "missing input: #{input.name}" if input.required && !given.key?(input.name)
+          raise ArgumentError, "missing prop: #{input.name}" if input.required && !given.key?(input.name)
 
           [input.name, input.coerce(given[input.name])]
         end
