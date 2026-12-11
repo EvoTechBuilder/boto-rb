@@ -31,32 +31,32 @@ GEM
       samovar (~> 2.1)
     base64 (0.3.0)
     bigdecimal (4.1.3)
-    boto-rb (2.5.0)
+    boto-rb (2.6.0)
       marcel (~> 2.1)
       rack (~> 3.1)
       zeitwerk (~> 2.7)
-    boto-rb-cli (2.5.0)
-      boto-rb (= 2.5.0)
+    boto-rb-cli (2.6.0)
+      boto-rb (= 2.6.0)
       falcon (~> 0.57)
-    boto-rb-data (2.5.0)
-      boto-rb (= 2.5.0)
+    boto-rb-data (2.6.0)
+      boto-rb (= 2.6.0)
       sequel (~> 5.0)
-    boto-rb-management-ui (2.5.0)
-      boto-rb (= 2.5.0)
-      boto-rb-data (= 2.5.0)
-      boto-rb-security (= 2.5.0)
-    boto-rb-redis (2.5.0)
-      boto-rb-security (= 2.5.0)
+    boto-rb-management-ui (2.6.0)
+      boto-rb (= 2.6.0)
+      boto-rb-data (= 2.6.0)
+      boto-rb-security (= 2.6.0)
+    boto-rb-redis (2.6.0)
+      boto-rb-security (= 2.6.0)
       connection_pool (~> 3.0)
       redis-client (~> 0.31)
-    boto-rb-security (2.5.0)
-      boto-rb (= 2.5.0)
+    boto-rb-security (2.6.0)
+      boto-rb (= 2.6.0)
       jwt (~> 3.0)
-    boto-rb-telemetry (2.5.0)
-      boto-rb (= 2.5.0)
-    boto-rb-web (2.5.0)
-      boto-rb (= 2.5.0)
-      boto-rb-security (= 2.5.0)
+    boto-rb-telemetry (2.6.0)
+      boto-rb (= 2.6.0)
+    boto-rb-web (2.6.0)
+      boto-rb (= 2.6.0)
+      boto-rb-security (= 2.6.0)
     connection_pool (3.0.3)
     console (1.38.0)
       fiber-annotation
@@ -161,14 +161,14 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  boto-rb (~> 2.5.0)
-  boto-rb-cli (~> 2.5.0)
-  boto-rb-data (~> 2.5.0)
-  boto-rb-management-ui (~> 2.5.0)
-  boto-rb-redis (~> 2.5.0)
-  boto-rb-security (~> 2.5.0)
-  boto-rb-telemetry (~> 2.5.0)
-  boto-rb-web (~> 2.5.0)
+  boto-rb (~> 2.6.0)
+  boto-rb-cli (~> 2.6.0)
+  boto-rb-data (~> 2.6.0)
+  boto-rb-management-ui (~> 2.6.0)
+  boto-rb-redis (~> 2.6.0)
+  boto-rb-security (~> 2.6.0)
+  boto-rb-telemetry (~> 2.6.0)
+  boto-rb-web (~> 2.6.0)
   minitest (~> 6.0)
   sqlite3 (~> 2.0)
   tailwindcss-ruby (~> 4.0)
@@ -184,14 +184,14 @@ CHECKSUMS
   bake (0.25.0) sha256=a47bdc6a26addc048827debc36fe27bb4d5d71ac2958ad910b5386e9baf49869
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
-  boto-rb (2.5.0) sha256=1b2bfc025b968d82ab8cc2ddc2d4f68fc02d82405c216d90af8db1b719990fed
-  boto-rb-cli (2.5.0) sha256=c0da8fc1099f5e8fbb2735d25d1ae1dbaa492c3f949e36542f55df857fd47413
-  boto-rb-data (2.5.0) sha256=bf7ad576120059253bacc8663f123507f7ef93b4109762437896f4aab2dc3cbc
-  boto-rb-management-ui (2.5.0) sha256=db5a71d078aa67ab26bcb5293edb06ee581d389f2c1da1e7b857687436418b00
-  boto-rb-redis (2.5.0) sha256=90acca82ab141b568127ae8264dedef51004737ae9160cf6554fc2e9e51acc27
-  boto-rb-security (2.5.0) sha256=04ffa3deecc36e4e1b55c54cb11cd56601d4571e875ebc38f8d1d7ccef5c9b60
-  boto-rb-telemetry (2.5.0) sha256=f25246e2a66299fb980e77ff9e95b8286e0e3e880e0266a71d746e3f65b7a4e6
-  boto-rb-web (2.5.0) sha256=a3ba5c234b8766c03ba5ac1d0979fa8dd8de319e21f2ce9ee158678f2b646f22
+  boto-rb (2.6.0) sha256=d3000b25fc44a2b3ffcb9a1c20e89ac4ada1d41082e298486e6106dd9970f5cd
+  boto-rb-cli (2.6.0) sha256=63d53b4aeeb7848726ba621eeee325c429457ef27709fea30f9559294e4cef4e
+  boto-rb-data (2.6.0) sha256=8e6b3b0c98da363b271f129e3bd479e2d8ff4b9d53017fd008814d08ed026e7c
+  boto-rb-management-ui (2.6.0) sha256=8d6123614e94cd7bbfbcf695d2ab53dd241a55aefae04b1b068250b3c7826628
+  boto-rb-redis (2.6.0) sha256=f6978965ba6c5eca9befa302fec0814ab27902637b05bc54e29f72d082f5bf80
+  boto-rb-security (2.6.0) sha256=92e2268de12a63e6bc98b8bb76af314d95ec896dca453f2506ed86bba3db7cbb
+  boto-rb-telemetry (2.6.0) sha256=d80accd1a4bf92e8cdef7d08e655a07debdb86948ce72875b37c44b96a1dcf92
+  boto-rb-web (2.6.0) sha256=17aec714ef8c26b90035a0ec1896ba4ae276fd70a5e8ab9a37ab1d273bff47ac
   connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
