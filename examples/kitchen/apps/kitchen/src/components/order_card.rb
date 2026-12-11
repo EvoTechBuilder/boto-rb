@@ -4,7 +4,7 @@
 # from its own endpoint and follows its channel, so a change made anywhere shows up here.
 class Kitchen::Components::OrderCard < Boto::Component
   selector "kitchen-order-card"
-  input :order_id, Integer
+  prop :order_id, Integer
   source Kitchen::Orders::Show, id: :order_id
   state :order, Kitchen::OrderSchema, required: false
   state :waited_seconds, Integer, default: 0

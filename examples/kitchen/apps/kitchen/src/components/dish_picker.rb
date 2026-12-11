@@ -4,7 +4,7 @@
 # draft, so the picker has no data of its own.
 class Kitchen::Components::DishPicker < Boto::Component
   selector "kitchen-dish-picker"
-  input :dishes, [Kitchen::DishSchema]
+  prop :dishes, [Kitchen::DishSchema]
 
   # The button carries the dish id in data-id; an emit is the only way out of a component, and it runs in an action.
   action def pick(event) = emit(:added, dish_id: event.target.data[:id].to_i)
