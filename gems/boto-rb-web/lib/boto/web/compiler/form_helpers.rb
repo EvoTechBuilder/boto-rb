@@ -96,7 +96,7 @@ module Boto
           raise Invalid, "form needs a block: <%= form :name, submit: :action do |f| %>" unless block
 
           form = declared_form(call)
-          html = Markup.new(form).form_open(submit_action(call), call.options.except("submit"))
+          html = Markup.new(form, @view).form_open(submit_action(call), call.options.except("submit"))
           @open = Open.new(form:, var: block[2].to_sym, depth: 0, line:)
           html
         end
@@ -116,7 +116,7 @@ module Boto
         end
 
         def field_helper(call)
-          return Markup.new(@open.form).helper(call) if @open && call.receiver == @open.var
+          return Markup.new(@open.form, @view).helper(call) if @open && call.receiver == @open.var
           raise Invalid, "f.#{call.name} is outside a form block" if !@open && call.receiver == DEFAULT_VAR
 
           nil

@@ -3,5 +3,11 @@
   <%= f.label :name, "Nome" %>
   <%= f.input :name, class: "input" %>
   <%= f.error :name %>
+  <%= f.input :quantity %>
+  <%= f.input :price %>
+  <%= f.textarea :notes, rows: 4 %>
+  <%= f.checkbox :vegan, "Vegetariano" %>
+  <%= f.select :category, CATEGORIES, prompt: "Escolha" %>
+  <%= f.select :supplier_id, suppliers, value: :id, label: :name %>
   <%= f.submit "Salvar" %>
 <% end %>

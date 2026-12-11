@@ -46,7 +46,8 @@ class FormHelpersTest < Minitest::Test
 
   def test_input_is_bound_to_the_state_of_the_field
     assert_includes rewrite(in_form(%(<%= f.input :name, class: "input" %>))),
-                    %(<input name="name" id="dish_name" [(model)]="name" class="input">)
+                    %(<input name="name" id="dish_name" type="text" maxlength="80" required [(model)]="name" ) +
+                    %([attr.aria-invalid]="name_error ? true : nil" aria-describedby="dish_name-error" class="input">)
   end
 
   def test_error_is_hidden_until_the_field_has_one
@@ -134,9 +135,6 @@ class FormHelpersTest < Minitest::Test
     assert_refused(in_form(%(<%= f.label :name, Time.now %>)), "Time.now is not a literal")
   end
 
-  def test_a_helper_not_yet_supported_is_refused
-    assert_refused(in_form(%(<%= f.textarea :name %>)), "f.textarea is not supported yet")
-  end
 
   def test_the_error_carries_the_file_and_the_line
     error = assert_raises(Boto::Web::Compiler::Error) do
@@ -153,6 +151,11 @@ class FormHelpersTest < Minitest::Test
     assert_includes html, %(name="authenticity_token")
     assert_includes html, %(for="dish_name">Nome</label>)
     assert_includes html, %(id="dish_name-error")
+    assert_includes html, %(<input name="quantity" id="dish_quantity" type="number" min="1")
+    assert_includes html, %(<textarea name="notes" id="dish_notes")
+    assert_includes html, %(<label><input name="vegan" id="dish_vegan" type="checkbox")
+    assert_includes html, %(<option value="main">Prato principal</option>)
+    assert_includes html, %(<select name="supplier_id" id="dish_supplier_id")
     assert_includes html, "Salvar</button>"
   end
 

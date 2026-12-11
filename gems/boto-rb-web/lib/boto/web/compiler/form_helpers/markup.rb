@@ -8,21 +8,21 @@ module Boto
       class FormHelpers
         # The HTML of each helper of one form. The defaults come first and the call's options override them.
         class Markup
-          # shortcut: textarea, select and checkbox come with the field attributes (tasks 8 and 9 of the plan).
-          UNSUPPORTED = %i[textarea select checkbox].freeze
-
-          def initialize(form)
+          def initialize(form, view)
             @form = form
+            @view = view
           end
 
           def helper(call)
             case call.name
             when :label then label(call)
             when :input then input(call)
+            when :textarea then textarea(call)
+            when :checkbox then checkbox(call)
+            when :select then select(call)
             when :error then error(call)
             when :errors then errors(call)
             when :submit then submit(call)
-            when *UNSUPPORTED then raise Invalid, "f.#{call.name} is not supported yet (proposal 0069)"
             else raise Invalid, "f.#{call.name} is not a form helper"
             end
           end
@@ -43,9 +43,25 @@ module Boto
 
           def input(call)
             field = field_of(call)
-            name = field.name.to_s
-            base = { "name" => name, "id" => id_of(field), "[(model)]" => name }
-            "<input#{attributes(base.merge(call.options))}>"
+            "<input#{attributes(Attributes.new(field, @form).input.merge(call.options))}>"
+          end
+
+          def textarea(call)
+            field = field_of(call)
+            "<textarea#{attributes(Attributes.new(field, @form).textarea.merge(call.options))}></textarea>"
+          end
+
+          def checkbox(call)
+            field = field_of(call)
+            text = text_of(call, 1)
+            "<label><input#{attributes(Attributes.new(field, @form).checkbox.merge(call.options))}> #{text}</label>"
+          end
+
+          def select(call)
+            field = field_of(call)
+            choices = Options.new(call.positional[1], call.options, view: @view)
+            attrs = Attributes.new(field, @form).select.merge(call.options.except(*Options::KEYS))
+            "<select#{attributes(attrs)}>#{choices.html}</select>"
           end
 
           def error(call)
@@ -86,7 +102,7 @@ module Boto
             raise Invalid, "f.#{call.name} takes no argument but its options" unless call.positional.empty?
           end
 
-          def id_of(field) = "#{@form.name}_#{field.name}"
+          def id_of(field) = Attributes.id_of(@form, field)
 
           def attributes(pairs) = pairs.map { |key, value| attribute(key, value) }.join
 
