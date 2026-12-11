@@ -5,6 +5,7 @@ require "boto/security"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
+loader.inflector.inflect("ui" => "UI")
 loader.setup
 
 module Boto
