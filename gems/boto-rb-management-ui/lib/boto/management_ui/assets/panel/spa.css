@@ -1,7 +1,7 @@
 /* Spa: vitals, ⓘ tips, the split bar of browser calls, the browser's span and the callout of the Solution. */
 .stat__value--warn { color: #9a3412; }
 .badge--spa { background: #fdf2f1; color: #9f2a24; }
-.callout { margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #fdf2f1; border: 1px solid #fecdca; color: #912018; font-size: 13px; }
+.callout { margin: 0 22px 18px; padding: 10px 14px; border-radius: 8px; background: #f4f4f5; border: 1px solid var(--line); color: #3f3f46; font-size: 13px; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 12px; color: var(--muted); padding: 10px 22px 4px; }
 .legend i { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }

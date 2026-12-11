@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `boto-rb-management-ui`: in the Services tab each service is an accordion (closed, open when its health fails), with the routes count and health in its summary and the links inside; the solution environment says when it has no variable, and Not ready is red only above zero. The spacing is fixed: the monitor's summary and cards, a spa's vitals (five in a row, inside the card), the empty panes and the summary cards on a phone (two a row); the spa note of the monitor is grey, as it informs.
 - `boto-rb-management-ui`: in the monitor, a spa that `boto run` serves gets its own subtabs (Pages, JS errors, APIs) before any page view arrives; the Streams section of a service sits inside its card; opening a trace scrolls to its detail, drawn under a list of up to 50; the Requests card says its rate is the average of the period, and the In progress card shows the open streams beside the requests.
 
 ## [2.3.1] - 2026-12-11

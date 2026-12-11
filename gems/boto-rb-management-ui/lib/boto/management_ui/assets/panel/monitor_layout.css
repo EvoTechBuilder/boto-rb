@@ -65,6 +65,15 @@
 
 .monitor .summary { margin: 0; }
 
+/* What the script draws: the solution's summary and cards, or one service's card, spaced like the rest */
+[data-content] { display: flex; flex-direction: column; gap: 16px; }
+
+/* Inside a service's card the summary (a spa's vitals) keeps the card's inner margin; five fit in a row */
+.pane > .summary { padding: 18px 22px 4px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+
+/* An empty pane's note sits below the subtabs, not against them */
+.pane > .note:first-child { padding-top: 18px; padding-bottom: 22px; }
+
 .monitor .stat__value small { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 4px; }
 
 .monitor .stat__delta { font-size: 12px; color: var(--muted); }

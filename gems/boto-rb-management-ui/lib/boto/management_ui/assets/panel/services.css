@@ -1,11 +1,42 @@
 /* Services */
 
+/* Each service is an accordion: the summary is its head, the chevron turns when it opens */
 .service__head {
   justify-content: space-between;
   gap: 12px;
   padding: 18px 22px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.service__head::-webkit-details-marker { display: none; }
+
+.service__head:hover { background: #fafafa; }
+
+.service__head:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+.service[open] > .service__head { border-bottom: 1px solid var(--line-soft); }
+
+.chevron { color: var(--muted); transition: transform 0.15s ease; }
+
+.service[open] .chevron { transform: rotate(90deg); }
+
+.service__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 14px 22px;
+  font-size: 14px;
   border-bottom: 1px solid var(--line-soft);
 }
+
+.mono { font-family: var(--mono); }
+
+/* The routes count is in the summary; the caption stays for screen readers */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.card__empty { margin: 0; padding: 0 22px 18px; }
 
 .service__identity { gap: 12px; }
 

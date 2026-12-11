@@ -9,9 +9,10 @@
   padding: 32px 24px 48px;
 }
 
+/* Two cards a row on a phone, four on a desktop */
 .summary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 16px;
 }
 

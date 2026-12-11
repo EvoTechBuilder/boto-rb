@@ -102,6 +102,30 @@ module Boto
         assert_equal 2, html.scan(/<details class="service__env">/).size
       end
 
+      def test_each_service_is_a_closed_accordion_with_its_links_out_of_the_summary
+        html = render(PanelFakes.page)
+        summary = html[%r{<summary class="service__head">.*?</summary>}m]
+
+        assert_equal 3, html.scan(/<details class="service">/).size
+        refute_includes summary, "<a "
+        assert_includes summary, "<h2 class=\"service__name\">"
+      end
+
+      def test_a_failing_service_starts_open_and_counts_in_red
+        services = { "catalogo" => PanelFakes.catalogo_app(checks: { "database" => -> { false } }) }
+        html = render(PanelFakes.page(services: services))
+
+        assert_includes html, "<details class=\"service\" open>"
+        assert_includes html, "stat__value stat__value--failing"
+        refute_includes render(PanelFakes.page), "stat__value--failing"
+      end
+
+      def test_an_empty_solution_environment_says_so_instead_of_an_empty_table
+        html = render(PanelFakes.page.with(solution_env: []))
+
+        assert_includes html, "No variable in the solution's .env files."
+      end
+
       private
 
       def render(page)

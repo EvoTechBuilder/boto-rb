@@ -90,7 +90,7 @@ Sem a gem, o `boto run` avisa quando um serviço usa `:telemetry`, porque nada �
 
 As abas mostram só o que a execução tem:
 
-- **Serviços:** sempre. Cada serviço com o prefixo, a porta, o health (chamado no mesmo processo), as rotas (num projeto web, também as páginas, com o selo `page`), os links do OpenAPI e do Swagger, e as variáveis da solution e de cada projeto, com senhas, tokens e chaves mascarados. Um spa servido pelo Vite aparece com o selo `spa`, a porta e se o Vite responde, sem rotas nem OpenAPI. Também em JSON, em `/services.json`.
+- **Serviços:** sempre. Cada serviço é um accordion, fechado a menos que o health falhe, com o prefixo, a porta, o health (chamado no mesmo processo), as rotas (num projeto web, também as páginas, com o selo `page`), os links do OpenAPI e do Swagger, e as variáveis da solution e de cada projeto, com senhas, tokens e chaves mascarados. Um spa servido pelo Vite aparece com o selo `spa`, a porta e se o Vite responde, sem rotas nem OpenAPI. Também em JSON, em `/services.json`.
 - **Gateway:** só com um projeto gateway. Mostra a tabela de montagem do gateway: o prefixo, o tipo (serviço ou spa), o alvo, a porta, o endereço e o health de cada entrada.
 - **Monitor:** só quando um serviço usa `:telemetry`. Mostra a solution e cada serviço no período escolhido. Um serviço tem as rotas, os erros, os traces e o runtime; um serviço com `:database` também tem a aba N+1, um com `streams` tem os streams, e um spa tem as páginas, os erros de JavaScript, as APIs, os traces e o runtime.
 
