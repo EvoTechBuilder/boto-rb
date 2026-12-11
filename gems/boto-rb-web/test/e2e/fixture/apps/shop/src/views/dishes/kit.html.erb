@@ -1,0 +1,9 @@
+<main data-test="kit-page">
+  <%= form :dish, submit: :save, class: "space-y-5" do |f| %>
+    <%= f.errors %>
+    <%= f.input :name, as: "boto-text-field" %>
+    <%= f.input :quantity %>
+    <%= f.select :category, CATEGORIES, prompt: "Escolha" %>
+    <%= f.submit "Salvar", as: "boto-button" %>
+  <% end %>
+</main>

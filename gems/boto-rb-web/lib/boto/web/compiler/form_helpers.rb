@@ -22,12 +22,14 @@ module Boto
 
         Open = Struct.new(:form, :var, :depth, :line)
 
-        def self.rewrite(source, path:, view:) = new(source, path:, view:).rewrite
+        def self.rewrite(source, path:, view:, registry: Boto::Web::Registry.new) =
+          new(source, path:, view:, registry:).rewrite
 
-        def initialize(source, path:, view:)
+        def initialize(source, path:, view:, registry:)
           @source = source
           @path = path
           @view = view
+          @registry = registry
           @open = nil
         end
 
@@ -96,7 +98,8 @@ module Boto
           raise Invalid, "form needs a block: <%= form :name, submit: :action do |f| %>" unless block
 
           form = declared_form(call)
-          html = Markup.new(form, @view).form_open(submit_action(call), call.options.except("submit"))
+          markup = Markup.new(form, @view, registry: @registry)
+          html = markup.form_open(submit_action(call), call.options.except("submit"))
           @open = Open.new(form:, var: block[2].to_sym, depth: 0, line:)
           html
         end
@@ -116,7 +119,7 @@ module Boto
         end
 
         def field_helper(call)
-          return Markup.new(@open.form, @view).helper(call) if @open && call.receiver == @open.var
+          return Markup.new(@open.form, @view, registry: @registry).helper(call) if @open && call.receiver == @open.var
           raise Invalid, "f.#{call.name} is outside a form block" if !@open && call.receiver == DEFAULT_VAR
 
           nil

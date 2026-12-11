@@ -8,12 +8,18 @@ module Boto
       class FormHelpers
         # The HTML of each helper of one form. The defaults come first and the call's options override them.
         class Markup
-          def initialize(form, view)
+          # The helpers that take as: "selector" to be drawn by a component instead of the native element.
+          COMPONENT_HELPERS = %i[input textarea select checkbox submit].freeze
+
+          def initialize(form, view, registry: Boto::Web::Registry.new)
             @form = form
             @view = view
+            @registry = registry
           end
 
           def helper(call)
+            return component(call) if COMPONENT_HELPERS.include?(call.name) && call.options.key?("as")
+
             case call.name
             when :label then label(call)
             when :input then input(call)
@@ -81,6 +87,36 @@ module Boto
 
           def submit(call)
             "<button#{attributes({ "type" => "submit" }.merge(call.options))}>#{text_of(call, 0)}</button>"
+          end
+
+          def component(call)
+            call.name == :submit ? submit_component(call) : field_component(call)
+          end
+
+          # The field's control is the component's tag, with the props of its native element that it declares.
+          def field_component(call)
+            raise Invalid, "f.checkbox with as: takes no text" if call.name == :checkbox && call.positional.size > 1
+
+            field = field_of(call)
+            tag = Component.new(call.options["as"], registry: @registry)
+            native = Attributes.new(field, @form).public_send(call.name).merge(call.options.except("as"))
+            props = tag.field(@form, field, native, options: select_options(call))
+            "<#{tag.selector}#{attributes(props)}></#{tag.selector}>"
+          end
+
+          def submit_component(call)
+            tag = Component.new(call.options["as"], registry: @registry)
+            tag.check_content!
+            "<#{tag.selector}#{attributes(tag.props(call.options.except("as")))}>#{text_of(call, 0)}</#{tag.selector}>"
+          end
+
+          def select_options(call)
+            return unless call.name == :select
+
+            source = call.positional[1]
+            raise Invalid, "f.select needs the options: a constant or a state" unless source.is_a?(Value::Reference)
+
+            source
           end
 
           def field_of(call)

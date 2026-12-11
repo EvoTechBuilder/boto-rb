@@ -47,7 +47,7 @@ module Boto
           text = File.read(@path, encoding: "UTF-8")
           return text unless form_view?
 
-          FormHelpers.rewrite(text, path: @path, view: @component)
+          FormHelpers.rewrite(text, path: @path, view: @component, registry: @registry)
         end
 
         def form_view? = @component < Boto::View && !@component.definition.forms.empty?

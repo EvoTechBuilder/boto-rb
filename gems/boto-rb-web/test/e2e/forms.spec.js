@@ -73,3 +73,30 @@ test("a valid dish is saved and the page navigates", async ({ page }) => {
 
   await expect(page).toHaveURL(/\/cart$/);
 });
+
+const KIT_FORM = "/dishes/kit/new";
+
+test("a name drawn by a component: the value typed in it is what the submit sends", async ({ page }) => {
+  await page.goto(KIT_FORM);
+  await page.locator("boto-text-field").getByTestId("field-input").fill("Risoto");
+  await page.locator("#dish_quantity").fill("2");
+  await page.locator("#dish_category").selectOption("main");
+  const sent = page.waitForRequest((request) => request.method() === "POST" && (request.postData() ?? "").includes("Risoto"));
+
+  await page.getByTestId("kit-submit").click();
+
+  await sent;
+  await expect(page).toHaveURL(/\/cart$/);
+});
+
+test("the error of a name drawn by a component shows inside the component", async ({ page }) => {
+  await page.goto(KIT_FORM);
+  await page.locator("boto-text-field").getByTestId("field-input").fill("taken");
+  await page.locator("#dish_quantity").fill("2");
+  await page.locator("#dish_category").selectOption("main");
+
+  await page.getByTestId("kit-submit").click();
+
+  await expect(page.locator("boto-text-field").getByTestId("field-error")).toHaveText("is taken");
+  await expect(page).toHaveURL(/\/dishes\/kit\/new$/);
+});

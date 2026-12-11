@@ -8,6 +8,7 @@ module Shop
 
       model :value, String
       prop :label, String
+      prop :error, String, required: false
 
       action def clear
         self.value = ""
