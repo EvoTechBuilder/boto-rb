@@ -77,6 +77,8 @@ In an HTTP project, it also warns, without failing, about a cookie that an endpo
 
 In a `web` project, it fails with exit status `1` when a view or a component reaches an operation, a repository or a model (the `view_layer` problem, with file and line): a view reads its data through its endpoint, with `call_endpoint`, and a component through its `source` or `call_endpoint`. It also fails when a layout asks `asset_path` for a name that `src/assets/` does not serve, with file and line. It also warns, without failing, about: a view whose endpoint has no route; a view with no endpoint beside it in `endpoints/`; a template in `views/` that no view renders; a read that the browser cannot run, with file and line; a `client def` outside the browser subset; a Tailwind class built by interpolation; a state with the name of a secret; a view or a component with `subscribe` in a project without `:pubsub`; and a file at the top of `src/assets/` that is not served.
 
+In a `web` project, it also lists the UI kits that the project's Gemfile declares, in one informative line (`ui kits: acme (boto-ui-acme, prefix ui)`). It fails with exit status `1` when the registry of the project refuses something the boot refuses too: a view with no template, a component with no selector, or a selector that repeats between the project and a kit, or between two kits.
+
 Has no options.
 
 ## `boto client`
@@ -191,9 +193,9 @@ Example: `boto g endpoint catalogo products/show`.
 
 ## `boto plugin`
 
-Synopsis: `boto plugin new <gem> [--plugin NAME] [--template NAME] [--http] [--folder FOLDER] [--name NAME]`
+Synopsis: `boto plugin new <gem> [--plugin NAME] [--template NAME] [--http] [--folder FOLDER] [--name NAME] [--ui NAME] [--prefix PREFIX]`
 
-Generates a gem that extends Boto: a plugin, a template, or both. The template goes to `lib/boto/templates/<name>/template.rb`. A name reserved by Boto generates a warning, and the gem may clash with the official one.
+Generates a gem that extends Boto: a plugin, a template, a UI kit, or more than one. The template goes to `lib/boto/templates/<name>/template.rb`. A name reserved by Boto generates a warning, and the gem may clash with the official one. The UI kit goes to `lib/boto/ui/<name>/ui.rb`, with an example component, its CSS, a hooks folder and a test (see [UI kits]({{ '/guide/views/' | relative_url }}#ui-kits)).
 
 | Flag | Default | Description |
 |---|---|---|
@@ -202,6 +204,8 @@ Generates a gem that extends Boto: a plugin, a template, or both. The template g
 | `--http` | off | The template is an HTTP project. Only applies with `--template`. |
 | `--folder FOLDER` | `apps` | Template folder: `apps`, `libs` or `workers`. Only applies with `--template`. |
 | `--name NAME` | derived from the gem name | Name of the extension, in place of the derived one. |
+| `--ui NAME` | none | UI kit to generate, its name in snake case: the kit's components load under `Boto::UI::<Name>::Components`. |
+| `--prefix PREFIX` | none | Prefix of the kit's tags, in snake case: `--prefix ui` makes the `button` selector the tag `<ui-button>`. Needs `--ui`; `boto` is reserved. |
 
 ## `boto templates`
 

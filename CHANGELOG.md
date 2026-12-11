@@ -12,6 +12,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-web`: `as: "selector"` in `f.input`, `f.textarea`, `f.select`, `f.checkbox` and `f.submit` writes a component in place of the field, bound to its state and with only the props it declares.
 - `boto-rb-web`: `Boto::View::EndpointError#errors`, the messages of a 422 by param.
 - `boto-rb-web`: `prop :name, Type` declares what a component receives from its parent (proposal 0069), with the same signature and behavior as `input`.
+- `boto-rb-web`: UI kits (proposal 0069). A gem declares a kit with `Boto::Web::UI.define :acme, prefix: "ui"` in `lib/boto/ui/acme/ui.rb`, and ships components (`src/components/`), templates and CSS (`src/views/_components/`), hooks and `application.css`. A kit is active only in the projects whose Gemfile declares the gem, its components take the prefix in the tag (`<ui-button>`), its hooks are served at `/boto-web/hooks/<kit>/<name>`, and its CSS goes into the project's CSS (after `@import "tailwindcss"` with Tailwind).
+- `boto-rb-cli`: `boto plugin new <gem> --ui <name> [--prefix p]` generates a UI kit gem, with its `ui.rb`, an example component with its template and CSS, the hooks and `application.css` folders, a test and a gemspec with `boto-rb-web`. `--prefix` without `--ui` is refused.
+- `boto-rb-cli`: `boto check` lists the UI kits of each web project, and fails on a selector repeated between the project and its kits or between two kits.
+
+### Changed
+
+- `boto-rb-cli`: `boto check` fails with any registry error of a web project (a view without template, a component without selector, a duplicate selector) instead of warning, as the boot does.
+- `boto-rb-web`: the hooks (`/boto-web/hooks/...`), the project's and the kits', are served with `X-Content-Type-Options: nosniff`.
 
 ### Deprecated
 
