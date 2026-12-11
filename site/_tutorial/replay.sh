@@ -645,7 +645,7 @@ cat > apps/storefront/src/components/buy_button.rb <<'EOF2'
 # A buy button: the action calls the endpoint that places the order, with no page reload.
 class Storefront::Components::BuyButton < Boto::Component
   selector "boto-buy-button"
-  input :product_id, Integer
+  prop :product_id, Integer
   state :message, String, default: ""
 
   action def buy

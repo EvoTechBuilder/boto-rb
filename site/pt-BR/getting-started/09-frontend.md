@@ -289,7 +289,7 @@ end
 ```
 {: data-file="apps/storefront/src/views/products/index.rb" }
 
-O template percorre a lista, e cada linha passa o id do produto para o botão com `[product_id]`, que é uma entrada do componente filho:
+O template percorre a lista, e cada linha passa o id do produto para o botão com `[product_id]`, que é uma `prop` do componente filho:
 
 ```bash
 cat apps/storefront/src/views/products/index.html.erb
@@ -305,7 +305,7 @@ cat apps/storefront/src/views/products/index.html.erb
 ```
 {: data-file="apps/storefront/src/views/products/index.html.erb" }
 
-O botão tem uma entrada, `product_id`, um state, `message`, e uma ação, `buy`. A ação não chama a operation diretamente: chama um endpoint com `call_endpoint`, que roda no mesmo processo, com os plugins do request. Uma view ou um componente nunca usa repository ou operation diretamente; quem faz isso é o endpoint.
+O botão tem uma `prop`, `product_id`, um state, `message`, e uma ação, `buy`. A ação não chama a operation diretamente: chama um endpoint com `call_endpoint`, que roda no mesmo processo, com os plugins do request. Uma view ou um componente nunca usa repository ou operation diretamente; quem faz isso é o endpoint.
 
 ```bash
 cat apps/storefront/src/endpoints/orders/create.rb
@@ -344,7 +344,7 @@ cat apps/storefront/src/components/buy_button.rb
 # A buy button: the action calls the endpoint that places the order, with no page reload.
 class Storefront::Components::BuyButton < Boto::Component
   selector "boto-buy-button"
-  input :product_id, Integer
+  prop :product_id, Integer
   state :message, String, default: ""
 
   action def buy
