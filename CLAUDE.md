@@ -50,9 +50,27 @@ Escolhidos no `boto add <template>`:
   com estado renderizadas no servidor e atualizadas no navegador, sem Node.
   A página é um `Boto::Endpoint` comum com `returns` mais uma `Boto::View`
   (proposta 0058) em `views/`, que só recebe o retorno serializado no
-  `mount(value)`; `Boto::Component` (`state`, `input`, `computed`, `arg` +
-  `action def`, `selector`, `subscribe`, `emit`, `source Endpoint, **map`,
-  `call_endpoint`); templates `.html.erb` compilados (Prism) para JS no subconjunto
+  `mount(value)`; `Boto::Component` (`state`, `prop` (o `input` está
+  depreciado: avisa no boot e no `boto check`, sai na 3.0), `model` (o pai
+  liga com `[(model)]="state"`), `<%= content %>` (o que o pai pôs na tag),
+  `computed`, `arg` + `action def`, `selector`, `subscribe`, `emit`,
+  `source Endpoint, **map`, `call_endpoint`); formulários na view (proposta
+  0069, `Boto::View::Form`): `form :dish, Endpoint` cria um state por campo
+  escalar do `body`, `<campo>_error` e `<nome>_errors`; `submit(:dish)`
+  chama o endpoint, distribui o 422 (`EndpointError#errors`) e foca o
+  primeiro campo inválido, `reset(:dish)`; no template, `<%= form :dish do
+  |f| %>` com `f.label`, `f.input`, `f.textarea`, `f.select`, `f.checkbox`,
+  `f.error`, `f.errors` e `f.submit` (atributos do schema; `as:
+  "seletor"` desenha o campo com um componente ligado por `[(model)]`),
+  reescritos antes do parse (`compiler/form_helpers.rb`); kits de UI
+  (`Boto::Web::UI`): gems com `lib/boto/ui/<nome>/ui.rb`
+  (`Boto::Web::UI.define :acme, prefix: "ui"`) e, ao lado, `src/components`
+  (`Boto::UI::Acme::Components`), `src/views/_components`,
+  `src/assets/hooks` (`hook="acme/nome"`, em `/boto-web/hooks/acme/`) e
+  `src/assets/application.css` (entra no CSS do projeto; com Tailwind, com
+  `@source` da pasta do kit); só valem no projeto cujo grupo
+  `boto_project_<nome>` do Bundler declara a gem (`ProjectLayout#bundle_group`),
+  e seletor repetido para o boot; templates `.html.erb` compilados (Prism) para JS no subconjunto
   que o navegador roda (`/` e `%` só entre inteiros, por `R.div`/`R.mod`;
   `csrf_token` lê a `<meta name="csrf-token">`), o resto vira bloco
   renderizado no servidor; `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
@@ -226,8 +244,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   template que roda no servidor (arquivo e linha), `client def` fora do
   subconjunto, classe do Tailwind montada com ERB, state com nome de segredo
   e view com `subscribe` sem `:pubsub` e arquivo de `src/assets/` que não é
-  servido, e falha com `asset_path` de um nome não servido no layout
-  (`missing_asset`), um arquivo por aviso em `warnings/`;
+  servido e `input` depreciado, lista os kits de UI ativos e falha com
+  `asset_path` de um nome não servido no layout (`missing_asset`) e com
+  erro do registro (seletor repetido, view sem template), um arquivo por aviso em `warnings/`;
   avisa sobre `config/master.key` que o git não ignora e credentials que a
   chave local não abre)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
@@ -251,9 +270,11 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   Botofile, SQLite por padrão; só projetos HTTP: migrations de uma library
   saem numa nota e o `migrate <library>` recusa)
 - `boto templates list | install <gem>`
-- `boto plugin new <gem> [--plugin nome] [--template nome]` (gera uma gem que
-  estende o Boto; o template vai em `lib/boto/templates/<nome>/template.rb`,
-  declarado com `Boto::Template.define` e descoberto nas gems do bundle)
+- `boto plugin new <gem> [--plugin nome] [--template nome] [--ui nome
+  [--prefix p]]` (gera uma gem que estende o Boto; o template vai em
+  `lib/boto/templates/<nome>/template.rb`, declarado com
+  `Boto::Template.define` e descoberto nas gems do bundle; `--ui` gera um
+  kit de UI com um `button` de exemplo e dependência da `boto-rb-web`)
 
 ## Estrutura de pastas
 
@@ -745,7 +766,8 @@ planos em `docs/plans/`.
   concluída), que
   trouxeram o redirect no endpoint (0065), o corpo de formulário HTML
   (0066), os componentes no layout (0067) e o caminho do cookie com o
-  prefixo (0068), e o beta num serviço real da Evo.
+  prefixo (0068), os formulários na view, `content`/`model` e os kits de UI
+  (0069), e o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
