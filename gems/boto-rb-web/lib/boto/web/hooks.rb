@@ -7,6 +7,8 @@ module Boto
     class Hooks
       PATTERN = /\A([a-z0-9_-]+)\.js\z/
       CONTENT_TYPE = "text/javascript; charset=utf-8"
+      # nosniff, like the project's assets: the browser runs the file only as the JavaScript it says it is.
+      HEADERS = { "content-type" => CONTENT_TYPE, "x-content-type-options" => "nosniff" }.freeze
       NOT_FOUND = [404, { "content-type" => "text/plain" }, ["not found"]].freeze
 
       # reload: read the file on each request (development, so an edit shows on reload). Otherwise each hook is read
@@ -17,12 +19,15 @@ module Boto
         @served = {}
       end
 
-      def call(env)
-        match = PATTERN.match(env[Boto::App::PATH_PARAMS_KEY].fetch(:name))
+      def call(env) = serve(env[Boto::App::PATH_PARAMS_KEY].fetch(:name))
+
+      # The response for a hook file name ("chart.js"); a name outside the pattern is not found.
+      def serve(name)
+        match = PATTERN.match(name)
         path = match && File.join(@directory, match[0])
         return NOT_FOUND unless path && File.file?(path)
 
-        [200, { "content-type" => CONTENT_TYPE }, [source(match[1], path)]]
+        [200, HEADERS.dup, [source(match[1], path)]]
       end
 
       private

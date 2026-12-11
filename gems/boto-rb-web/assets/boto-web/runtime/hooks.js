@@ -2,7 +2,8 @@
 
 import { ownerOf } from "../dom/morph.js";
 
-const NAME = /^[a-z0-9_-]+$/;
+// A kit's hook is written "kit/name": the one slash is the only place a name may have two segments.
+const NAME = /^[a-z0-9_-]+(\/[a-z0-9_-]+)?$/;
 export const hookUrl = (name, moduleUrl = import.meta.url) => new URL(`../hooks/${name}.js`, moduleUrl).href;
 const defaultLoad = (name) => import(hookUrl(name));
 
@@ -11,7 +12,7 @@ export function hookName(el) {
   const name = el.dataset.hook;
   if (name === undefined) return null;
   if (NAME.test(name)) return name;
-  console.warn(`boto-web: hook "${name}" ignored, the name must match [a-z0-9_-]+`);
+  console.warn(`boto-web: hook "${name}" ignored, the name must match [a-z0-9_-]+ or kit/[a-z0-9_-]+`);
   return null;
 }
 

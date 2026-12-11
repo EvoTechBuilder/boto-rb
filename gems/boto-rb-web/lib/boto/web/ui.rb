@@ -6,8 +6,12 @@ module Boto
     # lib/boto/ui/<name>/ui.rb declares the kit, and load finds those files in the bundle.
     # Like Boto::Templates, the registry fills once per process when the kit files load.
     module UI
-      COMPONENTS_PATH = File.join("src", "components")
-      TEMPLATES_PATH = File.join("src", "views", "_components")
+      SRC_PATH = "src"
+      COMPONENTS_PATH = File.join(SRC_PATH, "components")
+      TEMPLATES_PATH = File.join(SRC_PATH, "views", "_components")
+      ASSETS_PATH = File.join(SRC_PATH, "assets")
+      HOOKS_FOLDER = "hooks"
+      APP_CSS_FILE = "application.css"
       WORD_SEPARATOR = "_"
 
       Kit = Data.define(:name, :prefix, :root, :gem_name) do
@@ -16,6 +20,9 @@ module Boto
         def components_namespace_name = "#{namespace_name}::Components"
         def components_root = File.join(root, COMPONENTS_PATH)
         def templates_root = File.join(root, TEMPLATES_PATH)
+        def src_root = File.join(root, SRC_PATH)
+        def hooks_root = File.join(root, ASSETS_PATH, HOOKS_FOLDER)
+        def app_css = File.join(root, ASSETS_PATH, APP_CSS_FILE)
 
         # Nil until the kit is mounted (see UI.load): the constants exist only after its components load.
         def components_module

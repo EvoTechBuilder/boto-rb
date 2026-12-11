@@ -17,13 +17,19 @@ test("hookName gives the name of lowercase letters, digits, dash and underscore"
   for (const name of ["chart", "chart-2", "a_b"]) assert.equal(hookName({ dataset: { hook: name } }), name);
 });
 
+test("hookName accepts a kit's hook as kit/name", () => {
+  assert.equal(hookName({ dataset: { hook: "testkit/autosize" } }), "testkit/autosize");
+});
+
 test("hookName refuses any other name with a warning, and gives null without a hook", (t) => {
   const warn = t.mock.method(console, "warn", () => {});
-  for (const name of ["Chart", "a b", "../x", "x/y", ""]) assert.equal(hookName({ dataset: { hook: name } }), null);
-  assert.equal(warn.mock.callCount(), 5);
+  for (const name of ["Chart", "a b", "../x", "x/y/z", "x/", "/x", ""]) {
+    assert.equal(hookName({ dataset: { hook: name } }), null);
+  }
+  assert.equal(warn.mock.callCount(), 7);
 
   assert.equal(hookName({ dataset: {} }), null);
-  assert.equal(warn.mock.callCount(), 5);
+  assert.equal(warn.mock.callCount(), 7);
 });
 
 test("diffHooks tells the elements that entered, stayed and left", () => {

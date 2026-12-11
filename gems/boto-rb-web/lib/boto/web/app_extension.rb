@@ -21,15 +21,24 @@ module Boto
       BUILD_FOLDER = "boto-web"
       CSS_TYPE = "text/css; charset=utf-8"
       DEVELOPMENT = "development"
+      KIT_HOOKS_PATH = "/boto-web/hooks/:kit/:name"
+      # The kits of the gems in the project's Bundler group; an empty list for a project without any.
+      DEFAULT_KITS = ->(layout) { UI.for_project(layout.bundle_group, kits: UI.load) }
+
+      # kits: the project's kits, from its layout; a test passes its own.
+      def initialize(kits: DEFAULT_KITS)
+        @kits = kits
+      end
 
       # A project without a views folder (a webapi in the same process) gets no route and needs no secret key.
       def call(builder)
         layout = builder.project_layout
         return unless File.directory?(layout.views_root)
 
+        kits = @kits.call(layout)
         runtime = Runtime.build(namespace: builder.namespace, env: builder.env, environment: builder.env_name,
                                 credentials: builder.credentials, options: builder.options.fetch(:web, {}), layout:,
-                                kits: kits_for(layout))
+                                kits:)
         check_sources!(builder, runtime.registry)
         warn_deprecated_inputs!(builder, runtime.registry)
         check_layers!(builder)
@@ -37,15 +46,12 @@ module Boto
         install_events(builder, runtime)
         install_views(builder, runtime)
         install_assets(builder, runtime.modules)
-        install_project_files(builder, runtime, layout)
+        install_project_files(builder, runtime, layout, kits)
         install_project_assets(builder, runtime)
         install_route_labels(builder, runtime.route_labels)
       end
 
       private
-
-      # The kits of the gems in the project's Bundler group; an empty list for a project without any.
-      def kits_for(layout) = UI.for_project(layout.bundle_group, kits: UI.load)
 
       # Every component's source is checked against the endpoints of this app, before any route is installed.
       def check_sources!(builder, registry)
@@ -73,16 +79,21 @@ module Boto
       end
 
       # The project's stylesheet is built once at boot; its hooks are read on request in development only.
-      def install_project_files(builder, runtime, layout)
+      def install_project_files(builder, runtime, layout, kits)
         minify = builder.env_name != DEVELOPMENT
         css = Stylesheet.build(app_css: app_css(layout), registry: runtime.registry,
                                out_dir: File.join(layout.tmp_root, BUILD_FOLDER),
-                               tailwind: Tailwind.for_project(minify:))
+                               tailwind: Tailwind.for_project(minify:), kits:, source_root: layout.source_root)
         reload = builder.env_name == DEVELOPMENT
         builder.raw("GET", APP_CSS_PATH, StaticFile.new(path: css, content_type: CSS_TYPE, reload:).method(:call))
-        hooks = Hooks.new(directory: File.join(layout.assets_root, HOOKS_FOLDER),
-                          reload: builder.env_name == DEVELOPMENT)
+        hooks = Hooks.new(directory: File.join(layout.assets_root, HOOKS_FOLDER), reload:)
         builder.raw("GET", HOOKS_PATH, hooks.method(:call))
+        install_kit_hooks(builder, kits, reload:) if kits.any?
+      end
+
+      # Only a project with kits gets the route, so a project without kits answers as it did before.
+      def install_kit_hooks(builder, kits, reload:)
+        builder.raw("GET", KIT_HOOKS_PATH, KitHooks.new(kits:, reload:).method(:call))
       end
 
       # Static segment routes (hooks/, assets/) win over the runtime's :folder/:file routes, which is checked in tests.
