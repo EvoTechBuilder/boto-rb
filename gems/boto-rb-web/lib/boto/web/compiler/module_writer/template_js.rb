@@ -28,7 +28,16 @@ module Boto
             when Template::Output then wrapped(item) { "${esc(#{Js.value(item.source, scope).js})}" }
             when Template::If then wrapped(item) { "${#{branch_chain(item, 0, scope, loops)}}" }
             when Template::Each then wrapped(item) { each(item, scope, loops) }
+            when Template::Content then "<boto-content></boto-content>"
+            when Analysis::ChildContent then child_content(item, scope, loops)
+            else raise Error, "no browser code for #{item.class}"
             end
+          end
+
+          # The parent's content sits inside the child's tag; the child's own redraw keeps it (see morph.js).
+          def child_content(item, scope, loops)
+            content = "<boto-content>#{nodes(item.children, scope, loops)}</boto-content>"
+            TagJs.new(@result, scope, loops).element(item.tag, content)
           end
 
           def wrapped(item)

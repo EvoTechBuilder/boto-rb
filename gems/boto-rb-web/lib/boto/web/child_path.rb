@@ -63,6 +63,8 @@ module Boto
           when Compiler::Analysis::Markup then node.pieces.grep(Compiler::Directives::Tag).map(&:name)
           when Compiler::Template::If then node.branches.flat_map { names_in(_1.last) }
           when Compiler::Template::Each then names_in(node.children)
+          # A child with content: the child itself, and the components the parent writes in its content.
+          when Compiler::Analysis::ChildContent then [node.tag.name, *names_in(node.children)]
           else []
           end
         end

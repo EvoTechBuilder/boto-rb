@@ -10,11 +10,14 @@ require "support/templates/writer_live_page"
 require "support/templates/writer_unbound_page"
 require "support/templates/scoped_badge"
 require "support/templates/renderer_helper"
+require "support/templates/content_card"
+require "support/templates/content_page"
 
 class ModuleWriterTest < Minitest::Test
   ModuleWriter = Boto::Web::Compiler::ModuleWriter
   Error = Boto::Web::Compiler::Error
   REGISTRY = Boto::Web::Registry.new(components: [RendererBadge])
+  CONTENT_REGISTRY = Boto::Web::Registry.new(components: [ContentCard])
 
   def setup
     @source = ModuleWriter.new(RendererCart).source
@@ -125,5 +128,24 @@ class ModuleWriterTest < Minitest::Test
 
     refute_includes source, "P.shout"
     assert_includes source, %(data-block="b1")
+  end
+
+  def test_the_parent_writes_its_content_inside_the_child_tag_in_its_scope
+    source = ModuleWriter.new(ContentPage, registry: CONTENT_REGISTRY).source
+
+    assert_includes source, %(<boto-card data-component="ContentCard" data-path="boto-card:0"${attr("data-inputs", JSON.stringify({ "title": dehydrate("string", ("Pedido")) }))}><boto-content><p>${esc($.note)}</p><button data-on="click:h1">Fechar</button></boto-content></boto-card>)
+  end
+
+  def test_the_child_writes_an_empty_content_that_the_browser_keeps
+    source = ModuleWriter.new(ContentCard).source
+
+    assert_includes source, "<boto-content></boto-content>"
+    refute_includes source, "${content"
+  end
+
+  def test_a_node_the_writer_does_not_know_is_an_error
+    error = assert_raises(Error) { ModuleWriter::TemplateJs.new(Struct.new(:blocks, :tree).new([], [Object.new]), nil).call }
+
+    assert_includes error.message, "no browser code for Object"
   end
 end

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { contentOf, isFrozen, ownerOf, reconcileContent } from "../../../assets/boto-web/dom/morph.js";
+import { contentOf, isFrozen, morph, ownerOf, reconcileContent } from "../../../assets/boto-web/dom/morph.js";
 
 // A tiny DOM with only what the morph reads: tree links, attributes, closest, matches and text nodes.
 const detach = (child) => {
@@ -30,6 +30,12 @@ function node(props, parent = null) {
       return list[list.indexOf(this) + 1] ?? null;
     },
     hasAttribute: (name) => name in attributes,
+    get attributes() {
+      return Object.entries(attributes).map(([name, value]) => ({ name, value }));
+    },
+    getAttribute: (name) => attributes[name] ?? null,
+    setAttribute: (name, value) => (attributes[name] = value),
+    removeAttribute: (name) => delete attributes[name],
     matches: (selector) =>
       selector.split(", ").some((part) => (part.startsWith("[") ? part.slice(1, -1) in attributes : part === props.localName)),
     closest(selector) {
@@ -102,4 +108,19 @@ test("the parent's redraw brings the new text of the child's content", () => {
   reconcileContent(child, fresh);
 
   assert.deepEqual(content.childNodes.map((n) => n.nodeValue), ["new"]);
+});
+
+test("the child's own redraw keeps the content the parent passed", () => {
+  const { child, content } = tree();
+  text("kept", content);
+  const before = [...content.childNodes];
+  const fragment = node({ nodeType: 11 });
+  element("span", fragment);
+  element("boto-content", fragment);
+  child.ownerDocument = { createElement: () => ({ content: fragment }) };
+
+  morph(child, "");
+
+  assert.equal(content.childNodes.length, before.length);
+  before.forEach((el, i) => assert.equal(content.childNodes[i], el));
 });

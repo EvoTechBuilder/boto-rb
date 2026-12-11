@@ -22,6 +22,12 @@ class RendererContentTest < Minitest::Test
     @renderer = Boto::Web::Renderer.new(snapshot:, registry: REGISTRY)
   end
 
+  def test_a_child_with_content_is_a_child_of_the_page_for_its_actions
+    child_path = Boto::Web::ChildPath.new(renderer: @renderer, registry: REGISTRY, layouts: nil)
+
+    assert_equal ContentCard, child_path.class_at(ContentPage, ["boto-card:0"])
+  end
+
   def test_the_content_goes_inside_the_child_where_its_template_puts_it
     html = @renderer.render(build_view(ContentPage))
 

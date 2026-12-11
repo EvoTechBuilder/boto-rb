@@ -16,8 +16,8 @@ module Boto
             @loops = loops
           end
 
-          def element(tag)
-            return child(tag) if tag.child
+          def element(tag, content = "")
+            return child(tag, content) if tag.child
 
             "<#{tag.name}#{parts(tag).join}>"
           end
@@ -30,12 +30,12 @@ module Boto
              *style_part(tag, statics), *value_parts(tag, statics)]
           end
 
-          # A child is the element the server renders in its place: the browser keeps its content, so it is empty here.
-          def child(tag)
+          # A child is the element the server renders in its place; content is the parent's, already template-literal text.
+          def child(tag, content)
             path = [tag.slot.to_s, *@loops.map { "${#{_1}}" }].join(".")
             attrs = [*event_parts(tag), *locals_part(tag), *inputs_part(tag)].join
 
-            %(<#{tag.name} data-component="#{tag.child.name}" data-path="#{tag.name}:#{path}"#{attrs}></#{tag.name}>)
+            %(<#{tag.name} data-component="#{tag.child.name}" data-path="#{tag.name}:#{path}"#{attrs}>#{content}</#{tag.name}>)
           end
 
           # The data-inputs the server writes on a child: every declared input in order, null when the parent does not pass it.

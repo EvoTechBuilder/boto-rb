@@ -1,0 +1,8 @@
+<main data-test="note-page">
+  <boto-card [title]="'Pedido'">
+    <p data-test="note-text"><%= note %></p>
+    <button data-test="rename" (click)="rename">Renomear</button>
+    <label>Nota <input data-test="note-input" [(model)]="note"></label>
+  </boto-card>
+  <p data-test="outside">Fora: <%= note %></p>
+</main>
