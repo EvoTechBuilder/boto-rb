@@ -5,7 +5,7 @@ A restaurant: the waiter builds a table's order on a phone and the kitchen sees 
 | Project | Template | What it does |
 |---|---|---|
 | `menu` | library | Dishes, stations and the rules that need no database: the order total and the status moves |
-| `kitchen` | web | Sessions and sign-in, the waiter's order page, the order page, the kitchen board, and the management telemetry |
+| `kitchen` | web | Sessions and sign-in, the waiter's order page, the order page, the kitchen board, the cook's menu page, and the management telemetry |
 
 ## What it shows of Boto
 
@@ -21,7 +21,7 @@ The `web` template, page by page (the table below lists the pieces):
   advances and refreshes orders. A 422 or 409 stays on the page with its message.
 - Helpers that run in the browser too (`client def`), and the browser commands (`browser.focus`, `browser.navigate`,
   `browser.copy`).
-- Roles on the endpoint, never in the view: only the waiter places an order and only the cook advances one.
+- Roles on the endpoint, never in the view: only the waiter places an order and only the cook advances one or adds a dish.
 - Telemetry in development: `:telemetry` sends each page and each action to the management UI, which shows their
   series next to the services.
 - CSS with Tailwind (`--css tailwind`, gem `tailwindcss-ruby`), and a smoke test of the whole flow (`script/smoke`).
@@ -47,7 +47,7 @@ orders, and cannot change their password. The sign-in page lists them under "Ace
 | What | Where | How to get in |
 |---|---|---|
 | Waiter | <http://127.0.0.1:3000/login> | `waiter@kitchen.example` / `demo-password-2026`: the new order page at `/orders/new` |
-| Cook | <http://127.0.0.1:3000/login> | `cook@kitchen.example` / `demo-password-2026`: the board at `/board` |
+| Cook | <http://127.0.0.1:3000/login> | `cook@kitchen.example` / `demo-password-2026`: the board at `/board` and the menu at `/dishes/new` |
 | Management UI | <http://127.0.0.1:3900> | No sign-in in development: the `kitchen` service shows its pages and actions |
 
 Open the board in one window and place an order in another: the card appears on the board at once. Advancing it on
@@ -61,6 +61,7 @@ the board updates the order page of the waiter.
 | `GET /orders/new` | waiter | `form :order` of the create endpoint with `store: :session` (table and lines survive a reload); `f.label`, `f.input`, `f.error`, `f.errors` and `f.submit`; `submit(:order, items:)`, a 422 on the table next to its field (with the focus) and the others above the form; `computed def total`; the `kitchen-dish-picker` component (`prop` and `emit :added`); `browser.navigate` to the new order |
 | `GET /orders/:id` | waiter | `subscribe { "order:#{id}" }` (the status changes live); `browser.copy` on the order code |
 | `GET /board` | cook | `subscribe { "orders" }` (the queue); the `kitchen-order-card` component with `source` of the order and its own `subscribe`; `call_endpoint` of the advance endpoint, with `emit :advanced` so the board reloads; the station filter in `state :station, store: :local`; the `waiting` helper (`client def`) on each card |
+| `GET /dishes/new` | cook | `form :dish` of the create endpoint, one field of each type from its body schema: a text with `maxlength`, `f.select` of `Kitchen::Dish::STATIONS` (the schema's `enum:`), a decimal with `step` and an integer with `min`/`max`; `submit(:dish)` adds the dish to the list and `reset(:dish)` clears the form; a 422 goes next to its field |
 | Layout `application` (every page but the login) | signed in | `kitchen-current-user` with `source` of the user (and a native logout form); `kitchen-theme` with `state :theme, store: :cookie, cookie: :kitchen_theme` and the `theme` hook that copies it to `<html>` |
 
 ## Smoke test

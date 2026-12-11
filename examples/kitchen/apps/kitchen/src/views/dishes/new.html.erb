@@ -1,0 +1,47 @@
+<main class="mx-auto max-w-2xl space-y-8 p-6">
+  <h1 class="text-2xl font-semibold">Cardápio</h1>
+
+  <%= form :dish, submit: :save, class: "space-y-4 rounded border p-4" do |f| %>
+    <h2 class="font-semibold">Novo prato</h2>
+    <%= f.errors class: "space-y-1 text-sm text-red-700" %>
+
+    <div>
+      <%= f.label :name, "Nome", class: "block" %>
+      <%= f.input :name, class: "mt-1 w-full rounded border px-3 py-2" %>
+      <%= f.error :name, class: "mt-1 text-sm text-red-700" %>
+    </div>
+
+    <div>
+      <%= f.label :station, "Estação", class: "block" %>
+      <%= f.select :station, Kitchen::Dish::STATIONS, prompt: "Escolha", class: "mt-1 rounded border px-3 py-2" %>
+      <%= f.error :station, class: "mt-1 text-sm text-red-700" %>
+    </div>
+
+    <div class="flex gap-4">
+      <div>
+        <%= f.label :price, "Preço (R$)", class: "block" %>
+        <%= f.input :price, class: "mt-1 w-32 rounded border px-3 py-2" %>
+        <%= f.error :price, class: "mt-1 text-sm text-red-700" %>
+      </div>
+      <div>
+        <%= f.label :prep_minutes, "Preparo (min)", class: "block" %>
+        <%= f.input :prep_minutes, class: "mt-1 w-32 rounded border px-3 py-2" %>
+        <%= f.error :prep_minutes, class: "mt-1 text-sm text-red-700" %>
+      </div>
+    </div>
+
+    <%= f.submit "Cadastrar prato", class: "rounded bg-black px-4 py-2 text-white" %>
+  <% end %>
+
+  <section>
+    <h2 class="font-semibold">Pratos</h2>
+    <ul class="mt-2 space-y-2">
+      <% dishes.each do |dish| %>
+        <li data-test="menu-dish" class="flex items-center justify-between rounded border px-3 py-2">
+          <span><%= dish.name %> <span class="text-sm text-zinc-600"><%= dish.station %> · <%= dish.prep_minutes %> min</span></span>
+          <span><%= currency(dish.price) %></span>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+</main>
