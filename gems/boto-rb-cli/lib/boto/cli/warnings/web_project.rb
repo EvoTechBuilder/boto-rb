@@ -12,16 +12,27 @@ module Boto
         GEMFILE = "Gemfile"
         HELPERS = :Helpers
         REGISTRY_MESSAGE = "%<project>s: its views and components cannot be listed (%<error>s)"
+        KITS_MESSAGE = "%<project>s: ui kits: %<kits>s"
 
         # configuration: the production Boto::Configuration for the pub/sub check, nil when unreadable.
-        def initialize(project:, dir:, configuration:, namespace: nil)
+        # kits: the UI kits the project's Gemfile declares, as the boot lists them; the registry takes them too.
+        def initialize(project:, dir:, configuration:, namespace: nil, kits: [])
           @project = project
           @dir = dir
           @configuration = configuration
           @namespace = namespace
+          @kits = kits
         end
 
-        def warnings = [*source_warnings, *loaded_warnings]
+        def warnings = [*kit_lines, *source_warnings, *loaded_warnings]
+
+        # A registry that does not build (a selector used twice, say) stops the boot, so the check fails on it too.
+        def failures
+          return [] unless @namespace
+
+          registry
+          @registry_error ? [format(REGISTRY_MESSAGE, project: name, error: @registry_error.message)] : []
+        end
 
         private
 
@@ -30,6 +41,17 @@ module Boto
         def layout = @layout ||= Boto::ProjectLayout.new(@project, dir: @dir)
 
         def source = @source ||= ViewSource.new(layout, dir: @dir)
+
+        def kit_lines
+          return [] if @kits.empty?
+
+          [format(KITS_MESSAGE, project: name, kits: @kits.map { kit_label(_1) }.join(", "))]
+        end
+
+        def kit_label(kit)
+          details = [kit.gem_name, kit.prefix && "prefix #{kit.prefix}"].compact.join(", ")
+          "#{kit.name} (#{details})"
+        end
 
         def source_warnings
           [
@@ -44,17 +66,28 @@ module Boto
         end
 
         def loaded_warnings
-          return [] unless @namespace
+          return [] unless @namespace && registry
 
-          registry = Boto::Web::Registry.from_namespace(@namespace, locator: Boto::Web::TemplateLocator.new(layout))
           modules = helper_modules
           [
             ServerReads.new(project: name, dir: @dir, registry:, helper_names: modules.flat_map(&:client_helper_names))
                        .warnings,
             ClientHelpers.new(project: name, modules:).warnings
           ].flatten
+        end
+
+        # Memoized, nil when the registry does not build: the error is kept for failures.
+        def registry
+          @registry = load_registry unless defined?(@registry)
+          @registry
+        end
+
+        def load_registry
+          Boto::Web::Registry.from_namespace(@namespace, locator: Boto::Web::TemplateLocator.new(layout, kits: @kits),
+                                                         kits: @kits)
         rescue Boto::Web::RegistryError => error
-          [format(REGISTRY_MESSAGE, project: name, error: error.message)]
+          @registry_error = error
+          nil
         end
 
         # The Boto::Helper modules of Projeto::Helpers; a module without the extension is refused at boot.

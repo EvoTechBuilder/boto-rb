@@ -1,0 +1,11 @@
+<main data-test="testkit-page">
+  <tk-card [title]="'Contador'">
+    <button data-test="kit-bump" (click)="bump">Mais um</button>
+    <p data-test="kit-count">Cliques: <%= count %></p>
+  </tk-card>
+
+  <tk-input [(model)]="name"></tk-input>
+  <p data-test="kit-name">Nome: <%= name %></p>
+
+  <div hook="testkit/autosize" data-test="kit-hook"></div>
+</main>

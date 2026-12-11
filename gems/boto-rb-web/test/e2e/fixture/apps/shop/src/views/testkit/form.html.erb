@@ -1,0 +1,7 @@
+<main data-test="testkit-form-page">
+  <%= form :dish, submit: :save, class: "space-y-5" do |f| %>
+    <%= f.input :name, as: "tk-input" %>
+    <%= f.submit "Salvar" %>
+  <% end %>
+  <p data-test="kit-form-name"><%= name %></p>
+</main>

@@ -51,6 +51,15 @@ class Boto::Web::UITest < Minitest::Test
     assert_equal "boto-ui-acme", Boto::Web::UI.load(find_files: ->(_) { [] }).first.gem_name
   end
 
+  def test_define_takes_the_nearest_gem_when_one_gem_folder_holds_another
+    outer = FakeSpec.new("boto-rb-web", "/gems/boto-rb-web")
+    inner = FakeSpec.new("boto-ui-testkit", "/gems/boto-rb-web/test/support/kits/boto-ui-testkit")
+    Boto::Web::UI.define :testkit, path: "/gems/boto-rb-web/test/support/kits/boto-ui-testkit/lib/boto/ui/testkit/ui.rb",
+                                   specs: [outer, inner]
+
+    assert_equal "boto-ui-testkit", Boto::Web::UI.load(find_files: ->(_) { [] }).first.gem_name
+  end
+
   def test_define_does_not_match_a_gem_whose_name_is_a_prefix_of_the_path
     spec = FakeSpec.new("boto-ui-acme", "/gems/boto-ui-acme")
     Boto::Web::UI.define :acme, path: "/gems/boto-ui-acme-extra/lib/boto/ui/acme/ui.rb", specs: [spec]

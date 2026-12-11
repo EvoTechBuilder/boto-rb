@@ -518,6 +518,11 @@ Entregar, em quatro fases que podem sair em versões separadas:
   `path:`) e `test/e2e/kit.spec.js`.
 - **Testes:** o teste do `boto check` e `npm run e2e`.
 - **Depende de:** 17, 18 e 15.
+- **Desvio decidido na execução:** a fixture do e2e não tem `Gemfile`
+  próprio (o e2e roda com o bundle da raiz), então o kit de teste entra no
+  `Gemfile` da raiz, no grupo `:boto_project_shop`, o mesmo que o
+  `boto bundle` daria ao projeto. Todo `RegistryError` passa a ser falha no
+  `boto check`, como já é no boot.
 
 ## Fechamento de cada fase
 

@@ -31,8 +31,8 @@ module Boto
           warn_database_outside_http(plan, names)
           warn_project_lockfile(plan, names)
           warn_credentials_key(plan, names)
-          warn_web(plan, names)
-          problems = problems(plan, names)
+          web_failures = warn_web(plan, names)
+          problems = problems(plan, names) + web_failures
           return report_problems(problems) if problems.any?
 
           count = (names || plan.projects).size
@@ -145,19 +145,27 @@ module Boto
 
         # The configuration is read before the code loads: a second boot inside the first would load the constants twice.
         # boto/web is required only here: a solution without a web project may not have the gem.
+        # Prints the web warnings and returns the web failures (a registry that does not build).
         def warn_web(plan, names)
           projects = selected_projects(plan, names).select { Boto::Templates.web?(_1.template) }
-          return if projects.empty?
+          return [] if projects.empty?
 
           require "boto/web"
-          projects.each do |project|
+          projects.flat_map do |project|
             configuration = configuration_for(plan, project.name)
             with_loaded_namespace(plan, project.name) do |namespace|
-              Warnings::WebProject.new(project: project, dir: File.join(cwd, project.path),
-                                       configuration: configuration, namespace: namespace).warnings
-                                  .each { err.puts _1 }
+              web = web_project(project, configuration:, namespace:)
+              web.warnings.each { err.puts _1 }
+              web.failures
             end
           end
+        end
+
+        # The kits come from the boot's own list (AppExtension), so the check and the app see the same kits.
+        def web_project(project, configuration:, namespace:)
+          layout = project_layout(project)
+          Warnings::WebProject.new(project: project, dir: File.join(cwd, project.path), configuration:, namespace:,
+                                   kits: Boto::Web::AppExtension::DEFAULT_KITS.call(layout))
         end
 
         # The namespace of the project as it loads (nil when it does not), inside the boot that the block needs.

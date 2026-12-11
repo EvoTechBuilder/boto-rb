@@ -16,3 +16,8 @@ gemspec path: "gems/boto-rb-telemetry"
 
 gem "rake", "~> 13.0"
 gem "minitest", "~> 6.0"
+
+# The e2e fixture's shop project (gems/boto-rb-web/test/e2e/fixture) uses this test-only UI kit; the group is the one boto bundle gives a project.
+group :boto_project_shop do
+  gem "boto-ui-testkit", path: "gems/boto-rb-web/test/support/kits/boto-ui-testkit"
+end

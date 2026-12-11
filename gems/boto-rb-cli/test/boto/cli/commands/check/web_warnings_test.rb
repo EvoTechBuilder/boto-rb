@@ -122,6 +122,19 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
     end
   end
 
+  def test_two_components_with_the_same_selector_fail_check
+    Dir.mktmpdir do |cwd|
+      write_web_solution(cwd, ROUTED_HOME)
+      write(cwd, "apps/painel/src/components/card.rb", card_component("Card"))
+      write(cwd, "apps/painel/src/components/other.rb", card_component("Other"))
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "painel: its views and components cannot be listed (selector \"card\" is declared twice"
+    end
+  end
+
   def test_a_file_the_web_project_does_not_serve_is_pointed_out_by_check_without_failing
     Dir.mktmpdir do |cwd|
       write_web_solution(cwd, ROUTED_HOME)
@@ -152,5 +165,9 @@ class Boto::CLI::CheckWebWarningsTest < Minitest::Test
     write(cwd, HOME_PATH, endpoint)
     write(cwd, HOME_VIEW_PATH, view)
     write(cwd, HOME_TEMPLATE_PATH, "<h1>Home</h1>\n")
+  end
+
+  def card_component(name)
+    "class Painel::Components::#{name} < Boto::Component\n  selector \"card\"\nend\n"
   end
 end

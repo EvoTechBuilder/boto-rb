@@ -114,9 +114,11 @@ module Boto
           prefix
         end
 
-        # The gem whose folder holds the ui.rb; nil when the file is outside every spec.
+        # The gem whose folder holds the ui.rb; nil when the file is outside every spec. The nearest folder wins: a kit
+        # under another gem's test folder belongs to its own gem.
         def gem_name_for(path, specs)
-          specs.find { |spec| path.start_with?(File.join(spec.full_gem_path, "")) }&.name
+          specs.select { |spec| path.start_with?(File.join(spec.full_gem_path, "")) }
+               .max_by { _1.full_gem_path.length }&.name
         end
 
         def duplicate_message(existing, kit)
