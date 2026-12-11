@@ -2,6 +2,6 @@
 
 module Boto
   module CLI
-    VERSION = "2.3.1"
+    VERSION = "2.4.0"
   end
 end
