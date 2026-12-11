@@ -144,7 +144,7 @@ module Boto
 
       @invoker.call(klass, **params)
     rescue Boto::Error => error
-      raise Boto::View::EndpointError.new(error.status, messages_of(error))
+      raise Boto::View::EndpointError.new(error.status, messages_of(error), errors_by_param(error))
     end
 
     # A 422 carries one message per invalid param; any other error has its detail, or its status title.
@@ -152,6 +152,14 @@ module Boto
       return [error.message] unless error.errors&.any?
 
       error.errors.map { _1[:message] }
+    end
+
+    def errors_by_param(error)
+      return Boto::View::EndpointError::NO_ERRORS unless error.errors&.any?
+
+      error.errors.each_with_object({}) do |entry, by_param|
+        (by_param[entry[:param]] ||= []) << entry[:message] if entry[:param]
+      end
     end
 
     # The request's cookies (see RequestCookies): the empty ones when the instance was built with no request.

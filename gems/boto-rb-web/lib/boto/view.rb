@@ -11,13 +11,17 @@ module Boto
     PARAM_CLASH_MESSAGE = "%<view>s: the endpoint param %<name>s clashes with a method of the view; rename the param"
     IN_MOUNT_MESSAGE = "call_endpoint inside mount: return the data from the view's endpoint"
 
-    # An endpoint of the view failed: the status and the messages of the Boto::Error it answered.
+    # An endpoint of the view failed: the status and the messages of the Boto::Error it answered. errors: the
+    # messages of a 422 by param ("name", "items[0].quantity"); an error with no param stays only in messages.
     class EndpointError < StandardError
-      attr_reader :status, :messages
+      NO_ERRORS = {}.freeze
 
-      def initialize(status, messages)
+      attr_reader :status, :messages, :errors
+
+      def initialize(status, messages, errors = NO_ERRORS)
         @status = status
         @messages = messages
+        @errors = errors
         super(messages.join(", "))
       end
     end
