@@ -23,4 +23,13 @@ class Tickets::Queue::EventsTest < Minitest::Test
     assert_equal [ticket.id], state[:items].map { _1[:id] }
     assert_equal 1, Tickets::ChannelVersionRepository.current(Tickets::Channel.queue)
   end
+
+  # The stream serializes the snapshot with the state schema: an open ticket's times must still be times.
+  def test_the_snapshot_serializes_with_the_state_schema
+    ticket = new_ticket
+
+    state = Tickets::QueueStateSchema.serialize(Tickets::QueueSnapshot.call)
+
+    assert_equal ticket.opened_at.utc.iso8601(3), state[:items].first[:opened_at]
+  end
 end
