@@ -221,6 +221,11 @@ Entregar, em quatro fases que podem sair em versões separadas:
     resto é erro.
   - **Linhas:** cada trecho reescrito ocupa o mesmo número de linhas do
     original, completando com quebras de linha dentro da tag.
+  - **Desvio decidido na execução:** o core não aceita `_method` e o
+    template da view não tem o `SCRIPT_NAME`. Como o envio sem JavaScript
+    está fora de escopo (o `submit.prevent` sempre manda pela ação), o
+    `<form>` sai com `method="post"` e sem `action`. Isso volta quando a
+    proposta de erros sem JavaScript entrar.
   - **O `form`:**
     - `<form method="post" [attr.action]="..." (submit.prevent)="acao()">`
       mais o `<input type="hidden" name="authenticity_token"

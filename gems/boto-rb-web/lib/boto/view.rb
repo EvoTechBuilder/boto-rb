@@ -5,6 +5,8 @@ module Boto
   # endpoint it mirrors runs with its plugins, auth and params, and the web renders the view from that return. Its
   # params are its inputs: a reload runs the endpoint again with them.
   class View < Component
+    include FormSubmission
+
     DEFAULT_LAYOUT = :application
     LAYOUT_MESSAGE = "layout must be a Symbol or false"
     NO_INPUTS = {}.freeze
