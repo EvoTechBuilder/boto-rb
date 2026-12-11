@@ -10,6 +10,10 @@ loader.ignore("#{__dir__}/templates")
 # lib/boto/<%= shim_plugin %>.rb only requires this file, so Zeitwerk must not expect a constant there.
 loader.ignore("#{__dir__}/<%= shim_plugin %>.rb")
 <% end -%>
+<% if ui -%>
+# lib/boto/ui/<%= ui %>/ui.rb is read by Boto::Web::UI, not loaded as a constant.
+loader.ignore("#{__dir__}/ui")
+<% end -%>
 loader.setup
 
 module Boto

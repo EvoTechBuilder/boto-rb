@@ -235,6 +235,96 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
     assert_equal ["Boto::Plugins::Demo", "true"], out.lines.map(&:chomp)
   end
 
+  def test_ui_kit_generates_the_components_under_the_kit_folder
+    generate("boto-ui-acme", "--ui", "acme")
+
+    kit = "lib/boto/ui/acme"
+    [
+      "#{kit}/ui.rb", "#{kit}/src/components/button.rb", "#{kit}/src/views/_components/button.html.erb",
+      "#{kit}/src/views/_components/button.css", "#{kit}/src/assets/application.css",
+      "#{kit}/src/assets/hooks/.keep", "test/components/button_test.rb"
+    ].each { |file| assert_includes files_of("boto-ui-acme"), file }
+  end
+
+  def test_ui_declares_the_kit_with_and_without_prefix
+    generate("boto-ui-acme", "--ui", "acme", "--prefix", "ui")
+    assert_includes read("boto-ui-acme", "lib/boto/ui/acme/ui.rb"), %(Boto::Web::UI.define :acme, prefix: "ui")
+
+    generate("boto-ui-plain", "--ui", "plain")
+    assert_includes read("boto-ui-plain", "lib/boto/ui/plain/ui.rb"), "Boto::Web::UI.define :plain\n"
+    refute_includes read("boto-ui-plain", "lib/boto/ui/plain/ui.rb"), "prefix:"
+  end
+
+  def test_ui_component_has_its_selector_prop_and_template
+    generate("boto-ui-acme", "--ui", "acme")
+
+    component = read("boto-ui-acme", "lib/boto/ui/acme/src/components/button.rb")
+    assert_includes component, "class Boto::UI::Acme::Components::Button < Boto::Component"
+    assert_includes component, %(selector "button")
+    assert_includes component, %(prop :variant, String, default: "default")
+
+    template = read("boto-ui-acme", "lib/boto/ui/acme/src/views/_components/button.html.erb")
+    assert_includes template, %([class]="{ 'btn-outline' => variant == 'outline' }")
+    assert_includes template, "<%= content %>"
+  end
+
+  def test_ui_test_renders_the_component_through_component_render
+    generate("boto-ui-acme", "--ui", "acme")
+
+    test_file = read("boto-ui-acme", "test/components/button_test.rb")
+    assert_includes test_file, %(Boto::Component.render(Boto::UI::Acme::Components::Button.build(variant: "outline")))
+    assert_includes read("boto-ui-acme", "test/test_helper.rb"), %(File.expand_path("../lib/boto/ui/acme/src", __dir__))
+  end
+
+  def test_ui_gemspec_depends_on_boto_rb_web
+    generate("boto-ui-acme", "--ui", "acme")
+
+    minor = Boto::CLI::VERSION.split(".").first(2).join(".")
+    gemspec = read("boto-ui-acme", "boto-ui-acme.gemspec")
+    assert_includes gemspec, %(spec.add_dependency "boto-rb-web", "~> #{minor}.0")
+    assert_includes gemspec, %(Dir["lib/**/*"])
+  end
+
+  def test_base_gem_does_not_depend_on_boto_rb_web
+    generate("boto-rb-gateway")
+
+    refute_includes read("boto-rb-gateway", "boto-rb-gateway.gemspec"), "boto-rb-web"
+  end
+
+  def test_ui_entry_ignores_the_kit_folder
+    generate("boto-ui-acme", "--ui", "acme")
+
+    assert_includes read("boto-ui-acme", "lib/boto/ui_acme.rb"), %(loader.ignore("\#{__dir__}/ui"))
+  end
+
+  def test_prefix_needs_ui
+    error = assert_raises(Boto::CLI::Error) { run_command(%w[new boto-ui-acme --prefix ui]) }
+
+    assert_equal "--prefix only applies with --ui", error.message
+    assert_empty Dir.children(@cwd)
+  end
+
+  def test_prefix_boto_is_refused
+    error = assert_raises(Boto::CLI::Error) { run_command(%w[new boto-ui-acme --ui acme --prefix boto]) }
+
+    assert_equal %(prefix "boto" is reserved by Boto), error.message
+    assert_empty Dir.children(@cwd)
+  end
+
+  def test_invalid_ui_name_raises
+    error = assert_raises(Boto::CLI::Error) { run_command(%w[new boto-ui-acme --ui Acme]) }
+
+    assert_match(/\Ainvalid ui name "Acme"/, error.message)
+  end
+
+  def test_readme_documents_the_kit_tag
+    generate("boto-ui-acme", "--ui", "acme", "--prefix", "ui")
+    assert_includes read("boto-ui-acme", "README.md"), "`ui-button`"
+
+    generate("boto-ui-plain", "--ui", "plain")
+    assert_includes read("boto-ui-plain", "README.md"), "`button`"
+  end
+
   private
 
   def run_command(argv)

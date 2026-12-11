@@ -35,3 +35,9 @@ boto add <%= template %> <name>
 
 The project is created in `<%= folder %>/`<% if http %>, as an HTTP project<% end %>.
 <% end -%>
+<% if ui -%>
+
+## UI kit
+
+Add the gem to the Gemfile of the web project and run `boto bundle`. The components are then tags in its templates: `<%= ui_prefix ? "#{ui_prefix}-button" : "button" %>`.
+<% end -%>

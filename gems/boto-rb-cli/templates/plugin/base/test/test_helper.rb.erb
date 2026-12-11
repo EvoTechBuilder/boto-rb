@@ -2,3 +2,19 @@
 
 require "minitest/autorun"
 require "boto/<%= extension %>"
+<% if ui -%>
+require "boto/web"
+
+module Boto
+  module UI
+    module <%= ui_module %>
+    end
+  end
+end
+
+# The kit's src/ loads like a web project's, under the kit's own namespace.
+Zeitwerk::Loader.new.tap do |loader|
+  loader.push_dir(File.expand_path("../lib/boto/ui/<%= ui %>/src", __dir__), namespace: Boto::UI::<%= ui_module %>)
+  loader.setup
+end
+<% end -%>

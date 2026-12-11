@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= ui_module %>ButtonTest < Minitest::Test
+  def test_outline_variant_adds_its_class
+    html = Boto::Component.render(Boto::UI::<%= ui_module %>::Components::Button.build(variant: "outline"))
+
+    assert_includes html, "btn-outline"
+  end
+end

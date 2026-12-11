@@ -29,6 +29,18 @@ class Boto::CLI::PluginScaffoldTest < Minitest::Test
     assert_equal "Gateway", locals[:template_class]
   end
 
+  def test_ui_adds_its_part
+    assert_equal %w[base ui], part_names(scaffold("boto-ui-acme", ui: "acme"))
+  end
+
+  def test_locals_carry_the_ui_module_and_prefix
+    locals = scaffold("boto-ui-acme", ui: "acme", prefix: "ui").locals
+
+    assert_equal "acme", locals[:ui]
+    assert_equal "Acme", locals[:ui_module]
+    assert_equal "ui", locals[:ui_prefix]
+  end
+
   def test_locals_carry_the_plugin_shim_and_requirement
     locals = scaffold("acme-boto-audit", plugin: "audit", folder: "libs", http: true).locals
 

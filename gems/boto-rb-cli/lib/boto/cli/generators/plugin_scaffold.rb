@@ -10,6 +10,7 @@ module Boto
         PLUGIN_PART = "plugin"
         SHIM_PART = "shim"
         TEMPLATE_PART = "template"
+        UI_PART = "ui"
         DEFAULT_FOLDER = "apps"
 
         def initialize(name, options, year:)
@@ -28,6 +29,7 @@ module Boto
             plugin: plugin, plugin_class: class_name(plugin), shim_plugin: shim_plugin,
             template: template, template_class: class_name(template),
             folder: @options.fetch(:folder, DEFAULT_FOLDER), http: @options.fetch(:http, false),
+            ui: ui, ui_module: class_name(ui), ui_prefix: @options[:prefix],
             boto_requirement: boto_requirement, year: @year
           }
         end
@@ -39,12 +41,15 @@ module Boto
           parts << PLUGIN_PART if plugin
           parts << SHIM_PART if shim_plugin
           parts << TEMPLATE_PART if template
+          parts << UI_PART if ui
           parts
         end
 
         def plugin = @options[:plugin]
 
         def template = @options[:template]
+
+        def ui = @options[:ui]
 
         # The core requires boto/<plugin> to find a plugin, so a plugin named differently from the gem needs a shim.
         def shim_plugin

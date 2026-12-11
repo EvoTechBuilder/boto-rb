@@ -1,0 +1,4 @@
+# frozen_string_literal: true
+
+# Boto::Web::UI reads this file to find the kit and the prefix of its tags.
+Boto::Web::UI.define :<%= ui %><% if ui_prefix %>, prefix: "<%= ui_prefix %>"<% end %>
