@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-11
+
 ### Fixed
 
 - `boto-rb-management-ui`: the Services tab lists the spas that `boto run` serves through Vite (the `spa` badge, the port and whether Vite answers), which it left out in development; the page title is `<solution> · Boto management UI`, no longer "Boto gateway panel".
