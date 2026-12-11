@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+# rack itself (not only its parts) declares the autoloads of Rack::Deflater and Rack::ETag, used by plugin.rack in config files.
+require "rack"
 require "rack/multipart"
 
 module Boto

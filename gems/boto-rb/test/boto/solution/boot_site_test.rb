@@ -24,6 +24,13 @@ class Boto::BootSiteTest < Minitest::Test
       plugin.use Boto::BootSiteTest::Telemetry
     end
   RUBY
+  RACK_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :health
+      plugin.rack Rack::ETag
+    end
+  RUBY
+  ETAG_HEADER = "etag"
   META = "fake-meta"
   INDEX = "<html><head></head><body>painel</body></html>"
 
@@ -97,6 +104,14 @@ class Boto::BootSiteTest < Minitest::Test
     response = Rack::MockRequest.new(build_app("painel")).get("/")
 
     assert_equal 404, response.status
+  end
+
+  def test_site_applies_the_rack_middlewares_declared_in_its_plugins
+    write_spa(plugins: RACK_PLUGINS)
+    response = Rack::MockRequest.new(build_app("painel")).get("/")
+
+    refute_nil response.headers[ETAG_HEADER]
+    assert_includes response.body, "painel"
   end
 
   def test_gateway_referencing_the_spa_keeps_the_frontend_url
