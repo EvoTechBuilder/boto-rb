@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb`: `plugin.rack` in `config/plugins.rb` adds any Rack middleware to the plugin stack, in line order and merged per environment (proposal 0059). It runs before routing, so it also covers 404, 405 and preflight; an exception goes through the error boundary to the project's JSON error response, and with `:telemetry` before it, it gets a `plugin` span named after its class. `plugin.remove` accepts the class as well as the plugin's name.
+
 ## [2.5.0] - 2026-12-11
 
 ### Added

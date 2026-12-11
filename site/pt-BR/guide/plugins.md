@@ -153,3 +153,73 @@ A ordem vale dentro de cada grupo:
 
 No template `webapi`, a ordem resultante é `:health`, `:cors`, `:auth` e
 `:rate_limit`.
+
+## Middlewares Rack
+
+O `plugin.rack` põe qualquer middleware Rack 3 na pilha de plugins, na linha
+dele em `config/plugins.rb`, junto dos plugins do Boto:
+
+```ruby
+Boto::Plugin.configure do |plugin|
+  plugin.use :health
+  plugin.use :hosts
+  plugin.rack Rack::Deflater,
+              if: ->(_env, _status, headers, _body) { headers["content-type"] != "text/event-stream" }
+  plugin.rack Rack::ETag
+  plugin.use :cors, origins: %w[https://painel.loja.com]
+  plugin.use :auth, strategy: :jwt
+end
+```
+{: data-file="apps/pedidos/config/plugins.rb" }
+
+- **Como um middleware Rack comum:** o Boto chama `middleware_class.new(app, *args, **options, &block)`
+  uma vez, no boot, e depois só `#call(env)` a cada request. Vale qualquer
+  classe que siga o Rack 3, de gem ou do próprio projeto.
+- **Sempre global:** roda antes do roteamento, então também vale para `404`,
+  `405` e preflight. Não existe `skip` no endpoint, porque antes do roteamento
+  o Boto não sabe qual endpoint vem depois. Declarado depois de um plugin de
+  endpoint (`:auth`, `:rate_limit`), continua global.
+- **Ambientes:** em `config/environments/<env>/plugins.rb`, o `plugin.rack` com a
+  mesma classe troca todos os argumentos e mantém a posição. Uma classe que só o
+  ambiente declara entra no fim. `plugin.remove Rack::ETag` tira uma, e o
+  `plugin.remove` aceita a classe ou o nome de um plugin. A mesma classe duas
+  vezes no mesmo arquivo faz o boot falhar, com o arquivo e a linha.
+
+```ruby
+Boto::Plugin.configure do |plugin|
+  plugin.rack Rack::Deflater                   # troca os argumentos (o if: some aqui); a posição continua
+  plugin.remove Rack::ETag                     # tira em development
+  plugin.rack Rack::MiniProfiler               # só aqui: entra no fim dos globais
+end
+```
+{: data-file="config/environments/development/plugins.rb" }
+
+- **Erros:** uma exceção levantada pelo middleware passa pela fronteira de erro,
+  como nos plugins, e vira a resposta JSON de erro do projeto (500, logado uma
+  vez). Quem está antes dele na pilha sempre recebe a tripla de resposta.
+- **Telemetria:** com o `:telemetry` antes dele, o middleware ganha um span `plugin`
+  com o próprio tempo (sem o resto da cadeia), com o nome da classe (`Rack::Deflater`).
+- **Classe inválida:** se o `new(app, ...)` falha ou o objeto não responde a
+  `#call`, o boot falha com a mensagem, o arquivo e a linha do `plugin.rack`.
+
+Coisas para saber:
+
+- Declare depois do `:health` e do `:hosts`, como os outros plugins globais. O
+  middleware vê o request cru, então um declarado antes do `:hosts` roda antes da
+  checagem de host. Nada vem ligado por padrão.
+- **Compressão e SSE:** o `Rack::Deflater` segura no buffer os eventos de um
+  `text/event-stream`, por isso o exemplo pula o stream com o `if:`.
+- **BREACH:** comprimir uma página que tem segredo e entrada refletida vaza o
+  segredo pelo tamanho. O token do `:csrf` é mascarado a cada request, o que corta
+  esse ataque; os outros segredos da página são responsabilidade sua.
+- **IO bloqueante:** um middleware com IO síncrono bloqueia a fiber e o processo
+  inteiro. O Boto não consegue impedir isso; o aviso de reactor bloqueado do
+  `boto run` em development aponta o caso. Prefira middlewares sem IO ou com um
+  cliente que cede a vez.
+- **Conexões e fork:** o middleware é construído quando o app é montado. Um que
+  abre conexão no `new` deve abri-la na primeira chamada, para os workers do fork
+  não compartilharem a mesma.
+
+O `app.middleware` e o `middleware` do endpoint continuam aceitando só
+subclasses de `Boto::Middleware`; veja o [guia de middlewares]({{ '/guide/middlewares/' | relative_url }}).
+{: .note }

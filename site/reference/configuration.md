@@ -151,3 +151,16 @@ app.web snapshot_ttl: 6 * 60 * 60
 
 - Plugins (`plugin.use`) live in `config/plugins.rb`, not here. `app.use` was removed in 1.0.
 - `app.plugin(:name)` returns a running plugin (for example, `app.plugin(:auth).issue_token`). It is not a configuration: it only works after boot.
+
+## `plugin.use`, `plugin.rack` and `plugin.remove`
+
+Inside `Boto::Plugin.configure`, in `config/plugins.rb` and in the environment files:
+
+```ruby
+plugin.use(name, **options)                              # => Declarations
+plugin.rack(middleware_class, *args, **options, &block)  # => Declarations
+plugin.remove(name_or_class)                             # a plugin name or a middleware class
+```
+
+- `plugin.rack` adds a Rack 3 middleware to the plugin stack, on its line. Boto calls `middleware_class.new(app, *args, **options, &block)` once, at boot. It is always global (before routing). See [Rack middleware]({{ '/guide/plugins/#rack-middleware' | relative_url }}).
+- `plugin.remove` accepts the plugin's name or, for a `plugin.rack`, the middleware's class.
