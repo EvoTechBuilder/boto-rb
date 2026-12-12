@@ -26,6 +26,13 @@ class PostgresAdapterTest < Minitest::Test
     assert_equal time, round_trip("happened_at", :time, time)
   end
 
+  def test_void_result_reads_as_nil_without_a_warning
+    rows = nil
+
+    assert_silent { rows = @adapter.select("SELECT pg_sleep(0)") }
+    assert_equal [[nil]], rows
+  end
+
   def test_hash_and_array_binds_are_sent_as_json_text
     id = @adapter.insert("INSERT INTO contract_items (label, payload) VALUES ($1, $2) RETURNING id", ["a", { "k" => [1] }])
 

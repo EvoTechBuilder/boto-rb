@@ -66,6 +66,23 @@ module AdapterContract
     assert_nil round_trip("payload", :json, nil)
   end
 
+  def test_select_with_columns_names_the_columns_as_symbols
+    @adapter.execute("INSERT INTO #{q(PARENTS)} (id) VALUES (5)")
+
+    columns, rows = @adapter.select_with_columns("SELECT id AS parent_id FROM #{q(PARENTS)}")
+
+    assert_equal [:parent_id], columns
+    assert_predicate columns, :frozen?
+    assert_equal [[5]], rows
+  end
+
+  def test_select_with_columns_keeps_the_names_when_there_are_no_rows
+    columns, rows = @adapter.select_with_columns("SELECT id FROM #{q(PARENTS)} WHERE id < 0")
+
+    assert_equal [:id], columns
+    assert_empty rows
+  end
+
   def test_insert_returns_the_id
     id = insert_item(label: "a")
 

@@ -20,14 +20,26 @@ module Boto
         @instrumentation = Instrumentation.new
         # Thread#[] is fiber-local and a child fiber starts empty; Fiber[] would hand the connection to it.
         @owner_key = :"boto_orm_owner_#{object_id}"
+        @executor = Query::Executor.new(self)
+        @schema = Schema.for(self)
       end
 
       def dialect
         @target.dialect
       end
 
+      def query(table)
+        Query.new(table: table, dialect: dialect, executor: @executor)
+      end
+
+      attr_reader :schema
+
       def select(sql, binds = EMPTY_BINDS, decoders: nil, &block)
         with_connection { |adapter| @instrumentation.measure(sql) { adapter.select(sql, binds, decoders: decoders, &block) } }
+      end
+
+      def select_with_columns(sql, binds = EMPTY_BINDS)
+        with_connection { |adapter| @instrumentation.measure(sql) { adapter.select_with_columns(sql, binds) } }
       end
 
       def execute(sql, binds = EMPTY_BINDS)
@@ -38,6 +50,7 @@ module Boto
         with_connection { |adapter| @instrumentation.measure(sql) { adapter.insert(sql, binds) } }
       end
 
+      # A transaction opened inside the block takes a second connection: with size: 1 it waits for PoolTimeout.
       def with_connection
         hold = current_hold
         return yield(hold.adapter) if hold

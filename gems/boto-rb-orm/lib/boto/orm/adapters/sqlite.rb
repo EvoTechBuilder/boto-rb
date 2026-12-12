@@ -48,6 +48,17 @@ module Boto
           nil
         end
 
+        # The column names come with the rows, so the caller needs no second round trip to learn them.
+        def select_with_columns(sql, binds = EMPTY_BINDS)
+          columns = nil
+          rows = []
+          run_statement(sql, binds) do |statement|
+            columns = statement.columns.map(&:to_sym).freeze
+            step_rows(statement, nil) { rows << _1 }
+          end
+          [columns, rows]
+        end
+
         def execute(sql, binds = EMPTY_BINDS)
           each_row(sql, binds, nil) { nil }
           @database.changes
@@ -78,15 +89,23 @@ module Boto
         end
 
         def each_row(sql, binds, decoders)
+          run_statement(sql, binds) { |statement| step_rows(statement, decoders) { yield _1 } }
+        end
+
+        def run_statement(sql, binds)
           statement = nil
           translating_errors do
             statement = @statements.take(sql)
             bind(statement, binds)
-            while (row = statement.step)
-              yield decoders ? Adapters.decode_row(row, decoders) : row
-            end
+            yield statement
           ensure
             @statements.release(sql, statement) if statement
+          end
+        end
+
+        def step_rows(statement, decoders)
+          while (row = statement.step)
+            yield decoders ? Adapters.decode_row(row, decoders) : row
           end
         end
 

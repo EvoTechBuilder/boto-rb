@@ -36,6 +36,17 @@ module Boto
           nil
         end
 
+        # The names come from the result itself, so the caller needs no second round trip to learn them.
+        def select_with_columns(sql, binds = EMPTY_BINDS)
+          columns = nil
+          rows = []
+          with_result(sql, binds) do |result|
+            columns = result.fields.map(&:to_sym).freeze
+            result.each_row { rows << _1 }
+          end
+          [columns, rows]
+        end
+
         def execute(sql, binds = EMPTY_BINDS)
           with_result(sql, binds, &:cmd_tuples)
         end

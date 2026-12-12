@@ -15,9 +15,10 @@ module OrmTestHelper
 
   # The PostgreSQL suite runs in CI (service container) and skips locally unless the variable is set.
   def postgres_url_or_skip(env: ENV)
-    env.fetch("BOTO_TEST_POSTGRES_URL") do
-      skip "PostgreSQL not configured; set BOTO_TEST_POSTGRES_URL to run"
-    end
+    url = env["BOTO_TEST_POSTGRES_URL"]
+    return url unless url.nil? || url.empty?
+
+    skip "PostgreSQL not configured; set BOTO_TEST_POSTGRES_URL to run"
   end
 end
 
