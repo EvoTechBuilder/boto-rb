@@ -281,6 +281,11 @@ testes de Postgres pulam (como o Redis).
   `test/fixtures/sequel_migrated.sqlite3` (gerado antes da troca).
 - **Testes:** suíte atual de migrations passa; banco do fixture não roda
   nada de novo; `grep -r Sequel gems/boto-rb-data/lib` vazio.
+- **Atenção:** o core (`boto-rb`) e a `boto-rb-web` fazem `require
+  "bigdecimal"` sem declarar a gem, e hoje a recebem por tabela (o Sequel
+  depende dela). Ao tirar o `sequel`, conferir no `Gemfile.lock` quem ainda
+  traz o `bigdecimal` e declará-lo nos gemspecs que o usam (a
+  `boto-rb-orm` já declara).
 - **Depende de:** 9, 11.
 
 ### 15. Management-ui na `Boto::Orm`
