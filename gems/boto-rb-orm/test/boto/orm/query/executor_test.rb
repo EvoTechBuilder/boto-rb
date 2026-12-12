@@ -8,6 +8,7 @@ require "tmpdir"
 module ExecutorContract
   ITEMS = :executor_items
   QUOTED = :executor_quoted
+  COUNTERS = :executor_counters
   ODD_COLUMN = :'odd"name'
 
   def setup_executor_tables
@@ -17,10 +18,50 @@ module ExecutorContract
     @pool.execute("INSERT INTO executor_items (id, kind, quantity) VALUES (1, 'a', 10), (2, 'b', 20), (3, 'b', 30)")
     @pool.execute('CREATE TABLE executor_quoted (id INTEGER PRIMARY KEY, "odd""name" TEXT)')
     @pool.execute("INSERT INTO executor_quoted (id, \"odd\"\"name\") VALUES (1, 'x')")
+    @pool.execute("DROP TABLE IF EXISTS executor_counters")
+    @pool.execute("CREATE TABLE executor_counters (id INTEGER PRIMARY KEY, version INTEGER, used_at TEXT)")
+    @pool.execute("INSERT INTO executor_counters (id, version, used_at) VALUES (1, 0, NULL), (2, 5, 'old')")
   end
 
   def items
     @pool.query(ITEMS)
+  end
+
+  def counters
+    @pool.query(COUNTERS)
+  end
+
+  def test_update_returns_the_affected_rows
+    assert_equal 2, items.where(kind: "b").update(quantity: 0)
+    assert_equal [10, 0, 0], items.order(:id).all.map { _1[:quantity] }
+  end
+
+  def test_update_is_conditional_so_only_the_first_write_wins
+    assert_equal 1, counters.where(id: 1, used_at: nil).update(used_at: "now")
+    assert_equal 0, counters.where(id: 1, used_at: nil).update(used_at: "later")
+    assert_equal "now", counters.where(id: 1).first[:used_at]
+  end
+
+  def test_update_binds_nil_as_null
+    counters.where(id: 2).update(used_at: nil)
+
+    assert_nil counters.where(id: 2).first[:used_at]
+  end
+
+  def test_increment_is_computed_by_the_database
+    counters.where(id: 2).update(version: counters[:version] + 3)
+    counters.where(id: 2).update(version: counters[:version] - 1)
+
+    assert_equal 7, counters.where(id: 2).first[:version]
+  end
+
+  def test_update_without_a_where_raises_and_changes_nothing
+    assert_raises(ArgumentError) { items.update(quantity: 0) }
+    assert_equal [10, 20, 30], items.order(:id).all.map { _1[:quantity] }
+  end
+
+  def test_update_without_values_raises
+    assert_raises(ArgumentError) { items.where(id: 1).update }
   end
 
   def test_all_returns_hashes_with_symbol_keys_in_order
@@ -91,6 +132,7 @@ class PostgresExecutorTest < Minitest::Test
   def teardown
     @pool.execute("DROP TABLE IF EXISTS executor_items")
     @pool.execute("DROP TABLE IF EXISTS executor_quoted")
+    @pool.execute("DROP TABLE IF EXISTS executor_counters")
     @pool.disconnect
   end
 end

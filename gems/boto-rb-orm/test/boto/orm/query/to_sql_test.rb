@@ -135,6 +135,35 @@ class QueryToSqlTest < Minitest::Test
     assert_compiles('DELETE FROM "orders" WHERE "a" = ?', [1], final: :delete_sql) { _1.where(a: 1) }
   end
 
+  def test_update_writes_the_values_before_the_where
+    assert_update('UPDATE "orders" SET "a" = ?, "b" = ? WHERE "c" = ?', [1, nil, 3]) do |query|
+      query.where(c: 3).update_sql(a: 1, b: nil)
+    end
+  end
+
+  def test_update_with_increment_and_decrement_refers_to_the_column
+    assert_update('UPDATE "orders" SET "a" = "a" + ?, "b" = "b" - ? WHERE "c" = ?', [1, 2, 3]) do |query|
+      query.where(c: 3).update_sql(a: query[:a] + 1, b: query[:b] - 2)
+    end
+  end
+
+  def test_update_with_a_conditional_where
+    assert_update('UPDATE "orders" SET "a" = ? WHERE ("id" = ? AND "used_at" IS NULL)', [1, 7]) do |query|
+      query.where((query[:id] == 7) & query[:used_at].null).update_sql(a: 1)
+    end
+  end
+
+  def test_update_refuses_without_a_where_and_with_no_values
+    assert_raises(ArgumentError) { build(SQLITE).update_sql(a: 1) }
+    assert_raises(ArgumentError) { build(SQLITE).where(a: 1).update_sql({}) }
+  end
+
+  def test_increment_only_works_as_the_value_of_an_update
+    assert_raises(ArgumentError) { build(SQLITE)[:a] + "x" }
+    assert_raises(ArgumentError) { build(SQLITE).where(build(SQLITE)[:a] + 1) }
+    assert_raises(ArgumentError) { build(SQLITE).where(a: build(SQLITE)[:a] + 1).to_sql }
+  end
+
   def test_identifier_quote_doubles_the_double_quote
     query = Boto::Orm::Query.new(table: :'we"ird', dialect: SQLITE)
 
@@ -147,6 +176,12 @@ class QueryToSqlTest < Minitest::Test
   def assert_compiles(sql, binds, final: :to_sql, postgres_sql: numbered(sql))
     assert_equal [sql, binds], yield(build(SQLITE)).public_send(final)
     assert_equal [postgres_sql, binds], yield(build(POSTGRES)).public_send(final)
+  end
+
+  # update_sql returns [sql, binds] itself, so the block gets the builder and gives the pair back.
+  def assert_update(sql, binds)
+    assert_equal [sql, binds], yield(build(SQLITE))
+    assert_equal [numbered(sql), binds], yield(build(POSTGRES))
   end
 
   def build(dialect)

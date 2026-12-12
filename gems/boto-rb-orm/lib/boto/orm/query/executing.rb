@@ -22,8 +22,13 @@ module Boto
         end
 
         def delete
-          require_where!
+          require_where!("delete")
           executor!.delete(self)
+        end
+
+        def update(**values)
+          require_update!(values)
+          executor!.update(self, values)
         end
 
         private

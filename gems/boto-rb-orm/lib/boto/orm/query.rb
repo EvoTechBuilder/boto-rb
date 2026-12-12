@@ -53,12 +53,26 @@ module Boto
       def count_sql = Compiler.new(self).compile_count
       def exists_sql = Compiler.new(self).compile_exists
       def delete_sql = Compiler.new(self).compile_delete
+      def update_sql(values) = Compiler.new(self).compile_update(values)
 
-      # A delete without a filter would empty the table, so it is refused before any SQL or executor call.
-      def require_where!
+      # A delete or update without a filter would touch every row, so it is refused before any SQL or executor call.
+      def require_where!(action)
         return unless clauses.wheres.empty?
 
-        raise ArgumentError, "delete needs a where; to delete every row, call delete with an explicit condition"
+        raise ArgumentError, "#{action} needs a where: without one it would touch every row"
+      end
+
+      def require_update!(values)
+        require_where!("update")
+        raise ArgumentError, "update needs at least one value" if values.empty?
+      end
+
+      # Column name of a Symbol (or of the repository's member): the one place names are checked for every final.
+      def resolve(name)
+        return @column.call(name) unless @column.nil?
+        return name if name.is_a?(Symbol)
+
+        raise ArgumentError, "column name must be a Symbol, got #{name.inspect}"
       end
 
       private
@@ -87,13 +101,6 @@ module Boto
         return item if item.is_a?(Order)
 
         raise ArgumentError, "order takes a Symbol or a column's asc/desc, got #{item.inspect}"
-      end
-
-      def resolve(name)
-        return @column.call(name) unless @column.nil?
-        return name if name.is_a?(Symbol)
-
-        raise ArgumentError, "column name must be a Symbol, got #{name.inspect}"
       end
 
       def validate_count(count)

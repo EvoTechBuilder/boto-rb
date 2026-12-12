@@ -122,14 +122,7 @@ module Boto
         fields.select { mapper.members.include?(_1) }.to_h { [_1, now] }
       end
 
-      # The driver message can carry the offending value, so the error names only the entity.
-      def translate_violations
-        yield
-      rescue Boto::Orm::UniqueViolation
-        raise UniqueViolation, "#{mapper.entity}: unique constraint violated"
-      rescue Boto::Orm::ForeignKeyViolation
-        raise ForeignKeyViolation, "#{mapper.entity}: foreign key constraint violated"
-      end
+      def translate_violations(&) = Violations.translate(mapper.entity, &)
     end
   end
 end

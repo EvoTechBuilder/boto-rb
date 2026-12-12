@@ -7,9 +7,11 @@ module Boto
     class QueryExecutor
       PARTIAL_SELECT_MESSAGE = "a repository query reads every column of its entity: select is not supported"
 
-      def initialize(pool, reader)
+      def initialize(pool, reader, mapper:, clock:)
         @pool = pool
         @reader = reader
+        @mapper = mapper
+        @clock = clock
       end
 
       def all(query, includes: nil)
@@ -32,7 +34,27 @@ module Boto
         @pool.execute(*query.delete_sql)
       end
 
+      # Same rules as the update by id: managed fields are refused, and updated_at is set when the entity has it.
+      def update(query, values)
+        refuse_managed(values)
+        Violations.translate(@mapper.entity) { @pool.execute(*query.update_sql(stamped(values))) }
+      end
+
       private
+
+      def refuse_managed(values)
+        values.each_key do |key|
+          next unless Writing::MANAGED_FIELDS.include?(key)
+
+          raise ArgumentError, %(field "#{key}" is managed by the repository)
+        end
+      end
+
+      def stamped(values)
+        return values unless @mapper.members.include?(:updated_at)
+
+        values.merge(updated_at: @clock.call.getutc)
+      end
 
       def rows_for(query)
         refuse_partial_select!(query)

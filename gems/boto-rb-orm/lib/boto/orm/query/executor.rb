@@ -29,6 +29,10 @@ module Boto
         def delete(query)
           @pool.execute(*query.delete_sql)
         end
+
+        def update(query, values)
+          @pool.execute(*query.update_sql(values))
+        end
       end
     end
   end

@@ -99,10 +99,41 @@ Métodos finais (os únicos que vão ao banco):
 | `count` | Integer (`SELECT COUNT(*)`, ignora `order`/`limit`) |
 | `exists?` | boolean (`SELECT 1 ... LIMIT 1`) |
 | `delete` | número de linhas apagadas; recusa builder sem `where` |
+| `update(campo: valor)` | número de linhas alteradas; recusa builder sem `where` (adendo abaixo) |
 | `to_sql` | `[sql, binds]`, sem executar (testes e depuração) |
 
 Fora de um Repository (management-ui), `pool.query(:tabela)` devolve o
 mesmo builder, e os finais devolvem hashes no lugar de entidades.
+
+**Adendo (implementação, task 17): `update` no builder.** Os exemplos
+mostraram duas escritas que o Repository não cobria sem o Sequel: a
+atualização condicional (só uma de duas rotações de token vence) e o
+incremento atômico (contador de versão por canal). O builder ganha o final
+`update`, com a mesma regra do `delete` (recusa sem `where`), e a coluna
+ganha `+` e `-` para o valor relativo à própria coluna:
+
+```ruby
+class Tickets::RefreshTokenRepository < Boto::Repository
+  # Só a primeira de duas rotações concorrentes altera a linha (1, depois 0).
+  def consume(id, at) = query.where(id:, used_at: nil).update(used_at: at)
+end
+
+class Tickets::ChannelVersionRepository < Boto::Repository
+  def next_version(name)
+    versions = query.where(name:)
+    versions.update(version: versions[:version] + 1)
+    current(name)
+  end
+end
+```
+
+- Um `UPDATE ... SET ... WHERE ...` só, com os valores como bind; `+`/`-`
+  aceitam só número (`"version" = "version" + ?`).
+- Num Repository, as colunas passam pela mesma conferência do `update` por
+  id (membro da entidade, sem `id`/`created_at`) e o `updated_at` entra
+  sozinho quando a entidade o tem.
+- Devolve o número de linhas alteradas; não monta entidades.
+- O SQL de cada forma é compilado por chamada (sem cache), como o `delete`.
 
 ### Métodos do Repository sem `self.` (muda a escrita, não a chamada)
 

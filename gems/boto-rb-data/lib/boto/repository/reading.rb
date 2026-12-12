@@ -49,7 +49,7 @@ module Boto
       def query
         raise ArgumentError, QUERY_BLOCK_MESSAGE if block_given?
 
-        statements.query(QueryExecutor.new(database, reader))
+        statements.query(QueryExecutor.new(database, reader, mapper: mapper, clock: clock))
       end
 
       private

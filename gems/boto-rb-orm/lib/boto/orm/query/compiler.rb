@@ -43,9 +43,18 @@ module Boto
         end
 
         def compile_delete
-          @query.require_where!
+          @query.require_where!("delete")
           @buffer << DELETE_KEYWORD
           write_table_and_where
+          finish
+        end
+
+        # SET is written before WHERE, so the binds of the values come first, in the order of the placeholders.
+        def compile_update(values)
+          @query.require_update!(values)
+          @buffer << UPDATE_KEYWORD << quote(@query.table) << SET_KEYWORD
+          write_assignments(values)
+          write_where
           finish
         end
 
@@ -58,7 +67,10 @@ module Boto
           @dialect.quote(name)
         end
 
+        # A relative value is not a bind: it is only written as the value of an update.
         def bind(value)
+          raise ArgumentError, "column + or - only works as the value of update, not in a where" if value.is_a?(Expression::Increment)
+
           @binds << value
           @dialect.placeholder(@binds.size)
         end
@@ -89,6 +101,23 @@ module Boto
         def write_table_and_where
           @buffer << quote(@query.table)
           write_where
+        end
+
+        # Names pass through the query's resolver, so a repository refuses a name its entity does not declare.
+        def write_assignments(values)
+          first = true
+          values.each do |name, value|
+            @buffer << COMMA unless first
+            first = false
+            @buffer << quote(@query.resolve(name)) << ASSIGN_SQL
+            write_assigned(value)
+          end
+        end
+
+        def write_assigned(value)
+          return value.write_to(self) if value.is_a?(Expression::Increment)
+
+          @buffer << bind(value)
         end
 
         def write_where

@@ -54,6 +54,8 @@ module Boto
         def ilike(pattern) = Expression::Pattern.new(name, pattern, case_insensitive: true)
         def contains(text) = ilike("#{WILDCARD}#{escape(text)}#{WILDCARD}")
         def starts_with(text) = ilike("#{escape(text)}#{WILDCARD}")
+        def +(amount) = increment(Expression::Increment::PLUS_SQL, amount)
+        def -(amount) = increment(Expression::Increment::MINUS_SQL, amount)
         def asc = Order.new(column_name: name, direction_sql: Order::ASCENDING)
         def desc = Order.new(column_name: name, direction_sql: Order::DESCENDING)
 
@@ -71,6 +73,12 @@ module Boto
 
         def compare(operator_sql, other)
           Expression::Comparison.new(name, operator_sql, other)
+        end
+
+        def increment(operator_sql, amount)
+          raise ArgumentError, "+ and - take a Numeric, got #{amount.inspect}" unless amount.is_a?(Numeric)
+
+          Expression::Increment.new(name, operator_sql, amount)
         end
 
         def compare_ordered(operator_sql, other)
