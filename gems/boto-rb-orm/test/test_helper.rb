@@ -4,6 +4,7 @@
 require "bundler/setup"
 require "minitest/autorun"
 require "boto/orm"
+require "support/allocations"
 
 module OrmTestHelper
   SQLITE_MEMORY_URL = "sqlite::memory:"
@@ -21,3 +22,4 @@ module OrmTestHelper
 end
 
 Minitest::Test.include(OrmTestHelper)
+Minitest::Test.include(AllocationHelper)
