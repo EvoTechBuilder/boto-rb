@@ -32,4 +32,22 @@ class SqliteBusyTimeoutTest < Minitest::Test
     assert_equal 2, @pool.select("SELECT COUNT(*) FROM items").first.first
     assert_equal 5, ticks
   end
+
+  # Read then write in both: deferred transactions would deadlock and SQLite would fail one at once without waiting.
+  def test_two_transactions_that_read_then_write_both_commit
+    Sync do
+      writers = %w[a b].map do |name|
+        Async do
+          @pool.transaction do
+            @pool.select("SELECT COUNT(*) FROM items")
+            sleep(HOLD_SECONDS / 2)
+            @pool.execute("INSERT INTO items (name) VALUES (?)", [name])
+          end
+        end
+      end
+      writers.each(&:wait)
+    end
+
+    assert_equal 2, @pool.select("SELECT COUNT(*) FROM items").first.first
+  end
 end

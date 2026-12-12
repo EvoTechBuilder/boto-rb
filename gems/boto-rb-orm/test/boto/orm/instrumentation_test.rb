@@ -34,7 +34,7 @@ class InstrumentationTest < Minitest::Test
 
     @pool.transaction { @pool.insert("INSERT INTO measured (id) VALUES (?)", [1]) }
 
-    assert_equal ["BEGIN", "INSERT INTO measured (id) VALUES (?)", "COMMIT"], statements
+    assert_equal ["BEGIN IMMEDIATE", "INSERT INTO measured (id) VALUES (?)", "COMMIT"], statements
   end
 
   def test_unsubscribe_stops_the_calls

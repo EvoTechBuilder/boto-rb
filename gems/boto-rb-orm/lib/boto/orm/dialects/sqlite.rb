@@ -13,8 +13,16 @@ module Boto
         # LIKE is already case-insensitive for ASCII in SQLite, so ilike is the same expression.
         LIKE_KEYWORD = "LIKE"
 
+        BEGIN_IMMEDIATE_SQL = "BEGIN IMMEDIATE"
+
         def name
           :sqlite
+        end
+
+        # Takes the write lock at BEGIN: a deferred transaction that reads and then writes cannot wait for the lock
+        # (SQLite answers busy at once to avoid a deadlock), while one that takes it up front waits the busy timeout.
+        def begin_sql
+          BEGIN_IMMEDIATE_SQL
         end
 
         def returning?

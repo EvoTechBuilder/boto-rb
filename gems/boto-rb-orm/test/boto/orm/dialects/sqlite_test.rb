@@ -29,4 +29,8 @@ class SqliteDialectTest < Minitest::Test
   def test_every_isolation_level_is_nil
     %i[read_committed repeatable_read serializable].each { assert_nil dialect.isolation_sql(_1) }
   end
+
+  def test_transactions_begin_immediate
+    assert_equal "BEGIN IMMEDIATE", Boto::Orm::Dialects::Sqlite::INSTANCE.begin_sql
+  end
 end

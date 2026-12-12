@@ -4,7 +4,6 @@ module Boto
   module Orm
     # One transaction on the connection a fiber holds. The outermost one takes the connection; inner ones join it.
     class Transaction
-      BEGIN_SQL = "BEGIN"
       COMMIT_SQL = "COMMIT"
       ROLLBACK_SQL = "ROLLBACK"
       SAVEPOINT_PREFIX = "boto_orm_sp_"
@@ -25,7 +24,7 @@ module Boto
 
       def outer(&block)
         isolation = isolation_sql
-        @pool.execute(BEGIN_SQL)
+        @pool.execute(@pool.dialect.begin_sql)
         scope(isolation, COMMIT_SQL, ROLLBACK_SQL, &block)
       end
 

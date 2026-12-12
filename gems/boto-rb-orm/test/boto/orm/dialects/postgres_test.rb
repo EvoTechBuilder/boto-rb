@@ -40,4 +40,8 @@ class PostgresDialectTest < Minitest::Test
     assert_equal "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ", dialect.isolation_sql(:repeatable_read)
     assert_equal "SET TRANSACTION ISOLATION LEVEL SERIALIZABLE", dialect.isolation_sql(:serializable)
   end
+
+  def test_transactions_begin_plain
+    assert_equal "BEGIN", Boto::Orm::Dialects::Postgres::INSTANCE.begin_sql
+  end
 end

@@ -13,6 +13,8 @@ module Boto
         LIKE_ESCAPES = { "\\" => "\\\\", "%" => "\\%", "_" => "\\_" }.freeze
         ESCAPE_CLAUSE = "ESCAPE '\\'"
 
+        BEGIN_SQL = "BEGIN"
+
         # Plain Hash: the instance is built at boot and used by one thread per process (fibers do not run in parallel).
         def initialize
           @quote_cache = {}
@@ -25,6 +27,10 @@ module Boto
 
         def escape_like(text)
           text.to_s.gsub(LIKE_SPECIAL_PATTERN, LIKE_ESCAPES)
+        end
+
+        def begin_sql
+          BEGIN_SQL
         end
 
         def savepoint_sql(name)
