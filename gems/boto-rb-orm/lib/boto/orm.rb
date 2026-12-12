@@ -10,4 +10,6 @@ module Boto
 end
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
+# Each adapter loads its driver at the top; an app that uses one driver must not load the other.
+loader.do_not_eager_load("#{__dir__}/orm/adapters")
 loader.setup

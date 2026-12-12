@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "support/adapter_contract"
+
+class PostgresAdapterTest < Minitest::Test
+  include AdapterContract
+
+  def open_adapter
+    Boto::Orm::Adapters::Postgres.connect(url: postgres_url_or_skip)
+  end
+
+  def schema_statements
+    [
+      "CREATE TABLE contract_parents (id INTEGER PRIMARY KEY)",
+      "CREATE TABLE contract_items (id SERIAL PRIMARY KEY, label TEXT NOT NULL, code TEXT UNIQUE, " \
+      "quantity INTEGER, active BOOLEAN, amount NUMERIC(10,2), issued_on DATE, happened_at TIMESTAMP, payload JSON, " \
+      "parent_id INTEGER REFERENCES contract_parents(id))"
+    ]
+  end
+
+  def test_timestamp_is_read_as_utc_whatever_the_session_zone
+    @adapter.execute("SET TIME ZONE 'America/Sao_Paulo'")
+    time = Time.utc(2024, 1, 2, 3, 4, 5, 123_456)
+
+    assert_equal time, round_trip("happened_at", :time, time)
+  end
+
+  def test_hash_and_array_binds_are_sent_as_json_text
+    id = @adapter.insert("INSERT INTO contract_items (label, payload) VALUES ($1, $2) RETURNING id", ["a", { "k" => [1] }])
+
+    assert_equal [[{ "k" => [1] }]], @adapter.select("SELECT payload FROM contract_items WHERE id = $1", [id])
+  end
+end
+
+# No server needed: the port is closed on purpose, so this runs without BOTO_TEST_POSTGRES_URL.
+class PostgresConnectionTest < Minitest::Test
+  def test_connection_failure_does_not_carry_the_password
+    error = assert_raises(Boto::Orm::ConnectionError) do
+      Boto::Orm::Adapters::Postgres.connect(host: "127.0.0.1", port: 1, dbname: "boto", password: "secret-pass-xyz")
+    end
+
+    refute_includes error.message, "secret-pass-xyz"
+    assert_nil error.cause
+  end
+end

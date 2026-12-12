@@ -1,0 +1,164 @@
+# frozen_string_literal: true
+
+require "bigdecimal"
+require "date"
+
+# Behaviour both adapters share. The including test defines `open_adapter` (a connected adapter)
+# and `schema_statements` (the fixture tables, in each dialect's DDL).
+module AdapterContract
+  ITEMS = "contract_items"
+  PARENTS = "contract_parents"
+  DROP_STATEMENTS = ["DROP TABLE IF EXISTS contract_items", "DROP TABLE IF EXISTS contract_parents"].freeze
+
+  def setup
+    super
+    @adapter = open_adapter
+    DROP_STATEMENTS.each { @adapter.execute(_1) }
+    schema_statements.each { @adapter.execute(_1) }
+  end
+
+  def teardown
+    super
+    return unless @adapter&.alive?
+
+    DROP_STATEMENTS.each { @adapter.execute(_1) }
+    @adapter.close
+  end
+
+  def test_integer_round_trip
+    assert_equal(-7, round_trip("quantity", :integer, -7))
+  end
+
+  def test_string_round_trip_keeps_unicode
+    assert_equal "ação ✓", round_trip("label", :string, "ação ✓")
+  end
+
+  def test_boolean_round_trip
+    assert_equal true, round_trip("active", :boolean, true)
+    assert_equal false, round_trip("active", :boolean, false)
+  end
+
+  def test_decimal_round_trip_keeps_the_digits
+    ["10.50", "10.55", "1234.56", "-0.01"].each do |text|
+      assert_equal BigDecimal(text), round_trip("amount", :decimal, BigDecimal(text)), text
+    end
+  end
+
+  def test_date_round_trip
+    assert_equal Date.new(2024, 1, 2), round_trip("issued_on", :date, Date.new(2024, 1, 2))
+  end
+
+  def test_time_round_trip_is_utc_with_microseconds
+    read = round_trip("happened_at", :time, Time.utc(2024, 1, 2, 3, 4, 5, 123_456))
+
+    assert_equal Time.utc(2024, 1, 2, 3, 4, 5, 123_456), read
+    assert_predicate read, :utc?
+  end
+
+  def test_json_round_trip
+    assert_equal({ "a" => 1, "b" => [true, nil] }, round_trip("payload", :json, { "a" => 1, "b" => [true, nil] }))
+    assert_equal [1, "x"], round_trip("payload", :json, [1, "x"])
+  end
+
+  def test_nil_comes_back_as_nil_for_every_type
+    assert_nil round_trip("quantity", :integer, nil)
+    assert_nil round_trip("happened_at", :time, nil)
+    assert_nil round_trip("payload", :json, nil)
+  end
+
+  def test_insert_returns_the_id
+    id = insert_item(label: "a")
+
+    assert_kind_of Integer, id
+    assert_operator id, :>, 0
+  end
+
+  def test_execute_returns_the_affected_rows
+    insert_item(label: "a", quantity: 1)
+    insert_item(label: "b", quantity: 1)
+
+    assert_equal 2, @adapter.execute("UPDATE #{q(ITEMS)} SET #{q(:quantity)} = #{q(:quantity)} + 1")
+  end
+
+  def test_unique_violation_does_not_carry_the_value
+    insert_item(label: "a", code: "secret-code-1")
+    error = assert_raises(Boto::Orm::UniqueViolation) { insert_item(label: "b", code: "secret-code-1") }
+
+    refute_includes error.message, "secret-code-1"
+    assert_nil error.cause
+  end
+
+  def test_foreign_key_violation_does_not_carry_the_value
+    error = assert_raises(Boto::Orm::ForeignKeyViolation) { insert_item(label: "a", parent_id: 424_242) }
+
+    refute_includes error.message, "424242"
+  end
+
+  def test_not_null_violation
+    assert_raises(Boto::Orm::NotNullViolation) { insert_item(label: nil) }
+  end
+
+  def test_other_driver_errors_become_the_base_error
+    error = assert_raises(Boto::Orm::Error) { @adapter.select("SELECT * FROM contract_missing") }
+
+    assert_equal Boto::Orm::Error, error.class
+    assert_nil error.cause
+  end
+
+  def test_select_without_block_returns_arrays_in_column_order
+    insert_item(label: "x", quantity: 2)
+
+    rows = @adapter.select("SELECT #{q(:label)}, #{q(:quantity)} FROM #{q(ITEMS)} ORDER BY #{q(:id)}")
+
+    assert_equal [["x", 2]], rows
+    assert_kind_of Array, rows.first
+  end
+
+  def test_select_with_block_yields_arrays
+    insert_item(label: "x", quantity: 2)
+    rows = []
+
+    @adapter.select("SELECT #{q(:label)}, #{q(:quantity)} FROM #{q(ITEMS)}") { rows << _1 }
+
+    assert_equal [["x", 2]], rows
+  end
+
+  def test_alive_until_closed
+    assert_predicate @adapter, :alive?
+
+    @adapter.close
+
+    refute_predicate @adapter, :alive?
+  end
+
+  private
+
+  def dialect
+    @adapter.dialect
+  end
+
+  def q(name)
+    dialect.quote(name)
+  end
+
+  def returning
+    dialect.returning? ? " RETURNING #{q(:id)}" : ""
+  end
+
+  def round_trip(column, type, value)
+    id = insert_item(column.to_sym => value)
+    row = @adapter.select(
+      "SELECT #{q(column)} FROM #{q(ITEMS)} WHERE #{q(:id)} = #{dialect.placeholder(1)}",
+      [id],
+      decoders: [Boto::Orm::Decoder.for(type, dialect.name)]
+    )
+    row.first.first
+  end
+
+  def insert_item(label: "a", **values)
+    values = { label: label, **values }
+    columns = values.keys.map { q(_1) }.join(", ")
+    placeholders = (1..values.size).map { dialect.placeholder(_1) }.join(", ")
+    @adapter.insert("INSERT INTO #{q(ITEMS)} (#{columns}) VALUES (#{placeholders})#{returning}", values.values)
+  end
+end
