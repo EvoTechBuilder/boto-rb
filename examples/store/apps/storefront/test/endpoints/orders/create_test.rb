@@ -4,7 +4,7 @@ require "test_helper"
 
 class Storefront::Orders::CreateTest < Minitest::Test
   def test_create_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       body = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 1)
 

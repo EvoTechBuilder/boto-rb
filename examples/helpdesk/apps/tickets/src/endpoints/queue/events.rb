@@ -2,6 +2,7 @@
 
 # The agents' queue, live: only agents may subscribe. The same subscribe-before-snapshot order as the ticket stream.
 class Tickets::Queue::Events < Boto::Endpoint
+  repository :ticket_repository
   get "/queue/events"
   authorize { |principal| Tickets::Access::Role.agent?(principal) }
   events state: Tickets::QueueStateSchema, ticket: Tickets::TicketSchema
@@ -19,7 +20,7 @@ class Tickets::Queue::Events < Boto::Endpoint
   private
 
   def read_state
-    Tickets::TicketRepository.transaction(isolation: :repeatable) do
+    ticket_repository.transaction(isolation: :repeatable_read) do
       [Tickets::ChannelVersionRepository.current(Tickets::Channel.queue), Tickets::QueueSnapshot.call]
     end
   end

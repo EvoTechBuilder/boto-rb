@@ -4,7 +4,7 @@ require "test_helper"
 
 class Sales::Products::ShowCallTest < Minitest::Test
   def test_call_returns_the_product
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::Products::Show.new.call(id: product.id).name

@@ -4,7 +4,7 @@ require "test_helper"
 
 class Sales::PlaceOrderTest < Minitest::Test
   def test_call
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       input = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 2)
 
@@ -25,7 +25,7 @@ class Sales::PlaceOrderTest < Minitest::Test
   end
 
   def test_fails_when_the_quantity_is_not_positive
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       input = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 0)
 

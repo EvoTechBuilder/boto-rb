@@ -2,6 +2,8 @@
 
 # A card goes to the end of its column. The event is published after the commit, never inside the transaction.
 class Tasks::Cards::Create < Boto::Operation
+  repositories :column_repository, :card_repository
+
   def initialize(input, board_id:)
     super(input)
     @board_id = board_id
@@ -17,12 +19,12 @@ class Tasks::Cards::Create < Boto::Operation
 
   private
 
-  def column_on_board? = Tasks::ColumnRepository.exists?(id: input.column_id, board_id: @board_id)
+  def column_on_board? = column_repository.exists?(id: input.column_id, board_id: @board_id)
 
   def create_in_transaction
-    Tasks::CardRepository.transaction do
-      position = Tasks::CardRepository.count(column_id: input.column_id)
-      card = Tasks::CardRepository.create(board_id: @board_id, column_id: input.column_id, title: input.title,
+    card_repository.transaction do
+      position = card_repository.count(column_id: input.column_id)
+      card = card_repository.create(board_id: @board_id, column_id: input.column_id, title: input.title,
                                           description: input.description, position:)
       [card, Tasks::Boards::Touch.call(@board_id)]
     end

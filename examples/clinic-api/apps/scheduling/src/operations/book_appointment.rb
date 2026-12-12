@@ -3,9 +3,11 @@
 # Books one of the doctor's free slots. The start must be on the shift grid, so every start is aligned and the
 # unique index on (doctor_id, starts_at) decides a race between two requests.
 class Scheduling::BookAppointment < Boto::Operation
+  repositories :doctor_repository, :appointment_repository
+
   def call
     input => {doctor_id:, patient_name:, starts_at:, now:}
-    doctor = Scheduling::DoctorRepository.find(doctor_id)
+    doctor = doctor_repository.find(doctor_id)
     return failure(:doctor_not_found, "doctor #{doctor_id} does not exist") unless doctor
 
     slot = grid_slot(doctor, starts_at, now)
@@ -14,7 +16,7 @@ class Scheduling::BookAppointment < Boto::Operation
     checked = Domain::CheckBooking.call(starts_at: slot.starts_at, ends_at: slot.ends_at, busy: booked_for(doctor_id), now:)
     return checked if checked.failure?
 
-    Scheduling::AppointmentRepository.create(doctor_id:, patient_name:, starts_at: slot.starts_at, ends_at: slot.ends_at,
+    appointment_repository.create(doctor_id:, patient_name:, starts_at: slot.starts_at, ends_at: slot.ends_at,
                                              price: doctor.price)
   rescue Boto::Repository::UniqueViolation
     failure(:conflict, "time already booked")
@@ -29,5 +31,5 @@ class Scheduling::BookAppointment < Boto::Operation
                            slot_minutes: doctor.slot_minutes, busy: [], now:).value.find { _1.starts_at == starts_at }
   end
 
-  def booked_for(doctor_id) = Scheduling::AppointmentRepository.where(doctor_id:)
+  def booked_for(doctor_id) = appointment_repository.where(doctor_id:)
 end

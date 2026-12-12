@@ -2,6 +2,8 @@
 
 # Idempotent: running it again keeps the same demo accounts and resets their passwords.
 class Tickets::Demo::Seed < Boto::Operation
+  repository :user_repository
+
   def initialize(env:)
     super()
     @env = env
@@ -22,9 +24,9 @@ class Tickets::Demo::Seed < Boto::Operation
 
   def seed_user(email, password, role:, name:)
     attrs = { name:, role:, password_digest: Boto::Security::Password.hash(password), demo: true }
-    user = Tickets::UserRepository.find_by(:email, email)
-    return Tickets::UserRepository.update(user.id, **attrs) if user
+    user = user_repository.find_by(:email, email)
+    return user_repository.update(user.id, **attrs) if user
 
-    Tickets::UserRepository.create(email:, **attrs)
+    user_repository.create(email:, **attrs)
   end
 end

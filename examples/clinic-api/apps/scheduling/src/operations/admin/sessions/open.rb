@@ -3,6 +3,7 @@
 # demo_enabled comes from the endpoint: a demo administrator signs in only while BOTO_DEMO=1, and otherwise fails
 # like a wrong password.
 class Scheduling::Admin::Sessions::Open < Boto::Operation
+  repository :administrator_repository
   # Checked when no administrator has the email, so the answer takes as long as a wrong password and does not tell
   # which emails have an account.
   UNKNOWN_ADMIN_DIGEST = Boto::Security::Password.hash(SecureRandom.hex(16))
@@ -13,7 +14,7 @@ class Scheduling::Admin::Sessions::Open < Boto::Operation
   end
 
   def call
-    admin = Scheduling::AdministratorRepository.find_by(:email, input.email.strip.downcase)
+    admin = administrator_repository.find_by(:email, input.email.strip.downcase)
     valid = Boto::Security::Password.verify(input.password, admin&.password_digest || UNKNOWN_ADMIN_DIGEST)
     return failure(:invalid_credentials, "invalid email or password") unless valid && admin && demo_allowed?(admin)
 

@@ -4,7 +4,7 @@ require "test_helper"
 
 class Sales::Products::ShowTest < Minitest::Test
   def test_get_products_id
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = Rack::MockRequest.new(APP).get("/products/#{product.id}", "HTTP_AUTHORIZATION" => "Bearer test-token")

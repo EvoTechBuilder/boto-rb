@@ -2,6 +2,7 @@
 
 # Idempotent: running it again keeps the same rows and resets the demo administrator's password.
 class Scheduling::Demo::Seed < Boto::Operation
+  repositories :specialty_repository, :doctor_repository, :partner_repository, :administrator_repository
   SPECIALTIES = %w[Cardiologia Dermatologia Pediatria].freeze
   # Shifts are whole hours; slot_minutes is the length of one appointment.
   DOCTORS = [
@@ -32,27 +33,27 @@ class Scheduling::Demo::Seed < Boto::Operation
   private
 
   def find_or_create_specialty(name)
-    Scheduling::SpecialtyRepository.find_by(:name, name) || Scheduling::SpecialtyRepository.create(name:)
+    specialty_repository.find_by(:name, name) || specialty_repository.create(name:)
   end
 
   def seed_doctor(entry)
-    return if Scheduling::DoctorRepository.find_by(:name, entry[:name])
+    return if doctor_repository.find_by(:name, entry[:name])
 
     specialty = find_or_create_specialty(entry[:specialty])
-    Scheduling::DoctorRepository.create(**entry.except(:specialty), specialty_id: specialty.id)
+    doctor_repository.create(**entry.except(:specialty), specialty_id: specialty.id)
   end
 
   def seed_partner
     digest = Scheduling::Partners::Key.digest(Scheduling::Demo::Accounts::PARTNER_KEY)
-    Scheduling::PartnerRepository.find_by(:key_digest, digest) ||
-      Scheduling::PartnerRepository.create(name: "Demo partner", key_digest: digest, demo: true)
+    partner_repository.find_by(:key_digest, digest) ||
+      partner_repository.create(name: "Demo partner", key_digest: digest, demo: true)
   end
 
   def seed_administrator
     attrs = { password_digest: Boto::Security::Password.hash(Scheduling::Demo::Accounts::ADMIN_PASSWORD), demo: true }
-    admin = Scheduling::AdministratorRepository.find_by(:email, Scheduling::Demo::Accounts::ADMIN_EMAIL)
-    return Scheduling::AdministratorRepository.update(admin.id, **attrs) if admin
+    admin = administrator_repository.find_by(:email, Scheduling::Demo::Accounts::ADMIN_EMAIL)
+    return administrator_repository.update(admin.id, **attrs) if admin
 
-    Scheduling::AdministratorRepository.create(email: Scheduling::Demo::Accounts::ADMIN_EMAIL, **attrs)
+    administrator_repository.create(email: Scheduling::Demo::Accounts::ADMIN_EMAIL, **attrs)
   end
 end

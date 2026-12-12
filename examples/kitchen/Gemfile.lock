@@ -40,11 +40,14 @@ GEM
       falcon (~> 0.57)
     boto-rb-data (2.6.0)
       boto-rb (= 2.6.0)
-      sequel (~> 5.0)
+      boto-rb-orm (= 2.6.0)
     boto-rb-management-ui (2.6.0)
       boto-rb (= 2.6.0)
       boto-rb-data (= 2.6.0)
       boto-rb-security (= 2.6.0)
+    boto-rb-orm (2.6.0)
+      bigdecimal
+      zeitwerk (~> 2.7)
     boto-rb-redis (2.6.0)
       boto-rb-security (= 2.6.0)
       connection_pool (~> 3.0)
@@ -123,8 +126,6 @@ GEM
       connection_pool
     samovar (2.5.1)
       console (~> 1.0)
-    sequel (5.111.1)
-      bigdecimal
     sqlite3 (2.10.2)
       mini_portile2 (~> 2.8.0)
     sqlite3 (2.10.2-aarch64-linux-gnu)
@@ -188,6 +189,7 @@ CHECKSUMS
   boto-rb-cli (2.6.0) sha256=63d53b4aeeb7848726ba621eeee325c429457ef27709fea30f9559294e4cef4e
   boto-rb-data (2.6.0) sha256=8e6b3b0c98da363b271f129e3bd479e2d8ff4b9d53017fd008814d08ed026e7c
   boto-rb-management-ui (2.6.0) sha256=8d6123614e94cd7bbfbcf695d2ab53dd241a55aefae04b1b068250b3c7826628
+  boto-rb-orm (2.6.0) sha256=e213b15ce83bba829e2353517fbd4821f7fa7def9ca629ff6116ce9c39e5fe6f
   boto-rb-redis (2.6.0) sha256=f6978965ba6c5eca9befa302fec0814ab27902637b05bc54e29f72d082f5bf80
   boto-rb-security (2.6.0) sha256=92e2268de12a63e6bc98b8bb76af314d95ec896dca453f2506ed86bba3db7cbb
   boto-rb-telemetry (2.6.0) sha256=d80accd1a4bf92e8cdef7d08e655a07debdb86948ce72875b37c44b96a1dcf92
@@ -227,7 +229,6 @@ CHECKSUMS
   rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
   redis-client (0.31.0) sha256=6820cb2a21e6795a823141f50fd25e655de2b8dc8ff833b43509a27b0263fd75
   samovar (2.5.1) sha256=8a9fc41eb8868084f0321eb41678c485cfbc7d282fb306c0be67c3284b1d2394
-  sequel (5.111.1) sha256=0dfe8b7e2d517e195604e62a8e531b29c451ce749aabc02178828c33a95d8b06
   sqlite3 (2.10.2) sha256=f1ea68cd3287f8a49f39a088ac9e4bd0ef4e7f394c3d4a60dd4c7e44b0566964
   sqlite3 (2.10.2-aarch64-linux-gnu) sha256=e9aea2c2b3476fc875dd8a89313a9a2862818519c0186bfb5b56d6f57bb08d98
   sqlite3 (2.10.2-aarch64-linux-musl) sha256=4986fc40cdf21342362b72a941df28e95cfe0e644f3ad2532d948b157c39dbee

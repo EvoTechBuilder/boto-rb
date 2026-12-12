@@ -8,7 +8,7 @@ class Sales::Orders::CreateTest < Minitest::Test
   end
 
   def test_post_orders
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = post_order(%({"product_id":#{product.id},"quantity":2}))
@@ -25,7 +25,7 @@ class Sales::Orders::CreateTest < Minitest::Test
   end
 
   def test_post_orders_with_zero_quantity_is_422
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = post_order(%({"product_id":#{product.id},"quantity":0}))

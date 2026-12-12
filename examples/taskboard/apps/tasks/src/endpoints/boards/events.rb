@@ -3,6 +3,7 @@
 # Subscribes before it reads the snapshot: an event published in between waits in the queue, and forward skips the
 # ones at or before the snapshot's version, which the snapshot already shows.
 class Tasks::Boards::Events < Boto::Endpoint
+  repository :board_repository
   get "/boards/:id/events"
   param :id, Integer
   authorize { |principal, id:| Tasks::MembershipRepository.member?(board_id: id, account_id: principal[:sub]) }
@@ -23,8 +24,8 @@ class Tasks::Boards::Events < Boto::Endpoint
   # One read for both, so a change committed in between is either in the snapshot or after its version, never both.
   # SQLite reads a transaction from one snapshot; Postgres needs repeatable read for that (SQLite ignores the option).
   def read_state(id)
-    Tasks::BoardRepository.transaction(isolation: :repeatable) do
-      [Tasks::BoardRepository.find!(id).version.to_i, Tasks::Boards::Snapshot.call(id)]
+    board_repository.transaction(isolation: :repeatable_read) do
+      [board_repository.find!(id).version.to_i, Tasks::Boards::Snapshot.call(id)]
     end
   end
 end

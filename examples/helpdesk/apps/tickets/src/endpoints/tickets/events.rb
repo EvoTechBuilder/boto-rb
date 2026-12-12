@@ -3,6 +3,7 @@
 # The conversation of a ticket, live. Subscribes before it reads the snapshot, so a change committed in between waits in
 # the queue. A client that reconnects with the version it already has gets no snapshot: the events after it come alone.
 class Tickets::Tickets::Events < Boto::Endpoint
+  repository :ticket_repository
   get "/tickets/:id/events"
   param :id, Integer
   authorize { |principal, id:| Tickets::Access::Ticket.visible?(Tickets::TicketRepository.find(id), principal) }
@@ -22,7 +23,7 @@ class Tickets::Tickets::Events < Boto::Endpoint
 
   # One read for the version and the state: a change committed in between is either in the snapshot or after its version.
   def read_state(id)
-    Tickets::TicketRepository.transaction(isolation: :repeatable) do
+    ticket_repository.transaction(isolation: :repeatable_read) do
       [Tickets::ChannelVersionRepository.current(Tickets::Channel.ticket(id)), Tickets::TicketSnapshot.call(id)]
     end
   end

@@ -3,16 +3,17 @@
 # Moves an order one step. The request names the status the cook saw (from): a stale screen gets a conflict instead of
 # skipping a step. The event goes out after the update, like the placing of an order.
 class Kitchen::Orders::AdvanceStatus < Boto::Operation
+  repository :order_repository
   include Kitchen::Orders::Announce
 
   def call
-    order = Kitchen::OrderRepository.find(input[:id]) or return failure(:not_found, "no order #{input[:id]}")
+    order = order_repository.find(input[:id]) or return failure(:not_found, "no order #{input[:id]}")
     return failure(:conflict, "the order is already #{order.status}") unless order.status == input[:from]
 
     moved = Menu::AdvanceOrder.call(status: order.status, role: input[:role])
     return refusal(moved.failure) if moved.failure?
 
-    data = Kitchen::Orders::Present.call(Kitchen::OrderRepository.update(order.id, status: moved.value))
+    data = Kitchen::Orders::Present.call(order_repository.update(order.id, status: moved.value))
     announce(data)
     success(data)
   end

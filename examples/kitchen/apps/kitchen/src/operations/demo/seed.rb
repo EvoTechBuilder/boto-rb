@@ -3,6 +3,7 @@
 # Idempotent: running it again keeps the same rows. The menu is always seeded; the demo accounts only with BOTO_DEMO=1,
 # and each run resets their password to the demo one.
 class Kitchen::Demo::Seed < Boto::Operation
+  repositories :dish_repository, :user_repository
   # Prices in reais; prep_minutes is the time the station needs for one unit.
   DISHES = [
     { name: "Costela ao fogo", station: "grill", price: BigDecimal("58.00"), prep_minutes: 25 },
@@ -29,16 +30,16 @@ class Kitchen::Demo::Seed < Boto::Operation
   private
 
   def seed_dish(entry)
-    return if Kitchen::DishRepository.find_by(:name, entry[:name])
+    return if dish_repository.find_by(:name, entry[:name])
 
-    Kitchen::DishRepository.create(**entry)
+    dish_repository.create(**entry)
   end
 
   def seed_account(account)
     attrs = { password_digest: Boto::Security::Password.hash(account[:password]), role: account[:role], demo: true }
-    user = Kitchen::UserRepository.find_by(:email, account[:login])
-    return Kitchen::UserRepository.update(user.id, **attrs) if user
+    user = user_repository.find_by(:email, account[:login])
+    return user_repository.update(user.id, **attrs) if user
 
-    Kitchen::UserRepository.create(email: account[:login], **attrs)
+    user_repository.create(email: account[:login], **attrs)
   end
 end
