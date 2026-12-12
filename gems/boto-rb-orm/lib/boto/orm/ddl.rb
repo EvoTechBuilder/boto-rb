@@ -30,7 +30,9 @@ module Boto
 
       # SQLite needs the indexes of the column to drop them first, so they are read here.
       def drop_column(table, column)
-        run(@generator.drop_column(table, column, @pool.schema.indexes(table)))
+        return run(@generator.drop_column(table, column, @pool.schema.indexes(table))) unless rebuild_drop?(table, column)
+
+        rebuild(table) { |definition| definition.with(columns: definition.columns.reject { _1.name == column.to_sym }) }
       end
 
       def rename_column(table, old_name, new_name)
@@ -49,7 +51,11 @@ module Boto
       def add_foreign_key(table, column, target, type:, null: true, on_delete: nil)
         column_def = ColumnDef.build(column, type, null: null)
         foreign_key = ForeignKeyDef.new(column: column.to_sym, target: target.to_sym, on_delete: on_delete)
-        run(@generator.add_foreign_key(table, column_def, foreign_key))
+        return run(@generator.add_foreign_key(table, column_def, foreign_key)) unless database_type == :sqlite
+
+        rebuild(table) do |definition|
+          definition.with(columns: [*definition.columns, column_def], foreign_keys: [*definition.foreign_keys, foreign_key])
+        end
       end
 
       def alter_table(table, &block)
@@ -64,6 +70,17 @@ module Boto
 
       def run(statements)
         @pool.transaction { statements.each { @pool.execute(_1) } }
+      end
+
+      # The rebuild opens its own transaction, so it cannot run inside run's.
+      def rebuild(table, &change)
+        SqliteRebuild.new(@pool, table).call(&change)
+      end
+
+      def rebuild_drop?(table, column)
+        return false unless database_type == :sqlite
+
+        SqliteRebuild::Definition.constrained?(SqliteRebuild::Definition.read(@pool, table), column.to_sym)
       end
     end
   end

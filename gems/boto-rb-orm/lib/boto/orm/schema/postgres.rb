@@ -44,8 +44,28 @@ module Boto
           ORDER BY i.relname
         SQL
 
+        # shortcut: one-column keys only (the DDL makes no others), upgrade when a composite key must be read.
+        FOREIGN_KEYS_SQL = <<~SQL
+          SELECT a.attname::text, rt.relname::text, ra.attname::text, k.confdeltype::text
+          FROM pg_catalog.pg_constraint k
+          JOIN pg_catalog.pg_class t ON t.oid = k.conrelid
+          JOIN pg_catalog.pg_namespace n ON n.oid = t.relnamespace
+          JOIN pg_catalog.pg_class rt ON rt.oid = k.confrelid
+          JOIN pg_catalog.pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+          JOIN pg_catalog.pg_attribute ra ON ra.attrelid = k.confrelid AND ra.attnum = k.confkey[1]
+          WHERE k.contype = 'f' AND array_length(k.conkey, 1) = 1
+            AND n.nspname = current_schema() AND t.relname = $1::text
+          ORDER BY k.conname
+        SQL
+        # confdeltype codes: a is NO ACTION (nil here), r RESTRICT, c CASCADE, n SET NULL.
+        ON_DELETE = { "a" => nil, "r" => :restrict, "c" => :cascade, "n" => :set_null }.freeze
+
         def tables
           @pool.select(TABLES_SQL).map { _1.first.to_sym }
+        end
+
+        def foreign_keys(table)
+          @pool.select(FOREIGN_KEYS_SQL, [table.to_s]).map { foreign_key_from(_1) }
         end
 
         def columns(table)
@@ -70,6 +90,13 @@ module Boto
         def column_from(row)
           _table, name, db_type, nullable, default, primary_key = row
           build_column(name, db_type, nullable, default, primary_key)
+        end
+
+        # Row: column, referenced table, referenced column, on delete code.
+        def foreign_key_from(row)
+          column, target, target_column, on_delete = row
+          ForeignKey.new(column: column.to_sym, table: target.to_sym, target_column: target_column.to_sym,
+                         on_delete: ON_DELETE.fetch(on_delete) { raise Error, "unsupported ON DELETE action" })
         end
       end
     end

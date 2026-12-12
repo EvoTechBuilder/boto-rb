@@ -39,13 +39,14 @@ class DdlSqliteGeneratorTest < Minitest::Test
     assert_equal [%(ALTER TABLE "orders" DROP COLUMN "code")], generator.drop_column(:orders, :code, [])
   end
 
-  def test_add_foreign_key_is_refused_until_the_table_rebuild_exists
-    foreign_key = Boto::Orm::Ddl::ForeignKeyDef.new(column: :customer_id, target: :customers, on_delete: nil)
-    error = assert_raises(NotImplementedError) do
-      generator.add_foreign_key(:orders, column_def(:customer_id, "integer"), foreign_key)
-    end
+  def test_rename_table
+    assert_equal [%(ALTER TABLE "orders__boto_rebuild" RENAME TO "orders")],
+                 generator.rename_table(:orders__boto_rebuild, :orders)
+  end
 
-    assert_includes error.message, "task 9b"
+  def test_copy_rows_names_the_same_columns_on_both_sides
+    assert_equal [%(INSERT INTO "new" ("id", "code") SELECT "id", "code" FROM "orders")],
+                 generator.copy_rows(:orders, :new, %i[id code])
   end
 
   private

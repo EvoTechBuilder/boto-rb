@@ -6,6 +6,8 @@ module Boto
       # PRAGMA table_info and index_list. Table and index names go in as quoted identifiers, never as raw text.
       class Sqlite < Schema
         TABLES_SQL = "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_' ORDER BY name"
+        # NO ACTION is the default, so it is nil here, as the DDL reads it.
+        ON_DELETE = { "CASCADE" => :cascade, "RESTRICT" => :restrict, "SET NULL" => :set_null, "NO ACTION" => nil }.freeze
 
         def tables
           @pool.select(TABLES_SQL).map { _1.first.to_sym }
@@ -19,10 +21,21 @@ module Boto
           @pool.select("PRAGMA index_list(#{quote(table)})").map { index_from(_1) }
         end
 
+        def foreign_keys(table)
+          @pool.select("PRAGMA foreign_key_list(#{quote(table)})").map { foreign_key_from(_1) }
+        end
+
         private
 
         def quote(name)
           @pool.dialect.quote(name)
+        end
+
+        # Row: id, seq, table, from, to (nil when the key names the parent's primary key), on_update, on_delete, match.
+        def foreign_key_from(row)
+          _id, _seq, target, column, target_column, _on_update, on_delete, _match = row
+          ForeignKey.new(column: column.to_sym, table: target.to_sym, target_column: target_column&.to_sym,
+                         on_delete: ON_DELETE.fetch(on_delete) { raise Error, "unsupported ON DELETE action" })
         end
 
         # Row: cid, name, type, notnull, dflt_value, pk (the position in the key, 0 when not in it).

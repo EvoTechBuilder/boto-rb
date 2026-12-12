@@ -174,6 +174,27 @@ module DdlContract
     assert_nil index_named(:ddl_customers, :ddl_customers_code_idx)
   end
 
+  def test_add_foreign_key_adds_the_column_and_cascades
+    ddl.create_table(:ddl_customers) { primary_key(:id) }
+    ddl.create_table(:ddl_orders) { primary_key(:id) }
+
+    ddl.add_foreign_key(:ddl_orders, :customer_id, :ddl_customers, type: "integer", on_delete: :cascade)
+    insert_customer_and_order
+
+    @pool.execute("DELETE FROM ddl_customers WHERE id = 1")
+
+    assert_equal [[0]], @pool.select("SELECT count(*) FROM ddl_orders")
+  end
+
+  def test_alter_table_block_adds_the_foreign_key
+    ddl.create_table(:ddl_customers) { primary_key(:id) }
+    ddl.create_table(:ddl_orders) { primary_key(:id) }
+
+    ddl.alter_table(:ddl_orders) { add_foreign_key(:customer_id, :ddl_customers, type: "integer") }
+
+    assert_includes column_names(:ddl_orders), :customer_id
+  end
+
   def test_drop_table
     ddl.create_table(:ddl_customers) { primary_key(:id) }
 

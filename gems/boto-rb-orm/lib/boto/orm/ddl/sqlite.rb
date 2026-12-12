@@ -3,13 +3,13 @@
 module Boto
   module Orm
     class Ddl
-      # SQLite statements. Changing a foreign key needs the table rebuild, which is not written yet.
+      # SQLite statements. Adding a foreign key or dropping a key column is not ALTER TABLE here: SqliteRebuild builds
+      # the table again, with the statements below.
       class Sqlite
         include Common
 
         IDENTITY_SUFFIX = "NOT NULL PRIMARY KEY AUTOINCREMENT"
         BOOLEANS = { true => "1", false => "0" }.freeze
-        ADD_FOREIGN_KEY_MESSAGE = "add_foreign_key on SQLite needs the table rebuild (task 9b)"
 
         # ADD COLUMN cannot carry UNIQUE on SQLite, so the constraint becomes a unique index.
         def add_column(table, column)
@@ -24,8 +24,13 @@ module Boto
           holding.flat_map { drop_index(_1.name) } + super
         end
 
-        def add_foreign_key(_table, _column, _foreign_key)
-          raise NotImplementedError, ADD_FOREIGN_KEY_MESSAGE
+        def rename_table(from, to)
+          ["ALTER TABLE #{quote(from)} RENAME TO #{quote(to)}"]
+        end
+
+        def copy_rows(from, to, columns)
+          list = column_list(columns)
+          ["INSERT INTO #{quote(to)} (#{list}) SELECT #{list} FROM #{quote(from)}"]
         end
       end
     end

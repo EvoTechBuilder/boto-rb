@@ -23,6 +23,7 @@ module Boto
           when String then quoted(value.gsub(QUOTE, ESCAPED_QUOTE))
           when Time then quoted(value.getutc.strftime(TIME_FORMAT))
           when Date then date_literal(value)
+          when RawDefault then value.sql
           else unsupported(value)
           end
         end

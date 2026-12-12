@@ -8,9 +8,12 @@ require "tmpdir"
 module SchemaContract
   ITEMS = :schema_items
   BLOBS = :schema_blobs
+  ORDERS = :schema_orders
   ODD_TABLE = :'odd"table'
+  # The child goes first: a parent with rows still referenced cannot be dropped.
   DROP_STATEMENTS = [
-    "DROP TABLE IF EXISTS schema_items", "DROP TABLE IF EXISTS schema_blobs", "DROP TABLE IF EXISTS \"odd\"\"table\""
+    "DROP TABLE IF EXISTS schema_orders", "DROP TABLE IF EXISTS schema_items", "DROP TABLE IF EXISTS schema_blobs",
+    "DROP TABLE IF EXISTS \"odd\"\"table\""
   ].freeze
 
   def setup_schema_tables
@@ -20,6 +23,8 @@ module SchemaContract
     @pool.execute("CREATE INDEX schema_items_amount_day ON schema_items (amount, issued_on)")
     @pool.execute("CREATE TABLE schema_blobs (id INTEGER PRIMARY KEY NOT NULL, payload #{json_type}, data #{blob_type})")
     @pool.execute('CREATE TABLE "odd""table" (id INTEGER PRIMARY KEY NOT NULL)')
+    @pool.execute("CREATE TABLE schema_orders (id INTEGER PRIMARY KEY NOT NULL, item_id INTEGER REFERENCES schema_items (id) " \
+                  "ON DELETE CASCADE, other_id INTEGER REFERENCES schema_items (id))")
   end
 
   def items_ddl
@@ -79,6 +84,18 @@ module SchemaContract
     assert indexes[:schema_items_code].unique
     assert_equal [:amount, :issued_on], indexes[:schema_items_amount_day].columns
     refute indexes[:schema_items_amount_day].unique
+  end
+
+  def test_foreign_keys_report_the_column_target_and_action
+    keys = @pool.schema.foreign_keys(ORDERS).sort_by { _1.column.to_s }
+
+    assert_equal [Boto::Orm::ForeignKey.new(column: :item_id, table: ITEMS, target_column: :id, on_delete: :cascade),
+                  Boto::Orm::ForeignKey.new(column: :other_id, table: ITEMS, target_column: :id, on_delete: nil)], keys
+  end
+
+  def test_foreign_keys_of_a_table_without_any_is_empty
+    assert_empty @pool.schema.foreign_keys(ITEMS)
+    assert_empty @pool.schema.foreign_keys(:schema_missing)
   end
 
   def test_columns_by_table_matches_one_lookup_per_table
