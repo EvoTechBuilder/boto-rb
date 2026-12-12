@@ -27,6 +27,7 @@ module Boto
 
       # The query hook watches the pool only after the repositories check, so a failed boot leaves nothing watched.
       def start
+        Boto::Repository::Accessors.resolve_all!(@namespace)
         database = open_connection
         check_repositories(database)
         Boto::Database::QueryHook.watch(database)
