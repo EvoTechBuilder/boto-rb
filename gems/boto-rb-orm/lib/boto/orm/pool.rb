@@ -22,6 +22,7 @@ module Boto
         @owner_key = :"boto_orm_owner_#{object_id}"
         @executor = Query::Executor.new(self)
         @schema = Schema.for(self)
+        @ddl = Ddl.new(self)
       end
 
       def dialect
@@ -32,7 +33,7 @@ module Boto
         Query.new(table: table, dialect: dialect, executor: @executor)
       end
 
-      attr_reader :schema
+      attr_reader :schema, :ddl
 
       def select(sql, binds = EMPTY_BINDS, decoders: nil, &block)
         with_connection { |adapter| @instrumentation.measure(sql) { adapter.select(sql, binds, decoders: decoders, &block) } }

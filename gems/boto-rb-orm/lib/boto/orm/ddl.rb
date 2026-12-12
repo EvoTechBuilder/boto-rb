@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+module Boto
+  module Orm
+    # The DDL of one pool. Each method generates its statements first, so a bad argument raises before any SQL
+    # runs, and then runs them in one transaction. Migrations run at boot, so clear code matters more than allocations.
+    class Ddl
+      GENERATORS = { sqlite: Sqlite, postgres: Postgres }.freeze
+
+      def initialize(pool)
+        @pool = pool
+        @generator = GENERATORS.fetch(pool.dialect.name).new(pool.dialect)
+      end
+
+      def database_type
+        @pool.dialect.name
+      end
+
+      def create_table(name, &block)
+        run(@generator.create_table(TableBuilder.build(name, &block)))
+      end
+
+      def drop_table(name)
+        run(@generator.drop_table(name))
+      end
+
+      def add_column(table, column, sql_type, **options)
+        run(@generator.add_column(table, ColumnDef.build(column, sql_type, **options)))
+      end
+
+      # SQLite needs the indexes of the column to drop them first, so they are read here.
+      def drop_column(table, column)
+        run(@generator.drop_column(table, column, @pool.schema.indexes(table)))
+      end
+
+      def rename_column(table, old_name, new_name)
+        run(@generator.rename_column(table, old_name, new_name))
+      end
+
+      def add_index(table, columns, name:, unique: false)
+        run(@generator.add_index(IndexDef.new(table: table, name: name, columns: Array(columns), unique: unique)))
+      end
+
+      # The table and the columns are only there for the call shape of Sequel's: the name identifies the index.
+      def drop_index(_table, _columns, name:)
+        run(@generator.drop_index(name))
+      end
+
+      def add_foreign_key(table, column, target, type:, null: true, on_delete: nil)
+        column_def = ColumnDef.build(column, type, null: null)
+        foreign_key = ForeignKeyDef.new(column: column.to_sym, target: target.to_sym, on_delete: on_delete)
+        run(@generator.add_foreign_key(table, column_def, foreign_key))
+      end
+
+      def alter_table(table, &block)
+        AlterTable.new(self, table).instance_exec(&block)
+      end
+
+      def execute(sql)
+        @pool.execute(sql)
+      end
+
+      private
+
+      def run(statements)
+        @pool.transaction { statements.each { @pool.execute(_1) } }
+      end
+    end
+  end
+end
