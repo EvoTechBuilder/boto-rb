@@ -37,11 +37,6 @@ module Boto
         generator = id? && id_generator
         generator ? { id: generator.call } : {}
       end
-
-      # Injected through id_generator=, so a test can fix the ids; the default follows the project's ids.
-      def id_generator
-        @id_generator || Mapping::IdGenerator.for(mapper.entity.compile!.ids)
-      end
     end
   end
 end

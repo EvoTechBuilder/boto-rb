@@ -2,7 +2,7 @@
 
 module Boto
   class Repository
-    # Write methods, extended into every repository. Fields are checked against the entity, and id and the
+    # Write methods, included into every repository. Fields are checked against the entity, and id and the
     # timestamps are managed here, so a caller can never set them.
     module Writing
       MANAGED_FIELDS = %i[id created_at updated_at].freeze

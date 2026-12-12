@@ -2,7 +2,7 @@
 
 module Boto
   class Repository
-    # Read methods, extended into every repository. Filter keys and order fields are checked against the entity
+    # Read methods, included into every repository. Filter keys and order fields are checked against the entity
     # before they reach the statements, so a value from a request can never pick a column the entity does not declare.
     module Reading
       NO_BINDS = [].freeze
@@ -45,14 +45,14 @@ module Boto
         filtered(filters).count
       end
 
-      private
-
       # The builder of this repository: its finals run through a QueryExecutor on the current connection.
       def query
         raise ArgumentError, QUERY_BLOCK_MESSAGE if block_given?
 
         statements.query(QueryExecutor.new(database, reader))
       end
+
+      private
 
       def filtered(filters)
         builder = query

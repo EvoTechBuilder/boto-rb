@@ -3,10 +3,16 @@
 module Boto
   # Read access to one table, with rows mapped to an entity: a Data, or a Boto::Model. Repositories are classes,
   # each one a direct subclass of Boto::Repository, because the boot check finds them through Class#subclasses.
+  # Their methods are written as instance methods; the class calls them through one shared frozen instance.
   class Repository
-    extend Reading
-    extend Writing
-    extend ModelWriting
+    include Reading
+    include Writing
+    include ModelWriting
+    include ClassState
+    extend InstanceDelegation
+
+    delegate_modules Reading, Writing, ModelWriting
+    private_class_method :query
 
     DEFAULT_CLOCK = -> { Time.now }
 
@@ -65,37 +71,19 @@ module Boto
 
       private
 
-      def mapper_for(entity_class)
-        return Mapping::ModelMapper.new(entity_class) if entity_class < Boto::Model
+      # Injected through id_generator=, so a test can fix the ids; the default follows the project's ids.
+      def id_generator = @id_generator || Mapping::IdGenerator.for(mapper.entity.compile!.ids)
 
-        Boto::Database::EntityMapper.new(entity_class)
-      end
-
-      def define_finder(member)
-        name = :"find_by_#{member}"
-        define_singleton_method(name) { |value, includes: nil| find_by(member, value, includes:) }
-        name
+      # Asked on every call, never memorized: a reload replaces the connection.
+      def database
+        Boto::Database::Connections.for(namespace)
       end
 
       def mapper
         @mapper || bind!
       end
 
-      # Builds the mapper and the finders from the entity as it is now. A finder of a member that went away is removed.
-      def bind!
-        raise MissingDeclarationError, "#{name} has no entity; declare it with `entity YourData`" if @entity_class.nil?
-
-        @mapper = mapper_for(@entity_class)
-        @finder_names&.each { singleton_class.remove_method(_1) }
-        @finder_names = @mapper.members.map { define_finder(_1) }
-        @mapper
-      end
-
-      def model_entity? = @entity_class < Boto::Model
-
-      def table_name
-        @table || raise(MissingDeclarationError, "#{name} has no table; declare it with `table :name`")
-      end
+      def reader = statements.reader
 
       # By-id calls on a model without id: the row has no id to look it up by.
       def require_id!
@@ -112,11 +100,32 @@ module Boto
         raise MissingDeclarationError, "#{name} is not prepared: call prepare! with its database first"
       end
 
-      def reader = statements.reader
+      def mapper_for(entity_class)
+        return Mapping::ModelMapper.new(entity_class) if entity_class < Boto::Model
 
-      # Asked on every call, never memorized: a reload replaces the connection.
-      def database
-        Boto::Database::Connections.for(namespace)
+        Boto::Database::EntityMapper.new(entity_class)
+      end
+
+      def define_finder(member)
+        name = :"find_by_#{member}"
+        define_singleton_method(name) { |value, includes: nil| shared_instance.find_by(member, value, includes:) }
+        name
+      end
+
+      # Builds the mapper and the finders from the entity as it is now. A finder of a member that went away is removed.
+      def bind!
+        raise MissingDeclarationError, "#{name} has no entity; declare it with `entity YourData`" if @entity_class.nil?
+
+        @mapper = mapper_for(@entity_class)
+        @finder_names&.each { singleton_class.remove_method(_1) }
+        @finder_names = @mapper.members.map { define_finder(_1) }
+        @mapper
+      end
+
+      def model_entity? = @entity_class < Boto::Model
+
+      def table_name
+        @table || raise(MissingDeclarationError, "#{name} has no table; declare it with `table :name`")
       end
 
       # The project owning the class is the first segment of its name (Catalogo::ProductRepository -> Catalogo).
