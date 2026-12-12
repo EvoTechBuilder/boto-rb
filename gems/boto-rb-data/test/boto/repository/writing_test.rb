@@ -174,6 +174,22 @@ class WritingTest < Minitest::Test
     assert_equal 1, PRODUCT_REPO.count
   end
 
+  def test_isolation_inside_a_test_transaction_runs_instead_of_raising
+    PRODUCT_REPO.test_transaction do
+      PRODUCT_REPO.transaction(isolation: :repeatable_read) { PRODUCT_REPO.create(name: "Caneca", price: 39.9) }
+
+      assert_equal 1, PRODUCT_REPO.count
+    end
+
+    assert_equal 0, PRODUCT_REPO.count
+  end
+
+  def test_isolation_inside_a_plain_transaction_still_raises
+    assert_raises(ArgumentError) do
+      PRODUCT_REPO.transaction { PRODUCT_REPO.transaction(isolation: :repeatable_read) { 1 } }
+    end
+  end
+
   def test_transaction_refuses_options_other_than_isolation_and_savepoint
     error = assert_raises(ArgumentError) { PRODUCT_REPO.transaction(rollback: :always) { 1 } }
 

@@ -51,6 +51,7 @@ module Boto
       # The previous value is restored, so a nested transaction keeps the flag until the outer one ends.
       def transaction(**options, &)
         refuse_unknown_transaction_options!(options)
+        options = options.except(:isolation) if in_test_transaction?
         mark_fiber(true) { database.transaction(**options, &) }
       end
 
@@ -67,6 +68,12 @@ module Boto
         return if unknown.empty?
 
         raise ArgumentError, "transaction takes isolation: and savepoint:, got #{unknown.join(", ")}"
+      end
+
+      # Inside test_transaction the code's transaction is nested, and only the outermost one can set the isolation;
+      # the test runs one connection at a time, so dropping it there changes nothing the test can see.
+      def in_test_transaction?
+        Fiber[Boto::Concurrency::TRANSACTION_KEY] == Boto::Concurrency::TEST_TRANSACTION
       end
 
       # Checked before mark_fiber: raising inside it would restore a nil mark over the outer one.
