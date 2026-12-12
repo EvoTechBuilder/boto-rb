@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+module Boto
+  module Orm
+    # Lends connections to the fibers that query. A fiber keeps one only while it runs a transaction.
+    class Pool
+      EMPTY_BINDS = Adapters::EMPTY_BINDS
+
+      # Called by Boto::Orm.connect, the only place a Pool is built.
+      def self.check_options!(size, checkout_timeout)
+        raise ArgumentError, "size must be an Integer >= 1, got #{size.inspect}" unless size.is_a?(Integer) && size >= 1
+        return if checkout_timeout.is_a?(Numeric) && checkout_timeout.positive?
+
+        raise ArgumentError, "checkout_timeout must be a Numeric > 0, got #{checkout_timeout.inspect}"
+      end
+
+      def initialize(target, size:, checkout_timeout:)
+        @target = target
+        @connections = Connections.new(target, size: size, checkout_timeout: checkout_timeout)
+        @instrumentation = Instrumentation.new
+        # Thread#[] is fiber-local and a child fiber starts empty; Fiber[] would hand the connection to it.
+        @owner_key = :"boto_orm_owner_#{object_id}"
+      end
+
+      def dialect
+        @target.dialect
+      end
+
+      def select(sql, binds = EMPTY_BINDS, decoders: nil, &block)
+        with_connection { |adapter| @instrumentation.measure(sql) { adapter.select(sql, binds, decoders: decoders, &block) } }
+      end
+
+      def execute(sql, binds = EMPTY_BINDS)
+        with_connection { |adapter| @instrumentation.measure(sql) { adapter.execute(sql, binds) } }
+      end
+
+      def insert(sql, binds = EMPTY_BINDS)
+        with_connection { |adapter| @instrumentation.measure(sql) { adapter.insert(sql, binds) } }
+      end
+
+      def with_connection
+        hold = current_hold
+        return yield(hold.adapter) if hold
+
+        adapter = @connections.checkout
+        begin
+          yield adapter
+        ensure
+          @connections.checkin(adapter)
+        end
+      end
+
+      def transaction(**options, &block)
+        Transaction.run(self, options, &block)
+      end
+
+      # Keeps one connection for the fiber until the block ends; the transaction uses it through with_connection.
+      def hold_connection
+        adapter = @connections.checkout
+        begin
+          hold = Hold.new(adapter, 0)
+          Thread.current[@owner_key] = hold
+          yield hold
+        ensure
+          Thread.current[@owner_key] = nil
+          @connections.checkin(adapter)
+        end
+      end
+
+      def current_hold
+        Thread.current[@owner_key]
+      end
+
+      def stats
+        @connections.stats
+      end
+
+      def disconnect
+        @connections.close
+      end
+
+      def instrument(&block)
+        @instrumentation.subscribe(block)
+      end
+
+      def unsubscribe(handle)
+        @instrumentation.unsubscribe(handle)
+      end
+
+      def inspect
+        "#<#{self.class.name} #{Url.masked(@target.url)}>"
+      end
+    end
+  end
+end

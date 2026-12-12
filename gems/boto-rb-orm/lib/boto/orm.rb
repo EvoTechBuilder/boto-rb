@@ -6,6 +6,15 @@ require "zeitwerk"
 module Boto
   # The database layer of Boto, without Sequel. Does not depend on the core boto gem.
   module Orm
+    DEFAULT_SIZE = 5
+    DEFAULT_CHECKOUT_TIMEOUT = 5
+
+    def self.connect(url, size: DEFAULT_SIZE, checkout_timeout: DEFAULT_CHECKOUT_TIMEOUT)
+      Pool.check_options!(size, checkout_timeout)
+      target = Url.parse(url)
+      # Each connection to an in-memory SQLite is a database of its own: one connection is the only way to share it.
+      Pool.new(target, size: target.memory ? 1 : size, checkout_timeout: checkout_timeout)
+    end
   end
 end
 
