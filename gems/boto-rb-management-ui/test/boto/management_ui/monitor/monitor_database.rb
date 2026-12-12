@@ -3,7 +3,7 @@
 # Helpers for the Postgres runs: they only happen when BOTO_MONITOR_TEST_POSTGRES_URL is set.
 module MonitorDatabase
   TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_n_plus_ones
-              boto_monitor_traces boto_monitor_runtime boto_monitor_schema_migrations].freeze
+              boto_monitor_traces boto_monitor_runtime boto_monitor_streams boto_monitor_schema_migrations].freeze
 
   module_function
 
@@ -13,6 +13,12 @@ module MonitorDatabase
 
   # Starts each Postgres test from an empty database, so the migrations really run.
   def reset(database)
-    database.drop_table?(*TABLES)
+    existing = database.schema.tables
+    TABLES.each { |table| database.ddl.drop_table(table) if existing.include?(table) }
+  end
+
+  # Fixtures go in through the same statements the store writes with.
+  def insert(database, table, row)
+    Boto::ManagementUi::Monitor::SqlStore::Statements.new(database).insert(table, row)
   end
 end

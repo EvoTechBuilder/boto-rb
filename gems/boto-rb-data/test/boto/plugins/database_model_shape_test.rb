@@ -2,7 +2,6 @@
 
 require "test_helper"
 require "fileutils"
-require "sequel"
 require "tmpdir"
 
 # Each scenario has its own namespace: a compiled model keeps its shape, so the scenarios cannot share models.
@@ -158,9 +157,9 @@ class DatabaseModelShapeTest < Minitest::Test
 
   def start_database(namespace, statements)
     path = File.join(@dir, "#{namespace.name.downcase}.db")
-    database = Sequel.sqlite(path)
-    statements.each { database.run(_1) }
-    database.disconnect
+    pool = Boto::Orm.connect("sqlite://#{path}")
+    statements.each { pool.execute(_1) }
+    pool.disconnect
     write_database_yml(path)
     plugin = Boto::Plugins::Database.new(env_name: "test", env: {}, project_dir: @dir)
     plugin.attach(Struct.new(:title).new(namespace.name))

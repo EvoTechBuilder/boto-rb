@@ -25,11 +25,12 @@ module Boto
 
         def drop_table(name)
           table = Identifier.check!(name)
-          @steps << Plan::Step.new(description: "drop_table #{table}", up: ->(db) { db.drop_table(table) }, down: nil)
+          @steps << Plan::Step.new(description: "drop_table #{table}", up: ->(pool) { pool.ddl.drop_table(table) },
+                                   down: nil)
         end
 
         def execute(sql)
-          @steps << Plan::Step.new(description: "execute", up: ->(db) { db.run(sql) }, down: nil)
+          @steps << Plan::Step.new(description: "execute", up: ->(pool) { pool.execute(sql) }, down: nil)
         end
 
         def up(&block)
@@ -40,28 +41,28 @@ module Boto
           @down = block
         end
 
-        def run(db, direction)
+        def run(pool, direction)
           raise ArgumentError, "up { } replaces the operations of the file; use one or the other" if @up && @steps.any?
 
-          direction == :up ? migrate_up(db) : migrate_down(db)
+          direction == :up ? migrate_up(pool) : migrate_down(pool)
         end
 
         private
 
-        def migrate_up(db)
-          return RawContext.new(db).instance_exec(&@up) if @up
+        def migrate_up(pool)
+          return RawContext.new(pool).instance_exec(&@up) if @up
 
-          @steps.each { _1.up.call(db) }
+          @steps.each { _1.up.call(pool) }
         end
 
-        def migrate_down(db)
-          return RawContext.new(db).instance_exec(&@down) if @down
+        def migrate_down(pool)
+          return RawContext.new(pool).instance_exec(&@down) if @down
 
           reasons = irreversible_reasons
           raise IrreversibleError, "rollback needs a down { } block " \
                                    "(irreversible: #{reasons.join(", ")})" if reasons.any?
 
-          @steps.reverse_each { _1.down.call(db) }
+          @steps.reverse_each { _1.down.call(pool) }
         end
 
         def irreversible_reasons

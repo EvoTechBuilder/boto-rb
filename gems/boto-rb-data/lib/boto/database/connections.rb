@@ -1,18 +1,19 @@
 # frozen_string_literal: true
 
-require "sequel"
-
 module Boto
   module Database
     # Databases of the running projects, keyed by namespace. The :database plugin fills it at start and
     # empties it at stop, so it only changes at boot and shutdown; the lock covers the hand-off between threads.
     class Connections
+      DEFAULT_CHECKOUT_TIMEOUT = Boto::Orm::DEFAULT_CHECKOUT_TIMEOUT
+      PROBE_SQL = "SELECT 1"
+
       @registry = {}
       @lock = Mutex.new
 
       class << self
-        def register(namespace, database)
-          @lock.synchronize { @registry[namespace] = database }
+        def register(namespace, pool)
+          @lock.synchronize { @registry[namespace] = pool }
         end
 
         def unregister(namespace)
@@ -24,19 +25,31 @@ module Boto
         end
 
         def for(namespace)
-          database = @lock.synchronize { @registry[namespace] }
-          database || raise(MissingDatabaseError, namespace)
+          pool = @lock.synchronize { @registry[namespace] }
+          pool || raise(MissingDatabaseError, namespace)
         end
 
-        # Opens a database with no project behind it, e.g. the management UI in production. A new
-        # Sequel::Database on every call, not registered: the caller owns it and must disconnect it.
-        # The options win over the url, as in Sequel.connect; a nil url connects by the options alone.
-        def open(url, options = {}, max_connections:, logger: nil)
-          Boto::Database::SqliteUrl.prepare(url) if url
-          Sequel.connect(*[url].compact, **options, max_connections: max_connections, test: true, logger: logger)
+        # Opens a pool with no project behind it, e.g. the management UI in production. A new Boto::Orm::Pool
+        # on every call, not registered: the caller owns it and must disconnect it.
+        def open(url, options = {}, size:)
+          target = OrmUrl.build(url, options)
+          SqliteUrl.prepare(target)
+          pool = Boto::Orm.connect(target, size: size, checkout_timeout: checkout_timeout(options))
+          probe(pool)
         rescue StandardError => error
+          pool&.disconnect
           # cause: nil keeps the driver error, which may print the URL, out of the boot report.
           raise Boto::Database::ConnectionError, "database: could not connect (#{error.class})", cause: nil
+        end
+
+        private
+
+        def checkout_timeout(options) = options.fetch(:pool_timeout, DEFAULT_CHECKOUT_TIMEOUT)
+
+        # The Orm connects on first use; the probe makes a bad url fail at boot, not on the first request.
+        def probe(pool)
+          pool.select(PROBE_SQL)
+          pool
         end
       end
     end

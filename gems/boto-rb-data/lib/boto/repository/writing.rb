@@ -6,14 +6,16 @@ module Boto
     # timestamps are managed here, so a caller can never set them.
     module Writing
       MANAGED_FIELDS = %i[id created_at updated_at].freeze
+      TRANSACTION_OPTIONS = %i[isolation savepoint].freeze
       TEST_TRANSACTION_NESTED = "test_transaction cannot run inside another transaction: " \
                                 "it would hide the outer one from publish"
 
       def create(**attrs)
         return create_model(attrs) if mapper.model?
 
-        row = writable_values(attrs).merge(timestamps_for(:created_at, :updated_at))
-        id = translate_violations { dataset.insert(row) }
+        names, values = writable_columns(attrs)
+        stamp(names, values, statements.insert_stamps)
+        id = translate_violations { statements.insert(names).call(database, values) }
         find!(id)
       end
 
@@ -22,30 +24,33 @@ module Boto
         require_id!
         return update_model(id, attrs) if mapper.model?
 
-        values = writable_values(attrs)
-        return find(id) if values.empty?
+        names, values = writable_columns(attrs)
+        return find(id) if names.empty?
 
-        translate_violations { where_dataset(id: id).update(values.merge(timestamps_for(:updated_at))) }
+        stamp(names, values, statements.update_stamps)
+        values << id
+        translate_violations { statements.update(names).call(database, values) }
         find(id)
       end
 
       def delete(id)
         require_id!
-        translate_violations { where_dataset(id: id).delete }.positive?
+        translate_violations { statements.delete.call(database, [id]) }.positive?
       end
 
       # Needs a filter: an empty one would delete the whole table. Returns the number of rows deleted.
       def delete_where(**filters)
         raise ArgumentError, "delete_where needs at least one filter" if filters.empty?
 
-        translate_violations { where_dataset(filters).delete }
+        translate_violations { filtered(filters).delete }
       end
 
-      # Repository calls inside the block share its connection, which Sequel keeps per fiber or thread.
-      # Options go to Sequel. To isolate a test, use test_transaction.
+      # Repository calls inside the block share its connection, which the pool keeps per fiber.
+      # Only isolation: and savepoint: reach the pool. To isolate a test, use test_transaction.
       # The flag makes Boto.concurrently refuse to run inside the block: its fibers would use other connections.
       # The previous value is restored, so a nested transaction keeps the flag until the outer one ends.
       def transaction(**options, &)
+        refuse_unknown_transaction_options!(options)
         mark_fiber(true) { database.transaction(**options, &) }
       end
 
@@ -56,6 +61,13 @@ module Boto
       end
 
       private
+
+      def refuse_unknown_transaction_options!(options)
+        unknown = options.keys - TRANSACTION_OPTIONS
+        return if unknown.empty?
+
+        raise ArgumentError, "transaction takes isolation: and savepoint:, got #{unknown.join(", ")}"
+      end
 
       # Checked before mark_fiber: raising inside it would restore a nil mark over the outer one.
       def refuse_nested_test_transaction!
@@ -70,8 +82,9 @@ module Boto
         Fiber[Boto::Concurrency::TRANSACTION_KEY] = previous
       end
 
-      def writable_values(attrs)
-        attrs.to_h { |key, value| [writable_member(key), value] }
+      # The column names (validated, Symbols) and their values, in the same order: the shape of the statement.
+      def writable_columns(attrs)
+        [attrs.keys.map { writable_member(_1) }, attrs.values]
       end
 
       def writable_member(key)
@@ -86,6 +99,15 @@ module Boto
         raise ArgumentError, %(field "#{member}" is managed by the repository)
       end
 
+      # Appends the timestamps the statement writes, with one clock read, so both carry the same instant.
+      def stamp(names, values, fields)
+        now = clock.call.getutc
+        fields.each do |field|
+          names << field
+          values << now
+        end
+      end
+
       # Only the timestamps the entity declares, so the repository never writes a column the entity lacks.
       # UTC, so the stored times do not depend on the machine's zone.
       def timestamps_for(*fields)
@@ -96,9 +118,9 @@ module Boto
       # The driver message can carry the offending value, so the error names only the entity.
       def translate_violations
         yield
-      rescue Sequel::UniqueConstraintViolation
+      rescue Boto::Orm::UniqueViolation
         raise UniqueViolation, "#{mapper.entity}: unique constraint violated"
-      rescue Sequel::ForeignKeyConstraintViolation
+      rescue Boto::Orm::ForeignKeyViolation
         raise ForeignKeyViolation, "#{mapper.entity}: foreign key constraint violated"
       end
     end

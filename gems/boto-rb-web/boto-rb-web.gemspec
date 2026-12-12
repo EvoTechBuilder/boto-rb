@@ -18,6 +18,7 @@ Gem::Specification.new do |spec|
   spec.files = (Dir["lib/**/*"] + Dir["assets/**/*"]).select { |path| File.file?(path) } + ["LICENSE", "README.md"]
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "bigdecimal", ">= 3.1"
   spec.add_dependency "boto-rb", "= #{Boto::Web::VERSION}"
   spec.add_dependency "boto-rb-security", "= #{Boto::Web::VERSION}"
 end

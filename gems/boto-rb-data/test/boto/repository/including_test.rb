@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 # A library: models without repositories, stored by the project that references it.
 module IncludingCatalog
@@ -44,6 +43,8 @@ module IncludingShop
   class ProductRepository < Boto::Repository
     entity Product
     table :products
+
+    def self.named_with_category(name) = query.where(name: name).order(:id).all(includes: :category)
   end
 
   class BookRepository < Boto::Repository
@@ -87,37 +88,26 @@ class IncludingTest < Minitest::Test
   PRODUCTS = IncludingShop::ProductRepository
 
   def setup
-    @db = Sequel.sqlite
-    @db.create_table(:categories) { primary_key :id; String :name }
-    @db.create_table(:products) do
-      primary_key :id
-      String :name
-      foreign_key :category_id, :categories, null: false
-    end
-    @db.create_table(:books) do
-      primary_key :id
-      String :title
-      Integer :shelf_id
-    end
-    @db.create_table(:pairs) { primary_key :id; String :name }
-    @db.create_table(:items) { primary_key :id; String :name }
-    @db.create_table(:orders) do
-      primary_key :id
-      Integer :quantity
-      foreign_key :item_id, :items, null: false
-    end
-    @db[:categories].multi_insert([{ name: "Livros" }, { name: "Revistas" }, { name: "Vazia" }])
-    @db[:products].multi_insert([
-                                  { name: "Dom", category_id: 1 },
-                                  { name: "Caneca", category_id: 2 },
-                                  { name: "Ulisses", category_id: 1 }
-                                ])
-    Boto::Database::Connections.register(IncludingShop, @db)
+    @pool = MemoryPool.open(
+      "CREATE TABLE categories (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+      "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), " \
+      "category_id INTEGER NOT NULL REFERENCES categories (id))",
+      "CREATE TABLE books (id INTEGER PRIMARY KEY, title VARCHAR(255), shelf_id INTEGER)",
+      "CREATE TABLE pairs (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+      "CREATE TABLE items (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+      "CREATE TABLE orders (id INTEGER PRIMARY KEY, quantity INTEGER, " \
+      "item_id INTEGER NOT NULL REFERENCES items (id))",
+      "INSERT INTO categories (name) VALUES ('Livros'), ('Revistas'), ('Vazia')",
+      "INSERT INTO products (name, category_id) VALUES ('Dom', 1), ('Caneca', 2), ('Ulisses', 1)"
+    )
+    Boto::Database::Connections.register(IncludingShop, @pool)
+    [CATEGORIES, PRODUCTS, IncludingShop::PairRepository, IncludingShop::BookRepository,
+     IncludingShop::OrderRepository, IncludingShop::ItemRepository].each { _1.prepare!(@pool) }
   end
 
   def teardown
     Boto::Database::Connections.unregister(IncludingShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_belongs_to_loads_the_targets_in_one_extra_query
@@ -141,6 +131,12 @@ class IncludingTest < Minitest::Test
     assert_equal "Revistas", PRODUCTS.find_by_name("Caneca", includes: :category).category.name
     assert_equal %w[Revistas], PRODUCTS.where(name: "Caneca", includes: :category).map { _1.category.name }
     assert_equal 2, CATEGORIES.find!(1, includes: :products).products.size
+  end
+
+  def test_the_builder_takes_includes_on_its_finals
+    products = PRODUCTS.named_with_category("Caneca")
+
+    assert_equal %w[Revistas], products.map { _1.category.name }
   end
 
   def test_a_list_with_no_names_or_no_rows_runs_no_relationship_query
@@ -167,8 +163,8 @@ class IncludingTest < Minitest::Test
   end
 
   def test_a_model_of_a_referenced_project_is_read_by_the_repository_of_the_project_that_stores_it
-    @db[:items].insert(name: "Caneca")
-    @db[:orders].insert(quantity: 2, item_id: 1)
+    @pool.execute("INSERT INTO items (name) VALUES ('Caneca')")
+    @pool.execute("INSERT INTO orders (quantity, item_id) VALUES (2, 1)")
 
     order = IncludingShop::OrderRepository.find(1, includes: :item)
 
@@ -187,7 +183,7 @@ class IncludingTest < Minitest::Test
   end
 
   def test_a_belongs_to_without_a_repository_names_the_missing_one
-    @db[:books].insert(title: "Dom", shelf_id: 1)
+    @pool.execute("INSERT INTO books (title, shelf_id) VALUES ('Dom', 1)")
 
     error = assert_raises(Boto::Repository::MissingDeclarationError) do
       IncludingShop::BookRepository.all(includes: :shelf)
@@ -197,27 +193,15 @@ class IncludingTest < Minitest::Test
                  "IncludingShop::Shelf`", error.message
   end
 
-  # Sequel writes each statement to its loggers through info, so a counter with that one method is enough.
-  class QueryCounter
-    attr_reader :count
-
-    def initialize
-      @count = 0
-    end
-
-    def info(message)
-      @count += 1 if message.include?("SELECT")
-    end
-  end
-
   private
 
+  # The pool reports each statement once it runs; the reads are the SELECTs.
   def count_queries
-    counter = QueryCounter.new
-    @db.loggers << counter
+    count = 0
+    handle = @pool.instrument { |sql, _seconds| count += 1 if sql.include?("SELECT") }
     yield
-    counter.count
+    count
   ensure
-    @db.loggers.delete(counter)
+    @pool.unsubscribe(handle)
   end
 end

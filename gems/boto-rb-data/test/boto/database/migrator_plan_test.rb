@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 require "fileutils"
 require "tmpdir"
 
@@ -10,17 +9,17 @@ class MigratorPlanTest < Minitest::Test
   ORDERS = "20261127120000_create_orders.rb"
   BROKEN = "20261127120100_broken.rb"
   EXECUTE = "20261127120200_execute.rb"
-  LEGACY = "20261127120300_legacy.rb"
+  ALTER = "20261127120300_alter_orders.rb"
 
   def setup
     @tmp = Dir.mktmpdir("boto-migrator-plan")
     @dir = File.join(@tmp, "db", "migrations")
     FileUtils.mkdir_p(@dir)
-    @db = Sequel.sqlite(File.join(@tmp, "app.db"))
+    @pool = FilePool.open(File.join(@tmp, "app.db"))
   end
 
   def teardown
-    @db.disconnect
+    @pool.disconnect
     FileUtils.remove_entry(@tmp)
   end
 
@@ -31,7 +30,7 @@ class MigratorPlanTest < Minitest::Test
     error = assert_raises(Boto::Migration::PlanError) { migrator.migrate }
 
     assert_equal ["#{BROKEN}:1: unknown type :strin (did you mean :string?)"], error.problems
-    assert_empty @db.tables
+    assert_empty @pool.schema.tables
     assert_equal [[ORDERS, :down], [BROKEN, :down]], migrator.status
   end
 
@@ -42,25 +41,32 @@ class MigratorPlanTest < Minitest::Test
 
     assert_raises(Boto::Migration::IrreversibleError) { migrator.rollback(steps: 1) }
 
-    assert @db.table_exists?(:orders)
+    assert table?(:orders)
     assert_equal [[ORDERS, :up], [EXECUTE, :up]], migrator.status
   end
 
-  def test_sequel_migration_runs_without_validation
-    write(ORDERS, <<~RUBY)
-      Sequel.migration do
-        change { create_table(:orders) { primary_key :id } }
-      end
-    RUBY
-    write(LEGACY, "Boto::Migration.define { alter_table(:orders) { |t| t.add :stock, :integer } }")
+  def test_a_file_that_does_not_define_a_migration_is_refused
+    write(ORDERS, "1 + 1")
 
-    assert_equal [ORDERS, LEGACY], migrator.migrate
-    assert_includes @db.schema(:orders, reload: true).to_h.keys, :stock
+    error = assert_raises(ArgumentError) { migrator.migrate }
+
+    assert_equal "#{ORDERS} must return Boto::Migration.define { }", error.message
+    refute table?(:orders)
+  end
+
+  def test_alter_of_a_table_from_the_same_run_is_accepted
+    write(ORDERS, "Boto::Migration.define { create_table(:orders) { |t| t.string :name } }")
+    write(ALTER, "Boto::Migration.define { alter_table(:orders) { |t| t.add :stock, :integer } }")
+
+    assert_equal [ORDERS, ALTER], migrator.migrate
+    assert_includes @pool.schema.columns(:orders).map(&:name), :stock
   end
 
   private
 
-  def migrator = Boto::Database::Migrator.new(@db, @dir)
+  def migrator = Boto::Database::Migrator.new(@pool, @dir)
+
+  def table?(table) = SchemaProbe.table?(@pool, table)
 
   def write(name, source)
     File.write(File.join(@dir, name), source)

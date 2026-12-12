@@ -36,8 +36,8 @@ module Boto
         end
 
         def self.error(changes = {})
-          { "fingerprint" => "Sequel::DatabaseConnectionError@operations/orders/create.rb:18",
-            "class" => "Sequel::DatabaseConnectionError", "message" => "connection refused",
+          { "fingerprint" => "Boto::Orm::ConnectionError@operations/orders/create.rb:18",
+            "class" => "Boto::Orm::ConnectionError", "message" => "connection refused",
             "location" => "operations/orders/create.rb:18", "verb" => "POST", "route" => "/orders", "count" => 4,
             "first_at" => "2026-12-01T13:50:00Z", "last_at" => "2026-12-01T14:00:05Z",
             "backtrace" => ["operations/orders/create.rb:18"],

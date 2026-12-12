@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 module ModelReadingShop
   class Category < Boto::Model
@@ -42,30 +41,24 @@ class ModelReadingTest < Minitest::Test
   DOM_CODE = "01a22441-c06c-77b1-bf8b-421584f66992"
 
   def setup
-    @db = Sequel.sqlite
-    @db.create_table(:categories) { primary_key :id; String :name }
-    @db.create_table(:products) do
-      primary_key :id
-      String :name
-      String :price
-      String :code, size: 36
-      String :meta
-      String :released_at
-      String :published_at
-      Integer :active
-      Integer :category_id
-    end
-    @db[:categories].insert(name: "Livros")
-    @db[:products].insert(name: "Dom", price: "39.90", code: DOM_CODE, meta: '{"pages":300}',
-                          released_at: "2026-11-27", published_at: "2026-11-27 12:00:00", active: 1, category_id: 1)
-    @db[:products].insert(name: "Caneca", price: "9.5", code: DOM_CODE, meta: "[1,2]",
-                          released_at: "2026-11-28", published_at: "2026-11-28 08:30:00", active: 0, category_id: 1)
-    Boto::Database::Connections.register(ModelReadingShop, @db)
+    @pool = MemoryPool.open(
+      "CREATE TABLE categories (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+      "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), price VARCHAR(255), " \
+      "code VARCHAR(36), meta VARCHAR(255), released_at VARCHAR(255), published_at VARCHAR(255), " \
+      "active INTEGER, category_id INTEGER)",
+      "INSERT INTO categories (name) VALUES ('Livros')",
+      "INSERT INTO products (name, price, code, meta, released_at, published_at, active, category_id) " \
+      "VALUES ('Dom', '39.90', '#{DOM_CODE}', '{\"pages\":300}', '2026-11-27', '2026-11-27 12:00:00', 1, 1)",
+      "INSERT INTO products (name, price, code, meta, released_at, published_at, active, category_id) " \
+      "VALUES ('Caneca', '9.5', '#{DOM_CODE}', '[1,2]', '2026-11-28', '2026-11-28 08:30:00', 0, 1)"
+    )
+    Boto::Database::Connections.register(ModelReadingShop, @pool)
+    [ModelReadingShop::CategoryRepository, PRODUCTS].each { _1.prepare!(@pool) }
   end
 
   def teardown
     Boto::Database::Connections.unregister(ModelReadingShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_find_converts_each_column_to_the_model_type
@@ -96,8 +89,8 @@ class ModelReadingTest < Minitest::Test
   end
 
   def test_a_row_that_fails_the_model_raises_invalid_with_the_repository_and_id
-    @db[:products].insert(name: nil, price: "1.0", code: DOM_CODE, meta: "{}", released_at: "2026-11-27",
-                          published_at: "2026-11-27 12:00:00", active: 1, category_id: 1)
+    @pool.execute("INSERT INTO products (name, price, code, meta, released_at, published_at, active, category_id) " \
+                  "VALUES (NULL, '1.0', '#{DOM_CODE}', '{}', '2026-11-27', '2026-11-27 12:00:00', 1, 1)")
 
     error = assert_raises(Boto::Model::Invalid) { PRODUCTS.find(3) }
 

@@ -3,7 +3,7 @@
 module Boto
   module Migration
     module Recorders
-      # The `t` inside create_table: Sequel's generator with the Boto types.
+      # The `t` inside create_table: the Orm's table builder with the Boto types.
       class TableWriter
         ID_PRIMARY_KEY_MESSAGE = "primary_key needs id: false, a table with id uses id as its primary key"
 
@@ -11,14 +11,14 @@ module Boto
           define_method(type) { |name, **options| column(type, name, **options) }
         end
 
-        def initialize(generator, db, table)
+        def initialize(generator, pool, table)
           @generator = generator
-          @adapter = db.database_type
-          @db = db
+          @adapter = pool.ddl.database_type
+          @pool = pool
           @table = table
         end
 
-        # Called from inside the Sequel generator block; the id and timestamps come from the migration.
+        # Called from inside the Orm's table block; the id and timestamps come from the migration.
         def build(id_type, timestamps)
           @with_id = !id_type.nil?
           add_id(id_type) if @with_id
@@ -31,7 +31,7 @@ module Boto
           raise ArgumentError, ID_PRIMARY_KEY_MESSAGE if @with_id
 
           names = Array(columns).map { Dsl::Identifier.check!(_1) }
-          missing = names - @generator.columns.map { _1[:name] }
+          missing = names - @generator.columns
           raise ArgumentError, "primary_key uses columns not declared before it: #{missing.join(", ")}" if missing.any?
 
           @generator.primary_key(names)
@@ -39,7 +39,7 @@ module Boto
 
         def column(type, name, **options)
           sql = Database::TypeCatalog.sql_type(type, @adapter, options)
-          @generator.column(Dsl::Identifier.check!(name), sql, Database::TypeCatalog.column_options(options))
+          @generator.column(Dsl::Identifier.check!(name), sql, **Database::TypeCatalog.column_options(options))
         end
 
         def native(name, sql)
@@ -48,7 +48,7 @@ module Boto
 
         def references(name, **options)
           reference = Dsl::Reference.new(name, **options)
-          @generator.foreign_key(reference.column, reference.table, reference.foreign_key_options(@db))
+          @generator.foreign_key(reference.column, reference.table, **reference.foreign_key_options(@pool))
         end
 
         def index(columns, unique: false)

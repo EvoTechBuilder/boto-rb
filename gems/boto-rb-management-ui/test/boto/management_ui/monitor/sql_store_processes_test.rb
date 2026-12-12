@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
+require "boto/database"
 require "tmpdir"
 require_relative "batch_fixture"
 
@@ -29,7 +29,7 @@ module Boto
         private
 
         def worker(path)
-          database = Sequel.sqlite(path)
+          database = open_file(path)
           Schema.apply(database)
           store = SqlStore.new(database: database)
           batch = BatchFixture.batch("routes" => [BatchFixture.route("count" => 1)], "errors" => [], "traces" => [])
@@ -41,10 +41,14 @@ module Boto
         end
 
         def total_requests(path)
-          database = Sequel.sqlite(path)
-          database[:boto_monitor_series].where(kind: "routes").sum(:count)
+          database = open_file(path)
+          database.query(:boto_monitor_series).where(kind: "routes").all.sum { _1[:count] }
         ensure
           database&.disconnect
+        end
+
+        def open_file(path)
+          Boto::Orm.connect(Boto::Database::SqliteUrl.from_path(path))
         end
       end
     end

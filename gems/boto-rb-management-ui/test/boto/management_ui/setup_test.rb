@@ -2,7 +2,6 @@
 
 require "test_helper"
 require "tmpdir"
-require "sequel"
 
 module Boto
   module ManagementUi
@@ -125,15 +124,15 @@ module Boto
         Setup.new(env_name:, env:)
       end
 
-      # The store keeps its Sequel::Database private; the test closes it so the tmpdir can go.
+      # The store keeps its pool private; the test closes it so the tmpdir can go.
       def disconnect(store)
         store.instance_variable_get(:@database).disconnect
       end
 
       def assert_monitor_tables(dir)
-        database = Sequel.sqlite("#{dir}/m.sqlite3")
+        database = Boto::Orm.connect(Boto::Database::SqliteUrl.from_path("#{dir}/m.sqlite3"))
 
-        assert database.table_exists?(:boto_monitor_series)
+        assert_includes database.schema.tables, :boto_monitor_series
       ensure
         database&.disconnect
       end

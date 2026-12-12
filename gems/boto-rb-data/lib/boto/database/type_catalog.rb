@@ -30,15 +30,7 @@ module Boto
       TYPE_OPTIONS = { string: %i[size], decimal: %i[precision scale] }.freeze
       REQUIRED_OPTIONS = { decimal: %i[precision scale] }.freeze
 
-      # Sequel's :type for each Boto type. shortcut: compares only Sequel's :type, so text/string and json/string
-      # look alike; upgrade to comparing :db_type if the boot check misses a real mismatch.
-      SCHEMA_TYPES = {
-        string: %i[string], text: %i[string], integer: %i[integer], bigint: %i[integer], float: %i[float],
-        decimal: %i[decimal], boolean: %i[boolean], date: %i[date], time: %i[datetime time],
-        json: %i[json string], uuid: %i[string]
-      }.freeze
-
-      # Sequel's :db_type, as Postgres, SQLite and MySQL report it. A column with no :db_type falls back to SCHEMA_TYPES.
+      # The SQL type of each Boto type, as Postgres, SQLite and MySQL report it (Boto::Orm::Column#db_type, lowercase).
       DB_TYPES = {
         string: [/\A(varchar|character varying)/], text: [/\Atext\z/], integer: [/\A(integer|int)\z/],
         bigint: [/\A(bigint|integer)\z/], float: [/\A(double precision|double)\z/],
@@ -66,17 +58,15 @@ module Boto
           format(template, size: DEFAULT_SIZE, **options.slice(*NUMERIC_OPTIONS))
         end
 
-        # The options Sequel's column takes; the size, precision and scale already went into the SQL type.
+        # The options a column takes; the size, precision and scale already went into the SQL type.
         def column_options(options)
           options.except(*NUMERIC_OPTIONS)
         end
 
-        # column is a Sequel schema entry, e.g. db.schema(table).find { ... }.last.
+        # column is a Boto::Orm::Column. Compares db_type: on SQLite a json column is text, so the logical type
+        # cannot tell them apart.
         def compatible?(type, column)
-          return SCHEMA_TYPES.fetch(type, []).include?(column[:type]) unless column[:db_type]
-
-          # SQLite reports the declared type in uppercase, e.g. INTEGER.
-          DB_TYPES.fetch(type, []).any? { _1.match?(column[:db_type].downcase) }
+          DB_TYPES.fetch(type, []).any? { _1.match?(column.db_type) }
         end
 
         private

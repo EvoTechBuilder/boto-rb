@@ -2,26 +2,29 @@
 
 module Boto
   module Database
-    # Turns a row (a Hash keyed by column Symbols) into an entity. Columns the entity does not declare are ignored.
+    # Turns a row into an entity. A row is an Array in the order of members (the columns the statements select), so
+    # no Hash is built per row. Data entities take the positional values; Boto::Model mappers add their own build.
     class EntityMapper
       attr_reader :entity, :members
 
-      def initialize(entity)
+      def initialize(entity, members = entity.members)
         @entity = entity
-        @members = entity.members.freeze
+        @members = members.freeze
+        @indexes = members.each_with_index.to_h.freeze
       end
 
-      def build(row)
-        entity.new(**row.slice(*members))
-      end
+      def build(row) = entity.new(*row)
 
       # Accepts a String or a Symbol, so filters and order fields can come from a request.
       def member(name)
         key = name.is_a?(String) ? name.to_sym : name
-        return key if members.include?(key)
+        return key if @indexes.key?(key)
 
         raise ArgumentError, %(unknown field "#{name}" for #{entity})
       end
+
+      # The position of a member in the row, nil when the entity does not declare it.
+      def index_of(name) = @indexes[name]
 
       def missing_columns(columns)
         members - columns

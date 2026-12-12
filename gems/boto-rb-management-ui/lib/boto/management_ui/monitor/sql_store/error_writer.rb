@@ -9,8 +9,11 @@ module Boto
       class SqlStore
         # One row per fingerprint: the count adds up and first_at stays, as in MemoryStore.
         class ErrorWriter
-          def initialize(database)
-            @database = database
+          TABLE = :boto_monitor_errors
+
+          def initialize(reader, statements)
+            @reader = reader
+            @statements = statements
           end
 
           def write(service, errors, source)
@@ -19,20 +22,23 @@ module Boto
 
           private
 
-          # Another gateway worker may insert the same fingerprint at the same time: the insert then does nothing
-          # (Postgres answers nil), and the count goes into the row that worker created.
+          # Another gateway worker may insert the same fingerprint at the same time: the insert then does nothing,
+          # and the count goes into the row that worker created.
           def remember(service, source, error)
             key = { service: service, source: source, fingerprint: error["fingerprint"] }
-            dataset = @database[:boto_monitor_errors].where(key)
-            previous = dataset.for_update.first
-            return add(dataset, previous, error) if previous
-            return if @database[:boto_monitor_errors].insert_conflict.insert(error_row(error).merge(key))
+            previous = stored(key)
+            return add(key, previous, error) if previous
+            return if @statements.insert_new(TABLE, error_row(error).merge(key))
 
-            add(dataset, dataset.for_update.first, error)
+            add(key, stored(key), error)
           end
 
-          def add(dataset, previous, error)
-            dataset.update(error_row(error).merge(
+          def stored(key)
+            @reader.locked_first(@reader.query(TABLE).where(**key))
+          end
+
+          def add(key, previous, error)
+            @statements.update(TABLE, key, error_row(error).merge(
               count: previous[:count] + error["count"], first_at: previous[:first_at],
               browsers: merge_browsers(previous[:browsers], error["browsers"])
             ))

@@ -12,11 +12,11 @@ class PlanTest < Minitest::Test
     @tmp = Dir.mktmpdir("boto-plan")
     @dir = File.join(@tmp, "db", "migrations")
     FileUtils.mkdir_p(@dir)
-    @db = Sequel.sqlite
+    @pool = MemoryPool.open
   end
 
   def teardown
-    @db.disconnect
+    @pool.disconnect
     FileUtils.remove_entry(@tmp)
   end
 
@@ -47,7 +47,7 @@ class PlanTest < Minitest::Test
       "#{SECOND}:2: table :prodcts is not created by any migration and does not exist",
       "#{SECOND}:3: size is not an option of integer"
     ], error.problems
-    assert_empty @db.tables
+    assert_empty @pool.schema.tables
   end
 
   def test_table_created_by_an_earlier_pending_migration_is_accepted
@@ -71,7 +71,7 @@ class PlanTest < Minitest::Test
   end
 
   def test_drop_rename_and_index_need_an_existing_column
-    @db.create_table(:items) { String :sku }
+    @pool.ddl.create_table(:items) { column :sku, "varchar(255)" }
     write(FIRST, <<~RUBY)
       Boto::Migration.define do
         alter_table(:items) do |t|
@@ -90,7 +90,7 @@ class PlanTest < Minitest::Test
   end
 
   def test_references_type_must_match_the_primary_key_of_the_target
-    @db.create_table(:categories) { primary_key :id }
+    @pool.ddl.create_table(:categories) { primary_key :id }
     write(FIRST, <<~RUBY)
       Boto::Migration.define do
         create_table(:products) { |t| t.references :category, type: :integer }
@@ -101,21 +101,6 @@ class PlanTest < Minitest::Test
     error = assert_raises(Boto::Migration::PlanError) { plan.check_migrate!([FIRST]) }
 
     assert_equal ["#{FIRST}:3: categories primary key is not uuid"], error.problems
-  end
-
-  def test_sequel_migration_before_a_boto_file_is_not_validated
-    write("20261127120000_legacy.rb", <<~RUBY)
-      Sequel.migration do
-        change { create_table(:legacy) { primary_key :id } }
-      end
-    RUBY
-    write(SECOND, <<~RUBY)
-      Boto::Migration.define do
-        alter_table(:legacy) { |t| t.add :stock, :integer }
-      end
-    RUBY
-
-    assert_nil plan.check_migrate!(["20261127120000_legacy.rb", SECOND])
   end
 
   def test_rollback_refuses_an_irreversible_migration
@@ -158,7 +143,7 @@ class PlanTest < Minitest::Test
   end
 
   def test_composite_key_must_name_columns_declared_in_the_table
-    @db.create_table(:products) { primary_key :id }
+    @pool.ddl.create_table(:products) { primary_key :id }
     write(FIRST, <<~RUBY)
       Boto::Migration.define do
         create_table :product_tags, id: false, timestamps: false do |t|
@@ -203,12 +188,12 @@ class PlanTest < Minitest::Test
     error = assert_raises(Boto::Migration::PlanError) { plan.check_migrate!([FIRST]) }
 
     assert_equal ["#{FIRST}:4: primary_key needs id: false, a table with id uses id as its primary key"], error.problems
-    refute @db.table_exists?(:codes)
+    refute SchemaProbe.table?(@pool, :codes)
   end
 
   private
 
-  def plan = Boto::Migration::Plan.new(@db, @dir, ids: :integer)
+  def plan = Boto::Migration::Plan.new(@pool, @dir, ids: :integer)
 
   def write(name, source)
     File.write(File.join(@dir, name), source)

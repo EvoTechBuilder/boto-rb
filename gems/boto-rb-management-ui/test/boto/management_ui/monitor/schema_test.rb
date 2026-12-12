@@ -2,7 +2,6 @@
 
 require "test_helper"
 require "fileutils"
-require "sequel"
 require "tmpdir"
 require_relative "monitor_database"
 
@@ -17,7 +16,7 @@ module Boto
         OLD_ERROR_TIME = Time.utc(2026, 12, 1, 14)
 
         def setup
-          @database = Sequel.sqlite
+          @database = Boto::Orm.connect("sqlite::memory:")
         end
 
         def teardown
@@ -27,21 +26,21 @@ module Boto
         def test_apply_creates_the_monitor_tables
           Schema.apply(@database)
 
-          TABLES.each { |table| assert @database.table_exists?(table), "#{table} should exist" }
+          TABLES.each { |table| assert_includes @database.schema.tables, table, "#{table} should exist" }
         end
 
         def test_applying_twice_changes_nothing
           Schema.apply(@database)
           Schema.apply(@database)
 
-          assert_equal migration_files, @database[Schema::CONTROL_TABLE].select_map(:filename).sort
+          assert_equal migration_files, applied_files
         end
 
         def test_the_control_table_is_the_monitor_own
           Schema.apply(@database)
 
-          refute @database.table_exists?(:schema_migrations)
-          assert_equal migration_files, @database[Schema::CONTROL_TABLE].select_map(:filename).sort
+          refute_includes @database.schema.tables, :schema_migrations
+          assert_equal migration_files, applied_files
         end
 
         def test_an_old_database_gets_the_browser_columns_and_keeps_its_rows
@@ -56,7 +55,7 @@ module Boto
 
           error = SqlStore.new(database: @database).errors("pedidos").first
           assert_equal ["old", "server"], [error["fingerprint"], error["source"]]
-          assert_includes @database.schema(:boto_monitor_series).map(&:first), :metric
+          assert_includes @database.schema.columns(:boto_monitor_series).map(&:name), :metric
         end
 
         private
@@ -65,9 +64,14 @@ module Boto
           Dir.glob("*.rb", base: Schema::MIGRATIONS_DIR).sort
         end
 
+        def applied_files
+          @database.query(Schema::CONTROL_TABLE).all.map { _1[:filename] }.sort
+        end
+
         def insert_old_error
-          @database[:boto_monitor_errors].insert(service: "pedidos", fingerprint: "old", count: 2,
-                                                 first_at: OLD_ERROR_TIME, last_at: OLD_ERROR_TIME, backtrace: "[]")
+          MonitorDatabase.insert(@database, :boto_monitor_errors,
+                                 service: "pedidos", fingerprint: "old", count: 2,
+                                 first_at: OLD_ERROR_TIME, last_at: OLD_ERROR_TIME, backtrace: "[]")
         end
       end
 
@@ -76,7 +80,7 @@ module Boto
           url = MonitorDatabase.postgres_url
           skip "set BOTO_MONITOR_TEST_POSTGRES_URL to run the schema against Postgres" unless url
 
-          @database = Sequel.connect(url)
+          @database = Boto::Orm.connect(url)
           MonitorDatabase.reset(@database)
         end
 
@@ -88,7 +92,7 @@ module Boto
           threads = Array.new(2) { Thread.new { Schema.apply(@database) } }
           threads.each(&:value)
 
-          assert_equal Dir.glob("*.rb", base: Schema::MIGRATIONS_DIR).size, @database[Schema::CONTROL_TABLE].count
+          assert_equal Dir.glob("*.rb", base: Schema::MIGRATIONS_DIR).size, @database.query(Schema::CONTROL_TABLE).count
         end
       end
     end

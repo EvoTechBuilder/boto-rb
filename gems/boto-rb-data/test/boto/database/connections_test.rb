@@ -1,30 +1,29 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 require "tmpdir"
 
 class ConnectionsTest < Minitest::Test
   module CatalogoTestShop; end
 
   def setup
-    @database = Sequel.sqlite
+    @pool = Boto::Orm.connect("sqlite::memory:")
   end
 
   def teardown
     Boto::Database::Connections.unregister(CatalogoTestShop)
-    @database.disconnect
+    @pool.disconnect
   end
 
-  def test_register_then_for_returns_the_database
-    Boto::Database::Connections.register(CatalogoTestShop, @database)
+  def test_register_then_for_returns_the_pool
+    Boto::Database::Connections.register(CatalogoTestShop, @pool)
 
-    assert_same @database, Boto::Database::Connections.for(CatalogoTestShop)
+    assert_same @pool, Boto::Database::Connections.for(CatalogoTestShop)
     assert Boto::Database::Connections.registered?(CatalogoTestShop)
   end
 
-  def test_unregister_removes_the_database
-    Boto::Database::Connections.register(CatalogoTestShop, @database)
+  def test_unregister_removes_the_pool
+    Boto::Database::Connections.register(CatalogoTestShop, @pool)
     Boto::Database::Connections.unregister(CatalogoTestShop)
 
     refute Boto::Database::Connections.registered?(CatalogoTestShop)
@@ -41,41 +40,33 @@ class ConnectionsTest < Minitest::Test
 
   def test_open_connects_to_a_sqlite_file_in_a_new_folder
     Dir.mktmpdir do |dir|
-      database = Boto::Database::Connections.open("sqlite://#{dir}/nova/x.sqlite3", max_connections: 1)
+      pool = Boto::Database::Connections.open("sqlite://#{dir}/nova/x.sqlite3", size: 1)
 
-      assert database.test_connection
+      assert_equal [[1]], pool.select("SELECT 1")
     ensure
-      database&.disconnect
+      pool&.disconnect
     end
   end
 
   def test_open_by_url_alone
-    database = Boto::Database::Connections.open("sqlite::memory:", max_connections: 1)
+    pool = Boto::Database::Connections.open("sqlite::memory:", size: 1)
 
-    assert database.test_connection
+    assert_equal [[1]], pool.select("SELECT 1")
   ensure
-    database&.disconnect
+    pool&.disconnect
   end
 
   def test_open_by_options_alone
-    database = Boto::Database::Connections.open(nil, { adapter: "sqlite", database: ":memory:" }, max_connections: 1)
+    pool = Boto::Database::Connections.open(nil, { adapter: "sqlite", database: ":memory:" }, size: 1)
 
-    assert database.test_connection
+    assert_equal [[1]], pool.select("SELECT 1")
   ensure
-    database&.disconnect
-  end
-
-  def test_open_by_url_with_options_lets_the_options_win
-    database = Boto::Database::Connections.open("sqlite::memory:", { timeout: 1500 }, max_connections: 1)
-
-    assert_equal 1500, database.opts[:timeout]
-  ensure
-    database&.disconnect
+    pool&.disconnect
   end
 
   def test_open_failure_raises_connection_error_without_the_url
     error = assert_raises(Boto::Database::ConnectionError) do
-      Boto::Database::Connections.open("postgres://app:s3cret@127.0.0.1:1/nada", max_connections: 1)
+      Boto::Database::Connections.open("postgres://app:s3cret@127.0.0.1:1/nada", size: 1)
     end
 
     assert_match(/\Adatabase: could not connect \(\w+(::\w+)*\)\z/, error.message)

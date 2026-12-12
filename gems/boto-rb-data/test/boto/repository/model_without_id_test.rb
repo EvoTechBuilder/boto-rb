@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 module WithoutIdShop
   class Product < Boto::Model
@@ -44,10 +43,17 @@ WithoutIdShop::ProductTag.compile!
 class ModelWithoutIdTest < Minitest::Test
   LINK = WithoutIdShop::ProductTagRepository
 
+  TABLES = [
+    "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+    "CREATE TABLE tags (id INTEGER PRIMARY KEY, label VARCHAR(255))",
+    "CREATE TABLE product_tags (product_id INTEGER NOT NULL REFERENCES products (id), " \
+    "tag_id INTEGER NOT NULL REFERENCES tags (id), PRIMARY KEY (product_id, tag_id))"
+  ].freeze
+
   def setup
-    @db = Sequel.sqlite
-    create_tables(@db)
-    Boto::Database::Connections.register(WithoutIdShop, @db)
+    @pool = MemoryPool.open(*TABLES)
+    Boto::Database::Connections.register(WithoutIdShop, @pool)
+    [WithoutIdShop::ProductRepository, WithoutIdShop::TagRepository, LINK].each { _1.prepare!(@pool) }
     @product = WithoutIdShop::ProductRepository.create(name: "Dom")
     @other_product = WithoutIdShop::ProductRepository.create(name: "Emma")
     @tag = WithoutIdShop::TagRepository.create(label: "lit")
@@ -56,7 +62,7 @@ class ModelWithoutIdTest < Minitest::Test
 
   def teardown
     Boto::Database::Connections.unregister(WithoutIdShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_create_inserts_the_link_and_returns_the_model_without_an_id
@@ -65,7 +71,7 @@ class ModelWithoutIdTest < Minitest::Test
     assert_instance_of WithoutIdShop::ProductTag, link
     assert_equal [@product.id, @tag.id], [link.product_id, link.tag_id]
     refute_respond_to link, :id
-    assert_equal 1, @db[:product_tags].count
+    assert_equal 1, count_links
   end
 
   def test_where_all_exists_and_count_work_without_an_id
@@ -129,18 +135,16 @@ class ModelWithoutIdTest < Minitest::Test
   end
 
   def test_check_accepts_a_table_without_id
-    assert_nil LINK.check!(@db)
+    assert_nil LINK.check!(@pool)
   end
 
   def test_check_refuses_a_table_with_id_when_the_model_declares_id_false
-    db = Sequel.sqlite
-    db.create_table(:products) { primary_key :id; String :name }
-    db.create_table(:tags) { primary_key :id; String :label }
-    db.create_table(:product_tags) do
-      primary_key :id
-      foreign_key :product_id, :products, null: false
-      foreign_key :tag_id, :tags, null: false
-    end
+    db = MemoryPool.open(
+      "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+      "CREATE TABLE tags (id INTEGER PRIMARY KEY, label VARCHAR(255))",
+      "CREATE TABLE product_tags (id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products (id), " \
+      "tag_id INTEGER NOT NULL REFERENCES tags (id))"
+    )
 
     error = assert_raises(Boto::Repository::SchemaMismatch) { LINK.check!(db) }
 
@@ -158,13 +162,5 @@ class ModelWithoutIdTest < Minitest::Test
     LINK.create(product: @product, tag: @tag)
   end
 
-  def create_tables(db)
-    db.create_table(:products) { primary_key :id; String :name }
-    db.create_table(:tags) { primary_key :id; String :label }
-    db.create_table(:product_tags) do
-      foreign_key :product_id, :products, null: false
-      foreign_key :tag_id, :tags, null: false
-      primary_key %i[product_id tag_id]
-    end
-  end
+  def count_links = @pool.select("SELECT COUNT(*) FROM product_tags").first.first
 end

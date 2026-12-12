@@ -38,7 +38,7 @@ class ConfigFileTest < Minitest::Test
     assert_equal 12, settings.pool
   end
 
-  def test_separate_fields_become_sequel_options
+  def test_separate_fields_become_connection_options
     settings = parse(<<~YAML)
       production:
         adapter: postgres
@@ -96,6 +96,18 @@ class ConfigFileTest < Minitest::Test
     settings = parse("production:\n  adapter: postgres\n  driver_options:\n    connect_timeout: 3\n")
 
     assert_equal({ "connect_timeout" => 3 }, settings.options[:driver_options])
+  end
+
+  def test_mysql_adapter_is_refused
+    %w[mysql mysql2 trilogy].each do |adapter|
+      assert_config_error "#{PATH}: MySQL is not supported since Boto 3.0: use SQLite or PostgreSQL",
+                          "production:\n  adapter: #{adapter}\n  database: shop\n"
+    end
+  end
+
+  def test_mysql_url_is_refused
+    assert_config_error "#{PATH}: MySQL is not supported since Boto 3.0: use SQLite or PostgreSQL",
+                        "production:\n  url: \"mysql2://h/shop\"\n"
   end
 
   def test_erb_sees_the_project_env

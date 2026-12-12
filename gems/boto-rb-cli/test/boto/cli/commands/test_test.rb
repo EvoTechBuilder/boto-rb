@@ -5,7 +5,6 @@ require "fileutils"
 require "rbconfig"
 require "stringio"
 require "tmpdir"
-require "sequel"
 require "boto/database"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
@@ -232,19 +231,17 @@ class Boto::CLI::TestCommandTest < Minitest::Test
         url: "sqlite://#{cwd}/test.sqlite3"
     YAML
     File.write(File.join(project_dir, "db", "migrations", "20260101000000_create_things.rb"), <<~RUBY)
-      Sequel.migration do
-        change do
-          create_table(:things) { primary_key :id }
-        end
+      Boto::Migration.define do
+        create_table(:things) { |t| t.string :name }
       end
     RUBY
   end
 
   def database_tables(cwd)
-    database = Sequel.sqlite(File.join(cwd, "test.sqlite3"))
-    database.tables - [:schema_migrations]
+    pool = Boto::Orm.connect(Boto::Database::SqliteUrl.from_path(File.join(cwd, "test.sqlite3")))
+    pool.schema.tables - [:schema_migrations]
   ensure
-    database&.disconnect
+    pool&.disconnect
   end
 
   def with_solution

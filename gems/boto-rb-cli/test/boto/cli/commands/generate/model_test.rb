@@ -291,13 +291,13 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model catalogo tag price:integer], clock: clock_at(CLOCK_TIME + 1))
     generate(%w[model catalogo product_tag product:references tag:references --no-id --skip-repository],
              clock: clock_at(CLOCK_TIME + 2))
-    db = Sequel.sqlite
+    db = Boto::Orm.connect("sqlite::memory:")
 
     applied = Boto::Database::Migrator.new(db, File.join(@dir, "apps/catalogo/db/migrations")).migrate
 
     assert_equal %w[20261127130509_create_products.rb 20261127130510_create_tags.rb 20261127130511_create_product_tags.rb],
                  applied
-    assert_equal %i[product_id tag_id], db.schema(:product_tags).select { _2[:primary_key] }.map(&:first)
+    assert_equal %i[product_id tag_id], db.schema.columns(:product_tags).select(&:primary_key).map(&:name)
   ensure
     db&.disconnect
   end

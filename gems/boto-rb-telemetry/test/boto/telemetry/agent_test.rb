@@ -5,7 +5,6 @@ require "support/telemetry_test_support"
 require "support/local_http_server"
 require "net/http"
 require "boto/database"
-require "sequel"
 
 class AgentTest < Minitest::Test
   include TelemetryTestSupport
@@ -21,7 +20,10 @@ class AgentTest < Minitest::Test
 
   def teardown
     @agents.each(&:stop)
-    @database&.disconnect
+    return unless @database
+
+    Boto::Database::QueryHook.unwatch(@database)
+    @database.disconnect
   end
 
   def started(**options)
@@ -262,20 +264,19 @@ class AgentTest < Minitest::Test
   end
 
   def database
-    @database ||= Sequel.sqlite.tap do |db|
-      db.extend(Boto::Database::QueryHook::DatabaseExtension)
-      db.create_table(:users) { primary_key :id }
-      db[:users].where(id: 0).first # the first statement of a Sequel database reads the schema
+    @database ||= Boto::Orm.connect("sqlite::memory:").tap do |pool|
+      Boto::Database::QueryHook.watch(pool)
+      pool.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
     end
   end
 
   # Runs the same statement `times` times with different values, as an N+1 does.
   def querying(times, error: nil)
-    users = database[:users] # built here, outside the request, so its schema reads are not counted in it
+    pool = database # opened here, outside the request, so the CREATE TABLE is not counted in it
     lambda do |env|
       env["boto.route"] = "/users/:id"
       env["boto.error"] = error if error
-      times.times { |id| users.where(id:).first }
+      times.times { |id| pool.select("SELECT id FROM users WHERE id = #{id}") }
       [200, {}, ["ok"]]
     end
   end

@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.version = Boto::Database::VERSION
   spec.authors = ["Evo Tech Builder"]
   spec.license = "MIT"
-  spec.summary = "Repositories, the :database plugin and migrations for Boto, on Sequel."
+  spec.summary = "Repositories, the :database plugin and migrations for Boto, on Boto::Orm."
   spec.homepage = "https://github.com/EvoTechBuilder/boto-rb"
   spec.required_ruby_version = ">= 3.4"
   spec.metadata["rubygems_mfa_required"] = "true"
@@ -18,6 +18,6 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "boto-rb", "= #{Boto::Database::VERSION}"
-  spec.add_dependency "sequel", "~> 5.0"
+  spec.add_dependency "boto-rb-orm", "= #{Boto::Database::VERSION}"
   spec.add_development_dependency "sqlite3", "~> 2.0"
 end

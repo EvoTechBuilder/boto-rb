@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 module ModelWritingShop
   class Category < Boto::Model
@@ -61,12 +60,20 @@ class ModelWritingTest < Minitest::Test
     ModelWritingShop::NoteRepository, ModelWritingShop::TagRepository
   ].freeze
 
+  TABLES = [
+    "CREATE TABLE categories (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+    "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), price NUMERIC(10,2), " \
+    "meta VARCHAR(255), category_id INTEGER NOT NULL REFERENCES categories (id), " \
+    "created_at TIMESTAMP, updated_at TIMESTAMP)",
+    "CREATE TABLE notes (id VARCHAR(36) PRIMARY KEY, body VARCHAR(255), created_at TIMESTAMP, updated_at TIMESTAMP)",
+    "CREATE TABLE tags (id VARCHAR(36) PRIMARY KEY, label VARCHAR(255))"
+  ].freeze
+
   def setup
     @now = NOW
-    @db = Sequel.sqlite
-    @db.run("PRAGMA foreign_keys = ON")
-    create_tables
-    Boto::Database::Connections.register(ModelWritingShop, @db)
+    @pool = MemoryPool.open(*TABLES)
+    Boto::Database::Connections.register(ModelWritingShop, @pool)
+    REPOSITORIES.each { _1.prepare!(@pool) }
     REPOSITORIES.each { _1.clock = -> { @now } }
   end
 
@@ -74,7 +81,7 @@ class ModelWritingTest < Minitest::Test
     REPOSITORIES.each { _1.clock = nil }
     ModelWritingShop::NoteRepository.id_generator = nil
     Boto::Database::Connections.unregister(ModelWritingShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_create_with_an_integer_id_takes_the_id_from_the_database
@@ -125,7 +132,7 @@ class ModelWritingTest < Minitest::Test
 
     assert_includes error.message, "name is required"
     assert_includes error.message, "price must be a BigDecimal"
-    assert_equal 0, @db[:products].count
+    assert_equal 0, @pool.select("SELECT COUNT(*) FROM products").first.first
   end
 
   def test_create_refuses_managed_fields
@@ -167,30 +174,5 @@ class ModelWritingTest < Minitest::Test
     ModelWritingShop::ProductRepository.create(name: "Dom", price: BigDecimal("39.9"), category: category)
 
     assert_raises(ArgumentError) { ModelWritingShop::ProductRepository.update(1, created_at: LATER) }
-  end
-
-  private
-
-  def create_tables
-    @db.create_table(:categories) { primary_key :id; String :name }
-    @db.create_table(:products) do
-      primary_key :id
-      String :name
-      column :price, "numeric(10,2)"
-      String :meta
-      foreign_key :category_id, :categories, null: false
-      Time :created_at
-      Time :updated_at
-    end
-    @db.create_table(:notes) do
-      String :id, primary_key: true, size: 36
-      String :body
-      Time :created_at
-      Time :updated_at
-    end
-    @db.create_table(:tags) do
-      String :id, primary_key: true, size: 36
-      String :label
-    end
   end
 end

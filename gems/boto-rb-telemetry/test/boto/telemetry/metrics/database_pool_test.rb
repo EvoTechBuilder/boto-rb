@@ -2,14 +2,18 @@
 
 require "test_helper"
 require "boto/database"
-require "sequel"
 
 module PoolFakes
 end
 
 class DatabasePoolTest < Minitest::Test
+  def setup
+    @pool = Boto::Orm.connect("sqlite::memory:")
+  end
+
   def teardown
     Boto::Database::Connections.unregister(PoolFakes)
+    @pool.disconnect
   end
 
   def test_answers_nil_without_a_title
@@ -24,19 +28,18 @@ class DatabasePoolTest < Minitest::Test
     assert_nil Boto::Telemetry::Metrics::DatabasePool.new("PoolFakes").call
   end
 
-  def test_reads_the_size_and_the_connections_in_use_of_the_registered_database
-    database = Sequel.sqlite
-    Boto::Database::Connections.register(PoolFakes, database)
+  # An in-memory SQLite keeps one connection whatever the size asked for.
+  def test_reads_the_size_and_the_connections_in_use_of_the_registered_pool
+    Boto::Database::Connections.register(PoolFakes, @pool)
 
-    pool = Boto::Telemetry::Metrics::DatabasePool.new("PoolFakes").call
+    assert_equal({ size: 1, in_use: 0 }, Boto::Telemetry::Metrics::DatabasePool.new("PoolFakes").call)
+  end
 
-    assert_equal database.pool.max_size, pool[:size]
-    if database.pool.respond_to?(:allocated)
-      assert_equal database.pool.allocated.size, pool[:in_use]
-    else
-      assert_nil pool[:in_use]
+  def test_in_use_counts_the_connection_held_by_a_running_transaction
+    Boto::Database::Connections.register(PoolFakes, @pool)
+
+    @pool.transaction do
+      assert_equal 1, Boto::Telemetry::Metrics::DatabasePool.new("PoolFakes").call[:in_use]
     end
-  ensure
-    database&.disconnect
   end
 end

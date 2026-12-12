@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 require_relative "batch_fixture"
 require_relative "store_examples"
 require_relative "monitor_database"
@@ -14,7 +13,7 @@ module Boto
 
         def setup
           @clock = FakeClock.new(NOW)
-          @database = Sequel.sqlite
+          @database = Boto::Orm.connect("sqlite::memory:")
           Schema.apply(@database)
           @store = SqlStore.new(database: @database, clock: @clock)
         end
@@ -26,11 +25,12 @@ module Boto
         # Two gateway workers on Postgres can each insert the row of a key: adding to one must not touch the other.
         def test_a_duplicated_series_row_is_not_counted_twice
           ingest
-          row = @database[:boto_monitor_series].where(kind: "routes").first
-          @database[:boto_monitor_series].insert(row.except(:id))
+          row = @database.query(:boto_monitor_series).where(kind: "routes").first
+          MonitorDatabase.insert(@database, :boto_monitor_series, row.except(:id))
           ingest
 
-          assert_equal 3 * BatchFixture.route["count"], @database[:boto_monitor_series].where(kind: "routes").sum(:count)
+          counts = @database.query(:boto_monitor_series).where(kind: "routes").all.sum { _1[:count] }
+          assert_equal 3 * BatchFixture.route["count"], counts
         end
 
         def test_trace_keeps_its_ids_spans_and_start
@@ -46,15 +46,15 @@ module Boto
           ingest
           error = @store.errors("pedidos").first
 
-          assert_equal "Sequel::DatabaseConnectionError", error["class"]
+          assert_equal "Boto::Orm::ConnectionError", error["class"]
           assert_equal ["operations/orders/create.rb:18"], error["backtrace"]
           assert_equal "2026-12-01T13:50:00Z", error["first_at"]
         end
 
         def test_failed_batch_leaves_no_partial_rows
-          @database.drop_table(:boto_monitor_traces)
+          @database.ddl.drop_table(:boto_monitor_traces)
 
-          assert_raises(Sequel::DatabaseError) { ingest }
+          assert_raises(Boto::Orm::Error) { ingest }
           assert_empty series
           assert_empty @store.services
         end
@@ -126,7 +126,7 @@ module Boto
           skip "set BOTO_MONITOR_TEST_POSTGRES_URL to run the store against Postgres" unless url
 
           @clock = FakeClock.new(NOW)
-          @database = Sequel.connect(url)
+          @database = Boto::Orm.connect(url)
           MonitorDatabase.reset(@database)
           Schema.apply(@database)
           @store = SqlStore.new(database: @database, clock: @clock)

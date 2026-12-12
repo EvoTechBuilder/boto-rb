@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+
+module Boto
+  class Repository
+    # What a repository compiles at boot: the statements that never change (find, delete and count by id or table),
+    # the decoders, and the caches for the statements whose shape depends on the call (writes and filtered selects).
+    class Statements
+      Statement = Boto::Orm::Statement
+      Query = Boto::Orm::Query
+      Order = Boto::Orm::Query::Order
+      STAMPS = %i[created_at updated_at].freeze
+      UPDATED_AT = %i[updated_at].freeze
+      # Stands for the id in the by-id statements; the SQL keeps only the placeholder.
+      ID_STAND_IN = 0
+
+      attr_reader :table, :dialect, :mapper, :reader, :default_order, :insert_stamps, :update_stamps,
+                  :find, :delete, :count, :wheres
+
+      def initialize(name:, table:, dialect:, mapper:, columns:, id:)
+        @table = table
+        @dialect = dialect
+        @mapper = mapper
+        decoders = Mapping::ColumnDecoders.for(mapper.members, columns, dialect.name)
+        @reader = RowReader.new(name: name, mapper: mapper, decoders: decoders)
+        @default_order = build_default_order(id, columns)
+        @insert_stamps = stamps_in(mapper, STAMPS)
+        @update_stamps = stamps_in(mapper, UPDATED_AT)
+        @returning = dialect.returning? && id
+        @inserts = ShapeCache.new
+        @updates = ShapeCache.new
+        @wheres = ShapeCache.new
+        compile_by_id(id)
+        @count = Statement.new(sql: query.count_sql.first, arity: 0, kind: :select)
+      end
+
+      # A builder for the table, selecting every member in the order the reader expects.
+      def query(executor = nil)
+        builder = Query.new(table: table, dialect: dialect, column: mapper.method(:member), executor: executor)
+        builder.select(*mapper.members)
+      end
+
+      def insert(names)
+        @inserts.fetch(names) do
+          sql = WriteSql.insert(dialect, table, names, returning: @returning)
+          Statement.new(sql: sql, arity: names.size, kind: :insert)
+        end
+      end
+
+      def update(names)
+        @updates.fetch(names) do
+          Statement.new(sql: WriteSql.update(dialect, table, names), arity: names.size + 1, kind: :execute)
+        end
+      end
+
+      private
+
+      # Without an id (a model with id false) there is nothing to find or delete by id.
+      def compile_by_id(id)
+        return unless id
+
+        base = query
+        by_id = base.where(base[:id] == ID_STAND_IN)
+        @find = Statement.new(sql: by_id.to_sql.first, arity: 1, kind: :select, decoders: reader.decoders)
+        @delete = Statement.new(sql: by_id.delete_sql.first, arity: 1, kind: :execute)
+      end
+
+      def build_default_order(id, columns)
+        names = id ? [:id] : columns.select(&:primary_key).map(&:name)
+        names.map { Order.new(column_name: _1, direction_sql: Order::ASCENDING) }.freeze
+      end
+
+      def stamps_in(mapper, names) = names.select { mapper.index_of(_1) }.freeze
+    end
+  end
+end

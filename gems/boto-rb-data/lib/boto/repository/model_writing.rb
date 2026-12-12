@@ -13,7 +13,7 @@ module Boto
         record = mapper.entity.new(**values.merge(generated_id, timestamps_for(:created_at, :updated_at)))
         row = mapper.row_for(record)
         row.delete(:id) if row[:id].nil?
-        inserted = translate_violations { dataset.insert(row) }
+        inserted = translate_violations { statements.insert(row.keys).call(database, row.values) }
         return record unless id?
 
         record.id ? record : record.with(id: inserted)
@@ -27,7 +27,7 @@ module Boto
 
         record = current.with(**values.merge(timestamps_for(:updated_at)))
         row = mapper.row_for(record).except(:id, :created_at)
-        translate_violations { where_dataset(id: id).update(row) }
+        translate_violations { statements.update(row.keys).call(database, [*row.values, id]) }
         record
       end
 

@@ -81,45 +81,40 @@ class TypeCatalogTest < Minitest::Test
     assert_equal "oracle is not a supported adapter", error.message
   end
 
-  def test_column_options_keep_only_what_sequel_takes
+  def test_column_options_keep_only_what_the_column_takes
     assert_equal({ null: false }, CATALOG.column_options(size: 10, null: false))
   end
 
-  def test_compatible_compares_with_the_sequel_schema_type
-    assert CATALOG.compatible?(:integer, type: :integer)
-    assert CATALOG.compatible?(:bigint, type: :integer)
-    assert CATALOG.compatible?(:time, type: :datetime)
-    refute CATALOG.compatible?(:string, type: :integer)
-    refute CATALOG.compatible?(:unknown, type: :string)
+  def test_compatible_reads_the_sql_type_of_each_column
+    assert CATALOG.compatible?(:integer, column("integer"))
+    assert CATALOG.compatible?(:bigint, column("bigint"))
+    assert CATALOG.compatible?(:time, column("timestamp"))
+    refute CATALOG.compatible?(:string, column("integer"))
+    refute CATALOG.compatible?(:unknown, column("varchar(255)"))
   end
 
   def test_compatible_reads_the_postgres_db_type
-    assert CATALOG.compatible?(:string, db_type: "character varying(120)")
-    assert CATALOG.compatible?(:text, db_type: "text")
-    refute CATALOG.compatible?(:text, db_type: "character varying(255)")
-    refute CATALOG.compatible?(:string, db_type: "text")
-    assert CATALOG.compatible?(:json, db_type: "jsonb")
-    refute CATALOG.compatible?(:string, db_type: "jsonb")
-    assert CATALOG.compatible?(:uuid, db_type: "uuid")
-    refute CATALOG.compatible?(:uuid, db_type: "integer")
-    assert CATALOG.compatible?(:decimal, db_type: "numeric(10,2)")
-    refute CATALOG.compatible?(:decimal, db_type: "double precision")
+    assert CATALOG.compatible?(:string, column("character varying(120)"))
+    assert CATALOG.compatible?(:text, column("text"))
+    refute CATALOG.compatible?(:text, column("character varying(255)"))
+    refute CATALOG.compatible?(:string, column("text"))
+    assert CATALOG.compatible?(:json, column("jsonb"))
+    refute CATALOG.compatible?(:string, column("jsonb"))
+    assert CATALOG.compatible?(:uuid, column("uuid"))
+    refute CATALOG.compatible?(:uuid, column("integer"))
+    assert CATALOG.compatible?(:decimal, column("numeric(10,2)"))
+    refute CATALOG.compatible?(:decimal, column("double precision"))
   end
 
   def test_compatible_tells_text_string_json_uuid_and_decimal_apart_on_sqlite
-    refute CATALOG.compatible?(:text, db_type: "varchar(255)")
-    refute CATALOG.compatible?(:string, db_type: "text")
-    refute CATALOG.compatible?(:json, db_type: "varchar(255)")
-    refute CATALOG.compatible?(:uuid, db_type: "varchar(255)")
-    refute CATALOG.compatible?(:decimal, db_type: "varchar(255)")
-    assert CATALOG.compatible?(:uuid, db_type: "varchar(36)")
-    assert CATALOG.compatible?(:decimal, db_type: "numeric(10,2)")
-    assert CATALOG.compatible?(:integer, db_type: "INTEGER")
-  end
-
-  def test_compatible_falls_back_to_the_sequel_type_without_db_type
-    assert CATALOG.compatible?(:json, type: :string)
-    assert CATALOG.compatible?(:text, type: :string)
+    refute CATALOG.compatible?(:text, column("varchar(255)"))
+    refute CATALOG.compatible?(:string, column("text"))
+    refute CATALOG.compatible?(:json, column("varchar(255)"))
+    refute CATALOG.compatible?(:uuid, column("varchar(255)"))
+    refute CATALOG.compatible?(:decimal, column("varchar(255)"))
+    assert CATALOG.compatible?(:uuid, column("varchar(36)"))
+    assert CATALOG.compatible?(:decimal, column("numeric(10,2)"))
+    assert CATALOG.compatible?(:integer, column("integer"))
   end
 
   def test_unknown_type_suggests_the_closest_one
@@ -131,4 +126,8 @@ class TypeCatalogTest < Minitest::Test
   def adapters_for(type)
     CATALOG::ADAPTERS.map { CATALOG.sql_type(type, _1) }
   end
+
+  # The column the Orm reads, with its SQL type in lowercase, as compatible? expects.
+  def column(db_type) = Boto::Orm::Column.new(name: :value, type: nil, db_type: db_type, null: true, default: nil,
+                                              primary_key: false)
 end

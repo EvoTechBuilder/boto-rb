@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 module WritingTestShop
   Product = Data.define(:id, :name, :price, :created_at, :updated_at)
@@ -33,20 +32,26 @@ class WritingTest < Minitest::Test
   NOW = Time.utc(2026, 11, 27, 12)
   LATER = Time.utc(2026, 11, 27, 13)
   BOOM = Class.new(StandardError)
+  TABLES = [
+    "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255) UNIQUE, price REAL, " \
+    "created_at TIMESTAMP, updated_at TIMESTAMP)",
+    "CREATE TABLE items (id INTEGER PRIMARY KEY, name VARCHAR(255), price REAL)",
+    "CREATE TABLE orders (id INTEGER PRIMARY KEY, " \
+    "product_id INTEGER NOT NULL REFERENCES products (id))"
+  ].freeze
 
   def setup
     @now = NOW
-    @db = Sequel.sqlite
-    @db.run("PRAGMA foreign_keys = ON")
-    create_tables
-    Boto::Database::Connections.register(WritingTestShop, @db)
+    @pool = MemoryPool.open(*TABLES)
+    Boto::Database::Connections.register(WritingTestShop, @pool)
+    [PRODUCT_REPO, ITEM_REPO, ORDER_REPO].each { _1.prepare!(@pool) }
     PRODUCT_REPO.clock = -> { @now }
   end
 
   def teardown
     PRODUCT_REPO.clock = nil
     Boto::Database::Connections.unregister(WritingTestShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_create_returns_the_entity_with_id_and_timestamps
@@ -132,7 +137,7 @@ class WritingTest < Minitest::Test
 
     assert_equal "WritingTestShop::Product: unique constraint violated", error.message
     refute_includes error.message, "Caneca"
-    assert_kind_of Sequel::UniqueConstraintViolation, error.cause
+    assert_kind_of Boto::Orm::UniqueViolation, error.cause
   end
 
   def test_update_to_a_duplicate_unique_field_raises_unique_violation
@@ -146,7 +151,7 @@ class WritingTest < Minitest::Test
     error = assert_raises(Boto::Repository::ForeignKeyViolation) { ORDER_REPO.create(product_id: 99) }
 
     assert_equal "WritingTestShop::Order: foreign key constraint violated", error.message
-    assert_kind_of Sequel::ForeignKeyConstraintViolation, error.cause
+    assert_kind_of Boto::Orm::ForeignKeyViolation, error.cause
   end
 
   def test_delete_of_a_referenced_row_raises_foreign_key_violation
@@ -162,11 +167,18 @@ class WritingTest < Minitest::Test
     assert_equal 1, PRODUCT_REPO.count
   end
 
-  def test_transaction_passes_options_to_sequel
-    created = PRODUCT_REPO.transaction(rollback: :always) { PRODUCT_REPO.create(name: "Caneca", price: 39.9) }
+  def test_transaction_passes_isolation_to_the_pool
+    created = PRODUCT_REPO.transaction(isolation: :serializable) { PRODUCT_REPO.create(name: "Caneca", price: 39.9) }
 
     assert_equal "Caneca", created.name
-    assert_equal 0, PRODUCT_REPO.count
+    assert_equal 1, PRODUCT_REPO.count
+  end
+
+  def test_transaction_refuses_options_other_than_isolation_and_savepoint
+    error = assert_raises(ArgumentError) { PRODUCT_REPO.transaction(rollback: :always) { 1 } }
+
+    assert_equal "transaction takes isolation: and savepoint:, got rollback", error.message
+    assert_nil Fiber[Boto::Concurrency::TRANSACTION_KEY]
   end
 
   def test_transaction_rolls_back_and_reraises_on_an_exception
@@ -276,26 +288,5 @@ class WritingTest < Minitest::Test
 
     assert_equal "a'b\"c", updated.name
     assert_equal "a'b\"c", PRODUCT_REPO.find(created.id).name
-  end
-
-  private
-
-  def create_tables
-    @db.create_table(:products) do
-      primary_key :id
-      String :name, unique: true
-      Float :price
-      DateTime :created_at
-      DateTime :updated_at
-    end
-    @db.create_table(:items) do
-      primary_key :id
-      String :name
-      Float :price
-    end
-    @db.create_table(:orders) do
-      primary_key :id
-      foreign_key :product_id, :products, null: false
-    end
   end
 end

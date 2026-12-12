@@ -39,12 +39,13 @@ module Boto
         Mapping::ModelShape.infer!(@entity_class, table_name, database) if model_entity?
       end
 
-      # Compiles the model, then binds again: the columns and the finders depend on its shape.
-      def prepare!
-        return unless model_entity?
-
-        @entity_class.compile!
+      # Compiles the model, binds again (the columns and the finders depend on its shape), then compiles the
+      # statements against the database the boot connected.
+      def prepare!(database)
+        @entity_class.compile! if model_entity?
         bind!
+        @statements = Statements.new(name: name, table: table_name, dialect: database.dialect, mapper: mapper,
+                                     columns: database.schema.columns(table_name), id: id?)
       end
 
       # Data entities always have an id; a model has one unless it declares id false.
@@ -55,9 +56,10 @@ module Boto
       # Raises on the first problem between the entity and the table: a missing column, or a model type the column
       # cannot hold.
       def check!(db)
-        raise SchemaMismatch, "#{name}: table #{table_name} does not exist" unless db.table_exists?(table_name)
+        columns = db.schema.columns(table_name)
+        raise SchemaMismatch, "#{name}: table #{table_name} does not exist" if columns.empty?
 
-        error = mapper.schema_errors(table_name, db.schema(table_name).to_h).first
+        error = mapper.schema_errors(table_name, columns.to_h { [_1.name, _1] }).first
         raise SchemaMismatch, "#{name}: #{error}" if error
       end
 
@@ -95,10 +97,6 @@ module Boto
         @table || raise(MissingDeclarationError, "#{name} has no table; declare it with `table :name`")
       end
 
-      def dataset
-        database[table_name]
-      end
-
       # By-id calls on a model without id: the row has no id to look it up by.
       def require_id!
         return if id?
@@ -106,10 +104,15 @@ module Boto
         raise MissingIdError, "#{name} has no id: use where(...) or delete_where(...)"
       end
 
-      # Read from the database, not the entity: these names never come from a request.
-      def primary_key_columns
-        database.schema(table_name).filter_map { |column, info| column if info[:primary_key] }
+      # A repository without a table reports the missing declaration, the clearer error, before the unprepared one.
+      def statements
+        return @statements if @statements
+
+        table_name
+        raise MissingDeclarationError, "#{name} is not prepared: call prepare! with its database first"
       end
+
+      def reader = statements.reader
 
       # Asked on every call, never memorized: a reload replaces the connection.
       def database

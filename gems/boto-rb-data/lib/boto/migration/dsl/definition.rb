@@ -17,13 +17,10 @@ module Boto
           self.class.new(block: block, location: location, ids: ids)
         end
 
-        # Sequel asks this when it wraps the migration in a transaction; nil keeps the adapter's default.
-        def use_transactions = nil
-
-        def apply(db, direction)
+        def apply(pool, direction)
           script = Script.new(ids: ids)
           script.instance_exec(&block)
-          script.run(db, direction)
+          script.run(pool, direction)
         rescue ArgumentError, IrreversibleError => e
           raise e.class, "#{location}: #{e.message}"
         end

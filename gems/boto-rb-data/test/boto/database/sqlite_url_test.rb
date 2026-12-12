@@ -25,6 +25,12 @@ class SqliteUrlTest < Minitest::Test
     assert_equal "sqlite://db/test.sqlite3", Boto::Database::SqliteUrl.anchor("sqlite://db/test.sqlite3", nil)
   end
 
+  def test_from_path_builds_the_file_url_and_the_memory_url
+    assert_equal "sqlite://db/x.sqlite3", Boto::Database::SqliteUrl.from_path("db/x.sqlite3")
+    assert_equal "sqlite:///var/x.db", Boto::Database::SqliteUrl.from_path("/var/x.db")
+    assert_equal "sqlite::memory:", Boto::Database::SqliteUrl.from_path(":memory:")
+  end
+
   def test_prepare_creates_the_folder_of_the_file
     Dir.mktmpdir do |dir|
       file = File.join(dir, "db", "nested", "test.sqlite3")

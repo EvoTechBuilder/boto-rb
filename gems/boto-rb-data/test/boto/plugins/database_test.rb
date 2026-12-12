@@ -95,12 +95,23 @@ class DatabasePluginTest < Minitest::Test
     refute Boto::Database::Connections.registered?(DatabaseTestShop)
   end
 
-  def test_start_extends_the_connection_with_the_query_hook
+  def test_start_watches_the_pool_with_the_query_hook
     start_plugin
+    statements = []
+    handle = Boto::Database::QueryHook.subscribe(->(sql, _seconds) { statements << sql })
 
-    database = Boto::Database::Connections.for(DatabaseTestShop)
+    Boto::Database::Connections.for(DatabaseTestShop).select("SELECT 1")
 
-    assert_kind_of Boto::Database::QueryHook::DatabaseExtension, database
+    assert_equal ["SELECT 1"], statements
+  ensure
+    Boto::Database::QueryHook.unsubscribe(handle)
+  end
+
+  def test_logger_option_was_removed_and_names_the_replacement
+    error = assert_raises(ArgumentError) { build_plugin(logger: Object.new) }
+
+    assert_equal "the :database logger option was removed in Boto 3.0; use :telemetry or pool.instrument",
+                 error.message
   end
 
   def test_stop_twice_does_not_fail
@@ -124,7 +135,7 @@ class DatabasePluginTest < Minitest::Test
 
     error = assert_raises(Boto::Database::ConnectionError) { plugin.start }
 
-    assert_equal "database: could not connect (Sequel::DatabaseConnectionError)", error.message
+    assert_equal "database: could not connect (Boto::Orm::ConnectionError)", error.message
     refute_includes error.message, "nao/existe"
     assert_nil error.cause
     refute Boto::Database::Connections.registered?(DatabaseTestShop)
@@ -174,28 +185,23 @@ class DatabasePluginTest < Minitest::Test
     refute Boto::Database::Connections.registered?(SchemaCheckShop)
   end
 
-  def test_each_fiber_gets_its_own_connection
-    start_plugin(pool: 2)
-    database = Boto::Database::Connections.for(DatabaseTestShop)
-    holder = Fiber.new { database.synchronize { |connection| Fiber.yield connection } }
-    first = holder.resume
-    second = database.synchronize { |connection| connection }
+  def test_an_in_memory_database_keeps_one_connection_whatever_the_pool
+    start_plugin(pool: 4)
 
-    refute_same first, second
-    holder.resume
+    assert_equal 1, Boto::Database::Connections.for(DatabaseTestShop).stats[:size]
   end
 
-  def test_open_connection_returns_a_new_unregistered_database
+  def test_open_connection_returns_a_new_unregistered_pool
     plugin = build_plugin
-    database = plugin.open_connection
+    pool = plugin.open_connection
     other = plugin.open_connection
 
-    assert_instance_of Sequel::SQLite::Database, database
-    refute_same database, other
+    assert_instance_of Boto::Orm::Pool, pool
+    refute_same pool, other
     refute Boto::Database::Connections.registered?(DatabaseTestShop)
-    assert database.test_connection
+    assert pool.select("SELECT 1")
   ensure
-    [database, other].compact.each(&:disconnect)
+    [pool, other].compact.each(&:disconnect)
   end
 
   def test_open_connection_hides_the_url_on_failure
@@ -203,7 +209,7 @@ class DatabasePluginTest < Minitest::Test
       build_plugin(project_dir: project_with_url(MISSING_DIR_URL)).open_connection
     end
 
-    assert_equal "database: could not connect (Sequel::DatabaseConnectionError)", error.message
+    assert_equal "database: could not connect (Boto::Orm::ConnectionError)", error.message
   end
 
   def test_relative_sqlite_file_is_created_in_the_project_folder
@@ -222,7 +228,7 @@ class DatabasePluginTest < Minitest::Test
 
     assert_includes plugin.inspect, ":memory:"
     database = plugin.open_connection
-    assert database.test_connection
+    assert database.select("SELECT 1")
   ensure
     database&.disconnect
   end

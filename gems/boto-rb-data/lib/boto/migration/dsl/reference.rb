@@ -6,6 +6,7 @@ module Boto
       # references :category adds category_id, typed like the primary key of the table it points at.
       class Reference
         ON_DELETE = %i[restrict cascade set_null].freeze
+        PRIMARY_KEY = :id
 
         attr_reader :column, :table, :null, :type
 
@@ -19,25 +20,25 @@ module Boto
           @null = null
         end
 
-        def foreign_key_options(db)
-          { type: foreign_key_type(db), null: null, on_delete: @on_delete }.compact
+        def foreign_key_options(pool)
+          { type: foreign_key_type(pool), null: null, on_delete: @on_delete }.compact
         end
 
         private
 
         # An explicit type: is the Boto type of the foreign key; the target's primary key is checked by the plan.
-        def foreign_key_type(db)
-          return Database::TypeCatalog.sql_type(@type, db.database_type) if @type
+        def foreign_key_type(pool)
+          return Database::TypeCatalog.sql_type(@type, pool.ddl.database_type) if @type
 
-          primary_key_type(db)
+          primary_key_type(pool)
         end
 
         # A foreign key points at the id, so a table without one (id: false) cannot be referenced.
-        def primary_key_type(db)
-          id = db.schema(table, reload: true).to_h[:id]
+        def primary_key_type(pool)
+          id = pool.schema.columns(table).find { _1.name == PRIMARY_KEY }
           raise ArgumentError, "table #{table.inspect} has no id to reference" unless id
 
-          id.fetch(:db_type)
+          id.db_type
         end
 
         def plural(name)

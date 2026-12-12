@@ -13,10 +13,12 @@ module Boto
         module_function
 
         def infer!(model, table, database)
-          return if model.compiled? || !database.table_exists?(table)
+          return if model.compiled?
 
-          columns = database.schema(table).map(&:first)
-          model.infer_shape!(id: columns.include?(ID_COLUMN), timestamps: columns.intersect?(TIMESTAMP_COLUMNS))
+          names = database.schema.columns(table).map(&:name)
+          return if names.empty?
+
+          model.infer_shape!(id: names.include?(ID_COLUMN), timestamps: names.intersect?(TIMESTAMP_COLUMNS))
         end
       end
     end

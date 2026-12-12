@@ -9,14 +9,18 @@ class EntityMapperTest < Minitest::Test
     @mapper = Boto::Database::EntityMapper.new(Pair)
   end
 
-  def test_build_keeps_only_the_entity_members
-    pair = @mapper.build(left: 1, right: 2, extra: "ignored")
-
-    assert_equal Pair.new(left: 1, right: 2), pair
+  def test_build_takes_the_row_in_the_order_of_the_members
+    assert_equal Pair.new(left: 1, right: 2), @mapper.build([1, 2])
   end
 
-  def test_build_fails_when_a_member_is_missing_from_the_row
-    assert_raises(ArgumentError) { @mapper.build(left: 1) }
+  def test_build_fails_when_the_row_has_fewer_values_than_members
+    assert_raises(ArgumentError) { @mapper.build([1]) }
+  end
+
+  def test_index_of_gives_the_position_of_a_member_or_nil
+    assert_equal 0, @mapper.index_of(:left)
+    assert_equal 1, @mapper.index_of(:right)
+    assert_nil @mapper.index_of(:extra)
   end
 
   def test_member_accepts_strings_and_rejects_unknown_names

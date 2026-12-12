@@ -4,7 +4,6 @@ require "test_helper"
 require "fileutils"
 require "stringio"
 require "tmpdir"
-require "sequel"
 require "boto/database"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
@@ -13,8 +12,8 @@ class Boto::CLI::DbCommandTest < Minitest::Test
   PLAIN_PROJECT = "pedidos"
   FIRST_MIGRATION = "20260101000000_create_products.rb"
   SECOND_MIGRATION = "20260102000000_create_prices.rb"
-  CREATE_PRODUCTS = "create_table(:products) { primary_key :id }"
-  CREATE_PRICES = "create_table(:prices) { primary_key :id }"
+  CREATE_PRODUCTS = "create_table(:products) { |t| t.string :name }"
+  CREATE_PRICES = "create_table(:prices) { |t| t.string :name }"
   DB_FILE = "db.sqlite3"
   DECLARED_MIGRATIONS = File.join("infra", "db", "migrations")
   DATABASE_PATH = File.join("apps", DATABASE_PROJECT)
@@ -201,7 +200,7 @@ class Boto::CLI::DbCommandTest < Minitest::Test
 
   def test_broken_migration_is_a_one_line_error
     use_database
-    write_migration(FIRST_MIGRATION, "run 'NOT SQL'")
+    write_migration(FIRST_MIGRATION, "execute 'NOT SQL'")
 
     error = assert_raises(Boto::CLI::Error) { db(%w[migrate]).call }
     assert_match(/\A#{DATABASE_PROJECT}: /, error.message)
@@ -374,18 +373,16 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     File.write(File.join(dir, name), <<~RUBY)
       # frozen_string_literal: true
 
-      Sequel.migration do
-        change do
-          #{body}
-        end
+      Boto::Migration.define do
+        #{body}
       end
     RUBY
   end
 
   def tables
-    database = Sequel.sqlite(File.join(@root, DB_FILE))
-    database.tables - [:schema_migrations]
+    pool = Boto::Orm.connect(Boto::Database::SqliteUrl.from_path(File.join(@root, DB_FILE)))
+    pool.schema.tables - [:schema_migrations]
   ensure
-    database&.disconnect
+    pool&.disconnect
   end
 end

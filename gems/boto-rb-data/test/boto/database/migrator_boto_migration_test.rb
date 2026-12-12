@@ -1,13 +1,12 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 require "fileutils"
 require "tmpdir"
 
-# Boto migrations and Sequel.migration files in one folder, applied in one timestamp order.
+# Boto migrations that depend on each other, applied in one timestamp order.
 class MigratorBotoMigrationTest < Minitest::Test
-  SEQUEL_FILE = "20261127120000_create_categories.rb"
+  CATEGORIES_FILE = "20261127120000_create_categories.rb"
   BOTO_FILE = "20261127120100_create_products.rb"
   BOTO_ALTER_FILE = "20261127120200_add_stock_to_products.rb"
 
@@ -15,10 +14,10 @@ class MigratorBotoMigrationTest < Minitest::Test
     @tmp = Dir.mktmpdir("boto-migrator-mixed")
     @dir = File.join(@tmp, "db", "migrations")
     FileUtils.mkdir_p(@dir)
-    @db = Sequel.sqlite(File.join(@tmp, "app.db"))
-    write(SEQUEL_FILE, <<~RUBY)
-      Sequel.migration do
-        change { create_table(:categories) { primary_key :id } }
+    @pool = FilePool.open(File.join(@tmp, "app.db"))
+    write(CATEGORIES_FILE, <<~RUBY)
+      Boto::Migration.define do
+        create_table(:categories) { |t| t.string :name }
       end
     RUBY
     write(BOTO_FILE, <<~RUBY)
@@ -39,43 +38,43 @@ class MigratorBotoMigrationTest < Minitest::Test
   end
 
   def teardown
-    @db.disconnect
+    @pool.disconnect
     FileUtils.remove_entry(@tmp)
   end
 
-  def test_migrate_applies_both_kinds_in_order
-    migrator = Boto::Database::Migrator.new(@db, @dir)
+  def test_migrate_applies_every_file_in_order
+    migrator = Boto::Database::Migrator.new(@pool, @dir)
 
-    assert_equal [SEQUEL_FILE, BOTO_FILE, BOTO_ALTER_FILE], migrator.migrate
-    assert @db.table_exists?(:categories)
+    assert_equal [CATEGORIES_FILE, BOTO_FILE, BOTO_ALTER_FILE], migrator.migrate
+    assert SchemaProbe.table?(@pool, :categories)
     assert_equal %i[id name category_id created_at updated_at stock],
-                 @db.schema(:products, reload: true).map(&:first)
+                 @pool.schema.columns(:products).map(&:name)
   end
 
   def test_status_lists_every_file_as_up_after_migrate
-    migrator = Boto::Database::Migrator.new(@db, @dir)
+    migrator = Boto::Database::Migrator.new(@pool, @dir)
     migrator.migrate
 
-    assert_equal [[SEQUEL_FILE, :up], [BOTO_FILE, :up], [BOTO_ALTER_FILE, :up]], migrator.status
+    assert_equal [[CATEGORIES_FILE, :up], [BOTO_FILE, :up], [BOTO_ALTER_FILE, :up]], migrator.status
   end
 
   def test_rollback_undoes_the_newest_first
-    migrator = Boto::Database::Migrator.new(@db, @dir)
+    migrator = Boto::Database::Migrator.new(@pool, @dir)
     migrator.migrate
 
     assert_equal [BOTO_ALTER_FILE], migrator.rollback(steps: 1)
     refute column?(:stock)
 
-    assert_equal [BOTO_FILE, SEQUEL_FILE], migrator.rollback(steps: 2)
-    refute @db.table_exists?(:products)
-    refute @db.table_exists?(:categories)
+    assert_equal [BOTO_FILE, CATEGORIES_FILE], migrator.rollback(steps: 2)
+    refute SchemaProbe.table?(@pool, :products)
+    refute SchemaProbe.table?(@pool, :categories)
   end
 
   def test_project_ids_reach_the_boto_files
-    migrator = Boto::Database::Migrator.new(@db, @dir, ids: :uuid_v4)
+    migrator = Boto::Database::Migrator.new(@pool, @dir, ids: :uuid_v4)
     migrator.migrate
 
-    assert_equal "varchar(36)", @db.schema(:products, reload: true).to_h.fetch(:id)[:db_type]
+    assert_equal "varchar(36)", SchemaProbe.column_info(@pool, :products, :id)[:db_type]
   end
 
   def test_irreversible_rollback_leaves_the_version_applied
@@ -84,7 +83,7 @@ class MigratorBotoMigrationTest < Minitest::Test
         drop_table :categories
       end
     RUBY
-    migrator = Boto::Database::Migrator.new(@db, @dir)
+    migrator = Boto::Database::Migrator.new(@pool, @dir)
     migrator.migrate
 
     assert_raises(Boto::Migration::IrreversibleError) { migrator.rollback(steps: 1) }
@@ -94,7 +93,7 @@ class MigratorBotoMigrationTest < Minitest::Test
   private
 
   def column?(column)
-    @db.schema(:products, reload: true).to_h.key?(column)
+    SchemaProbe.column?(@pool, :products, column)
   end
 
   def write(name, source)

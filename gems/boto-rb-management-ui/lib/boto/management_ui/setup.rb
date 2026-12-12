@@ -69,7 +69,7 @@ module Boto
       def store
         return Boto::ManagementUi::Monitor::MemoryStore.new(clock: @clock) unless production?
 
-        database = Boto::Database::Connections.open(required(DATABASE_VARIABLE), max_connections: MAX_CONNECTIONS)
+        database = Boto::Database::Connections.open(required(DATABASE_VARIABLE), size: MAX_CONNECTIONS)
         Boto::ManagementUi::Monitor::Schema.apply(database)
         Boto::ManagementUi::Monitor::SqlStore.new(database:, clock: @clock)
       end

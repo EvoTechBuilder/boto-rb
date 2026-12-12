@@ -1,18 +1,21 @@
 # frozen_string_literal: true
 
+require "date"
 require "json"
+require "time"
 
 module Boto
   class Repository
     module Mapping
-      # Turns what a driver returns into the Ruby type of a model field. Each converter leaves other values alone,
-      # so a value that already has the right type (or is nil) passes through unchanged.
+      # Turns what a driver returns into the Ruby type of a model field. A column can hold the field's value in
+      # another form (text for a decimal, 0 and 1 for a boolean), so the model converts it by its own type. Each
+      # converter leaves other values alone, so a value that already has the right type (or is nil) passes through.
       module TypeConversion
         BY_TYPE = {
           BigDecimal => ->(value) { value.is_a?(String) ? BigDecimal(value) : value },
           Float => ->(value) { value.is_a?(String) ? Float(value) : value },
-          Date => ->(value) { value.is_a?(String) ? Sequel.string_to_date(value) : value },
-          Time => ->(value) { value.is_a?(String) ? Sequel.string_to_datetime(value) : value },
+          Date => ->(value) { value.is_a?(String) ? Date.parse(value) : value },
+          Time => ->(value) { value.is_a?(String) ? Time.parse(value) : value },
           Boto::Json => ->(value) { value.is_a?(String) ? JSON.parse(value) : value },
           Boto::Boolean => ->(value) { value.is_a?(Integer) ? !value.zero? : value }
         }.freeze

@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 module ReadingTestShop
   Product = Data.define(:id, :name, :price)
@@ -10,7 +9,9 @@ module ReadingTestShop
     entity Product
     table :products
 
-    def self.cheapest(limit: 10) = query { _1.order(:price).limit(limit) }
+    def self.cheapest(limit: 10) = query.order(:price).limit(limit).all
+    def self.matching(text, limit:) = query.where(query[:name].contains(text)).order(:id).limit(limit).all
+    def self.caneca_builder = query.where(name: "Caneca")
   end
 end
 
@@ -26,20 +27,18 @@ class ReadingTest < Minitest::Test
   ].freeze
 
   def setup
-    @db = Sequel.sqlite
-    @db.create_table(:products) do
-      primary_key :id
-      String :name
-      Float :price
-      String :note # not in the entity: must be ignored when reading
-    end
-    @db[:products].multi_insert(SEED)
-    Boto::Database::Connections.register(ReadingTestShop, @db)
+    @pool = MemoryPool.open(
+      "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), price REAL, " \
+      "note VARCHAR(255))" # note is not in the entity: must be ignored when reading
+    )
+    SEED.each { @pool.execute("INSERT INTO products (name, price) VALUES (?, ?)", [_1[:name], _1[:price]]) }
+    Boto::Database::Connections.register(ReadingTestShop, @pool)
+    REPO.prepare!(@pool)
   end
 
   def teardown
     Boto::Database::Connections.unregister(ReadingTestShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_find_returns_the_entity_or_nil
@@ -108,7 +107,7 @@ class ReadingTest < Minitest::Test
     refute REPO.exists?(name: "nada")
     assert REPO.exists?
 
-    @db[:products].delete
+    @pool.execute("DELETE FROM products")
 
     refute REPO.exists?
   end
@@ -127,7 +126,47 @@ class ReadingTest < Minitest::Test
   end
 
   def test_query_is_private_to_the_repository
-    assert_raises(NoMethodError) { REPO.query { _1 } }
+    assert_raises(NoMethodError) { REPO.query }
+  end
+
+  def test_query_with_a_block_raises_and_points_to_the_builder
+    error = assert_raises(ArgumentError) { REPO.send(:query) { _1 } }
+
+    guide = "query no longer takes a block since Boto 3.0: chain the builder, e.g. query.where(...).order(...).all"
+
+    assert_equal guide, error.message
+  end
+
+  def test_query_chains_contains_order_and_limit_into_entities
+    assert_equal [1, 4], REPO.matching("ane", limit: 5).map(&:id)
+    assert_equal [1], REPO.matching("ane", limit: 1).map(&:id)
+  end
+
+  def test_query_finals_first_count_exists_and_delete
+    builder = REPO.caneca_builder
+
+    assert_equal 1, builder.first.id
+    assert_equal 2, builder.count
+    assert builder.exists?
+    assert_equal 2, builder.delete
+    refute REPO.exists?(name: "Caneca")
+  end
+
+  def test_query_refuses_a_select_of_some_columns_because_rows_map_by_position
+    error = assert_raises(ArgumentError) { REPO.send(:query).select(:name).all }
+
+    assert_equal "a repository query reads every column of its entity: select is not supported", error.message
+  end
+
+  def test_a_filter_shape_is_compiled_once_and_a_nil_filter_is_not_kept
+    REPO.where(name: "Caneca")
+    REPO.where(name: "Adesivo")
+
+    assert_equal 1, REPO.send(:statements).wheres.size
+
+    REPO.where(name: nil)
+
+    assert_equal 1, REPO.send(:statements).wheres.size
   end
 
   def test_unknown_field_in_filters_or_order_is_an_argument_error
@@ -145,7 +184,7 @@ class ReadingTest < Minitest::Test
 
   def test_a_drop_table_in_where_is_only_a_value
     assert_empty REPO.where(name: "'; DROP TABLE products; --")
-    assert @db.table_exists?(:products)
+    assert_includes @pool.schema.tables, :products
     assert_equal 5, REPO.count
   end
 end
@@ -159,7 +198,7 @@ module ReservedTestShop
     entity Slot
     table :slots
 
-    def self.named(value) = query { _1.where(order: value) }
+    def self.named(value) = query.where(order: value).all
   end
 end
 
@@ -167,19 +206,17 @@ class ReservedWordsTest < Minitest::Test
   REPO = ReservedTestShop::SlotRepository
 
   def setup
-    @db = Sequel.sqlite
-    @db.create_table(:slots) do
-      primary_key :id
-      String :order
-      Integer :limit
-    end
-    @db[:slots].multi_insert([{ order: "first", limit: 9 }, { order: "second", limit: 3 }])
-    Boto::Database::Connections.register(ReservedTestShop, @db)
+    @pool = MemoryPool.open(
+      'CREATE TABLE slots (id INTEGER PRIMARY KEY, "order" VARCHAR(255), "limit" INTEGER)',
+      %(INSERT INTO slots ("order", "limit") VALUES ('first', 9), ('second', 3))
+    )
+    Boto::Database::Connections.register(ReservedTestShop, @pool)
+    REPO.prepare!(@pool)
   end
 
   def teardown
     Boto::Database::Connections.unregister(ReservedTestShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_find_by_filters_a_field_named_like_a_keyword

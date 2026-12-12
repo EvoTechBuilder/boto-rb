@@ -5,7 +5,6 @@ module Boto
     module Metrics
       # Reads the size and the connections in use of the project's database pool, for the runtime figures of a batch.
       # It answers nil when the project has no registered database (no :database plugin, or boto-rb-data not loaded).
-      # Sequel exposes the checked-out connections only on its threaded pool; the fiber pool answers in_use: nil.
       class DatabasePool
         def initialize(title)
           @title = title
@@ -15,8 +14,8 @@ module Boto
           database = registered_database
           return nil unless database
 
-          pool = database.pool
-          { size: pool.max_size, in_use: pool.respond_to?(:allocated) ? pool.allocated.size : nil }
+          stats = database.stats
+          { size: stats[:size], in_use: stats[:in_use] }
         end
 
         private

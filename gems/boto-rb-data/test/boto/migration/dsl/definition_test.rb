@@ -7,11 +7,11 @@ class DefinitionMigrationTest < Minitest::Test
   include ApplyHelper
 
   def setup
-    @db = Sequel.sqlite
+    @pool = MemoryPool.open
   end
 
   def teardown
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_up_and_down_blocks_run_raw_sql
@@ -20,42 +20,42 @@ class DefinitionMigrationTest < Minitest::Test
       down { execute "DROP TABLE raw_one" }
     end
 
-    apply_migration(@db, &definition)
-    assert @db.table_exists?(:raw_one)
+    apply_migration(@pool, &definition)
+    assert SchemaProbe.table?(@pool, :raw_one)
 
-    apply_migration(@db, direction: :down, &definition)
-    refute @db.table_exists?(:raw_one)
+    apply_migration(@pool, direction: :down, &definition)
+    refute SchemaProbe.table?(@pool, :raw_one)
   end
 
   def test_rollback_of_create_table_drops_the_table
     definition = -> { create_table(:items) { |t| t.string :name } }
-    apply_migration(@db, &definition)
+    apply_migration(@pool, &definition)
 
-    apply_migration(@db, direction: :down, &definition)
+    apply_migration(@pool, direction: :down, &definition)
 
-    refute @db.table_exists?(:items)
+    refute SchemaProbe.table?(@pool, :items)
   end
 
   def test_execute_without_down_is_irreversible
     error = assert_raises(Boto::Migration::IrreversibleError) do
-      apply_migration(@db, direction: :down) { execute "SELECT 1" }
+      apply_migration(@pool, direction: :down) { execute "SELECT 1" }
     end
 
     assert_includes error.message, "irreversible: execute"
   end
 
   def test_drop_table_without_down_is_irreversible
-    apply_migration(@db) { create_table(:items) { |t| t.string :name } }
+    apply_migration(@pool) { create_table(:items) { |t| t.string :name } }
 
     assert_raises(Boto::Migration::IrreversibleError) do
-      apply_migration(@db, direction: :down) { drop_table :items }
+      apply_migration(@pool, direction: :down) { drop_table :items }
     end
-    assert @db.table_exists?(:items)
+    assert SchemaProbe.table?(@pool, :items)
   end
 
   def test_up_block_without_down_block_is_irreversible
     error = assert_raises(Boto::Migration::IrreversibleError) do
-      apply_migration(@db, direction: :down) { up { execute "SELECT 1" } }
+      apply_migration(@pool, direction: :down) { up { execute "SELECT 1" } }
     end
 
     assert_includes error.message, "irreversible: up { }"
@@ -63,14 +63,14 @@ class DefinitionMigrationTest < Minitest::Test
 
   def test_up_block_and_operations_together_are_refused
     error = assert_raises(ArgumentError) do
-      apply_migration(@db) do
+      apply_migration(@pool) do
         create_table(:items) { |t| t.string :name }
         up { execute "SELECT 1" }
       end
     end
 
     assert_includes error.message, "use one or the other"
-    refute @db.table_exists?(:items)
+    refute SchemaProbe.table?(@pool, :items)
   end
 
   def test_explicit_down_wins_over_the_automatic_one
@@ -78,11 +78,11 @@ class DefinitionMigrationTest < Minitest::Test
       create_table(:items) { |t| t.string :name }
       down { execute "DROP TABLE items" }
     end
-    apply_migration(@db, &definition)
+    apply_migration(@pool, &definition)
 
-    apply_migration(@db, direction: :down, &definition)
+    apply_migration(@pool, direction: :down, &definition)
 
-    refute @db.table_exists?(:items)
+    refute SchemaProbe.table?(@pool, :items)
   end
 
   def test_bound_definition_keeps_location_and_block
@@ -91,6 +91,5 @@ class DefinitionMigrationTest < Minitest::Test
     bound = definition.bind(:uuid_v7)
 
     assert_equal [:uuid_v7, "a.rb:3"], [bound.ids, bound.location]
-    assert_nil bound.use_transactions
   end
 end

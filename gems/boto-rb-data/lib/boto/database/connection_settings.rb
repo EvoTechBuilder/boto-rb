@@ -2,8 +2,8 @@
 
 module Boto
   module Database
-    # One environment's block of config/database.yml: a url, separate fields, or both (the fields win, as in
-    # Sequel.connect), plus the pool size. Messages name the keys, never their values, so a password does not
+    # One environment's block of config/database.yml: a url, separate fields, or both (the fields win, see
+    # OrmUrl), plus the pool size. Messages name the keys, never their values, so a password does not
     # reach the boot report.
     class ConnectionSettings
       Settings = Data.define(:url, :options, :pool)

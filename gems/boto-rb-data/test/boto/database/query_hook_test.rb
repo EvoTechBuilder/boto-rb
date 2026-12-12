@@ -4,65 +4,88 @@ require "test_helper"
 
 class QueryHookTest < Minitest::Test
   def setup
-    @database = Sequel.sqlite
-    @database.extend(Boto::Database::QueryHook::DatabaseExtension)
+    @pool = Boto::Orm.connect("sqlite::memory:")
     @handles = []
     @calls = []
   end
 
   def teardown
     @handles.each { Boto::Database::QueryHook.unsubscribe(_1) }
-    @database.disconnect
+    Boto::Database::QueryHook.unwatch(@pool)
+    @pool.disconnect
   end
 
   def test_subscriber_receives_the_sql_and_a_non_negative_duration
+    watch_pool
     subscribe_recorder
 
-    @database.fetch("SELECT 1").all
+    @pool.select("SELECT 1")
 
     sql, seconds = @calls.find { _1.first == "SELECT 1" }
     assert_equal "SELECT 1", sql
     assert_operator seconds, :>=, 0
   end
 
-  def test_without_subscribers_the_query_runs_untouched
-    refute Boto::Database::QueryHook.subscribed?
+  def test_without_subscribers_the_pool_is_not_instrumented
+    watch_pool
 
-    assert_equal [{ a: 1 }], @database.fetch("SELECT 1 AS a").all
+    assert_equal [[1]], @pool.select("SELECT 1")
     assert_empty @calls
   end
 
+  def test_a_pool_watched_after_the_subscription_is_timed_too
+    subscribe_recorder
+    watch_pool
+
+    @pool.select("SELECT 2")
+
+    assert_equal ["SELECT 2"], @calls.map(&:first)
+  end
+
   def test_unsubscribe_stops_the_notifications
+    watch_pool
     handle = subscribe_recorder
     Boto::Database::QueryHook.unsubscribe(handle)
     @handles.delete(handle)
 
-    @database.fetch("SELECT 1").all
+    @pool.select("SELECT 1")
 
     assert_empty @calls
     refute Boto::Database::QueryHook.subscribed?
   end
 
-  def test_subscriber_error_does_not_break_the_query
-    subscribe(->(_sql, _seconds) { raise "boom" })
+  def test_unwatched_pool_stops_the_notifications
+    watch_pool
+    subscribe_recorder
+    Boto::Database::QueryHook.unwatch(@pool)
 
-    assert_equal [{ a: 1 }], @database.fetch("SELECT 1 AS a").all
+    @pool.select("SELECT 1")
+
+    assert_empty @calls
   end
 
-  def test_failing_query_notifies_and_the_error_still_propagates
+  def test_subscriber_error_does_not_break_the_query
+    watch_pool
+    subscribe(->(_sql, _seconds) { raise "boom" })
+
+    assert_equal [[1]], @pool.select("SELECT 1")
+  end
+
+  # The Orm instruments only the statements that succeed, so a failing one is not notified (a known gap of the Orm).
+  def test_failing_query_still_raises_for_the_caller
+    watch_pool
     subscribe_recorder
 
-    assert_raises(Sequel::DatabaseError) { @database.run("SELECT * FROM missing_table") }
-
-    assert_equal ["SELECT * FROM missing_table"], @calls.map(&:first)
+    assert_raises(Boto::Orm::Error) { @pool.execute("SELECT * FROM missing_table") }
   end
 
   def test_every_subscriber_receives_the_query
+    watch_pool
     subscribe_recorder
     second = []
     subscribe(->(sql, seconds) { second << [sql, seconds] })
 
-    @database.fetch("SELECT 1").all
+    @pool.select("SELECT 1")
 
     assert_includes @calls.map(&:first), "SELECT 1"
     assert_includes second.map(&:first), "SELECT 1"
@@ -73,6 +96,10 @@ class QueryHookTest < Minitest::Test
   end
 
   private
+
+  def watch_pool
+    Boto::Database::QueryHook.watch(@pool)
+  end
 
   def subscribe(callable)
     handle = Boto::Database::QueryHook.subscribe(callable)

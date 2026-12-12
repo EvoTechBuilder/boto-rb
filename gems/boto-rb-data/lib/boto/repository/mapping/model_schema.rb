@@ -28,7 +28,7 @@ module Boto
             next if column.nil? || ColumnTypes.compatible?(definition.type, column)
 
             %(column "#{definition.name}" of #{@model} must be #{ColumnTypes.expected(definition.type)}, ) +
-              %(but table #{@table} has #{column[:db_type] || column[:type]})
+              %(but table #{@table} has #{column.db_type})
           end
         end
 

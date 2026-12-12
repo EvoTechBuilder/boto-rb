@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 require_relative "queries_examples"
 require_relative "monitor_database"
 
@@ -22,7 +21,7 @@ module Boto
 
         def setup
           @clock = StoreExamples::FakeClock.new(NOW)
-          @database = Sequel.sqlite
+          @database = Boto::Orm.connect("sqlite::memory:")
           Schema.apply(@database)
           @store = SqlStore.new(database: @database, clock: @clock)
         end
@@ -34,8 +33,8 @@ module Boto
         # Several gateway replicas on Postgres can write the same minute twice: the queries must add both rows.
         def test_duplicate_rows_of_the_same_minute_are_summed
           ingest
-          row = @database[:boto_monitor_series].where(verb: "GET").first
-          @database[:boto_monitor_series].insert(row.reject { |key, _value| key == :id })
+          row = @database.query(:boto_monitor_series).where(verb: "GET").first
+          MonitorDatabase.insert(@database, :boto_monitor_series, row.reject { |key, _value| key == :id })
 
           route = queries.routes(service: "pedidos", period: "1h")["routes"].first
           assert_equal 2 * PEDIDOS_GET_COUNT, route["requests"]
@@ -54,7 +53,7 @@ module Boto
           skip "set BOTO_MONITOR_TEST_POSTGRES_URL to run the queries against Postgres" unless url
 
           @clock = StoreExamples::FakeClock.new(NOW)
-          @database = Sequel.connect(url)
+          @database = Boto::Orm.connect(url)
           MonitorDatabase.reset(@database)
           Schema.apply(@database)
           @store = SqlStore.new(database: @database, clock: @clock)

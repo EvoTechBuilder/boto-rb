@@ -2,7 +2,6 @@
 
 require "test_helper"
 require "fileutils"
-require "sequel"
 require "stringio"
 require "tmpdir"
 
@@ -27,7 +26,7 @@ class RepositoryBootIntegrationTest < Minitest::Test
   end
 
   def test_boot_fails_when_a_repository_column_is_missing
-    create_things_table { primary_key :id }
+    create_things_table("CREATE TABLE things (id INTEGER PRIMARY KEY)")
     @app = app_with_database
 
     error = assert_raises(Boto::App::BootError) { @app.start }
@@ -37,10 +36,7 @@ class RepositoryBootIntegrationTest < Minitest::Test
   end
 
   def test_boot_succeeds_when_the_table_matches_the_entity
-    create_things_table do
-      primary_key :id
-      Float :price
-    end
+    create_things_table("CREATE TABLE things (id INTEGER PRIMARY KEY, price REAL)")
     @app = app_with_database
 
     @app.start
@@ -51,10 +47,10 @@ class RepositoryBootIntegrationTest < Minitest::Test
 
   private
 
-  def create_things_table(&columns)
-    db = Sequel.sqlite(@path)
-    db.create_table(:things, &columns)
-    db.disconnect
+  def create_things_table(sql)
+    pool = Boto::Orm.connect("sqlite://#{@path}")
+    pool.execute(sql)
+    pool.disconnect
   end
 
   def app_with_database

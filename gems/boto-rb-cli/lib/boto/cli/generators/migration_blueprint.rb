@@ -15,7 +15,7 @@ module Boto
         # Plain snake_case only: a "/" would put the timestamp in a folder name.
         NAME_PATTERN = /\A[a-z][a-z0-9_]*\z/
         NAME_MESSAGE = %(invalid migration name "%s" (use lowercase snake_case, e.g. create_products))
-        # Sorting by file name is sorting by time, which is what Sequel's TimestampMigrator relies on.
+        # Sorting by file name is sorting by time, which is what the migrator relies on to apply them in order.
         TIMESTAMP_FORMAT = "%Y%m%d%H%M%S"
 
         # notes: what the report says about the columns, such as a reference without a foreign key.

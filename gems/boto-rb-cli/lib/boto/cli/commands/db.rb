@@ -127,7 +127,7 @@ module Boto
           when ROLLBACK then report_rolled_back(name, tasks.rollback(name, steps: steps))
           when STATUS then report_status(name, tasks.status(name))
           end
-        rescue Boto::Database::ConnectionError, Sequel::Error => error
+        rescue Boto::Database::ConnectionError, Boto::Orm::Error => error
           # A database that is down or a broken migration is a usage error here: one line, no backtrace.
           raise Error, "#{name}: #{error.message}"
         rescue Boto::Migration::PlanError, Boto::Migration::IrreversibleError => error

@@ -8,7 +8,6 @@ require "fileutils"
 require "tmpdir"
 require "net/http"
 require "boto/database"
-require "sequel"
 
 # A project with one endpoint that answers and one that raises, served through a real Boto::App.
 module TelemetryFakes
@@ -56,7 +55,10 @@ class TelemetryPluginTest < Minitest::Test
 
   def teardown
     @plugins.each(&:stop)
-    @database&.disconnect
+    return unless @database
+
+    Boto::Database::QueryHook.unwatch(@database)
+    @database.disconnect
   end
 
   def plugin(env: {}, env_name: "production", **options)
@@ -308,14 +310,14 @@ class TelemetryPluginTest < Minitest::Test
   end
 
   def test_the_n_plus_one_threshold_reaches_the_agent
-    @database = Sequel.sqlite.tap do |db|
-      db.extend(Boto::Database::QueryHook::DatabaseExtension)
-      db.create_table(:users) { primary_key :id }
+    @database = Boto::Orm.connect("sqlite::memory:").tap do |pool|
+      Boto::Database::QueryHook.watch(pool)
+      pool.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
     end
     telemetry = collecting(n_plus_one: 2)
     telemetry.call(request_env, lambda { |env|
       env["boto.route"] = "/users/:id"
-      2.times { |id| @database[:users].where(id:).first }
+      2.times { |id| @database.select("SELECT id FROM users WHERE id = #{id}") }
       [200, {}, ["ok"]]
     })
     telemetry.agent.flush

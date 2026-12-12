@@ -7,6 +7,8 @@ module Boto
     # A relative sqlite url names a file in the project folder, not in the folder the process was started from.
     module SqliteUrl
       SCHEME = "sqlite://"
+      MEMORY_URL = "sqlite::memory:"
+      MEMORY_PATH = ":memory:"
       ABSOLUTE_PREFIX = "/"
 
       def self.anchor(url, project_dir)
@@ -14,6 +16,9 @@ module Boto
 
         "#{SCHEME}#{File.join(project_dir.to_s, path_of(url))}"
       end
+
+      # The url boto-rb-orm reads for a file path; the memory form keeps the pool at one connection.
+      def self.from_path(path) = path == MEMORY_PATH ? MEMORY_URL : "#{SCHEME}#{path}"
 
       # Creates the folder of a file database, so the first connection does not fail on a fresh checkout.
       def self.prepare(target)

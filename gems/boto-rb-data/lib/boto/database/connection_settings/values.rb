@@ -3,13 +3,16 @@
 module Boto
   module Database
     class ConnectionSettings
-      # Checks the keys that have a shape. Other values (strings, arrays) reach Sequel as they are.
+      # Checks the keys that have a shape, and refuses MySQL. Other values (strings, arrays) reach OrmUrl as they are.
       class Values
         PORT_KEY = "port"
         NUMBER_KEYS = %w[pool_timeout connect_timeout].freeze
         PORT_MESSAGE = "%<path>s: port must be a positive Integer or a non-empty String"
         NUMBER_MESSAGE = "%<path>s: %<key>s must be a positive number"
         DRIVER_OPTIONS_MESSAGE = "%<path>s: driver_options must be a Hash"
+        MYSQL_ADAPTERS = %w[mysql mysql2 trilogy].freeze
+        MYSQL_URL = %r{\A(mysql2?|trilogy)://}i
+        MYSQL_MESSAGE = "%<path>s: MySQL is not supported since Boto 3.0: use SQLite or PostgreSQL"
 
         def self.check!(block, path) = new(block, path).check!
 
@@ -19,12 +22,20 @@ module Boto
         end
 
         def check!
+          check_mysql
           check_port
           NUMBER_KEYS.each { check_number(_1) }
           check_driver_options
         end
 
         private
+
+        def check_mysql
+          return unless MYSQL_ADAPTERS.include?(@block[ConnectionSettings::ADAPTER_KEY]) ||
+                        MYSQL_URL.match?(@block[ConnectionSettings::URL_KEY].to_s)
+
+          raise ConfigFile::Error, format(MYSQL_MESSAGE, path: @path)
+        end
 
         def check_port
           return unless @block.key?(PORT_KEY)

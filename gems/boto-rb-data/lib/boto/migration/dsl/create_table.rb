@@ -19,7 +19,7 @@ module Boto
 
         def step
           Plan::Step.new(description: "create_table #{@table}", up: method(:create),
-                         down: ->(db) { db.drop_table(@table) })
+                         down: ->(pool) { pool.ddl.drop_table(@table) })
         end
 
         private
@@ -31,10 +31,10 @@ module Boto
           ID_TYPES.fetch(id || ids) { raise ArgumentError, "id must be one of: #{ID_TYPES.keys.join(", ")}, or false" }
         end
 
-        def create(db)
+        def create(pool)
           table, id_type, timestamps, block = @table, @id_type, @timestamps, @block
-          db.create_table(table) do
-            Recorders::TableWriter.new(self, db, table).build(id_type, timestamps, &block)
+          pool.ddl.create_table(table) do
+            Recorders::TableWriter.new(self, pool, table).build(id_type, timestamps, &block)
           end
         end
       end

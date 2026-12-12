@@ -8,14 +8,14 @@ module Boto
         PRIMARY_KEY = :id
         TIMESTAMPS = %i[created_at updated_at].freeze
 
-        def initialize(db)
-          @db = db
+        def initialize(pool)
+          @pool = pool
           @tables = {}
           @dropped = []
           @unknown = false
         end
 
-        # A pending Sequel.migration can change tables this plan cannot see, so the database state is no longer trusted.
+        # A pending migration can change tables this plan cannot see, so the database state is no longer trusted.
         def unknown!
           @unknown = true
         end
@@ -23,7 +23,7 @@ module Boto
         # id_type is nil for a table without id.
         def create(table, id_type:, timestamps:)
           columns = [*(PRIMARY_KEY if id_type), *(TIMESTAMPS if timestamps)]
-          primary = id_type && { db_type: Database::TypeCatalog.sql_type(id_type, @db.database_type) }
+          primary = id_type && primary_column(id_type)
           @dropped.delete(table)
           @tables[table] = { columns: columns, primary: primary }
         end
@@ -37,7 +37,7 @@ module Boto
           return true if @tables.key?(table)
           return false if @dropped.include?(table)
 
-          @unknown || @db.table_exists?(table)
+          @unknown || table_exists?(table)
         end
 
         # Unknown columns count as present; the table check reports a table that is really missing.
@@ -72,16 +72,27 @@ module Boto
 
         private
 
+        # The id a create_table makes, as the database would report it (a Boto::Orm::Column).
+        def primary_column(id_type)
+          db_type = Database::TypeCatalog.sql_type(id_type, @pool.ddl.database_type).downcase
+          Orm::Column.new(name: PRIMARY_KEY, type: Orm::ColumnType.for(db_type), db_type: db_type,
+                          null: false, default: nil, primary_key: true)
+        end
+
+        def table_exists?(table)
+          @pool.schema.tables.include?(table)
+        end
+
         def known(table)
           return @tables[table] if @tables.key?(table)
-          return if @unknown || @dropped.include?(table) || !@db.table_exists?(table)
+          return if @unknown || @dropped.include?(table) || !table_exists?(table)
 
           @tables[table] = load_from_db(table)
         end
 
         def load_from_db(table)
-          entries = @db.schema(table, reload: true)
-          { columns: entries.map(&:first), primary: entries.find { |_name, info| info[:primary_key] }&.last }
+          columns = @pool.schema.columns(table)
+          { columns: columns.map(&:name), primary: columns.find(&:primary_key) }
         end
       end
     end

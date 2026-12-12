@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sequel"
 
 module RepositoryTestShop
   Item = Data.define(:id, :name)
@@ -18,22 +17,25 @@ module RepositoryTestShop
   class NoTableRepository < Boto::Repository
     entity Item
   end
+
+  class UnpreparedRepository < Boto::Repository
+    entity Item
+    table :items
+  end
 end
 
 class RepositoryTest < Minitest::Test
+  ITEMS_TABLE = "CREATE TABLE items (id INTEGER PRIMARY KEY, name VARCHAR(255))"
+
   def setup
-    @db = Sequel.sqlite
-    @db.create_table(:items) do
-      primary_key :id
-      String :name
-    end
-    @db[:items].insert(name: "Caneca")
-    Boto::Database::Connections.register(RepositoryTestShop, @db)
+    @pool = MemoryPool.open(ITEMS_TABLE, "INSERT INTO items (name) VALUES ('Caneca')")
+    Boto::Database::Connections.register(RepositoryTestShop, @pool)
+    RepositoryTestShop::ItemRepository.prepare!(@pool)
   end
 
   def teardown
     Boto::Database::Connections.unregister(RepositoryTestShop)
-    @db.disconnect
+    @pool.disconnect
   end
 
   def test_declared_needs_both_an_entity_and_a_table
@@ -48,12 +50,11 @@ class RepositoryTest < Minitest::Test
   end
 
   def test_check_passes_when_every_member_is_a_column
-    assert_nil RepositoryTestShop::ItemRepository.check!(@db)
+    assert_nil RepositoryTestShop::ItemRepository.check!(@pool)
   end
 
   def test_check_names_the_missing_column
-    db = Sequel.sqlite
-    db.create_table(:items) { primary_key :id }
+    db = MemoryPool.open("CREATE TABLE items (id INTEGER PRIMARY KEY)")
 
     error = assert_raises(Boto::Repository::SchemaMismatch) { RepositoryTestShop::ItemRepository.check!(db) }
 
@@ -64,7 +65,7 @@ class RepositoryTest < Minitest::Test
   end
 
   def test_check_names_a_missing_table
-    db = Sequel.sqlite
+    db = MemoryPool.open
 
     error = assert_raises(Boto::Repository::SchemaMismatch) { RepositoryTestShop::ItemRepository.check!(db) }
 
@@ -98,10 +99,17 @@ class RepositoryTest < Minitest::Test
     assert_includes error.message, "add plugin.use :database"
   end
 
+  def test_a_repository_that_was_never_prepared_explains_prepare
+    error = assert_raises(Boto::Repository::MissingDeclarationError) do
+      RepositoryTestShop::UnpreparedRepository.find(1)
+    end
+
+    assert_equal "RepositoryTestShop::UnpreparedRepository is not prepared: call prepare! with its database first",
+                 error.message
+  end
+
   def test_the_connection_is_read_on_each_call
-    other = Sequel.sqlite
-    other.create_table(:items) { primary_key :id; String :name }
-    other[:items].insert(name: "Outra")
+    other = MemoryPool.open(ITEMS_TABLE, "INSERT INTO items (name) VALUES ('Outra')")
     assert_equal "Caneca", RepositoryTestShop::ItemRepository.find(1).name
 
     Boto::Database::Connections.register(RepositoryTestShop, other)
