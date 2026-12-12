@@ -38,6 +38,12 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
     RUBY
   end
 
+  def test_repository_source_has_no_class_methods
+    generate(%w[repository catalogo product --skip-tests])
+
+    refute_includes read("apps/catalogo/src/repositories/product_repository.rb"), "def self."
+  end
+
   def test_repository_table_option_overrides_the_plural
     generate(%w[repository catalogo product --table items --skip-tests])
 
