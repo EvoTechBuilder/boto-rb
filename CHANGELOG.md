@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb-cli`: `boto check` warns, without failing, about `Sequel` used directly in a project's code (`src/` and `db/migrations/`, one warning per line) and about MySQL (`mysql://`, `mysql2://`, `trilogy://` or `adapter: mysql`/`mysql2`/`trilogy`) in `config/database.yml`, both ahead of Boto 3.0, which replaces Sequel with `boto-rb-orm` and supports only SQLite and PostgreSQL (proposal 0071).
+
 ## [2.6.0] - 2026-12-11
 
 ### Added

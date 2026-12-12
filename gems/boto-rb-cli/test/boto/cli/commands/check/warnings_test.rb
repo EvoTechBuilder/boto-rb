@@ -146,4 +146,19 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
                    "at the root; delete it and run boto bundle\n", err
     end
   end
+
+  def test_sequel_and_mysql_warn_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "apps/orders/src/repositories/card_repository.rb", "Sequel.ilike(:title, 'x')\n")
+      write(cwd, "apps/orders/config/database.yml", "url: mysql2://localhost/orders\n")
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_includes err, "apps/orders/src/repositories/card_repository.rb:1 uses Sequel directly"
+      assert_includes err, "apps/orders/config/database.yml uses MySQL"
+    end
+  end
 end

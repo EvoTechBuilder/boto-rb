@@ -30,6 +30,8 @@ module Boto
           http_projects(plan, names).flat_map { endpoint_cookie_warnings(plan, _1) }.each { err.puts _1 }
           warn_database_outside_http(plan, names)
           warn_project_lockfile(plan, names)
+          warn_sequel_usage(plan, names)
+          warn_mysql_database(plan, names)
           warn_credentials_key(plan, names)
           web_failures = warn_web(plan, names)
           problems = problems(plan, names) + web_failures
@@ -133,6 +135,22 @@ module Boto
 
         def project_lockfile_warnings(project)
           Warnings::ProjectLockfile.new(project: project, dir: File.join(cwd, project.path)).warnings
+        end
+
+        def warn_sequel_usage(plan, names)
+          ruby_projects(plan, names).flat_map { sequel_usage_warnings(_1) }.each { err.puts _1 }
+        end
+
+        def sequel_usage_warnings(project)
+          Warnings::SequelUsage.new(project: project, dir: File.join(cwd, project.path)).warnings
+        end
+
+        def warn_mysql_database(plan, names)
+          selected_projects(plan, names).flat_map { mysql_database_warnings(_1) }.each { err.puts _1 }
+        end
+
+        def mysql_database_warnings(project)
+          Warnings::MysqlDatabase.new(project: project, dir: File.join(cwd, project.path)).warnings
         end
 
         def warn_credentials_key(plan, names)
