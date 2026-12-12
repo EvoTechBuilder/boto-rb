@@ -47,6 +47,15 @@ class InstrumentationTest < Minitest::Test
     assert_equal 0, calls
   end
 
+  def test_a_failed_statement_is_reported_too
+    seen = []
+    @pool.instrument { |sql, _seconds| seen << sql }
+
+    assert_raises(Boto::Orm::Error) { @pool.execute("SELECT * FROM no_such_table") }
+
+    assert_equal ["SELECT * FROM no_such_table"], seen
+  end
+
   def test_subscriber_that_raises_does_not_break_the_query
     @pool.instrument { raise "broken subscriber" }
 

@@ -2,7 +2,7 @@
 
 module Boto
   module Orm
-    # Subscribers get (sql, seconds) after each statement. Without subscribers a statement only pays the empty check.
+    # Subscribers get (sql, seconds) after each statement, failed ones included. Without subscribers a statement only pays the empty check.
     class Instrumentation
       def initialize
         @subscribers = []
@@ -22,9 +22,12 @@ module Boto
         return yield if @subscribers.empty?
 
         started = clock
-        result = yield
-        notify(sql, clock - started)
-        result
+        begin
+          yield
+        ensure
+          # A failed statement is reported too: its time is what a trace of the failure needs.
+          notify(sql, clock - started)
+        end
       end
 
       private
