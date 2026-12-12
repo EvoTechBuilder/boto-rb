@@ -11,6 +11,10 @@ module Boto
         # A writer waits this long for another connection's write lock instead of failing at once; the driver's
         # Ruby-level handler sleeps, so under the fiber scheduler the wait yields to the other fibers.
         BUSY_TIMEOUT_MS = 5_000
+        JOURNAL_MODE_SQL = "PRAGMA journal_mode"
+        USE_WAL_SQL = "PRAGMA journal_mode = WAL"
+        WAL = "wal"
+        WAL_RETRY_SECONDS = 0.01
 
         def self.connect(settings)
           path = settings.fetch(:database)
@@ -30,9 +34,26 @@ module Boto
         def self.configure(database, path)
           database.busy_handler_timeout = BUSY_TIMEOUT_MS
           database.execute("PRAGMA foreign_keys = ON")
-          database.execute("PRAGMA journal_mode = WAL") unless MEMORY_PATHS.include?(path)
+          use_wal(database) unless MEMORY_PATHS.include?(path)
         rescue SQLite3::Exception => e
           Failure.raise_connection_failed(e)
+        end
+
+        # WAL stays in the file, so only the first connection switches it. Switching takes a lock the busy handler does
+        # not wait for, so a busy switch (two processes opening a new file) is retried here until the busy timeout.
+        def self.use_wal(database, deadline = monotonic + (BUSY_TIMEOUT_MS / 1000.0))
+          return if database.get_first_value(JOURNAL_MODE_SQL) == WAL
+
+          database.execute(USE_WAL_SQL)
+        rescue SQLite3::BusyException
+          raise if monotonic > deadline
+
+          sleep(WAL_RETRY_SECONDS)
+          retry
+        end
+
+        def self.monotonic
+          Process.clock_gettime(Process::CLOCK_MONOTONIC)
         end
 
         def initialize(database)
