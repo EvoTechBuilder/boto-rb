@@ -8,6 +8,9 @@ module Boto
       # One SQLite connection. Rows come out as Arrays in column order; the pool (task 7) decides how many exist.
       class Sqlite
         MEMORY_PATHS = ["", ":memory:"].freeze
+        # A writer waits this long for another connection's write lock instead of failing at once; the driver's
+        # Ruby-level handler sleeps, so under the fiber scheduler the wait yields to the other fibers.
+        BUSY_TIMEOUT_MS = 5_000
 
         def self.connect(settings)
           path = settings.fetch(:database)
@@ -25,6 +28,7 @@ module Boto
         end
 
         def self.configure(database, path)
+          database.busy_handler_timeout = BUSY_TIMEOUT_MS
           database.execute("PRAGMA foreign_keys = ON")
           database.execute("PRAGMA journal_mode = WAL") unless MEMORY_PATHS.include?(path)
         rescue SQLite3::Exception => e
