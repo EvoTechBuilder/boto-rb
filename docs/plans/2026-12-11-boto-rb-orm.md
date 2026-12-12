@@ -182,6 +182,11 @@ testes de Postgres pulam (como o Redis).
   schema dos dois bancos com os tipos que o `TypeCatalog` usa hoje
   (conferir `gems/boto-rb-data/lib/boto/database/type_catalog.rb`).
 - **Depende de:** 5, 7.
+- **Pendências das tasks 6 e 7:** o `TypeMaps` do adapter Postgres avisa
+  "no type cast defined for type void" num `SELECT pg_sleep(...)`: mapear
+  `void` para nil. Uma `transaction` aberta dentro do bloco de um
+  `with_connection` pega uma segunda conexão (com `size: 1`, espera até o
+  `PoolTimeout`): documentar no `with_connection`.
 
 ### 9. DDL
 
