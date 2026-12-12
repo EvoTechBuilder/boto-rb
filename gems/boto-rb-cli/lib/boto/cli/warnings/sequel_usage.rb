@@ -6,6 +6,8 @@ module Boto
       # Boto 3.0 replaces Sequel with boto-rb-orm, so code that names Sequel directly stops working then. Only
       # warns; nothing here fails.
       class SequelUsage
+        # Read as bytes: under a non-UTF-8 locale a file with accents would raise on the regexp; the patterns are ASCII.
+        BINARY = "rb"
         CONSTANT = /\bSequel\b/
         COMMENT_LINE = /\A\s*#/
         RUBY_GLOB = "**/*.rb"
@@ -38,7 +40,7 @@ module Boto
 
         def sequel_warnings(file)
           path = File.join(@project.path, file)
-          File.foreach(File.join(@dir, file)).with_index(1).filter_map do |line, number|
+          File.foreach(File.join(@dir, file), mode: BINARY).with_index(1).filter_map do |line, number|
             format(MESSAGE, path: path, line: number) if sequel_code?(line)
           end
         end

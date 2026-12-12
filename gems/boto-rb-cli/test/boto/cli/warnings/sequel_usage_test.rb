@@ -25,6 +25,16 @@ class Boto::CLI::Warnings::SequelUsageTest < Minitest::Test
     assert_empty warnings_for(REPOSITORY => "class CardRepository\nend\n")
   end
 
+  def test_file_with_accents_under_a_non_utf8_locale_still_warns
+    previous = Encoding.default_external
+    Encoding.default_external = Encoding::US_ASCII
+    source = "# Repositório de cartões\nclass CardRepository\n  def open\n    Sequel.ilike(:title, 'x')\n  end\nend\n"
+
+    assert_equal [MESSAGE.sub(":3 ", ":4 ")], warnings_for(REPOSITORY => source)
+  ensure
+    Encoding.default_external = previous
+  end
+
   def test_sequel_in_a_migration_warns
     migration = "db/migrations/20261211120000_create_cards.rb"
 
