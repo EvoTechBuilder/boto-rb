@@ -11,9 +11,14 @@ module Boto
         MIGRATION_KIND = "migration"
         VIEW_KIND = "view"
         COMPONENT_KIND = "component"
+        STORAGE_KIND = "storage"
         TABLE_KINDS = [REPOSITORY_KIND, MIGRATION_KIND].freeze
-        KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND].freeze
-        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND].freeze
+        KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND, STORAGE_KIND].freeze
+        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, STORAGE_KIND].freeze
+        # Their name is optional: `boto g storage <project>` writes the local storage, a cloud name adds its service.
+        NAMELESS_KINDS = [STORAGE_KIND].freeze
+        NO_STORAGE_TEMPLATES = %i[library spa].freeze
+        NO_STORAGE_MESSAGE = "storage is not generated for %{template} projects (%{project} uses :%{template})"
         CREATE_PREFIX = "create_"
         MIGRATION_TABLE_MESSAGE = "migration with fields needs a create_<table> name or --table"
         MODEL_OPTIONS = %i[skip_repository skip_migration].freeze
@@ -22,8 +27,6 @@ module Boto
         NOT_REFERENCED_MESSAGE = "%{project} is not referenced by %{owner} (boto ref %{owner} %{project})"
         UNKNOWN_MODEL_MESSAGE = %(unknown model "%s" (generate it first))
         MODEL_SHAPE_FLAGS = { no_id: "--no-id", no_timestamps: "--no-timestamps" }.freeze
-        SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
-        TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema of the project"
 
         # gemfile and project_gemfile tell whether a model can have its repository and migration.
         # layout tells where each kind of file goes; folder checks what is already there.
@@ -40,6 +43,7 @@ module Boto
           @gemfile = gemfile
           @project_gemfile = project_gemfile
           @clock = MigrationClock.new(clock, latest: folder.latest_migration_time)
+          @field_list = FieldList.new(namespace: project.namespace_name, folder: folder)
         end
 
         def build(kind, name, args, options)
@@ -56,8 +60,9 @@ module Boto
           return model(name, args, options) if kind == MODEL_KIND
           return view(name, args, options) if kind == VIEW_KIND
           return component(name, args, options) if kind == COMPONENT_KIND
+          return storage(name) if kind == STORAGE_KIND
 
-          Blueprint.new(kind, name: name, fields: schema_fields(args), namespace: namespace, layout: @layout)
+          Blueprint.new(kind, name: name, fields: @field_list.schema(args), namespace: namespace, layout: @layout)
         end
 
         private
@@ -99,7 +104,7 @@ module Boto
           table = migration_table(name, args, options[:table])
           return MigrationBlueprint.new(name: name, clock: @clock, layout: @layout) unless table
 
-          columns = MigrationColumns.new(fields(args), folder: @folder, project: @project.name)
+          columns = MigrationColumns.new(@field_list.model(args), folder: @folder, project: @project.name)
           MigrationBlueprint.new(name: name, clock: @clock, layout: @layout, table: table, columns: columns.lines,
                                  notes: columns.notes)
         end
@@ -144,7 +149,7 @@ module Boto
 
         def model(name, args, options)
           ModelBuilder.new(project: @project, folder: @folder, folders: model_folders, layout: @layout,
-                           gemfile: @gemfile, project_gemfile: @project_gemfile, fields: method(:fields),
+                           gemfile: @gemfile, project_gemfile: @project_gemfile, fields: @field_list.method(:model),
                            clock: @clock, consumer: consumer)
                       .build(name, args, options)
         end
@@ -160,11 +165,16 @@ module Boto
           raise Error, "#{kind} takes no fields"
         end
 
-        # Only a model can point at another model, so a schema refuses references.
-        def schema_fields(args)
-          fields(args).each do |field|
-            raise Error, "references only applies to model" if field.references?
-          end
+        def storage(name)
+          ensure_storage_project!
+          StorageBlueprint.new(service: StorageBlueprint.service_for(name), project: @project.name,
+                               contents: StorageBlueprint::PATHS.to_h { [_1, @folder.read(_1)] })
+        end
+
+        def ensure_storage_project!
+          return unless NO_STORAGE_TEMPLATES.include?(@project.template.to_sym)
+
+          raise Error, format(NO_STORAGE_MESSAGE, project: @project.name, template: @project.template)
         end
 
         def endpoint(name, args, options)
@@ -173,29 +183,7 @@ module Boto
                          .build(name, args, options)
         end
 
-        def fields(specs)
-          specs.map do |spec|
-            field = FieldSpec.parse(spec, namespace: namespace)
-            ensure_schema!(field)
-            field
-          end
-        end
-
-        # A typo such as price:decimal would otherwise become a missing constant that only fails at boot.
-        def ensure_schema!(field)
-          reference = field.schema_reference
-          return if reference.nil? || @folder.schema?(reference)
-
-          type = reference.delete_suffix("_#{FieldSpec::SCHEMA_SUFFIX}")
-          raise Error, %(unknown type "#{type}" for field "#{field.name}" (#{TYPE_HINT})#{expansion_hint(type)})
-        end
-
-        # Unquoted, the shell turns price:decimal{10,2} into price:decimal10 price:decimal2.
-        def expansion_hint(type)
-          return "" unless SHELL_EXPANDED.match?(type)
-
-          %(; the shell expands {n,m}: quote the field, as in 'price:decimal{10,2}')
-        end
+        def fields(specs) = @field_list.parse(specs)
 
         def ensure_http!
           return if Boto::Templates.http?(@project.template)
@@ -211,7 +199,7 @@ module Boto
 
         def component(name, args, options)
           ensure_web!
-          ComponentBlueprint.new(name: name, namespace: namespace, fields: schema_fields(args), layout: @layout,
+          ComponentBlueprint.new(name: name, namespace: namespace, fields: @field_list.schema(args), layout: @layout,
                                  source: source_endpoint(options[:source]))
         end
 

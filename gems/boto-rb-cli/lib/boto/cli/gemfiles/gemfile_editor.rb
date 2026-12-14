@@ -13,17 +13,31 @@ module Boto
         end
 
         # Declarations map a gem name to its Gemfile line; returns the ones the Gemfile does not declare yet.
-        def missing(declarations)
-          content = read
-          declarations.reject { |name, _line| content.match?(declaration_pattern(name)) }
-        end
+        def missing(declarations) = self.class.missing_in(read, declarations)
 
         def append(declarations)
           return if declarations.empty?
 
-          content = read
-          File.write(@path, separator(content) + declarations.values.map { "#{_1}\n" }.join, mode: "a")
+          File.write(@path, self.class.addition(read, declarations), mode: "a")
         end
+
+        # The pure part, for callers that rewrite the content themselves.
+        def self.missing_in(content, declarations)
+          declarations.reject { |name, _line| content.match?(declaration_pattern(name)) }
+        end
+
+        # The text to append to content: the missing lines, each on its own line.
+        def self.addition(content, declarations)
+          return "" if declarations.empty?
+
+          separator(content) + declarations.values.map { "#{_1}\n" }.join
+        end
+
+        def self.declaration_pattern(name) = /^\s*gem\s+["']#{Regexp.escape(name)}["']/
+
+        def self.separator(content) = content.empty? || content.end_with?("\n") ? "" : "\n"
+
+        private_class_method :declaration_pattern, :separator
 
         private
 
@@ -32,10 +46,6 @@ module Boto
 
           File.read(@path, encoding: Encoding::UTF_8)
         end
-
-        def declaration_pattern(name) = /^\s*gem\s+["']#{Regexp.escape(name)}["']/
-
-        def separator(content) = content.empty? || content.end_with?("\n") ? "" : "\n"
       end
     end
   end

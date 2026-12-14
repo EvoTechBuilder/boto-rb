@@ -1,0 +1,6 @@
+cloudflare:
+  service: R2
+  account_id: <%%= env.fetch("R2_ACCOUNT_ID") %>
+  access_key_id: <%%= credentials.dig(:r2, :access_key_id) %>
+  secret_access_key: <%%= credentials.dig(:r2, :secret_access_key) %>
+  bucket: <%= project %>-<%%= env_name %>

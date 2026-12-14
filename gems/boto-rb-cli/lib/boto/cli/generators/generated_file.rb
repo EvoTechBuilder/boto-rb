@@ -5,8 +5,13 @@ require "fileutils"
 module Boto
   module CLI
     module Generators
-      # A file to write, with its path relative to the project folder.
-      class GeneratedFile < Data.define(:path, :content)
+      # A file to write, with its path relative to the project folder. An update rewrites a file the project already
+      # has (a config's Boto.configure, a Gemfile) with its new content; only a create refuses an existing file.
+      class GeneratedFile < Data.define(:path, :content, :update)
+        def initialize(path:, content:, update: false) = super
+
+        def action = update ? "update" : "create"
+
         # Every write stays inside the project folder, even if a name ever slips past ConstantName.
         def target(dir)
           root = File.expand_path(dir)

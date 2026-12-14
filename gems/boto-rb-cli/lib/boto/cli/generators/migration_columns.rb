@@ -31,7 +31,7 @@ module Boto
         private
 
         def check!(spec)
-          return if spec.scalar? || spec.references?
+          return if spec.storable? || spec.references?
 
           raise Error, format(SCALAR_MESSAGE, spec.name)
         end

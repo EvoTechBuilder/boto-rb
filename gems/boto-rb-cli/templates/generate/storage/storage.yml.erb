@@ -1,0 +1,13 @@
+# Storage services of <%= project %>; the keys come from its credentials (boto credentials edit <%= project %>).
+# config/app.rb and config/environments/ pick one with app.storage. mirror copies each file to its mirrors.
+test:
+  service: Disk
+  root: tmp/storage
+
+local:
+  service: Disk
+  root: storage
+<% services.each do |block| -%>
+
+<%= block.chomp %>
+<% end -%>

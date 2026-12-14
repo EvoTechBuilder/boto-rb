@@ -17,6 +17,12 @@ module Boto
           @layout = layout
         end
 
+        # The content of a file of the project, or nil when it does not exist.
+        def read(relative)
+          path = File.join(@dir, relative)
+          File.file?(path) ? File.read(path, encoding: Encoding::UTF_8) : nil
+        end
+
         def schema?(reference) = File.file?(File.join(@dir, @layout.folder(:schemas), "#{reference}.rb"))
 
         def model?(name) = File.file?(File.join(@dir, @layout.folder(:models), "#{name}.rb"))

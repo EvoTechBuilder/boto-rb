@@ -14,7 +14,9 @@ module Boto
           "Date" => "Date.new(2026, 1, 1)",
           "Time" => "Time.utc(2026, 1, 1)",
           "Boto::Json" => '{ "key" => "value" }',
-          "Boto::Uuid" => %("#{IdType::EXAMPLE_UUID}")
+          "Boto::Uuid" => %("#{IdType::EXAMPLE_UUID}"),
+          "Boto::Attachment" => 'Boto::Attachment.new(service: "local", key: "files/a.png", filename: "a.png", ' \
+                                'content_type: "image/png", size: 1, checksum: "sha256-x")'
         }.freeze
         NUMERIC_TYPES = %w[Integer Float BigDecimal].freeze
 

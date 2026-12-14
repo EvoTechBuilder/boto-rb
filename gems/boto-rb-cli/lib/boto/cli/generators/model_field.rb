@@ -5,6 +5,9 @@ module Boto
     module Generators
       # One field of `boto g model`, as the model declares it and as its migration column creates it.
       class ModelField
+        # An attachment is stored as its JSON value: the service, key, filename, content type, size and checksum.
+        ATTACHMENT_COLUMN = "json"
+
         attr_reader :spec
 
         def initialize(spec)
@@ -48,7 +51,11 @@ module Boto
           spec.type.word == "text" ? [*spec.constraints, "text: true"] : spec.constraints
         end
 
-        def column_type = references? ? FieldType::REFERENCES : spec.type.word
+        def column_type
+          return FieldType::REFERENCES if references?
+
+          spec.type.word == FieldType::ATTACHMENT ? ATTACHMENT_COLUMN : spec.type.word
+        end
 
         def column_arguments
           return [("null: true" unless required?)].compact if references?

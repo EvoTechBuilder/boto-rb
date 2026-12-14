@@ -24,7 +24,7 @@ module Boto
 
         def check_field!(field)
           return resolve(field) if field.references?
-          return field if field.scalar?
+          return field if field.storable?
 
           raise Error, format(SCALAR_MESSAGE, field.name)
         end

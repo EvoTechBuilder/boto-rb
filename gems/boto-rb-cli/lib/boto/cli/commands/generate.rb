@@ -8,7 +8,7 @@ module Boto
       class Generate < Command
         SUMMARY = "Generate a schema, model, endpoint, operation, repository, migration, view or component " \
                   "with its test"
-        USAGE = "Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component> " \
+        USAGE = "Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component|storage> " \
                 "<project> <name> [args] [--skip-tests] [--force]"
         POSITION = 4
         OPTIONS = [
@@ -71,7 +71,7 @@ module Boto
           ensure_kind!(kind)
           plan = solution
           project_name, explicit, name, *args = project_arguments(plan, positional)
-          raise Error, USAGE if [project_name, name].any?(&:nil?)
+          raise Error, USAGE unless named?(project_name, name, kind)
 
           project = find_project(plan, project_name, explicit: explicit)
           blueprint = build_blueprint(plan, project, kind, name, args, options)
@@ -84,6 +84,13 @@ module Boto
         end
 
         private
+
+        # Only the kinds in NAMELESS_KINDS may leave the name out: `boto g storage <project>` is the local storage.
+        def named?(project_name, name, kind)
+          return false if project_name.nil?
+
+          name || Generators::BlueprintBuilder::NAMELESS_KINDS.include?(kind)
+        end
 
         def parse_arguments(options)
           option_parser(options).parse(argv)
@@ -148,7 +155,7 @@ module Boto
           files.each { |file| file.target(dir) }
           return if force
 
-          existing = files.find { |file| file.exist?(dir) }
+          existing = files.find { |file| !file.update && file.exist?(dir) }
           return unless existing
 
           raise Error, %(#{shown_path(project, existing)} already exists (use --force to overwrite))
@@ -166,7 +173,7 @@ module Boto
         def write_files(project, files)
           files.each do |file|
             file.write(project_dir(project))
-            out.puts "create #{shown_path(project, file)}"
+            out.puts "#{file.action} #{shown_path(project, file)}"
           end
         end
 
