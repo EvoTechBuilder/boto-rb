@@ -9,7 +9,8 @@ require_relative "web_action"
 # returns DSL, the boto security plugins and the Repository have no equivalent in roda or sinatra, so they measure
 # boto alone. db_auth_redis also needs a Redis, db_repository needs the boto-rb-data gem folder, io_concurrently
 # needs the concurrency file of the boto gem and hello_telemetry needs the boto-rb-telemetry gem folder: when one of
-# them is missing, the scenario is left out of every combination.
+# them is missing, the scenario is left out of every combination. db_repository_postgres is db_repository on a real
+# PostgreSQL, run only when BOTO_TEST_POSTGRES_URL is set (as the gem tests do).
 # io and io_concurrently wait on sleep, so they measure waiting, not allocations (see measures_allocations?).
 module BenchScenarios
   ROOT = File.expand_path("..", __dir__)
@@ -18,6 +19,8 @@ module BenchScenarios
   REDIS_SCENARIO = "db_auth_redis"
   DATA_SCENARIO = "db_repository"
   DATA_GEM_DIR = "gems/boto-rb-data"
+  POSTGRES_SCENARIO = "db_repository_postgres"
+  POSTGRES_URL_VARIABLE = "BOTO_TEST_POSTGRES_URL"
   CONCURRENTLY_SCENARIO = "io_concurrently"
   CONCURRENTLY_FILE = "gems/boto-rb/lib/boto/concurrency.rb"
   IO_SCENARIOS = %w[io io_concurrently].freeze
@@ -42,6 +45,7 @@ module BenchScenarios
     "db_auth" => BOTO_ONLY,
     REDIS_SCENARIO => BOTO_ONLY,
     DATA_SCENARIO => BOTO_ONLY,
+    POSTGRES_SCENARIO => BOTO_ONLY,
     "io" => BOTO_ONLY,
     CONCURRENTLY_SCENARIO => BOTO_ONLY,
     WEB_PAGE_SCENARIO => BOTO_ONLY,
@@ -51,7 +55,7 @@ module BenchScenarios
   LOAD_PATHS = { WEB_PAGE_SCENARIO => WEB_PAGE_PATH, WEB_ACTION_SCENARIO => WEB_ACTIONS_PATH,
                  WEB_LAYOUT_SCENARIO => WEB_PAGE_PATH }.freeze
   NAMES = FRAMEWORKS_BY_SCENARIO.keys.freeze
-  DB_SCENARIOS = %w[db db_schema db_auth db_auth_redis db_repository].freeze
+  DB_SCENARIOS = %w[db db_schema db_auth db_auth_redis db_repository db_repository_postgres].freeze
   HELLO_PATH = "/"
   DB_LOAD_PATH = "/users/500"
   DB_PATH_PREFIX = "/users/"
@@ -93,6 +97,7 @@ module BenchScenarios
     case scenario
     when REDIS_SCENARIO then redis_available?
     when DATA_SCENARIO then data_available?
+    when POSTGRES_SCENARIO then data_available? && postgres_available?
     when CONCURRENTLY_SCENARIO then concurrently_available?
     when TELEMETRY_SCENARIO, TELEMETRY_PLUGINS_SCENARIO then telemetry_available?
     when WEB_LAYOUT_SCENARIO then web_available? && layout_components_available?
@@ -151,6 +156,8 @@ module BenchScenarios
 
   def self.data_available? = File.directory?(File.join(boto_root, DATA_GEM_DIR))
 
+  def self.postgres_available?(env: ENV) = !env.fetch(POSTGRES_URL_VARIABLE, "").empty?
+
   def self.concurrently_available? = File.file?(File.join(boto_root, CONCURRENTLY_FILE))
 
   def self.telemetry_available? = File.directory?(File.join(boto_root, TELEMETRY_GEM_DIR))
@@ -169,6 +176,12 @@ module BenchScenarios
     return if data_available?
 
     "#{DATA_SCENARIO} skipped: #{DATA_GEM_DIR} not found"
+  end
+
+  def self.postgres_skip_notice
+    return if postgres_available?
+
+    "#{POSTGRES_SCENARIO} skipped: #{POSTGRES_URL_VARIABLE} not set"
   end
 
   def self.concurrently_skip_notice
@@ -196,7 +209,7 @@ module BenchScenarios
   end
 
   def self.skip_notices
-    [redis_skip_notice, data_skip_notice, concurrently_skip_notice, telemetry_skip_notice, web_skip_notice,
+    [redis_skip_notice, data_skip_notice, postgres_skip_notice, concurrently_skip_notice, telemetry_skip_notice, web_skip_notice,
      layout_skip_notice].compact
   end
 

@@ -10,6 +10,9 @@ gem "boto-rb-security", path: boto_security_path if File.directory?(boto_securit
 # Mesma regra: só o cenário db_auth_redis usa a boto-rb-redis, e ele é pulado sem ela.
 boto_redis_path = File.join(boto_root, "gems/boto-rb-redis")
 gem "boto-rb-redis", path: boto_redis_path if File.directory?(boto_redis_path)
+# A boto-rb-data roda sobre a boto-rb-orm (proposta 0071); bases antigas não têm a pasta.
+boto_orm_path = File.join(boto_root, "gems/boto-rb-orm")
+gem "boto-rb-orm", path: boto_orm_path if File.directory?(boto_orm_path)
 # Bases antigas podem não ter o boto-rb-data: só o cenário db_repository usa, e ele é pulado sem ela.
 boto_data_path = File.join(boto_root, "gems/boto-rb-data")
 gem "boto-rb-data", path: boto_data_path if File.directory?(boto_data_path)
@@ -21,8 +24,11 @@ boto_web_path = File.join(boto_root, "gems/boto-rb-web")
 gem "boto-rb-web", path: boto_web_path if File.directory?(boto_web_path)
 gem "roda"
 gem "sinatra"
+# Roda e Sinatra seguem no Sequel; o Boto usa a boto-rb-orm.
 gem "sequel"
 gem "sqlite3"
+# Só o cenário db_repository_postgres usa, e ele é pulado sem BOTO_TEST_POSTGRES_URL.
+gem "pg"
 gem "falcon"
 
 group :test do

@@ -1,18 +1,23 @@
 # frozen_string_literal: true
 
-require "sequel"
+require "boto/orm"
 
+# The users table of the Boto db scenarios, on Boto::Orm (proposal 0071). Roda and Sinatra use support/sequel_database.
 module BenchDatabase
   USER_COUNT = 1000
+  MEMORY_URL = "sqlite::memory:"
+  DROP_SQL = "DROP TABLE IF EXISTS users"
 
-  def self.connect
-    db = Sequel.sqlite
-    db.create_table(:users) do
-      primary_key :id
-      String :name, null: false
+  def self.connect(url = MEMORY_URL, size: Boto::Orm::DEFAULT_SIZE)
+    pool = Boto::Orm.connect(url, size:)
+    pool.execute(DROP_SQL)
+    pool.ddl.create_table(:users) do
+      primary_key(:id)
+      column(:name, "text", null: false)
     end
-    db[:users].multi_insert(seed_rows)
-    db
+    insert = "INSERT INTO users (id, name) VALUES (#{pool.dialect.placeholder(1)}, #{pool.dialect.placeholder(2)})"
+    pool.transaction { seed_rows.each { pool.insert(insert, [_1[:id], _1[:name]]) } }
+    pool
   end
 
   def self.seed_rows

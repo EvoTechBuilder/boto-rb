@@ -1,12 +1,12 @@
 # frozen_string_literal: true
 
 require "roda"
-require_relative "../../support/database"
+require_relative "../../support/sequel_database"
 
 class BenchRodaDb < Roda
   plugin :json
 
-  DB = BenchDatabase.connect
+  DB = BenchSequelDatabase.connect
 
   route do |r|
     r.get "users", Integer do |id|

@@ -4,8 +4,8 @@ require "boto"
 require "boto/database"
 require_relative "support/database"
 
-# Alocacoes e tempo por chamada do Boto::Repository (boto-rb-data) sobre o Sequel, sem servidor HTTP.
-# Linha de base para comparar a troca do Sequel pela gem propria (proposta 0071).
+# Alocacoes e tempo por chamada do Boto::Repository (boto-rb-data), sem servidor HTTP.
+# Linha de base do Sequel em results/2026-12-11-sequel-baseline.md; hoje roda sobre a boto-rb-orm (proposta 0071).
 module BenchRepositoryAllocations
   REQUEST_COUNT = 2_000
   WARMUP_COUNT = 200
@@ -13,7 +13,6 @@ module BenchRepositoryAllocations
   GROUP_COUNT = 50
   WHERE_ROW_COUNT = 20
   MICROSECONDS = 1_000_000
-  SEED_TIME = Time.utc(2026, 12, 11).freeze
   GROUP_NAMES = Array.new(GROUP_COUNT) { "group #{_1}" }.freeze
   HEADER = "| operação | alocações/chamada | µs/chamada |"
   SEPARATOR = "| --- | --- | --- |"
@@ -21,24 +20,21 @@ module BenchRepositoryAllocations
   Account = Data.define(:id, :name, :created_at)
   Measurement = Data.define(:label, :allocations, :microseconds)
 
-  # Sem o plugin :database: a conexao e registrada direto, como em benchmarks/apps/boto/db_repository.ru.
+  # Sem o plugin :database: a conexao e registrada e o Repository preparado direto, como em benchmarks/apps/boto/db_repository.ru.
   class AccountRepository < Boto::Repository
     entity Account
     table :accounts
   end
 
-  def self.setup(db = BenchDatabase.connect)
-    db.create_table(:accounts) do
-      primary_key :id
-      String :name, null: false
-      Time :created_at, null: false
+  def self.setup(pool = BenchDatabase.connect)
+    pool.ddl.create_table(:accounts) do
+      primary_key(:id)
+      column(:name, "text", null: false)
+      column(:created_at, "timestamp", null: false)
     end
-    db[:accounts].multi_insert(seed_rows)
-    Boto::Database::Connections.register(self, db)
-  end
-
-  def self.seed_rows
-    Array.new(ROW_COUNT) { |index| { id: index + 1, name: GROUP_NAMES[index % GROUP_COUNT], created_at: SEED_TIME } }
+    Boto::Database::Connections.register(self, pool)
+    AccountRepository.prepare!(pool)
+    pool.transaction { ROW_COUNT.times { AccountRepository.create(name: GROUP_NAMES[_1 % GROUP_COUNT]) } }
   end
 
   def self.measurements

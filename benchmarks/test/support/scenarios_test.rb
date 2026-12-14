@@ -303,6 +303,24 @@ end
     end
   end
 
+  def test_db_repository_postgres_runs_only_on_boto_with_data_gem_and_postgres_url
+    with_data { with_postgres { assert_equal ["boto"], BenchScenarios.frameworks_for("db_repository_postgres") } }
+    with_data { without_postgres { assert_empty BenchScenarios.frameworks_for("db_repository_postgres") } }
+    without_data { with_postgres { assert_empty BenchScenarios.frameworks_for("db_repository_postgres") } }
+  end
+
+  def test_postgres_available_reads_the_test_url
+    assert BenchScenarios.postgres_available?(env: { "BOTO_TEST_POSTGRES_URL" => "postgres://localhost/boto_test" })
+    refute BenchScenarios.postgres_available?(env: {})
+    refute BenchScenarios.postgres_available?(env: { "BOTO_TEST_POSTGRES_URL" => "" })
+  end
+
+  def test_warn_skipped_names_db_repository_postgres_without_url
+    out = StringIO.new
+    with_redis { with_data { with_concurrently { without_postgres { BenchScenarios.warn_skipped(io: out) } } } }
+    assert_includes out.string, "db_repository_postgres skipped: BOTO_TEST_POSTGRES_URL not set\n"
+  end
+
   def test_only_db_auth_scenarios_send_authorization_header
     assert_equal({ "Authorization" => "Bearer bench-token" }, BenchScenarios.headers_for("db_auth"))
     assert_equal({ "HTTP_AUTHORIZATION" => "Bearer bench-token" }, BenchScenarios.rack_env_for("db_auth"))
@@ -378,25 +396,25 @@ end
 
   def test_warn_skipped_prints_one_line_without_redis
     out = StringIO.new
-    without_redis { with_data { with_concurrently { BenchScenarios.warn_skipped(io: out) } } }
+    without_redis { with_data { with_concurrently { with_postgres { BenchScenarios.warn_skipped(io: out) } } } }
     assert_match(/\Adb_auth_redis skipped: Redis not available at \S+:\d+\n\z/, out.string)
   end
 
   def test_warn_skipped_names_db_repository_without_data_gem
     out = StringIO.new
-    with_redis { without_data { with_concurrently { BenchScenarios.warn_skipped(io: out) } } }
+    with_redis { without_data { with_concurrently { with_postgres { BenchScenarios.warn_skipped(io: out) } } } }
     assert_equal "db_repository skipped: gems/boto-rb-data not found\n", out.string
   end
 
   def test_warn_skipped_is_silent_with_redis_and_data
     out = StringIO.new
-    with_redis { with_data { with_concurrently { BenchScenarios.warn_skipped(io: out) } } }
+    with_redis { with_data { with_concurrently { with_postgres { BenchScenarios.warn_skipped(io: out) } } } }
     assert_empty out.string
   end
 
   def test_warn_skipped_names_io_concurrently_without_concurrency_file
     out = StringIO.new
-    with_redis { with_data { without_concurrently { BenchScenarios.warn_skipped(io: out) } } }
+    with_redis { with_data { without_concurrently { with_postgres { BenchScenarios.warn_skipped(io: out) } } } }
     assert_equal "io_concurrently skipped: gems/boto-rb/lib/boto/concurrency.rb not found\n", out.string
   end
 end

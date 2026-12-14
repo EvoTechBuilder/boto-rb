@@ -2,13 +2,13 @@
 
 require "sinatra/base"
 require "json"
-require_relative "../../support/database"
+require_relative "../../support/sequel_database"
 
 class BenchSinatraDb < Sinatra::Base
   set :environment, :production
   set :logging, false
 
-  DB = BenchDatabase.connect
+  DB = BenchSequelDatabase.connect
 
   get "/users/:id" do
     content_type :json

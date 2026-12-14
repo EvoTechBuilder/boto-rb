@@ -4,8 +4,8 @@ require "boto"
 require "boto/database"
 require_relative "../../support/database"
 
-# Igual ao db_schema, mas a leitura passa pelo Boto::Repository (boto-rb-data). Mede o custo do Repository sobre o Sequel.
-# Sem o plugin :database: a conexao e registrada direto, como os outros cenarios que usam o DB direto.
+# Igual ao db_schema, mas a leitura passa pelo Boto::Repository (boto-rb-data). Mede o custo do Repository sobre a boto-rb-orm.
+# Sem o plugin :database: a conexao e registrada e o Repository preparado direto, como o plugin faria no boot.
 module BenchDbRepository
   DB = BenchDatabase.connect
   User = Data.define(:id, :name)
@@ -30,4 +30,5 @@ module BenchDbRepository
 end
 
 Boto::Database::Connections.register(BenchDbRepository, BenchDbRepository::DB)
+BenchDbRepository::UserRepository.prepare!(BenchDbRepository::DB)
 run Boto::App.new(namespace: BenchDbRepository, env_name: "production", error_output: $stderr)

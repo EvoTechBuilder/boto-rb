@@ -17,7 +17,7 @@ module BenchDbSchema
     returns UserSchema
 
     def call(id:)
-      row = DB[:users].where(id:).first
+      row = DB.query(:users).where(id:).first
       not_found("user not found") unless row
       row
     end
