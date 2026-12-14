@@ -7,3 +7,5 @@ vendor/
 **/node_modules/
 **/dist/
 **/db/*.sqlite3
+**/storage/
+**/tmp/

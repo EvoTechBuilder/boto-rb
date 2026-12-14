@@ -12,8 +12,9 @@ module Boto
         PROJECT_GEMFILE = "Gemfile"
         ROOT_FILES = %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].freeze
         CREDENTIALS_DIR = "config/credentials"
-        # node_modules and dist of a spa are rebuilt in the image (npm ci, npm run build).
-        EXCLUDED_DIRS = %w[test tmp log node_modules dist].freeze
+        # node_modules and dist of a spa are rebuilt in the image (npm ci, npm run build). storage is the default
+        # root of a Disk service: its files are data of the machine, like tmp.
+        EXCLUDED_DIRS = %w[test tmp log storage node_modules dist].freeze
         ENV_FILE = ".env"
         ENV_FILE_PREFIX = ".env."
         # A local SQLite database (and its -wal, -shm, -journal) is data of this machine, never part of the deploy.
@@ -65,17 +66,25 @@ module Boto
         def frontend? = Boto::Templates.frontend?(template)
 
         def copy_project(name)
-          copy_tree(@solution.project(name).path)
+          project = @solution.project(name)
+          copy_tree(project.path, skip: disk_roots(project))
         end
 
-        def copy_tree(relative)
+        # The Disk roots hold uploads, not code: the image gets config/storage.yml and never these folders.
+        def disk_roots(project)
+          StorageServices.new(project: project, root: @root, env: {}).disk_roots.map { Pathname.new(_1).cleanpath.to_s }
+        end
+
+        def copy_tree(relative, skip: [])
           source = File.join(@root, relative)
           return unless File.directory?(source)
 
           files_under(source).each do |file|
-            copy_file(File.join(relative, file)) unless excluded?(file)
+            copy_file(File.join(relative, file)) unless excluded?(file) || skipped?(file, skip)
           end
         end
+
+        def skipped?(file, roots) = roots.any? { file.start_with?("#{_1}/") }
 
         def files_under(dir)
           Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).select { File.file?(File.join(dir, _1)) }

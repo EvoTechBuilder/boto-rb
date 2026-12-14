@@ -61,6 +61,8 @@ class Boto::CLI::NewCommandTest < Minitest::Test
       assert_includes ignore, ".env*"
       assert_includes ignore, "!.env.example"
       assert_includes ignore, "**/db/*.sqlite3"
+      assert_includes ignore, "**/storage/"
+      assert_includes ignore, "**/tmp/"
     end
   end
 
@@ -128,6 +130,16 @@ class Boto::CLI::NewCommandTest < Minitest::Test
       gitignore = File.read(File.join(cwd, "shop", ".gitignore"))
       assert_includes gitignore.lines.map(&:chomp), ".env.*"
       assert_includes gitignore.lines.map(&:chomp), "!.env.example"
+    end
+  end
+
+  def test_gitignore_keeps_the_storage_and_tmp_folders_of_every_app_out_of_git
+    Dir.mktmpdir do |cwd|
+      new_command(["shop"], cwd: cwd).call
+
+      gitignore = File.read(File.join(cwd, "shop", ".gitignore")).lines.map(&:chomp)
+      assert_includes gitignore, "apps/*/storage/"
+      assert_includes gitignore, "apps/*/tmp/"
     end
   end
 

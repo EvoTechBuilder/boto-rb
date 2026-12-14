@@ -43,6 +43,9 @@ module Boto
           names.select { project_gemfile?(_1) }.flat_map { project_plugin_problems(_1) }
         end
 
+        # The gems a project's storage services may come from; nil when the project has no Gemfile to check.
+        def storage_gems(name) = project_gemfile?(name) ? allowed_gems(name) : nil
+
         private
 
         # Solutions made before per-project Gemfiles have neither file, so they are not checked.

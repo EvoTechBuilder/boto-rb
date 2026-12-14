@@ -33,7 +33,8 @@ module Boto
           warn_mysql_database(plan, names)
           warn_credentials_key(plan, names)
           web_failures = warn_web(plan, names)
-          problems = problems(plan, names) + web_failures
+          storage_failures = warn_storage(plan, names)
+          problems = problems(plan, names) + web_failures + storage_failures
           return report_problems(problems) if problems.any?
 
           count = (names || plan.projects).size
@@ -156,6 +157,16 @@ module Boto
           Warnings::CredentialsKey.new(project: project, root: cwd, env: env).warnings
         end
 
+        # Prints the storage warnings and returns the storage failures (the config/storage.yml rules of the proposal).
+        def warn_storage(plan, names)
+          audit = Warnings::StorageConfig::Audit.new(
+            projects: selected_projects(plan, names), root: cwd, env: env, gems: Gemfiles::GemCheck.new(plan, root: cwd),
+            configuration: ->(name, env_name) { configuration_for(plan, name, env_name: env_name) }
+          )
+          audit.warnings.each { err.puts _1 }
+          audit.failures
+        end
+
         # The configuration is read before the code loads: a second boot inside the first would load the constants twice.
         # boto/web is required only here: a solution without a web project may not have the gem.
         # Prints the web warnings and returns the web failures (a registry that does not build).
@@ -256,9 +267,9 @@ module Boto
         end
 
         # Boot's own warnings (skipped isolation, unloadable folders) go to a silent buffer: boto check prints its own.
-        def configuration_for(plan, name)
+        def configuration_for(plan, name, env_name: Gemfiles::GemCheck::PRODUCTION)
           boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
-          boot.configuration(name, env_name: Gemfiles::GemCheck::PRODUCTION)
+          boot.configuration(name, env_name: env_name)
         rescue StandardError
           nil # Gemfiles::GemCheck already reports a config that cannot be evaluated
         end

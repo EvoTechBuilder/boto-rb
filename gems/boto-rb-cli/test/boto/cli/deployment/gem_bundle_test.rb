@@ -150,6 +150,35 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
     end
   end
 
+  def test_ships_the_storage_config_but_not_the_disk_roots
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      write(root, "apps/pedidos/config/storage.yml", "local:\n  service: Disk\n  root: uploads\n")
+      write(root, "apps/pedidos/uploads/photo.png", "x")
+      write(root, "apps/pedidos/storage/old.png", "x")
+
+      copy(root, out, "pedidos")
+
+      assert_path_exists File.join(out, "apps/pedidos/config/storage.yml")
+      refute_path_exists File.join(out, "apps/pedidos/uploads/photo.png")
+      refute_path_exists File.join(out, "apps/pedidos/storage/old.png")
+    end
+  end
+
+  def test_a_storage_yml_without_disk_keeps_the_other_folders
+    Dir.mktmpdir do |base|
+      root, out = paths(base)
+      write_solution(root)
+      write(root, "apps/pedidos/config/storage.yml", "amazon:\n  service: S3\n  bucket: shop\n")
+      write(root, "apps/pedidos/uploads/photo.png", "x")
+
+      copy(root, out, "pedidos")
+
+      assert_path_exists File.join(out, "apps/pedidos/uploads/photo.png")
+    end
+  end
+
   private
 
   def paths(base)
