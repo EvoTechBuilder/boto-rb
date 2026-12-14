@@ -33,14 +33,14 @@ class Boto::BotofileIdsDatabaseTest < Minitest::Test
       database :sqlite
       project "legado", template: :webapi do
         ids :integer
-        database :mysql
+        database :postgres
       end
       project "catalogo", template: :webapi
     BOTO
     solution = Boto::Botofile.parse(source)
 
     assert_equal [:uuid_v7, :sqlite], [solution.ids, solution.database]
-    assert_equal [:integer, :mysql], [solution.project("legado").ids, solution.project("legado").database]
+    assert_equal [:integer, :postgres], [solution.project("legado").ids, solution.project("legado").database]
     assert_equal [:uuid_v7, :sqlite], [solution.project("catalogo").ids, solution.project("catalogo").database]
   end
 
@@ -66,7 +66,7 @@ class Boto::BotofileIdsDatabaseTest < Minitest::Test
   end
 
   def test_invalid_solution_database_lists_valid_values
-    assert_invalid "Botofile:2: database: must be one of postgres, sqlite, mysql", <<~BOTO
+    assert_invalid "Botofile:2: database: must be one of postgres, sqlite", <<~BOTO
       solution "shop"
       database :oracle
     BOTO
@@ -111,7 +111,7 @@ class Boto::BotofileIdsDatabaseTest < Minitest::Test
     assert_invalid "Botofile:4: database declared twice", <<~BOTO
       solution "shop"
       project "legado", template: :webapi do
-        database :mysql
+        database :postgres
         database :sqlite
       end
     BOTO

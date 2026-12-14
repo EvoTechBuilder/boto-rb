@@ -155,7 +155,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
 
   def test_database_option_sets_the_botofile_driver
     Dir.mktmpdir do |cwd|
-      %w[sqlite mysql].each do |driver|
+      %w[sqlite postgres].each do |driver|
         new_command(["shop_#{driver}", "--database", driver], cwd: cwd).call
 
         assert_equal driver.to_sym, Boto::Botofile.load(File.join(cwd, "shop_#{driver}", "Botofile")).database
@@ -167,7 +167,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       error = assert_raises(Boto::CLI::Error) { new_command(["shop", "--database", "oracle"], cwd: cwd).call }
 
-      assert_equal %(invalid database "oracle", use one of: postgres, sqlite, mysql), error.message
+      assert_equal %(invalid database "oracle", use one of: postgres, sqlite), error.message
       refute File.exist?(File.join(cwd, "shop"))
     end
   end
@@ -249,21 +249,6 @@ class Boto::CLI::NewCommandTest < Minitest::Test
       assert_includes compose["volumes"].keys, "postgres-data"
       assert_includes read_dev_container(cwd, "Dockerfile"), "postgresql-client"
       assert_includes File.read(File.join(cwd, "shop", ".devcontainer", "compose.yaml")).lines.first, "Development only"
-    end
-  end
-
-  def test_mysql_dev_container_shares_the_socket_with_the_app
-    Dir.mktmpdir do |cwd|
-      out = StringIO.new
-      new_command(["shop", "--database", "mysql", "--dev-container"], out: out, cwd: cwd).call
-      compose = YAML.safe_load(read_dev_container(cwd, "compose.yaml"))
-
-      assert_equal "mysql:8.4", compose["services"]["db"]["image"]
-      assert_includes compose["services"]["app"]["volumes"], "mysql-socket:/run/mysqld"
-      assert_includes compose["services"]["db"]["volumes"], "mysql-socket:/run/mysqld"
-      assert_includes compose["volumes"].keys, "mysql-socket"
-      assert_includes read_dev_container(cwd, "Dockerfile"), "default-mysql-client"
-      assert_includes out.string, "create shop/.devcontainer/compose.yaml\n"
     end
   end
 

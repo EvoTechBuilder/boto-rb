@@ -10,7 +10,7 @@ module Boto
     GENERATOR_OPTIONS = %i[tests].freeze
     BOOLEAN_VALUES = [true, false].freeze
     IDS = %i[integer uuid_v7 uuid_v4].freeze
-    DATABASES = %i[postgres sqlite mysql].freeze
+    DATABASES = %i[postgres sqlite].freeze
     DEFAULT_IDS = :integer
     DEFAULT_DATABASE = :sqlite
     # The management UI runs in production as a service of its own, deployed by name (not a project of the solution).

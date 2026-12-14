@@ -9,8 +9,7 @@ module Boto
         DATA_REQUIRE = "boto/database"
         DRIVERS = {
           postgres: ["pg", "~> 1.5"],
-          sqlite: ["sqlite3", "~> 2.0"],
-          mysql: ["mysql2", "~> 0.5"]
+          sqlite: ["sqlite3", "~> 2.0"]
         }.freeze
 
         # Gem name => the Gemfile line that declares it.

@@ -18,7 +18,7 @@ module Boto
         DEV_CONTAINER_COMPOSE = "dev_container/compose"
         OPTIONS = [
           Option.new(key: DATABASE_KEY, flags: %w[--database], argument: "DRIVER",
-                     description: "Database driver, default sqlite: postgres, sqlite or mysql"),
+                     description: "Database driver, default sqlite: postgres or sqlite"),
           Option.new(key: DEV_CONTAINER_KEY, flags: %w[--dev-container],
                      description: "Add a dev container (.devcontainer/) with Ruby and the database")
         ].freeze

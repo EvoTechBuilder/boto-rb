@@ -69,31 +69,6 @@ class Boto::CLI::CheckGemsTest < Minitest::Test
     end
   end
 
-  def test_blocking_gem_in_lock_warns_without_failing
-    Dir.mktmpdir do |cwd|
-      write_solution(cwd)
-      write(cwd, "Gemfile.lock", MYSQL_LOCK)
-
-      status, out, err = check_result(cwd)
-
-      assert_equal 0, status
-      assert_equal "No isolation violations in 3 projects\n", out
-      assert_match(/\Awarning: mysql2 blocks the reactor .* use trilogy instead\n\z/, err)
-    end
-  end
-
-  def test_lock_without_blocking_gem_prints_no_warning
-    Dir.mktmpdir do |cwd|
-      write_solution(cwd)
-      write(cwd, "Gemfile.lock", RACK_LOCK)
-
-      status, _out, err = check_result(cwd)
-
-      assert_equal 0, status
-      assert_empty err
-    end
-  end
-
   def test_gem_checks_do_not_run_without_project_or_root_gemfiles
     Dir.mktmpdir do |cwd|
       write_solution(cwd)

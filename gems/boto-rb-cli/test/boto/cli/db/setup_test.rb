@@ -29,12 +29,12 @@ class Boto::CLI::Db::SetupTest < Minitest::Test
 
   def test_rendered_config_takes_the_url_and_pool_from_the_env
     Dir.mktmpdir do |dir|
-      database_setup(:mysql).generate(dir)
+      database_setup(:postgres).generate(dir)
       config = render(File.join(dir, "config", "database.yml"),
-                      env: { "DATABASE_URL" => "mysql2://db/x", "DB_POOL" => "3" })
+                      env: { "DATABASE_URL" => "postgres://db/x", "DB_POOL" => "3" })
 
       assert_equal %w[development test production], config.keys
-      assert_equal ["mysql2://db/x"] * 3, config.values.map { |block| block["url"] }
+      assert_equal ["postgres://db/x"] * 3, config.values.map { |block| block["url"] }
       assert_equal [5, 5, 3], config.values.map { |block| block["pool"] }
     end
   end

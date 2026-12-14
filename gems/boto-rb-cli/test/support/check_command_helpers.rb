@@ -78,38 +78,6 @@ module CheckCommandHelpers
     end
   RUBY
 
-  MYSQL_LOCK = <<~LOCK
-    GEM
-      remote: https://rubygems.org/
-      specs:
-        mysql2 (0.5.6)
-
-    PLATFORMS
-      ruby
-
-    DEPENDENCIES
-      mysql2
-
-    BUNDLED WITH
-       2.6.0
-  LOCK
-
-  RACK_LOCK = <<~LOCK
-    GEM
-      remote: https://rubygems.org/
-      specs:
-        rack (3.1.0)
-
-    PLATFORMS
-      ruby
-
-    DEPENDENCIES
-      rack
-
-    BUNDLED WITH
-       2.6.0
-  LOCK
-
   OUT_OF_DATE_LINE = "Gemfile.projects is out of date with the projects' Gemfiles (run `boto bundle`):"
 
   UNDECLARED_CORS = <<~TEXT.chomp

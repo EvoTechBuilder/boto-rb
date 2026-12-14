@@ -14,6 +14,5 @@ class Boto::CLI::DatabaseGemsTest < Minitest::Test
 
   def test_driver_declaration_uses_the_gem_of_each_driver
     assert_equal %(gem "sqlite3", "~> 2.0"), Boto::CLI::Gemfiles::DatabaseGems.driver_declaration(:sqlite)
-    assert_equal %(gem "mysql2", "~> 0.5"), Boto::CLI::Gemfiles::DatabaseGems.driver_declaration(:mysql)
   end
 end

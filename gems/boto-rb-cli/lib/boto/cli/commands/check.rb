@@ -21,7 +21,6 @@ module Boto
         def call
           plan = solution
           names = requested_names(plan)
-          warn_blocking_gems
           warn_monitor_url(plan, names)
           warn_loaded_folders(plan, names)
           warn_gateway_root(plan, names)
@@ -93,10 +92,6 @@ module Boto
           plan.project(name)
         rescue KeyError
           raise Error, self.class.unknown_project_message(name, explicit: explicit)
-        end
-
-        def warn_blocking_gems
-          Gemfiles::BlockingGems.new(root: cwd).warnings.each { err.puts _1 }
         end
 
         def warn_monitor_url(plan, names)

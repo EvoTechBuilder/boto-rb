@@ -6,23 +6,22 @@ module Boto
   module Database
     # Boto column types, their SQL per adapter, and the checks that run before any DDL.
     module TypeCatalog
-      ADAPTERS = %i[postgres sqlite mysql].freeze
+      ADAPTERS = %i[postgres sqlite].freeze
       SAME = ->(sql) { ADAPTERS.to_h { [_1, sql] } }
       DEFAULT_SIZE = 255
 
       SQL = {
         string: SAME.("varchar(%<size>d)"),
         text: SAME.("text"),
-        integer: { postgres: "integer", sqlite: "integer", mysql: "int" },
-        bigint: { postgres: "bigint", sqlite: "integer", mysql: "bigint" },
-        float: { postgres: "double precision", sqlite: "double precision", mysql: "double" },
-        decimal: { postgres: "numeric(%<precision>d,%<scale>d)", sqlite: "numeric(%<precision>d,%<scale>d)",
-                   mysql: "decimal(%<precision>d,%<scale>d)" },
-        boolean: { postgres: "boolean", sqlite: "boolean", mysql: "tinyint(1)" },
+        integer: SAME.("integer"),
+        bigint: { postgres: "bigint", sqlite: "integer" },
+        float: SAME.("double precision"),
+        decimal: SAME.("numeric(%<precision>d,%<scale>d)"),
+        boolean: SAME.("boolean"),
         date: SAME.("date"),
-        time: { postgres: "timestamp", sqlite: "timestamp", mysql: "datetime" },
-        json: { postgres: "jsonb", sqlite: "text", mysql: "json" },
-        uuid: { postgres: "uuid", sqlite: "varchar(36)", mysql: "char(36)" }
+        time: SAME.("timestamp"),
+        json: { postgres: "jsonb", sqlite: "text" },
+        uuid: { postgres: "uuid", sqlite: "varchar(36)" }
       }.freeze
 
       NUMERIC_OPTIONS = %i[size precision scale].freeze
@@ -30,7 +29,8 @@ module Boto
       TYPE_OPTIONS = { string: %i[size], decimal: %i[precision scale] }.freeze
       REQUIRED_OPTIONS = { decimal: %i[precision scale] }.freeze
 
-      # The SQL type of each Boto type, as Postgres, SQLite and MySQL report it (Boto::Orm::Column#db_type, lowercase).
+      # The SQL type of each Boto type, as Postgres and SQLite report it (Boto::Orm::Column#db_type, lowercase). SQLite
+      # keeps the declared name, so tables created by older versions may report int, double, tinyint(1) or datetime.
       DB_TYPES = {
         string: [/\A(varchar|character varying)/], text: [/\Atext\z/], integer: [/\A(integer|int)\z/],
         bigint: [/\A(bigint|integer)\z/], float: [/\A(double precision|double)\z/],

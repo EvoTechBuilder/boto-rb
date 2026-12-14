@@ -10,27 +10,26 @@ class TypeCatalogTest < Minitest::Test
     assert_equal "varchar(255)", CATALOG.sql_type(:string, :sqlite)
   end
 
-  def test_decimal_is_numeric_on_postgres_and_sqlite_and_decimal_on_mysql
+  def test_decimal_is_numeric_on_postgres_and_sqlite
     assert_equal "numeric(10,2)", CATALOG.sql_type(:decimal, :postgres, precision: 10, scale: 2)
     assert_equal "numeric(10,2)", CATALOG.sql_type(:decimal, :sqlite, precision: 10, scale: 2)
-    assert_equal "decimal(10,2)", CATALOG.sql_type(:decimal, :mysql, precision: 10, scale: 2)
   end
 
-  def test_json_is_jsonb_text_and_json
-    assert_equal ["jsonb", "text", "json"], adapters_for(:json)
+  def test_json_is_jsonb_and_text
+    assert_equal ["jsonb", "text"], adapters_for(:json)
   end
 
   def test_uuid_is_native_or_a_36_character_string
-    assert_equal ["uuid", "varchar(36)", "char(36)"], adapters_for(:uuid)
+    assert_equal ["uuid", "varchar(36)"], adapters_for(:uuid)
   end
 
-  def test_boolean_is_tinyint_on_mysql
-    assert_equal ["boolean", "boolean", "tinyint(1)"], adapters_for(:boolean)
+  def test_boolean_is_boolean_on_both
+    assert_equal ["boolean", "boolean"], adapters_for(:boolean)
   end
 
   def test_integer_and_bigint
-    assert_equal ["integer", "integer", "int"], adapters_for(:integer)
-    assert_equal ["bigint", "integer", "bigint"], adapters_for(:bigint)
+    assert_equal ["integer", "integer"], adapters_for(:integer)
+    assert_equal ["bigint", "integer"], adapters_for(:bigint)
   end
 
   def test_every_type_maps_every_adapter

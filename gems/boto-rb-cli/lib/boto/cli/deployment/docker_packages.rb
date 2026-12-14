@@ -10,12 +10,10 @@ module Boto
         BUILD_BASE = %w[build-essential libssl-dev].freeze
         BUILD = {
           postgres: %w[libpq-dev],
-          mysql: %w[default-libmysqlclient-dev],
           sqlite: []
         }.freeze
         RUNTIME = {
           postgres: %w[libpq5],
-          mysql: %w[libmariadb3],
           sqlite: []
         }.freeze
 
