@@ -6,7 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `boto-rb-orm`: new gem, Boto's own database layer in place of Sequel (proposal 0071): a connection pool per project, SQLite and PostgreSQL adapters, an immutable query builder (`pool.query(:table)`, with `where`, `order`, `limit`, `offset`, column expressions and the finals `all`, `first`, `count`, `exists?`, `delete` and `update`), DDL and schema reading for migrations, and `pool.instrument` for the SQL of each statement. Against the Sequel baseline, the `db_repository` benchmark went from 21021 to 34495 req/s (+64%) and from 83 to 20 allocations per request, and `find` in the repository from 128 to 10 allocations (`benchmarks/results/2026-12-11-orm.md`).
+- `boto-rb-data`: `query` in a repository returns the builder of its table, checked against the entity; `update` on the builder writes a conditional update in one statement, and `query[:column] + 1` an atomic increment.
+- `boto-rb-data`: a repository's own methods are written without `self.` and still called on the class; private ones stay private. `def self.` keeps working.
+- `boto-rb-data`: `repository :name` and `repositories :a, :b` in operations, endpoints and middlewares give a private method with the repository's short name, resolved at boot (`Boto::Repository::UnknownRepository`, `Boto::Repository::NameConflict`).
+- `boto-rb-cli`: the `AGENTS.md` that `boto new` writes describes repositories on `boto-rb-orm`: the query builder, methods without `self.` and `repository`/`repositories`.
 - `boto-rb-cli`: `boto check` warns, without failing, about `Sequel` used directly in a project's code (`src/` and `db/migrations/`, one warning per line) and about MySQL (`mysql://`, `mysql2://`, `trilogy://` or `adapter: mysql`/`mysql2`/`trilogy`) in `config/database.yml`, both ahead of Boto 3.0, which replaces Sequel with `boto-rb-orm` and supports only SQLite and PostgreSQL (proposal 0071).
+
+### Changed
+
+- **BREAKING** `boto-rb-data`: repositories and migrations run on `boto-rb-orm`; Sequel is no longer a dependency (proposal 0071). See the guide "Upgrading to 3.0" on the site.
+- **BREAKING** `boto-rb-data`: `query { |dataset| ... }` raises `ArgumentError`; chain the builder instead (`query.where(...).order(...).all`). Code that names `Sequel` or calls dataset methods breaks, and the private `where_dataset` is gone.
+- **BREAKING** `boto-rb-data`: `transaction` accepts only `isolation:` (`:read_committed`, `:repeatable_read`, `:serializable`) and `savepoint:`; any other key raises `ArgumentError`.
+- **BREAKING** `boto-rb-data`: `Boto::Database::Connections.for` returns a `Boto::Orm::Pool` in place of a `Sequel::Database`.
+- **BREAKING** `boto-rb-data`: every migration returns `Boto::Migration.define { }`; a file with `Sequel.migration` stops `boto db migrate`.
+
+### Removed
+
+- **BREAKING** `boto-rb-data`: MySQL. A `mysql://`, `mysql2://` or `trilogy://` URL, or `adapter: mysql`, `mysql2` or `trilogy`, in `config/database.yml` stops the boot; Boto supports SQLite and PostgreSQL.
+- **BREAKING** `boto-rb`, `boto-rb-cli`: MySQL in the Botofile (`database :mysql` is refused), in `boto new --database`, in the generated `database.yml`, Dockerfile and dev container, and in the column types of migrations. `boto check` no longer warns about `mysql2` as a blocking driver; it warns about MySQL in `config/database.yml` instead.
+- **BREAKING** `boto-rb-data`: the `logger:` option of `:database`, which stops the boot; `:telemetry` and `pool.instrument` cover the SQL.
 
 ## [2.6.0] - 2026-12-11
 

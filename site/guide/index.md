@@ -19,6 +19,8 @@ Guides for building solutions with Boto, in the order they are usually read.
 - [Async and concurrency]({{ '/guide/async/' | relative_url }})
 - [Real time (SSE)]({{ '/guide/real-time/' | relative_url }})
 - [Database]({{ '/guide/database/' | relative_url }})
+- [Repositories]({{ '/guide/repositories/' | relative_url }})
+- [Queries]({{ '/guide/queries/' | relative_url }})
 - [Errors]({{ '/guide/errors/' | relative_url }})
 - [Plugins]({{ '/guide/plugins/' | relative_url }})
 - [Authentication]({{ '/guide/authentication/' | relative_url }})
@@ -31,3 +33,4 @@ Guides for building solutions with Boto, in the order they are usually read.
 - [Deploy]({{ '/guide/deploy/' | relative_url }})
 - [Testing]({{ '/guide/testing/' | relative_url }})
 - [Generating code]({{ '/guide/generators/' | relative_url }})
+- [Upgrading to 3.0]({{ '/guide/upgrading-to-3/' | relative_url }})

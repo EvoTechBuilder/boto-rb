@@ -4,7 +4,7 @@ Usage: boto new <name>
 Create a new solution
 
 Options:
-  --database DRIVER   Database driver, default sqlite: postgres, sqlite or mysql
+  --database DRIVER   Database driver, default sqlite: postgres or sqlite
   --dev-container     Add a dev container (.devcontainer/) with Ruby and the database
 # exit 0
 
@@ -50,7 +50,7 @@ drwxr-xr-x@ 23 user  wheel    736 Dec  5 01:17 ..
 -rw-r--r--@  1 user  wheel     86 Dec  5 01:17 .dockerignore
 -rw-r--r--@  1 user  wheel    141 Dec  5 01:17 .gitignore
 -rw-r--r--@  1 user  wheel      7 Dec  5 01:17 .ruby-version
--rw-r--r--@  1 user  wheel  11715 Dec  5 01:17 AGENTS.md
+-rw-r--r--@  1 user  wheel  12291 Dec  5 01:17 AGENTS.md
 -rw-r--r--@  1 user  wheel    130 Dec  5 01:17 Botofile
 -rw-r--r--@  1 user  wheel    406 Dec  5 01:17 Gemfile
 -rw-r--r--@  1 user  wheel   6950 Dec  5 01:17 Gemfile.lock

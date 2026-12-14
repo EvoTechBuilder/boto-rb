@@ -29,8 +29,8 @@ Creates the solution `<name>`, with Botofile, Gemfile, `bin/` and `.dockerignore
 
 | Flag | Default | Description |
 |---|---|---|
-| `--database DRIVER` | `sqlite` | Database driver: `postgres`, `sqlite` or `mysql`. Any other value is refused. |
-| `--dev-container` | off | Generates `.devcontainer/` with the `ruby` image. With `postgres` or `mysql`, also a `compose.yaml` with the database. |
+| `--database DRIVER` | `sqlite` | Database driver: `postgres` or `sqlite`. Any other value is refused. |
+| `--dev-container` | off | Generates `.devcontainer/` with the `ruby` image. With `postgres`, also a `compose.yaml` with the database. |
 
 ## `boto add`
 

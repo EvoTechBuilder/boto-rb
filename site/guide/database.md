@@ -10,12 +10,13 @@ nav_order: 9
 
 The gem [`boto-rb-data`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-data), which `boto new` already puts in the
 Gemfile, brings typed models, repositories, relationships and migrations, on top of
-[Sequel](https://sequel.jeremyevans.net/), which stays hidden.
+[`boto-rb-orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-orm), Boto's own database layer
+(connection pool, SQLite and PostgreSQL drivers, query builder). Boto supports SQLite and PostgreSQL.
 
 ## Configuration
 
 ```bash
-boto new loja                      # SQLite by default; --database postgres | mysql
+boto new loja                      # SQLite by default; --database postgres
 boto add webapi catalogo           # generates apps/catalogo/config/database.yml
 ```
 
@@ -69,7 +70,8 @@ production:
 | `sslmode`, `sslrootcert`, `connect_timeout`, `search_path`, `encoding`, `application_name` | PostgreSQL options. |
 | `driver_options` | Hash passed as is to the driver, for the other libpq options. |
 
-An unknown key stops the boot (`user` is called `username`). The messages
+An unknown key stops the boot (`user` is called `username`), and so does a MySQL
+URL or adapter (`mysql://`, `mysql2://`, `trilogy://`). The messages
 name the keys, never the values.
 
 ## Models
@@ -117,41 +119,16 @@ end
 ```
 
 ```ruby
-repo = Catalogo::ProductRepository
-repo.find(1, includes: :category)          # model or nil (find! raises NotFound)
-repo.all(order: :name, limit: 50, includes: [:category])
-repo.where(price: 10..50, order: :price)   # equality, Range, Array (IN) and nil (IS NULL)
-repo.find_by_name("Caneca")
-repo.exists?(name: "Caneca")
-repo.count
-repo.create(name: "Caneca", price: BigDecimal("39.9"), category: categoria)
-repo.update(1, price: BigDecimal("29.9"))
-repo.delete(1)
-repo.transaction { ... }
-repo.test_transaction { ... }             # tests: always rolls back
+Catalogo::ProductRepository.find(1, includes: :category)
+Catalogo::ProductRepository.where(price: 10..50, order: :price)
+Catalogo::ProductRepository.create(name: "Caneca", price: BigDecimal("39.9"), category: categoria)
 ```
 
-- **`includes:` without N+1:** one query per relationship, never one per
-  record.
-- **Validation before the SQL:** `create` and `update` build the model first. The
-  `id` (UUID v7, v4 or autoincrement) and the timestamps are filled in by the
-  repository.
-- **The boot checks each repository against the table:** columns, types and the
-  repository of each relationship.
-- **Database errors:** `UniqueViolation` and `ForeignKeyViolation`, without the values
-  in the message.
-- **Own query:** the private method `query { |dataset| ... }`.
-- **Isolating a test:** `test_transaction` wraps the test and rolls back what it
-  wrote. A `publish` after an operation's commit works inside it, as it does in
-  production; a `publish` inside a `transaction` and `concurrently` are still
-  refused. It cannot run inside another transaction. In `test/test_helper.rb`:
-
-  ```ruby
-  module RollbackEachTest
-    def run(...) = Pedidos::OrderRepository.test_transaction { super }
-  end
-  Minitest::Test.prepend(RollbackEachTest)
-  ```
+Each repository ties one entity to one table, and it is the only place that
+reaches the database. Its methods, your own methods, `repository` and
+`repositories` in operations, transactions and tests are in
+[Repositories]({{ '/guide/repositories/' | relative_url }}); the query builder
+is in [Queries]({{ '/guide/queries/' | relative_url }}).
 
 ## Tables without `id`
 
@@ -200,12 +177,13 @@ end
 
 - **Boto types** (`string`, `text`, `integer`, `bigint`, `float`, `decimal`,
   `boolean`, `date`, `time`, `json`, `uuid`, `references`), translated to
-  Postgres, SQLite and MySQL.
+  SQLite and PostgreSQL.
 - **Validated before running:** `boto db migrate` checks all the pending ones (types, options, names, tables, columns, FK
   types) and runs nothing if there is an error, with the file and the line.
 - **Automatic rollback** for `create_table`, `add`, `index` and `references`;
-  `up`/`down` and `execute` for the rest. Old migrations in
-  `Sequel.migration` keep running.
+  `up`/`down` and `execute` for the rest. Every file returns
+  `Boto::Migration.define { }`; a `Sequel.migration` stops `boto db migrate`
+  (see [Upgrading to 3.0]({{ '/guide/upgrading-to-3/' | relative_url }})).
 
 ## Generating
 

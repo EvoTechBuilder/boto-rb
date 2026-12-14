@@ -19,6 +19,8 @@ Guias para construir solutions com o Boto, na ordem em que costumam ser lidos.
 - [Async e concorrência]({{ '/guide/async/' | relative_url }})
 - [Tempo real (SSE)]({{ '/guide/real-time/' | relative_url }})
 - [Banco de dados]({{ '/guide/database/' | relative_url }})
+- [Repositórios]({{ '/guide/repositories/' | relative_url }})
+- [Consultas]({{ '/guide/queries/' | relative_url }})
 - [Erros]({{ '/guide/errors/' | relative_url }})
 - [Plugins]({{ '/guide/plugins/' | relative_url }})
 - [Autenticação]({{ '/guide/authentication/' | relative_url }})
@@ -31,3 +33,4 @@ Guias para construir solutions com o Boto, na ordem em que costumam ser lidos.
 - [Deploy]({{ '/guide/deploy/' | relative_url }})
 - [Testes]({{ '/guide/testing/' | relative_url }})
 - [Gerando código]({{ '/guide/generators/' | relative_url }})
+- [Migrando para a 3.0]({{ '/guide/upgrading-to-3/' | relative_url }})

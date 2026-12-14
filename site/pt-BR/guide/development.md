@@ -16,20 +16,19 @@ Como preparar o ambiente de uma solution: o dev container e os scripts `bin/` ge
 Zed e GitHub Codespaces abrem como ambiente de desenvolvimento:
 
 - `Dockerfile`: imagem oficial `ruby` na versão da solution, usuário `boto`
-  (não `root`), `BOTO_HOST=0.0.0.0` e, com postgres ou mysql, o cliente do
+  (não `root`), `BOTO_HOST=0.0.0.0` e, com postgres, o cliente do
   banco.
 - `devcontainer.json`: roda o `bin/setup` ao criar o container, sugere a
   extensão Ruby LSP e encaminha as portas 3000 a 3004 (`forwardPorts`), as
   que o `boto run` usa: o gateway ou o primeiro serviço na 3000, e os
   seguintes na sequência. Com mais serviços, acrescente as portas na lista.
-- `compose.yaml` (só com `--database postgres` ou `mysql`): sobe o banco
+- `compose.yaml` (só com `--database postgres`): sobe o banco
   junto, na mesma rede do container, então o `localhost` das URLs padrão do
   `config/database.yml` já funciona. O banco aceita conexão sem senha e não
   publica porta: é só para development.
 
-O `boto db migrate` não cria o banco; com postgres ou mysql, crie o de cada
-projeto antes (`createdb loja_pedidos_development` ou
-`mysql -uroot -e "create database loja_pedidos_development"`).
+O `boto db migrate` não cria o banco; com postgres, crie o de cada
+projeto antes (`createdb loja_pedidos_development`).
 
 ## Scripts `bin/`
 

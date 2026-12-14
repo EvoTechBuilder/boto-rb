@@ -149,7 +149,7 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 
 - `boto new <solution>` (solution vazia, com `bin/`, Gemfiles e
   `.dockerignore`; `--dev-container` gera `.devcontainer/` com a imagem
-  `ruby` e, com postgres ou mysql, um `compose.yaml` com o banco)
+  `ruby` e, com postgres, um `compose.yaml` com o banco)
 - **De qualquer pasta (proposta 0048):** o `boto` acha o `Botofile` subindo
   as pastas (`Workspace::SolutionRoot`) e roda da raiz; dentro da pasta de um
   projeto, ele é o projeto padrão; caminhos dos argumentos (`openapi -o`,
@@ -226,7 +226,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `boto client` e o `boto check` não precisam de banco nem de segredos)
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
-  declaram; avisa, sem falhar, sobre driver bloqueante como `mysql2` e sobre
+  declaram; avisa, sem falhar, sobre `Sequel` no código e MySQL no
+  `database.yml` (proposta 0071) e sobre
   `:telemetry` sem `BOTO_MONITOR_URL` ou com `browser: { sample: 1.0 }` em
   produção e pastas
   extras que passam a ser carregadas, proposta 0038; falha com o cliente de um spa

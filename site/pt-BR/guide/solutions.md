@@ -18,7 +18,7 @@ as referências:
 ```ruby
 solution "loja"
 
-database :sqlite             # driver padrão dos projetos (sqlite, postgres, mysql)
+database :sqlite             # driver padrão dos projetos (sqlite, postgres)
 ids :uuid_v7                 # chave primária padrão (integer, uuid_v7, uuid_v4)
 
 project "dominio", template: :library

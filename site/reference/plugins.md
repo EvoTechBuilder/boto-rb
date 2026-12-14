@@ -214,7 +214,6 @@ plugin.use :database, pool: 10
 | Option | Default | Description |
 |---|---|---|
 | `pool:` | `nil`: the one in `config/database.yml`, or `5` | Connections in the pool. Positive integer. |
-| `logger:` | `nil` | Sequel logger, for the executed SQL. |
 
 ## `:pubsub`
 

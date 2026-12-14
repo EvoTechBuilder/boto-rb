@@ -1,0 +1,102 @@
+---
+title: Upgrading to 3.0
+parent: Guide
+lang: en
+permalink: /guide/upgrading-to-3/
+nav_order: 23
+---
+
+# Upgrading to 3.0
+
+Boto 3.0 replaces Sequel with its own database layer, the gem
+[`boto-rb-orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-orm)
+(proposal 0071). Models, repositories, `database.yml` and the Botofile stay the
+same; what changes is the code that reached Sequel directly.
+
+Before upgrading, run `boto check` on the 2.x solution: it warns about every line
+of a project that names `Sequel` (in `src/` and `db/migrations/`) and about a MySQL
+URL or adapter in `config/database.yml`.
+{: .note }
+
+## `query` takes no block
+
+`query { |dataset| ... }` raises `ArgumentError`. `query` now returns a builder
+that ends in `all`, `first`, `count`, `exists?`, `delete` or `update` (see
+[Queries]({{ '/guide/queries/' | relative_url }})). Before, on Sequel:
+
+```ruby
+def self.search(board_id:, text:, column_id: nil)
+  pattern = "%#{text.gsub(/[\\%_]/) { "\\#{_1}" }}%"
+  query do |dataset|
+    scope = dataset.where(board_id:)
+    scope = scope.where(column_id:) if column_id
+    scope.where(Sequel.ilike(:title, pattern) | Sequel.ilike(:description, pattern)).order(:position, :id)
+  end
+end
+```
+
+After:
+
+```ruby
+def search(board_id:, text:, column_id: nil)
+  scope = query.where(board_id:)
+  scope = scope.where(column_id:) if column_id
+  scope.where(query[:title].contains(text) | query[:description].contains(text)).order(:position, :id).all
+end
+```
+
+| Sequel | `boto-rb-orm` |
+|---|---|
+| `Sequel.ilike(:title, pattern)` | `query[:title].ilike(pattern)`, or `.contains(text)` without escaping by hand |
+| `Sequel.desc(:due_at)` | `query[:due_at].desc` |
+| `Sequel[:due_at] < now` | `query[:due_at] < now` |
+| `Sequel.lit("lower(title) = ?", value)` | `query.sql("lower(title) = ?", value)` |
+| `dataset.where(...).update(...)` | `query.where(...).update(...)`; refuses without `where` |
+| `Sequel[:version] + 1` in an update | `versions[:version] + 1` |
+
+The private helper `where_dataset` is gone too: `query.where(...)` replaces it.
+
+## Methods without `self.`
+
+A repository's own methods can be written without `self.` (`def search`); callers
+still call them on the class. `def self.` keeps working, so this change is
+optional. `boto g repository`, the site and the examples use the new form.
+
+## Transactions
+
+`transaction` takes only `isolation:` (`:read_committed`, `:repeatable_read`,
+`:serializable`) and `savepoint:`. Any other key, such as Sequel's
+`rollback:` or `retry_on:`, raises `ArgumentError`.
+
+## Migrations
+
+Every file in `db/migrations/` must return `Boto::Migration.define { }`, and a
+file with `Sequel.migration` stops `boto db migrate`. Rewrite it with the same
+`create_table`, `alter_table` and `drop_table`, or put the SQL in `execute`
+inside `up` and `down`.
+
+## MySQL
+
+Boto 3.0 supports SQLite and PostgreSQL. A `mysql://`, `mysql2://` or `trilogy://`
+URL, or `adapter: mysql`, `mysql2` or `trilogy`, stops the boot with
+`MySQL is not supported since Boto 3.0: use SQLite or PostgreSQL`.
+
+## The `:database` logger option
+
+`plugin.use :database, logger:` stops the boot. The SQL of each request shows in
+the [telemetry]({{ '/guide/telemetry/' | relative_url }}) traces; for anything
+else, `pool.instrument { |sql, seconds| ... }`.
+
+## Code that held a `Sequel::Database`
+
+`Boto::Database::Connections.for(Namespace)` returns a `Boto::Orm::Pool`:
+`pool.query(:table)` (finals return hashes), `pool.select(sql, binds)`,
+`pool.execute(sql, binds)`, `pool.transaction { }` and `pool.schema.columns(:table)`.
+Remove `sequel` from the project's `Gemfile` once nothing names it, and run
+`boto bundle`.
+
+## New in 3.0, optional
+
+Operations, endpoints and middlewares can declare `repository :name` or
+`repositories :a, :b` and call the repository by its short name (see
+[Repositories]({{ '/guide/repositories/' | relative_url }})). The full name keeps working.

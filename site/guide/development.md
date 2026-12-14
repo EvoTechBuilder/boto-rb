@@ -16,19 +16,18 @@ How to prepare a solution's environment: the dev container and the `bin/` script
 Zed and GitHub Codespaces open as the development environment:
 
 - `Dockerfile`: the official `ruby` image at the solution's version, user `boto`
-  (not `root`), `BOTO_HOST=0.0.0.0` and, with postgres or mysql, the database client.
+  (not `root`), `BOTO_HOST=0.0.0.0` and, with postgres, the database client.
 - `devcontainer.json`: runs `bin/setup` when the container is created, suggests the
   Ruby LSP extension and forwards ports 3000 to 3004 (`forwardPorts`), the ones
   `boto run` uses: the gateway or the first service on 3000, and the next ones in
   sequence. With more services, add the ports to the list.
-- `compose.yaml` (only with `--database postgres` or `mysql`): starts the database
+- `compose.yaml` (only with `--database postgres`): starts the database
   alongside, on the same container network, so the `localhost` of the default URLs
   in `config/database.yml` already works. The database accepts connections without
   a password and does not publish a port: it is for development only.
 
-`boto db migrate` does not create the database; with postgres or mysql, create each
-project's database first (`createdb loja_pedidos_development` or
-`mysql -uroot -e "create database loja_pedidos_development"`).
+`boto db migrate` does not create the database; with postgres, create each
+project's database first (`createdb loja_pedidos_development`).
 
 ## `bin/` scripts
 

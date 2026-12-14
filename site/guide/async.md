@@ -47,5 +47,4 @@ end
 
 Code that holds the CPU or a blocking driver stalls every request in the
 process. In development, `boto run` warns when the reactor is blocked
-for more than 100 ms, and `boto check` warns about known blocking drivers
-(`mysql2`: use `trilogy`).
+for more than 100 ms.

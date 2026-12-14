@@ -48,5 +48,4 @@ end
 
 Código que segura a CPU ou um driver bloqueante trava todos os requests do
 processo. Em development, o `boto run` avisa quando o reactor fica bloqueado
-por mais de 100 ms, e o `boto check` avisa sobre drivers bloqueantes
-conhecidos (`mysql2`: use o `trilogy`).
+por mais de 100 ms.
