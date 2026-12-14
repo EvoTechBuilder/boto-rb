@@ -18,5 +18,8 @@ module Boto
     class UnknownService < Error; end
     class TypeMismatch < Error; end
     class InvalidKey < Error; end
+    class NotFound < Error; end
   end
 end
+
+Boto::Storage::Service.register("Memory", Boto::Storage::MemoryService)
