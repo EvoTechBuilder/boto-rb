@@ -288,7 +288,7 @@ module Boto
       options = declaration.options
       defaults = @plugin_defaults.call(declaration.klass.plugin_name, options)
       declaration.klass.new(env_name: env_name, env: env, project_dir: project_dir, project_credentials: credentials,
-                            **defaults, **options)
+                            app_storage: @storage, **defaults, **options)
     end
 
     def ensure_not_built!

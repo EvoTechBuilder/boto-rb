@@ -49,6 +49,20 @@ module Boto
       assert_raises(ArgumentError) { configuration.storage(:local) }
     end
 
+    def test_plugins_receive_the_storage_name
+      configuration = config.storage(:local)
+      configuration.declare_plugin(ConfigurationTestPlugins::Other)
+
+      assert_equal [:local], configuration.plugins.map(&:app_storage)
+    end
+
+    def test_plugins_receive_nil_without_app_storage
+      configuration = config
+      configuration.declare_plugin(ConfigurationTestPlugins::Other)
+
+      assert_nil configuration.plugins.first.app_storage
+    end
+
     def test_environment_app_file_overrides_the_app_file_storage
       Dir.mktmpdir do |dir|
         write_config(dir, "app.rb", "Boto.configure { |app| app.storage :local }\n")

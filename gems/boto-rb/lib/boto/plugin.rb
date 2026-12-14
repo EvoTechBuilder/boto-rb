@@ -35,15 +35,17 @@ module Boto
       end
     end
 
-    attr_reader :env_name, :project_dir, :env, :project_credentials
+    attr_reader :env_name, :project_dir, :env, :project_credentials, :app_storage
 
-    # project_dir, env and project_credentials come from the project's boot; a plugin that reads the project's files,
-    # variables or secrets uses them. They are not options: a plugin's own credentials: option goes to configure.
-    def initialize(env_name:, project_dir: nil, env: nil, project_credentials: nil, **options)
+    # project_dir, env, project_credentials and app_storage (the name app.storage picked) come from the project's
+    # boot; a plugin that reads the project's files, variables, secrets or settings uses them. They are not options: a
+    # plugin's own credentials: option goes to configure.
+    def initialize(env_name:, project_dir: nil, env: nil, project_credentials: nil, app_storage: nil, **options)
       @env_name = env_name
       @project_dir = project_dir
       @env = env
       @project_credentials = project_credentials || Credentials.empty(project: nil)
+      @app_storage = app_storage
       configure(**options)
     end
 
