@@ -39,6 +39,10 @@ module Boto
     RACK_CLASS_MESSAGE = "plugin.rack expects a class, got %<value>s"
     RACK_DUPLICATE_MESSAGE = "plugin.rack %<klass>s already declared (%<location>s)"
     RACK_NOT_DECLARED_MESSAGE = "plugin.rack %<klass>s is not declared"
+    STORAGE_NAME_MESSAGE = "app.storage expects the name of a service in config/storage.yml, got %<value>s"
+    # Tells "no argument" (a read) apart from an explicit nil, which is an invalid name.
+    NOT_GIVEN = Object.new.freeze
+    private_constant :NOT_GIVEN
 
     attr_reader :env_name, :env, :project_dir, :credentials
 
@@ -86,6 +90,7 @@ module Boto
       @uploads = Uploads.new
       @streams = Streams.new
       @web_options = {}.freeze
+      @storage = nil
       @middlewares = MiddlewareList.new
       # nil outside a config file: the auto plugins are declared there, in the app phase.
       @phase = nil
@@ -164,6 +169,15 @@ module Boto
 
       ensure_not_built!
       @web_options = @web_options.merge(options).freeze
+      self
+    end
+
+    # app.storage :name picks the default service of config/storage.yml; with no argument it returns it (nil by default).
+    def storage(name = NOT_GIVEN)
+      return @storage if name.equal?(NOT_GIVEN)
+
+      ensure_not_built!
+      @storage = validate_storage_name(name)
       self
     end
 
@@ -258,6 +272,13 @@ module Boto
 
     # Outside a config file (direct calls, auto plugins) declarations count as the app phase, as they always did.
     def current_phase = @phase || APP_PHASE
+
+    def validate_storage_name(name)
+      valid = name.is_a?(Symbol) || (name.is_a?(String) && !name.empty?)
+      raise ArgumentError, format(STORAGE_NAME_MESSAGE, value: name.inspect) unless valid
+
+      name.to_sym
+    end
 
     def build_plugins
       @declarations.values.map { |declaration| build(declaration) }.freeze
