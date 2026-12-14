@@ -16,11 +16,13 @@ module Boto
     REF_PREFIX = "#/components/schemas/"
     NAMESPACE_SEPARATOR = "::"
     FORM_FILE_NESTED_MESSAGE = "%s: Boto::FormFile is only supported in top-level fields of a body schema"
+    ATTACHMENT_NOT_A_SCHEMA_TYPE = "Boto::Attachment is not a schema type: return the URL (storage.url) in a String field"
 
     Field = Data.define(:name, :key, :type, :required, :declared_type)
 
     def self.field(name, type, required: true, **constraints)
       raise FrozenError, "#{self} is already compiled" if compiled?
+      raise ArgumentError, ATTACHMENT_NOT_A_SCHEMA_TYPE if attachment_type?(type)
 
       name = validate_field_name!(name)
       definition = Field.new(
@@ -152,6 +154,11 @@ module Boto
 
         pending.concat(schema.nested_schemas)
       end
+    end
+
+    # A list of attachments is refused too, so the item type cannot sneak past the check.
+    def self.attachment_type?(type)
+      type == Boto::Attachment || (type.is_a?(Array) && type.first == Boto::Attachment)
     end
 
     def self.validate_field_name!(name)

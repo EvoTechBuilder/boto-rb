@@ -46,6 +46,14 @@ module Boto
         refute Strictness.accepts?(Boto::Boolean, nil)
       end
 
+      def test_attachment_accepts_only_an_attachment_instance
+        attachment = Boto::Attachment.new(service: "s3", key: "a/1", filename: "a.pdf",
+                                          content_type: "application/pdf", size: 10, checksum: "abc")
+        assert Strictness.accepts?(Boto::Attachment, attachment)
+        refute Strictness.accepts?(Boto::Attachment, attachment.to_h)
+        assert_equal "must be a Boto::Attachment", Strictness::MESSAGES.fetch(Boto::Attachment)
+      end
+
       def test_every_scalar_type_has_a_message
         assert_equal Types::Scalar::DEFINITIONS.keys.sort_by(&:to_s), Strictness::MESSAGES.keys.sort_by(&:to_s)
       end

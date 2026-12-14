@@ -67,6 +67,10 @@ module Boto
         Boto::Json.coerce(value)
       end
 
+      def attachment(value)
+        value if value.is_a?(Boto::Attachment)
+      end
+
       # Time.iso8601 accepts a missing offset (local time), so the zone is checked by the pattern first.
       def time(value)
         case value

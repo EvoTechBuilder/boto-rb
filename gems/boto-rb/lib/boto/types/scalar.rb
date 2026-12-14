@@ -20,6 +20,8 @@ module Boto
       UUID_JSON = { "type" => "string", "format" => "uuid" }.freeze
       # A type array is valid in OpenAPI 3.1 and 3.2 (JSON Schema 2020-12), so no version switch is needed.
       JSON_JSON = { "type" => %w[object array].freeze }.freeze
+      # Schemas refuse Boto::Attachment, so this only describes it for the Model and never reaches OpenAPI.
+      ATTACHMENT_JSON = { "type" => "object" }.freeze
 
       DEFINITIONS = {
         String => Definition.new(
@@ -49,6 +51,10 @@ module Boto
         Boto::Boolean => Definition.new(
           coercer: Coercion.method(:boolean), message: "must be a boolean",
           json: { "type" => "boolean" }.freeze, dumper: IDENTITY, unit: nil
+        ),
+        Boto::Attachment => Definition.new(
+          coercer: Coercion.method(:attachment), message: "must be a Boto::Attachment",
+          json: ATTACHMENT_JSON, dumper: IDENTITY, unit: nil
         ),
         Date => Definition.new(
           coercer: Coercion.method(:date), message: "must be a date (YYYY-MM-DD)",

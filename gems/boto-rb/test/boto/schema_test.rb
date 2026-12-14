@@ -438,4 +438,14 @@ class Boto::SchemaCycleTest < Minitest::Test
     assert_equal "leaf", node.children.first.name
     assert_equal({ name: "root", children: [{ name: "leaf", children: nil }] }, Tree::NodeSchema.serialize(node))
   end
+
+  def test_attachment_is_refused_as_a_field_type
+    error = assert_raises(ArgumentError) { Class.new(Boto::Schema) { field :avatar, Boto::Attachment } }
+    assert_equal Boto::Schema::ATTACHMENT_NOT_A_SCHEMA_TYPE, error.message
+  end
+
+  def test_list_of_attachments_is_refused_as_a_field_type
+    error = assert_raises(ArgumentError) { Class.new(Boto::Schema) { field :files, [Boto::Attachment] } }
+    assert_equal Boto::Schema::ATTACHMENT_NOT_A_SCHEMA_TYPE, error.message
+  end
 end

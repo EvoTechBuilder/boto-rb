@@ -14,6 +14,7 @@ module Boto
         Boto::Uuid => "must be a lowercase UUID",
         Boto::Json => "must be a Hash or an Array",
         Boto::Boolean => "must be true or false",
+        Boto::Attachment => "must be a Boto::Attachment",
         Date => "must be a Date",
         Time => "must be a Time"
       }.freeze
