@@ -19,6 +19,7 @@ module Boto
     class TypeMismatch < Error; end
     class InvalidKey < Error; end
     class NotFound < Error; end
+    class ConfigError < Error; end
   end
 end
 

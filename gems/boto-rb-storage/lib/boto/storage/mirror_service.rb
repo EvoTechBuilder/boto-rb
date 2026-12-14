@@ -27,6 +27,8 @@ module Boto
 
       def url_expires_in = @primary.url_expires_in
 
+      def path = @primary.path
+
       # Reads the content once so each target gets its own StringIO; mirrors run in parallel.
       # shortcut: the whole file sits in memory while it is written (fine under app.uploads max_size), stream it
       # through a Tempfile if large writes ever go through a Mirror.

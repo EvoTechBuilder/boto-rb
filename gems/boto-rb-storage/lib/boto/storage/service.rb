@@ -5,8 +5,10 @@ module Boto
     # Contract of a storage provider. Subclasses declare their options and implement
     # write, open, exist? and delete per key; keys, types and URLs are handled by Handle.
     class Service
-      COMMON_OPTIONS = %i[prefix url_expires_in].freeze
+      COMMON_OPTIONS = %i[prefix url_expires_in path].freeze
       DEFAULT_URL_EXPIRES_IN = 300
+      DEFAULT_PATH = "/_boto/storage"
+      INVALID_PATH = "storage service path must start with /, got %s"
       NOT_IMPLEMENTED = "%s must implement %s"
       MISSING_OPTION = "storage service %s is missing the option %s"
       UNKNOWN_OPTION = "storage service %s has an unknown option %s"
@@ -20,6 +22,9 @@ module Boto
           @required_options = required.freeze
           @optional_options = (COMMON_OPTIONS | optional).freeze
         end
+
+        # Only services that resolve paths (Disk) use the project folder; the others ignore it.
+        def build(name:, project_dir: nil, **options) = new(name:, **options)
 
         def required_options = @required_options || []
 
@@ -41,7 +46,7 @@ module Boto
         def registry = @registry || {}.freeze
       end
 
-      attr_reader :name, :prefix, :url_expires_in
+      attr_reader :name, :prefix, :url_expires_in, :path
 
       def initialize(name:, **options)
         @name = name
@@ -49,8 +54,10 @@ module Boto
         @options = options.freeze
         @prefix = options[:prefix]
         @url_expires_in = options.fetch(:url_expires_in, DEFAULT_URL_EXPIRES_IN)
+        @path = options.fetch(:path, DEFAULT_PATH)
         check_prefix!
         check_url_expires_in!
+        check_path!
       end
 
       def write(_key, _io, content_type:, checksum:)
@@ -91,6 +98,12 @@ module Boto
         return if @url_expires_in.is_a?(Integer) && @url_expires_in.positive?
 
         raise ArgumentError, format(INVALID_EXPIRES_IN, @url_expires_in.inspect)
+      end
+
+      def check_path!
+        return if @path.is_a?(String) && @path.start_with?("/")
+
+        raise ArgumentError, format(INVALID_PATH, @path.inspect)
       end
     end
   end

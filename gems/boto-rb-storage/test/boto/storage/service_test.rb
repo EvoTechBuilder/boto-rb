@@ -52,6 +52,15 @@ class ServiceTest < Minitest::Test
     end
   end
 
+  def test_path_defaults_to_the_storage_route_and_accepts_an_absolute_path
+    assert_equal "/_boto/storage", BucketService.new(name: "photos", bucket: "b").path
+    assert_equal "/files", BucketService.new(name: "photos", bucket: "b", path: "/files").path
+  end
+
+  def test_path_must_start_with_a_slash
+    assert_raises(ArgumentError) { BucketService.new(name: "photos", bucket: "b", path: "files") }
+  end
+
   def test_provider_methods_are_not_implemented_by_default
     service = Boto::Storage::Service.new(name: "base")
 

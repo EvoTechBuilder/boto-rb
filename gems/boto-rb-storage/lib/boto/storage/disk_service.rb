@@ -15,6 +15,8 @@ module Boto
 
       attr_reader :root
 
+      def self.build(name:, project_dir:, **options) = new(name:, project_dir:, **options)
+
       def initialize(name:, project_dir: Dir.pwd, **options)
         super(name: name, **options)
         @root = File.expand_path(options.fetch(:root), project_dir)
