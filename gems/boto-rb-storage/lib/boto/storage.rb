@@ -23,3 +23,4 @@ module Boto
 end
 
 Boto::Storage::Service.register("Memory", Boto::Storage::MemoryService)
+Boto::Storage::Service.register("Disk", Boto::Storage::DiskService)
