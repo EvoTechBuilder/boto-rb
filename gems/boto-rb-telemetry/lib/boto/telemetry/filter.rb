@@ -7,12 +7,13 @@ module Boto
     # Masks the values of query parameters whose names look sensitive.
     class Filter
       FILTERED = "[FILTERED]"
-      DEFAULT_TERMS = %w[password passwd secret token authorization api_key apikey cookie session].freeze
+      DEFAULT_TERMS = %w[password passwd secret token authorization api_key apikey cookie session
+                         x-amz-signature x-amz-credential].freeze
       PARAM_SEPARATOR = "&"
       VALUE_SEPARATOR = "="
 
       def initialize(extra: [])
-        @pattern = Regexp.union(DEFAULT_TERMS + extra.map { |term| normalize(term) })
+        @pattern = Regexp.union((DEFAULT_TERMS + extra).map { |term| normalize(term) })
       end
 
       def filtered?(name)

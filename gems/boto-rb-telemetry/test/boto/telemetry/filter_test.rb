@@ -59,6 +59,13 @@ class FilterTest < Minitest::Test
     assert_nil @filter.query(nil)
   end
 
+  def test_masks_presigned_url_signature_and_credential
+    query = "X-Amz-Signature=abc&X-Amz-Credential=def&X-Amz-Expires=300"
+
+    assert_equal "X-Amz-Signature=[FILTERED]&X-Amz-Credential=[FILTERED]&X-Amz-Expires=300",
+                 @filter.query(query)
+  end
+
   def test_keeps_a_trailing_separator
     assert_equal "a=1&", @filter.query("a=1&")
   end
