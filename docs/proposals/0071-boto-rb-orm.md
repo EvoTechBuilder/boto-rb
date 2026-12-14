@@ -1,6 +1,6 @@
 # 0071: `boto-rb-orm`, a camada de banco do Boto no lugar do Sequel
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 

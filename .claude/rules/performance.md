@@ -2,6 +2,8 @@
 paths:
   - "gems/boto-rb/lib/**/*.rb"
   - "gems/boto-rb-web/lib/**/*.rb"
+  - "gems/boto-rb-orm/lib/**/*.rb"
+  - "gems/boto-rb-data/lib/**/*.rb"
 ---
 
 # Caminho quente do core
@@ -23,6 +25,10 @@ performance piorar.
   encontrada, param inválido).
 - Antes de mudar roteador, dispatch, params ou serialização, rode a skill
   `benchmark` antes e depois da mudança e informe a diferença.
+- Na `boto-rb-orm` e na `boto-rb-data` a mesma regra vale por query:
+  o Repository, o pool, o adapter do SQLite e o compilador do builder têm
+  testes de alocação (`*allocation_test.rb`), e uma mudança no caminho de
+  leitura ou escrita se mede com `benchmarks/repository_allocations.rb`.
 - O código roda num reactor de fibers: nada de `Thread.new`, laço pesado de
   CPU ou chamada bloqueante no caminho do request. Para IO em paralelo, use
   `Boto::Concurrency` (`concurrently`).

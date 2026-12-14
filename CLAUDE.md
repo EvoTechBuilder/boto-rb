@@ -390,7 +390,8 @@ boto/
 │   ├── boto-rb-redis/    # stores Redis do rate_limit e do pub/sub
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
-│   ├── boto-rb-data/     # Boto::Repository, :database e migrations (Sequel)
+│   ├── boto-rb-data/     # Boto::Repository, :database e migrations (sobre a boto-rb-orm)
+│   ├── boto-rb-orm/      # camada de banco própria: pool, SQLite e PostgreSQL, query builder, DDL
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
 │   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
 │   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
@@ -455,6 +456,19 @@ boto/
     (proposta 0061) isola com rollback e marca a fiber com
     `Boto::Concurrency::TEST_TRANSACTION`, que o `publish` aceita e o
     `concurrently` recusa.
+- **Banco** (proposta 0071, sai na 3.0): a `boto-rb-data` roda sobre a
+  `boto-rb-orm` (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
+  no Botofile e no `boto new`). No Repository, `query` devolve um builder
+  imutável (`Boto::Orm::Query`: `where`, `order`, `limit`, `query[:col]`,
+  finais `all`, `first`, `count`, `exists?`, `delete`, `update`; sem bloco),
+  os métodos próprios são escritos sem `self.` (uma instância congelada por
+  Repository, repassada pela classe) e `transaction` só aceita `isolation:`
+  e `savepoint:`. `repository :nome` e `repositories :a, :b` em operation,
+  endpoint e middleware dão um método privado com o nome curto, resolvido no
+  boot (`UnknownRepository`, `NameConflict`). Fora de um Repository,
+  `Boto::Database::Connections.for` devolve o `Boto::Orm::Pool`
+  (`pool.query`, `select`, `execute`, `instrument`). Benchmark em
+  `benchmarks/results/2026-12-11-orm.md`.
   - **Limites:** `app.streams heartbeat:, max_duration:, max_connections:,
     max_per_client:, queue_size:` no `config/app.rb`; 503 (limite, drain) ou
     429 (por principal ou IP do cliente), com `Retry-After`. No shutdown,
@@ -778,6 +792,8 @@ planos em `docs/plans/`.
   (0066), os componentes no layout (0067) e o caminho do cookie com o
   prefixo (0068), os formulários na view, `content`/`model` e os kits de UI
   (0069), o `plugin.rack` (0059), e o beta num serviço real da Evo.
+- **3.0 (em preparação)**: a `boto-rb-orm` no lugar do Sequel (proposta
+  0071, plano concluído; guia "Upgrading to 3.0" no site).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

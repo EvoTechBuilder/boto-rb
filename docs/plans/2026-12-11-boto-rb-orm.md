@@ -1,7 +1,7 @@
 # Plano: `boto-rb-orm` no lugar do Sequel
 
 Proposta: [0071](../proposals/0071-boto-rb-orm.md) (aprovada).
-Status: aprovado
+Status: **concluído** (2026-12-14). Resultado: `db_repository` de 21021 para 34495 req/s e de 83 para 20 alocações por request (`benchmarks/results/2026-12-11-orm.md`). Sai na 3.0.
 
 ## Objetivo
 
