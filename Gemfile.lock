@@ -55,6 +55,15 @@ PATH
       jwt (~> 3.0)
 
 PATH
+  remote: gems/boto-rb-storage
+  specs:
+    boto-rb-storage (2.6.0)
+      boto-rb (= 2.6.0)
+      boto-rb-security (= 2.6.0)
+      marcel (~> 2.1)
+      zeitwerk (~> 2.7)
+
+PATH
   remote: gems/boto-rb-swaggerui
   specs:
     boto-rb-swaggerui (2.6.0)
@@ -230,6 +239,7 @@ DEPENDENCIES
   boto-rb-redis!
   boto-rb-scalar!
   boto-rb-security!
+  boto-rb-storage!
   boto-rb-swaggerui!
   boto-rb-telemetry (>= 0, = 2.6.0)!
   boto-rb-web!
@@ -259,6 +269,7 @@ CHECKSUMS
   boto-rb-redis (2.6.0)
   boto-rb-scalar (2.6.0)
   boto-rb-security (2.6.0)
+  boto-rb-storage (2.6.0)
   boto-rb-swaggerui (2.6.0)
   boto-rb-telemetry (2.6.0)
   boto-rb-web (2.6.0)
