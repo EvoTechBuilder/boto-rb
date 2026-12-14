@@ -12,14 +12,17 @@ module Boto
       INVALID_DISPOSITION = "disposition must be :attachment or :inline, got %s"
       NOT_CONFIGURED = "no signed URL: the service has no signed_url and no url_signer is set"
 
-      def initialize(service, lookup: nil, url_signer: nil)
+      # guard responds to check! and runs before each write or delete (see TransactionGuard).
+      def initialize(service, lookup: nil, url_signer: nil, guard: nil)
         @service = service
         @lookup = lookup
         @url_signer = url_signer
+        @guard = guard
       end
 
       # Accepts a Boto::FormFile, or any IO with filename: and content_type:.
       def put(source, filename: nil, content_type: nil, prefix: nil)
+        @guard&.check!
         return store(source.tempfile, source.filename, source.content_type, prefix) if source.is_a?(Boto::FormFile)
 
         check_metadata!(source, filename, content_type)
@@ -47,6 +50,7 @@ module Boto
       end
 
       def delete(attachment)
+        @guard&.check!
         service_for(attachment.service).delete(Key.validate!(attachment.key))
       end
 

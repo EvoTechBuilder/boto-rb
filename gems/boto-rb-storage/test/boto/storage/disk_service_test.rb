@@ -99,6 +99,27 @@ class DiskServiceTest < Minitest::Test
     assert_equal Boto::Storage::DiskService, Boto::Storage::Service.lookup("Disk")
   end
 
+  def test_healthy_creates_a_missing_root_and_reports_it_writable
+    root = File.join(@root, "not_yet")
+    service = Boto::Storage::DiskService.new(name: "disk", root: root)
+
+    assert service.healthy?
+    assert File.directory?(root)
+  end
+
+  def test_healthy_is_false_when_the_root_cannot_be_created
+    skip "root writes anywhere" if Process.uid.zero?
+
+    locked = File.join(@root, "locked")
+    FileUtils.mkdir_p(locked)
+    File.chmod(0o555, locked)
+    service = Boto::Storage::DiskService.new(name: "disk", root: File.join(locked, "store"))
+
+    refute service.healthy?
+  ensure
+    File.chmod(0o755, locked) if locked && File.directory?(locked)
+  end
+
   private
 
   def write(service, key, body)

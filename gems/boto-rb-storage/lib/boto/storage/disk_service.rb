@@ -43,6 +43,14 @@ module Boto
         true
       end
 
+      # The root is created when missing, so a fresh project is healthy before its first upload.
+      def healthy?
+        FileUtils.mkdir_p(root)
+        File.writable?(root)
+      rescue SystemCallError
+        false
+      end
+
       private
 
       def write_atomically(path, io)

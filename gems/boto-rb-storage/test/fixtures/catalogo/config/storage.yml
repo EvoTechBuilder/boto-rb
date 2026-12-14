@@ -1,0 +1,6 @@
+local:
+  service: Disk
+  root: tmp/local
+archive:
+  service: Disk
+  root: tmp/archive
