@@ -13,6 +13,7 @@ module Boto
           super(model, @types.keys)
           @converters = @members.map { TypeConversion.for(@types[_1]) }.freeze
           @json_columns = @types.filter_map { |name, type| name if type == Boto::Json }.freeze
+          @attachment_columns = @types.filter_map { |name, type| name if type == Boto::Attachment }.freeze
         end
 
         def model? = true
@@ -25,10 +26,12 @@ module Boto
           entity.new(**attrs)
         end
 
-        # Json columns go to the database as text; everything else already reaches the driver as the model holds it.
+        # Json and attachment columns go to the database as JSON text; everything else already reaches the driver as
+        # the model holds it.
         def row_for(record)
           row = record.to_h
           @json_columns.each { |name| row[name] = JSON.generate(row[name]) unless row[name].nil? }
+          @attachment_columns.each { |name| row[name] = JSON.generate(row[name].to_h) unless row[name].nil? }
           row
         end
 

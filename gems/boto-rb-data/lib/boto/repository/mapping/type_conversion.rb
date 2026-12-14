@@ -17,13 +17,23 @@ module Boto
           Date => ->(value) { value.is_a?(String) ? Date.parse(value) : value },
           Time => ->(value) { value.is_a?(String) ? Time.parse(value) : value },
           Boto::Json => ->(value) { value.is_a?(String) ? JSON.parse(value) : value },
-          Boto::Boolean => ->(value) { value.is_a?(Integer) ? !value.zero? : value }
+          Boto::Boolean => ->(value) { value.is_a?(Integer) ? !value.zero? : value },
+          Boto::Attachment => ->(value) { attachment(value) }
         }.freeze
 
         module_function
 
         # nil for a type that comes back as it goes in (String, Integer, Boto::Uuid), so the mapper skips it.
         def for(type) = BY_TYPE[type]
+
+        # SQLite returns the JSON text, PostgreSQL (jsonb) the decoded Hash; both become the Attachment.
+        def attachment(value)
+          case value
+          when String then Boto::Attachment.from_h(JSON.parse(value))
+          when Hash then Boto::Attachment.from_h(value)
+          else value
+          end
+        end
       end
     end
   end
