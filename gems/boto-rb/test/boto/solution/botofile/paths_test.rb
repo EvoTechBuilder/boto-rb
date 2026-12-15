@@ -107,7 +107,7 @@ class Boto::BotofilePathsTest < Minitest::Test
   end
 
   def test_paths_folder_must_not_be_the_project_itself_or_have_empty_segments
-    ['.', 'domain/./models', 'domain//models'].each do |folder|
+    [".", "domain/./models", "domain//models"].each do |folder|
       assert_invalid %(Botofile:2: paths models: "#{folder}" must be a relative folder inside the project), <<~BOTO
         solution "shop"
         project "pedidos", template: :webapi, paths: { models: "#{folder}" }

@@ -94,7 +94,7 @@ class Boto::ProjectTest < Minitest::Test
     project = Boto::Project.new(name: "domain", template: :library, refs: [], line: 1, ids: :uuid_v4)
     inherited = project.inherit(ids: :uuid_v7, database: :sqlite)
 
-    assert_equal [:uuid_v4, :sqlite], [inherited.ids, inherited.database]
+    assert_equal %i[uuid_v4 sqlite], [inherited.ids, inherited.database]
     assert_equal :sqlite, project.database
   end
 
@@ -113,7 +113,8 @@ class Boto::ProjectTest < Minitest::Test
   end
 
   def test_inherit_keeps_declared_paths
-    project = Boto::Project.new(name: "domain", template: :library, refs: [], line: 1, paths: { models: "domain/models" })
+    project = Boto::Project.new(name: "domain", template: :library, refs: [], line: 1,
+                                paths: { models: "domain/models" })
 
     assert_equal({ models: "domain/models" }, project.inherit(ids: :uuid_v7).paths)
   end

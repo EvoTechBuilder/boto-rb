@@ -8,7 +8,7 @@ class FormFileExtraTypeTest < Minitest::Test
 
   def io(bytes) = StringIO.new(bytes.b)
 
-  def signed(**options) = Boto::FormFile::ExtraType.new(mime: RHX_MIME, signature: "RHX1", **options)
+  def signed(**) = Boto::FormFile::ExtraType.new(mime: RHX_MIME, signature: "RHX1", **)
 
   def test_matches_a_signature_at_the_start
     type = signed

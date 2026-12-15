@@ -35,9 +35,9 @@ module Boto
 
       # Later merges win: solution files, then project files, then the process, then the port layer on top.
       def sources_for(port, project_values, project_paths)
-        sources = @solution_paths.transform_values { relative_path(_1) }
-        sources.merge!(project_paths.transform_values { relative_path(_1) })
-        sources.merge!(@process_env.keys.to_h { [_1, Env::PROCESS_SOURCE] })
+        sources = @solution_paths.transform_values { relative_path(it) }
+        sources.merge!(project_paths.transform_values { relative_path(it) })
+        sources.merge!(@process_env.keys.to_h { [it, Env::PROCESS_SOURCE] })
         sources[PORT_KEY] = port_source(port, project_values, project_paths) if port.key?(PORT_KEY)
         sources
       end

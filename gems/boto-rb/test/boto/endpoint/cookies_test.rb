@@ -166,7 +166,7 @@ module Boto
       klass = Class.new(Boto::Endpoint) { cookie :refresh_token }
 
       assert_equal "abc", endpoint_for(klass, headers: { "HTTP_COOKIE" => "refresh_token=abc" })
-                                    .send(:get_cookie, "refresh_token")
+        .send(:get_cookie, "refresh_token")
       assert_nil endpoint_for(klass).send(:get_cookie, :refresh_token)
     end
 
@@ -188,7 +188,7 @@ module Boto
 
     def test_failed_call_still_answers_the_queued_delete
       response = Rack::MockRequest.new(app_for(EndpointCookieShop)).post("/auth/revoke",
-                                                                          "HTTP_COOKIE" => "refresh_token=abc")
+                                                                         "HTTP_COOKIE" => "refresh_token=abc")
 
       assert_equal 401, response.status
       assert_includes attributes_of(response), "max-age=0"

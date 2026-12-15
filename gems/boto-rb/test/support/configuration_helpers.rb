@@ -80,7 +80,7 @@ module Boto
     CONFIG_PATHS = ["app.rb", "plugins.rb",
                     "environments/development/app.rb", "environments/development/plugins.rb"].freeze
 
-    def config_paths(dir) = CONFIG_PATHS.map { File.join(dir, _1) }
+    def config_paths(dir) = CONFIG_PATHS.map { File.join(dir, it) }
 
     def write_config(dir, relative_path, source)
       path = File.join(dir, relative_path)
@@ -93,8 +93,8 @@ module Boto
       plugins.map { |plugin| plugin.class.plugin_name }
     end
 
-    def with_phase(name, &block)
-      @config.with_phase(name, &block)
+    def with_phase(name, &)
+      @config.with_phase(name, &)
     end
 
     def write_app(dir, source)

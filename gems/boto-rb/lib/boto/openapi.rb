@@ -123,9 +123,14 @@ module Boto
     end
 
     def self.schemas(endpoints)
-      roots = endpoints.flat_map { |endpoint| [endpoint.body_schema, endpoint.return_schema, *endpoint.event_schemas.values] }.compact
+      roots = endpoints.flat_map do |endpoint|
+        [endpoint.body_schema, endpoint.return_schema, *endpoint.event_schemas.values]
+      end.compact
       named = SchemaCatalog.collect(roots).transform_values(&:json_schema)
-      raise ArgumentError, "schema name #{PROBLEM_SCHEMA_NAME} is reserved for errors" if named.key?(PROBLEM_SCHEMA_NAME)
+      if named.key?(PROBLEM_SCHEMA_NAME)
+        raise ArgumentError,
+              "schema name #{PROBLEM_SCHEMA_NAME} is reserved for errors"
+      end
 
       named.merge(PROBLEM_SCHEMA_NAME => PROBLEM_SCHEMA).sort_by(&:first).to_h
     end

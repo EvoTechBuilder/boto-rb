@@ -20,7 +20,7 @@ module Boto
 
       def instance_source
         <<~RUBY
-          def initialize(#{value_names.join(", ")})
+          def initialize(#{value_names.join(', ')})
             #{assignments}
             freeze
           end
@@ -39,7 +39,7 @@ module Boto
             #{coerce_blocks}
             raise ::Boto::Types::Invalid.new(errors) if errors
 
-            new(#{value_names.join(", ")})
+            new(#{value_names.join(', ')})
           end
 
           def serialize(object)
@@ -84,15 +84,15 @@ module Boto
           end
 
           def __boto_serialize_hash(hash)
-            #{hash_literal { |field, index| "__boto_dump(@fields[#{index}], __boto_read_output(hash, @fields[#{index}]))" }}
+            #{hash_literal { |_field, index| "__boto_dump(@fields[#{index}], __boto_read_output(hash, @fields[#{index}]))" }}
           end
 
           private :__boto_serialize_object, :__boto_serialize_hash
         RUBY
       end
 
-      def hash_literal(&entry)
-        "{ #{pairs(&entry)} }"
+      def hash_literal(&)
+        "{ #{pairs(&)} }"
       end
 
       def pairs

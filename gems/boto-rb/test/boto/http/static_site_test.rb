@@ -223,12 +223,12 @@ class Boto::StaticSiteTest < Minitest::Test
 
   def get(path, site = build_site)
     Rack::MockRequest.new(site).get(path)
-      .then { |response| [response.status, response.headers, response.body] }
+                     .then { |response| [response.status, response.headers, response.body] }
   end
 
   def head(path, site = build_site)
     Rack::MockRequest.new(site).request("HEAD", path)
-      .then { |response| [response.status, response.headers, response.body] }
+                     .then { |response| [response.status, response.headers, response.body] }
   end
 
   def body_of(site, path)

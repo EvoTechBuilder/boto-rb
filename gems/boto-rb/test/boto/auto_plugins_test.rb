@@ -51,7 +51,7 @@ class Boto::AutoPluginsTest < Minitest::Test
 
     Boto::AutoPlugins.apply(config, @project_dir)
 
-    assert_equal 1, config.plugins.count { _1.class.plugin_name == :health }
+    assert_equal 1, config.plugins.count { it.class.plugin_name == :health }
   end
 
   def test_the_project_dir_reaches_the_plugins

@@ -47,7 +47,8 @@ class ApiVersionTest < Minitest::Test
   def test_build_reads_the_number_and_parses_the_sunset
     version = Boto::ApiVersion.build(:v10, deprecated: true, sunset: "2027-06-30")
 
-    assert_equal [:v10, 10, true, Date.new(2027, 6, 30)], [version.name, version.number, version.deprecated, version.sunset]
+    assert_equal [:v10, 10, true, Date.new(2027, 6, 30)],
+                 [version.name, version.number, version.deprecated, version.sunset]
   end
 
   def test_build_without_declaration_is_current

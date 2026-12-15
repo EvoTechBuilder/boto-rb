@@ -50,8 +50,8 @@ module Boto
         def require_and_find(feature, name)
           require feature
           find_plugin(name)
-        rescue LoadError => error
-          raise unless error.path == feature
+        rescue LoadError => e
+          raise unless e.path == feature
 
           nil
         end

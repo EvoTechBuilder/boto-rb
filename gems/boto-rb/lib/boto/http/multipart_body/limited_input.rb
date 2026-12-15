@@ -12,13 +12,13 @@ module Boto
 
       # Without a length, reads at most one byte past the remaining budget, so an oversized body is never buffered whole.
       def read(length = nil, outbuf = nil)
-        chunk = @io.read(length || @max_size - @total + 1, outbuf)
+        chunk = @io.read(length || (@max_size - @total + 1), outbuf)
         count(chunk)
         chunk
       end
 
-      def gets(*args)
-        line = @io.gets(*args)
+      def gets(*)
+        line = @io.gets(*)
         count(line)
         line
       end

@@ -19,7 +19,10 @@ module Boto
         messages.each { |item| subscription.push(item) }
         received = []
 
-        subscription.each { |item| received << item; subscription.close if received.size == messages.size }
+        subscription.each do |item|
+          received << item
+          subscription.close if received.size == messages.size
+        end
 
         assert_equal messages, received
       end

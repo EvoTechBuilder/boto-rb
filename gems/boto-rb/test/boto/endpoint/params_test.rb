@@ -76,7 +76,8 @@ module Boto
     def test_json_param_accepts_only_objects_and_arrays
       params = Params.new.declare(:meta, Boto::Json)
       assert_equal({ meta: [1] }, call(params, body: { "meta" => [1] }))
-      assert_equal "must be a JSON object or array", unprocessable_errors(params, body: { "meta" => "x" }).first[:message]
+      assert_equal "must be a JSON object or array",
+                   unprocessable_errors(params, body: { "meta" => "x" }).first[:message]
     end
 
     def test_boolean_accepts_known_values
@@ -160,7 +161,7 @@ module Boto
     def test_declare_returns_self_and_names_lists_symbols
       params = Params.new
       assert_same params, params.declare(:name, String).declare("count", Integer)
-      assert_equal [:name, :count], params.names
+      assert_equal %i[name count], params.names
     end
 
     def test_frozen_params_reject_new_declarations
@@ -216,14 +217,14 @@ module Boto
 
     def test_list_param_accepts_array_and_wraps_single_value
       params = Params.new.declare(:ids, [Integer])
-      assert_equal({ ids: [1, 2] }, call(params, query: { "ids" => ["1", "2"] }))
+      assert_equal({ ids: [1, 2] }, call(params, query: { "ids" => %w[1 2] }))
       assert_equal({ ids: [3] }, call(params, query: { "ids" => "3" }))
     end
 
     def test_list_item_errors_are_reported_with_index_path
       params = Params.new.declare(:ids, [Integer])
       assert_equal [{ param: "ids[1]", message: "must be an Integer" }],
-                   unprocessable_errors(params, query: { "ids" => ["1", "x"] })
+                   unprocessable_errors(params, query: { "ids" => %w[1 x] })
     end
 
     def test_definitions_expose_name_type_and_required

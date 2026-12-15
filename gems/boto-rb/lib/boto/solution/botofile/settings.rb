@@ -21,7 +21,7 @@ module Boto
       def declare(option, value, line)
         allowed = VALUE_OPTIONS.fetch(option)
         invalid!("#{option} declared twice", line) if @values.key?(option)
-        invalid!("#{option}: must be one of #{allowed.join(", ")}", line) unless allowed.include?(value)
+        invalid!("#{option}: must be one of #{allowed.join(', ')}", line) unless allowed.include?(value)
         @values[option] = value
         nil
       end
@@ -34,7 +34,7 @@ module Boto
 
       def declare_paths(options, line)
         invalid!("paths declared twice", line) if @values.key?(:paths)
-        invalid!("paths must be a Hash", line) unless ::Hash === options
+        invalid!("paths must be a Hash", line) unless options.is_a?(::Hash)
         @values[:paths] = normalize_paths(options, line)
         nil
       end
@@ -59,12 +59,12 @@ module Boto
         invalid!(%(unknown paths option "#{option}"), line) unless PATH_OPTIONS.include?(option)
         return check_ignore(value, line) if option == IGNORE_OPTION
 
-        invalid!("paths #{option}: must be a String", line) unless ::String === value
+        invalid!("paths #{option}: must be a String", line) unless value.is_a?(::String)
         check_folder(option, value, line)
       end
 
       def check_ignore(value, line)
-        invalid!("paths ignore: must be a list of folders", line) unless ::Array === value && value.all?(::String)
+        invalid!("paths ignore: must be a list of folders", line) unless value.is_a?(::Array) && value.all?(::String)
         value.each { |folder| check_relative(IGNORE_OPTION, folder, line) }
       end
 
@@ -99,13 +99,13 @@ module Boto
       end
 
       def frozen_path(value)
-        return value.map { |folder| folder.dup.freeze }.freeze if ::Array === value
+        return value.map { |folder| folder.dup.freeze }.freeze if value.is_a?(::Array)
 
         value.dup.freeze
       end
 
       def normalize_generators(options, line)
-        invalid!("generators must be a Hash", line) unless ::Hash === options
+        invalid!("generators must be a Hash", line) unless options.is_a?(::Hash)
         options.each { |option, value| check_generator(option, value, line) }
         options.dup.freeze
       end

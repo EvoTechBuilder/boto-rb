@@ -21,16 +21,16 @@ class Boto::Env::FilesTest < Minitest::Test
   end
 
   def names_for(env_name)
-    Boto::Env::Files.for(@dir, env_name:).map { File.basename(_1) }
+    Boto::Env::Files.for(@dir, env_name:).map { File.basename(it) }
   end
 
   def test_lists_all_four_files_in_precedence_order
-    ALL_NAMES.each { write(_1, "A=1\n") }
+    ALL_NAMES.each { write(it, "A=1\n") }
     assert_equal %w[.env.development.local .env.local .env.development .env], names_for("development")
   end
 
   def test_omits_local_file_in_test
-    %w[.env .env.local .env.test .env.test.local].each { write(_1, "A=1\n") }
+    %w[.env .env.local .env.test .env.test.local].each { write(it, "A=1\n") }
     assert_equal %w[.env.test.local .env.test .env], names_for("test")
   end
 
@@ -46,7 +46,7 @@ class Boto::Env::FilesTest < Minitest::Test
 
   def test_returns_absolute_paths
     write(".env", "A=1\n")
-    assert(Boto::Env::Files.for(@dir, env_name: "development").all? { Pathname.new(_1).absolute? })
+    assert(Boto::Env::Files.for(@dir, env_name: "development").all? { Pathname.new(it).absolute? })
   end
 
   def test_ignores_directories_named_like_env_files

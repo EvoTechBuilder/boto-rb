@@ -48,7 +48,8 @@ class OpenAPIErrorsTest < Minitest::Test
   end
 
   def guarded_document
-    @guarded_document ||= document_for(OpenAPITestGuarded, plugins: [OpenAPIFakes::RateLimit.new(env_name: "production")])
+    @guarded_document ||= document_for(OpenAPITestGuarded,
+                                       plugins: [OpenAPIFakes::RateLimit.new(env_name: "production")])
   end
 
   def document_for(namespace, plugins: [])

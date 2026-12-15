@@ -40,7 +40,7 @@ class Boto::BootLoadOrderTest < Minitest::Test
 
   def test_project_code_can_inherit_from_a_class_of_a_plugin_gem
     @boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root, env: {},
-                                                                                 warn_output: StringIO.new)
+                                                                              warn_output: StringIO.new)
     @boot.app("ordering", env_name: "test")
 
     assert_operator Ordering::Thing, :<, LoadOrderProbeBase

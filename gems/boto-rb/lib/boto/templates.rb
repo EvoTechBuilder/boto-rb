@@ -37,7 +37,7 @@ module Boto
       def all = registry.values.sort_by(&:name)
 
       def unknown_message(name)
-        "unknown template #{name.inspect} (available: #{all.map(&:name).join(", ")}; is its gem in the Gemfile?)"
+        "unknown template #{name.inspect} (available: #{all.map(&:name).join(', ')}; is its gem in the Gemfile?)"
       end
 
       # Internal: called by Template.define while the registry loads.

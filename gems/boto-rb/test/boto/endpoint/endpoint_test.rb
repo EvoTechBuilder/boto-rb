@@ -111,7 +111,13 @@ module Boto
     end
 
     def test_not_found_raises_not_found
-      error = assert_raises(Boto::Error::NotFound) { Class.new(Boto::Endpoint) { def call = not_found("gone") }.new.call }
+      error = assert_raises(Boto::Error::NotFound) do
+        Class.new(Boto::Endpoint) do
+          def call
+            not_found("gone")
+          end
+        end.new.call
+      end
       assert_equal "gone", error.detail
     end
 
@@ -404,7 +410,13 @@ module Boto
     end
 
     def test_unauthorized_raises_unauthorized
-      error = assert_raises(Boto::Error::Unauthorized) { Class.new(Boto::Endpoint) { def call = unauthorized("expired") }.new.call }
+      error = assert_raises(Boto::Error::Unauthorized) do
+        Class.new(Boto::Endpoint) do
+          def call
+            unauthorized("expired")
+          end
+        end.new.call
+      end
       assert_equal "expired", error.detail
     end
 

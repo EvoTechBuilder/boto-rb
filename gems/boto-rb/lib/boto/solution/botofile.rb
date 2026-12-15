@@ -33,10 +33,10 @@ module Boto
 
     # BasicObject keeps the Botofile's visible surface down to `solution` and `project`.
     class DSL < BasicObject
-      FRONTEND_NOT_HTTP = %(%s "%s" can only reference HTTP projects, "%s" is %s).freeze
-      FRONTEND_GATEWAY = %(%s "%s" cannot reference the gateway "%s": reference its services).freeze
+      FRONTEND_NOT_HTTP = %(%s "%s" can only reference HTTP projects, "%s" is %s)
+      FRONTEND_GATEWAY = %(%s "%s" cannot reference the gateway "%s": reference its services)
       RESERVED_PROJECTS = {
-        "boto" => %(project "boto" is reserved: spas keep their telemetry agent in src/api/boto/).freeze,
+        "boto" => %(project "boto" is reserved: spas keep their telemetry agent in src/api/boto/),
         MANAGEMENT_UI_PROJECT => (%(project "management-ui" is reserved: it names the management UI service ) +
                                   "that `boto deploy` runs in production").freeze
       }.freeze
@@ -91,8 +91,8 @@ module Boto
         solution = ::Boto::Solution.new(name: @solution_name, projects: projects, **settings)
         solution.topological_order
         solution
-      rescue ::Boto::Solution::CycleError => error
-        invalid!(error.message)
+      rescue ::Boto::Solution::CycleError => e
+        invalid!(e.message)
       end
 
       private

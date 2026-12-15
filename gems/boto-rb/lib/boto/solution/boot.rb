@@ -55,12 +55,12 @@ module Boto
     def checked_projects = @isolation.checked
 
     # The block runs after the autoloads are set up and before the eager load (see #app).
-    def load(name, &before_eager_load)
+    def load(name, &)
       Layout.check!(@solution, root: @root)
       names = load_order(name)
       @isolation.verify(names)
-      created = names.reject { @loaders.key?(_1) }
-      @project_loaders.load_projects(names, created, &before_eager_load)
+      created = names.reject { @loaders.key?(it) }
+      @project_loaders.load_projects(names, created, &)
       loader_for(name).namespace
     end
 
@@ -94,7 +94,7 @@ module Boto
     # config/plugins.rb may name the project's classes (an auth strategy, a rate limit key), so the loaders this
     # boot does not have yet are set up while it is read, and removed after: a later boot starts from clean.
     def with_project_constants(name)
-      created = load_order(name).reject { @loaders.key?(_1) || @project_loaders.managed_elsewhere?(_1) }
+      created = load_order(name).reject { @loaders.key?(it) || @project_loaders.managed_elsewhere?(it) }
       @project_loaders.setup_projects(created)
       yield
     ensure
@@ -123,15 +123,15 @@ module Boto
                                    streams: config.streams, credentials: config.credentials)
       namespace.extend(ProjectApp::Namespace).bind_app(context)
       app = App.new(**app_options, **mounts, **@mounts.site_options(project, context), env_name: env_name,
-                    namespace: namespace, plugins: config.plugins, middlewares: config.middlewares,
-                    port: @ports[name], env: config.env, api_versions: config.api_versions,
-                    upload_max_size: config.upload_max_size, file_types: config.file_type_registry,
-                    streams: config.streams, extensions: AppExtensions.all, extension_options: { web: config.web },
-                    project_layout: Boto::ProjectLayout.new(project, dir: project_dir(name)),
-                    view_layers: ViewLayer.owners(project, solution: @solution, root: @root),
-                    credentials: config.credentials)
+                                                                                       namespace: namespace, plugins: config.plugins, middlewares: config.middlewares,
+                                                                                       port: @ports[name], env: config.env, api_versions: config.api_versions,
+                                                                                       upload_max_size: config.upload_max_size, file_types: config.file_type_registry,
+                                                                                       streams: config.streams, extensions: AppExtensions.all, extension_options: { web: config.web },
+                                                                                       project_layout: Boto::ProjectLayout.new(project, dir: project_dir(name)),
+                                                                                       view_layers: ViewLayer.owners(project, solution: @solution, root: @root),
+                                                                                       credentials: config.credentials)
       app.start if start
-      load_order(name).each { @project_loaders.compile_models(_1) }
+      load_order(name).each { @project_loaders.compile_models(it) }
       app
     end
 
@@ -159,7 +159,7 @@ module Boto
     # Each folder in config/environments/ is a block name, so a block for a new environment needs no code change.
     def credential_environment_names(dir, env_name)
       environments_dir = File.join(dir, ENVIRONMENTS_DIR)
-      folders = Dir.glob("*", base: environments_dir).select { File.directory?(File.join(environments_dir, _1)) }
+      folders = Dir.glob("*", base: environments_dir).select { File.directory?(File.join(environments_dir, it)) }
       (Credentials::Environments::DEFAULT_NAMES + folders + [env_name]).uniq
     end
 

@@ -27,7 +27,7 @@ module Boto
       def fetch(*path)
         @credentials.fetch(*path)
       rescue KeyError
-        marker("#{KEY_PREFIX}#{path.join(".")}")
+        marker("#{KEY_PREFIX}#{path.join('.')}")
       rescue Boto::Credentials::MissingKey
         marker(MASTER_KEY)
       end

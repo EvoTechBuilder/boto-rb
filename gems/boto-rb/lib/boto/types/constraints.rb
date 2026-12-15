@@ -73,7 +73,9 @@ module Boto
       end
 
       def validate_bound_values!(bounds)
-        raise ArgumentError, BOUNDS_NOT_NUMERIC_MESSAGE unless bounds.all? { |bound| bound.is_a?(Numeric) && bound.real? }
+        raise ArgumentError, BOUNDS_NOT_NUMERIC_MESSAGE unless bounds.all? do |bound|
+          bound.is_a?(Numeric) && bound.real?
+        end
         raise ArgumentError, BOUNDS_NOT_FINITE_MESSAGE unless bounds.all?(&:finite?)
       end
 

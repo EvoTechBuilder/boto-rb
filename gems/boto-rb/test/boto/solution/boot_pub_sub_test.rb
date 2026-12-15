@@ -55,7 +55,7 @@ class Boto::BootPubSubTest < Minitest::Test
 
   def build_boot
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root, env: {},
-                                                                            warn_output: StringIO.new)
+                                                                             warn_output: StringIO.new)
     @boots << boot
     boot
   end

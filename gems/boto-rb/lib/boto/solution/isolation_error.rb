@@ -19,7 +19,7 @@ module Boto
     end
 
     def project_blocks(project, items)
-      reference, namespace = items.partition { _1.is_a?(Isolation::Violation) }
+      reference, namespace = items.partition { it.is_a?(Isolation::Violation) }
       blocks = [reference_block(project, reference), namespace_block(project, namespace)]
       blocks.compact
     end
@@ -28,7 +28,7 @@ module Boto
       return if items.empty?
 
       header = %(project "#{project}" uses projects it does not reference:)
-      lines = [header, *items.map { violation_line(_1) }, *fix_lines(project, items)]
+      lines = [header, *items.map { violation_line(it) }, *fix_lines(project, items)]
       lines.join("\n")
     end
 
@@ -37,7 +37,7 @@ module Boto
 
       namespace = items.first.namespace
       header = %(project "#{project}" declares constants outside its namespace #{namespace}:)
-      lines = [header, *items.map { namespace_line(_1) }, "#{NAMESPACE_FIX_PREFIX} #{namespace}::"]
+      lines = [header, *items.map { namespace_line(it) }, "#{NAMESPACE_FIX_PREFIX} #{namespace}::"]
       lines.join("\n")
     end
 
@@ -50,7 +50,7 @@ module Boto
     end
 
     def fix_lines(project, items)
-      items.map(&:missing_ref).uniq.map { "#{FIX_PREFIX} #{project} #{_1}" }
+      items.map(&:missing_ref).uniq.map { "#{FIX_PREFIX} #{project} #{it}" }
     end
   end
 end

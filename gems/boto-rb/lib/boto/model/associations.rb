@@ -7,7 +7,7 @@ module Boto
       module_function
 
       def resolve(owner, declared)
-        declared.map { _1.resolve(owner) }.freeze
+        declared.map { it.resolve(owner) }.freeze
       end
 
       # Each belongs_to gets a column typed by the project's ids, the same type as the ids of its target.
@@ -19,7 +19,7 @@ module Boto
       end
 
       def check_names!(associations, field_names)
-        clash = associations.find { field_names.include?(_1.name) }
+        clash = associations.find { field_names.include?(it.name) }
         return unless clash
 
         raise ArgumentError, "#{clash.name} is both a field and an association"
@@ -28,10 +28,10 @@ module Boto
       # The start of a copy made by with. A relationship the changes replace, or whose key they change, is
       # dropped with its key, so the copy takes the key from the new relationship or the new key.
       def copy_values(model, changes)
-        dropped = model.class.associations.select { changes.key?(_1.name) || changes.key?(_1.key) }
+        dropped = model.class.associations.select { changes.key?(it.name) || changes.key?(it.key) }
         fields = model.to_h.except(*dropped.map(&:key))
         loaded = model.association_values.reject do |name, value|
-          value.equal?(Association::UNLOADED) || dropped.any? { _1.name == name }
+          value.equal?(Association::UNLOADED) || dropped.any? { it.name == name }
         end
         fields.merge(loaded)
       end

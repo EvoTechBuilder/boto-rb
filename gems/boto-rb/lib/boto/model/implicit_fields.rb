@@ -17,7 +17,7 @@ module Boto
       end
 
       def self.id_type(ids)
-        ID_TYPES.fetch(ids) { raise ArgumentError, "ids must be one of: #{ID_TYPES.keys.join(", ")}" }
+        ID_TYPES.fetch(ids) { raise ArgumentError, "ids must be one of: #{ID_TYPES.keys.join(', ')}" }
       end
 
       def self.timestamp_definitions(declared)

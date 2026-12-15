@@ -22,8 +22,8 @@ module Boto
       end
     end
 
-    def errors_for(type, value, **options)
-      error = assert_raises(Types::Invalid) { Types.build(type, **options).coerce(value) }
+    def errors_for(type, value, **)
+      error = assert_raises(Types::Invalid) { Types.build(type, **).coerce(value) }
       error.errors.map { |item| [item[:path], item[:message]] }
     end
 
@@ -42,9 +42,9 @@ module Boto
 
     def test_float_coerces_numbers_and_numeric_strings
       type = Types.build(Float)
-      assert_equal 1.0, type.coerce(1)
-      assert_equal 2.5, type.coerce(2.5)
-      assert_equal 2.5, type.coerce("2.5")
+      assert_in_delta(1.0, type.coerce(1))
+      assert_in_delta(2.5, type.coerce(2.5))
+      assert_in_delta(2.5, type.coerce("2.5"))
       assert_equal [["", "must be a Float"]], errors_for(Float, "abc")
     end
 
@@ -211,7 +211,7 @@ module Boto
 
     def test_equal_min_and_max_are_accepted
       assert_equal 3, Types.build(Integer, min: 3, max: 3).coerce(3)
-      assert_equal 1.5, Types.build(Float, min: 1.5, max: 1.5).coerce(1.5)
+      assert_in_delta(1.5, Types.build(Float, min: 1.5, max: 1.5).coerce(1.5))
       assert_equal "ab", Types.build(String, min: 2, max: 2).coerce("ab")
     end
 
@@ -369,27 +369,27 @@ module Boto
 
     def test_json_schema_is_deeply_frozen
       schema = Types.build([String], enum: nil, min: 1).json_schema
-      assert schema.frozen?
-      assert schema["items"].frozen?
+      assert_predicate schema, :frozen?
+      assert_predicate schema["items"], :frozen?
       enum_schema = Types.build([Integer]).json_schema
-      assert enum_schema["items"].frozen?
+      assert_predicate enum_schema["items"], :frozen?
 
       scalar = Types.build(String, enum: %w[a b]).json_schema
-      assert scalar.frozen?
-      assert scalar["enum"].frozen?
+      assert_predicate scalar, :frozen?
+      assert_predicate scalar["enum"], :frozen?
     end
 
     def test_built_types_are_frozen
-      assert Types.build(Integer).frozen?
-      assert Types.build([Integer]).frozen?
-      assert Types.build(AddressSchema).frozen?
+      assert_predicate Types.build(Integer), :frozen?
+      assert_predicate Types.build([Integer]), :frozen?
+      assert_predicate Types.build(AddressSchema), :frozen?
     end
 
     def test_schema_json_schema_ref_is_not_frozen_on_caller_object
       ref = { "$ref" => "x" }
       schema_class = Class.new(AddressSchema) { define_singleton_method(:json_schema_ref) { ref } }
       Types.build(schema_class)
-      refute ref.frozen?
+      refute_predicate ref, :frozen?
     end
 
     def test_messages_never_contain_the_received_value
@@ -443,13 +443,13 @@ module Boto
 
     private
 
-    def assert_build_error(message)
-      error = assert_raises(ArgumentError) { yield }
+    def assert_build_error(message, &)
+      error = assert_raises(ArgumentError, &)
       assert_equal message, error.message
     end
 
-    def assert_no_secret(type, value, **options)
-      error = assert_raises(Types::Invalid) { Types.build(type, **options).coerce(value) }
+    def assert_no_secret(type, value, **)
+      error = assert_raises(Types::Invalid) { Types.build(type, **).coerce(value) }
       refute_includes error.message, "SEGREDO"
     end
   end

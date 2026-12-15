@@ -86,7 +86,7 @@ module AppPluginsFakes
     def wrap_plugin(plugin, app)
       watched << plugin
       lambda do |env|
-        Trail.record(env, "watch:#{plugin.class.name.split("::").last}")
+        Trail.record(env, "watch:#{plugin.class.name.split('::').last}")
         plugin.call(env, app)
       end
     end
@@ -285,9 +285,9 @@ module Boto
     end
 
     # The first run of a measured line allocates a harness object, so the window is repeated and the last run is kept.
-    def measure_allocations(&block)
-      WARMUP_RUNS.times(&block)
-      Array.new(ALLOCATION_WINDOWS) { allocations(&block) }.last
+    def measure_allocations(&)
+      WARMUP_RUNS.times(&)
+      Array.new(ALLOCATION_WINDOWS) { allocations(&) }.last
     end
   end
 end

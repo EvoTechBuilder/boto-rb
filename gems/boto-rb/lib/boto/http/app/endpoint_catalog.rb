@@ -142,7 +142,7 @@ module Boto
 
       def describe(endpoint)
         file = Object.const_source_location(endpoint.name)&.first
-        "#{endpoint.name} (#{file || "unknown file"})"
+        "#{endpoint.name} (#{file || 'unknown file'})"
       end
 
       # The folder already names the version, so a declared route that repeats it would be served twice.

@@ -17,12 +17,12 @@ module Boto
       result = FormFile::Filename.sanitize("é" * 200)
 
       assert_operator result.bytesize, :<=, 255
-      assert result.valid_encoding?
+      assert_predicate result, :valid_encoding?
       assert_equal "é" * 127, result
     end
 
     def test_replaces_invalid_utf8_bytes
-      assert FormFile::Filename.sanitize("a\xFF.png".b).valid_encoding?
+      assert_predicate FormFile::Filename.sanitize("a\xFF.png".b), :valid_encoding?
     end
 
     def test_empty_or_dot_names_fall_back_to_file
@@ -33,7 +33,7 @@ module Boto
     end
 
     def test_returns_frozen_string
-      assert FormFile::Filename.sanitize("a.png").frozen?
+      assert_predicate FormFile::Filename.sanitize("a.png"), :frozen?
     end
   end
 end

@@ -50,25 +50,25 @@ module Boto
     end
 
     def product(**overrides)
-      AssociationsTestShop::Product.new(**{ name: "Café", category_id: 7 }.merge(overrides))
+      AssociationsTestShop::Product.new(name: "Café", category_id: 7, **overrides)
     end
 
     def test_belongs_to_declares_a_required_integer_foreign_key
-      definition = AssociationsTestShop::Product.compile!.field_definitions.find { _1.name == :category_id }
+      definition = AssociationsTestShop::Product.compile!.field_definitions.find { it.name == :category_id }
 
       assert_equal Integer, definition.type
       assert_predicate definition, :required
     end
 
     def test_optional_belongs_to_declares_an_optional_foreign_key
-      definition = AssociationsTestShop::Review.compile!.field_definitions.find { _1.name == :product_id }
+      definition = AssociationsTestShop::Review.compile!.field_definitions.find { it.name == :product_id }
 
       refute_predicate definition, :required
       assert_nil AssociationsTestShop::Review.new(body: "x").product_id
     end
 
     def test_foreign_key_follows_the_uuid_ids_of_the_project
-      definition = AssociationsUuidShop::Item.field_definitions.find { _1.name == :brand_id }
+      definition = AssociationsUuidShop::Item.field_definitions.find { it.name == :brand_id }
 
       assert_equal Boto::Uuid, definition.type
       assert_equal UUID, AssociationsUuidShop::Item.new(sku: "A", brand_id: UUID).brand_id
@@ -89,7 +89,8 @@ module Boto
 
     def test_foreign_key_that_differs_from_the_loaded_relationship_is_an_error
       assert_equal [[:category_id, "does not match category"]],
-                   invalid_errors(AssociationsTestShop::Product, name: "Café", category: category(id: 7), category_id: 8)
+                   invalid_errors(AssociationsTestShop::Product, name: "Café", category: category(id: 7),
+                                                                 category_id: 8)
     end
 
     def test_matching_foreign_key_is_accepted
@@ -218,8 +219,8 @@ module Boto
       categories = AssociationsTestShop::Category.compile!.associations
       products = AssociationsTestShop::Product.compile!.associations
 
-      assert_equal AssociationsTestShop::Product, categories.find { _1.name == :products }.target
-      assert_equal AssociationsTestShop::Category, products.find { _1.name == :category }.target
+      assert_equal AssociationsTestShop::Product, categories.find { it.name == :products }.target
+      assert_equal AssociationsTestShop::Category, products.find { it.name == :category }.target
     end
   end
 end

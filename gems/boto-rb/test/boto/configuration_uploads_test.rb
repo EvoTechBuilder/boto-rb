@@ -18,9 +18,10 @@ class ConfigurationUploadsTest < Minitest::Test
   end
 
   def test_uploads_above_rack_multipart_limit_is_an_error
-    error = assert_raises(ArgumentError) { config.uploads(max_size: 20 * 1024**3) }
+    error = assert_raises(ArgumentError) { config.uploads(max_size: 20 * (1024**3)) }
 
-    assert_match(/above Rack's multipart limit \(10737418240 bytes\); raise RACK_MULTIPART_PARSER_BYTESIZE_LIMIT/, error.message)
+    assert_match(/above Rack's multipart limit \(10737418240 bytes\); raise RACK_MULTIPART_PARSER_BYTESIZE_LIMIT/,
+                 error.message)
   end
 
   def test_uploads_sets_the_max_size
@@ -35,8 +36,8 @@ class ConfigurationUploadsTest < Minitest::Test
 
   def test_file_type_and_file_types_reach_the_registry
     configuration = config
-                      .file_type(RHX_MIME, signature: "RHX1", extensions: %w[rhx])
-                      .file_types(:attachments, ["application/pdf", "image/*", RHX_MIME])
+                    .file_type(RHX_MIME, signature: "RHX1", extensions: %w[rhx])
+                    .file_types(:attachments, ["application/pdf", "image/*", RHX_MIME])
     registry = configuration.file_type_registry
 
     assert_equal [RHX_MIME], registry.extra_types.map(&:mime)

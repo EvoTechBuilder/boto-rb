@@ -4,7 +4,7 @@ require "test_helper"
 
 class BootMountsTest < Minitest::Test
   class Solution
-    def initialize(*projects) = @projects = projects.to_h { [_1.name, _1] }
+    def initialize(*projects) = @projects = projects.to_h { [it.name, it] }
 
     def project(name) = @projects.fetch(name)
   end
@@ -26,7 +26,7 @@ class BootMountsTest < Minitest::Test
   def test_a_gateway_mounts_its_http_refs_and_the_frontends_with_a_port
     gateway = project("gateway", :gateway, %w[pedidos painel])
     options = mounts(gateway, project("pedidos", :webapi), project("painel", :spa), ports: { "painel" => 3002 })
-                .options_for(gateway, "test")
+              .options_for(gateway, "test")
 
     assert_equal({ services: { "pedidos" => "app pedidos test" }, frontends: { "painel" => "http://127.0.0.1:3002" } },
                  options)

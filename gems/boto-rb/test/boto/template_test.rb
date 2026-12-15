@@ -3,8 +3,8 @@
 require "test_helper"
 
 class Boto::TemplateTest < Minitest::Test
-  def assert_invalid(reason, &block)
-    error = assert_raises(ArgumentError) { Boto::Template.define(:demo, &block) }
+  def assert_invalid(reason, &)
+    error = assert_raises(ArgumentError) { Boto::Template.define(:demo, &) }
     assert_equal "#{__FILE__}: #{reason}", error.message
   end
 
@@ -17,7 +17,10 @@ class Boto::TemplateTest < Minitest::Test
   end
 
   def test_http_must_be_boolean
-    assert_invalid(%(http must be true or false, got "sim")) { |t| t.folder "apps"; t.http "sim" }
+    assert_invalid(%(http must be true or false, got "sim")) do |t|
+      t.folder "apps"
+      t.http "sim"
+    end
   end
 
   def test_files_must_be_an_existing_directory
@@ -78,7 +81,10 @@ class Boto::TemplateTest < Minitest::Test
   end
 
   def test_mounts_refs_must_be_boolean
-    assert_invalid(%(mounts_refs must be true or false, got "sim")) { |t| t.folder "apps"; t.mounts_refs "sim" }
+    assert_invalid(%(mounts_refs must be true or false, got "sim")) do |t|
+      t.folder "apps"
+      t.mounts_refs "sim"
+    end
   end
 
   def test_frontend_defaults_to_false
@@ -94,7 +100,10 @@ class Boto::TemplateTest < Minitest::Test
   end
 
   def test_frontend_must_be_boolean
-    assert_invalid(%(frontend must be true or false, got "sim")) { |t| t.folder "apps"; t.frontend "sim" }
+    assert_invalid(%(frontend must be true or false, got "sim")) do |t|
+      t.folder "apps"
+      t.frontend "sim"
+    end
   end
 
   def test_web_defaults_to_false
@@ -106,7 +115,10 @@ class Boto::TemplateTest < Minitest::Test
   end
 
   def test_web_must_be_boolean
-    assert_invalid(%(web must be true or false, got "sim")) { |t| t.folder "apps"; t.web "sim" }
+    assert_invalid(%(web must be true or false, got "sim")) do |t|
+      t.folder "apps"
+      t.web "sim"
+    end
   end
 
   private

@@ -59,7 +59,8 @@ class Boto::ProjectLoaderTest < Minitest::Test
 
   def test_setup_loads_nested_middlewares_under_the_middlewares_namespace
     Dir.mktmpdir do |root|
-      write_file(root, "apps/pedidos/middlewares/auth/user_token.rb", "class Pedidos::Middlewares::Auth::UserToken\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/middlewares/auth/user_token.rb",
+                 "class Pedidos::Middlewares::Auth::UserToken\n  def self.ok = true\nend\n")
       @loader = load_project(root)
 
       assert Pedidos::Middlewares::Auth::UserToken.ok
@@ -68,7 +69,8 @@ class Boto::ProjectLoaderTest < Minitest::Test
 
   def test_setup_loads_declared_middlewares_folder_under_the_middlewares_namespace
     Dir.mktmpdir do |root|
-      write_file(root, "apps/pedidos/infra/http/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/infra/http/request_id.rb",
+                 "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
       @loader = load_project(root, MIDDLEWARES_INFRA)
 
       assert Pedidos::Middlewares::RequestId.ok
@@ -77,7 +79,8 @@ class Boto::ProjectLoaderTest < Minitest::Test
 
   def test_legacy_middleware_name_no_longer_resolves
     Dir.mktmpdir do |root|
-      write_file(root, "apps/pedidos/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/middlewares/request_id.rb",
+                 "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
       @loader = load_project(root)
 
       assert_raises(NameError) { Pedidos::RequestId }
@@ -164,7 +167,8 @@ class Boto::ProjectLoaderTest < Minitest::Test
   def test_setup_uses_the_declared_folder_as_root_and_keeps_other_folders_as_namespaces
     Dir.mktmpdir do |root|
       write_file(root, "apps/pedidos/domain/models/order.rb", "class Pedidos::Order\n  def self.ok = true\nend\n")
-      write_file(root, "apps/pedidos/domain/services/x.rb", "class Pedidos::Domain::Services::X\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/domain/services/x.rb",
+                 "class Pedidos::Domain::Services::X\n  def self.ok = true\nend\n")
       write_file(root, "apps/pedidos/models/legacy.rb", "class Pedidos::Models::Legacy\n  def self.ok = true\nend\n")
       @loader = load_project(root, DOMAIN_MODELS)
 
@@ -223,9 +227,11 @@ class Boto::ProjectLoaderTest < Minitest::Test
   def test_src_layout_eager_loads_each_source_folder_under_the_namespace
     Dir.mktmpdir do |root|
       write_file(root, "apps/pedidos/src/models/order.rb", "class Pedidos::Order\n  def self.ok = true\nend\n")
-      write_file(root, "apps/pedidos/src/endpoints/users/show.rb", "class Pedidos::Users::Show\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/src/endpoints/users/show.rb",
+                 "class Pedidos::Users::Show\n  def self.ok = true\nend\n")
       write_file(root, "apps/pedidos/src/utils/money.rb", "class Pedidos::Utils::Money\n  def self.ok = true\nend\n")
-      write_file(root, "apps/pedidos/src/middlewares/request_id.rb", "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
+      write_file(root, "apps/pedidos/src/middlewares/request_id.rb",
+                 "class Pedidos::Middlewares::RequestId\n  def self.ok = true\nend\n")
       @loader = load_project(root).eager_load
 
       assert Pedidos::Order.ok

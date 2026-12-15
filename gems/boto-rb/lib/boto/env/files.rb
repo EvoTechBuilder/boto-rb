@@ -9,7 +9,7 @@ module Boto
       TEST_ENV = "test"
 
       def self.for(dir, env_name:)
-        names_for(env_name).map { File.expand_path(_1, dir) }.select { File.file?(_1) }
+        names_for(env_name).map { File.expand_path(it, dir) }.select { File.file?(it) }
       end
 
       # Merges the files so the highest precedence one wins each key.
@@ -22,7 +22,7 @@ module Boto
         self.for(dir, env_name:).reverse_each do |path|
           parsed = Parser.parse(File.read(path, encoding: Encoding::UTF_8), path:)
           values.merge!(parsed)
-          parsed.each_key { origins[_1] = path }
+          parsed.each_key { origins[it] = path }
         end
         [values.freeze, origins.freeze]
       end

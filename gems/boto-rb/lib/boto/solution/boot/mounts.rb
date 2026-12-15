@@ -41,12 +41,12 @@ module Boto
       end
 
       def mount_refs(project, env_name)
-        project.refs.select { http_ref?(_1) }.to_h { |ref| [ref, @app.call(ref, env_name: env_name)] }
+        project.refs.select { http_ref?(it) }.to_h { |ref| [ref, @app.call(ref, env_name: env_name)] }
       end
 
       # A frontend without a port was not started by `boto run`, so it is left out instead of failing the boot.
       def frontend_urls(project)
-        project.refs.select { frontend_ref?(_1) && @ports[_1] }.to_h { |ref| [ref, frontend_url(ref)] }
+        project.refs.select { frontend_ref?(it) && @ports[it] }.to_h { |ref| [ref, frontend_url(ref)] }
       end
 
       def frontend_url(ref) = "http://#{FRONTEND_HOST}:#{@ports.fetch(ref)}"

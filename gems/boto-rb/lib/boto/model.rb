@@ -31,10 +31,10 @@ module Boto
       raise ArgumentError, "#{subclass} cannot inherit from #{self}; models inherit from Boto::Model"
     end
 
-    def self.field(name, type, required: true, **options)
+    def self.field(name, type, required: true, **)
       raise FrozenError, "#{self} is already compiled" if compiled?
 
-      field_definitions << FieldDeclaration.build(name, type, required:, existing: field_definitions, **options)
+      field_definitions << FieldDeclaration.build(name, type, required:, existing: field_definitions, **)
       name
     end
 
@@ -84,16 +84,22 @@ module Boto
 
     def self.field_definitions = @field_definitions ||= []
 
-    def self.field_names = @field_names
+    class << self
+      attr_reader :field_names
+    end
 
-    def self.input_names = @input_names
+    class << self
+      attr_reader :input_names
+    end
 
     def self.associations = @associations || NO_ASSOCIATIONS
 
     def self.compiled? = @compiled == true
 
     # The id type the project compiled with (:integer, :uuid_v7 or :uuid_v4), nil before compile!.
-    def self.ids = @ids
+    class << self
+      attr_reader :ids
+    end
 
     def self.new(**attrs)
       compile!
@@ -106,7 +112,8 @@ module Boto
       return self if compiled?
 
       resolved = Associations.resolve(self, associations)
-      definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?, id: id?)
+      definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?,
+                                         id: id?)
       Associations.check_names!(resolved, definitions.map(&:name))
       install(definitions, resolved)
       @ids = ids

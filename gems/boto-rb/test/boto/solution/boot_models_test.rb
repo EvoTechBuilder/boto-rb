@@ -17,14 +17,14 @@ class Boto::BootModelsTest < Minitest::Test
 
   def new_boot
     Boto::Boot.new(Boto::Botofile.load(File.join(FIXTURE, "Botofile")), root: FIXTURE, env: {},
-                                                                       warn_output: StringIO.new)
+                                                                        warn_output: StringIO.new)
   end
 
   def test_boot_gives_the_models_the_id_type_of_the_project
     @boot.app("storefront")
 
-    assert_equal Boto::Uuid, Storefront::Category.field_definitions.find { _1.name == :id }.type
-    assert_equal Boto::Uuid, Storefront::Product.field_definitions.find { _1.name == :category_id }.type
+    assert_equal Boto::Uuid, Storefront::Category.field_definitions.find { it.name == :id }.type
+    assert_equal Boto::Uuid, Storefront::Product.field_definitions.find { it.name == :category_id }.type
   end
 
   def test_boot_resolves_the_relationships_of_the_models
@@ -34,7 +34,7 @@ class Boto::BootModelsTest < Minitest::Test
 
     assert_equal UUID, product.category_id
     assert_same category, product.category
-    assert_equal Storefront::Product, Storefront::Category.associations.find { _1.name == :products }.target
+    assert_equal Storefront::Product, Storefront::Category.associations.find { it.name == :products }.target
   end
 
   def test_load_prepares_the_models_and_the_app_compiles_them_after_it_starts
@@ -57,6 +57,6 @@ class Boto::BootModelsTest < Minitest::Test
     @boot.app("storefront")
 
     refute_same first, Storefront::Category
-    assert_equal Boto::Uuid, Storefront::Category.field_definitions.find { _1.name == :id }.type
+    assert_equal Boto::Uuid, Storefront::Category.field_definitions.find { it.name == :id }.type
   end
 end

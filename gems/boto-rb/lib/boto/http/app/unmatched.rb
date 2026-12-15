@@ -24,7 +24,7 @@ module Boto
       private
 
       def openapi_entry(verb, path)
-        return nil unless @openapi && (verb == GET || verb == HEAD)
+        return nil unless @openapi && [GET, HEAD].include?(verb)
 
         @openapi.find(path)
       end

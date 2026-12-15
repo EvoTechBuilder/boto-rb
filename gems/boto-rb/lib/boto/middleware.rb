@@ -19,9 +19,9 @@ module Boto
       end
     end
 
-    def initialize(app, **options)
+    def initialize(app, **)
       @app = app
-      configure(**options)
+      configure(**)
     end
 
     def call(env) = call_next(env)

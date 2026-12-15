@@ -42,7 +42,8 @@ class Boto::BootConfigurationTest < Minitest::Test
   end
 
   def test_configuration_merges_app_and_environment_plugins
-    write("apps/orders/config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"base\", limit: 5 }")
+    write("apps/orders/config/plugins.rb",
+          "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"base\", limit: 5 }")
     write("apps/orders/config/environments/development/plugins.rb",
           "Boto::Plugin.configure { |plugin| plugin.use #{RECORDER}, label: \"dev\" }")
 
@@ -181,7 +182,7 @@ class Boto::BootConfigurationTest < Minitest::Test
 
   def build_boot(env: {}, warn_output: StringIO.new)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root,
-                                                                            env: env, warn_output: warn_output)
+                                                                             env: env, warn_output: warn_output)
     @boots << boot
     boot
   end

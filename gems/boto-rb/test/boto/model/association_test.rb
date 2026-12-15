@@ -73,7 +73,7 @@ module Boto
 
     def test_has_many_key_is_set_on_resolution_from_the_owner_name
       store = AssociationErrorsShop::Store.compile!
-      bookings = store.associations.find { _1.name == :bookings }
+      bookings = store.associations.find { it.name == :bookings }
 
       assert_equal "AssociationErrorsShop::Booking", bookings.model_name
       assert_equal AssociationErrorsShop::Booking, bookings.target
@@ -82,7 +82,7 @@ module Boto
 
     def test_belongs_to_resolves_the_target_from_the_owner_namespace
       booking = AssociationErrorsShop::Booking.compile!
-      store = booking.associations.find { _1.name == :store }
+      store = booking.associations.find { it.name == :store }
 
       assert_equal AssociationErrorsShop::Store, store.target
       assert_equal "AssociationErrorsShop::Store", store.model_name
@@ -114,8 +114,12 @@ module Boto
     end
 
     def test_options_must_have_their_types
-      assert_raises(ArgumentError) { Association.build(:belongs_to, :x, model: :X, key: nil, required: true, declared: []) }
-      assert_raises(ArgumentError) { Association.build(:belongs_to, :x, model: nil, key: "x_id", required: true, declared: []) }
+      assert_raises(ArgumentError) do
+        Association.build(:belongs_to, :x, model: :X, key: nil, required: true, declared: [])
+      end
+      assert_raises(ArgumentError) do
+        Association.build(:belongs_to, :x, model: nil, key: "x_id", required: true, declared: [])
+      end
     end
 
     def test_read_raises_for_an_unloaded_value

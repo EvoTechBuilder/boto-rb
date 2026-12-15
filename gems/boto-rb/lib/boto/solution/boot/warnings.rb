@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "set"
-
 module Boto
   class Boot
     # The messages of one boot go to the output given to Boot.new; #once writes a key's message only the first time.

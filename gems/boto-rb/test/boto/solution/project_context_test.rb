@@ -10,7 +10,7 @@ class Boto::ProjectContextTest < Minitest::Test
 
     context = Boto::ProjectContext.new(name: "orders", env_name: "test", env: env)
 
-    assert context.frozen?
+    assert_predicate context, :frozen?
     assert_equal ["orders", "test", env], [context.name, context.env_name, context.env]
   end
 
@@ -31,8 +31,9 @@ class Boto::ProjectContextTest < Minitest::Test
   end
 
   def test_plugins_are_frozen
-    context = Boto::ProjectContext.new(name: "orders", env_name: "test", env: nil, plugins: [Auth.new(env_name: "test")])
+    context = Boto::ProjectContext.new(name: "orders", env_name: "test", env: nil,
+                                       plugins: [Auth.new(env_name: "test")])
 
-    assert context.plugins.frozen?
+    assert_predicate context.plugins, :frozen?
   end
 end

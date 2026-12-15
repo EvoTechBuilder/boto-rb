@@ -114,7 +114,7 @@ module Boto
       env = Rack::MockRequest.env_for("/users", method: "GET")
       reader = Class.new(Boto::Middleware) do
         def call(env)
-          [200, {"x-path" => request(env).path, "x-get" => request(env).get?.to_s}, []]
+          [200, { "x-path" => request(env).path, "x-get" => request(env).get?.to_s }, []]
         end
       end
 
@@ -151,22 +151,22 @@ module Boto
     def test_chain_puts_first_declaration_outermost
       order = []
       declarations = [
-        [MiddlewareTestMiddlewares::Recorder, {label: :a}],
-        [MiddlewareTestMiddlewares::Recorder, {label: :b}]
+        [MiddlewareTestMiddlewares::Recorder, { label: :a }],
+        [MiddlewareTestMiddlewares::Recorder, { label: :b }]
       ]
       inner = lambda do |env|
         env[:order] << :inner
         OK
       end
 
-      Boto::Middleware.chain(declarations, inner).call({order: order})
+      Boto::Middleware.chain(declarations, inner).call({ order: order })
 
       assert_equal %i[a b inner], order
     end
 
     def test_chain_passes_options_to_each_class
       env = {}
-      declarations = [[MiddlewareTestMiddlewares::Tagged, {tag: "outer"}]]
+      declarations = [[MiddlewareTestMiddlewares::Tagged, { tag: "outer" }]]
 
       Boto::Middleware.chain(declarations, @inner).call(env)
 
@@ -202,7 +202,7 @@ module Boto
     end
 
     def test_concurrently_runs_the_callables_and_returns_their_results
-      assert_equal [:a, :b], MiddlewareTestMiddlewares::Parallel.new(@inner).pair
+      assert_equal %i[a b], MiddlewareTestMiddlewares::Parallel.new(@inner).pair
     end
   end
 end

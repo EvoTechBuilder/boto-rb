@@ -35,8 +35,8 @@ module Boto
 
         definition.scalar.coerce(value)
         nil
-      rescue Types::Invalid => error
-        error.message
+      rescue Types::Invalid => e
+        e.message
       end
     end
   end

@@ -8,7 +8,7 @@ module Boto
       module_function
 
       def models_in(namespace)
-        namespace.constants(false).flat_map { models_of(namespace, _1) }
+        namespace.constants(false).flat_map { models_of(namespace, it) }
       end
 
       def models_of(namespace, const)

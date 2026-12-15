@@ -48,7 +48,7 @@ module Boto
 
       # realpath + uniq: the same file can be on $LOAD_PATH twice.
       def gem_files
-        Gem.find_files(GEM_PATTERN).map { File.realpath(_1) }.uniq.sort
+        Gem.find_files(GEM_PATTERN).map { File.realpath(it) }.uniq.sort
       end
     end
   end

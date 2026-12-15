@@ -22,21 +22,21 @@ module Boto
     end
 
     def test_to_h_is_frozen
-      assert Attachment.from_h(VALID).to_h.frozen?
+      assert_predicate Attachment.from_h(VALID).to_h, :frozen?
     end
 
     def test_is_immutable_without_setters
       attachment = Attachment.from_h(VALID)
-      assert attachment.frozen?
+      assert_predicate attachment, :frozen?
       refute_respond_to attachment, :key=
       refute_respond_to attachment, :size=
     end
 
     def test_does_not_freeze_or_change_the_callers_strings
       key = +"avatars/1.png"
-      attachment = Attachment.new(**VALID.transform_keys(&:to_sym).merge(key:))
-      refute key.frozen?
-      assert attachment.key.frozen?
+      attachment = Attachment.new(**VALID.transform_keys(&:to_sym), key:)
+      refute_predicate key, :frozen?
+      assert_predicate attachment.key, :frozen?
     end
 
     def test_missing_field_is_named

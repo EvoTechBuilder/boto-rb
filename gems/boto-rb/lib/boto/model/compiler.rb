@@ -20,7 +20,7 @@ module Boto
 
       def instance_source
         <<~RUBY
-          attr_reader #{names.map { |name| ":#{name}" }.join(", ")}
+          attr_reader #{names.map { |name| ":#{name}" }.join(', ')}
           #{association_readers}
 
           def initialize(**attrs)
@@ -81,7 +81,7 @@ module Boto
       end
 
       def assignment(definition, index)
-        owner = @associations.index { _1.belongs_to? && _1.key == definition.name }
+        owner = @associations.index { it.belongs_to? && it.key == definition.name }
         return "@#{definition.name} = ::Boto::Model::Check.field(definitions[#{index}], attrs, errors)" unless owner
 
         association = @associations[owner]

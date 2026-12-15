@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "prism"
-require "set"
 
 module Boto
   module Isolation
@@ -28,7 +27,8 @@ module Boto
         raise_on_syntax_error(result, path)
         collector = Collector.new
         collector.visit(result.value)
-        Scan.new(used: collector.used.freeze, declared: collector.declared.freeze, top_level: collector.top_level.freeze)
+        Scan.new(used: collector.used.freeze, declared: collector.declared.freeze,
+                 top_level: collector.top_level.freeze)
       end
 
       # Names of a constant reference such as `A::B`, or nil when the parent is an expression.

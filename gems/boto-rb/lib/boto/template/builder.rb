@@ -60,13 +60,19 @@ module Boto
       end
 
       def check_name
-        invalid!("name must be a Symbol or String, got #{@name.inspect}") unless @name.is_a?(Symbol) || @name.is_a?(String)
-        invalid!("name #{@name.inspect} must match #{Template::NAME_FORMAT.source}") unless Template::NAME_FORMAT.match?(@name.to_s)
+        unless @name.is_a?(Symbol) || @name.is_a?(String)
+          invalid!("name must be a Symbol or String, got #{@name.inspect}")
+        end
+        return if Template::NAME_FORMAT.match?(@name.to_s)
+
+        invalid!("name #{@name.inspect} must match #{Template::NAME_FORMAT.source}")
       end
 
       def check_folder
         invalid!("folder is required") if option(:folder).nil?
-        invalid!("folder must be one of #{FOLDERS.join(", ")}, got #{option(:folder).inspect}") unless FOLDERS.include?(option(:folder))
+        return if FOLDERS.include?(option(:folder))
+
+        invalid!("folder must be one of #{FOLDERS.join(', ')}, got #{option(:folder).inspect}")
       end
 
       def check_booleans

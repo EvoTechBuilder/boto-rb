@@ -43,7 +43,7 @@ module Boto
       end
 
       def collection_violation(association, value)
-        return if value.is_a?(Array) && value.all? { association.target === _1 }
+        return if value.is_a?(Array) && value.all? { association.target === it }
 
         "must be an Array of #{association.target.name}"
       end

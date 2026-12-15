@@ -75,11 +75,11 @@ class Boto::BootStartTest < Minitest::Test
 
   private
 
-  def starter_of(app) = app.plugins.find { _1.is_a?(Starter) }
+  def starter_of(app) = app.plugins.find { it.is_a?(Starter) }
 
   def build_boot
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root,
-                                                                          env: {}, warn_output: StringIO.new)
+                                                                             env: {}, warn_output: StringIO.new)
     @boots << boot
     boot
   end

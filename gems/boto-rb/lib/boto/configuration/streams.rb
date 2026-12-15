@@ -41,7 +41,9 @@ module Boto
 
       def validate!(candidate)
         values = candidate.to_h
-        NUMBER_KEYS.each { |key| raise ArgumentError, format(NUMBER_MESSAGE, key:) unless positive_number?(values[key]) }
+        NUMBER_KEYS.each do |key|
+          raise ArgumentError, format(NUMBER_MESSAGE, key:) unless positive_number?(values[key])
+        end
         INTEGER_KEYS.each do |key|
           raise ArgumentError, format(INTEGER_MESSAGE, key:) unless positive_integer?(values[key])
         end

@@ -50,8 +50,8 @@ module Boto
       setup
       @loader.eager_load
       self
-    rescue Zeitwerk::NameError => error
-      raise misnamed_middleware(error) || error
+    rescue Zeitwerk::NameError => e
+      raise misnamed_middleware(e) || e
     end
 
     # A setup refused before Zeitwerk's own setup (a linked root) has nothing loaded, and Zeitwerk would raise.

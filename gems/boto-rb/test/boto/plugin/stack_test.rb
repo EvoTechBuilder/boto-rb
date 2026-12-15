@@ -32,8 +32,8 @@ module Boto
         inner = ->(_env) { [200, {}, ["ok"]] }
 
         assert_same inner, Boto::Plugin::Stack.build([LifecycleOnly.new(env_name: "test")], inner)
-        refute LifecycleOnly.new(env_name: "test").handles_requests?
-        assert Halter.new(env_name: "test").handles_requests?
+        refute_predicate LifecycleOnly.new(env_name: "test"), :handles_requests?
+        assert_predicate Halter.new(env_name: "test"), :handles_requests?
       end
 
       def test_empty_list_returns_the_inner_app

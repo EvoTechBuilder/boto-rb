@@ -41,7 +41,8 @@ module Boto
       end
 
       def app(plugins: [health], namespace: HealthFakes::Shop, env_name: "production")
-        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name, error_output: @error_output).tap(&:start)
+        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name,
+                      error_output: @error_output).tap(&:start)
       end
 
       def get(application, path)
@@ -95,14 +96,18 @@ module Boto
       end
 
       def test_checks_of_other_plugins_join_the_user_checks
-        application = app(plugins: [health(checks: { db: -> { true } }), HealthFakes::Checked.new(env_name: "production")])
+        application = app(plugins: [health(checks: { db: lambda {
+          true
+        } }), HealthFakes::Checked.new(env_name: "production")])
         res = get(application, "/health/ready")
         assert_equal 200, res.status
         assert_equal({ "db" => "ok", "cache" => "ok" }, json(res.body)["checks"])
       end
 
       def test_user_check_wins_over_a_plugin_check_with_the_same_name
-        application = app(plugins: [health(checks: { cache: -> { false } }), HealthFakes::Checked.new(env_name: "production")])
+        application = app(plugins: [health(checks: { cache: lambda {
+          false
+        } }), HealthFakes::Checked.new(env_name: "production")])
         assert_equal 503, get(application, "/health/ready").status
       end
 
@@ -135,7 +140,8 @@ module Boto
 
       def test_non_callable_check_fails_at_boot
         error = assert_raises(ArgumentError) do
-          Boto::Configuration.new(env_name: "production").declare_plugin(:health, checks: { db: "not callable" }).plugins
+          Boto::Configuration.new(env_name: "production").declare_plugin(:health,
+                                                                         checks: { db: "not callable" }).plugins
         end
         assert_includes error.message, "db must respond to call"
       end

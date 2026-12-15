@@ -8,8 +8,8 @@ module Boto
         @config = config
       end
 
-      def use(name, **options)
-        @config.declare_plugin(name, **options)
+      def use(name, **)
+        @config.declare_plugin(name, **)
         self
       end
 

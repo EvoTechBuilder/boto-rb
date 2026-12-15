@@ -31,7 +31,7 @@ module Boto
     attr_reader :definitions
 
     # The types as the class declared them (Integer, [String]): what a view's template compiles against.
-    def declared_types = @definitions.to_h { [_1.name, _1.declared_type] }
+    def declared_types = @definitions.to_h { [it.name, it.declared_type] }
 
     def freeze
       @definitions.freeze

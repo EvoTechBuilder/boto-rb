@@ -50,7 +50,7 @@ module Boto
 
     def self.tempfile_factory(tempfiles)
       lambda do |filename, content_type|
-        Rack::Multipart::Parser::TEMPFILE_FACTORY.call(filename, content_type).tap { tempfiles << _1 }
+        Rack::Multipart::Parser::TEMPFILE_FACTORY.call(filename, content_type).tap { tempfiles << it }
       end
     end
 

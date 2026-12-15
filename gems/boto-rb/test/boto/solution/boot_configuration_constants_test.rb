@@ -49,7 +49,7 @@ class Boto::BootConfigurationConstantsTest < Minitest::Test
 
     app = build_boot.app("orders", env_name: ENV_NAME)
 
-    assert(app.plugins.any? { _1.class.name == "Orders::Marker" })
+    assert(app.plugins.any? { it.class.name == "Orders::Marker" })
   end
 
   # boto run keeps the server's boot alive and reads configurations through another one.
@@ -65,7 +65,7 @@ class Boto::BootConfigurationConstantsTest < Minitest::Test
 
   def build_boot
     solution = Boto::Botofile.load(File.join(@root, "Botofile"))
-    Boto::Boot.new(solution, root: @root, env: {}, warn_output: StringIO.new).tap { @boots << _1 }
+    Boto::Boot.new(solution, root: @root, env: {}, warn_output: StringIO.new).tap { @boots << it }
   end
 
   def write(path, content)

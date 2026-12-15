@@ -175,7 +175,7 @@ class AppApiVersionTest < Minitest::Test
     app = build_app(api_versions: V1_DECLARATION)
 
     assert_equal [[:v1, true, Date.new(2027, 6, 30)], [:v2, false, nil]],
-                 app.api_versions.map { [_1.name, _1.deprecated, _1.sunset] }
+                 app.api_versions.map { [it.name, it.deprecated, it.sunset] }
   end
 
   def test_deprecated_version_answers_with_deprecation_and_sunset
@@ -251,7 +251,7 @@ class AppApiVersionTest < Minitest::Test
 
   def test_development_version_documents_are_listed_newest_first
     assert_equal [["v2", "/openapi/v2.json", false], ["v1", "/openapi/v1.json", true], [nil, "/openapi.json", false]],
-                 development_app.documents.map { [_1[:name], _1[:path], _1[:deprecated]] }
+                 development_app.documents.map { [it[:name], it[:path], it[:deprecated]] }
   end
 
   def test_development_without_versions_serves_only_the_complete_document
@@ -259,7 +259,7 @@ class AppApiVersionTest < Minitest::Test
 
     assert_equal 404, http.get("/openapi/v1.json").status
     assert_equal 200, http.get("/openapi.json").status
-    assert_equal [nil], development_app(AppVersionPlain, api_versions: {}).documents.map { _1[:name] }
+    assert_equal [nil], development_app(AppVersionPlain, api_versions: {}).documents.map { it[:name] }
   end
 
   def test_production_lists_no_documents

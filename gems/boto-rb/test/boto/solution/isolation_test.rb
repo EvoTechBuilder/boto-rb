@@ -37,8 +37,8 @@ class Boto::IsolationTest < Minitest::Test
     File.write(full_path, body)
   end
 
-  def check(files, source: SOURCE, **options)
-    with_solution(files, source: source) { |solution, root| Boto::Isolation.check(solution, root: root, **options) }
+  def check(files, source: SOURCE, **)
+    with_solution(files, source: source) { |solution, root| Boto::Isolation.check(solution, root: root, **) }
   end
 
   def test_use_of_direct_reference_and_own_namespace_is_allowed
@@ -91,7 +91,7 @@ class Boto::IsolationTest < Minitest::Test
     assert_empty violations
     domain_violations = check({ "libs/domain/models/invoice_patch.rb" => source }).grep(Violation)
 
-    assert_equal [%w[Billing billing], %w[Billing::Report billing]], domain_violations.map { [_1.constant, _1.missing_ref] }
+    assert_equal [%w[Billing billing], %w[Billing::Report billing]], domain_violations.map { [it.constant, it.missing_ref] }
   end
 
   def test_top_level_class_in_config_is_a_namespace_violation
@@ -131,7 +131,7 @@ class Boto::IsolationTest < Minitest::Test
       ["apps/orders/config/app.rb", 1],
       [CHECKOUT, 1],
       [CHECKOUT, 2]
-    ], check(files).map { [_1.path, _1.line] }
+    ], check(files).map { [it.path, it.line] }
   end
 
   def test_files_under_test_are_read
@@ -216,7 +216,7 @@ class Boto::IsolationTest < Minitest::Test
       "libs/domain/models/x.rb" => "Billing::X\n"
     }
 
-    keys = check(files).map { [_1.project, _1.path, _1.line] }
+    keys = check(files).map { [it.project, it.path, it.line] }
 
     assert_equal [
       ["domain", "libs/domain/models/x.rb", 1],

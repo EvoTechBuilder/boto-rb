@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "set"
-
 module Boto
   class Boot
     # Checks that a project only uses the projects it references. Each project is checked once per boot.
@@ -18,7 +16,7 @@ module Boto
 
       # names: the projects a load needs, in load order; the ones already checked are skipped.
       def verify(names)
-        pending = names.reject { @checked.include?(_1) }
+        pending = names.reject { @checked.include?(it) }
         return if pending.empty?
         return warn_skipped if skip_isolation?
 

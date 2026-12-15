@@ -6,12 +6,12 @@ require "bigdecimal"
 module Boto
   class Model
     class FieldDeclarationTest < Minitest::Test
-      def declare(&block)
-        Class.new(Boto::Model, &block)
+      def declare(&)
+        Class.new(Boto::Model, &)
       end
 
-      def assert_declaration_error(message, &block)
-        error = assert_raises(ArgumentError) { declare(&block) }
+      def assert_declaration_error(message, &)
+        error = assert_raises(ArgumentError) { declare(&) }
 
         assert_match(message, error.message)
       end

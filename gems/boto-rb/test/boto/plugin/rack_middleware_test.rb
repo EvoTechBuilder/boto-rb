@@ -59,7 +59,7 @@ module Boto
         rack = build_rack(Spy, options: { log: [] })
 
         assert_equal :global, RackMiddleware.scope
-        assert rack.handles_requests?
+        assert_predicate rack, :handles_requests?
         assert_equal "Boto::Plugin::RackMiddlewareTest::Spy", rack.middleware_name
       end
 
@@ -131,7 +131,8 @@ module Boto
 
         error = assert_raises(ArgumentError) { Stack.build([rack], ->(_env) { flunk }) }
 
-        assert_match(/\Aplugin\.rack Boto::Plugin::RackMiddlewareTest::NoArguments \(config\/plugins\.rb:4\): /, error.message)
+        assert_match(%r{\Aplugin\.rack Boto::Plugin::RackMiddlewareTest::NoArguments \(config/plugins\.rb:4\): },
+                     error.message)
         assert_match(/wrong number of arguments/, error.message)
       end
 
@@ -151,8 +152,8 @@ module Boto
         Recorder.new(env_name: "test", label: label)
       end
 
-      def build_rack(middleware, **options)
-        RackMiddleware.new(env_name: "test", middleware: middleware, **options)
+      def build_rack(middleware, **)
+        RackMiddleware.new(env_name: "test", middleware: middleware, **)
       end
     end
   end

@@ -170,7 +170,8 @@ class OpenAPITest < Minitest::Test
     assert_equal %w[query], path.keys
     assert_equal "Search", query["operationId"]
     assert_equal(
-      { "required" => true, "content" => { JSON_CONTENT => { "schema" => { "$ref" => "#{REF_PREFIX}UserInputSchema" } } } },
+      { "required" => true,
+        "content" => { JSON_CONTENT => { "schema" => { "$ref" => "#{REF_PREFIX}UserInputSchema" } } } },
       query["requestBody"]
     )
     assert_equal(
@@ -218,7 +219,8 @@ class OpenAPITest < Minitest::Test
   end
 
   def problem_response(description)
-    { "description" => description, "content" => { PROBLEM_CONTENT => { "schema" => { "$ref" => "#{REF_PREFIX}Problem" } } } }
+    { "description" => description,
+      "content" => { PROBLEM_CONTENT => { "schema" => { "$ref" => "#{REF_PREFIX}Problem" } } } }
   end
 
   def collect_refs(node, found = [])

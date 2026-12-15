@@ -39,8 +39,8 @@ module Boto
       body = { "event" => event.to_s, "data" => plain(data) }
       body["id"] = id unless id.nil?
       JSON.generate(body, strict: true)
-    rescue JSON::GeneratorError => error
-      raise ArgumentError, error.message
+    rescue JSON::GeneratorError => e
+      raise ArgumentError, e.message
     end
 
     # Models become their Hash of attributes, at any depth. Time, Date and BigDecimal are written as the schemas write

@@ -116,7 +116,7 @@ class Boto::PubSub::HelpersTest < Minitest::Test
     subscription = HelpersShop::Feed.new(env).listen("orders", :users)
 
     assert_instance_of Boto::PubSub::Subscription, subscription
-    assert_equal ["orders", "users"], subscription.channels
+    assert_equal %w[orders users], subscription.channels
     assert_equal [subscription], env["boto.subscriptions"]
   end
 

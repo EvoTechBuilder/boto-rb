@@ -24,7 +24,7 @@ module Boto
           @returns_list = schema.is_a?(Array)
         end
 
-        attr_reader :return_schema
+        attr_reader :return_schema, :summary_text
 
         # Declares that a call may answer with a redirect (redirect_to); it is what the boot-time checks read.
         def redirects
@@ -44,8 +44,6 @@ module Boto
 
           @summary_text = text.dup.freeze
         end
-
-        attr_reader :summary_text
 
         def errors(*statuses)
           statuses.each do |status|

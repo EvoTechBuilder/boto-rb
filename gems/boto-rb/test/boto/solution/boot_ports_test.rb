@@ -53,7 +53,7 @@ class Boto::BootPortsTest < Minitest::Test
     app = build_boot(env: { "PORT" => "9999" }).app("orders")
 
     assert_nil app.port
-    assert_equal ["9999", "process"], [app.env.fetch("PORT"), app.env.source("PORT")]
+    assert_equal %w[9999 process], [app.env.fetch("PORT"), app.env.source("PORT")]
   end
 
   def test_sources_name_the_layer_of_each_value
@@ -97,7 +97,7 @@ class Boto::BootPortsTest < Minitest::Test
 
   def build_boot(env: {}, ports: {})
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root, env: env,
-                                                                            ports: ports, warn_output: StringIO.new)
+                                                                             ports: ports, warn_output: StringIO.new)
     @boots << boot
     boot
   end

@@ -53,7 +53,7 @@ module StreamAppSupport
       Boto::App.new(namespace: StreamAppShop, env_name: "production", error_output: @error_output, streams: streams)
     end
 
-    def settings(**options) = Boto::Configuration::Streams::DEFAULTS.with(**options)
+    def settings(**) = Boto::Configuration::Streams::DEFAULTS.with(**)
 
     def env_for(path, extra = {}) = Rack::MockRequest.env_for(path, extra)
   end

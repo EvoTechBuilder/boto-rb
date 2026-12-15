@@ -145,7 +145,8 @@ module Boto
 
     def test_get_and_query_on_same_path_dispatch_to_their_own_endpoint
       get_res = request_for(namespace: AppTestQuery).get("/items")
-      query_res = request_for(namespace: AppTestQuery).request("QUERY", "/items", input: "", "CONTENT_TYPE" => JSON_TYPE)
+      query_res = request_for(namespace: AppTestQuery).request("QUERY", "/items", input: "",
+                                                                                  "CONTENT_TYPE" => JSON_TYPE)
       assert_equal({ "source" => "get" }, json(get_res.body))
       assert_equal({ "source" => "query" }, json(query_res.body))
     end

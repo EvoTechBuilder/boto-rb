@@ -16,7 +16,7 @@ module Boto
     private
 
     def build_message(projects)
-      projects.map { project_block(_1) }.join(SEPARATOR)
+      projects.map { project_block(it) }.join(SEPARATOR)
     end
 
     def project_block(project)

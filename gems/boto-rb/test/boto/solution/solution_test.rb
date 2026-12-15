@@ -93,12 +93,12 @@ class Boto::SolutionTest < Minitest::Test
   end
 
   def test_ids_and_database_default_to_builtin_values
-    assert_equal [:integer, :sqlite], [diamond.ids, diamond.database]
+    assert_equal %i[integer sqlite], [diamond.ids, diamond.database]
   end
 
   def test_ids_and_database_are_kept
     result = Boto::Solution.new(name: "shop", projects: [], ids: :uuid_v7, database: :postgres)
 
-    assert_equal [:uuid_v7, :postgres], [result.ids, result.database]
+    assert_equal %i[uuid_v7 postgres], [result.ids, result.database]
   end
 end

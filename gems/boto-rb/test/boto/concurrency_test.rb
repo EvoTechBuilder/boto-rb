@@ -12,7 +12,12 @@ module Boto
     OVER_TIMEOUT = 0.2
 
     def test_results_keep_the_order_of_the_callables
-      results = Sync { Concurrency.run([-> { sleep SHORT; 1 }, -> { 2 }, -> { 3 }]) }
+      results = Sync do
+        Concurrency.run([lambda {
+          sleep SHORT
+          1
+        }, -> { 2 }, -> { 3 }])
+      end
 
       assert_equal [1, 2, 3], results
     end
@@ -20,10 +25,16 @@ module Boto
     def test_without_scheduler_callables_run_in_sequence
       calls = []
 
-      results = Concurrency.run([-> { calls << 1; :a }, -> { calls << 2; :b }])
+      results = Concurrency.run([lambda {
+        calls << 1
+        :a
+      }, lambda {
+           calls << 2
+           :b
+         }])
 
       assert_equal [1, 2], calls
-      assert_equal [:a, :b], results
+      assert_equal %i[a b], results
     end
 
     def test_with_scheduler_callables_run_in_parallel
@@ -36,7 +47,12 @@ module Boto
 
     def test_first_error_by_order_wins_even_when_a_later_block_fails_first
       error = assert_raises(RuntimeError) do
-        Sync { Concurrency.run([-> { sleep SHORT; raise "first" }, -> { raise "second" }]) }
+        Sync do
+          Concurrency.run([lambda {
+            sleep SHORT
+            raise "first"
+          }, -> { raise "second" }])
+        end
       end
 
       assert_equal "first", error.message
@@ -46,7 +62,12 @@ module Boto
       finished = false
 
       assert_raises(RuntimeError) do
-        Sync { Concurrency.run([-> { raise "boom" }, -> { sleep SHORT; finished = true }]) }
+        Sync do
+          Concurrency.run([-> { raise "boom" }, lambda {
+            sleep SHORT
+            finished = true
+          }])
+        end
       end
 
       assert finished

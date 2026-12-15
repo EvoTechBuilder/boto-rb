@@ -17,7 +17,7 @@ module Boto
     def test_cookie_names_are_frozen_strings_for_symbols_and_strings
       klass = Class.new(Boto::Endpoint) { cookie :refresh_token, "theme" }
 
-      assert_equal ["refresh_token", "theme"], klass.read_cookies
+      assert_equal %w[refresh_token theme], klass.read_cookies
       assert klass.read_cookies.all?(&:frozen?)
       assert_predicate klass, :cookies?
     end
@@ -80,8 +80,8 @@ module Boto
 
     private
 
-    def sets_cookie_only(name, **options)
-      Class.new(Boto::Endpoint) { sets_cookie name, **options }.written_cookies
+    def sets_cookie_only(name, **)
+      Class.new(Boto::Endpoint) { sets_cookie(name, **) }.written_cookies
     end
   end
 end

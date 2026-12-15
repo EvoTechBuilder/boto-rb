@@ -21,7 +21,7 @@ module Boto
       end
 
       # What the UIs need from each document: name, path and deprecated, newest version first.
-      def listing = @listing
+      attr_reader :listing
 
       def paths = @by_path.keys
 

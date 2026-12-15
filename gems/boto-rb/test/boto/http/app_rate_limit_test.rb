@@ -165,6 +165,7 @@ class Boto::AppRateLimitTest < Minitest::Test
   end
 
   def build_app(plugins)
-    Boto::App.new(namespace: AppRateLimitFakes::Shop, plugins: plugins, env_name: "production", error_output: StringIO.new)
+    Boto::App.new(namespace: AppRateLimitFakes::Shop, plugins: plugins, env_name: "production",
+                  error_output: StringIO.new)
   end
 end

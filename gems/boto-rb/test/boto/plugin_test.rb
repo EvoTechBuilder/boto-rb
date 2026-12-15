@@ -87,7 +87,7 @@ module Boto
 
       returned = with_configuration(config) do
         Boto::Plugin.configure do |plugin|
-          assert_equal ["development", "oi"], [plugin.env_name, plugin.env["GREETING"]]
+          assert_equal %w[development oi], [plugin.env_name, plugin.env["GREETING"]]
           plugin.use PluginTestPlugins::Hosts
         end
       end

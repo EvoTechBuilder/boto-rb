@@ -96,7 +96,8 @@ class Boto::Isolation::ScannerTest < Minitest::Test
   end
 
   def test_top_level_path_declaration_records_full_path_and_root
-    assert_equal [Declaration.new(constant: "Orders::X", root: "Orders", line: 1)], scan("class Orders::X; end").top_level
+    assert_equal [Declaration.new(constant: "Orders::X", root: "Orders", line: 1)],
+                 scan("class Orders::X; end").top_level
   end
 
   def test_nested_declarations_are_not_top_level
@@ -122,6 +123,6 @@ class Boto::Isolation::ScannerTest < Minitest::Test
 
     assert_equal "apps/orders/broken.rb", error.path
     assert_equal 2, error.line
-    assert_match(/\Aapps\/orders\/broken\.rb:2: /, error.message)
+    assert_match(%r{\Aapps/orders/broken\.rb:2: }, error.message)
   end
 end

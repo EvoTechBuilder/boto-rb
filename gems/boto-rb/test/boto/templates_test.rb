@@ -29,8 +29,8 @@ class Boto::TemplatesTest < Minitest::Test
     gem
   end
 
-  def assert_load_error(error_class, expected_message_part, &block)
-    error = assert_raises(error_class, &block)
+  def assert_load_error(error_class, expected_message_part, &)
+    error = assert_raises(error_class, &)
     assert_includes error.message, expected_message_part
   end
 
@@ -41,7 +41,8 @@ class Boto::TemplatesTest < Minitest::Test
     root = File.realpath(Dir.mktmpdir("old-core"))
     lib = File.join(root, "boto-rb-0.18.0", "lib")
     FileUtils.mkdir_p(File.join(lib, "boto", "templates", "library"))
-    File.write(File.join(lib, "boto", "templates", "library", "template.rb"), 'Boto::Template.define(:library) { |t| t.folder "libs" }')
+    File.write(File.join(lib, "boto", "templates", "library", "template.rb"),
+               'Boto::Template.define(:library) { |t| t.folder "libs" }')
     $LOAD_PATH.unshift(lib)
     Boto::Templates.reset!
 
@@ -65,13 +66,13 @@ class Boto::TemplatesTest < Minitest::Test
   end
 
   def test_only_http_templates_that_do_not_mount_refs_own_a_database
-assert Boto::Templates.database?(:webapi)
-assert Boto::Templates.database?(:web)
-refute Boto::Templates.database?(:library)
-refute Boto::Templates.database?(:spa)
-end
+    assert Boto::Templates.database?(:webapi)
+    assert Boto::Templates.database?(:web)
+    refute Boto::Templates.database?(:library)
+    refute Boto::Templates.database?(:spa)
+  end
 
-def test_only_spa_has_frontend
+  def test_only_spa_has_frontend
     assert Boto::Templates.frontend?(:spa)
     refute Boto::Templates.frontend?(:webapi)
   end
@@ -123,7 +124,10 @@ def test_only_spa_has_frontend
   def test_gem_template_is_found_as_a_gem_source_when_its_spec_is_loaded
     gem = fake_gem("demo" => DEMO)
     gem.activate
-    spec = Gem::Specification.new { |s| s.name = "boto-demo"; s.version = "1.0.0" }
+    spec = Gem::Specification.new do |s|
+      s.name = "boto-demo"
+      s.version = "1.0.0"
+    end
     spec.define_singleton_method(:full_gem_path) { gem.root }
     Gem.loaded_specs.store("boto-demo", spec)
 

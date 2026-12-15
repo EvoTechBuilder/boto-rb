@@ -31,6 +31,7 @@ module Boto
       )
       fields << definition
       attr_reader name
+
       name
     end
 
@@ -150,7 +151,9 @@ module Boto
         next if visited.include?(schema) || !(schema <= Boto::Schema)
 
         visited << schema
-        raise ArgumentError, format(FORM_FILE_NESTED_MESSAGE, schema_name) if schema.fields.any? { |field| file_in?(field.type) }
+        raise ArgumentError, format(FORM_FILE_NESTED_MESSAGE, schema_name) if schema.fields.any? do |field|
+          file_in?(field.type)
+        end
 
         pending.concat(schema.nested_schemas)
       end

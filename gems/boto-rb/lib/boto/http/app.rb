@@ -54,6 +54,7 @@ module Boto
     VERSION_PREFIX_MESSAGE = "route %<path>s already starts with %<prefix>s; the folder adds it, declare %<rest>s"
 
     attr_reader :title, :services, :frontends, :port, :env
+
     def_delegator :@stream_response, :observer, :stream_observer
     def_delegator :@stream_response, :observer=, :stream_observer=
 
@@ -87,7 +88,7 @@ module Boto
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @plugin_wrapper = plugins.find { |plugin| plugin.respond_to?(:wrap_plugin) }
       @stream_response = StreamResponse.new(settings: streams, error_output: error_output,
-                                           client_ip: stream_client_ip(plugins))
+                                            client_ip: stream_client_ip(plugins))
       @endpoint_runner = EndpointRunner.new(upload_max_size: upload_max_size, file_types: file_types,
                                             stream_response: @stream_response, env_name: env_name)
       @entry_builder = EntryBuilder.new(
@@ -124,7 +125,7 @@ module Boto
 
     # Every route a metric can be counted under: the endpoints first (with their operationId), then the routes and
     # labels the extensions added. Built at boot.
-    def route_labels = @route_labels
+    attr_reader :route_labels
 
     def call(env)
       response = handle(env)

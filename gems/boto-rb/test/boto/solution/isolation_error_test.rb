@@ -33,7 +33,8 @@ class Boto::IsolationErrorTest < Minitest::Test
   end
 
   def namespace_violation(project, path, line, constant, namespace)
-    Boto::Isolation::NamespaceViolation.new(project: project, path: path, line: line, constant: constant, namespace: namespace)
+    Boto::Isolation::NamespaceViolation.new(project: project, path: path, line: line, constant: constant,
+                                            namespace: namespace)
   end
 
   def test_message_lists_namespace_violations_in_their_own_block

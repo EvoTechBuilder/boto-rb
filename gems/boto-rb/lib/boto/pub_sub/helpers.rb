@@ -33,10 +33,10 @@ module Boto
 
       def deliver(plugin, channel, payload)
         plugin.store.publish(channel, payload)
-      rescue Boto::PubSub::Unavailable => error
+      rescue Boto::PubSub::Unavailable => e
         raise if plugin.on_publish_error == :raise
 
-        plugin.error_output.puts(format(PUBLISH_FAILED_LOG, channel:, detail: error.message))
+        plugin.error_output.puts(format(PUBLISH_FAILED_LOG, channel:, detail: e.message))
         0
       end
 

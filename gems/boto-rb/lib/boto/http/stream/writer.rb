@@ -101,11 +101,11 @@ module Boto
         deliver_frame(name, id, &)
       end
 
-      def deliver_frame(name, id)
+      def deliver_frame(name, id, &)
         check_open!
         raise ArgumentError, "invalid event id: #{id.inspect}" unless Format.valid_id?(id)
 
-        json = encode { yield }
+        json = encode(&)
         raise_closed! unless deliver(Format.event_frame(name, json, id))
         @last_id = id unless id.nil?
         @observer.event_sent(@route)
@@ -135,8 +135,8 @@ module Boto
         @io.write(frame)
         @io.flush
         true
-      rescue StandardError => error
-        raise unless client_failure?(error)
+      rescue StandardError => e
+        raise unless client_failure?(e)
 
         @observer.write_failed(@route)
         close_with(:client)

@@ -63,8 +63,8 @@ class Boto::BootEnvironmentTest < Minitest::Test
           "Boto::Plugin.configure { |plugin| plugin.use BootTestPlugins::Stamp }")
     boot = build_boot
 
-    assert_includes boot.app("orders", env_name: "development").plugins.map { _1.class.plugin_name }, :stamp
-    refute_includes boot.app("orders", env_name: "production").plugins.map { _1.class.plugin_name }, :stamp
+    assert_includes boot.app("orders", env_name: "development").plugins.map { it.class.plugin_name }, :stamp
+    refute_includes boot.app("orders", env_name: "production").plugins.map { it.class.plugin_name }, :stamp
   end
 
   def test_boto_env_selects_the_environment_plugins_file
@@ -99,11 +99,11 @@ class Boto::BootEnvironmentTest < Minitest::Test
 
   private
 
-  def labeled(app) = app.plugins.find { _1.is_a?(Labeled) }
+  def labeled(app) = app.plugins.find { it.is_a?(Labeled) }
 
   def build_boot(env: {})
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root,
-                                                                            env: env, warn_output: StringIO.new)
+                                                                             env: env, warn_output: StringIO.new)
     @boots << boot
     boot
   end

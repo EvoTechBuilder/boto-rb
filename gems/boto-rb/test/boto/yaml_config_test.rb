@@ -45,7 +45,7 @@ module Boto
 
     def test_missing_env_outside_the_checked_block_is_not_an_error
       block = load("development:\n  url: x\nproduction:\n  url: <%= env.fetch(\"SHOP_URL\") %>\n")
-                .fetch("development")
+              .fetch("development")
 
       check(block)
       assert_equal "x", block["url"]

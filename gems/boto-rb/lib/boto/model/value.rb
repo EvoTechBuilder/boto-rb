@@ -5,7 +5,7 @@ module Boto
     # Value semantics shared by every model: equality by fields, hashing, copies with changes and inspect.
     module Value
       def with(**changes)
-        self.class.new(**Associations.copy_values(self, changes).merge(changes))
+        self.class.new(**Associations.copy_values(self, changes), **changes)
       end
 
       def ==(other)
@@ -21,7 +21,7 @@ module Boto
       end
 
       def inspect
-        "#<#{self.class.name} #{to_h.map { |key, value| "#{key}=#{value.inspect}" }.join(" ")}>"
+        "#<#{self.class.name} #{to_h.map { |key, value| "#{key}=#{value.inspect}" }.join(' ')}>"
       end
     end
   end

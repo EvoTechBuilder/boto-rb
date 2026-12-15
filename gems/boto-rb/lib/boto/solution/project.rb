@@ -36,10 +36,8 @@ module Boto
     # Values declared on the project win; the solution fills in the rest.
     def inherit(solution_settings)
       declared = to_h
-      self.class.new(**declared.merge(
-        ids: declared[:ids] || solution_settings[:ids],
-        database: declared[:database] || solution_settings[:database]
-      ))
+      self.class.new(**declared, ids: declared[:ids] || solution_settings[:ids],
+                                 database: declared[:database] || solution_settings[:database])
     end
 
     def path

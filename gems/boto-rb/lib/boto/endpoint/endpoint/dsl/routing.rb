@@ -44,7 +44,7 @@ module Boto
         private
 
         def define_route(verb, path)
-          raise RouteError, "route already defined: #{route.join(" ")}" if route
+          raise RouteError, "route already defined: #{route.join(' ')}" if route
           unless path.is_a?(String) && path.start_with?("/")
             raise ArgumentError, "path must start with /: #{path.inspect}"
           end

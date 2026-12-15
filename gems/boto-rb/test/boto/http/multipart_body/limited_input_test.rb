@@ -34,7 +34,7 @@ module Boto
       end
 
       def test_each_yields_lines_within_limit
-        assert_equal ["ab\n", "cd\n"], limited("ab\ncd\n", 10).each.to_a
+        assert_equal %W[ab\n cd\n], limited("ab\ncd\n", 10).each.to_a
       end
 
       def test_each_past_limit_raises

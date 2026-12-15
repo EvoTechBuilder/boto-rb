@@ -80,7 +80,7 @@ module Boto
       end
 
       def check_inverse!(owner, target, foreign_key)
-        return if target.associations.any? { _1.belongs_to? && _1.key == foreign_key }
+        return if target.associations.any? { it.belongs_to? && it.key == foreign_key }
 
         raise ArgumentError, "#{owner}.#{name}: #{target} has no belongs_to with key #{foreign_key}"
       end

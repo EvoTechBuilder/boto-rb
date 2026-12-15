@@ -76,12 +76,12 @@ class Boto::Plugins::PubSubTest < Minitest::Test
     plugins.each(&:stop)
     plugins.each(&:stop)
 
-    refute store.available?
+    refute_predicate store, :available?
     assert_equal 0, store.channel_count
   end
 
   def test_has_no_request_handling
-    refute build.handles_requests?
+    refute_predicate build, :handles_requests?
   end
 
   # Stands for a store whose Redis is down: it reports itself unavailable.
@@ -110,7 +110,7 @@ class Boto::Plugins::PubSubTest < Minitest::Test
 
   private
 
-  def build(**options)
-    Boto::Plugins::PubSub.new(env_name: "test", **options)
+  def build(**)
+    Boto::Plugins::PubSub.new(env_name: "test", **)
   end
 end

@@ -111,7 +111,7 @@ module Boto
       excluded = ignored + [views_root]
       source_children
         .reject { |path| excluded.include?(path) || File.basename(path).start_with?(HIDDEN_PREFIX) }
-        .map { project_relative(_1) }
+        .map { project_relative(it) }
         .sort
     end
 
@@ -164,13 +164,13 @@ module Boto
     end
 
     def root_ruby_files
-      [@dir, source_root].uniq.flat_map { |root| Dir.glob(RUBY_FILES, base: root).map { File.join(root, _1) } }
+      [@dir, source_root].uniq.flat_map { |root| Dir.glob(RUBY_FILES, base: root).map { File.join(root, it) } }
     end
 
     def source_children
       return [] unless File.directory?(source_root)
 
-      Dir.children(source_root).map { File.join(source_root, _1) }.select { File.directory?(_1) }
+      Dir.children(source_root).map { File.join(source_root, it) }.select { File.directory?(it) }
     end
   end
 end

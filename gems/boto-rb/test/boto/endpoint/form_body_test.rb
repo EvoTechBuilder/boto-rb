@@ -119,8 +119,8 @@ module Boto
     end
 
     def test_form_body_is_false_by_default
-      refute FormBodyShop::Plain.form_body?
-      assert FormBodyShop::Create.form_body?
+      refute_predicate FormBodyShop::Plain, :form_body?
+      assert_predicate FormBodyShop::Create, :form_body?
     end
   end
 end

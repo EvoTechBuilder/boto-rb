@@ -45,7 +45,7 @@ class Boto::BootEnvTest < Minitest::Test
     build_boot(env: { "LAYERED" => "process" }).app("orders")
     env = Orders.app.env
 
-    assert_equal ["process", "project", "solution"],
+    assert_equal %w[process project solution],
                  [env["LAYERED"], env["PROJECT_OVER_SOLUTION"], env["SOLUTION_ONLY"]]
   end
 
@@ -110,8 +110,8 @@ class Boto::BootEnvTest < Minitest::Test
 
   def build_boot(env: {}, process_env: nil)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root, env: env,
-                                                                            process_env: process_env,
-                                                                            warn_output: StringIO.new)
+                                                                             process_env: process_env,
+                                                                             warn_output: StringIO.new)
     @boots << boot
     boot
   end

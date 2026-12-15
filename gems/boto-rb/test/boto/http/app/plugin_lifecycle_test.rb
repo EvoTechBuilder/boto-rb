@@ -48,7 +48,7 @@ class Boto::AppPluginLifecycleTest < Minitest::Test
     lifecycle.start(:the_app)
     lifecycle.start(:the_app)
 
-    assert_equal [[:attach, :a], [:attach, :b], [:start, :a], [:start, :b]], @events
+    assert_equal [%i[attach a], %i[attach b], %i[start a], %i[start b]], @events
   end
 
   def test_stop_runs_in_reverse_order
@@ -56,7 +56,7 @@ class Boto::AppPluginLifecycleTest < Minitest::Test
     lifecycle.start(:the_app)
     lifecycle.stop
 
-    assert_equal [[:stop, :b], [:stop, :a]], @events.last(2)
+    assert_equal [%i[stop b], %i[stop a]], @events.last(2)
   end
 
   def test_drain_tells_each_plugin_once
@@ -64,7 +64,7 @@ class Boto::AppPluginLifecycleTest < Minitest::Test
     lifecycle.drain!
     lifecycle.drain!
 
-    assert_equal [[:drain, :a], [:drain, :b]], @events
+    assert_equal [%i[drain a], %i[drain b]], @events
   end
 
   def test_failing_start_stops_the_started_plugins_and_raises_boot_error
@@ -73,7 +73,7 @@ class Boto::AppPluginLifecycleTest < Minitest::Test
     error = assert_raises(Boto::App::BootError) { lifecycle.start(:the_app) }
 
     assert_equal "plugin :failing failed to start: RuntimeError: boom", error.message
-    assert_includes @events, [:stop, :a]
+    assert_includes @events, %i[stop a]
   end
 
   def test_failing_stop_is_logged_not_raised

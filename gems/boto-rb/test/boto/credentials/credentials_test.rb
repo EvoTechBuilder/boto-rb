@@ -7,7 +7,8 @@ module Boto
     SECRET = "s3cret"
 
     def setup
-      @credentials = Credentials.new({ "aws" => { "key" => SECRET, "tags" => ["a"] }, "flag" => nil }, project: "pedidos")
+      @credentials = Credentials.new({ "aws" => { "key" => SECRET, "tags" => ["a"] }, "flag" => nil },
+                                     project: "pedidos")
     end
 
     def test_fetch_returns_the_value_by_path

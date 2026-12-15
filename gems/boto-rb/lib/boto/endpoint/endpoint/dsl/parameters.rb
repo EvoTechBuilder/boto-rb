@@ -5,8 +5,8 @@ module Boto
     module Dsl
       # Typed params declared on the class. Shared by endpoints and views; the body belongs to endpoints only.
       module Parameters
-        def param(name, type, **options)
-          params.declare(name, type, **options)
+        def param(name, type, **)
+          params.declare(name, type, **)
         end
 
         def params

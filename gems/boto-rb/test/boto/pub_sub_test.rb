@@ -97,7 +97,7 @@ module Boto
       assert PubSub.valid_id?("x" * PubSub::MAX_ID_BYTES)
       refute PubSub.valid_id?("x" * (PubSub::MAX_ID_BYTES + 1))
       assert PubSub.valid_id?("é" * (PubSub::MAX_ID_BYTES / 2))
-      refute PubSub.valid_id?("é" * (PubSub::MAX_ID_BYTES / 2 + 1))
+      refute PubSub.valid_id?("é" * ((PubSub::MAX_ID_BYTES / 2) + 1))
     end
 
     def test_valid_id_refuses_other_types

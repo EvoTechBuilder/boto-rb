@@ -109,7 +109,7 @@ module Boto
       application.start
       application.stop
 
-      assert_equal [[:alpha, :start], [:beta, :start], [:beta, :stop], [:alpha, :stop]], @log
+      assert_equal [%i[alpha start], %i[beta start], %i[beta stop], %i[alpha stop]], @log
     end
 
     def test_start_and_stop_twice_call_each_plugin_once
@@ -117,7 +117,7 @@ module Boto
       2.times { application.start }
       2.times { application.stop }
 
-      assert_equal [[:alpha, :start], [:alpha, :stop]], @log
+      assert_equal [%i[alpha start], %i[alpha stop]], @log
     end
 
     def test_stop_without_start_does_nothing
@@ -133,7 +133,7 @@ module Boto
 
       assert_equal "plugin :broken failed to start: RuntimeError: boom", error.message
       assert_kind_of RuntimeError, error.cause
-      assert_equal [[:alpha, :start], [:beta, :start], [:beta, :stop], [:alpha, :stop]], @log
+      assert_equal [%i[alpha start], %i[beta start], %i[beta stop], %i[alpha stop]], @log
     end
 
     def test_failing_stop_is_logged_and_other_plugins_still_stop
@@ -143,7 +143,7 @@ module Boto
       application.stop
 
       assert_includes @error_output.string, "RuntimeError: stop boom"
-      assert_equal [[:alpha, :start], [:unstoppable, :start], [:beta, :start], [:beta, :stop], [:alpha, :stop]], @log
+      assert_equal [%i[alpha start], %i[unstoppable start], %i[beta start], %i[beta stop], %i[alpha stop]], @log
     end
 
     def test_authenticate_instance_is_started_and_stopped
@@ -152,7 +152,7 @@ module Boto
       application.start
       application.stop
 
-      assert_equal [:start, :stop], auth.events
+      assert_equal %i[start stop], auth.events
     end
 
     def test_plugin_without_its_own_start_and_stop_is_a_no_op
@@ -160,7 +160,7 @@ module Boto
       application.start
       application.stop
 
-      assert_equal [[:alpha, :start], [:alpha, :stop]], @log
+      assert_equal [%i[alpha start], %i[alpha stop]], @log
       assert_empty @error_output.string
     end
 
@@ -168,7 +168,7 @@ module Boto
       application = app(plugins: [tracked(AppLifecycleFakes::Attached)])
       application.start
 
-      assert_equal [[:attached, :attach], [:attached, :start]], @log
+      assert_equal [%i[attached attach], %i[attached start]], @log
     end
 
     def test_drain_reaches_each_plugin_once_however_often_it_is_called
@@ -176,7 +176,7 @@ module Boto
       application.drain!
       application.drain!
 
-      assert_equal [[:draining, :drain]], @log
+      assert_equal [%i[draining drain]], @log
     end
 
     def test_plugins_lists_the_lifecycle_plugins_in_order

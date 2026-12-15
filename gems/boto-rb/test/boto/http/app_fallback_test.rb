@@ -46,7 +46,7 @@ class AppFallbackTest < Minitest::Test
     calls = @fallback_calls
     lambda do |env|
       calls << env["PATH_INFO"]
-      [200, FALLBACK_HEADERS, ["fallback global=#{env["x.global"].inspect} endpoint=#{env["x.endpoint"].inspect}"]]
+      [200, FALLBACK_HEADERS, ["fallback global=#{env['x.global'].inspect} endpoint=#{env['x.endpoint'].inspect}"]]
     end
   end
 

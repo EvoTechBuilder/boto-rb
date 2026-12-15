@@ -23,7 +23,7 @@ class Boto::BootGatewayTest < Minitest::Test
     @template_gem.write("edge", GATEWAY_SOURCE)
     @template_gem.activate
     @root = Dir.mktmpdir("boto-gateway")
-    FileUtils.mkdir_p(%w[apps libs].map { File.join(@root, _1) })
+    FileUtils.mkdir_p(%w[apps libs].map { File.join(@root, it) })
     FileUtils.mkdir_p(File.join(@root, "apps/painel"))
     write("apps/catalogo/config/app.rb", "Boto.configure { |app| }\n")
     write("apps/pedidos/config/app.rb", "Boto.configure { |app| }\n")
@@ -41,7 +41,7 @@ class Boto::BootGatewayTest < Minitest::Test
     app = @boot.app("borda", env_name: ENV_NAME)
 
     assert_equal %w[catalogo pedidos], app.services.keys
-    assert(app.services.values.all? { _1.is_a?(Boto::App) })
+    assert(app.services.values.all? { it.is_a?(Boto::App) })
   end
 
   def test_app_of_a_ref_is_not_mounted_twice

@@ -88,7 +88,7 @@ class Boto::BootCredentialsTest < Minitest::Test
 
     plugin = build_boot.configuration("orders", env_name: "production").plugin(:keyed)
 
-    assert_equal ["own", "production"], [plugin.credentials, plugin.project_credentials.fetch(:label)]
+    assert_equal %w[own production], [plugin.credentials, plugin.project_credentials.fetch(:label)]
   end
 
   def test_project_context_reads_the_same_credentials
@@ -149,7 +149,7 @@ class Boto::BootCredentialsTest < Minitest::Test
 
   def build_boot(env: {}, warn_output: StringIO.new)
     boot = Boto::Boot.new(Boto::Botofile.load(File.join(@root, "Botofile")), root: @root,
-                                                                            env: env, warn_output: warn_output)
+                                                                             env: env, warn_output: warn_output)
     @boots << boot
     boot
   end

@@ -48,7 +48,8 @@ module Boto
     end
 
     def test_malformed_multipart_raises_bad_request
-      env = Rack::MockRequest.env_for("/", method: "POST", input: "x", "CONTENT_TYPE" => "multipart/form-data; boundary=")
+      env = Rack::MockRequest.env_for("/", method: "POST", input: "x",
+                                           "CONTENT_TYPE" => "multipart/form-data; boundary=")
       assert_raises(Boto::Error::BadRequest) { parse(env) }
     end
 

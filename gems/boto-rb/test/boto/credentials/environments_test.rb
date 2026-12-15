@@ -27,7 +27,8 @@ module Boto
       hash = { "staging" => { "host" => "stg" }, "production" => { "host" => "prod" }, "common" => 1 }
       names = NAMES + ["staging"]
 
-      assert_equal({ "host" => "stg", "common" => 1 }, Credentials::Environments.merge(hash, env_name: "staging", names:))
+      assert_equal({ "host" => "stg", "common" => 1 },
+                   Credentials::Environments.merge(hash, env_name: "staging", names:))
     end
 
     def test_non_mapping_block_raises_invalid_content

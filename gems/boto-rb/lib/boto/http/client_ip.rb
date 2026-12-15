@@ -7,7 +7,7 @@ module Boto
   class ClientIp
     # Loopback, private and link-local ranges: the usual place of an ingress or a load balancer inside the network.
     PRIVATE_NETWORKS = %w[127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 ::1/128 fc00::/7
-                          fe80::/10].map { IPAddr.new(_1) }.freeze
+                          fe80::/10].map { IPAddr.new(it) }.freeze
 
     # True for an address in PRIVATE_NETWORKS; false for a public one or one that does not parse.
     def self.private?(address)

@@ -86,12 +86,13 @@ end
 module Boto
   module Plugins
     class OpenAPITest < Minitest::Test
-      def plugin(**options)
-        Boto::Plugins::OpenAPI.new(env_name: "production", **options)
+      def plugin(**)
+        Boto::Plugins::OpenAPI.new(env_name: "production", **)
       end
 
       def app(plugins: [plugin], namespace: OpenAPIPluginFakes::Shop, env_name: "production")
-        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name, error_output: StringIO.new).tap(&:start)
+        Boto::App.new(namespace: namespace, plugins: plugins, env_name: env_name,
+                      error_output: StringIO.new).tap(&:start)
       end
 
       def get(application, path, headers = {})
@@ -139,9 +140,12 @@ module Boto
       end
 
       def test_title_and_description_are_in_the_served_info
-        application = app(plugins: [plugin(title: "Pedidos API", description: "Pedidos, pagamentos e entregas.", version: "1.4.0")])
+        application = app(plugins: [plugin(title: "Pedidos API", description: "Pedidos, pagamentos e entregas.",
+                                           version: "1.4.0")])
         info = JSON.parse(get(application, "/openapi.json").body)["info"]
-        assert_equal({ "title" => "Pedidos API", "description" => "Pedidos, pagamentos e entregas.", "version" => "1.4.0" }, info)
+        assert_equal(
+          { "title" => "Pedidos API", "description" => "Pedidos, pagamentos e entregas.", "version" => "1.4.0" }, info
+        )
       end
 
       def test_default_title_is_the_namespace_and_info_has_no_description
@@ -182,7 +186,9 @@ module Boto
       end
 
       def test_auth_without_token_is_unauthorized
-        assert_equal 401, get(app(plugins: [plugin, OpenAPIPluginFakes::Auth.new(env_name: "production")]), "/openapi.json").status
+        assert_equal 401,
+                     get(app(plugins: [plugin, OpenAPIPluginFakes::Auth.new(env_name: "production")]),
+                         "/openapi.json").status
       end
 
       def test_auth_with_wrong_token_is_unauthorized
@@ -275,8 +281,8 @@ module Boto
         assert_same first[2].first, second[2].first
       end
 
-      def versioned_app(**options)
-        app(namespace: OpenAPIPluginFakes::Versioned, **options)
+      def versioned_app(**)
+        app(namespace: OpenAPIPluginFakes::Versioned, **)
       end
 
       def test_version_documents_sit_next_to_a_custom_path
@@ -313,7 +319,7 @@ module Boto
         versioned_app(plugins: [openapi])
 
         expected = [["v2", "/openapi/v2.json", false], ["v1", "/openapi/v1.json", false], [nil, "/openapi.json", false]]
-        assert_equal expected, openapi.documents.map { [_1[:name], _1[:path], _1[:deprecated]] }
+        assert_equal expected, openapi.documents.map { [it[:name], it[:path], it[:deprecated]] }
       end
 
       def test_documents_mark_a_deprecated_version
@@ -321,7 +327,7 @@ module Boto
         Boto::App.new(namespace: OpenAPIPluginFakes::Versioned, plugins: [openapi], env_name: "production",
                       error_output: StringIO.new, api_versions: { v1: { deprecated: true } }).tap(&:start)
 
-        assert_equal true, openapi.documents.find { _1[:name] == "v1" }[:deprecated]
+        assert_equal true, openapi.documents.find { it[:name] == "v1" }[:deprecated]
       end
 
       def test_documents_are_empty_before_the_plugin_is_attached

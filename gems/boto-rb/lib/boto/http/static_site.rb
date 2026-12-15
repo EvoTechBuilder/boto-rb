@@ -52,10 +52,16 @@ module Boto
     private
 
     def read_index
-      raise Boto::App::BootError, "static site: dist directory not found: #{@dist_dir} (run the Vite build first)" unless Dir.exist?(@dist_dir)
+      unless Dir.exist?(@dist_dir)
+        raise Boto::App::BootError,
+              "static site: dist directory not found: #{@dist_dir} (run the Vite build first)"
+      end
 
       index = File.join(@dist_dir, INDEX_FILE)
-      raise Boto::App::BootError, "static site: #{INDEX_FILE} not found in #{@dist_dir} (run the Vite build first)" unless File.file?(index)
+      unless File.file?(index)
+        raise Boto::App::BootError,
+              "static site: #{INDEX_FILE} not found in #{@dist_dir} (run the Vite build first)"
+      end
 
       File.binread(index).freeze
     end

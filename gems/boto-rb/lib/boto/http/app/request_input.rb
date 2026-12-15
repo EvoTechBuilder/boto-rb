@@ -63,7 +63,7 @@ module Boto
       def file_type_error(name, patterns, file)
         return if file.nil? || FormFile::Sniffer.match?(file.content_type, patterns)
 
-        { param: name, message: "must be one of: #{patterns.join(", ")}" }
+        { param: name, message: "must be one of: #{patterns.join(', ')}" }
       end
 
       def body_errors(errors)

@@ -30,8 +30,8 @@ class ConfigurationStreamsTest < Minitest::Test
   end
 
   def test_streams_accepts_float_durations
-    assert_equal 0.5, config.streams(heartbeat: 0.5).streams.heartbeat
-    assert_equal 1.5, config.streams(max_duration: 1.5).streams.max_duration
+    assert_in_delta(0.5, config.streams(heartbeat: 0.5).streams.heartbeat)
+    assert_in_delta(1.5, config.streams(max_duration: 1.5).streams.max_duration)
   end
 
   def test_streams_keeps_the_options_it_does_not_name

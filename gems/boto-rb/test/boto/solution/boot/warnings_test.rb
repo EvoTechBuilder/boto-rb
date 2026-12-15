@@ -24,8 +24,8 @@ class BootWarningsTest < Minitest::Test
   end
 
   def test_each_key_keeps_its_own_message
-    @warnings.once([:api, :use], "use")
-    @warnings.once([:api, :environment], "environment")
+    @warnings.once(%i[api use], "use")
+    @warnings.once(%i[api environment], "environment")
 
     assert_equal "use\nenvironment\n", @output.string
   end

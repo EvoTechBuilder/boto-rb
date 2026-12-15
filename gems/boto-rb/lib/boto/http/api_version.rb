@@ -34,6 +34,7 @@ module Boto
       return if sunset.nil?
 
       raise ArgumentError, format(SUNSET_WITHOUT_DEPRECATED_MESSAGE, name: name) unless deprecated
+
       parse_sunset!(name, sunset)
     end
 

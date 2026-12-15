@@ -5,10 +5,10 @@ module Boto
   # or whose src/ layout has code folders outside it.
   class Layout
     def self.check!(solution, root:)
-      legacy = solution.projects.select { legacy?(_1, root) }
+      legacy = solution.projects.select { legacy?(it, root) }
       raise LegacyLayoutError.new(legacy) unless legacy.empty?
 
-      mixed = solution.projects.filter_map { mixed_entry(_1, root) }.to_h
+      mixed = solution.projects.filter_map { mixed_entry(it, root) }.to_h
       raise MixedLayoutError.new(mixed) unless mixed.empty?
     end
 

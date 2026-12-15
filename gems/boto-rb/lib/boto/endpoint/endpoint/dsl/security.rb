@@ -21,7 +21,7 @@ module Boto
           @authentication = [plugin_name(strategy), options.freeze].freeze
         end
 
-        attr_reader :authentication
+        attr_reader :authentication, :authorization, :authorization_keys
 
         # The block receives the principal first, then the keywords it declares (see authorize_keys).
         def authorize(&block)
@@ -30,8 +30,6 @@ module Boto
 
           @authorization = block
         end
-
-        attr_reader :authorization, :authorization_keys
 
         private
 

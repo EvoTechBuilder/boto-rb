@@ -65,7 +65,7 @@ module Boto
     end
 
     def product(**overrides)
-      ModelTestShop::Product.new(**{ name: "Café", price: BigDecimal("12.5") }.merge(overrides))
+      ModelTestShop::Product.new(name: "Café", price: BigDecimal("12.5"), **overrides)
     end
 
     def test_new_builds_frozen_model_with_readers
@@ -123,12 +123,14 @@ module Boto
     end
 
     def test_float_rejects_integer
-      assert_equal [[:score, "must be a Float"]], invalid_errors(ModelTestShop::Event, on: Date.today, at: Time.now, score: 1)
+      assert_equal [[:score, "must be a Float"]],
+                   invalid_errors(ModelTestShop::Event, on: Date.today, at: Time.now, score: 1)
     end
 
     def test_boolean_accepts_only_true_and_false
       assert_equal false, ModelTestShop::Tag.new(code: "a", rank: 1, active: false).active
-      assert_equal [[:active, "must be true or false"]], invalid_errors(ModelTestShop::Tag, code: "a", rank: 1, active: "true")
+      assert_equal [[:active, "must be true or false"]],
+                   invalid_errors(ModelTestShop::Tag, code: "a", rank: 1, active: "true")
     end
 
     def test_date_and_time_reject_strings
@@ -140,13 +142,15 @@ module Boto
     end
 
     def test_json_accepts_hash_and_array_only
-      assert_equal({ "a" => 1 }, ModelTestShop::Event.new(on: Date.today, at: Time.now, score: 1.0, payload: { "a" => 1 }).payload)
+      assert_equal({ "a" => 1 },
+                   ModelTestShop::Event.new(on: Date.today, at: Time.now, score: 1.0, payload: { "a" => 1 }).payload)
       assert_equal [[:payload, "must be a Hash or an Array"]],
                    invalid_errors(ModelTestShop::Event, on: Date.today, at: Time.now, score: 1.0, payload: "{}")
     end
 
     def test_string_rejects_symbol
-      assert_equal [[:name, "must be a String"]], invalid_errors(ModelTestShop::Product, name: :cafe, price: BigDecimal("1"))
+      assert_equal [[:name, "must be a String"]],
+                   invalid_errors(ModelTestShop::Product, name: :cafe, price: BigDecimal("1"))
     end
 
     def test_number_min_and_max_are_checked
@@ -157,11 +161,13 @@ module Boto
     def test_string_length_and_pattern_are_checked
       assert_equal [[:name, "must have at most 120 characters"]],
                    invalid_errors(ModelTestShop::Product, name: "a" * 121, price: BigDecimal("1"))
-      assert_equal [[:code, "must match the pattern"]], invalid_errors(ModelTestShop::Tag, code: "ABC", rank: 1, active: true)
+      assert_equal [[:code, "must match the pattern"]],
+                   invalid_errors(ModelTestShop::Tag, code: "ABC", rank: 1, active: true)
     end
 
     def test_enum_is_checked
-      assert_equal [[:rank, "must be one of: 1, 2, 3"]], invalid_errors(ModelTestShop::Tag, code: "a", rank: 4, active: true)
+      assert_equal [[:rank, "must be one of: 1, 2, 3"]],
+                   invalid_errors(ModelTestShop::Tag, code: "a", rank: 4, active: true)
     end
 
     def test_implicit_fields_with_integer_ids
@@ -360,7 +366,7 @@ module Boto
       klass = Class.new(Boto::Model) { field :x, Integer }
       klass.prepare!(ids: :uuid_v4)
 
-      assert_equal Boto::Uuid, klass.compile!.field_definitions.find { _1.name == :id }.type
+      assert_equal Boto::Uuid, klass.compile!.field_definitions.find { it.name == :id }.type
       assert_equal :uuid_v4, klass.ids
     end
 

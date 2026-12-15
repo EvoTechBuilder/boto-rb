@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "set"
-
 module Boto
   # Checks that each project only uses the namespaces of projects it references directly.
   module Isolation
@@ -16,12 +14,12 @@ module Boto
 
     def self.check(solution, root:, projects: nil)
       owners = namespace_owners(solution)
-      selected = projects ? projects.map { solution.project(_1) } : solution.projects
+      selected = projects ? projects.map { solution.project(it) } : solution.projects
       selected.flat_map { |project| project_violations(project, owners, root) }.sort_by(&SORT_KEYS)
     end
 
     def self.namespace_owners(solution)
-      solution.projects.to_h { [_1.namespace_name, _1.name] }
+      solution.projects.to_h { [it.namespace_name, it.name] }
     end
 
     def self.project_violations(project, owners, root)
@@ -71,10 +69,10 @@ module Boto
     def self.source_paths(project, root)
       dir = File.join(root, project.path)
       layout = ProjectLayout.new(project, dir: dir)
-      ignored = layout.ignored - SCANNED_RESERVED.map { File.join(dir, _1) }
+      ignored = layout.ignored - SCANNED_RESERVED.map { File.join(dir, it) }
 
       (layout.code_dirs + SCANNED_RESERVED).flat_map do |folder|
-        Dir.glob(RUBY_GLOB, base: File.join(dir, folder)).map { File.join(project.path, folder, _1) }
+        Dir.glob(RUBY_GLOB, base: File.join(dir, folder)).map { File.join(project.path, folder, it) }
       end.reject { |path| ignored_file?(File.join(root, path), ignored) }.sort
     end
 

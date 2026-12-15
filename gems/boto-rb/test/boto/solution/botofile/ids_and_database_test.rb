@@ -9,8 +9,8 @@ class Boto::BotofileIdsDatabaseTest < Minitest::Test
   def test_ids_and_database_default_without_declaration
     solution = Boto::Botofile.parse(VALID)
 
-    assert_equal [:integer, :sqlite], [solution.ids, solution.database]
-    assert_equal [:integer, :sqlite], [solution.project("orders").ids, solution.project("orders").database]
+    assert_equal %i[integer sqlite], [solution.ids, solution.database]
+    assert_equal %i[integer sqlite], [solution.project("orders").ids, solution.project("orders").database]
   end
 
   def test_solution_ids_and_database_apply_to_projects_without_block
@@ -22,8 +22,8 @@ class Boto::BotofileIdsDatabaseTest < Minitest::Test
     BOTO
     solution = Boto::Botofile.parse(source)
 
-    assert_equal [:uuid_v7, :sqlite], [solution.ids, solution.database]
-    assert_equal [:uuid_v7, :sqlite], [solution.project("domain").ids, solution.project("domain").database]
+    assert_equal %i[uuid_v7 sqlite], [solution.ids, solution.database]
+    assert_equal %i[uuid_v7 sqlite], [solution.project("domain").ids, solution.project("domain").database]
   end
 
   def test_project_block_overrides_solution_and_other_projects_keep_inheriting
@@ -39,9 +39,9 @@ class Boto::BotofileIdsDatabaseTest < Minitest::Test
     BOTO
     solution = Boto::Botofile.parse(source)
 
-    assert_equal [:uuid_v7, :sqlite], [solution.ids, solution.database]
-    assert_equal [:integer, :postgres], [solution.project("legado").ids, solution.project("legado").database]
-    assert_equal [:uuid_v7, :sqlite], [solution.project("catalogo").ids, solution.project("catalogo").database]
+    assert_equal %i[uuid_v7 sqlite], [solution.ids, solution.database]
+    assert_equal %i[integer postgres], [solution.project("legado").ids, solution.project("legado").database]
+    assert_equal %i[uuid_v7 sqlite], [solution.project("catalogo").ids, solution.project("catalogo").database]
   end
 
   def test_project_block_generators_tests_false

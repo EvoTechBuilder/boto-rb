@@ -40,7 +40,9 @@ end
 class Boto::App::BuilderTest < Minitest::Test
   EXTENSION = lambda do |builder|
     entry = builder.endpoint(BuilderTestExtra::Page)
-    builder.raw("GET", "/raw/:name", ->(env) { [200, { "content-type" => "text/plain" }, [env[Boto::App::PATH_PARAMS_KEY][:name]]] })
+    builder.raw("GET", "/raw/:name", lambda { |env|
+      [200, { "content-type" => "text/plain" }, [env[Boto::App::PATH_PARAMS_KEY][:name]]]
+    })
     builder.raw("POST", "/run", ->(env) { builder.run(entry, {}, env) })
     builder.endpoint(BuilderTestExtra::Html)
   end

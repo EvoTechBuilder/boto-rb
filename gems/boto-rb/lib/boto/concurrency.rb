@@ -31,15 +31,15 @@ module Boto
       callables.each_with_index do |callable, index|
         Fiber.schedule { queue << outcome(index, callable) }
       end
-      deadline = timeout && Process.clock_gettime(CLOCK) + timeout
+      deadline = timeout && (Process.clock_gettime(CLOCK) + timeout)
       outcomes = Array.new(callables.size) { pop_outcome(queue, deadline, timeout) }
       unwrap(outcomes)
     end
 
     def self.outcome(index, callable)
       Outcome.new(index: index, value: callable.call, error: nil)
-    rescue StandardError => error
-      Outcome.new(index: index, value: nil, error: error)
+    rescue StandardError => e
+      Outcome.new(index: index, value: nil, error: e)
     end
 
     # One deadline shared by all pops, so the total wait never exceeds timeout.

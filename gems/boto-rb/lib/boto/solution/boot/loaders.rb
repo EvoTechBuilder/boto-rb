@@ -17,15 +17,15 @@ module Boto
       end
 
       # The block runs after the loaders are set up and before the eager load (see Boot#load).
-      def load_projects(names, created, &before_eager_load)
-        loaders = names.map { loader_for(_1) }
+      def load_projects(names, created, &)
+        loaders = names.map { loader_for(it) }
         loaders.each(&:setup)
         yield if block_given?
         loaders.each(&:eager_load)
-        names.each { prepare_models(_1) }
-      rescue Zeitwerk::NameError => error
+        names.each { prepare_models(it) }
+      rescue Zeitwerk::NameError => e
         discard(created)
-        raise loaders.filter_map { _1.misnamed_middleware(error) }.first || error
+        raise loaders.filter_map { it.misnamed_middleware(e) }.first || e
       rescue StandardError
         discard(created)
         raise
@@ -35,7 +35,7 @@ module Boto
       # later, after the plugins had the chance to give them their id and timestamps from the database.
       def prepare_models(name)
         ids = @solution.project(name).ids
-        Model::Discovery.models_in(loader_for(name).namespace).reject(&:compiled?).each { _1.prepare!(ids:) }
+        Model::Discovery.models_in(loader_for(name).namespace).reject(&:compiled?).each { it.prepare!(ids:) }
       end
 
       def compile_models(name)
@@ -44,7 +44,7 @@ module Boto
 
       # Without the eager load: the constants resolve on use, so config/plugins.rb can name the project's classes.
       def setup_projects(names)
-        names.each { loader_for(_1).setup }
+        names.each { loader_for(it).setup }
       end
 
       # Another boot of this process (boto run keeps one per server) already autoloads it: a second loader would

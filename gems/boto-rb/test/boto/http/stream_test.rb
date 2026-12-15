@@ -76,7 +76,7 @@ class StreamTest < Minitest::Test
     assert io.text.start_with?("retry: 3000\n\n")
     assert_includes io.text, "event: status\ndata: {\"status\":\"ok\"}\n\n"
     assert io.text.end_with?(Boto::Stream::Format::END_EVENT)
-    assert io.closed?
+    assert_predicate io, :closed?
     assert_equal 0, registry.count
     assert_equal [[:closed, ROUTE, :end, 0.0]], observer.closed_calls
   end
@@ -95,7 +95,7 @@ class StreamTest < Minitest::Test
     assert_includes log.string, ROUTE
     assert_includes log.string, "RuntimeError"
     assert_equal [[:closed, ROUTE, :error, 0.0]], observer.closed_calls
-    assert io.closed?
+    assert_predicate io, :closed?
     assert_equal 0, registry.count
   end
 
@@ -106,7 +106,7 @@ class StreamTest < Minitest::Test
 
     stream.close
 
-    assert sub.closed?
+    assert_predicate sub, :closed?
     assert_equal :end, sub.close_reason
     assert_equal 0, registry.count
     assert_empty observer.calls, "a stream that never opened is not reported"
@@ -161,7 +161,7 @@ class StreamTest < Minitest::Test
 
     assert_equal :overflow, sub.close_reason
     assert_equal [[:closed, ROUTE, :overflow, 0.0]], observer.closed_calls
-    assert io.closed?
+    assert_predicate io, :closed?
   end
 
   def test_drain_while_forwarding_ends_the_stream_with_shutdown
@@ -179,7 +179,7 @@ class StreamTest < Minitest::Test
 
     assert_equal :shutdown, sub.close_reason
     assert_equal [[:closed, ROUTE, :shutdown, 0.0]], observer.closed_calls
-    assert io.closed?
+    assert_predicate io, :closed?
     assert_equal 0, registry.count
   end
 end

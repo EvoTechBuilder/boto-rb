@@ -67,7 +67,8 @@ class OpenAPISecurityTest < Minitest::Test
   end
 
   def problem_response(description)
-    { "description" => description, "content" => { "application/problem+json" => { "schema" => { "$ref" => "#{REF_PREFIX}Problem" } } } }
+    { "description" => description,
+      "content" => { "application/problem+json" => { "schema" => { "$ref" => "#{REF_PREFIX}Problem" } } } }
   end
 
   def collect_refs(node, found = [])

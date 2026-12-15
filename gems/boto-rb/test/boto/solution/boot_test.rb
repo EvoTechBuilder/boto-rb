@@ -12,7 +12,7 @@ class Boto::BootTest < Minitest::Test
 
   def setup
     @boot = Boto::Boot.new(Boto::Botofile.load(File.join(FIXTURE, "Botofile")), root: FIXTURE,
-                                                                              env: {}, warn_output: StringIO.new)
+                                                                                env: {}, warn_output: StringIO.new)
   end
 
   def teardown
@@ -99,7 +99,7 @@ class Boto::BootIsolationTest < Minitest::Test
     assert_raises(Boto::IsolationError) { @boot.app("lkorders") }
 
     assert_empty @boot.checked_projects
-    assert_empty ($LOADED_FEATURES - features_before).select { _1.start_with?(FIXTURE) }
+    assert_empty ($LOADED_FEATURES - features_before).select { it.start_with?(FIXTURE) }
   end
 
   def test_skip_env_lets_the_project_load_and_warns_once
@@ -114,7 +114,7 @@ class Boto::BootIsolationTest < Minitest::Test
 
   def build_boot(env:, warn_output:)
     Boto::Boot.new(Boto::Botofile.load(File.join(FIXTURE, "Botofile")), root: FIXTURE,
-                                                                       env: env, warn_output: warn_output)
+                                                                        env: env, warn_output: warn_output)
   end
 end
 
@@ -123,7 +123,7 @@ class Boto::BootConfigTest < Minitest::Test
 
   def setup
     @boot = Boto::Boot.new(Boto::Botofile.load(File.join(FIXTURE, "Botofile")), root: FIXTURE,
-                                                                              env: {}, warn_output: StringIO.new)
+                                                                                env: {}, warn_output: StringIO.new)
   end
 
   def teardown
@@ -160,7 +160,7 @@ class Boto::BootLifecycleTest < Minitest::Test
   def setup
     EVENTS.clear
     @boot = Boto::Boot.new(Boto::Botofile.load(File.join(FIXTURE, "Botofile")), root: FIXTURE,
-                                                                               env: {}, warn_output: StringIO.new)
+                                                                                env: {}, warn_output: StringIO.new)
   end
 
   def teardown
@@ -222,7 +222,7 @@ class Boto::BootLayoutTest < Minitest::Test
     error = assert_raises(Boto::LegacyLayoutError) { @boot.load("orders") }
 
     assert_equal ["orders"], error.projects
-    assert_empty ($LOADED_FEATURES - features_before).select { _1.start_with?(@root) }
+    assert_empty ($LOADED_FEATURES - features_before).select { it.start_with?(@root) }
     assert_empty @boot.checked_projects
   end
 end
@@ -241,7 +241,7 @@ class Boto::BootFailureTest < Minitest::Test
 
   def teardown
     @boot.shutdown
-    @copies.each { FileUtils.remove_entry(_1) }
+    @copies.each { FileUtils.remove_entry(it) }
     remove_leaked_constant
   end
 
@@ -284,7 +284,10 @@ class Boto::BootFailureTest < Minitest::Test
     original_unload = { orders: orders.method(:unload), domain: domain.method(:unload) }
 
     # Each stub runs the real unload first, so no loader is left registered when the test ends.
-    with_singleton_method(orders, :unload, -> { unloaded << "orders"; original_unload[:orders].call }) do
+    with_singleton_method(orders, :unload, lambda {
+      unloaded << "orders"
+      original_unload[:orders].call
+    }) do
       with_singleton_method(domain, :unload, lambda {
         original_unload[:domain].call
         raise "unload boom"
@@ -318,7 +321,7 @@ class Boto::BootFailureTest < Minitest::Test
 
   def build_boot(root: FIXTURE, warn_output: @warnings)
     Boto::Boot.new(Boto::Botofile.load(File.join(root, "Botofile")), root: root,
-                                                                    env: {}, warn_output: warn_output)
+                                                                     env: {}, warn_output: warn_output)
   end
 
   def copy_fixture
@@ -351,8 +354,10 @@ class Boto::BootProjectFoldersTest < Minitest::Test
 
   def test_app_serves_endpoints_that_use_a_declared_folder_as_root
     Dir.mktmpdir do |root|
-      write_file(root, "apps/pedidos/domain/models/order.rb", "class Pedidos::Order\n  def self.label = \"pedido\"\nend\n")
-      write_file(root, "apps/pedidos/endpoints/label.rb", "class Pedidos::Label < Boto::Endpoint\n  get \"/label\"\n  def call = { label: Pedidos::Order.label }\nend\n")
+      write_file(root, "apps/pedidos/domain/models/order.rb",
+                 "class Pedidos::Order\n  def self.label = \"pedido\"\nend\n")
+      write_file(root, "apps/pedidos/endpoints/label.rb",
+                 "class Pedidos::Label < Boto::Endpoint\n  get \"/label\"\n  def call = { label: Pedidos::Order.label }\nend\n")
       boot = Boto::Boot.new(Boto::Botofile.parse(DECLARATION), root: root, env: {}, warn_output: StringIO.new)
 
       begin

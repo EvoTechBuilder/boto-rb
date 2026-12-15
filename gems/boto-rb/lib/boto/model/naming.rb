@@ -12,7 +12,7 @@ module Boto
 
       def singular(word)
         word = word.to_s
-        return "#{word.delete_suffix("ies")}y" if word.end_with?("ies")
+        return "#{word.delete_suffix('ies')}y" if word.end_with?("ies")
         return word if word.end_with?("ss")
 
         word.delete_suffix("s")

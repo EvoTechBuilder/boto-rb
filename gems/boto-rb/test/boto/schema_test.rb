@@ -72,9 +72,9 @@ module Boto
     end
 
     # The first run of a measured line allocates a harness object, so the window is repeated and the last run is kept.
-    def measure_allocations(&block)
-      WARMUP_RUNS.times(&block)
-      Array.new(ALLOCATION_WINDOWS) { allocations(&block) }.last
+    def measure_allocations(&)
+      WARMUP_RUNS.times(&)
+      Array.new(ALLOCATION_WINDOWS) { allocations(&) }.last
     end
 
     def test_coerce_accepts_string_keys_and_converts_types
@@ -127,7 +127,8 @@ module Boto
     end
 
     def test_null_required_field_is_reported
-      assert_equal [["id", "is required"]], coerce_errors(SchemaTestShop::UserSchema, "id" => nil, "name" => "a", "tags" => [])
+      assert_equal [["id", "is required"]],
+                   coerce_errors(SchemaTestShop::UserSchema, "id" => nil, "name" => "a", "tags" => [])
     end
 
     def test_errors_are_aggregated_with_nested_and_list_paths
@@ -165,7 +166,8 @@ module Boto
       expected = { id: 7, name: "Ana", email: nil, tags: ["a"], address: nil }
 
       assert_equal expected, SchemaTestShop::UserSchema.serialize(id: 7, name: "Ana", tags: ["a"])
-      assert_equal expected, SchemaTestShop::UserSchema.serialize("id" => 7, "name" => "Ana", "tags" => ["a"], "email" => nil)
+      assert_equal expected,
+                   SchemaTestShop::UserSchema.serialize("id" => 7, "name" => "Ana", "tags" => ["a"], "email" => nil)
     end
 
     def test_serialize_object_outputs_only_declared_fields
@@ -178,7 +180,8 @@ module Boto
     end
 
     def test_serialize_schema_instance
-      user = SchemaTestShop::UserSchema.coerce("id" => 1, "name" => "a", "tags" => [], "address" => { "street" => "s", "zip" => "12345-678" })
+      user = SchemaTestShop::UserSchema.coerce("id" => 1, "name" => "a", "tags" => [],
+                                               "address" => { "street" => "s", "zip" => "12345-678" })
 
       assert_equal user.to_h, SchemaTestShop::UserSchema.serialize(user)
     end
@@ -221,7 +224,8 @@ module Boto
       assert_equal %w[id name email tags address], schema["properties"].keys
       assert_equal({ "type" => "integer" }, schema["properties"]["id"])
       assert_equal({ "type" => "string", "minLength" => 1, "maxLength" => 100 }, schema["properties"]["name"])
-      assert_equal({ "type" => "array", "items" => { "type" => "string" }, "maxItems" => 10 }, schema["properties"]["tags"])
+      assert_equal({ "type" => "array", "items" => { "type" => "string" }, "maxItems" => 10 },
+                   schema["properties"]["tags"])
       assert_equal({ "$ref" => "#/components/schemas/AddressSchema" }, schema["properties"]["address"])
       assert_equal %w[id name tags], schema["required"]
       assert_predicate schema, :frozen?
@@ -342,7 +346,7 @@ module Boto
     # Replaces Compiler#compile for the block only, so every test sees the real compiler again.
     def with_compiler_failure(message)
       original = Schema::Compiler.instance_method(:compile)
-      Schema::Compiler.define_method(:compile) { raise RuntimeError, message }
+      Schema::Compiler.define_method(:compile) { raise message.to_s }
       yield
     ensure
       Schema::Compiler.define_method(:compile, original)

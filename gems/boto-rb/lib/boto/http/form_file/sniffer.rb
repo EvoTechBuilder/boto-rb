@@ -67,7 +67,7 @@ module Boto
       # A partial character becomes valid once the missing continuation bytes are appended.
       def self.partial_char?(tail)
         (1...MAX_CHAR_BYTES).any? do |missing|
-          (tail + CONTINUATION * missing).force_encoding(Encoding::UTF_8).valid_encoding?
+          (tail + (CONTINUATION * missing)).force_encoding(Encoding::UTF_8).valid_encoding?
         end
       end
 

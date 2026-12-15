@@ -103,8 +103,8 @@ module Boto
     JSON_TYPE = "application/json"
     FIXTURES = File.expand_path("../../fixtures/form_file", __dir__)
 
-    def app_for(namespace = FormFileShop, **options)
-      App.new(namespace: namespace, env_name: "test", error_output: StringIO.new, **options)
+    def app_for(namespace = FormFileShop, **)
+      App.new(namespace: namespace, env_name: "test", error_output: StringIO.new, **)
     end
 
     def post_form(app, parts, path = "/images")
@@ -210,7 +210,7 @@ module Boto
       path = json_of(response)["path"]
 
       assert_equal 200, response.status
-      refute File.exist?(path)
+      refute_path_exists path
     end
 
     def test_tempfile_is_removed_after_an_endpoint_error
@@ -218,7 +218,7 @@ module Boto
       path = json_of(response)["detail"]
 
       assert_equal 400, response.status
-      refute File.exist?(path)
+      refute_path_exists path
     end
 
     def test_json_endpoint_still_works_on_the_same_app

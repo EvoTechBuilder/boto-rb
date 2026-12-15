@@ -40,8 +40,8 @@ module Boto
       @writer.finish
     rescue Closed
       nil
-    rescue StandardError => error
-      log_error(error)
+    rescue StandardError => e
+      log_error(e)
       @writer&.shutdown!(FAILED_REASON)
     ensure
       @running = false
@@ -82,7 +82,8 @@ module Boto
     end
 
     def close_io
-      io, @io = @io, nil
+      io = @io
+      @io = nil
       io&.close
     rescue StandardError
       # The client may already be gone; the stream is closed either way.

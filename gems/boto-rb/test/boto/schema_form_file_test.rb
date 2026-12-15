@@ -77,7 +77,7 @@ class SchemaFormFileTest < Minitest::Test
   end
 
   def test_coerce_reports_a_file_over_the_field_size_with_the_field_name
-    big = form_file(size: 5 * 1024 * 1024 + 1)
+    big = form_file(size: (5 * 1024 * 1024) + 1)
 
     assert_equal [["image", "must have at most 5242880 bytes"]], errors_for(ProductImage, { image: big, photos: [] })
   end
@@ -110,7 +110,8 @@ class SchemaFormFileTest < Minitest::Test
   def test_nested_file_is_rejected_with_the_body_schema_name
     error = assert_raises(ArgumentError) { SchemaFormFileTestShop::NestedFileSchema.form_file_fields }
 
-    assert_equal "NestedFileSchema: Boto::FormFile is only supported in top-level fields of a body schema", error.message
+    assert_equal "NestedFileSchema: Boto::FormFile is only supported in top-level fields of a body schema",
+                 error.message
   end
 
   def test_file_nested_deeper_than_one_level_is_rejected

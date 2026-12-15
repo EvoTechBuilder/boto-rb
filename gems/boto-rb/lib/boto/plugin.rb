@@ -40,13 +40,13 @@ module Boto
     # project_dir, env, project_credentials and app_storage (the name app.storage picked) come from the project's
     # boot; a plugin that reads the project's files, variables, secrets or settings uses them. They are not options: a
     # plugin's own credentials: option goes to configure.
-    def initialize(env_name:, project_dir: nil, env: nil, project_credentials: nil, app_storage: nil, **options)
+    def initialize(env_name:, project_dir: nil, env: nil, project_credentials: nil, app_storage: nil, **)
       @env_name = env_name
       @project_dir = project_dir
       @env = env
       @project_credentials = project_credentials || Credentials.empty(project: nil)
       @app_storage = app_storage
-      configure(**options)
+      configure(**)
     end
 
     def call(_env, _app)

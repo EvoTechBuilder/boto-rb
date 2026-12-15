@@ -107,8 +107,8 @@ class StreamRegistryTest < Minitest::Test
 
   def test_fibers_returns_attached_open_fibers_only
     registry = new_registry(max_connections: 5, max_per_client: 5)
-    fiber_a = Fiber.new { }
-    fiber_b = Fiber.new { }
+    fiber_a = Fiber.new {}
+    fiber_b = Fiber.new {}
     ticket_a = registry.reserve(ROUTE, "a")
     registry.attach(ticket_a, fiber_a, ->(_reason) {})
     registry.attach(registry.reserve(ROUTE, "b"), fiber_b, ->(_reason) {})
@@ -135,6 +135,6 @@ class StreamRegistryTest < Minitest::Test
   private
 
   def attach(registry, ticket, &closer)
-    registry.attach(ticket, Fiber.new { }, closer)
+    registry.attach(ticket, Fiber.new {}, closer)
   end
 end

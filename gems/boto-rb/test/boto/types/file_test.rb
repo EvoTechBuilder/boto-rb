@@ -11,8 +11,8 @@ module Boto
         Boto::FormFile.new(filename:, content_type: "image/png", size:, tempfile:)
       end
 
-      def file_type(**options)
-        Types.build(Boto::FormFile, types: %w[image/png], **options)
+      def file_type(**)
+        Types.build(Boto::FormFile, types: %w[image/png], **)
       end
 
       def errors_for(type, value)

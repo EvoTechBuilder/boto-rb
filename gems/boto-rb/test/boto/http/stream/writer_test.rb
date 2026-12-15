@@ -66,7 +66,10 @@ class StreamWriterTest < Minitest::Test
   def forward_until_closed(writer, subscription, reason, after: nil)
     assert_raises(Boto::Stream::Closed) do
       Sync do |task|
-        task.async { sleep CLOSE_DELAY; subscription.close(reason) }
+        task.async do
+          sleep CLOSE_DELAY
+          subscription.close(reason)
+        end
         writer.forward(subscription, after:)
       end
     end
@@ -284,7 +287,10 @@ class StreamWriterTest < Minitest::Test
     frame = ->(message) { { channel: message.channel } }
     assert_raises(Boto::Stream::Closed) do
       Sync do |task|
-        task.async { sleep CLOSE_DELAY; sub.close(:closed) }
+        task.async do
+          sleep CLOSE_DELAY
+          sub.close(:closed)
+        end
         writer.forward(sub, after: 3, frame:)
       end
     end
@@ -311,7 +317,10 @@ class StreamWriterTest < Minitest::Test
 
     assert_raises(Boto::Types::Invalid) do
       Sync do |task|
-        task.async { sleep CLOSE_DELAY; sub.close(:closed) }
+        task.async do
+          sleep CLOSE_DELAY
+          sub.close(:closed)
+        end
         writer.forward(sub)
       end
     end
@@ -325,7 +334,10 @@ class StreamWriterTest < Minitest::Test
       error = assert_raises(Boto::Stream::Closed) do
         Sync do |task|
           sub = subscription
-          task.async { sleep CLOSE_DELAY; sub.close(subscription_reason) }
+          task.async do
+            sleep CLOSE_DELAY
+            sub.close(subscription_reason)
+          end
           writer.forward(sub)
         end
       end
