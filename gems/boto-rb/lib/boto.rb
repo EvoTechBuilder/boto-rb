@@ -14,6 +14,7 @@ loader.inflector.inflect(Boto::INFLECTIONS)
 # Declarations run through Template.define when the registry loads; they are not constants.
 loader.ignore("#{__dir__}/boto/templates")
 loader.setup
+Boto::CoreExt::TimeZone.install
 
 module Boto
   # Called from the app.rb files of config/. Yields the configuration of the project being booted and returns it.
