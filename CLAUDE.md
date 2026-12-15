@@ -185,6 +185,7 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `Boto::View` e o template em `views/` e os testes; `component <nome>
   [state:tipo ...] [--source <endpoint>]` em `src/components/`, seletor
   `boto-<nome>` com hífens, template em `views/_components/`)
+  (tipo `local_time` -> `Boto::LocalTime`, coluna `time`; proposta 0072)
   (tipos `attachment` no model e na migration, coluna json, e
   `"campo:file{image/png,image/jpeg}"` no schema; `storage <projeto>
   [s3|r2]` escreve o `config/storage.yml`, as linhas `app.storage` dos
@@ -232,7 +233,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto check [projeto]` (isolamento: só usa projetos referenciados;
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre `Sequel` no código e MySQL no
-  `database.yml` (proposta 0071) e sobre
+  `database.yml` (proposta 0071), sobre `time_zone` sem `database:` num fuso
+  com horário de verão e `Boto::LocalTime` sem `time_zone` (proposta 0072) e sobre
   `:telemetry` sem `BOTO_MONITOR_URL` ou com `browser: { sample: 1.0 }` em
   produção e pastas
   extras que passam a ser carregadas, proposta 0038; falha com o cliente de um spa
@@ -435,6 +437,21 @@ boto/
   dígitos a mais, sem arredondar; o OpenAPI ganha `pattern`,
   `x-boto-precision` e `x-boto-scale`. O `Boto::Model` confere as mesmas
   opções, além de moldar a coluna.
+- **Fuso horário** (proposta 0072, sai na 3.0; dependência `tzinfo`):
+  `time_zone "America/Sao_Paulo", database: "UTC"` no Botofile (da
+  solution, nunca do projeto; sem `database:` o banco grava no fuso da
+  aplicação; sem a linha, UTC). O `Boot` define `Boto::TimeZone.application`
+  e `Boto.database_time_zone` antes de carregar os projetos; `Time.zone`
+  (prepend no singleton do `Time`, `ConflictError` se outra gem já o define)
+  devolve `Boto::TimeZone.current`, que o `Boto::TimeZone.use` troca por fiber
+  nos testes. O tipo `Boto::LocalTime` (param, schema, model) aceita hora
+  sem offset no fuso, converte e responde com o offset dele
+  (`x-boto-time-zone` no OpenAPI; hora inexistente é 422); o `Time` segue
+  estrito. `TimeZone#at`/`#local` guardam o período de offset atual e só
+  chamam o `tzinfo` perto de uma transição (alocação ≤ `Time` + 1). A
+  `Boto::Orm` grava no `time_zone:` do `connect` (o `:database` passa o fuso
+  de gravação) e lê os `Time` em UTC; com fuso não UTC, os timestamps
+  implícitos do model viram `Boto::LocalTime`.
 - **Redirect** (proposta 0065): `redirects` na classe e `redirect_to(path,
   status: 303)` no `call` (`302`, `303`, `307`, `308`; só caminho do mesmo
   site, com o `SCRIPT_NAME` no `Location` e os `Set-Cookie` do endpoint; sem
@@ -826,7 +843,8 @@ planos em `docs/plans/`.
 - **3.0 (em preparação)**: a camada `Boto::Orm`, dentro da `boto-rb-data`, no lugar do Sequel (proposta
   0071 e a emenda de 2026-12-14, plano concluído; guia "Upgrading to 3.0" no site) e o
   armazenamento de arquivos (proposta 0070, plano concluído:
-  `boto-rb-storage` e `boto-rb-storage-s3`). Depois da 3.0, o OIDC
+  `boto-rb-storage` e `boto-rb-storage-s3`) e o fuso horário da aplicação
+  (proposta 0072, plano concluído). Depois da 3.0, o OIDC
   (proposta 0073, plano aprovado: `boto-rb-oauth2` e `boto-rb-oidc`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
