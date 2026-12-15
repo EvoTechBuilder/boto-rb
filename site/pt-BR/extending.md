@@ -15,6 +15,7 @@ boto plugin new boto-auditoria --plugin auditoria --template painel --http
 
 ```
 boto-auditoria/
+├── .rubocop.yml                               # estilo: herda da boto-rb-cli
 ├── lib/boto/auditoria.rb                     # entrada (Zeitwerk)
 ├── lib/boto/plugins/auditoria.rb             # Boto::Plugins::Auditoria < Boto::Plugin
 └── lib/boto/templates/painel/

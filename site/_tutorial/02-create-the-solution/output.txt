@@ -11,6 +11,7 @@ Options:
 $ ruby -I$BOTO_REPO/gems/boto-rb-cli/lib $BOTO_REPO/gems/boto-rb-cli/exe/boto new store
 create store/.dockerignore
 create store/.gitignore
+create store/.rubocop.yml
 create store/.ruby-version
 create store/AGENTS.md
 create store/Botofile
@@ -44,15 +45,16 @@ $ cat Gemfile.projects
 # exit 0
 
 $ ls -la
-total 88
+total 92
 drwxr-xr-x@ 11 user  wheel    352 Dec  5 01:17 .
 drwxr-xr-x@ 23 user  wheel    736 Dec  5 01:17 ..
 -rw-r--r--@  1 user  wheel     86 Dec  5 01:17 .dockerignore
 -rw-r--r--@  1 user  wheel    141 Dec  5 01:17 .gitignore
+-rw-r--r--@  1 user  wheel    225 Dec  5 01:17 .rubocop.yml
 -rw-r--r--@  1 user  wheel      7 Dec  5 01:17 .ruby-version
 -rw-r--r--@  1 user  wheel  12291 Dec  5 01:17 AGENTS.md
 -rw-r--r--@  1 user  wheel    130 Dec  5 01:17 Botofile
--rw-r--r--@  1 user  wheel    406 Dec  5 01:17 Gemfile
+-rw-r--r--@  1 user  wheel    655 Dec  5 01:17 Gemfile
 -rw-r--r--@  1 user  wheel   6950 Dec  5 01:17 Gemfile.lock
 -rw-r--r--@  1 user  wheel    157 Dec  5 01:17 Gemfile.projects
 drwxr-xr-x@  6 user  wheel    192 Dec  5 01:17 bin

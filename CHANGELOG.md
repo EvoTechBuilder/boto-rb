@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-cli`: `boto g storage <project> [s3|r2]` writes `config/storage.yml` and the `app.storage` lines; `boto g model` takes `attachment` fields and `boto g schema` takes `file{image/png,image/jpeg}` uploads (proposal 0070).
 - `boto-rb-cli`: `boto check` validates `config/storage.yml` (the gem of each service, the `app.storage` names, the library and spa placement) and warns about production `Disk` and `Memory` services, literal keys and a `Disk` root that git does not ignore (proposal 0070).
 - `boto-rb-cli`: `boto deploy prepare` copies `config/storage.yml` and never the `root` of a `Disk`; `boto new` ignores the stored files in `.gitignore` and `.dockerignore`, and its `AGENTS.md` describes storage (proposal 0070).
+- `boto-rb-cli`: `boto new` and `boto plugin new` write a `.rubocop.yml` that inherits `config/rubocop.yml` from `boto-rb-cli`, and add RuboCop with its plugins to the Gemfile (`development` and `test` groups; the gem's Gemfile for `boto plugin new`) (proposal 0074).
 
 ### Changed
 

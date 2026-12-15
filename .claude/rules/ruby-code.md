@@ -19,3 +19,4 @@ paths:
   semver.
 - Erros vão para o cliente sempre em JSON, pelo mecanismo central do core.
   Nunca monte a resposta de erro à mão dentro do endpoint.
+- Rode `bundle exec rubocop <arquivos>` nos arquivos tocados. Não acrescente nada ao `.rubocop_todo.yml`: corrija a ofensa ou, se o cop estiver errado para o caso, use `# rubocop:disable` com o motivo.

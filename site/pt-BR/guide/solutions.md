@@ -198,3 +198,49 @@ roda o `bundle install`; argumentos vão para o Bundler
   ligado num projeto cuja gem ele (ou suas refs) não declara. Em
   desenvolvimento a gem estaria carregada por outro projeto, e o erro só
   apareceria na imagem do serviço.
+
+## Estilo de código (RuboCop)
+
+O `boto new` põe o RuboCop no `Gemfile` da raiz, nos grupos `development` e `test`,
+e grava um `.rubocop.yml` que herda a configuração do Boto da `boto-rb-cli`:
+
+```yaml
+# .rubocop.yml
+inherit_gem:
+  boto-rb-cli: config/rubocop.yml   # o estilo do Boto e as exclusões do layout da solution
+
+# Suas regras aqui.
+```
+{: data-file=".rubocop.yml" }
+
+```bash
+bundle exec rubocop                  # a solution inteira, da raiz
+bundle exec rubocop apps/pedidos     # um projeto
+```
+
+O arquivo compartilhado vem com a `boto-rb-cli`, então muda com a versão do Boto: aspas
+duplas, linhas de até 120 colunas, `# frozen_string_literal: true` em todo arquivo, o
+grupo `Metrics` desligado, e exclusões para `Gemfile.projects`, `tmp/`, `storage/`,
+`node_modules/`, `vendor/`, `dist/` e o `src/api/` que os spas geram. Suas regras vão
+abaixo da linha `inherit_gem` e valem no lugar das herdadas para o mesmo cop.
+
+O `Style/NilComparison` está desligado de propósito: o `Boto::Orm` sobrecarrega `==` nas
+colunas, então `query[:deleted_at] == nil` vira `IS NULL`, e `.nil?` montaria outra
+consulta. Se o seu código compara colunas com `nil`, deixe o cop desligado.
+
+Para adotar o RuboCop numa solution criada antes disso:
+
+1. Copie o `.rubocop.yml` acima para a raiz da solution.
+2. Acrescente o grupo ao `Gemfile` da raiz (ele precisa da `boto-rb-cli`, que o `boto new`
+   já põe lá):
+
+   ```ruby
+   group :development, :test do
+     gem "rubocop", "~> 1.93", require: false
+     gem "rubocop-minitest", "~> 0.41", require: false
+     gem "rubocop-performance", "~> 1.27", require: false
+   end
+   ```
+
+3. Rode `bundle install` na raiz e depois `bundle exec rubocop`. O `boto bundle` regenera o
+   `Gemfile.projects` e também roda o Bundler.

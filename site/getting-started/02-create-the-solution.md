@@ -37,6 +37,7 @@ boto new store
 ```text
 create store/.dockerignore
 create store/.gitignore
+create store/.rubocop.yml
 create store/.ruby-version
 create store/AGENTS.md
 create store/Botofile

@@ -147,8 +147,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 
 ## CLI
 
-- `boto new <solution>` (solution vazia, com `bin/`, Gemfiles e
-  `.dockerignore`; `--dev-container` gera `.devcontainer/` com a imagem
+- `boto new <solution>` (solution vazia, com `bin/`, Gemfiles, `.dockerignore`
+  e `.rubocop.yml` que herda o estilo da `boto-rb-cli`, com o RuboCop no grupo
+  `development`/`test` do Gemfile; `--dev-container` gera `.devcontainer/` com a imagem
   `ruby` e, com postgres, um `compose.yaml` com o banco)
 - **De qualquer pasta (proposta 0048):** o `boto` acha o `Botofile` subindo
   as pastas (`Workspace::SolutionRoot`) e roda da raiz; dentro da pasta de um
@@ -296,6 +297,7 @@ loja/
 ├── Gemfile.lock         # um só para a solution
 ├── .ruby-version
 ├── .dockerignore
+├── .rubocop.yml         # herda o estilo da boto-rb-cli
 ├── bin/                 # boto, setup, console, dev
 ├── apps/                # projetos webapi, microservice, web e spa
 ├── libs/                # projetos library
@@ -851,6 +853,7 @@ planos em `docs/plans/`.
   plataforma `ruby` (o `ruby-head` compila as gems nativas do fonte): um
   `bundle install` pode tirá-la, e a CI acusa; corrija com
   `bundle lock --add-platform ruby`.
+- RuboCop com `bundle exec rake rubocop` (estilo em `gems/boto-rb-cli/config/rubocop.yml`, ofensas antigas no `.rubocop_todo.yml`; a CI barra ofensa nova).
 - Benchmark no CI falha em caso de regressão de performance.
 - Versionamento semântico e CHANGELOG desde o início.
 - Antes de implementar algo grande, propor estrutura e API pública para revisão.

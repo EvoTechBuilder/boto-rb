@@ -195,3 +195,49 @@ runs `bundle install`; arguments go to Bundler
 - **`boto check`** flags an outdated `Gemfile.projects` and a plugin enabled in a project
   whose gem it (or its refs) does not declare. In development the gem would be loaded by
   another project, and the error would only show up in the service's image.
+
+## Code style (RuboCop)
+
+`boto new` adds RuboCop to the root `Gemfile`, in the `development` and `test` groups,
+and writes a `.rubocop.yml` that inherits Boto's configuration from `boto-rb-cli`:
+
+```yaml
+# .rubocop.yml
+inherit_gem:
+  boto-rb-cli: config/rubocop.yml   # Boto's style and the solution layout exclusions
+
+# Your rules here.
+```
+{: data-file=".rubocop.yml" }
+
+```bash
+bundle exec rubocop                  # the whole solution, from the root
+bundle exec rubocop apps/pedidos     # one project
+```
+
+The shared file comes with `boto-rb-cli`, so it changes with the Boto version: double
+quotes, lines of up to 120 columns, `# frozen_string_literal: true` in every file, the
+`Metrics` group off, and exclusions for `Gemfile.projects`, `tmp/`, `storage/`,
+`node_modules/`, `vendor/`, `dist/` and the `src/api/` that the spas generate. Your rules
+go below the `inherit_gem` line and override the inherited ones for the same cop.
+
+`Style/NilComparison` is off on purpose: `Boto::Orm` overloads `==` on columns, so
+`query[:deleted_at] == nil` is `IS NULL`, and `.nil?` would build a different query. If
+your code compares columns with `nil`, keep it off.
+
+To adopt RuboCop in a solution created before this:
+
+1. Copy the `.rubocop.yml` above to the root of the solution.
+2. Add the group to the root `Gemfile` (it needs `boto-rb-cli`, which `boto new` already
+   puts there):
+
+   ```ruby
+   group :development, :test do
+     gem "rubocop", "~> 1.93", require: false
+     gem "rubocop-minitest", "~> 0.41", require: false
+     gem "rubocop-performance", "~> 1.27", require: false
+   end
+   ```
+
+3. Run `bundle install` in the root, then `bundle exec rubocop`. `boto bundle` regenerates
+   `Gemfile.projects` and also runs Bundler.

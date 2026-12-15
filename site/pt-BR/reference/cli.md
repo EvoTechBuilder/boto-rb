@@ -25,7 +25,7 @@ O `boto` roda de qualquer pasta da solution: ele procura o `Botofile` na pasta a
 
 Sinopse: `boto new <nome> [--database DRIVER] [--dev-container]`
 
-Cria a solution `<nome>`, com Botofile, Gemfile, `bin/` e `.dockerignore`. Não existe projeto avulso: o próximo passo é `boto add`.
+Cria a solution `<nome>`, com Botofile, Gemfile, `bin/`, `.dockerignore` e `.rubocop.yml`. O `.rubocop.yml` herda o estilo do Boto da `boto-rb-cli`, e o Gemfile ganha o RuboCop no grupo `development` e `test`. Não existe projeto avulso: o próximo passo é `boto add`.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
@@ -199,7 +199,7 @@ Exemplo: `boto g endpoint catalogo products/show`.
 
 Sinopse: `boto plugin new <gem> [--plugin NAME] [--template NAME] [--http] [--folder FOLDER] [--name NAME] [--ui NAME] [--prefix PREFIX]`
 
-Gera uma gem que estende o Boto: um plugin, um template, um kit de UI, ou mais de um. O template vai em `lib/boto/templates/<nome>/template.rb`. Um nome reservado pelo Boto gera um aviso, e a gem pode colidir com o oficial. O kit de UI vai em `lib/boto/ui/<nome>/ui.rb`, com um componente de exemplo, o CSS, uma pasta de hooks e um teste (veja [Kits de UI]({{ '/guide/views/' | relative_url }}#kits-de-ui)).
+Gera uma gem que estende o Boto: um plugin, um template, um kit de UI, ou mais de um. O template vai em `lib/boto/templates/<nome>/template.rb`. Um nome reservado pelo Boto gera um aviso, e a gem pode colidir com o oficial. O kit de UI vai em `lib/boto/ui/<nome>/ui.rb`, com um componente de exemplo, o CSS, uma pasta de hooks e um teste (veja [Kits de UI]({{ '/guide/views/' | relative_url }}#kits-de-ui)). Também grava um `.rubocop.yml` que herda o estilo do Boto, e põe o RuboCop e os plugins no Gemfile da gem.
 
 | Flag | Padrão | Descrição |
 |---|---|---|
