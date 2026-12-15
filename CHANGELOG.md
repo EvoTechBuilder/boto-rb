@@ -21,9 +21,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-cli`: `boto check` validates `config/storage.yml` (the gem of each service, the `app.storage` names, the library and spa placement) and warns about production `Disk` and `Memory` services, literal keys and a `Disk` root that git does not ignore (proposal 0070).
 - `boto-rb-cli`: `boto deploy prepare` copies `config/storage.yml` and never the `root` of a `Disk`; `boto new` ignores the stored files in `.gitignore` and `.dockerignore`, and its `AGENTS.md` describes storage (proposal 0070).
 - `boto-rb-cli`: `boto new` and `boto plugin new` write a `.rubocop.yml` that inherits `config/rubocop.yml` from `boto-rb-cli`, and add RuboCop with its plugins to the Gemfile (`development` and `test` groups; the gem's Gemfile for `boto plugin new`) (proposal 0074).
+- `boto-rb`: `time_zone "America/Sao_Paulo"` in the Botofile sets the time zone of the application, and `database:` the zone the database writes in (`time_zone "America/Sao_Paulo", database: "UTC"`); without the line, everything stays in UTC. An unknown name is refused at its line, with a suggestion, and `boto deploy prepare` keeps the line (proposal 0072).
+- `boto-rb`: `Boto::TimeZone` (`find`, `application`, `current`, `now`, `today`, `local`, `at`, `name` and `use` for tests, per fiber) and `Time.zone` in the code. A gem that also defines `Time.zone` makes the boot fail with `Boto::TimeZone::ConflictError` (proposal 0072).
+- `boto-rb`: `Boto::LocalTime`, a field type for params, schemas and models: the offset is optional (without it, the hour is in the application's zone), responses carry the offset of that zone, the OpenAPI has `x-boto-time-zone`, and an hour that does not exist is a 422. `Time` keeps its behavior (proposal 0072).
+- `boto-rb`: new runtime dependency `tzinfo` (`~> 2.0`); a minimal image without `zoneinfo` gets a `Boto::TimeZone::MissingDataError` asking for `tzinfo-data` (proposal 0072).
+- `boto-rb-data`: `time_zone:` in `Boto::Orm.connect` sets the write zone, and `:database` writes in the write zone (the Botofile's `database:`, or the application's zone). `Boto::LocalTime` is stored in a `time` column (proposal 0072).
+- `boto-rb-data`: with a time zone other than UTC, the implicit `created_at` and `updated_at` of a model are `Boto::LocalTime` (proposal 0072).
+- `boto-rb-cli`: the `local_time` token in `boto g model`, `schema` and `migration`: `starts_at:local_time` generates a `Boto::LocalTime` field and a `time` column (proposal 0072).
+- `boto-rb-cli`: `boto check` warns, without failing, about a `time_zone` without `database:` in a zone with daylight saving time, and about a `Boto::LocalTime` in a project's code when the Botofile has no `time_zone` (proposal 0072).
 
 ### Changed
 
+- `boto-rb`: `Time.zone` exists in every process that loads `boto-rb`, in UTC without a `time_zone` in the Botofile; a gem that defines its own `Time.zone` can no longer be loaded with it (proposal 0072).
+- `boto-rb-data`: a solution with `time_zone` and no `database:` writes times in the clock of that zone; data written before keeps the UTC clock and is read shifted, so convert it or add `database: "UTC"` (proposal 0072).
 - **BREAKING** `boto-rb-data`: repositories and migrations run on `Boto::Orm`, in `boto-rb-data`; Sequel is no longer a dependency (proposal 0071). See the guide "Upgrading to 3.0" on the site.
 - **BREAKING** `boto-rb-data`: `query { |dataset| ... }` raises `ArgumentError`; chain the builder instead (`query.where(...).order(...).all`). Code that names `Sequel` or calls dataset methods breaks, and the private `where_dataset` is gone.
 - **BREAKING** `boto-rb-data`: `transaction` accepts only `isolation:` (`:read_committed`, `:repeatable_read`, `:serializable`) and `savepoint:`; any other key raises `ArgumentError`.
@@ -35,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **BREAKING** `boto-rb-data`: MySQL. A `mysql://`, `mysql2://` or `trilogy://` URL, or `adapter: mysql`, `mysql2` or `trilogy`, in `config/database.yml` stops the boot; Boto supports SQLite and PostgreSQL.
 - **BREAKING** `boto-rb`, `boto-rb-cli`: MySQL in the Botofile (`database :mysql` is refused), in `boto new --database`, in the generated `database.yml`, Dockerfile and dev container, and in the column types of migrations. `boto check` no longer warns about `mysql2` as a blocking driver; it warns about MySQL in `config/database.yml` instead.
 - **BREAKING** `boto-rb-data`: the `logger:` option of `:database`, which stops the boot; `:telemetry` and `pool.instrument` cover the SQL.
+
+### Fixed
+
+- `boto-rb-data`: on PostgreSQL, a `Time` with an offset other than UTC is written in the clock of the write zone, not in the clock of its own offset as before (proposal 0072).
 
 ## [2.6.0] - 2026-12-11
 

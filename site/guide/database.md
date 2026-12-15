@@ -95,7 +95,7 @@ end
 {: data-file="apps/catalogo/src/models/product.rb" }
 
 - **Typed and strict:** the same `field` as the schemas (`String`, `Integer`,
-  `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::Uuid`,
+  `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::LocalTime`, `Boto::Uuid`,
   `Boto::Json`, with `required:`, `min:`, `max:`, `pattern:`, `enum:`, `precision:` and
   `scale:`). The `new` and the `with` validate everything, without converting, and raise `Boto::Model::Invalid` with
   all the errors.

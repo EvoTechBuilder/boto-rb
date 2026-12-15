@@ -33,6 +33,9 @@ end
 O Boto valida o arquivo: uma referência a um projeto que não existe, ou um
 ciclo entre projetos, é erro. O `boto graph` mostra o grafo de dependências.
 
+O Botofile também declara o fuso da solution, com `time_zone "America/Sao_Paulo"`, que
+é opcional. Veja [Datas e fusos]({{ '/guide/time-zones/' | relative_url }}).
+
 ## Estrutura de pastas
 
 ```

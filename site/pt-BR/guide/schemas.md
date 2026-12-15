@@ -25,7 +25,7 @@ end
 
 | | |
 |---|---|
-| **Tipos** | `String`, `Integer`, `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, listas (`[Tipo]`) e outros schemas. |
+| **Tipos** | `String`, `Integer`, `Float`, `BigDecimal`, `Boto::Boolean`, `Date`, `Time`, `Boto::LocalTime` (uma hora no fuso da aplicação, veja [Datas e fusos]({{ '/guide/time-zones/' | relative_url }})), listas (`[Tipo]`) e outros schemas. |
 | **Restrições** | `min:` e `max:` (valor, tamanho do texto ou número de itens), `enum:`, `pattern:` (sempre ancorado com `\A` e `\z`), `precision:` e `scale:` (só `BigDecimal`) e `required: false`. |
 | **Usos** | Validar a entrada (`body`), serializar a saída (`returns`) e gerar os componentes do OpenAPI. |
 

@@ -33,6 +33,9 @@ end
 Boto validates the file: a reference to a project that does not exist, or a cycle
 between projects, is an error. `boto graph` shows the dependency graph.
 
+The Botofile also declares the time zone of the solution, with `time_zone "America/Sao_Paulo"`, which
+is optional. See [Dates and time zones]({{ '/guide/time-zones/' | relative_url }}).
+
 ## Folder structure
 
 ```
