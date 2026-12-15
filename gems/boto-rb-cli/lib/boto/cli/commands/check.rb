@@ -13,8 +13,8 @@ module Boto
         ROUTES_ENV_NAME = "development"
 
         # document_for: the OpenAPI source of the spa client check; nil uses the real boot (tests inject one).
-        def initialize(argv, document_for: nil, **options)
-          super(argv, **options)
+        def initialize(argv, document_for: nil, **)
+          super(argv, **)
           @document_for = document_for
         end
 
@@ -26,7 +26,7 @@ module Boto
           warn_gateway_root(plan, names)
           warn_booted_endpoints(plan, names)
           warn_memory_pub_sub(plan, names)
-          http_projects(plan, names).flat_map { endpoint_cookie_warnings(plan, _1) }.each { err.puts _1 }
+          http_projects(plan, names).flat_map { endpoint_cookie_warnings(plan, it) }.each { err.puts it }
           warn_database_outside_http(plan, names)
           warn_project_lockfile(plan, names)
           warn_sequel_usage(plan, names)
@@ -38,7 +38,7 @@ module Boto
           return report_problems(problems) if problems.any?
 
           count = (names || plan.projects).size
-          out.puts "No isolation violations in #{count} #{count == 1 ? "project" : "projects"}"
+          out.puts "No isolation violations in #{count} #{count == 1 ? 'project' : 'projects'}"
           SUCCESS
         end
 
@@ -55,22 +55,22 @@ module Boto
 
         # A spa with config/plugins.rb runs plugins too, so their gems are checked like any project's.
         def site_apps(plan, names)
-          selected_projects(plan, names).select { Frontend::AppFile.with_app?(_1, root: cwd) }.map(&:name)
+          selected_projects(plan, names).select { Frontend::AppFile.with_app?(it, root: cwd) }.map(&:name)
         end
 
         # Frontends have no Ruby code, so the isolation, folder and middleware rules skip them.
         def ruby_projects(plan, names)
-          selected_projects(plan, names).reject { Boto::Templates.frontend?(_1.template) }
+          selected_projects(plan, names).reject { Boto::Templates.frontend?(it.template) }
         end
 
         def selected_projects(plan, names)
-          plan.projects.select { names.nil? || names.include?(_1.name) }
+          plan.projects.select { names.nil? || names.include?(it.name) }
         end
 
         def client_problems(plan, names)
           sync = Frontend::ClientSync.new(root: cwd, solution: plan, err: err, document_for: @document_for)
-          selected_projects(plan, names).select { Boto::Templates.frontend?(_1.template) }
-                                        .flat_map { Frontend::StaleClientCheck.new(project: _1, sync: sync).problems }
+          selected_projects(plan, names).select { Boto::Templates.frontend?(it.template) }
+                                        .flat_map { Frontend::StaleClientCheck.new(project: it, sync: sync).problems }
         end
 
         def isolation_problems(plan, names)
@@ -96,29 +96,29 @@ module Boto
         end
 
         def warn_monitor_url(plan, names)
-          monitored_projects(plan, names).flat_map { monitor_url_warnings(plan, _1) }.each { err.puts _1 }
+          monitored_projects(plan, names).flat_map { monitor_url_warnings(plan, it) }.each { err.puts it }
         end
 
         def warn_loaded_folders(plan, names)
-          ruby_projects(plan, names).flat_map { loaded_folder_warnings(_1) }.each { err.puts _1 }
+          ruby_projects(plan, names).flat_map { loaded_folder_warnings(it) }.each { err.puts it }
         end
 
         def warn_gateway_root(plan, names)
-          selected_projects(plan, names).select { Boto::Templates.mounts_refs?(_1.template) }
-                                        .flat_map { gateway_root_warnings(plan, _1) }
-                                        .each { err.puts _1 }
+          selected_projects(plan, names).select { Boto::Templates.mounts_refs?(it.template) }
+                                        .flat_map { gateway_root_warnings(plan, it) }
+                                        .each { err.puts it }
         end
 
         def warn_booted_endpoints(plan, names)
-          http_projects(plan, names).flat_map { booted_endpoint_warnings(plan, _1) }.each { err.puts _1 }
+          http_projects(plan, names).flat_map { booted_endpoint_warnings(plan, it) }.each { err.puts it }
         end
 
         def warn_memory_pub_sub(plan, names)
-          http_projects(plan, names).flat_map { memory_pub_sub_warnings(plan, _1) }.each { err.puts _1 }
+          http_projects(plan, names).flat_map { memory_pub_sub_warnings(plan, it) }.each { err.puts it }
         end
 
         def warn_database_outside_http(plan, names)
-          selected_projects(plan, names).flat_map { database_outside_http_warnings(_1) }.each { err.puts _1 }
+          selected_projects(plan, names).flat_map { database_outside_http_warnings(it) }.each { err.puts it }
         end
 
         def database_outside_http_warnings(project)
@@ -126,7 +126,7 @@ module Boto
         end
 
         def warn_project_lockfile(plan, names)
-          selected_projects(plan, names).flat_map { project_lockfile_warnings(_1) }.each { err.puts _1 }
+          selected_projects(plan, names).flat_map { project_lockfile_warnings(it) }.each { err.puts it }
         end
 
         def project_lockfile_warnings(project)
@@ -134,7 +134,7 @@ module Boto
         end
 
         def warn_sequel_usage(plan, names)
-          ruby_projects(plan, names).flat_map { sequel_usage_warnings(_1) }.each { err.puts _1 }
+          ruby_projects(plan, names).flat_map { sequel_usage_warnings(it) }.each { err.puts it }
         end
 
         def sequel_usage_warnings(project)
@@ -142,7 +142,7 @@ module Boto
         end
 
         def warn_mysql_database(plan, names)
-          selected_projects(plan, names).flat_map { mysql_database_warnings(_1) }.each { err.puts _1 }
+          selected_projects(plan, names).flat_map { mysql_database_warnings(it) }.each { err.puts it }
         end
 
         def mysql_database_warnings(project)
@@ -150,7 +150,7 @@ module Boto
         end
 
         def warn_credentials_key(plan, names)
-          selected_projects(plan, names).flat_map { credentials_key_warnings(_1) }.each { err.puts _1 }
+          selected_projects(plan, names).flat_map { credentials_key_warnings(it) }.each { err.puts it }
         end
 
         def credentials_key_warnings(project)
@@ -163,7 +163,7 @@ module Boto
             projects: selected_projects(plan, names), root: cwd, env: env, gems: Gemfiles::GemCheck.new(plan, root: cwd),
             configuration: ->(name, env_name) { configuration_for(plan, name, env_name: env_name) }
           )
-          audit.warnings.each { err.puts _1 }
+          audit.warnings.each { err.puts it }
           audit.failures
         end
 
@@ -171,7 +171,7 @@ module Boto
         # boto/web is required only here: a solution without a web project may not have the gem.
         # Prints the web warnings and returns the web failures (a registry that does not build).
         def warn_web(plan, names)
-          projects = selected_projects(plan, names).select { Boto::Templates.web?(_1.template) }
+          projects = selected_projects(plan, names).select { Boto::Templates.web?(it.template) }
           return [] if projects.empty?
 
           require "boto/web"
@@ -179,7 +179,7 @@ module Boto
             configuration = configuration_for(plan, project.name)
             with_loaded_namespace(plan, project.name) do |namespace|
               web = web_project(project, configuration:, namespace:)
-              web.warnings.each { err.puts _1 }
+              web.warnings.each { err.puts it }
               web.failures
             end
           end
@@ -219,7 +219,9 @@ module Boto
         end
 
         def memory_pub_sub_warnings(plan, project)
-          Warnings::MemoryPubSub.new(project: project.name, configuration: configuration_for(plan, project.name)).warnings
+          Warnings::MemoryPubSub.new(project: project.name,
+                                     configuration: configuration_for(plan,
+                                                                      project.name)).warnings
         end
 
         def endpoint_cookie_warnings(plan, project)
@@ -257,7 +259,7 @@ module Boto
         # The projects that can run :telemetry: the HTTP ones and the spas with a config/plugins.rb.
         def monitored_projects(plan, names)
           http_projects(plan, names) +
-            selected_projects(plan, names).select { Frontend::AppFile.with_app?(_1, root: cwd) }
+            selected_projects(plan, names).select { Frontend::AppFile.with_app?(it, root: cwd) }
         end
 
         def http_projects(plan, names)

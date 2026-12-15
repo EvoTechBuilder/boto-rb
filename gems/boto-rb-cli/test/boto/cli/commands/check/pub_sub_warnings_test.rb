@@ -67,7 +67,7 @@ class Boto::CLI::CheckPubSubWarningsTest < Minitest::Test
       status, _out, err = check_result(cwd)
 
       assert_equal 0, status
-      assert_equal "#{memory_message("2")}\n", err
+      assert_equal "#{memory_message('2')}\n", err
     end
   end
 

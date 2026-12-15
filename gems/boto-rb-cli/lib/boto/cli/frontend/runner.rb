@@ -64,8 +64,8 @@ module Boto
 
         def write_client(name)
           @client_sync.write(name)
-        rescue StandardError => error
-          @err.puts format(CLIENT_FAILED_MESSAGE, name: name, error: error.message)
+        rescue StandardError => e
+          @err.puts format(CLIENT_FAILED_MESSAGE, name: name, error: e.message)
         end
 
         def spawn(name)
@@ -73,8 +73,8 @@ module Boto
                                     env: vite_env(name), path: @path)
           vite.start
           @running << vite
-        rescue Boto::CLI::Error => error
-          @err.puts format(START_FAILED_MESSAGE, name: name, error: error.message)
+        rescue Boto::CLI::Error => e
+          @err.puts format(START_FAILED_MESSAGE, name: name, error: e.message)
         end
 
         def dir_of(name) = File.join(@root, @plan.project(name).path)

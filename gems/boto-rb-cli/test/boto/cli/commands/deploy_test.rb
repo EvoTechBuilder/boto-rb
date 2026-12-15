@@ -73,7 +73,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
       root, = paths(base)
       write_solution(root)
 
-      assert_usage_error(["prepare", "pedidos"], root)
+      assert_usage_error(%w[prepare pedidos], root)
     end
   end
 
@@ -186,7 +186,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_serves_the_only_http_project_in_production
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["library", "dominio"], ["webapi", "pedidos"]])
+      root = create_solution(base, [%w[library dominio], %w[webapi pedidos]])
       write(root, "apps/pedidos/.env.production", "PORT=4600\n")
 
       assert_equal 0, serve(root)
@@ -197,7 +197,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_of_a_web_project_without_secret_key_raises
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["web", "painel"]])
+      root = create_solution(base, [%w[web painel]])
 
       error = assert_raises(Boto::CLI::Error) { serve(root, env: { "BOTO_SECRET_KEY" => "" }) }
 
@@ -208,7 +208,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_of_a_web_project_with_credentials_leaves_the_secret_key_to_the_boot
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["web", "painel"]])
+      root = create_solution(base, [%w[web painel]])
       write(root, "apps/painel/config/credentials.yml.enc", "boto1:x:y:z")
 
       error = assert_raises(StandardError) { serve(root, env: { "BOTO_SECRET_KEY" => "" }) }
@@ -219,11 +219,13 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_syncs_output_before_serving
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"]])
+      root = create_solution(base, [%w[webapi pedidos]])
       out = StringIO.new
 
       Boto::CLI::Commands::Deploy.new([], out: out, err: StringIO.new, cwd: root,
-                                          server_factory: ->(apps_by_port, host:, **) { FakeServer.new(apps_by_port, host: host) },
+                                          server_factory: lambda { |apps_by_port, host:, **|
+                                            FakeServer.new(apps_by_port, host: host)
+                                          },
                                           worker_pool_factory: InlineWorkerPool.factory,
                                           env: BOOT_ENV).call
 
@@ -233,7 +235,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_respects_boto_env
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"]])
+      root = create_solution(base, [%w[webapi pedidos]])
       write(root, "apps/pedidos/.env.production", "PORT=4600\n")
       write(root, "apps/pedidos/.env.staging", "PORT=4700\n")
       write(root, "apps/pedidos/config/database.yml", STAGING_DATABASE)
@@ -245,7 +247,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_uses_the_process_port
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"]])
+      root = create_solution(base, [%w[webapi pedidos]])
       write(root, "apps/pedidos/.env.production", "PORT=4600\n")
 
       serve(root, env: { "PORT" => "4567" })
@@ -255,7 +257,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_with_several_http_projects_raises
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"], ["library", "dominio"], ["webapi", "clientes"]])
+      root = create_solution(base, [%w[webapi pedidos], %w[library dominio], %w[webapi clientes]])
 
       error = assert_raises(Boto::CLI::Error) { serve(root) }
       assert_equal "this solution has 2 services (pedidos, clientes); " \
@@ -265,7 +267,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_without_http_project_raises
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["library", "dominio"]])
+      root = create_solution(base, [%w[library dominio]])
 
       error = assert_raises(Boto::CLI::Error) { serve(root) }
       assert_equal "no service to deploy in this solution: build it with `boto deploy prepare <project>`",
@@ -335,7 +337,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_passes_shutdown_options_to_run
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"]])
+      root = create_solution(base, [%w[webapi pedidos]])
 
       assert_equal 0, serve(root, ["--shutdown-timeout", "5", "--drain-delay", "1"])
       error = assert_raises(Boto::CLI::Error) { serve(root, ["--shutdown-timeout", "0"]) }
@@ -347,7 +349,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_validates_processes_through_run
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"]])
+      root = create_solution(base, [%w[webapi pedidos]])
 
       assert_equal 0, serve(root, ["--processes", "2"])
       error = assert_raises(Boto::CLI::Error) { serve(root, ["--processes", "0"]) }
@@ -369,7 +371,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   def test_deploy_rejects_out_and_extra_positionals
     Dir.mktmpdir do |base|
-      root = create_solution(base, [["webapi", "pedidos"]])
+      root = create_solution(base, [%w[webapi pedidos]])
 
       assert_serve_usage_error(["pedidos"], root)
       assert_serve_usage_error(["--out", "elsewhere"], root)
@@ -471,7 +473,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   def management_ui_env(base)
     hash = Boto::Security::Password.hash("segredo")
     { "BOTO_PROJECT" => "management-ui", "PORT" => "4567", "BOTO_MONITOR_TOKEN" => "monitor-token",
-      "DATABASE_URL" => "sqlite://#{File.join(base, "monitor.sqlite3")}", "BOTO_MANAGEMENT_USERS" => "ana:#{hash}" }
+      "DATABASE_URL" => "sqlite://#{File.join(base, 'monitor.sqlite3')}", "BOTO_MANAGEMENT_USERS" => "ana:#{hash}" }
   end
 
   def assert_serve_usage_error(argv, root)
@@ -488,7 +490,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     write(root, "libs/dominio/src/endpoints/customer.rb", "class Dominio::Customer; end\n")
     write(root, "apps/pedidos/src/endpoints/order.rb", "class Pedidos::Order; end\n")
     write(root, "apps/clientes/src/endpoints/client.rb", "class Clientes::Client; end\n")
-    %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, _1, "x") }
+    %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, it, "x") }
   end
 
   def write(root, relative_path, content)

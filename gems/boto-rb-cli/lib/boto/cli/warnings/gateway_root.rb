@@ -17,7 +17,7 @@ module Boto
         end
 
         def warnings
-          return [] unless @endpoints.any? { _1.route == ROOT_ROUTE }
+          return [] unless @endpoints.any? { it.route == ROOT_ROUTE }
 
           [format(MESSAGE, project: @project)]
         end

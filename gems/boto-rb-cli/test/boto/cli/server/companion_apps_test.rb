@@ -89,7 +89,10 @@ class Boto::CLI::CompanionAppsTest < Minitest::Test
 
   def definition(name: :management_ui, env: "BOTO_MANAGEMENT_PORT", received: [])
     Boto::CLI::Companion::Definition.new(name: name, env: env, default: 3900,
-                                         app_block: ->(context) { received << context; RACK_APP })
+                                         app_block: lambda { |context|
+                                           received << context
+                                           RACK_APP
+                                         })
   end
 
   def call(definitions:, env: {}, free_port: ->(_host) { raise "no free port expected" }, enabled: true, frontends: {})

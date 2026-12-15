@@ -21,21 +21,22 @@ class Boto::CLI::ProjectGemfileSetupTest < Minitest::Test
     new_solution
 
     assert_equal ["Gemfile"], setup_for(http: true).write_project_gemfile
-    assert_equal ['gem "boto-rb-security"', 'gem "boto-rb-data"', 'gem "sqlite3", "~> 2.0"'], gem_lines("apps/api/Gemfile")
+    assert_equal ['gem "boto-rb-security"', 'gem "boto-rb-data"', 'gem "sqlite3", "~> 2.0"'],
+                 gem_lines("apps/api/Gemfile")
   end
 
   def test_new_solution_writes_no_project_bin_scripts
     new_solution
     setup_for(http: true).write_project_gemfile
 
-    refute File.exist?(File.join(@solution, "apps/api/bin"))
+    refute_path_exists File.join(@solution, "apps/api/bin")
   end
 
   def test_legacy_solution_writes_no_project_bin_scripts
     legacy_solution
     setup_for(http: true).write_project_gemfile
 
-    refute File.exist?(File.join(@solution, "apps/api/bin"))
+    refute_path_exists File.join(@solution, "apps/api/bin")
   end
 
   def test_new_solution_regenerates_gemfile_projects_and_says_to_bundle
@@ -70,8 +71,8 @@ class Boto::CLI::ProjectGemfileSetupTest < Minitest::Test
 
     assert_empty setup.write_project_gemfile
     assert_empty setup.regenerate([PROJECT])
-    refute File.exist?(File.join(@solution, "apps/api/Gemfile"))
-    refute File.exist?(File.join(@solution, "Gemfile.projects"))
+    refute_path_exists File.join(@solution, "apps/api/Gemfile")
+    refute_path_exists File.join(@solution, "Gemfile.projects")
   end
 
   def test_library_has_no_database_gems_to_append

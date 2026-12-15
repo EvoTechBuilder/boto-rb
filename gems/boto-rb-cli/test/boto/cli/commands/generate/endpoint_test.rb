@@ -152,7 +152,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/create post /products --body prodcut]) }
 
     assert_equal %(unknown schema "prodcut" for --body (no src/schemas/prodcut_schema.rb in catalogo)), error.message
-    refute File.exist?(File.join(@dir, CREATE_ENDPOINT_PATH))
+    refute_path_exists File.join(@dir, CREATE_ENDPOINT_PATH)
     assert_empty @out.string
   end
 
@@ -160,7 +160,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/show get /products/:id --returns [prodcut]]) }
 
     assert_equal %(unknown schema "prodcut" for --returns (no src/schemas/prodcut_schema.rb in catalogo)), error.message
-    refute File.exist?(File.join(@dir, ENDPOINT_PATH))
+    refute_path_exists File.join(@dir, ENDPOINT_PATH)
     assert_empty @out.string
   end
 
@@ -170,8 +170,8 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
 
     assert_equal "--body and --returns only apply to endpoint", schema_error.message
     assert_equal "--body and --returns only apply to endpoint", operation_error.message
-    refute File.exist?(File.join(@dir, SCHEMA_PATH))
-    refute File.exist?(File.join(@dir, OPERATION_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_PATH)
+    refute_path_exists File.join(@dir, OPERATION_PATH)
   end
 
   def test_endpoint_refuses_an_unknown_verb
@@ -213,7 +213,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
     template_gem.write_file("batch", ".keep", "")
     template_gem.declare("batch", http: false)
     template_gem.activate
-    Boto::CLI::Commands::Add.new(["batch", "jobs"], cwd: @dir, out: @out, err: @err).call
+    Boto::CLI::Commands::Add.new(%w[batch jobs], cwd: @dir, out: @out, err: @err).call
 
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint jobs products/show get /products/:id]) }
 

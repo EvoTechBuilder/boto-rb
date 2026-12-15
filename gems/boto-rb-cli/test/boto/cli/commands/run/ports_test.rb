@@ -8,7 +8,7 @@ class Boto::CLI::RunPortsTest < Minitest::Test
   include RunCommandHelpers
 
   def test_the_process_and_the_root_env_do_not_set_a_project_port
-    with_solution([["webapi", "rootenv"]]) do |dir|
+    with_solution([%w[webapi rootenv]]) do |dir|
       File.write(File.join(dir, ".env"), "PORT=5555\n")
 
       assert_equal 0, run_command(%w[--no-reload], cwd: dir, env: { "PORT" => "6666" })
@@ -17,7 +17,7 @@ class Boto::CLI::RunPortsTest < Minitest::Test
   end
 
   def test_project_port_replaces_the_sequence_and_the_sequence_skips_it
-    with_solution([["webapi", "alpha"], ["webapi", "beta"], ["webapi", "gamma"]]) do |dir|
+    with_solution([%w[webapi alpha], %w[webapi beta], %w[webapi gamma]]) do |dir|
       write_port(dir, "alpha", 3001)
 
       assert_equal 0, run_command(%w[--no-reload], cwd: dir)
@@ -27,7 +27,7 @@ class Boto::CLI::RunPortsTest < Minitest::Test
   end
 
   def test_invalid_project_port_raises
-    with_solution([["webapi", "alpha"]]) do |dir|
+    with_solution([%w[webapi alpha]]) do |dir|
       write_port(dir, "alpha", "abc")
 
       error = assert_raises(Boto::CLI::Error) { run_command([], cwd: dir) }
@@ -84,7 +84,8 @@ class Boto::CLI::RunPortsTest < Minitest::Test
 
   def test_process_port_zero_asks_a_free_port_for_a_named_service
     with_solution([["webapi", CATALOG]]) do |dir|
-      assert_equal 0, run_command([CATALOG, "--no-reload"], cwd: dir, env: { "PORT" => "0" }, free_port: free_ports(6001))
+      assert_equal 0,
+                   run_command([CATALOG, "--no-reload"], cwd: dir, env: { "PORT" => "0" }, free_port: free_ports(6001))
       assert_equal [6001], @server.apps_by_port.keys
     end
   end

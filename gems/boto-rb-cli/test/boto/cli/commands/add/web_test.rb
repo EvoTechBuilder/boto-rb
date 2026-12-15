@@ -98,7 +98,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
       error = assert_raises(Boto::CLI::Error) { add_command(%w[web painel --css sass], cwd: dir).call }
 
       assert_includes error.message, %(invalid css "sass")
-      refute File.exist?(File.join(dir, "apps/painel"))
+      refute_path_exists File.join(dir, "apps/painel")
     end
   end
 
@@ -107,7 +107,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
       error = assert_raises(Boto::CLI::Error) { add_command(%w[webapi api --css tailwind], cwd: dir).call }
 
       assert_includes error.message, "--css is only for the web template"
-      refute File.exist?(File.join(dir, "apps/api"))
+      refute_path_exists File.join(dir, "apps/api")
     end
   end
 
@@ -119,7 +119,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
       assert_operator files.size, :>, 4
       files.each do |file|
         out, status = Open3.capture2e(RbConfig.ruby, "-c", file)
-        assert status.success?, "#{file}: #{out}"
+        assert_predicate status, :success?, "#{file}: #{out}"
         assert_equal "# frozen_string_literal: true", File.readlines(file, chomp: true).first, file
       end
     end
@@ -133,7 +133,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
 
       out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-rboto/cli", "-e", check, dir)
 
-      assert status.success?, out
+      assert_predicate status, :success?, out
     end
   end
 
@@ -145,7 +145,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
 
       out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-e", BOOT_SCRIPT, dir)
 
-      assert status.success?, out
+      assert_predicate status, :success?, out
       assert_includes out, "STATUS 200"
       assert_includes out, "Count: 0"
     end
@@ -159,7 +159,7 @@ class Boto::CLI::AddWebTest < Minitest::Test
         out, status = Open3.capture2e(RbConfig.ruby, "-rbundler/setup", "-Itest", file,
                                       chdir: File.join(dir, "apps/painel"))
 
-        assert status.success?, "#{file}: #{out}"
+        assert_predicate status, :success?, "#{file}: #{out}"
         assert_includes out, "0 failures"
       end
     end

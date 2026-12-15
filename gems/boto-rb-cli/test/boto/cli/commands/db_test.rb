@@ -19,8 +19,8 @@ class Boto::CLI::DbCommandTest < Minitest::Test
   DATABASE_PATH = File.join("apps", DATABASE_PROJECT)
   LIBRARY_PROJECT = "catalog"
   LIBRARY_PATH = File.join("libs", LIBRARY_PROJECT)
-  LIBRARY_NOTE = "note: libs/catalog has 1 migration but no :database; it is never applied.\n" \
-                 "      Libraries do not own tables: move it to the project that owns the data.\n"
+  LIBRARY_NOTE = "note: libs/catalog has 1 migration but no :database; it is never applied.\n      " \
+                 "Libraries do not own tables: move it to the project that owns the data.\n"
   LIBRARY_ERROR = LIBRARY_NOTE.delete_prefix("note: ").chomp
 
   def setup
@@ -194,7 +194,7 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     use_database(url: "postgres://app:s3cret@127.0.0.1:1/shop")
 
     error = assert_raises(Boto::CLI::Error) { db(%w[migrate]).call }
-    assert_match(/\A#{DATABASE_PROJECT}: /, error.message)
+    assert_match(/\A#{DATABASE_PROJECT}: /o, error.message)
     refute_includes error.message, "s3cret"
   end
 
@@ -203,7 +203,7 @@ class Boto::CLI::DbCommandTest < Minitest::Test
     write_migration(FIRST_MIGRATION, "execute 'NOT SQL'")
 
     error = assert_raises(Boto::CLI::Error) { db(%w[migrate]).call }
-    assert_match(/\A#{DATABASE_PROJECT}: /, error.message)
+    assert_match(/\A#{DATABASE_PROJECT}: /o, error.message)
   end
 
   # boto db builds only the :database plugin, so the tokens of :auth are not needed to migrate.

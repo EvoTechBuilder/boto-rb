@@ -7,7 +7,7 @@ module Boto
       # a schema has no references and no attachment, a model and a migration have no upload (file).
       class FieldList
         SHELL_EXPANDED = /\A(?:string|decimal)\d+\z/
-        TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(", ")}, [type] or the name of a schema of the project"
+        TYPE_HINT = "use #{FieldSpec::TYPES.keys.join(', ')}, [type] or the name of a schema of the project"
         REFERENCES_MESSAGE = "references only applies to model"
         FILE_MODEL_MESSAGE = "file only applies to schema (a model or migration stores an attachment)"
         ATTACHMENT_SCHEMA_MESSAGE = "attachment only applies to model and migration; " \

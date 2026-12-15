@@ -47,7 +47,7 @@ module Boto
             constant: @endpoint.constant,
             test_class: "#{@endpoint.constant}#{Blueprint::TEST_CLASS_SUFFIX}",
             test_name: @endpoint.item.relative_path.tr("/", "_"),
-            arguments: @endpoint.route.param_names.map { "#{_1}: #{PARAM_VALUE}" }.join(", ")
+            arguments: @endpoint.route.param_names.map { "#{it}: #{PARAM_VALUE}" }.join(", ")
           }
         end
       end

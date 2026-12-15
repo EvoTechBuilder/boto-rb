@@ -29,7 +29,7 @@ class Boto::CLI::GenerateCliTest < Minitest::Test
     assert_equal 0, runner.run(%w[g schema catalogo product --skip-tests])
 
     assert_equal "create #{SCHEMA_PATH}\n", @out.string
-    assert File.exist?(File.join(@dir, SCHEMA_PATH))
+    assert_path_exists File.join(@dir, SCHEMA_PATH)
   end
 
   def test_help_lists_generate_and_describes_the_alias

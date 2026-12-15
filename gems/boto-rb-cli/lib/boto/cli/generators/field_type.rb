@@ -43,7 +43,7 @@ module Boto
 
         def self.file_types(text)
           types = text.split(",", -1)
-          return unless types.any? && types.all? { MIME_TYPE.match?(_1) }
+          return unless types.any? && types.all? { MIME_TYPE.match?(it) }
 
           { types: types.freeze }.freeze
         end

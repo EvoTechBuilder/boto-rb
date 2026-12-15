@@ -22,7 +22,7 @@ module Boto
         def warnings
           return [] unless @configuration
 
-          @endpoints.select { unprotected?(_1) }.map { format(MESSAGE, project: @project, endpoint: _1.name) }
+          @endpoints.select { unprotected?(it) }.map { format(MESSAGE, project: @project, endpoint: it.name) }
         end
 
         private

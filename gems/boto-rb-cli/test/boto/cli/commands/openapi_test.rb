@@ -81,7 +81,7 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
     folder = File.join(self.class.solution_dir, "apps", WEBAPI)
     assert_equal 0, run_command([WEBAPI, "-o", OUTPUT_FILE], invoked_from: folder)
 
-    assert File.exist?(File.join(folder, OUTPUT_FILE))
+    assert_path_exists File.join(folder, OUTPUT_FILE)
   ensure
     FileUtils.rm_f(File.join(folder, OUTPUT_FILE))
   end
@@ -185,7 +185,7 @@ class Boto::CLI::OpenapiCommandTest < Minitest::Test
     out = StringIO.new
     Boto::CLI::Runner.new(out: out, err: StringIO.new, cwd: self.class.solution_dir).run(["help"])
 
-    assert_match(/^  openapi +#{Regexp.escape(Boto::CLI::Commands::Openapi::SUMMARY)}$/, out.string)
+    assert_match(/^  openapi +#{Regexp.escape(Boto::CLI::Commands::Openapi::SUMMARY)}$/o, out.string)
   end
 
   private

@@ -28,7 +28,7 @@ module Boto
         end
 
         # "orders/index" -> "Orders Index": the heading the template starts with.
-        def title = item.segments.map { _1.tr("_", " ").capitalize }.join(" ")
+        def title = item.segments.map { it.tr("_", " ").capitalize }.join(" ")
       end
     end
   end

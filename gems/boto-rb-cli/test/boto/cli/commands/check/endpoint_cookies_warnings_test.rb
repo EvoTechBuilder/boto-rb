@@ -10,7 +10,7 @@ class Boto::CLI::CheckEndpointCookiesWarningsTest < Minitest::Test
   LOGOUT_PATH = "apps/orders/src/endpoints/logout.rb"
 
   CSRF_MESSAGE = format(Boto::CLI::Warnings::EndpointCookieCsrf::MESSAGE, project: "orders",
-                        file: "src/endpoints/logout.rb", line: 2, verb: "POST", names: ":session")
+                                                                          file: "src/endpoints/logout.rb", line: 2, verb: "POST", names: ":session")
 
   LOGOUT = <<~RUBY
     class Orders::Logout < Boto::Endpoint

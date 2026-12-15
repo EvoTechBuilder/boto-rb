@@ -53,8 +53,8 @@ module Boto
         # while boto run is up is watched. An ignore: nested under a loaded folder is still watched (at most a reload).
         def code_globs(project, dir)
           layout = Boto::ProjectLayout.new(project, dir: dir)
-          folders = layout.code_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(_1) }
-          folders.uniq.map { File.join(dir, _1, RUBY_TREE) }
+          folders = layout.code_dirs + Boto::ProjectLayout::CODE_KINDS.map { layout.folder(it) }
+          folders.uniq.map { File.join(dir, it, RUBY_TREE) }
         end
 
         # Only web projects have views; their folders sit under src/ (or the flat layout), so the layout gives the roots.
@@ -63,7 +63,7 @@ module Boto
 
           layout = Boto::ProjectLayout.new(project, dir: dir)
           roots = [layout.views_root, layout.assets_root, File.join(layout.source_root, HELPERS_FOLDER)]
-          roots.map { File.join(_1, VIEW_TREE) }
+          roots.map { File.join(it, VIEW_TREE) }
         end
 
         def manifest_watcher(*names)

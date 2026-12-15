@@ -12,7 +12,7 @@ module Boto
           path = Object.const_source_location(klass.name)&.first
           return unless path
 
-          specs.find { |spec| spec.full_require_paths.any? { path.start_with?("#{_1}/") } }&.name
+          specs.find { |spec| spec.full_require_paths.any? { path.start_with?("#{it}/") } }&.name
         end
       end
     end

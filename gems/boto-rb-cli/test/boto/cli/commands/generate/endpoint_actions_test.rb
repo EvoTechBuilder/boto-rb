@@ -12,7 +12,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
       generate(["endpoint", PROJECT, "products/#{action}", "--skip-tests"])
 
       source = read("apps/catalogo/src/endpoints/products/#{action}.rb")
-      lines.each { assert_includes source, "#{_1}\n", "#{action} should have #{_1}" }
+      lines.each { assert_includes source, "#{it}\n", "#{action} should have #{it}" }
     end
   end
 
@@ -71,7 +71,7 @@ class Boto::CLI::GenerateEndpointActionsTest < Minitest::Test
     assert_equal 'unknown action "publish" for products/publish; known actions: index, show, create, update, ' \
                  "destroy, search. Otherwise pass the verb and path: " \
                  "boto g endpoint catalogo products/publish post /products/publish", error.message
-    refute File.exist?(File.join(@dir, "apps/catalogo/src/endpoints/products/publish.rb"))
+    refute_path_exists File.join(@dir, "apps/catalogo/src/endpoints/products/publish.rb")
   end
 
   def test_explicit_form_without_a_path_shows_the_endpoint_usage

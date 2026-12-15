@@ -59,11 +59,11 @@ module Boto
         end
 
         def typed_param(param, fields)
-          field = fields.find { _1.name == param } ||
+          field = fields.find { it.name == param } ||
                   FieldSpec.parse("#{param}:#{default_param_type(param)}", namespace: @namespace)
           return field if field.scalar?
 
-          raise Error, %(path param "#{param}" must be a scalar type (#{FieldSpec::TYPES.keys.join(", ")}))
+          raise Error, %(path param "#{param}" must be a scalar type (#{FieldSpec::TYPES.keys.join(', ')}))
         end
 
         def default_param_type(param)
@@ -74,7 +74,7 @@ module Boto
         end
 
         def ensure_path_fields!(fields)
-          unknown = fields.find { !route.param_names.include?(_1.name) }
+          unknown = fields.find { !route.param_names.include?(it.name) }
           return unless unknown
 
           raise Error, %(field "#{unknown.name}" is not a path param of #{route.path})
@@ -100,8 +100,8 @@ module Boto
         end
 
         def signature
-          keywords = [*route.param_names.map { "#{_1}:" }, *("body:" if @body_source)]
-          keywords.empty? ? "" : "(#{keywords.join(", ")})"
+          keywords = [*route.param_names.map { "#{it}:" }, *("body:" if @body_source)]
+          keywords.empty? ? "" : "(#{keywords.join(', ')})"
         end
 
         def test_name

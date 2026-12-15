@@ -26,7 +26,7 @@ module Boto
           end
         end
 
-        def notes = @specs.select(&:references?).reject { created?(_1.name) }.map { note(_1) }
+        def notes = @specs.select(&:references?).reject { created?(it.name) }.map { note(it) }
 
         private
 

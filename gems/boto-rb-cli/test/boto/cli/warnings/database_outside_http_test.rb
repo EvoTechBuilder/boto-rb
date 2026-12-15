@@ -7,12 +7,12 @@ require "tmpdir"
 class Boto::CLI::Warnings::DatabaseOutsideHttpTest < Minitest::Test
   LIBRARY = "catalog"
   LIBRARY_PATH = "libs/catalog"
-  MIGRATIONS_NOTE = "note: libs/catalog has 1 migration but no :database; it is never applied.\n" \
-                    "      Libraries do not own tables: move it to the project that owns the data."
-  TWO_MIGRATIONS_NOTE = "note: libs/catalog has 2 migrations but no :database; it is never applied.\n" \
-                        "      Libraries do not own tables: move it to the project that owns the data."
-  CONFIG_NOTE = "note: libs/catalog has config/database.yml but no :database; it is never read.\n" \
-                "      Libraries do not own tables: move it to the project that owns the data."
+  MIGRATIONS_NOTE = "note: libs/catalog has 1 migration but no :database; it is never applied.\n      " \
+                    "Libraries do not own tables: move it to the project that owns the data."
+  TWO_MIGRATIONS_NOTE = "note: libs/catalog has 2 migrations but no :database; it is never applied.\n      " \
+                        "Libraries do not own tables: move it to the project that owns the data."
+  CONFIG_NOTE = "note: libs/catalog has config/database.yml but no :database; it is never read.\n      " \
+                "Libraries do not own tables: move it to the project that owns the data."
 
   def test_library_with_one_migration_gets_the_note
     assert_equal [MIGRATIONS_NOTE], warnings_for(%w[one.rb], template: :library)
@@ -53,18 +53,19 @@ class Boto::CLI::Warnings::DatabaseOutsideHttpTest < Minitest::Test
 
   def test_outside_http_is_true_only_for_non_http_templates
     project = project_for(:library)
-    assert Boto::CLI::Warnings::DatabaseOutsideHttp.new(project: project, dir: "/x").outside_http?
-    refute Boto::CLI::Warnings::DatabaseOutsideHttp.new(project: project_for(:webapi), dir: "/x").outside_http?
+    assert_predicate Boto::CLI::Warnings::DatabaseOutsideHttp.new(project: project, dir: "/x"), :outside_http?
+    refute_predicate Boto::CLI::Warnings::DatabaseOutsideHttp.new(project: project_for(:webapi), dir: "/x"),
+                     :outside_http?
   end
 
   private
 
   def warnings_for(migrations, template:, config: false)
-    with_dir(migrations, template: template, config: config) { _1.warnings }
+    with_dir(migrations, template: template, config: config) { it.warnings }
   end
 
   def note_for(migrations, template:)
-    with_dir(migrations, template: template) { _1.migrations_note }
+    with_dir(migrations, template: template) { it.migrations_note }
   end
 
   # Each migration file is written under the default migrations folder; config adds config/database.yml.
@@ -72,7 +73,7 @@ class Boto::CLI::Warnings::DatabaseOutsideHttpTest < Minitest::Test
     Dir.mktmpdir do |dir|
       migrations_dir = File.join(dir, "db", "migrations")
       FileUtils.mkdir_p(migrations_dir)
-      migrations.each { File.write(File.join(migrations_dir, _1), "") }
+      migrations.each { File.write(File.join(migrations_dir, it), "") }
       write_config(dir) if config
 
       yield Boto::CLI::Warnings::DatabaseOutsideHttp.new(project: project_for(template), dir: dir)

@@ -121,21 +121,21 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product category:references]) }
 
     assert_equal %(unknown model "category" for category:references (generate category first)), error.message
-    refute File.exist?(File.join(@dir, MODEL_PATH))
+    refute_path_exists File.join(@dir, MODEL_PATH)
     assert_empty @out.string
   end
 
   def test_model_without_boto_rb_data_writes_only_the_model_and_its_test
     gemfile = read("apps/catalogo/Gemfile")
-    File.write(File.join(@dir, "apps/catalogo/Gemfile"), gemfile.lines.reject { _1.include?("boto-rb-data") }.join)
+    File.write(File.join(@dir, "apps/catalogo/Gemfile"), gemfile.lines.reject { it.include?("boto-rb-data") }.join)
 
     generate(%w[model catalogo product name:string], clock: clock_at(CLOCK_TIME))
 
     assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\n" \
-                 'skip repository and migration: boto-rb-data is not in the Gemfile ' \
+                 "skip repository and migration: boto-rb-data is not in the Gemfile " \
                  '(add gem "boto-rb-data" and run bundle install)' + "\n", @out.string
-    refute File.exist?(File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb"))
-    refute File.exist?(File.join(@dir, PRODUCT_MIGRATION_PATH))
+    refute_path_exists File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb")
+    refute_path_exists File.join(@dir, PRODUCT_MIGRATION_PATH)
   end
 
   def test_skip_repository_and_skip_migration_write_only_the_model
@@ -143,8 +143,8 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
 
     assert_equal "create #{MODEL_PATH}\ncreate #{MODEL_TEST_PATH}\nmodel Catalogo::Product  table products  id: integer\n",
                  @out.string
-    refute File.exist?(File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb"))
-    refute File.exist?(File.join(@dir, "apps/catalogo/db/migrations"))
+    refute_path_exists File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb")
+    refute_path_exists File.join(@dir, "apps/catalogo/db/migrations")
   end
 
   def test_force_rewrites_the_model_and_repository_and_always_adds_a_migration
@@ -152,8 +152,8 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     generate(%w[model catalogo product name:string{50} --force], clock: clock_at(CLOCK_TIME + 1))
 
     assert_includes read(MODEL_PATH), "  field :name, String, max: 50\n"
-    assert File.exist?(File.join(@dir, PRODUCT_MIGRATION_PATH))
-    assert File.exist?(File.join(@dir, PRODUCT_MIGRATION_NEXT_PATH))
+    assert_path_exists File.join(@dir, PRODUCT_MIGRATION_PATH)
+    assert_path_exists File.join(@dir, PRODUCT_MIGRATION_NEXT_PATH)
   end
 
   def test_existing_model_is_refused_without_force
@@ -167,7 +167,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[model catalogo product tags:[string]]) }
 
     assert_equal %(model field "tags" must be a scalar type or references), error.message
-    refute File.exist?(File.join(@dir, MODEL_PATH))
+    refute_path_exists File.join(@dir, MODEL_PATH)
   end
 
   def test_schema_refuses_references
@@ -329,8 +329,8 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
             project that owns the data:
               boto g repository <project> product --model dominio/product
     OUT
-    refute File.exist?(File.join(@dir, "libs/dominio/src/repositories/product_repository.rb"))
-    refute File.exist?(File.join(@dir, "libs/dominio/db/migrations"))
+    refute_path_exists File.join(@dir, "libs/dominio/src/repositories/product_repository.rb")
+    refute_path_exists File.join(@dir, "libs/dominio/db/migrations")
   end
 
   def test_library_note_names_the_http_project_that_references_it

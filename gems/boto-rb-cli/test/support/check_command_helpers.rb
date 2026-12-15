@@ -134,7 +134,8 @@ module CheckCommandHelpers
 
   def sync_projects_gemfile(cwd)
     plan = Boto::Botofile.load(File.join(cwd, "Botofile"))
-    write(cwd, "Gemfile.projects", Boto::CLI::Gemfiles::ProjectsGemfile.new(root: cwd, projects: plan.projects).expected)
+    write(cwd, "Gemfile.projects",
+          Boto::CLI::Gemfiles::ProjectsGemfile.new(root: cwd, projects: plan.projects).expected)
   end
 
   def check_result(cwd, argv = [])
@@ -160,7 +161,7 @@ module CheckCommandHelpers
   def write_client(cwd)
     plan = Boto::Botofile.load(File.join(cwd, "Botofile"))
     Boto::CLI::Frontend::ClientSync.new(root: cwd, solution: plan, err: StringIO.new,
-                                      document_for: ->(_ref) { EMPTY_DOCUMENT }).write("painel")
+                                        document_for: ->(_ref) { EMPTY_DOCUMENT }).write("painel")
   end
 
   def write(cwd, relative_path, content)

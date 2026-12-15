@@ -37,7 +37,7 @@ class Boto::CLI::RunProcessesTest < Minitest::Test
       declare_lifecycle_recorder(dir)
 
       status = run_command(%w[--no-reload --processes 2 --shutdown-timeout 3 --drain-delay 1], cwd: dir, out: out,
-                           worker_pool_factory: InlineWorkerPool.factory(pools))
+                                                                                               worker_pool_factory: InlineWorkerPool.factory(pools))
       assert_equal 0, status
     end
 
@@ -45,7 +45,7 @@ class Boto::CLI::RunProcessesTest < Minitest::Test
     assert_includes out.string, "2 processes\n"
     assert_equal 1, pools.size
     assert_equal 2, pools.first.count
-    assert_equal 9.0, pools.first.timeout
+    assert_in_delta(9.0, pools.first.timeout)
     assert_equal %i[start stop start stop], LifecycleRecorder::EVENTS
   end
 end

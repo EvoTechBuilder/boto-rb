@@ -43,7 +43,7 @@ class Boto::CLI::ServiceLoopTest < Minitest::Test
   def test_workers_bind_stop_the_parent_apps_and_run_the_block_before_forking
     events = []
     pools = []
-    service = build(events, pool: ->(**options) { pools << options && Struct.new(:run).new(nil) })
+    service = build(events, pool: ->(**options) { (pools << options) && Struct.new(:run).new(nil) })
 
     service.run_workers(count: 3, apps: [FakeApp.new(events)]) { events << :block }
 
@@ -56,6 +56,6 @@ class Boto::CLI::ServiceLoopTest < Minitest::Test
 
   def build(events, pool: ->(**) {})
     Boto::CLI::Server::ServiceLoop.new(server: FakeServer.new(events), shutdown_timeout: 10, drain_delay: 2,
-                               out: StringIO.new, err: StringIO.new, worker_pool_factory: pool)
+                                       out: StringIO.new, err: StringIO.new, worker_pool_factory: pool)
   end
 end

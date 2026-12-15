@@ -33,8 +33,8 @@ module Boto
                      description: "Tag prefix of the kit's components (needs --ui)")
         ].freeze
 
-        def initialize(argv, year: Time.now.year, **options)
-          super(argv, **options)
+        def initialize(argv, year: Time.now.year, **)
+          super(argv, **)
           @year = year
         end
 
@@ -62,8 +62,8 @@ module Boto
           raise Error, USAGE if gem_name.nil? || !extra.empty?
 
           gem_name
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def check_options!(options)
@@ -94,7 +94,7 @@ module Boto
           folders = ::Boto::Template::Builder::FOLDERS
           return if folders.include?(folder)
 
-          raise Error, %(folder must be one of #{folders.join(", ")}, got "#{folder}")
+          raise Error, %(folder must be one of #{folders.join(', ')}, got "#{folder}")
         end
 
         def ensure_available!(gem_name)

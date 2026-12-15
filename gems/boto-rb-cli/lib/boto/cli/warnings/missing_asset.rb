@@ -13,8 +13,8 @@ module Boto
 
         # The web projects among projects, each checked against its own layouts and assets.
         def self.for_projects(projects, root:)
-          projects.select { Boto::Templates.web?(_1.template) }
-                  .flat_map { new(project: _1, dir: File.join(root, _1.path)).warnings }
+          projects.select { Boto::Templates.web?(it.template) }
+                  .flat_map { new(project: it, dir: File.join(root, it.path)).warnings }
         end
 
         def initialize(project:, dir:)
@@ -22,19 +22,19 @@ module Boto
           @dir = dir
         end
 
-        def warnings = layout_files.flat_map { missing_in(_1) }
+        def warnings = layout_files.flat_map { missing_in(it) }
 
         private
 
         def layout = @layout ||= Boto::ProjectLayout.new(@project, dir: @dir)
 
         def layout_files
-          Dir.glob(LAYOUT_PATTERN, base: layout.layouts_root).sort.map { File.join(layout.layouts_root, _1) }
+          Dir.glob(LAYOUT_PATTERN, base: layout.layouts_root).sort.map { File.join(layout.layouts_root, it) }
         end
 
         def missing_in(file)
           File.foreach(file, encoding: Encoding::UTF_8).with_index(1).flat_map do |line, number|
-            line.scan(CALL).flatten.reject { served?(_1) }.map { message(file, number, _1) }
+            line.scan(CALL).flatten.reject { served?(it) }.map { message(file, number, it) }
           end
         end
 

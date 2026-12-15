@@ -30,18 +30,18 @@ module Boto
         # Whether a migration of the project creates the table, which is where a foreign key can point.
         def table_created?(table)
           pattern = /^\s*create_table :#{table}\b/
-          Dir.glob(File.join(@dir, @layout.folder(:migrations), "*.rb")).any? { pattern.match?(File.read(_1, encoding: Encoding::UTF_8)) }
+          Dir.glob(File.join(@dir, @layout.folder(:migrations), "*.rb")).any? { pattern.match?(File.read(it, encoding: Encoding::UTF_8)) }
         end
 
         # The time of the newest migration, from the version that starts its file name; nil without migrations.
         def latest_migration_time
           version = Dir.glob(MIGRATION_GLOB, base: File.join(@dir, @layout.folder(:migrations)))
-                       .filter_map { _1[MIGRATION_VERSION] }.max
+                       .filter_map { it[MIGRATION_VERSION] }.max
           version && Time.utc(*version.unpack(VERSION_PARTS).map(&:to_i))
         end
 
         def auth_enabled?
-          CONFIG_FILES.map { File.join(@dir, _1) }.any? { File.file?(_1) && AUTH_PLUGIN.match?(File.read(_1, encoding: Encoding::UTF_8)) }
+          CONFIG_FILES.map { File.join(@dir, it) }.any? { File.file?(it) && AUTH_PLUGIN.match?(File.read(it, encoding: Encoding::UTF_8)) }
         end
 
         # The path, under the project, of a file in another code folder that would define the same constant.
@@ -49,15 +49,15 @@ module Boto
           kind, relative = code_kind_of(file.path)
           return unless kind
 
-          (ProjectLayout::CODE_KINDS - [kind]).map { File.join(@layout.folder(_1), relative) }
-                                              .find { File.exist?(File.join(@dir, _1)) }
+          (ProjectLayout::CODE_KINDS - [kind]).map { File.join(@layout.folder(it), relative) }
+                                              .find { File.exist?(File.join(@dir, it)) }
         end
 
         private
 
         # Zeitwerk loads the same relative path in any of the code folders as one constant.
         def code_kind_of(path)
-          kind = ProjectLayout::CODE_KINDS.find { path.start_with?("#{@layout.folder(_1)}/") }
+          kind = ProjectLayout::CODE_KINDS.find { path.start_with?("#{@layout.folder(it)}/") }
           return unless kind
 
           [kind, path.delete_prefix("#{@layout.folder(kind)}/")]

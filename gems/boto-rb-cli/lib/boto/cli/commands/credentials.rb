@@ -111,7 +111,7 @@ module Boto
           FAILURE
         end
 
-        def saved(name, enc_path)
+        def saved(name, _enc_path)
           out.puts format(SAVED_MESSAGE, path: File.join(name, ::Boto::Credentials::Store::RELATIVE_PATH))
           SUCCESS
         end
@@ -147,8 +147,8 @@ module Boto
         def save(enc_path, key, text)
           ::Boto::Credentials::Store.write(enc_path: enc_path, key: key, yaml_text: text)
           true
-        rescue ::Boto::Credentials::InvalidContent => error
-          err.puts error.message
+        rescue ::Boto::Credentials::InvalidContent => e
+          err.puts e.message
           false
         end
 

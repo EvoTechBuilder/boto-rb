@@ -21,7 +21,7 @@ module Boto
         # sources: the value hashes that may define the variable (process env, solution and project .env files).
         # Returns the variables to add to the process env, empty when the host is loopback or a token is defined.
         def variables(host:, sources:)
-          return {} if loopback?(host) || sources.any? { set?(_1) }
+          return {} if loopback?(host) || sources.any? { set?(it) }
 
           { VARIABLE => @generator.call }
         end

@@ -10,8 +10,8 @@ module Boto
 
         # names: the frontends the run serves; boot: a Boto::Boot of the solution.
         def configurations(solution, names, boot:, root:, env_name:)
-          names.map { solution.project(_1) }
-               .select { Frontend::AppFile.with_app?(_1, root: root) }
+          names.map { solution.project(it) }
+               .select { Frontend::AppFile.with_app?(it, root: root) }
                .to_h { |project| [project.name, boot.configuration(project.name, env_name: env_name)] }
         end
       end

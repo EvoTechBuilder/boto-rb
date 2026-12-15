@@ -22,7 +22,7 @@ module Boto
         end
 
         def warnings
-          (code_files + migration_files).uniq.flat_map { sequel_warnings(_1) }
+          (code_files + migration_files).uniq.flat_map { sequel_warnings(it) }
         end
 
         private
@@ -31,7 +31,7 @@ module Boto
         def code_files
           return Dir.glob(File.join(Boto::ProjectLayout::SRC_FOLDER, RUBY_GLOB), base: @dir) if @layout.src?
 
-          Dir.glob(RUBY_GLOB, base: @dir).reject { _1.start_with?(TEST_PREFIX) }
+          Dir.glob(RUBY_GLOB, base: @dir).reject { it.start_with?(TEST_PREFIX) }
         end
 
         def migration_files

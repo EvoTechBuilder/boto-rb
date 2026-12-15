@@ -18,7 +18,7 @@ class Boto::CLI::CompanionTest < Minitest::Test
   def test_define_registers_the_port_and_the_app_block
     define_management_ui
 
-    definition = Boto::CLI::Companion.all.find { _1.name == :management_ui }
+    definition = Boto::CLI::Companion.all.find { it.name == :management_ui }
 
     assert_equal "BOTO_MANAGEMENT_PORT", definition.env
     assert_equal 3900, definition.default

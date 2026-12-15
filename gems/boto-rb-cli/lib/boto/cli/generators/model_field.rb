@@ -42,7 +42,7 @@ module Boto
 
         private
 
-        def suffix(arguments) = arguments.map { ", #{_1}" }.join
+        def suffix(arguments) = arguments.map { ", #{it}" }.join
 
         def declaration_arguments = [("required: false" unless required?), *constraints].compact
 

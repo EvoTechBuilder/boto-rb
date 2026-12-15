@@ -16,7 +16,7 @@ module Boto
           @source = source
         end
 
-        def warnings = @source.views.flat_map { warnings_for(_1) }
+        def warnings = @source.views.flat_map { warnings_for(it) }
 
         private
 

@@ -21,12 +21,12 @@ module Boto
 
         # projects: the run's projects; only the web ones get a key. Returns the paths of the files that got a new key.
         def write_projects(projects, root:)
-          write(projects.select { Boto::Templates.web?(_1.template) }.map { File.join(root, _1.path) })
+          write(projects.select { Boto::Templates.web?(it.template) }.map { File.join(root, it.path) })
         end
 
         # dirs: the folder of each project. Returns the paths of the files that got a new key.
         def write(dirs)
-          dirs.reject { key_set?(_1) }.map { append_key(_1) }
+          dirs.reject { key_set?(it) }.map { append_key(it) }
         end
 
         private

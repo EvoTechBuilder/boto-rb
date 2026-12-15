@@ -84,14 +84,14 @@ module Boto
           raise Error, Commands::Deploy::USAGE unless positional.size <= 1 && values[:out]
 
           [positional.first, values[:out]]
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def prepare_parser(values)
           OptionParser.new do |parser|
             parser.banner = Commands::Deploy::USAGE
-            parser.on("--out DIR") { values[:out] = _1 }
+            parser.on("--out DIR") { values[:out] = it }
           end
         end
 
@@ -119,7 +119,7 @@ module Boto
         def empty_directory?(dir) = File.directory?(dir) && Dir.empty?(dir)
 
         def without_groups(plan, skipped)
-          [*ALWAYS_WITHOUT, *skipped.map { plan.project(_1).bundle_group.to_s }]
+          [*ALWAYS_WITHOUT, *skipped.map { plan.project(it).bundle_group.to_s }]
         end
 
         # The ruby Docker images set BUNDLE_APP_CONFIG=/usr/local/bundle, which would hide the copy's .bundle/config.
@@ -145,7 +145,7 @@ module Boto
           out.puts "Ready: run `boto deploy` in #{out_dir}"
         end
 
-        def row(label, names) = "  #{label.ljust(LABEL_WIDTH)}  #{names.join(", ")}"
+        def row(label, names) = "  #{label.ljust(LABEL_WIDTH)}  #{names.join(', ')}"
 
         def root = File.expand_path(cwd)
       end

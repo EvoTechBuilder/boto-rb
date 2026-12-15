@@ -37,7 +37,7 @@ class Boto::CLI::Credentials::EditorTest < Minitest::Test
   private
 
   def build_editor(env, seen)
-    runner = ->(*command) { seen << command && true }
+    runner = ->(*command) { (seen << command) && true }
     Boto::CLI::Credentials::Editor.new(env: env, process_runner: runner)
   end
 end

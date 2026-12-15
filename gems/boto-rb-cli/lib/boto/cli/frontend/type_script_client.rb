@@ -10,7 +10,7 @@ module Boto
         ENV_PREFIX = "VITE_BOTO_API_"
         BASE_PATH_PREFIX = "/"
 
-        RUNTIME = <<~'TS'
+        RUNTIME = <<~TS
           export class BotoApiError extends Error {
             readonly status: number;
             readonly problem: Problem;
@@ -55,7 +55,7 @@ module Boto
           }
         TS
 
-        CLIENT_START = <<~'TS'
+        CLIENT_START = <<~TS
           export function createClient({ headers = {} }: { headers?: HeadersSource } = {}) {
             async function request<T>(op: string, method: string, path: string, { query, body, form, redirect }: RequestOptions = {}): Promise<T> {
               const base = await resolveHeaders(headers);

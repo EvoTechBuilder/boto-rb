@@ -36,7 +36,7 @@ module Boto
         def locals
           super.merge(
             selector: "#{SELECTOR_PREFIX}#{item.relative_path.tr(WORD_SEPARATOR, TAG_SEPARATOR)}",
-            test_name: item.relative_path, states: fields.map { _1.declaration(STATE_MACRO) }, source: @source
+            test_name: item.relative_path, states: fields.map { it.declaration(STATE_MACRO) }, source: @source
           )
         end
       end

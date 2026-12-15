@@ -11,7 +11,7 @@ class Boto::CLI::AddErrorsTest < Minitest::Test
     with_solution do |dir|
       error = assert_raises(Boto::CLI::Error) { add_command(%w[worker x], cwd: dir).call }
       assert_equal "template :worker has no files yet", error.message
-      refute File.exist?(File.join(dir, "workers/x"))
+      refute_path_exists File.join(dir, "workers/x")
     end
   end
 
@@ -23,7 +23,7 @@ class Boto::CLI::AddErrorsTest < Minitest::Test
 
       assert_equal %(unknown project "ghost"), error.message
       assert_equal botofile, read(dir, "Botofile")
-      refute File.exist?(File.join(dir, "apps/x"))
+      refute_path_exists File.join(dir, "apps/x")
     end
   end
 
@@ -42,7 +42,7 @@ class Boto::CLI::AddErrorsTest < Minitest::Test
       assert_raises(Boto::Botofile::InvalidError) { add_command(%w[demo x --refs dominio,dominio], cwd: dir).call }
 
       assert_equal botofile, read(dir, "Botofile")
-      refute File.exist?(File.join(dir, "apps/x"))
+      refute_path_exists File.join(dir, "apps/x")
     end
   end
 
@@ -97,7 +97,7 @@ class Boto::CLI::AddErrorsTest < Minitest::Test
 
       assert_equal "Gemfile not found in #{dir}", error.message
       assert_equal botofile, read(dir, "Botofile")
-      refute File.exist?(File.join(dir, "apps/api"))
+      refute_path_exists File.join(dir, "apps/api")
     end
   end
 end

@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "set"
-
 module Boto
   module CLI
     module Warnings
@@ -26,7 +24,7 @@ module Boto
           return [] unless @configuration && !@configuration.declared?(CSRF)
 
           strict = strict_cookies
-          @endpoints.filter_map { warning_for(_1, strict) }
+          @endpoints.filter_map { warning_for(it, strict) }
         end
 
         private
@@ -39,11 +37,11 @@ module Boto
         def warning_for(endpoint, strict)
           return unless endpoint.unsafe?
 
-          unprotected = endpoint.reads.reject { strict.include?(_1) }
+          unprotected = endpoint.reads.reject { strict.include?(it) }
           return if unprotected.empty?
 
           format(MESSAGE, project: @project, file: endpoint.file, line: endpoint.verb_line, verb: endpoint.verb.upcase,
-                          names: unprotected.map { ":#{_1}" }.join(", "))
+                          names: unprotected.map { ":#{it}" }.join(", "))
         end
       end
     end

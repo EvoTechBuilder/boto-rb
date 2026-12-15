@@ -49,15 +49,15 @@ module Boto
           steps = steps_for(subcommand, options)
           plan = solution
           tasks = CLI::Db::Tasks.new(plan, boot: Boto::Boot.new(plan, root: cwd, env: env), root: cwd,
-                                     env_name: env_name)
+                                           env_name: env_name)
           warn_outside_http(plan) if project_name.nil?
           projects = select_projects(plan, tasks, project_name, explicit: argument_project)
           return report_no_projects if projects.empty?
 
           projects.each { |name| perform(subcommand, tasks, name, steps) }
           SUCCESS
-        rescue Boto::Database::ConfigFile::Error => error
-          raise Error, error.message
+        rescue Boto::Database::ConfigFile::Error => e
+          raise Error, e.message
         end
 
         # Any LoadError here means the library cannot be used from this project, whatever the missing file is.
@@ -69,8 +69,8 @@ module Boto
 
         def parse_arguments(options)
           option_parser(options).parse(argv)
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def ensure_usage!(subcommand, project_name, extra)
@@ -92,7 +92,7 @@ module Boto
         def select_projects(plan, tasks, project_name, explicit:)
           return [named_database_project(plan, tasks, project_name, explicit: explicit)] if project_name
 
-          plan.topological_order.map(&:name).select { tasks.database?(_1) }
+          plan.topological_order.map(&:name).select { tasks.database?(it) }
         end
 
         def named_database_project(plan, tasks, name, explicit:)
@@ -127,24 +127,24 @@ module Boto
           when ROLLBACK then report_rolled_back(name, tasks.rollback(name, steps: steps))
           when STATUS then report_status(name, tasks.status(name))
           end
-        rescue Boto::Database::ConnectionError, Boto::Orm::Error => error
+        rescue Boto::Database::ConnectionError, Boto::Orm::Error => e
           # A database that is down or a broken migration is a usage error here: one line, no backtrace.
-          raise Error, "#{name}: #{error.message}"
-        rescue Boto::Migration::PlanError, Boto::Migration::IrreversibleError => error
+          raise Error, "#{name}: #{e.message}"
+        rescue Boto::Migration::PlanError, Boto::Migration::IrreversibleError => e
           # Each problem already names its file and line; nothing ran, so the list is the whole answer.
-          raise Error, "#{name}: nothing was run, fix the migrations first:\n#{error.message}"
+          raise Error, "#{name}: nothing was run, fix the migrations first:\n#{e.message}"
         end
 
         def report_migrated(name, applied)
           return out.puts(format(UP_TO_DATE_MESSAGE, name)) if applied.empty?
 
-          applied.each { out.puts "#{name}: migrated #{_1}" }
+          applied.each { out.puts "#{name}: migrated #{it}" }
         end
 
         def report_rolled_back(name, undone)
           return out.puts(format(NOTHING_TO_ROLL_BACK_MESSAGE, name)) if undone.empty?
 
-          undone.each { out.puts "#{name}: rolled back #{_1}" }
+          undone.each { out.puts "#{name}: rolled back #{it}" }
         end
 
         def report_status(name, statuses)

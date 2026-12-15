@@ -86,10 +86,10 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
   def test_view_skip_tests_writes_no_test_files
     generate(%w[view painel orders/index --skip-tests])
 
-    refute File.exist?(File.join(@dir, VIEW_TEST_PATH))
-    refute File.exist?(File.join(@dir, ENDPOINT_TEST_PATH))
-    assert File.exist?(File.join(@dir, VIEW_PATH))
-    assert File.exist?(File.join(@dir, VIEW_TEMPLATE_PATH))
+    refute_path_exists File.join(@dir, VIEW_TEST_PATH)
+    refute_path_exists File.join(@dir, ENDPOINT_TEST_PATH)
+    assert_path_exists File.join(@dir, VIEW_PATH)
+    assert_path_exists File.join(@dir, VIEW_TEMPLATE_PATH)
   end
 
   def test_view_with_an_existing_endpoint_writes_only_the_view_and_its_tests
@@ -99,18 +99,18 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
     generate(%w[view painel orders/index])
 
     assert_equal endpoint_before, read(ENDPOINT_PATH)
-    refute File.exist?(File.join(@dir, SCHEMA_PATH))
-    refute File.exist?(File.join(@dir, ENDPOINT_TEST_PATH))
-    assert File.exist?(File.join(@dir, VIEW_PATH))
-    assert File.exist?(File.join(@dir, VIEW_TEST_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_PATH)
+    refute_path_exists File.join(@dir, ENDPOINT_TEST_PATH)
+    assert_path_exists File.join(@dir, VIEW_PATH)
+    assert_path_exists File.join(@dir, VIEW_TEST_PATH)
   end
 
   def test_view_refuses_a_verb_other_than_get_and_writes_nothing
     error = assert_raises(Boto::CLI::Error) { generate(%w[view painel orders/create post /orders]) }
 
     assert_includes error.message, "views are pages: only get routes"
-    refute File.exist?(File.join(@dir, "apps/painel/src/endpoints/orders/create.rb"))
-    refute File.exist?(File.join(@dir, "apps/painel/src/views/orders/create.rb"))
+    refute_path_exists File.join(@dir, "apps/painel/src/endpoints/orders/create.rb")
+    refute_path_exists File.join(@dir, "apps/painel/src/views/orders/create.rb")
   end
 
   def test_endpoint_in_a_web_project_stays_a_json_endpoint_beside_the_pages

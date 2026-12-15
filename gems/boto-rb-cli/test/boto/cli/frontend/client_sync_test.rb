@@ -98,7 +98,7 @@ class Boto::CLI::Frontend::ClientSyncTest < Minitest::Test
         sync(root).write("painel", dir: copy)
 
         assert File.file?(File.join(copy, PAINEL, CLIENT))
-        refute File.exist?(File.join(root, PAINEL, CLIENT))
+        refute_path_exists File.join(root, PAINEL, CLIENT)
       end
     end
   end
@@ -166,7 +166,7 @@ class Boto::CLI::Frontend::ClientSyncTest < Minitest::Test
   def sync(root, document_for: ->(_ref) { DOCUMENT })
     solution = Boto::Botofile.parse(BOTOFILE)
     Boto::CLI::Frontend::ClientSync.new(root: root, solution: solution, err: StringIO.new,
-                                      document_for: document_for)
+                                        document_for: document_for)
   end
 
   def write_file(root, relative, content)

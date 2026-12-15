@@ -21,12 +21,12 @@ module Boto
           def failures
             return [] unless @allowed_gems
 
-            service_types.filter_map { undeclared_message(_1) }
+            service_types.filter_map { undeclared_message(it) }
           end
 
           private
 
-          def service_types = @services.data.each_value.map { _1[StorageServices::SERVICE_KEY] }.uniq
+          def service_types = @services.data.each_value.map { it[StorageServices::SERVICE_KEY] }.uniq
 
           def undeclared_message(service)
             gem = Gemfiles::StorageGems.gem_name(service)

@@ -31,7 +31,7 @@ module Boto
           @no_id = no_id
           @no_timestamps = no_timestamps
           @columns = columns
-          @model_fields = fields.map { ModelField.new(_1) }
+          @model_fields = fields.map { ModelField.new(it) }
           @test_data = ModelTestData.new(@model_fields, ids: ids)
           @repository = RepositoryBlueprint.new(name: name, namespace: namespace, layout: layout)
           @migration = MigrationBlueprint.new(name: "create_#{table}", clock: clock, layout: layout, table: table,
@@ -69,16 +69,16 @@ module Boto
         def unstored_note = @http ? SKIPPED_DATABASE : no_table_note
 
         def no_table_note
-          "note: #{@project} is a #{@template}, so its models have no table. Store them in the\n" \
-            "      project that owns the data:\n" \
-            "        boto g repository #{@consumer} #{@name} --model #{@project}/#{@name}"
+          "note: #{@project} is a #{@template}, so its models have no table. Store them in the\n      " \
+            "project that owns the data:\n        " \
+            "boto g repository #{@consumer} #{@name} --model #{@project}/#{@name}"
         end
 
         def summary
           line = "model #{constant}  table #{table}  id: #{id_label}"
           return line if references.empty?
 
-          "#{line}  belongs_to: #{references.map(&:name).join(", ")}"
+          "#{line}  belongs_to: #{references.map(&:name).join(', ')}"
         end
 
         def notes
@@ -87,7 +87,7 @@ module Boto
 
         # A model of a referenced project cannot point back: the project it lives in does not reference this one.
         def association_notes
-          references.reject { _1.spec.owner }.map do |field|
+          references.reject { it.spec.owner }.map do |field|
             target = ConstantName.new(field.name, namespace: @namespace).constant
             "note: add has_many :#{table} to #{target} if you need it"
           end

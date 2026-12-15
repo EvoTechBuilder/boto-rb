@@ -31,7 +31,7 @@ class Boto::CLI::TemplatesCommandTest < Minitest::Test
   def teardown
     $LOAD_PATH.delete(@gem_root) if @gem_root
     Boto::Templates.reset!
-    [@cwd, @official_root, @gem_root].compact.each { FileUtils.remove_entry(_1) }
+    [@cwd, @official_root, @gem_root].compact.each { FileUtils.remove_entry(it) }
   end
 
   def test_list_outside_a_solution_shows_official_templates_with_their_origin
@@ -44,7 +44,7 @@ class Boto::CLI::TemplatesCommandTest < Minitest::Test
     activate_fake_gem
     assert_equal 0, command(%w[list]).call
 
-    demo_line = @out.string.lines.find { _1.start_with?("demo") }
+    demo_line = @out.string.lines.find { it.start_with?("demo") }
     assert_match(%r{^demo\s+apps/\s+http\s+\(}, demo_line)
     refute_includes demo_line, "not available"
   end

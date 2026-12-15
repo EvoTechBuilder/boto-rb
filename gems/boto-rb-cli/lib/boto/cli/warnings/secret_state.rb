@@ -16,7 +16,7 @@ module Boto
           @source = source
         end
 
-        def warnings = @source.view_ruby_files.flat_map { secret_states(_1) }
+        def warnings = @source.view_ruby_files.flat_map { secret_states(it) }
 
         private
 

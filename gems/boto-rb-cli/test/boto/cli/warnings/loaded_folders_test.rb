@@ -71,8 +71,8 @@ class Boto::CLI::Warnings::LoadedFoldersTest < Minitest::Test
   # Each folder gets a Ruby file; the ones in empty: stay as the templates leave them, with a .keep only.
   def warnings_for(folders, paths: {}, empty: [], template: :webapi)
     Dir.mktmpdir do |dir|
-      folders.each { write_ruby_file(dir, _1) }
-      empty.each { FileUtils.mkdir_p(File.join(dir, _1)) }
+      folders.each { write_ruby_file(dir, it) }
+      empty.each { FileUtils.mkdir_p(File.join(dir, it)) }
       project = Boto::Project.new(name: PROJECT, template:, refs: [], line: 1, paths: paths)
       layout = Boto::ProjectLayout.new(project, dir: dir)
 

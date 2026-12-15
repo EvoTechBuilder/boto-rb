@@ -24,7 +24,7 @@ module Boto
         # Each method returns the file names it touched, in the order they were applied or undone.
         def migrate(name) = with_migrator(name, &:migrate)
 
-        def rollback(name, steps:) = with_migrator(name) { _1.rollback(steps: steps) }
+        def rollback(name, steps:) = with_migrator(name) { it.rollback(steps: steps) }
 
         def status(name) = with_migrator(name, &:status)
 

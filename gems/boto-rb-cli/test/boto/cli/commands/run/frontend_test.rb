@@ -85,7 +85,8 @@ class Boto::CLI::RunFrontendTest < Minitest::Test
   def test_frontends_do_not_start_outside_development
     with_frontend_solution do |dir|
       err = StringIO.new
-      production = { "BOTO_ENV" => "production", "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }
+      production = { "BOTO_ENV" => "production", "API_TOKENS" => "t",
+                     "DATABASE_URL" => "sqlite://db/production.sqlite3" }
 
       run_with_fakes([PAINEL, "--no-reload"], cwd: dir, err: err, env: production)
 
@@ -101,7 +102,7 @@ class Boto::CLI::RunFrontendTest < Minitest::Test
       pools = []
 
       run_with_fakes([PAINEL, "--no-reload", "--processes", "2"], cwd: dir, err: err,
-                     worker_pool_factory: InlineWorkerPool.factory(pools))
+                                                                  worker_pool_factory: InlineWorkerPool.factory(pools))
 
       assert_empty @vites
       assert_includes err.string, "painel not started: frontends need development and a single process"
@@ -112,7 +113,8 @@ class Boto::CLI::RunFrontendTest < Minitest::Test
     with_frontend_solution(plugins: true) do |dir|
       write_port(dir, PAINEL, 4201)
       err = StringIO.new
-      production = { "BOTO_ENV" => "production", "API_TOKENS" => "t", "DATABASE_URL" => "sqlite://db/production.sqlite3" }
+      production = { "BOTO_ENV" => "production", "API_TOKENS" => "t",
+                     "DATABASE_URL" => "sqlite://db/production.sqlite3" }
 
       assert_equal 0, run_with_fakes([PAINEL, "--no-reload"], cwd: dir, err: err, env: production)
 

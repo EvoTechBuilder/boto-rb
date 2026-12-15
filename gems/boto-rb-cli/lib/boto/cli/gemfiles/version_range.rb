@@ -12,7 +12,7 @@ module Boto
 
         def self.satisfiable?(requirements)
           range = new
-          requirements.each { range.add(_1) }
+          requirements.each { range.add(it) }
           range.satisfiable?
         end
 

@@ -24,7 +24,7 @@ module Boto
         end
 
         def self.boto_pin(declaration, boto_version)
-          "#{location(declaration)} pins \"#{declaration.name}\" to #{declaration.requirements.join(", ")}; " \
+          "#{location(declaration)} pins \"#{declaration.name}\" to #{declaration.requirements.join(', ')}; " \
             "Boto gems follow the solution's version (~> #{boto_version}). Remove the version."
         end
 
@@ -35,11 +35,11 @@ module Boto
         end
 
         def self.sources(name, declarations)
-          table(name, declarations, SOURCES_TITLE, SOURCES_CLOSING) { source_text(_1.source) }
+          table(name, declarations, SOURCES_TITLE, SOURCES_CLOSING) { source_text(it.source) }
         end
 
         def self.require_options(name, declarations)
-          table(name, declarations, REQUIRE_TITLE, OPTIONS_CLOSING) { require_text(_1.require) }
+          table(name, declarations, REQUIRE_TITLE, OPTIONS_CLOSING) { require_text(it.require) }
         end
 
         def self.platforms(name, declarations)
@@ -49,8 +49,8 @@ module Boto
         end
 
         def self.table(name, declarations, title, closing)
-          width = declarations.map { location(_1).size }.max + LOCATION_GAP
-          rows = declarations.map { "  #{location(_1).ljust(width)}#{yield(_1)}" }
+          width = declarations.map { location(it).size }.max + LOCATION_GAP
+          rows = declarations.map { "  #{location(it).ljust(width)}#{yield(it)}" }
           ["gem #{name.inspect} #{title}", *rows, closing].join("\n")
         end
 
@@ -65,9 +65,9 @@ module Boto
         end
 
         def self.git_text(source)
-          refs = ProjectGemfile::GIT_REF_KEYS.map(&:to_sym).filter_map { "#{_1} #{source[_1]}" if source[_1] }
+          refs = ProjectGemfile::GIT_REF_KEYS.map(&:to_sym).filter_map { "#{it} #{source[it]}" if source[it] }
           text = "git #{source[:uri]}"
-          refs.empty? ? text : "#{text} (#{refs.join(", ")})"
+          refs.empty? ? text : "#{text} (#{refs.join(', ')})"
         end
 
         def self.require_text(value)

@@ -201,7 +201,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
       error = assert_raises(Boto::CLI::Error) { new_command(["shop", "--database", "oracle"], cwd: cwd).call }
 
       assert_equal %(invalid database "oracle", use one of: postgres, sqlite), error.message
-      refute File.exist?(File.join(cwd, "shop"))
+      refute_path_exists File.join(cwd, "shop")
     end
   end
 
@@ -218,7 +218,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       new_command(["shop", "--database", "postgres"], cwd: cwd).call
 
-      refute File.exist?(File.join(cwd, "shop", ".devcontainer"))
+      refute_path_exists File.join(cwd, "shop", ".devcontainer")
     end
   end
 
@@ -237,7 +237,7 @@ class Boto::CLI::NewCommandTest < Minitest::Test
       assert_equal "bin/setup", devcontainer["postCreateCommand"]
       assert_equal "boto", devcontainer["remoteUser"]
       assert_includes read_dev_container(cwd, "Dockerfile"), "ARG RUBY_VERSION=#{RUBY_VERSION}"
-      refute File.exist?(File.join(cwd, "shop", ".devcontainer", "compose.yaml"))
+      refute_path_exists File.join(cwd, "shop", ".devcontainer", "compose.yaml")
       assert_includes out.string, "create shop/.devcontainer/devcontainer.json\n"
       assert_includes out.string, "create shop/.devcontainer/Dockerfile\n"
     end

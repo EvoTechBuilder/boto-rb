@@ -38,7 +38,7 @@ class Boto::CLI::ProjectGemfileTest < Minitest::Test
   def test_require_false_and_require_string
     declarations = read(%(gem "a", require: false\ngem "b", require: "x"\ngem "c", require: ["x", "y"]\n))
 
-    assert_equal [false, ["x"], ["x", "y"]], declarations.map(&:require)
+    assert_equal [false, ["x"], %w[x y]], declarations.map(&:require)
   end
 
   def test_block_source_is_normalized_without_trailing_slash
@@ -86,7 +86,7 @@ class Boto::CLI::ProjectGemfileTest < Minitest::Test
   def test_declarations_keep_file_order_and_lines
     declarations = read(%(gem "a"\n\ngem "b"\n))
 
-    assert_equal [["a", 1], ["b", 3]], declarations.map { [_1.name, _1.line] }
+    assert_equal [["a", 1], ["b", 3]], declarations.map { [it.name, it.line] }
   end
 
   def test_missing_gemfile_returns_no_declarations

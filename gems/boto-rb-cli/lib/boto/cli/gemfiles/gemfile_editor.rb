@@ -30,7 +30,7 @@ module Boto
         def self.addition(content, declarations)
           return "" if declarations.empty?
 
-          separator(content) + declarations.values.map { "#{_1}\n" }.join
+          separator(content) + declarations.values.map { "#{it}\n" }.join
         end
 
         def self.declaration_pattern(name) = /^\s*gem\s+["']#{Regexp.escape(name)}["']/

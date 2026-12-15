@@ -25,7 +25,7 @@ class Boto::CLI::GenerateFileTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product image:file]) }
 
     assert_equal %(invalid field "image:file" (#{FILE_HINT})), error.message
-    refute File.exist?(File.join(@dir, SCHEMA_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_PATH)
   end
 
   def test_file_with_an_empty_type_list_is_refused
@@ -58,7 +58,7 @@ class Boto::CLI::GenerateFileTest < Minitest::Test
     end
 
     assert_equal FILE_ONLY_SCHEMA, error.message
-    refute File.exist?(File.join(@dir, MODEL_PATH))
+    refute_path_exists File.join(@dir, MODEL_PATH)
   end
 
   def test_file_in_a_migration_is_refused
@@ -67,6 +67,6 @@ class Boto::CLI::GenerateFileTest < Minitest::Test
     end
 
     assert_equal FILE_ONLY_SCHEMA, error.message
-    refute File.exist?(File.join(@dir, PRODUCT_MIGRATION_PATH))
+    refute_path_exists File.join(@dir, PRODUCT_MIGRATION_PATH)
   end
 end

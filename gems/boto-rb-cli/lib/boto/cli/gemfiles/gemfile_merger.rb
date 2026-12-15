@@ -20,17 +20,17 @@ module Boto
           conflicts = merged.flat_map(&:conflicts)
           raise GemfileConflict, conflicts.join(CONFLICT_SEPARATOR) if conflicts.any?
 
-          HEADER + merged.map { "#{_1.line}\n" }.join
+          HEADER + merged.map { "#{it.line}\n" }.join
         end
 
         private
 
         def merged_gems(entries)
           occurrences = entries.flat_map do |group, declarations|
-            declarations.map { MergedGem::Occurrence.new(group, _1) }
+            declarations.map { MergedGem::Occurrence.new(group, it) }
           end
 
-          occurrences.group_by { _1.declaration.name }.sort_by(&:first).map do |name, gem_occurrences|
+          occurrences.group_by { it.declaration.name }.sort_by(&:first).map do |name, gem_occurrences|
             MergedGem.new(name, gem_occurrences, boto_version: @boto_version, root_gems: @root_gems)
           end
         end

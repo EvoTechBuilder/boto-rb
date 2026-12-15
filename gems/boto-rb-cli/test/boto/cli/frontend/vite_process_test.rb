@@ -155,8 +155,8 @@ class Boto::CLI::ViteProcessTest < Minitest::Test
     )
   end
 
-  def started(dir, **options)
-    build(dir, **options).tap(&:start)
+  def started(dir, **)
+    build(dir, **).tap(&:start)
   end
 
   def recorder(calls)

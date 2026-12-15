@@ -98,8 +98,8 @@ class Boto::CLI::Deployment::PreparationTest < Minitest::Test
       FakeClientSync.new(client_calls, root: root, solution: solution, err: err)
     end
     Boto::CLI::Deployment::Preparation.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
-                                           invoked_from: invoked_from, load_solution: -> { solution },
-                                           process_runner: runner, client_sync_factory: factory).call
+                                                 invoked_from: invoked_from, load_solution: -> { solution },
+                                                 process_runner: runner, client_sync_factory: factory).call
   end
 
   def recording(calls)
@@ -110,7 +110,7 @@ class Boto::CLI::Deployment::PreparationTest < Minitest::Test
   end
 
   def without_line(out)
-    File.read(File.join(out, ".bundle/config")).lines.find { _1.start_with?("BUNDLE_WITHOUT") }.strip
+    File.read(File.join(out, ".bundle/config")).lines.find { it.start_with?("BUNDLE_WITHOUT") }.strip
   end
 
   def paths(base)
@@ -124,7 +124,7 @@ class Boto::CLI::Deployment::PreparationTest < Minitest::Test
     write(root, "apps/painel/src/main.tsx", "x")
     write(root, "apps/painel/src/api/pedidos/client.ts", STALE_CLIENT)
     write(root, "apps/painel/src/api/pedidos/stale.ts", STALE_CLIENT)
-    %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, _1, "x") }
+    %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, it, "x") }
   end
 
   def write(root, relative_path, content)

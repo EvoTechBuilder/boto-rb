@@ -27,7 +27,7 @@ module Boto
 
           private
 
-          def reports = @reports ||= @projects.map { report(_1) }
+          def reports = @reports ||= @projects.map { report(it) }
 
           def report(project)
             Report.new(project: project, root: @root, env: @env, runner: @runner,
@@ -38,12 +38,12 @@ module Boto
           def configurations(project)
             return {} unless Boto::Templates.http?(project.template)
 
-            environments(project).to_h { [_1, @configuration.call(project.name, _1)] }.compact
+            environments(project).to_h { [it, @configuration.call(project.name, it)] }.compact
           end
 
           def environments(project)
             folders = Dir.glob("*/", base: File.join(@root, project.path, ENVIRONMENTS_FOLDER))
-            (USUAL_ENVIRONMENTS + folders.map { File.basename(_1) }).uniq
+            (USUAL_ENVIRONMENTS + folders.map { File.basename(it) }).uniq
           end
         end
       end

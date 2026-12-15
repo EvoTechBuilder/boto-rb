@@ -24,7 +24,7 @@ module Boto
         private
 
         def undeclared(endpoint)
-          endpoint.usages.reject { declared?(endpoint, _1) }.map do |usage|
+          endpoint.usages.reject { declared?(endpoint, it) }.map do |usage|
             format(MESSAGE, project: @project, file: endpoint.file, line: usage.line, name: usage.name,
                             declaration: DECLARATIONS.fetch(usage.call))
           end

@@ -23,15 +23,15 @@ class Boto::CLI::ProjectFolderTest < Minitest::Test
   def test_auth_is_enabled_by_the_plugin_line_in_config_plugins
     write("config/plugins.rb", "Boto::Plugin.configure do |plugin|\n  plugin.use :auth, strategy: :bearer\nend\n")
 
-    assert folder.auth_enabled?
+    assert_predicate folder, :auth_enabled?
   end
 
   def test_auth_is_disabled_without_the_plugin_or_the_config_file
     write("config/plugins.rb", "Boto::Plugin.configure do |plugin|\n  plugin.use :cors\nend\n")
-    refute folder.auth_enabled?
+    refute_predicate folder, :auth_enabled?
 
     FileUtils.rm_f(File.join(@dir, "config/plugins.rb"))
-    refute folder.auth_enabled?
+    refute_predicate folder, :auth_enabled?
   end
 
   def test_same_path_in_another_code_folder_is_a_clash

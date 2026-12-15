@@ -21,7 +21,7 @@ module Boto
             '        service: "local", key: "files/a.png", filename: "a.png",',
             '        content_type: "image/png", size: 1, checksum: "sha256-x"',
             "      )"
-          ].join("\n"),
+          ].join("\n")
         }.freeze
         NUMERIC_TYPES = %w[Integer Float BigDecimal].freeze
 
@@ -30,13 +30,13 @@ module Boto
           @ids = ids
         end
 
-        def examples = @fields.map { "#{_1.key}: #{example(_1)}" }
+        def examples = @fields.map { "#{it.key}: #{example(it)}" }
 
         def required_keys = @fields.select(&:required?).map(&:key)
 
-        def sized = @fields.select(&:size).map { [_1.key, _1.size] }
+        def sized = @fields.select(&:size).map { [it.key, it.size] }
 
-        def numeric_keys = @fields.select { NUMERIC_TYPES.include?(_1.type_source) }.map(&:key)
+        def numeric_keys = @fields.select { NUMERIC_TYPES.include?(it.type_source) }.map(&:key)
 
         private
 

@@ -121,7 +121,7 @@ module Boto
 
           delay = restart_delay
           @err.puts format(RESTART_MESSAGE, pid: pid, status: status, delay: delay)
-          @restarts << now + delay
+          @restarts << (now + delay)
         end
 
         # No delay after a worker that served for a while; doubling ones while workers keep exiting right away.
@@ -152,8 +152,8 @@ module Boto
         # inherited (a test runner's, for one).
         def run_worker
           Integer(@worker.call)
-        rescue StandardError => error
-          @err.puts "[boto] worker #{@process.pid} failed: #{error.message}"
+        rescue StandardError => e
+          @err.puts "[boto] worker #{@process.pid} failed: #{e.message}"
           FAILURE
         ensure
           # exit! skips the flush at exit, so buffered output (the drain message) would be lost.

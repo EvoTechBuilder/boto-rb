@@ -18,7 +18,7 @@ module Boto
           raise ArgumentError, "companion :#{name} is already defined" if definitions.key?(name)
 
           setup = Setup.new(name)
-          block.call(setup)
+          yield(setup)
           definitions[name] = setup.definition
         end
 
@@ -45,7 +45,7 @@ module Boto
         # load, not require: a reset! must run the registrations again.
         # realpath + uniq: the same file can be on $LOAD_PATH twice.
         def load_gem_files
-          (@gem_files || Gem.find_files(GEM_PATTERN)).map { File.realpath(_1) }.uniq.sort.each { load(_1) }
+          (@gem_files || Gem.find_files(GEM_PATTERN)).map { File.realpath(it) }.uniq.sort.each { load(it) }
           @loaded = true
         end
       end

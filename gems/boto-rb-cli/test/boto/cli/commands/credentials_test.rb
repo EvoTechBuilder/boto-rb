@@ -51,7 +51,10 @@ class Boto::CLI::CredentialsCommandTest < Minitest::Test
     seen = nil
 
     status = run_command(["edit", PROJECT], env: EDITOR_ENV,
-                                            runner: ->(*command) { seen = File.read(command.last); true })
+                                            runner: lambda { |*command|
+                                              seen = File.read(command.last)
+                                              true
+                                            })
 
     assert_equal "# keep me\naws:\n  access_key_id: abc\n", seen
     assert_equal 0, status
@@ -87,26 +90,34 @@ class Boto::CLI::CredentialsCommandTest < Minitest::Test
     assert_equal seen.first.first, seen.last.first
     assert_equal "a: [", seen.last.last
     assert_includes @err.string, "Edit again? [Y/n] "
-    refute File.exist?(File.dirname(seen.first.first))
+    refute_path_exists File.dirname(seen.first.first)
   end
 
   def test_declining_the_retry_saves_nothing
     edit(VALID_YAML)
     before = File.binread(enc_path)
     calls = 0
-    runner = ->(*command) { calls += 1; File.write(command.last, "a: ["); true }
+    runner = lambda { |*command|
+      calls += 1
+      File.write(command.last, "a: [")
+      true
+    }
 
     status = run_command(["edit", PROJECT], env: EDITOR_ENV, runner: runner, input: TtyInput.new("n\n"))
 
     assert_equal 1, status
     assert_equal 1, calls
     assert_equal before, File.binread(enc_path)
-    assert_match(/Edit again\? \[Y\/n\] Not saved\n\z/, @err.string)
+    assert_match(%r{Edit again\? \[Y/n\] Not saved\n\z}, @err.string)
   end
 
   def test_without_a_terminal_invalid_yaml_is_not_asked_again
     calls = 0
-    runner = ->(*command) { calls += 1; File.write(command.last, "a: ["); true }
+    runner = lambda { |*command|
+      calls += 1
+      File.write(command.last, "a: [")
+      true
+    }
 
     status = run_command(["edit", PROJECT], env: EDITOR_ENV, runner: runner, input: StringIO.new("\n"))
 
@@ -127,7 +138,7 @@ class Boto::CLI::CredentialsCommandTest < Minitest::Test
 
     edit("aws:\n  token: t\n", env: EDITOR_ENV.merge(KEY_ENV => key))
 
-    refute File.exist?(key_path)
+    refute_path_exists key_path
     assert_equal "aws:\n  token: t\n", ::Boto::Credentials::Cipher.decrypt(File.read(enc_path), key)
   end
 
@@ -175,20 +186,23 @@ class Boto::CLI::CredentialsCommandTest < Minitest::Test
     edit(VALID_YAML, runner: runner)
 
     assert_equal KEY_FILE_MODE, @file_mode
-    refute File.exist?(seen)
-    refute File.exist?(File.dirname(seen))
+    refute_path_exists seen
+    refute_path_exists File.dirname(seen)
   end
 
   def test_editor_failure_saves_nothing_and_removes_the_temporary_file
     seen = nil
 
     error = assert_raises(Boto::CLI::Error) do
-      run_command(["edit", PROJECT], env: EDITOR_ENV, runner: ->(*command) { seen = command.last; false })
+      run_command(["edit", PROJECT], env: EDITOR_ENV, runner: lambda { |*command|
+        seen = command.last
+        false
+      })
     end
 
     assert_equal "the editor did not finish successfully, nothing was saved", error.message
-    refute File.exist?(enc_path)
-    refute File.exist?(File.dirname(seen))
+    refute_path_exists enc_path
+    refute_path_exists File.dirname(seen)
   end
 
   def test_real_editor_receives_the_file_path

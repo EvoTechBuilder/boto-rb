@@ -46,7 +46,7 @@ module Boto
         def name_width
           return 0 if result.gateways.empty?
 
-          names = result.gateways.values.flatten + companions.keys.map { companion_label(_1) }
+          names = result.gateways.values.flatten + companions.keys.map { companion_label(it) }
           @name_width ||= names.map(&:size).max || 0
         end
 
@@ -73,7 +73,7 @@ module Boto
           address = url(result.ports.fetch(ref))
           return format(VITE_TARGET, url: address) if frontend?(ref)
 
-          "#{address}#{result.random.include?(ref) ? RANDOM_TAG : ""}"
+          "#{address}#{RANDOM_TAG if result.random.include?(ref)}"
         end
 
         def frontend?(name)

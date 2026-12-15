@@ -26,7 +26,7 @@ module Boto
         private
 
         def listed(files)
-          files.map { "#{INDENT}#{File.join(@project.path, _1)}" }.join("\n")
+          files.map { "#{INDENT}#{File.join(@project.path, it)}" }.join("\n")
         end
       end
     end

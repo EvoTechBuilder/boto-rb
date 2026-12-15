@@ -19,7 +19,7 @@ module Boto
         # file: the path relative to the project, as the messages show it.
         def self.from(class_node, file:)
           calls = ViewSource.calls(class_node)
-          verb_call = calls.find { own?(_1, VERBS) }
+          verb_call = calls.find { own?(it, VERBS) }
           new(file: file, verb: verb_call&.name, verb_line: verb_call&.location&.start_line,
               reads: reads(calls), writes: writes(calls), usages: usages(calls))
         end
@@ -27,25 +27,25 @@ module Boto
         def self.own?(call, names) = call.receiver.nil? && names.include?(call.name)
 
         def self.reads(calls)
-          calls.select { own?(_1, [READ_CALL]) }.flat_map { literal_names(_1) }.uniq.freeze
+          calls.select { own?(it, [READ_CALL]) }.flat_map { literal_names(it) }.uniq.freeze
         end
 
         def self.writes(calls)
-          calls.select { own?(_1, [WRITE_CALL]) }.filter_map do |call|
+          calls.select { own?(it, [WRITE_CALL]) }.filter_map do |call|
             name = name_of(call)
             [name, same_site(call)] if name
           end.to_h.freeze
         end
 
         def self.usages(calls)
-          calls.select { own?(_1, USAGE_CALLS) }.filter_map do |call|
+          calls.select { own?(it, USAGE_CALLS) }.filter_map do |call|
             name = name_of(call)
             Usage.new(call: call.name, name: name, line: call.location.start_line) if name
           end.freeze
         end
 
         # Every literal argument (cookie :a, :b); the first one for the calls that take a single name.
-        def self.literal_names(call) = arguments(call).filter_map { literal(_1) }
+        def self.literal_names(call) = arguments(call).filter_map { literal(it) }
 
         def self.name_of(call) = literal(arguments(call).first)
 
@@ -56,7 +56,7 @@ module Boto
         end
 
         def self.same_site(call)
-          pair = keyword_pairs(call).find { _1.key.is_a?(Prism::SymbolNode) && _1.key.unescaped == SAME_SITE }
+          pair = keyword_pairs(call).find { it.key.is_a?(Prism::SymbolNode) && it.key.unescaped == SAME_SITE }
           literal(pair.value) if pair
         end
 

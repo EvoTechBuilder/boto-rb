@@ -17,7 +17,7 @@ class Boto::CLI::ShutdownSignalTest < Minitest::Test
       end
     end
 
-    refute signal.repeated?
+    refute_predicate signal, :repeated?
   end
 
   def test_a_second_signal_counts_as_repeated
@@ -28,11 +28,15 @@ class Boto::CLI::ShutdownSignalTest < Minitest::Test
         Process.kill("TERM", Process.pid)
         signal.wait
         Process.kill("INT", Process.pid)
-        MAX_POLLS.times { break if signal.repeated?; sleep POLL }
+        MAX_POLLS.times do
+          break if signal.repeated?
+
+          sleep POLL
+        end
       end
     end
 
-    assert signal.repeated?
+    assert_predicate signal, :repeated?
   end
 
   def test_install_restores_the_previous_handler

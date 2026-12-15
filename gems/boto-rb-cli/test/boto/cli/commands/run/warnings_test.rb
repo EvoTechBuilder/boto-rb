@@ -8,7 +8,7 @@ class Boto::CLI::RunWarningsTest < Minitest::Test
   include RunCommandHelpers
 
   def test_telemetry_without_the_management_ui_warns_once_in_development
-    with_solution([["webapi", "telemetered"]]) do |dir|
+    with_solution([%w[webapi telemetered]]) do |dir|
       write_telemetry(dir, "telemetered")
       err = StringIO.new
 
@@ -19,7 +19,7 @@ class Boto::CLI::RunWarningsTest < Minitest::Test
   end
 
   def test_no_telemetry_warning_without_telemetry
-    with_solution([["webapi", "plain"]]) do |dir|
+    with_solution([%w[webapi plain]]) do |dir|
       err = StringIO.new
 
       run_command([], cwd: dir, err: err)

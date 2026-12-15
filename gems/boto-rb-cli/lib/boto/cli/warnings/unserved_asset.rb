@@ -11,9 +11,9 @@ module Boto
                   "from %<folder>s)"
         # Mirrors Boto::Web::ProjectAssets (boto-rb-web): the names a web project serves from src/assets/.
         SERVED_EXTENSIONS = %w[svg png jpg jpeg gif webp avif ico woff2].freeze
-        SERVED_NAME = /\A[a-z0-9_-]+\.(?:#{SERVED_EXTENSIONS.join("|")})\z/
+        SERVED_NAME = /\A[a-z0-9_-]+\.(?:#{SERVED_EXTENSIONS.join('|')})\z/
         HIDDEN_PREFIX = "."
-        EXTENSIONS_TEXT = "#{SERVED_EXTENSIONS[0...-1].join(", ")} and #{SERVED_EXTENSIONS.last}".freeze
+        EXTENSIONS_TEXT = "#{SERVED_EXTENSIONS[0...-1].join(', ')} and #{SERVED_EXTENSIONS.last}".freeze
         STYLESHEET = "application.css"
 
         def initialize(project:, dir:, layout:)
@@ -22,15 +22,15 @@ module Boto
           @layout = layout
         end
 
-        def warnings = unserved_names.map { message(_1) }
+        def warnings = unserved_names.map { message(it) }
 
         private
 
         def unserved_names
           return [] unless File.directory?(assets_root)
 
-          Dir.children(assets_root).sort.reject { _1.start_with?(HIDDEN_PREFIX) || served?(_1) }
-             .select { File.file?(asset_file(_1)) }
+          Dir.children(assets_root).sort.reject { it.start_with?(HIDDEN_PREFIX) || served?(it) }
+             .select { File.file?(asset_file(it)) }
         end
 
         def served?(name) = name == STYLESHEET || SERVED_NAME.match?(name)

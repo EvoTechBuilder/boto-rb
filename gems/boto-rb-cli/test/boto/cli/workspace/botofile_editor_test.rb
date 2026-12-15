@@ -14,7 +14,8 @@ class Boto::CLI::BotofileEditorTest < Minitest::Test
   BOTOFILE
 
   def test_appends_refs_option_when_missing
-    expected = SOURCE.sub(%(project "api", template: :webapi\n), %(project "api", template: :webapi, refs: %w[domain]\n))
+    expected = SOURCE.sub(%(project "api", template: :webapi\n),
+                          %(project "api", template: :webapi, refs: %w[domain]\n))
     assert_equal expected, add_ref(SOURCE, "api", "domain")
   end
 

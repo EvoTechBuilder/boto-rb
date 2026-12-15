@@ -8,7 +8,7 @@ class Boto::CLI::Warnings::StorageConfig::AppStorageMissingTest < Minitest::Test
 
   def test_services_that_no_environment_picks_warn
     assert_equal [format(Boto::CLI::Warnings::StorageConfig::AppStorageMissing::MESSAGE, name: "orders",
-                         path: STORAGE_PATH)],
+                                                                                         path: STORAGE_PATH)],
                  warnings({ "development" => CONFIG.new(nil), "production" => CONFIG.new(nil) })
   end
 

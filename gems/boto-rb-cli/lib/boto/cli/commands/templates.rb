@@ -38,7 +38,7 @@ module Boto
           raise Error, USAGE unless rest.empty?
 
           rows = ::Boto::Templates.all.map { |template| row(template) }
-          table(rows).each { out.puts _1 }
+          table(rows).each { out.puts it }
           SUCCESS
         end
 

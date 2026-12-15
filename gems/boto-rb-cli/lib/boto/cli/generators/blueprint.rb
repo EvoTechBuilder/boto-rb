@@ -67,7 +67,8 @@ module Boto
         end
 
         def test_file
-          path = File.join(TEST_DIR, @layout.test_folder(@settings.fetch(:layout)), "#{item.relative_path}#{TEST_SUFFIX}.rb")
+          path = File.join(TEST_DIR, @layout.test_folder(@settings.fetch(:layout)),
+                           "#{item.relative_path}#{TEST_SUFFIX}.rb")
           GeneratedFile.new(path: path, content: render(TEST_TEMPLATE))
         end
 
@@ -85,7 +86,7 @@ module Boto
             constant: item.constant,
             test_class: "#{item.constant}#{TEST_CLASS_SUFFIX}",
             declarations: fields.map(&:declaration),
-            members: fields.map { ":#{_1.name}" }.join(", ")
+            members: fields.map { ":#{it.name}" }.join(", ")
           }
         end
       end

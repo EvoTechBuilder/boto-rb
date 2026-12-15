@@ -44,8 +44,8 @@ module Boto
           raise Error, USAGE if name.nil?
 
           [validated_name(name), driver_from(values), values.key?(DEV_CONTAINER_KEY)]
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def dev_container_files(dir, locals)
@@ -54,7 +54,7 @@ module Boto
           templates << DEV_CONTAINER_COMPOSE unless locals[:database] == :sqlite
           templates.flat_map do |template|
             Generators::Base.new(Generators::Base.official_dir(template)).generate(target, locals)
-                     .map { |file| File.join(DEV_CONTAINER_DIR, file) }
+                            .map { |file| File.join(DEV_CONTAINER_DIR, file) }
           end
         end
 
@@ -69,7 +69,7 @@ module Boto
           driver = value.to_sym
           return driver if Boto::Botofile::DATABASES.include?(driver)
 
-          raise Error, %(invalid database "#{value}", use one of: #{Boto::Botofile::DATABASES.join(", ")})
+          raise Error, %(invalid database "#{value}", use one of: #{Boto::Botofile::DATABASES.join(', ')})
         end
 
         def locals(name, driver)

@@ -24,17 +24,17 @@ class TypeScriptEventsTest < Minitest::Test
   end
 
   def test_exports_the_reader_api
-    %w[
-      export\ type\ HeaderMap
-      export\ interface\ EventMeta
-      export\ type\ EventHandlers
-      export\ interface\ SubscribeOptions
-      export\ interface\ Subscription
-      export\ interface\ StreamRequest
-      export\ interface\ Runtime
-      export\ class\ EventStreamError
-      export\ function\ createEventParser
-      export\ function\ openEventStream
+    [
+      "export type HeaderMap",
+      "export interface EventMeta",
+      "export type EventHandlers",
+      "export interface SubscribeOptions",
+      "export interface Subscription",
+      "export interface StreamRequest",
+      "export interface Runtime",
+      "export class EventStreamError",
+      "export function createEventParser",
+      "export function openEventStream"
     ].each { |export| assert_includes source, export }
   end
 
@@ -59,7 +59,7 @@ class TypeScriptEventsTest < Minitest::Test
 
       output, status = Open3.capture2e("npx", "--no-install", "tsc", *TSC_OPTIONS, "events.ts", "telemetry.ts",
                                        "web-vitals.d.ts", "env.d.ts", chdir: dir)
-      assert status.success?, output
+      assert_predicate status, :success?, output
     end
   end
 

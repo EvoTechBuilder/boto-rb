@@ -35,12 +35,12 @@ module Boto
           return [] if expected == gemfile.current
 
           [out_of_date_message(GemfileChanges.new(gemfile.current, expected).lines)]
-        rescue GemfileConflict => error
-          [error.message]
+        rescue GemfileConflict => e
+          [e.message]
         end
 
         def plugin_problems(names)
-          names.select { project_gemfile?(_1) }.flat_map { project_plugin_problems(_1) }
+          names.select { project_gemfile?(it) }.flat_map { project_plugin_problems(it) }
         end
 
         # The gems a project's storage services may come from; nil when the project has no Gemfile to check.
@@ -50,25 +50,25 @@ module Boto
 
         # Solutions made before per-project Gemfiles have neither file, so they are not checked.
         def managed?
-          File.file?(File.join(@root, ProjectsGemfile::FILE_NAME)) || @plan.projects.any? { project_gemfile?(_1.name) }
+          File.file?(File.join(@root, ProjectsGemfile::FILE_NAME)) || @plan.projects.any? { project_gemfile?(it.name) }
         end
 
         def out_of_date_message(changes)
-          [OUT_OF_DATE_MESSAGE, *changes.map { "#{INDENT}#{_1}" }].join("\n")
+          [OUT_OF_DATE_MESSAGE, *changes.map { "#{INDENT}#{it}" }].join("\n")
         end
 
         def project_plugin_problems(name)
           undeclared_plugins(name, configuration(name))
-        rescue EvaluationFailed => error
-          [error.message]
+        rescue EvaluationFailed => e
+          [e.message]
         end
 
         def configuration(name)
           # The boot's own warnings would repeat the ones boto check prints.
           Boto::Boot.new(@plan, root: @root, warn_output: StringIO.new).configuration(name, env_name: PRODUCTION)
-        rescue StandardError => error
+        rescue StandardError => e
           raise EvaluationFailed, format(EVALUATION_MESSAGE, path: File.join(@plan.project(name).path, CONFIG_DIR),
-                                                             message: error.message)
+                                                             message: e.message)
         end
 
         def undeclared_plugins(name, config)
@@ -86,7 +86,7 @@ module Boto
 
         def allowed_gems(name)
           owners = [name, *@plan.dependencies_of(name)]
-          owners.flat_map { declared_gems(_1) } + root_gems
+          owners.flat_map { declared_gems(it) } + root_gems
         end
 
         def declared_gems(name)

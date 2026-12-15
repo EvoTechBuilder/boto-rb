@@ -37,15 +37,15 @@ module Boto
       def services_of(type) = @data.select { |_name, entry| entry[SERVICE_KEY] == type }
 
       # The root of each Disk as written in the file (relative to the project, or absolute).
-      def disk_roots = services_of(DISK).values.filter_map { _1[ROOT_KEY] if _1[ROOT_KEY].is_a?(String) }
+      def disk_roots = services_of(DISK).values.filter_map { it[ROOT_KEY] if it[ROOT_KEY].is_a?(String) }
 
       private
 
       def parse(text, env)
         data = Boto::YamlConfig.load(text, env: env)
         [data, validate(data)]
-      rescue Psych::Exception, NameError, SyntaxError => error
-        [{}, [format(PARSE_MESSAGE, path: @path, error: error.message)]]
+      rescue Psych::Exception, NameError, SyntaxError => e
+        [{}, [format(PARSE_MESSAGE, path: @path, error: e.message)]]
       end
 
       def validate(data)
@@ -69,7 +69,7 @@ module Boto
         mirrors = entry[MIRRORS_KEY]
         return [format(MIRRORS_MESSAGE, path: @path, name: name)] unless mirrors.is_a?(Array) && mirrors.any?
 
-        [entry[PRIMARY_KEY], *mirrors].filter_map { link_message(name, _1, data) }
+        [entry[PRIMARY_KEY], *mirrors].filter_map { link_message(name, it, data) }
       end
 
       def link_message(name, target, data)

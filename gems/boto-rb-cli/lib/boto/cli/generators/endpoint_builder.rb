@@ -50,7 +50,7 @@ module Boto
           return unless version && (path == prefix || path.start_with?("#{prefix}/"))
 
           raise Error, %(route #{path} already starts with #{prefix}; the #{version}/ folder adds it, ) +
-                       %(declare #{path.delete_prefix(prefix).then { _1.empty? ? "/" : _1 }})
+                       %(declare #{path.delete_prefix(prefix).then { it.empty? ? '/' : it }})
         end
 
         def by_convention(name, args, options)
@@ -95,10 +95,10 @@ module Boto
           return if disabled || deduced.nil?
 
           candidates = schema_candidates(deduced, api_version)
-          found = candidates.find { schema?(_1) }
+          found = candidates.find { schema?(it) }
           return found if found
 
-          @notices << %(skip --#{option} #{deduced} (no #{candidates.map { schema_path(_1) }.join(" or ")}))
+          @notices << %(skip --#{option} #{deduced} (no #{candidates.map { schema_path(it) }.join(' or ')}))
           nil
         end
 
@@ -121,7 +121,7 @@ module Boto
 
         def unknown_action(name)
           known = EndpointConvention::KNOWN_ACTIONS.join(", ")
-          %(unknown action "#{name.split("/").last}" for #{name}; known actions: #{known}. ) +
+          %(unknown action "#{name.split('/').last}" for #{name}; known actions: #{known}. ) +
             "Otherwise pass the verb and path: boto g endpoint #{@project.name} #{name} post /#{name}"
         end
       end

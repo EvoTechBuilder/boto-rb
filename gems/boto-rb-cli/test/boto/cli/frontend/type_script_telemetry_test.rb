@@ -49,7 +49,8 @@ class TypeScriptTelemetryTest < Minitest::Test
   end
 
   def test_the_route_leaves_out_the_vite_base
-    assert_includes Boto::CLI::Frontend::TypeScriptTelemetry.new.source, "const base = import.meta.env.BASE_URL ?? \"/\";"
+    assert_includes Boto::CLI::Frontend::TypeScriptTelemetry.new.source,
+                    "const base = import.meta.env.BASE_URL ?? \"/\";"
   end
 
   def test_tsc_accepts_the_golden_under_strict_mode

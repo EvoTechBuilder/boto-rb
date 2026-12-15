@@ -39,7 +39,7 @@ class Boto::CLI::ExtensionNameTest < Minitest::Test
   end
 
   def test_invalid_override_raises
-    ["Gw", "1gw", "gw-x"].each do |override|
+    %w[Gw 1gw gw-x].each do |override|
       error = assert_raises(Boto::CLI::Error) { EXTENSION_NAME.new("boto-rb-gateway", override: override) }
       assert_match(/\Ainvalid extension name "#{override}"/, error.message)
     end

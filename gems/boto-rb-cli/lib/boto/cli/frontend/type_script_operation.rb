@@ -153,7 +153,7 @@ module Boto
           @operation.fetch("parameters", [])
         end
 
-        def input_parameters = parameters.select { INPUT_LOCATIONS.include?(_1["in"]) }
+        def input_parameters = parameters.select { INPUT_LOCATIONS.include?(it["in"]) }
 
         def body_media
           @operation.dig("requestBody", "content")&.values&.first

@@ -23,7 +23,7 @@ module Boto
           return named_projects(plan, options[:project], explicit: options[:project_explicit]) if options[:project]
 
           servable = plan.topological_order.select { |project| servable?(project) }
-          raise Error, "no servable projects (#{http_template_names.join(", ")})" if servable.none? { ruby_app?(_1) }
+          raise Error, "no servable projects (#{http_template_names.join(', ')})" if servable.none? { ruby_app?(it) }
 
           servable
         end
@@ -53,7 +53,7 @@ module Boto
 
           names = [project.name, *project.refs]
           selected = plan.topological_order.select { |candidate| names.include?(candidate.name) }
-          return selected if selected.any? { ruby_app?(_1) }
+          return selected if selected.any? { ruby_app?(it) }
 
           raise Error, format(NO_API_MESSAGE, name: project.name, path: project.path)
         end

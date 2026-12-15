@@ -15,10 +15,10 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
       %w[src/endpoints src/models src/operations src/schemas test/endpoints test/schemas].each do |folder|
         assert File.file?(File.join(dir, "apps/api", folder, ".keep")), folder
       end
-      refute File.exist?(File.join(dir, "apps/api/endpoints"))
-      refute File.exist?(File.join(dir, "apps/api/bin"))
-      refute File.exist?(File.join(dir, "apps/api/src/endpoints/health.rb"))
-      refute File.exist?(File.join(dir, "apps/api/src/schemas/health_schema.rb"))
+      refute_path_exists File.join(dir, "apps/api/endpoints")
+      refute_path_exists File.join(dir, "apps/api/bin")
+      refute_path_exists File.join(dir, "apps/api/src/endpoints/health.rb")
+      refute_path_exists File.join(dir, "apps/api/src/schemas/health_schema.rb")
       assert_includes read(dir, "apps/api/test/test_helper.rb"), %(BOOT.app("api", env_name: "test"))
       assert_includes out.string, "create apps/api/test/config/health_test.rb"
       assert_includes out.string, "update Botofile"
@@ -30,7 +30,8 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
       add_command(%w[webapi api], cwd: dir).call
       err = StringIO.new
 
-      assert_equal 0, Boto::CLI::Commands::Check.new([], out: StringIO.new, err: err, cwd: dir, env: {}).call, err.string
+      assert_equal 0, Boto::CLI::Commands::Check.new([], out: StringIO.new, err: err, cwd: dir, env: {}).call,
+                   err.string
     end
   end
 
@@ -52,7 +53,7 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
 
       %w[development test production].each do |env_name|
         assert File.file?(File.join(dir, "apps/api/config/environments", env_name, "plugins.rb")), env_name
-        refute File.exist?(File.join(dir, "apps/api/config/environments", "#{env_name}.rb")), env_name
+        refute_path_exists File.join(dir, "apps/api/config/environments", "#{env_name}.rb"), env_name
       end
     end
   end
@@ -76,7 +77,7 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
       assert_operator files.size, :>, 5
       files.each do |file|
         out, status = Open3.capture2e(RbConfig.ruby, "-c", file)
-        assert status.success?, "#{file}: #{out}"
+        assert_predicate status, :success?, "#{file}: #{out}"
         assert_equal "# frozen_string_literal: true", File.readlines(file, chomp: true).first, file
       end
     end
@@ -109,7 +110,7 @@ class Boto::CLI::AddWebapiTest < Minitest::Test
       add_command(%w[webapi api], cwd: dir).call
 
       # The tokens are read when :auth starts, so the database of production must be reachable first.
-      env = { "DATABASE_URL" => "sqlite://#{File.join(dir, "production.sqlite3")}" }
+      env = { "DATABASE_URL" => "sqlite://#{File.join(dir, 'production.sqlite3')}" }
       error = assert_raises(Boto::App::BootError) { with_api_app(dir, env_name: "production", env:) { flunk "booted" } }
       assert_includes error.message, "plugin :auth failed to start"
       assert_includes error.message, "API_TOKENS"

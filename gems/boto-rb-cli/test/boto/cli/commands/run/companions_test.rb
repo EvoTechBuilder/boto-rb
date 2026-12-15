@@ -26,7 +26,10 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
     recorded = @recorded
     Boto::CLI::Companion.define(:management_ui) do |companion|
       companion.port env: "BOTO_MANAGEMENT_PORT", default: 3900
-      companion.app { |context| recorded << context; RACK_APP }
+      companion.app do |context|
+        recorded << context
+        RACK_APP
+      end
     end
   end
 
@@ -85,7 +88,7 @@ class Boto::CLI::RunCompanionsTest < Minitest::Test
       run_with_fakes(["--no-reload"], cwd: dir)
 
       plugins = @recorded.first.frontends.fetch(PAINEL).plugins
-      assert_includes plugins.map { _1.class.plugin_name }, :health
+      assert_includes plugins.map { it.class.plugin_name }, :health
     end
   end
 

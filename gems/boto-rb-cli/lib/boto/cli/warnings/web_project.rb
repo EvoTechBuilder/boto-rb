@@ -45,7 +45,7 @@ module Boto
         def kit_lines
           return [] if @kits.empty?
 
-          [format(KITS_MESSAGE, project: name, kits: @kits.map { kit_label(_1) }.join(", "))]
+          [format(KITS_MESSAGE, project: name, kits: @kits.map { kit_label(it) }.join(", "))]
         end
 
         def kit_label(kit)
@@ -85,8 +85,8 @@ module Boto
         def load_registry
           Boto::Web::Registry.from_namespace(@namespace, locator: Boto::Web::TemplateLocator.new(layout, kits: @kits),
                                                          kits: @kits)
-        rescue Boto::Web::RegistryError => error
-          @registry_error = error
+        rescue Boto::Web::RegistryError => e
+          @registry_error = e
           nil
         end
 
@@ -95,7 +95,7 @@ module Boto
           return [] unless @namespace.const_defined?(HELPERS, false)
 
           helpers = @namespace.const_get(HELPERS, false)
-          helpers.constants.map { helpers.const_get(_1) }.grep(Boto::Helper)
+          helpers.constants.map { helpers.const_get(it) }.grep(Boto::Helper)
         end
       end
     end

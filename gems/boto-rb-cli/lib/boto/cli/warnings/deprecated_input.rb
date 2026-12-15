@@ -14,7 +14,7 @@ module Boto
           @source = source
         end
 
-        def warnings = @source.view_ruby_files.flat_map { deprecated_inputs(_1) }
+        def warnings = @source.view_ruby_files.flat_map { deprecated_inputs(it) }
 
         private
 

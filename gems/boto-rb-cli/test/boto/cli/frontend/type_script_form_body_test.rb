@@ -4,7 +4,8 @@ require "test_helper"
 
 # An operation that also takes a form body (form: true) lists urlencoded after JSON; the client keeps sending JSON.
 class TypeScriptFormBodyTest < Minitest::Test
-  FORM_SCHEMA = { "type" => "object", "required" => %w[name], "properties" => { "name" => { "type" => "string" } } }.freeze
+  FORM_SCHEMA = { "type" => "object", "required" => %w[name],
+                  "properties" => { "name" => { "type" => "string" } } }.freeze
   JSON_CONTENT = { "application/json" => { "schema" => FORM_SCHEMA } }.freeze
   JSON_AND_FORM_CONTENT = JSON_CONTENT.merge("application/x-www-form-urlencoded" => { "schema" => FORM_SCHEMA }).freeze
   NO_CONTENT = { "204" => { "description" => "ok" } }.freeze

@@ -35,8 +35,8 @@ module Boto
           reader = Reader.new
           reader.eval_gemfile(@path)
           reader
-        rescue Bundler::GemfileError => error
-          raise Error, "Gemfile: #{error.message}"
+        rescue Bundler::GemfileError => e
+          raise Error, "Gemfile: #{e.message}"
         end
       end
     end

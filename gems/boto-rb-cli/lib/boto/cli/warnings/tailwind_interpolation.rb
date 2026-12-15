@@ -21,7 +21,7 @@ module Boto
         def warnings
           return [] unless tailwind?
 
-          @source.templates.flat_map { warnings_for(_1) }
+          @source.templates.flat_map { warnings_for(it) }
         end
 
         private

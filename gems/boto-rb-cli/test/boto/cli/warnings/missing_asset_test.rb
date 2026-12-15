@@ -31,7 +31,8 @@ class Boto::CLI::Warnings::MissingAssetTest < Minitest::Test
   end
 
   def test_a_name_the_server_refuses_fails_even_when_the_file_exists
-    warnings = warnings_for(LAYOUT => "<%= asset_path(\"Logo.svg\") %>\n", "apps/painel/src/assets/Logo.svg" => "<svg/>\n")
+    warnings = warnings_for(LAYOUT => "<%= asset_path(\"Logo.svg\") %>\n",
+                            "apps/painel/src/assets/Logo.svg" => "<svg/>\n")
 
     assert_equal 1, warnings.size
   end

@@ -11,7 +11,7 @@ module Boto
         PARAM_PREFIX = ":"
 
         def self.parse(verb, path)
-          raise Error, %(unknown verb "#{verb}" (available: #{VERBS.join(", ")})) unless VERBS.include?(verb)
+          raise Error, %(unknown verb "#{verb}" (available: #{VERBS.join(', ')})) unless VERBS.include?(verb)
           raise Error, %(invalid path "#{path}" (start with / and use letters, digits, _ - / : .)) unless
             PATH.match?(path)
 
@@ -29,7 +29,7 @@ module Boto
         private_class_method :ensure_param_name!
 
         def param_names
-          path.split("/").select { _1.start_with?(PARAM_PREFIX) }.map { _1.delete_prefix(PARAM_PREFIX) }
+          path.split("/").select { it.start_with?(PARAM_PREFIX) }.map { it.delete_prefix(PARAM_PREFIX) }
         end
       end
     end

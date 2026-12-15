@@ -23,10 +23,10 @@ class TypeScriptEventsRuntimeTest < Minitest::Test
       File.write(File.join(dir, "package.json"), "{\"type\": \"commonjs\"}\n")
 
       output, status = execute(dir, "npx", "--no-install", "tsc", *COMPILE, "events.ts", "telemetry.ts")
-      assert status.success?, output
+      assert_predicate status, :success?, output
 
       output, status = execute(dir, "node", "--test", "--test-reporter=tap", "events.test.mjs")
-      assert status.success?, output
+      assert_predicate status, :success?, output
       assert_match(/^# pass [1-9]\d*$/, output)
       assert_match(/^# fail 0$/, output)
     end

@@ -26,7 +26,7 @@ class Boto::CLI::GenerateStorageTest < Minitest::Test
     assert_includes read(STORAGE_YML_PATH), "test:\n  service: Disk\n  root: tmp/storage\n\nlocal:\n  service: Disk\n"
     assert_includes read(APP_PATH), "  app.storage :local\nend\n"
     assert_includes read(TEST_APP_PATH), "  app.storage :test\n"
-    refute File.exist?(File.join(@dir, PRODUCTION_APP_PATH))
+    refute_path_exists File.join(@dir, PRODUCTION_APP_PATH)
     assert_includes read(GEMFILE_PATH), %(gem "boto-rb-storage"\n)
     refute_includes read(GEMFILE_PATH), "boto-rb-storage-s3"
   end
@@ -109,14 +109,14 @@ class Boto::CLI::GenerateStorageTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[storage catalogo]) }
 
     assert_equal "config/app.rb already sets app.storage (change that line by hand)", error.message
-    refute File.exist?(File.join(@dir, STORAGE_YML_PATH))
+    refute_path_exists File.join(@dir, STORAGE_YML_PATH)
   end
 
   def test_unknown_cloud_name_is_refused
     error = assert_raises(Boto::CLI::Error) { generate(%w[storage catalogo gcs]) }
 
     assert_equal "unknown storage service gcs (use s3 or r2)", error.message
-    refute File.exist?(File.join(@dir, STORAGE_YML_PATH))
+    refute_path_exists File.join(@dir, STORAGE_YML_PATH)
   end
 
   def test_storage_takes_no_fields
@@ -131,7 +131,7 @@ class Boto::CLI::GenerateStorageTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[storage dominio]) }
 
     assert_equal "storage is not generated for library projects (dominio uses :library)", error.message
-    refute File.exist?(File.join(@dir, "libs/dominio/config/storage.yml"))
+    refute_path_exists File.join(@dir, "libs/dominio/config/storage.yml")
   end
 
   def test_spa_projects_refuse_storage

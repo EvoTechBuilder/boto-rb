@@ -13,8 +13,8 @@ class Boto::CLI::AddGatewayTest < Minitest::Test
       assert_equal 0, add_command(%w[gateway borda], cwd: dir, out: out).call
 
       assert_includes out.string, "create apps/borda/Dockerfile"
-      refute File.exist?(File.join(dir, "apps/borda/bin"))
-      refute File.exist?(File.join(dir, "apps/borda/config/environments/production/plugins.rb"))
+      refute_path_exists File.join(dir, "apps/borda/bin")
+      refute_path_exists File.join(dir, "apps/borda/config/environments/production/plugins.rb")
     end
   end
 
@@ -45,7 +45,7 @@ class Boto::CLI::AddGatewayTest < Minitest::Test
       add_command(%w[gateway borda], cwd: dir, out: out).call
 
       refute_includes out.string, "config/database.yml"
-      refute File.exist?(File.join(dir, "apps/borda/config/database.yml"))
+      refute_path_exists File.join(dir, "apps/borda/config/database.yml")
     end
   end
 

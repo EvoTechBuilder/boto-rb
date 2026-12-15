@@ -7,7 +7,7 @@ class Boto::CLI::ReactorMonitorTest < Minitest::Test
   INTERVAL = 0.05
   THRESHOLD = 0.1
   NEVER_SLEEP = ->(_seconds) {}
-  NOW = ->() { 0.0 }
+  NOW = -> { 0.0 }
 
   def test_tick_without_lag_writes_nothing
     err = StringIO.new
@@ -30,7 +30,7 @@ class Boto::CLI::ReactorMonitorTest < Minitest::Test
 
   def test_lag_within_the_threshold_writes_nothing
     err = StringIO.new
-    monitor = monitor_with_clock([INTERVAL + THRESHOLD / 2], err: err)
+    monitor = monitor_with_clock([INTERVAL + (THRESHOLD / 2)], err: err)
 
     monitor.check(0.0)
 
@@ -72,6 +72,6 @@ class Boto::CLI::ReactorMonitorTest < Minitest::Test
   def monitor_with_clock(values, err:)
     clock = -> { values.shift }
     Boto::CLI::Server::ReactorMonitor.new(err: err, interval: INTERVAL, threshold: THRESHOLD,
-                                  clock: clock, sleeper: NEVER_SLEEP)
+                                          clock: clock, sleeper: NEVER_SLEEP)
   end
 end

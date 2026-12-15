@@ -92,7 +92,7 @@ class Boto::CLI::TestCommandTest < Minitest::Test
   def test_folder_project_is_the_default_before_boto_project
     with_solution do |cwd|
       build_command([], cwd: cwd, invoked_from: File.join(cwd, "apps/billing/endpoints"),
-                    env: { "BOTO_PROJECT" => "domain" }).call
+                        env: { "BOTO_PROJECT" => "domain" }).call
       assert_equal [File.join(cwd, "apps/billing")], chdirs
     end
   end
@@ -107,7 +107,7 @@ class Boto::CLI::TestCommandTest < Minitest::Test
   def test_folder_that_only_shares_a_prefix_falls_back_to_boto_project
     with_solution do |cwd|
       build_command([], cwd: cwd, invoked_from: File.join(cwd, "apps/billing2"),
-                    env: { "BOTO_PROJECT" => "domain" }).call
+                        env: { "BOTO_PROJECT" => "domain" }).call
       assert_equal [File.join(cwd, "libs/domain")], chdirs
     end
   end
@@ -115,7 +115,7 @@ class Boto::CLI::TestCommandTest < Minitest::Test
   def test_affected_ignores_boto_project
     with_solution do |cwd|
       build_command(["--affected"], cwd: cwd, changed: ["libs/domain/lib/a.rb"],
-                    env: { "BOTO_PROJECT" => "tools" }).call
+                                    env: { "BOTO_PROJECT" => "tools" }).call
       assert_equal [File.join(cwd, "libs/domain"), File.join(cwd, "apps/billing")], chdirs
     end
   end
@@ -170,7 +170,6 @@ class Boto::CLI::TestCommandTest < Minitest::Test
       assert_match(/git failed/, error.message)
     end
   end
-
 
   def test_summary_uses_singular_for_one_project
     command = Boto::CLI::Commands::Test.new([], out: out = StringIO.new, err: StringIO.new, cwd: Dir.pwd)
@@ -256,8 +255,8 @@ class Boto::CLI::TestCommandTest < Minitest::Test
                     database_library: -> {}, env: {}, invoked_from: nil)
     Boto::CLI::Commands::Test.new(
       argv, out: out, err: StringIO.new, cwd: cwd, invoked_from: invoked_from,
-      process_runner: process_runner(failing, observe), changed_files: changed_files(changed),
-      env: { "API_TOKENS" => "test-token" }.merge(env), database_library: database_library
+            process_runner: process_runner(failing, observe), changed_files: changed_files(changed),
+            env: { "API_TOKENS" => "test-token" }.merge(env), database_library: database_library
     )
   end
 

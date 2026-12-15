@@ -36,13 +36,13 @@ class TypeScriptClientTest < Minitest::Test
   end
 
   def test_get_with_path_param
-    assert_includes client("pedidos"), "usersShow: ({ id }: { id: number }) =>\n" \
-                                       "      request<UserSchema>(\"UsersShow\", \"GET\", `/users/${encodeURIComponent(id)}`),"
+    assert_includes client("pedidos"), "usersShow: ({ id }: { id: number }) =>\n      " \
+                                       "request<UserSchema>(\"UsersShow\", \"GET\", `/users/${encodeURIComponent(id)}`),"
   end
 
   def test_post_sends_the_body_as_json
-    assert_includes client("pedidos"), "usersCreate: ({ body }: { body: UserFilterSchema }) =>\n" \
-                                       "      request<UserSchema>(\"UsersCreate\", \"POST\", `/users`, { body }),"
+    assert_includes client("pedidos"), "usersCreate: ({ body }: { body: UserFilterSchema }) =>\n      " \
+                                       "request<UserSchema>(\"UsersCreate\", \"POST\", `/users`, { body }),"
   end
 
   def test_query_verb_sends_the_body_with_the_query_method
@@ -50,13 +50,13 @@ class TypeScriptClientTest < Minitest::Test
   end
 
   def test_query_params_go_in_the_query_string
-    assert_includes client("pedidos"), "usersIndex: ({ page }: { page?: number } = {}) =>\n" \
-                                       "      request<UserSchema[]>(\"UsersIndex\", \"GET\", `/users`, { query: { page } }),"
+    assert_includes client("pedidos"), "usersIndex: ({ page }: { page?: number } = {}) =>\n      " \
+                                       "request<UserSchema[]>(\"UsersIndex\", \"GET\", `/users`, { query: { page } }),"
   end
 
   def test_multipart_body_goes_as_form_data
-    assert_includes client("pedidos"), "avatarsCreate: ({ body }: { body: AvatarUploadSchema }) =>\n" \
-                                       "      request<UserSchema>(\"AvatarsCreate\", \"POST\", `/avatars`, { form: body }),"
+    assert_includes client("pedidos"), "avatarsCreate: ({ body }: { body: AvatarUploadSchema }) =>\n      " \
+                                       "request<UserSchema>(\"AvatarsCreate\", \"POST\", `/avatars`, { form: body }),"
   end
 
   def test_versioned_route_keeps_the_prefix
@@ -90,7 +90,8 @@ class TypeScriptClientTest < Minitest::Test
   end
 
   def test_create_client_accepts_a_headers_source
-    assert_includes client("pedidos"), "export function createClient({ headers = {} }: { headers?: HeadersSource } = {}) {"
+    assert_includes client("pedidos"),
+                    "export function createClient({ headers = {} }: { headers?: HeadersSource } = {}) {"
   end
 
   def test_request_resolves_the_headers_once_per_call

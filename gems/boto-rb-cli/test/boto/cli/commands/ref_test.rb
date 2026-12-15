@@ -15,7 +15,7 @@ class Boto::CLI::RefCommandTest < Minitest::Test
   def test_adds_reference_and_writes_file
     in_solution do |cwd|
       out = StringIO.new
-      assert_equal 0, ref_command(["orders", "domain"], out: out, cwd: cwd).call
+      assert_equal 0, ref_command(%w[orders domain], out: out, cwd: cwd).call
 
       assert_equal "orders -> domain\n", out.string
       assert_equal ["domain"], Boto::Botofile.load(botofile_path(cwd)).project("orders").refs
@@ -24,17 +24,17 @@ class Boto::CLI::RefCommandTest < Minitest::Test
 
   def test_cycle_raises_and_keeps_file
     in_solution do |cwd|
-      ref_command(["orders", "domain"], cwd: cwd).call
+      ref_command(%w[orders domain], cwd: cwd).call
       before = File.read(botofile_path(cwd))
 
-      assert_raises(Boto::Botofile::InvalidError) { ref_command(["domain", "orders"], cwd: cwd).call }
+      assert_raises(Boto::Botofile::InvalidError) { ref_command(%w[domain orders], cwd: cwd).call }
       assert_equal before, File.read(botofile_path(cwd))
     end
   end
 
   def test_unknown_project_raises_and_keeps_file
     in_solution do |cwd|
-      assert_raises(Boto::Botofile::InvalidError) { ref_command(["orders", "ghost"], cwd: cwd).call }
+      assert_raises(Boto::Botofile::InvalidError) { ref_command(%w[orders ghost], cwd: cwd).call }
       assert_equal BOTOFILE, File.read(botofile_path(cwd))
     end
   end
@@ -48,7 +48,7 @@ class Boto::CLI::RefCommandTest < Minitest::Test
 
   def test_missing_botofile_raises
     Dir.mktmpdir do |cwd|
-      error = assert_raises(Boto::CLI::Error) { ref_command(["orders", "domain"], cwd: cwd).call }
+      error = assert_raises(Boto::CLI::Error) { ref_command(%w[orders domain], cwd: cwd).call }
       assert_equal "Botofile not found in #{cwd} or its parents", error.message
     end
   end

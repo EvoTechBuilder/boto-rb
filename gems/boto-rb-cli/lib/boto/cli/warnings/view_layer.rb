@@ -11,8 +11,8 @@ module Boto
 
         # The web projects among projects, each checked against its own and its refs' layer constants.
         def self.for_projects(projects, plan:, root:)
-          projects.select { Boto::Templates.web?(_1.template) }
-                  .flat_map { new(project: _1, plan:, root:).warnings }
+          projects.select { Boto::Templates.web?(it.template) }
+                  .flat_map { new(project: it, plan:, root:).warnings }
         end
 
         def initialize(project:, plan:, root:)
@@ -31,7 +31,7 @@ module Boto
         private
 
         def forbidden_constants
-          [@project, *@project.refs.map { @plan.project(_1) }].flat_map do |owner|
+          [@project, *@project.refs.map { @plan.project(it) }].flat_map do |owner|
             Boto::ViewLayer.new(layout_of(owner), dir: dir_of(owner)).layer_constants(owner.namespace_name)
           end
         end

@@ -42,8 +42,9 @@ module Boto
         return run_help(rest.first) if name == HELP_COMMAND
 
         run_command(name, rest)
-      rescue Error, Botofile::InvalidError, IsolationError, LegacyLayoutError, MixedLayoutError, Boto::App::BootError, *TEMPLATE_ERRORS => error
-        @err.puts "boto: #{error.message}"
+      rescue Error, Botofile::InvalidError, IsolationError, LegacyLayoutError, MixedLayoutError, Boto::App::BootError,
+             *TEMPLATE_ERRORS => e
+        @err.puts "boto: #{e.message}"
         Command::FAILURE
       end
 

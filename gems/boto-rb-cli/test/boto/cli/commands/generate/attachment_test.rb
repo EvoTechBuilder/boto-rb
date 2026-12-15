@@ -39,7 +39,7 @@ class Boto::CLI::GenerateAttachmentTest < Minitest::Test
 
     assert_equal "attachment only applies to model and migration; in a schema, use file{image/png} for an upload",
                  error.message
-    refute File.exist?(File.join(@dir, SCHEMA_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_PATH)
   end
 
   def test_attachment_list_is_not_a_model_field

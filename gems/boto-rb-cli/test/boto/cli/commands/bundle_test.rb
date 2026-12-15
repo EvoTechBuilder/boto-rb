@@ -52,14 +52,14 @@ class Boto::CLI::BundleCommandTest < Minitest::Test
     assert_equal 0, bundle([], runner).call
     assert_includes @out.string, "Gemfile.projects updated:\n  + money\n  + stripe\n"
     assert_includes File.read(File.join(@cwd, "Gemfile.projects")), %(gem "stripe")
-    assert_equal [[["bundle", "install"], @cwd]], runner.calls
+    assert_equal [[%w[bundle install], @cwd]], runner.calls
   end
 
   def test_passes_arguments_to_bundle
     runner = FakeRunner.new
 
     assert_equal 0, bundle(%w[update stripe], runner).call
-    assert_equal [[["bundle", "update", "stripe"], @cwd]], runner.calls
+    assert_equal [[%w[bundle update stripe], @cwd]], runner.calls
   end
 
   def test_second_run_reports_up_to_date_and_keeps_the_file
@@ -77,7 +77,7 @@ class Boto::CLI::BundleCommandTest < Minitest::Test
     runner = FakeRunner.new
 
     assert_raises(Boto::CLI::Gemfiles::GemfileConflict) { bundle([], runner).call }
-    refute File.exist?(File.join(@cwd, "Gemfile.projects"))
+    refute_path_exists File.join(@cwd, "Gemfile.projects")
     assert_empty runner.calls
   end
 

@@ -122,9 +122,9 @@ module SseSolutionHelpers
     port
   end
 
-  def spawn_boto(dir, *arguments)
+  def spawn_boto(dir, *)
     Process.spawn(RbConfig.ruby, "-I", BOTO_LIB, "-I", BOTO_CLI_LIB, EXECUTABLE,
-                  "run", *arguments, chdir: dir, out: File::NULL, err: File::NULL)
+                  "run", *, chdir: dir, out: File::NULL, err: File::NULL)
   end
 
   # The server accepts connections only after the boot, so the probe retries until the deadline.

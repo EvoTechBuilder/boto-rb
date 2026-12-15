@@ -38,7 +38,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
     generate(%w[schema catalogo product --skip-tests])
 
     assert_equal "create #{SCHEMA_PATH}\n", @out.string
-    refute File.exist?(File.join(@dir, SCHEMA_TEST_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_TEST_PATH)
   end
 
   def test_botofile_generators_tests_false_skips_tests_of_every_project
@@ -53,7 +53,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
 
     generate(%w[schema catalogo product])
 
-    refute File.exist?(File.join(@dir, SCHEMA_TEST_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_TEST_PATH)
   end
 
   def test_project_generators_tests_true_overrides_the_solution_default
@@ -68,7 +68,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
 
     generate(%w[schema pedidos product])
 
-    assert File.exist?(File.join(@dir, "apps/pedidos/test/schemas/product_schema_test.rb"))
+    assert_path_exists File.join(@dir, "apps/pedidos/test/schemas/product_schema_test.rb")
   end
 
   def test_existing_file_is_refused_before_anything_is_written
@@ -77,7 +77,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product]) }
 
     assert_equal "#{SCHEMA_PATH} already exists (use --force to overwrite)", error.message
-    refute File.exist?(File.join(@dir, SCHEMA_TEST_PATH))
+    refute_path_exists File.join(@dir, SCHEMA_TEST_PATH)
   end
 
   def test_force_overwrites_existing_files
@@ -97,7 +97,8 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
   def test_unknown_generator_lists_the_available_ones
     error = assert_raises(Boto::CLI::Error) { generate(%w[widget catalogo show]) }
 
-    assert_equal %(unknown generator "widget" (available: schema, model, endpoint, operation, view, component, repository, migration, storage)), error.message
+    assert_equal %(unknown generator "widget" (available: schema, model, endpoint, operation, view, component, repository, migration, storage)),
+                 error.message
   end
 
   def test_a_field_expanded_by_the_shell_says_to_quote_it
@@ -111,7 +112,8 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
   def test_unknown_field_type_is_refused_before_anything_is_written
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product price:money]) }
 
-    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid, [type] or the name of a schema of the project)), error.message
-    refute File.exist?(File.join(@dir, SCHEMA_PATH))
+    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid, [type] or the name of a schema of the project)),
+                 error.message
+    refute_path_exists File.join(@dir, SCHEMA_PATH)
   end
 end

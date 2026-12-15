@@ -16,7 +16,7 @@ module Boto
         end
 
         def lines
-          (@before.keys | @after.keys).sort.filter_map { change_line(_1) }
+          (@before.keys | @after.keys).sort.filter_map { change_line(it) }
         end
 
         private
@@ -26,7 +26,8 @@ module Boto
           new_line = @after[name]
           return "#{ADDED} #{name}" if old_line.nil?
           return "#{REMOVED} #{name}" if new_line.nil?
-          return "#{CHANGED} #{name}" if old_line != new_line
+
+          "#{CHANGED} #{name}" if old_line != new_line
         end
 
         def gems_by_name(text)

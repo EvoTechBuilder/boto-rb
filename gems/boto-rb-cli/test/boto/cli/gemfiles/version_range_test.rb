@@ -6,7 +6,7 @@ class Boto::CLI::VersionRangeTest < Minitest::Test
   def satisfiable?(*requirements) = Boto::CLI::Gemfiles::VersionRange.satisfiable?(requirements)
 
   def test_no_requirement_accepts_any_version
-    assert satisfiable?
+    assert_predicate self, :satisfiable?
   end
 
   def test_pessimistic_requirements_that_overlap_are_satisfiable

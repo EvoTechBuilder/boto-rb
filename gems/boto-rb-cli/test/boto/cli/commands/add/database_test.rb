@@ -17,7 +17,9 @@ class Boto::CLI::AddDatabaseTest < Minitest::Test
       assert_includes config, %(<%= env.fetch("DATABASE_URL", "sqlite://db/test.sqlite3") %>)
       assert_includes out.string, "create apps/api/config/database.yml"
       config = rendered_database(dir, "api", { "DATABASE_URL" => "sqlite://db/api.sqlite3", "DB_POOL" => "3" })
-      assert_equal ["sqlite://db/api.sqlite3"] * 3, %w[development test production].map { |env_name| config[env_name]["url"] }
+      assert_equal ["sqlite://db/api.sqlite3"] * 3, %w[development test production].map { |env_name|
+        config[env_name]["url"]
+      }
     end
   end
 

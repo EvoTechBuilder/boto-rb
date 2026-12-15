@@ -109,7 +109,7 @@ class Boto::CLI::CheckIsolationTest < Minitest::Test
 
       assert_equal 1, Boto::CLI::Runner.new(out: out, err: err, cwd: cwd).run(["check"])
       assert_empty out.string
-      assert_match(/\Aboto: project "billing" is in services\/billing/, err.string)
+      assert_match(%r{\Aboto: project "billing" is in services/billing}, err.string)
       assert_includes err.string, "Fix: git mv services/billing apps/billing"
     end
   end
@@ -119,7 +119,7 @@ class Boto::CLI::CheckIsolationTest < Minitest::Test
       out = StringIO.new
 
       assert_equal 0, Boto::CLI::Runner.new(out: out, err: StringIO.new, cwd: cwd).run(["help"])
-      assert_match(/^  check +#{Regexp.escape(Boto::CLI::Commands::Check::SUMMARY)}$/, out.string)
+      assert_match(/^  check +#{Regexp.escape(Boto::CLI::Commands::Check::SUMMARY)}$/o, out.string)
     end
   end
 end

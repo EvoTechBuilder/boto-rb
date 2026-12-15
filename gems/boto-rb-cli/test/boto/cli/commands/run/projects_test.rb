@@ -63,7 +63,7 @@ class Boto::CLI::RunProjectsTest < Minitest::Test
   def test_serves_a_project_from_an_http_gem_template
     with_template_gems({ "gemweb" => true }) do
       Dir.mktmpdir do |root|
-        dir = self.class.create_solution(root, [["gemweb", "gemrun"]])
+        dir = self.class.create_solution(root, [%w[gemweb gemrun]])
 
         assert_equal 0, run_command(["gemrun"], cwd: dir)
         assert_equal [3000], @server.apps_by_port.keys
@@ -74,7 +74,7 @@ class Boto::CLI::RunProjectsTest < Minitest::Test
   def test_refuses_a_non_http_gem_template
     with_template_gems({ "gemjobs" => false }) do
       Dir.mktmpdir do |root|
-        dir = self.class.create_solution(root, [["gemjobs", "gemrun"]])
+        dir = self.class.create_solution(root, [%w[gemjobs gemrun]])
 
         error = assert_raises(Boto::CLI::Error) { run_command(["gemrun"], cwd: dir) }
         assert_equal %(project "gemrun" (gemjobs) cannot be served), error.message

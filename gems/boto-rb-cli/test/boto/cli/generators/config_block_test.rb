@@ -46,6 +46,7 @@ class Boto::CLI::Generators::ConfigBlockTest < Minitest::Test
   def test_a_last_line_without_newline_is_still_the_end
     content = "Boto.configure do |app|\nend"
 
-    assert_equal "Boto.configure do |app|\n  app.storage :test\nend", ConfigBlock.add(content, "app.storage :test", PATH)
+    assert_equal "Boto.configure do |app|\n  app.storage :test\nend",
+                 ConfigBlock.add(content, "app.storage :test", PATH)
   end
 end

@@ -22,6 +22,7 @@ module Boto
         def initialize(name:, clock:, layout:, table: nil, columns: [], notes: [], id: true, timestamps: true,
                        primary_key: [])
           raise Error, format(NAME_MESSAGE, name) unless NAME_PATTERN.match?(name)
+
           check_table!(table) if table
 
           @name = name
@@ -62,14 +63,14 @@ module Boto
         end
 
         def table_options
-          [("id: false" unless @id), ("timestamps: false" unless @timestamps)].compact.map { ", #{_1}" }.join
+          [("id: false" unless @id), ("timestamps: false" unless @timestamps)].compact.map { ", #{it}" }.join
         end
 
         # A single key would be a plain column, so only a composite key is written.
         def primary_key_columns
           return nil if @primary_key.size < 2
 
-          @primary_key.map { ":#{_1}" }.join(", ")
+          @primary_key.map { ":#{it}" }.join(", ")
         end
       end
     end

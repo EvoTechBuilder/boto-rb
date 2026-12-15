@@ -9,17 +9,18 @@ class Boto::CLI::GemfileMergerTest < Minitest::Test
            "# add gems to apps/<project>/Gemfile (or libs/, workers/) and run `boto bundle`.\n"
 
   def decl(name, *requirements, source: RUBYGEMS, require: nil, platforms: [], file: "apps/a/Gemfile", line: 1)
-    Boto::CLI::Gemfiles::ProjectGemfile::Declaration.new(name:, requirements:, source:, require:, platforms:, file:, line:)
+    Boto::CLI::Gemfiles::ProjectGemfile::Declaration.new(name:, requirements:, source:, require:, platforms:, file:,
+                                                         line:)
   end
 
   def merge(entries, root_gems: [])
     Boto::CLI::Gemfiles::GemfileMerger.new(boto_version: BOTO_VERSION, root_gems:).merge(entries)
   end
 
-  def gem_lines(entries, **options) = merge(entries, **options).delete_prefix(HEADER).lines(chomp: true)
+  def gem_lines(entries, **) = merge(entries, **).delete_prefix(HEADER).lines(chomp: true)
 
-  def assert_conflict(expected, entries, **options)
-    error = assert_raises(Boto::CLI::Gemfiles::GemfileConflict) { merge(entries, **options) }
+  def assert_conflict(expected, entries, **)
+    error = assert_raises(Boto::CLI::Gemfiles::GemfileConflict) { merge(entries, **) }
     assert_equal expected, error.message
   end
 

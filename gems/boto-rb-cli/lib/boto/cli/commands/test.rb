@@ -66,8 +66,8 @@ module Boto
           raise Error, USAGE if positional.size > 1
 
           options.merge(project: positional.first)
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         # BOTO_PROJECT is the default project, but --affected means the changed projects, so it is ignored there.
@@ -107,7 +107,7 @@ module Boto
           tasks = database_tasks(plan)
           return unless tasks.database?(project.name)
 
-          tasks.migrate(project.name).each { out.puts "#{project.name}: migrated #{_1}" }
+          tasks.migrate(project.name).each { out.puts "#{project.name}: migrated #{it}" }
         end
 
         def database_library?
@@ -141,8 +141,8 @@ module Boto
         end
 
         def report(tested_count, failed)
-          out.puts "#{tested_count} #{tested_count == 1 ? "project" : "projects"} tested, #{failed.size} failed"
-          out.puts "failed: #{failed.join(", ")}" if failed.any?
+          out.puts "#{tested_count} #{tested_count == 1 ? 'project' : 'projects'} tested, #{failed.size} failed"
+          out.puts "failed: #{failed.join(', ')}" if failed.any?
           failed.empty? ? SUCCESS : FAILURE
         end
       end

@@ -31,7 +31,8 @@ class Boto::CLI::AddSpaTest < Minitest::Test
 
       main = read(dir, "apps/painel/src/main.tsx")
       assert_includes main, %(import { startTelemetry } from "./api/boto/telemetry";)
-      assert main.index("startTelemetry();") < main.index("createRoot("), "startTelemetry runs before the render"
+      assert_operator main.index("startTelemetry();"), :<, main.index("createRoot("),
+                      "startTelemetry runs before the render"
       package = JSON.parse(read(dir, "apps/painel/package.json"))
       assert_equal "6.2.3", package.dig("dependencies", "web-vitals")
     end
@@ -42,7 +43,7 @@ class Boto::CLI::AddSpaTest < Minitest::Test
       add_command(%w[spa painel], cwd: dir).call
 
       config = read(dir, "apps/painel/vite.config.ts")
-      %w[BOTO_BASE_PATH BOTO_HMR_PORT BOTO_PROXY].each { assert_includes config, "process.env.#{_1}" }
+      %w[BOTO_BASE_PATH BOTO_HMR_PORT BOTO_PROXY].each { assert_includes config, "process.env.#{it}" }
     end
   end
 
@@ -61,7 +62,7 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call
 
-      references = JSON.parse(read(dir, "apps/painel/tsconfig.json"))["references"].map { _1["path"] }
+      references = JSON.parse(read(dir, "apps/painel/tsconfig.json"))["references"].map { it["path"] }
       assert_equal %w[./tsconfig.app.json ./tsconfig.node.json], references
       assert_equal ["src"], JSON.parse(read(dir, "apps/painel/tsconfig.app.json"))["include"]
       node = JSON.parse(read(dir, "apps/painel/tsconfig.node.json"))
@@ -75,7 +76,7 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call
 
-      refute File.exist?(File.join(dir, "apps/painel/bin"))
+      refute_path_exists File.join(dir, "apps/painel/bin")
     end
   end
 
@@ -121,7 +122,7 @@ class Boto::CLI::AddSpaTest < Minitest::Test
       out = StringIO.new
       add_command(%w[spa painel], cwd: dir, out: out).call
 
-      refute File.exist?(File.join(dir, "apps/painel/Gemfile"))
+      refute_path_exists File.join(dir, "apps/painel/Gemfile")
       assert File.file?(File.join(dir, "apps/painel/config/plugins.rb"))
       refute_includes out.string, "Gemfile.projects"
       gems = Boto::CLI::Gemfiles::GemCheck.new(Boto::Botofile.load(File.join(dir, "Botofile")), root: dir)

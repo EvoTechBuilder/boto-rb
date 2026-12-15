@@ -17,7 +17,8 @@ class Boto::CLI::Warnings::TailwindInterpolationTest < Minitest::Test
   end
 
   def test_single_quoted_class_is_checked_too
-    warnings = warnings_for("Gemfile" => TAILWIND_GEMFILE, "views/home/index.html.erb" => "<p class='p-<%= n %>'>x</p>\n")
+    warnings = warnings_for("Gemfile" => TAILWIND_GEMFILE,
+                            "views/home/index.html.erb" => "<p class='p-<%= n %>'>x</p>\n")
 
     assert_equal 1, warnings.size
   end

@@ -71,7 +71,7 @@ module GenerateCommandHelpers
   end
 
   def generate_product_schemas
-    %w[product product_input product_filter].each { generate(["schema", PROJECT, _1, "--skip-tests"]) }
+    %w[product product_input product_filter].each { generate(["schema", PROJECT, it, "--skip-tests"]) }
     @out = StringIO.new
   end
 
@@ -104,7 +104,7 @@ module GenerateCommandHelpers
 
   def boot_project
     Boto::Boot.new(Boto::Botofile.load(File.join(@dir, "Botofile")), root: @dir, warn_output: StringIO.new).tap do
-      _1.load(PROJECT)
+      it.load(PROJECT)
     end
   end
 
@@ -114,7 +114,7 @@ module GenerateCommandHelpers
     unload_test_class(class_name)
     load File.join(@dir, relative)
     klass = Object.const_get(class_name)
-    results = klass.runnable_methods.map { klass.new(_1).run }
+    results = klass.runnable_methods.map { klass.new(it).run }
     Minitest::Runnable.runnables.delete(klass)
     results
   end

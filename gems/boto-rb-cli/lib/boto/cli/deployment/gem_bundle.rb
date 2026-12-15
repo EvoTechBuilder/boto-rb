@@ -36,10 +36,10 @@ module Boto
         def copy
           FileUtils.mkdir_p(@out)
           names = closure
-          names.each { copy_project(_1) }
-          ROOT_FILES.select { File.file?(File.join(@root, _1)) }.each { copy_file(_1) }
+          names.each { copy_project(it) }
+          ROOT_FILES.select { File.file?(File.join(@root, it)) }.each { copy_file(it) }
           copy_tree(CREDENTIALS_DIR)
-          local_gem_paths(names).uniq.each { copy_tree(_1) }
+          local_gem_paths(names).uniq.each { copy_tree(it) }
           write_botofile(names)
           { projects: names, skipped: @solution.projects.map(&:name) - names }
         end
@@ -72,7 +72,7 @@ module Boto
 
         # The Disk roots hold uploads, not code: the image gets config/storage.yml and never these folders.
         def disk_roots(project)
-          StorageServices.new(project: project, root: @root, env: {}).disk_roots.map { Pathname.new(_1).cleanpath.to_s }
+          StorageServices.new(project: project, root: @root, env: {}).disk_roots.map { Pathname.new(it).cleanpath.to_s }
         end
 
         def copy_tree(relative, skip: [])
@@ -84,10 +84,10 @@ module Boto
           end
         end
 
-        def skipped?(file, roots) = roots.any? { file.start_with?("#{_1}/") }
+        def skipped?(file, roots) = roots.any? { file.start_with?("#{it}/") }
 
         def files_under(dir)
-          Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).select { File.file?(File.join(dir, _1)) }
+          Dir.glob("**/*", File::FNM_DOTMATCH, base: dir).select { File.file?(File.join(dir, it)) }
         end
 
         def excluded?(relative)

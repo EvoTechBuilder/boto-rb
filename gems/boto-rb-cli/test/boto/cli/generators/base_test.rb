@@ -95,8 +95,8 @@ class Boto::CLI::Generators::BaseTest < Minitest::Test
         error = assert_raises(Boto::CLI::Error) { generator.generate(target, path: path) }
         assert_includes error.message, "escapes the project folder"
       end
-      refute File.exist?(File.join(root, "evil.rb"))
-      refute File.exist?(File.join(root, "absolute.rb"))
+      refute_path_exists File.join(root, "evil.rb")
+      refute_path_exists File.join(root, "absolute.rb")
     end
   end
 

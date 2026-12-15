@@ -18,14 +18,14 @@ module Boto
         # Every node of a type in a tree, the root included.
         def self.nodes(node, type)
           found = node.is_a?(type) ? [node] : []
-          found + node.compact_child_nodes.flat_map { nodes(_1, type) }
+          found + node.compact_child_nodes.flat_map { nodes(it, type) }
         end
 
         # Every call node of a tree, the root included.
         def self.calls(node) = nodes(node, Prism::CallNode)
 
         # A file in a folder whose name starts with _ (_layouts, _components) is private to the views.
-        def self.private_path?(relative) = relative.split(SEGMENT_SEPARATOR).any? { _1.start_with?(PRIVATE_PREFIX) }
+        def self.private_path?(relative) = relative.split(SEGMENT_SEPARATOR).any? { it.start_with?(PRIVATE_PREFIX) }
 
         def initialize(layout, dir:)
           @layout = layout
@@ -60,7 +60,7 @@ module Boto
 
         def files(kind, pattern)
           folder = @layout.folder(kind)
-          Dir.glob(pattern, base: File.join(@dir, folder)).sort.map { File.join(folder, _1) }
+          Dir.glob(pattern, base: File.join(@dir, folder)).sort.map { File.join(folder, it) }
         end
       end
     end

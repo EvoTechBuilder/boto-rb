@@ -16,7 +16,8 @@ module Boto
         def call(assignment, host:, reloading:, processes:, frontends:, companions:)
           @out.puts(reloading ? RUNNING_RELOAD_MESSAGE : RUNNING_MESSAGE)
           @out.puts format(PROCESSES_MESSAGE, processes) if processes > ProcessCount::SINGLE
-          PortAnnouncement.new(assignment, host: host, frontends: frontends, companions: companions).lines.each do |line|
+          PortAnnouncement.new(assignment, host: host, frontends: frontends,
+                                           companions: companions).lines.each do |line|
             @out.puts line
           end
         end

@@ -156,8 +156,8 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
     ServerStreamsShop.bind_app(Boto::ProjectContext.new(name: "shop", env_name: "test", env: nil, plugins: [plugin]))
   end
 
-  def run_server(server, &block)
-    Timeout.timeout(RUN_LIMIT_SECONDS) { server.run(&block) }
+  def run_server(server, &)
+    Timeout.timeout(RUN_LIMIT_SECONDS) { server.run(&) }
   end
 
   def server_for(port, app)
@@ -175,8 +175,8 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
     response = internet.get("http://#{HOST}:#{port}#{path}")
     outcome[:status] = response.status
     response.read
-  rescue StandardError => error
-    outcome[:error] = error
+  rescue StandardError => e
+    outcome[:error] = e
   ensure
     internet&.close
   end

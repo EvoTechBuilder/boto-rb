@@ -8,7 +8,10 @@ module Boto
         USAGE = "Usage: boto console [project]"
         POSITION = 15
         LOADED_MESSAGE = "Boto console (%<env>s): %<names>s"
-        DEFAULT_REPL = -> { require "irb"; TOPLEVEL_BINDING.irb }
+        DEFAULT_REPL = lambda {
+          require "irb"
+          TOPLEVEL_BINDING.irb
+        }
 
         def initialize(argv, out:, err:, cwd:, env: ENV, invoked_from: nil, repl: DEFAULT_REPL)
           super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)

@@ -36,8 +36,8 @@ class Boto::CLI::Warnings::ViewLayerTest < Minitest::Test
   end
 
   def test_a_component_that_reaches_a_ref_model_is_pointed_out_once_per_use
-    component = "class Storefront::Components::Cart < Boto::Component\n  def a = Sales::Order.new\n" \
-                "  def b = Sales::Order.new\nend\n"
+    component = "class Storefront::Components::Cart < Boto::Component\n  def a = Sales::Order.new\n  " \
+                "def b = Sales::Order.new\nend\n"
     warnings = warnings_for("apps/storefront/src/components/cart.rb" => component,
                             "apps/sales/src/models/order.rb" => "class Sales::Order < Boto::Model\nend\n")
 

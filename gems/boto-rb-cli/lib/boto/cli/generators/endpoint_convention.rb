@@ -28,7 +28,7 @@ module Boto
 
           verb, suffix, body, returns = ACTIONS.fetch(action)
           resource = singular(folders.last)
-          Rule.new(verb: verb, path: "/#{folders.join("/")}#{suffix}",
+          Rule.new(verb: verb, path: "/#{folders.join('/')}#{suffix}",
                    body: body && format(body, resource), returns: returns && format(returns, resource),
                    api_version: version)
         end

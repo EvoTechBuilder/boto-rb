@@ -17,7 +17,7 @@ module Boto
           configuration_for = ->(name) { boot.configuration(name, env_name: env_name) }
           companions = Companion.all.map(&:name)
           Warnings::TelemetryManagementUi.new(plan: plan, companions: companions, configuration_for: configuration_for)
-                                         .warnings.each { @err.puts _1 }
+                                         .warnings.each { @err.puts it }
         end
       end
     end

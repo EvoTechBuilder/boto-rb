@@ -16,13 +16,13 @@ module Boto
           end
 
           def failures
-            storage_names.reject { @services.names.include?(_1) }.map { message(_1) }
+            storage_names.reject { @services.names.include?(it) }.map { message(it) }
           end
 
           private
 
           # app.storage gives a Symbol; the file's names are Strings.
-          def storage_names = @configurations.each_value.filter_map { _1.storage&.to_s }.uniq
+          def storage_names = @configurations.each_value.filter_map { it.storage&.to_s }.uniq
 
           def message(storage)
             envs = @configurations.select { |_env, config| config.storage&.to_s == storage }.keys

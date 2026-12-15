@@ -24,7 +24,7 @@ class Boto::CLI::StorageServicesTest < Minitest::Test
     Dir.mktmpdir do |root|
       services = services_in(root)
 
-      refute services.present?
+      refute_predicate services, :present?
       assert_empty services.failures
       assert_empty services.names
     end
@@ -34,7 +34,7 @@ class Boto::CLI::StorageServicesTest < Minitest::Test
     Dir.mktmpdir do |root|
       services = services_in(root, orders, AMAZON_S3)
 
-      assert services.present?
+      assert_predicate services, :present?
       assert_empty services.failures
       assert_includes services.text, "<%= credentials.dig(:aws, :access_key_id) %>"
     end
@@ -67,8 +67,8 @@ class Boto::CLI::StorageServicesTest < Minitest::Test
 
   def test_valid_mirror_is_not_a_failure
     Dir.mktmpdir do |root|
-      services = services_in(root, orders, "#{LOCAL_DISK}#{AMAZON_S3}mirror:\n  service: Mirror\n" \
-                                           "  primary: local\n  mirrors: [amazon]\n")
+      services = services_in(root, orders, "#{LOCAL_DISK}#{AMAZON_S3}mirror:\n  service: Mirror\n  " \
+                                           "primary: local\n  mirrors: [amazon]\n")
 
       assert_empty services.failures
       assert_equal({ "mirror" => { "service" => "Mirror", "primary" => "local", "mirrors" => ["amazon"] } },

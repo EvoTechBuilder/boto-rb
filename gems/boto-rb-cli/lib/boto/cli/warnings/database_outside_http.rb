@@ -53,7 +53,7 @@ module Boto
 
         def migrations_phrase
           count = migration_files.size
-          "#{count} #{count == SINGLE_COUNT ? "migration" : "migrations"}"
+          "#{count} #{count == SINGLE_COUNT ? 'migration' : 'migrations'}"
         end
       end
     end

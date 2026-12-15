@@ -57,7 +57,7 @@ class Boto::CLI::Warnings::StorageConfig::RootIgnoredTest < Minitest::Test
     skip "git is not installed" unless system("git", "--version", out: File::NULL, err: File::NULL)
   end
 
-  def git(root, *args)
-    system("git", "-C", root, *args, out: File::NULL, err: File::NULL)
+  def git(root, *)
+    system("git", "-C", root, *, out: File::NULL, err: File::NULL)
   end
 end

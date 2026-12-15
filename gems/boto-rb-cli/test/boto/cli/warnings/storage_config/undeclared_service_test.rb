@@ -15,7 +15,7 @@ class Boto::CLI::Warnings::StorageConfig::UndeclaredServiceTest < Minitest::Test
   end
 
   def test_service_whose_gem_is_declared_is_fine
-    assert_empty failures_of(AMAZON_S3, allowed: ["boto-rb-storage", "boto-rb-storage-s3"])
+    assert_empty failures_of(AMAZON_S3, allowed: %w[boto-rb-storage boto-rb-storage-s3])
   end
 
   def test_disk_needs_boto_rb_storage

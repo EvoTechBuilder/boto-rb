@@ -28,7 +28,7 @@ module Boto
         # A frontend whose API the reloaded Botofile removed has nothing to generate its client from: it is skipped.
         def regenerate(solution, runtime, assignment, names:, enabled:)
           declared = solution.projects.map(&:name)
-          kept = names.select { |name| solution.project(name).refs.all? { declared.include?(_1) } }
+          kept = names.select { |name| solution.project(name).refs.all? { declared.include?(it) } }
           runner(solution, runtime, assignment, names: kept, enabled: enabled).prepare
         end
 

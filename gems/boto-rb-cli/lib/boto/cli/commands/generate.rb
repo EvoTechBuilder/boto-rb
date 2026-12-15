@@ -49,7 +49,7 @@ module Boto
         def self.endpoint_help
           actions = Generators::EndpointConvention::KNOWN_ACTIONS.map { |action| action_row(action) }
           ["Endpoint actions (the last part of the name; verb and path follow from it):", *actions,
-           "", "Examples:", *EXAMPLES.map { "  #{_1}" }].join("\n")
+           "", "Examples:", *EXAMPLES.map { "  #{it}" }].join("\n")
         end
 
         # Shows the convention for a sample resource, so the table cannot drift from Generators::EndpointConvention.
@@ -94,14 +94,14 @@ module Boto
 
         def parse_arguments(options)
           option_parser(options).parse(argv)
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def ensure_kind!(kind)
           return if Generators::BlueprintBuilder::KINDS.include?(kind)
 
-          raise Error, %(unknown generator "#{kind}" (available: #{Generators::BlueprintBuilder::KINDS.join(", ")}))
+          raise Error, %(unknown generator "#{kind}" (available: #{Generators::BlueprintBuilder::KINDS.join(', ')}))
         end
 
         # With BOTO_PROJECT the project can be left out: a second word that is not a declared project is the name.
@@ -112,7 +112,7 @@ module Boto
           [default_project, false, *positional]
         end
 
-        def declared?(plan, name) = plan.projects.any? { _1.name == name }
+        def declared?(plan, name) = plan.projects.any? { it.name == name }
 
         def find_project(plan, name, explicit:)
           project = plan.projects.find { |declared| declared.name == name }
@@ -127,7 +127,7 @@ module Boto
                                            gemfile: Gemfiles::GemfileEditor.new(cwd),
                                            project_gemfile: project_gemfile(project),
                                            endpoint_exists: endpoint_exists(project), clock: @clock)
-                          .build(kind, name, args, options)
+                                      .build(kind, name, args, options)
         end
 
         def endpoint_exists(project)
@@ -181,7 +181,7 @@ module Boto
         def print_report(blueprint)
           return unless blueprint.respond_to?(:report)
 
-          blueprint.report.each { out.puts _1 }
+          blueprint.report.each { out.puts it }
         end
 
         def project_dir(project) = File.join(cwd, project.path)

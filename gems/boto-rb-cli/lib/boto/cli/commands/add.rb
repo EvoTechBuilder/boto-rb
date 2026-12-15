@@ -16,10 +16,10 @@ module Boto
           Option.new(key: :refs, flags: %w[--refs], argument: "a,b",
                      description: "Projects it references, separated by commas"),
           Option.new(key: :css, flags: %w[--css], argument: "tailwind",
-                     description: "Stylesheet tool of the web template (#{CSS_TOOLS.join(", ")})")
+                     description: "Stylesheet tool of the web template (#{CSS_TOOLS.join(', ')})")
         ].freeze
 
-        def self.help = "#{super}\n\nTemplates: #{generatable_names.join(", ")}"
+        def self.help = "#{super}\n\nTemplates: #{generatable_names.join(', ')}"
 
         def self.generatable_names
           Boto::Templates.all.select { |template| Generators::Base.available?(template) }.map(&:name)
@@ -33,7 +33,7 @@ module Boto
           driver = parsed.project(project.name).database
           database = database_setup(template, project, parsed, driver)
           gemfiles = Gemfiles::ProjectGemfileSetup.new(root: cwd, project: project, http: owns_database?(template),
-                                             driver: driver, template_gem: template_gem(template), css: css)
+                                                       driver: driver, template_gem: template_gem(template), css: css)
           missing = gemfiles.missing_root_gems(database)
           files = generate(template, project, driver, css) + gemfiles.write_project_gemfile
           files += database.generate(project_dir(project)) if database
@@ -41,10 +41,10 @@ module Boto
           files += client_files(template, parsed, project)
           files.each { |file| out.puts "create #{project.path}/#{file}" }
           out.puts "update #{BOTOFILE_NAME}"
-          gemfiles.regenerate(parsed.projects).each { out.puts _1 }
+          gemfiles.regenerate(parsed.projects).each { out.puts it }
           docker_files = Deployment::DockerFiles.new(root: cwd)
           out.puts "create #{Deployment::DockerFiles::IGNORE_FILE}" if docker_files.copy_ignore_file
-          gemfiles.append_root_gems(missing).each { out.puts _1 }
+          gemfiles.append_root_gems(missing).each { out.puts it }
           out.puts format(NEXT_STEP, project.path) if frontend?(template)
           SUCCESS
         end
@@ -82,15 +82,15 @@ module Boto
 
           template, project = build_project(*positional, refs: refs_from(values[:refs]))
           [template, project, css_from(values[:css], template)]
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         # Only the web template has a stylesheet tool; the value is checked before anything is written.
         def css_from(value, template)
           return if value.nil?
           raise Error, "--css is only for the web template" unless Boto::Templates.web?(template.name)
-          raise Error, %(invalid css "#{value}", use one of: #{CSS_TOOLS.join(", ")}) unless CSS_TOOLS.include?(value)
+          raise Error, %(invalid css "#{value}", use one of: #{CSS_TOOLS.join(', ')}) unless CSS_TOOLS.include?(value)
 
           value
         end
@@ -158,7 +158,7 @@ module Boto
         end
 
         def declaration(project)
-          refs = project.refs.empty? ? "" : ", refs: %w[#{project.refs.join(" ")}]"
+          refs = project.refs.empty? ? "" : ", refs: %w[#{project.refs.join(' ')}]"
           %(project "#{project.name}", template: :#{project.template}#{refs}\n)
         end
 

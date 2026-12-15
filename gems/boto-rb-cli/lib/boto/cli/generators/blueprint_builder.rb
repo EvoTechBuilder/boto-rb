@@ -90,7 +90,7 @@ module Boto
         def ensure_no_model_options!(kind, options)
           return if kind == MODEL_KIND
 
-          if MODEL_OPTIONS.any? { options[_1] }
+          if MODEL_OPTIONS.any? { options[it] }
             raise Error, "--skip-repository and --skip-migration only apply to model"
           end
 
@@ -136,13 +136,13 @@ module Boto
 
         # This project's folder first, then its refs' in Botofile order: where a references field looks for its model.
         def model_folders
-          refs = @projects.select { @project.refs.include?(_1.name) }
-          [[@project.name, @folder], *refs.map { [_1.name, @folder_for.call(_1)] }].to_h
+          refs = @projects.select { @project.refs.include?(it.name) }
+          [[@project.name, @folder], *refs.map { [it.name, @folder_for.call(it)] }].to_h
         end
 
         def referenced_project(name)
           return @project if name == @project.name
-          return @projects.find { _1.name == name } if @project.refs.include?(name)
+          return @projects.find { it.name == name } if @project.refs.include?(name)
 
           raise Error, format(NOT_REFERENCED_MESSAGE, project: name, owner: @project.name)
         end
@@ -156,7 +156,7 @@ module Boto
 
         # The first HTTP project, in Botofile order, that references this one: it stores this project's models.
         def consumer
-          @projects.find { Boto::Templates.http?(_1.template) && _1.refs.include?(@project.name) }&.name
+          @projects.find { Boto::Templates.http?(it.template) && it.refs.include?(@project.name) }&.name
         end
 
         def ensure_no_fields!(kind, args)
@@ -168,7 +168,7 @@ module Boto
         def storage(name)
           ensure_storage_project!
           StorageBlueprint.new(service: StorageBlueprint.service_for(name), project: @project.name,
-                               contents: StorageBlueprint::PATHS.to_h { [_1, @folder.read(_1)] })
+                               contents: StorageBlueprint::PATHS.to_h { [it, @folder.read(it)] })
         end
 
         def ensure_storage_project!

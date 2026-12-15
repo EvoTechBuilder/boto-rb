@@ -10,7 +10,7 @@ class TypeScriptRedirectTest < Minitest::Test
   NO_CONTENT = { "204" => { "description" => "ok" } }.freeze
   PROBLEM = { "type" => "object", "required" => %w[title status],
               "properties" => { "title" => { "type" => "string" }, "status" => { "type" => "integer" } } }.freeze
-  ID = { "name" => "id","in" => "path", "required" => true, "schema" => { "type" => "integer" } }.freeze
+  ID = { "name" => "id", "in" => "path", "required" => true, "schema" => { "type" => "integer" } }.freeze
   REDIRECT_TYPE = "{ redirect: string | null }"
   TSC_OPTIONS = %w[--noEmit --strict --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom].freeze
   WEB_VITALS_TYPES = File.expand_path("../../../fixtures/type_script/web-vitals.d.ts", __dir__)
@@ -26,7 +26,8 @@ class TypeScriptRedirectTest < Minitest::Test
   def test_redirect_without_returns_unions_void
     source = client_of(document("Me", NO_CONTENT, path: "/me", redirect: true))
 
-    assert_includes source, "me: () =>\n      request<void | #{REDIRECT_TYPE}>(\"Me\", \"GET\", `/me`, { redirect: true }),"
+    assert_includes source,
+                    "me: () =>\n      request<void | #{REDIRECT_TYPE}>(\"Me\", \"GET\", `/me`, { redirect: true }),"
   end
 
   def test_operation_without_redirect_keeps_today_code

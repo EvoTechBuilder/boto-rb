@@ -66,21 +66,17 @@ module RunCommandHelpers
 
   SERVICE_TEMPLATE = "service_api"
 
-
   # The tests inject the free ports they expect; a real pick would make the expected ports depend on the OS.
   NO_FREE_PORT = ->(_host) { raise "a free port was not expected in this test" }
-
 
   NO_WORKER_POOL = ->(**) { raise "a worker pool was not expected in this test" }
 
   FOLDERS_NAMESPACE = Boto::Project.namespace_for(RELOAD_API)
 
-
   FOLDERS_PATHS_BOTOFILE = <<~BOTOFILE
     solution "#{SOLUTION_NAME}"
     project "#{RELOAD_API}", template: :webapi, paths: { models: "domain/models" }
   BOTOFILE
-
 
   # Each folder exists at boot: the watcher's patterns come from the folders that exist when the run starts.
   def reload_output(relative_path, source)
@@ -104,13 +100,11 @@ module RunCommandHelpers
     out.string + err.string
   end
 
-
   def write_file(dir, relative_path, content)
     path = File.join(dir, relative_path)
     FileUtils.mkdir_p(File.dirname(path))
     File.write(path, content)
   end
-
 
   # Appends to the template's plugins.rb, which keeps the :auth the development file merges into.
   def write_telemetry(dir, project)
@@ -118,17 +112,14 @@ module RunCommandHelpers
     File.write(path, "Boto::Plugin.configure do |plugin|\n  plugin.use :telemetry\nend\n", mode: "a")
   end
 
-
   def run_monitored(argv, env: {})
     monitor_token = Boto::CLI::Server::MonitorToken.new(generator: -> { GENERATED_TOKEN })
     run_command(argv, env: env, monitor_token: monitor_token)
   end
 
-
   def project_env(port) = @server.apps_by_port.fetch(port).env
 
   private
-
 
   # Appends to the template's config/plugins.rb, which already declares the security plugins.
   def declare_lifecycle_recorder(dir)
@@ -139,7 +130,6 @@ module RunCommandHelpers
       end
     RUBY
   end
-
 
   # Declares one template per entry ({ name => http }) in a fake gem whose files are the official webapi ones.
   # The names listed in mounts_refs are gateway templates.
@@ -156,7 +146,6 @@ module RunCommandHelpers
     template_gem&.cleanup
   end
 
-
   def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, err: StringIO.new, server_class: FakeServer,
                   env: {}, free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL, **factories)
     factory = lambda do |apps_by_port, host:, monitor: nil|
@@ -166,7 +155,6 @@ module RunCommandHelpers
     Boto::CLI::Commands::Run.new(argv, out: out, err: err, cwd: cwd, server_factory: factory, env: env,
                                        free_port: free_port, worker_pool_factory: worker_pool_factory, **factories).call
   end
-
 
   # The frontends get fakes: @events keeps the order of the client writes, the spawns and the stops.
   def run_with_fakes(argv, cwd:, err: StringIO.new, env: {}, free_port: NO_FREE_PORT, start_error: nil,
@@ -181,7 +169,6 @@ module RunCommandHelpers
                       vite_factory: vite_factory)
   end
 
-
   # A webapi (PEDIDOS, on PORT 4101) and a spa that refs it; with gateway, a gateway mounts both.
   def with_frontend_solution(gateway: false, refs: true, plugins: false)
     with_template_gems({ GATEWAY_TEMPLATE => true }, mounts_refs: [GATEWAY_TEMPLATE]) do
@@ -194,7 +181,6 @@ module RunCommandHelpers
     end
   end
 
-
   # Declared by hand: `boto add spa` is a task of its own. With plugins, the spa is an app that serves its dist/.
   def add_spa(dir, refs: true, plugins: false)
     FileUtils.mkdir_p(File.join(dir, "apps", PAINEL))
@@ -202,10 +188,10 @@ module RunCommandHelpers
     File.write(File.join(dir, "Botofile"), %(\nproject "#{PAINEL}", template: :spa#{refs_option}\n), mode: "a")
     return unless plugins
 
-    write_file(File.join(dir, "apps", PAINEL), "config/plugins.rb", "Boto::Plugin.configure { |plugin| plugin.use :health }\n")
+    write_file(File.join(dir, "apps", PAINEL), "config/plugins.rb",
+               "Boto::Plugin.configure { |plugin| plugin.use :health }\n")
     write_file(File.join(dir, "apps", PAINEL), "dist/index.html", "<html>painel</html>")
   end
-
 
   def add_gateway(dir)
     Boto::CLI::Commands::Add.new([GATEWAY_TEMPLATE, GATEWAY], cwd: dir, out: StringIO.new, err: StringIO.new).call
@@ -213,14 +199,11 @@ module RunCommandHelpers
     refer(dir, GATEWAY, PAINEL)
   end
 
-
   def free_ports(*ports) = ->(_host) { ports.shift }
-
 
   def with_solution(projects)
     Dir.mktmpdir { |root| yield self.class.create_solution(root, projects) }
   end
-
 
   # The gateway mounts CATALOG (PORT=4101) and USERS (no PORT); both are services of GATEWAY.
   def with_gateway_solution
@@ -235,16 +218,13 @@ module RunCommandHelpers
     end
   end
 
-
   def refer(dir, project, ref)
     Boto::CLI::Commands::Ref.new([project, ref], out: StringIO.new, err: StringIO.new, cwd: dir).call
   end
 
-
   def write_port(dir, project, value)
     File.write(File.join(dir, "apps", project, ".env"), "PORT=#{value}\n")
   end
-
 
   def write_ping(dir, source)
     path = File.join(dir, "apps", RELOAD_API, "src", "endpoints", "ping.rb")
@@ -253,13 +233,11 @@ module RunCommandHelpers
     path
   end
 
-
   # A future mtime makes the change visible without depending on the clock's resolution.
   def touch_future(path)
     time = Time.now + 5
     File.utime(time, time, path)
   end
-
 
   def ping_source(version)
     <<~RUBY
@@ -271,10 +249,8 @@ module RunCommandHelpers
     RUBY
   end
 
-
   def ping_version(app)
     response = Rack::MockRequest.new(app).get("/ping", "HTTP_AUTHORIZATION" => "Bearer #{DEV_TOKEN}")
     JSON.parse(response.body).fetch("v")
   end
-
 end

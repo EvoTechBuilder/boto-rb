@@ -29,7 +29,7 @@ module Boto
 
         def management_ui? = @companions.include?(MANAGEMENT_UI)
 
-        def telemetry? = @plan.projects.any? { uses_telemetry?(_1.name) }
+        def telemetry? = @plan.projects.any? { uses_telemetry?(it.name) }
 
         # A project whose configuration cannot be read is not counted: the boot reports that on its own.
         def uses_telemetry?(name)

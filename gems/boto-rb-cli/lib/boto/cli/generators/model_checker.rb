@@ -16,7 +16,7 @@ module Boto
         end
 
         # Returns the fields; a reference carries the owner of its model, nil when the model is this project's.
-        def check!(fields) = fields.map { check_field!(_1) }
+        def check!(fields) = fields.map { check_field!(it) }
 
         private
 
@@ -45,7 +45,7 @@ module Boto
         end
 
         def search(field)
-          found = @folders.keys.select { @folders.fetch(_1).model?(field.name) }
+          found = @folders.keys.select { @folders.fetch(it).model?(field.name) }
           raise Error, unknown_message(field) if found.empty?
           return found.first if found.first == own || found.size == 1
 

@@ -19,7 +19,7 @@ module Boto
           return content if content.match?(/^\s*#{Regexp.escape(line)}\s*$/)
           raise Error, format(ALREADY_SET, path) if content.match?(STORAGE_LINE)
 
-          index = content.lines.rindex { _1.chomp == END_LINE }
+          index = content.lines.rindex { it.chomp == END_LINE }
           raise Error, format(MISSING_BLOCK, path) unless index && content.include?(BLOCK)
 
           content.lines.insert(index, "  #{line}\n").join

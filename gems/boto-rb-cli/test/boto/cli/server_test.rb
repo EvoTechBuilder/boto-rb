@@ -26,7 +26,10 @@ class Boto::CLI::ServerTest < Minitest::Test
   def test_drain_finishes_requests_in_flight_and_refuses_new_connections
     port = free_port
     outcome = {}
-    server = server_for(port, ->(_env) { sleep SLOW_SECONDS; OK })
+    server = server_for(port, lambda { |_env|
+      sleep SLOW_SECONDS
+      OK
+    })
 
     _, err = capture_io do
       server.run do
@@ -49,7 +52,10 @@ class Boto::CLI::ServerTest < Minitest::Test
   def test_drain_cuts_requests_that_outlast_the_timeout
     port = free_port
     outcome = {}
-    server = server_for(port, ->(_env) { sleep SLOW_SECONDS; OK })
+    server = server_for(port, lambda { |_env|
+      sleep SLOW_SECONDS
+      OK
+    })
     started = monotonic_now
 
     server.run do

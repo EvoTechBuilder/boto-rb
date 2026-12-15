@@ -28,7 +28,8 @@ class Boto::CLI::PortPlanTest < Minitest::Test
   end
 
   def test_a_free_port_already_taken_is_asked_again
-    result = plan([entry("a", port: "6001"), entry("b", port: "0"), entry("c", port: "0")], free: free_ports(6001, 6002, 6002, 6003))
+    result = plan([entry("a", port: "6001"), entry("b", port: "0"), entry("c", port: "0")],
+                  free: free_ports(6001, 6002, 6002, 6003))
 
     assert_equal({ "a" => 6001, "b" => 6002, "c" => 6003 }, result.ports)
   end

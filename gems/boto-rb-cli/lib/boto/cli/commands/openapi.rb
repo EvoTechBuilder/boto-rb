@@ -49,8 +49,8 @@ module Boto
           raise Error, USAGE unless project
 
           options.merge(project: project, project_explicit: !positional.empty?)
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def named_project(plan, name, explicit:)
@@ -80,14 +80,14 @@ module Boto
 
         # The version symbol (:v2) the app knows, checked before the document is built.
         def known_api_version(app, project, name)
-          version = app.api_versions.find { _1.name == name.to_sym }
+          version = app.api_versions.find { it.name == name.to_sym }
           return version.name if version
 
           raise Error, %(unknown API version "#{name}" for #{project.name} (available: #{available_versions(app)}))
         end
 
         def available_versions(app)
-          names = app.api_versions.map { _1.name.to_s }
+          names = app.api_versions.map { it.name.to_s }
           names.empty? ? NO_API_VERSIONS : names.join(", ")
         end
 

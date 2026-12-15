@@ -23,7 +23,8 @@ module Boto
 
         # Validates the edited source before writing, so an invalid reference never reaches the file.
         def add_reference(path, project, ref)
-          source = Workspace::BotofileEditor.add_ref(File.read(path, encoding: Encoding::UTF_8), project: project, ref: ref)
+          source = Workspace::BotofileEditor.add_ref(File.read(path, encoding: Encoding::UTF_8), project: project,
+                                                                                                 ref: ref)
           Boto::Botofile.parse(source, path: path)
           File.write(path, source)
         end

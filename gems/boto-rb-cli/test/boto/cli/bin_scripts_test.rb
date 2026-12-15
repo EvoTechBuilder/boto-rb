@@ -25,7 +25,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
       generator = Boto::CLI::Generators::Base
       generator.new(generator.official_dir("project")).generate(project, PROJECT_LOCALS)
 
-      refute File.exist?(File.join(project, "bin"))
+      refute_path_exists File.join(project, "bin")
       assert_valid_syntax(File.join(project, "Gemfile"))
     end
   end
@@ -38,7 +38,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
 
       out, status = run_setup(solution)
 
-      assert status.success?, out
+      assert_predicate status, :success?, out
       assert_equal "A=1\n", File.read(File.join(solution, "apps/api/.env"))
       assert_equal "B=keep\n", File.read(File.join(solution, "apps/web/.env"))
       assert_includes out, "create apps/api/.env (fill in its values)"
@@ -53,7 +53,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
       run_setup(solution)
       out, status = run_setup(solution)
 
-      assert status.success?, out
+      assert_predicate status, :success?, out
       refute_includes out, "create "
       assert_equal "C=3\n", File.read(File.join(solution, "libs/core/.env"))
     end
@@ -63,7 +63,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
     with_missing_gem_solution do |solution|
       out, status, calls = run_boto(solution, %w[bundle], bundle_exit: 1)
 
-      refute status.success?, out
+      refute_predicate status, :success?, out
       assert_equal ["install"], calls
     end
   end
@@ -72,7 +72,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
     with_missing_gem_solution do |solution|
       out, status, calls = run_boto(solution, %w[bundle], bundle_exit: 0)
 
-      refute status.success?
+      refute_predicate status, :success?
       assert_equal ["install"], calls
       assert_includes out, "Run bin/boto bundle to install the gems."
     end
@@ -82,7 +82,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
     with_missing_gem_solution do |solution|
       out, status, calls = run_boto(solution, %w[check], bundle_exit: 0)
 
-      refute status.success?
+      refute_predicate status, :success?
       assert_empty calls
       assert_includes out, "Run bin/boto bundle to install the gems."
     end
@@ -104,7 +104,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
       bundle = File.join(stubs, "bundle")
       File.write(bundle, %(#!/bin/sh\necho "$@" >> "#{log}"\nexit #{bundle_exit}\n))
       File.chmod(0o755, bundle)
-      env = { "PATH" => "#{stubs}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}", "BOTO_BUNDLE_RETRY" => nil }
+      env = { "PATH" => "#{stubs}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}", "BOTO_BUNDLE_RETRY" => nil }
       out, status = Bundler.with_unbundled_env do
         Open3.capture2e(env, File.join(solution, "bin", "boto"), *args, chdir: solution)
       end
@@ -123,7 +123,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
   def assert_valid_syntax(script)
     out, status = Open3.capture2e(RbConfig.ruby, "-c", script)
 
-    assert status.success?, "#{script}: #{out}"
+    assert_predicate status, :success?, "#{script}: #{out}"
   end
 
   # A fake bundle that always succeeds, so bin/setup never touches the network.
@@ -132,7 +132,7 @@ class Boto::CLI::BinScriptsTest < Minitest::Test
       bundle = File.join(stubs, "bundle")
       File.write(bundle, "#!/bin/sh\nexit 0\n")
       File.chmod(0o755, bundle)
-      env = { "PATH" => "#{stubs}#{File::PATH_SEPARATOR}#{ENV.fetch("PATH")}" }
+      env = { "PATH" => "#{stubs}#{File::PATH_SEPARATOR}#{ENV.fetch('PATH')}" }
       out, status = Open3.capture2e(env, RbConfig.ruby, File.join(solution, "bin", "setup"))
       [out, status]
     end

@@ -107,7 +107,8 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
 
       assert_equal %w[borda], result[:projects]
       refute_path_exists File.join(out, "apps/pedidos")
-      assert_equal %(solution "loja"\nproject "borda", template: :gateway # dev\n), File.read(File.join(out, "Botofile"))
+      assert_equal %(solution "loja"\nproject "borda", template: :gateway # dev\n),
+                   File.read(File.join(out, "Botofile"))
     end
   end
 
@@ -193,7 +194,7 @@ class Boto::CLI::Deployment::GemBundleTest < Minitest::Test
     write(root, "apps/pedidos/config/app.rb", "Boto.configure {}\n")
     write(root, "apps/pedidos/Gemfile", pedidos_gemfile) if pedidos_gemfile
     write(root, "apps/clientes/src/endpoints/client.rb", "class Clientes::Client; end\n")
-    %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, _1, "x") }
+    %w[Gemfile Gemfile.projects Gemfile.lock .ruby-version].each { write(root, it, "x") }
     write(root, "config/credentials/x.yml.enc", "x")
   end
 

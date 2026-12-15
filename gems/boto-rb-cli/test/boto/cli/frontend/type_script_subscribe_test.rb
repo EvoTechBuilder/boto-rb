@@ -90,7 +90,6 @@ class TypeScriptSubscribeTest < Minitest::Test
 
   private
 
-
   def client
     client_of(DOCUMENT)
   end

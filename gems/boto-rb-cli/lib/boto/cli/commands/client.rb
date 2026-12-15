@@ -34,8 +34,8 @@ module Boto
           raise Error, USAGE if positional.size > 1
 
           options.merge(name: positional.first || default_project, explicit: !positional.empty?)
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def target_projects(plan, options)
@@ -45,11 +45,11 @@ module Boto
         end
 
         def frontends(plan)
-          plan.projects.select { Boto::Templates.frontend?(_1.template) }
+          plan.projects.select { Boto::Templates.frontend?(it.template) }
         end
 
         def frontend(plan, name, explicit:)
-          project = plan.projects.find { _1.name == name }
+          project = plan.projects.find { it.name == name }
           raise Error, self.class.unknown_project_message(name, explicit: explicit) unless project
           raise Error, format(NOT_FRONTEND, name, project.template) unless Boto::Templates.frontend?(project.template)
 
@@ -69,12 +69,12 @@ module Boto
           return report_up_to_date if stale.empty?
 
           err.puts STALE_HEADER
-          stale.each { err.puts "  #{_1}" }
+          stale.each { err.puts "  #{it}" }
           FAILURE
         end
 
         def stale_paths(sync, project)
-          sync.stale(project.name).map { "#{project.path}/#{_1}" }
+          sync.stale(project.name).map { "#{project.path}/#{it}" }
         end
 
         def report_up_to_date

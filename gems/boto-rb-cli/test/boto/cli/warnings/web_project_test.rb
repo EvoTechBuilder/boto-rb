@@ -56,7 +56,7 @@ class Boto::CLI::Warnings::WebProjectTest < Minitest::Test
       warnings = with_project({}, namespace: KitPainel, kits: [KIT.with(prefix: "kt", root:)]) { |web| web.warnings }
 
       folder = File.join(root, "src/views/_components")
-      assert(warnings.any? { _1.include?(folder) && _1.include?("could not be checked") })
+      assert(warnings.any? { it.include?(folder) && it.include?("could not be checked") })
     end
   end
 

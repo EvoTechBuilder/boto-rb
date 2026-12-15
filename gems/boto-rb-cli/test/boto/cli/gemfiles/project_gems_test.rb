@@ -17,11 +17,13 @@ class Boto::CLI::ProjectGemsTest < Minitest::Test
 
   def test_library_template_from_a_gem_gets_only_that_gem
     assert_equal ['gem "boto-template-shared"'],
-                 Boto::CLI::Gemfiles::ProjectGems.new(http: false, driver: :sqlite, template_gem: "boto-template-shared").lines
+                 Boto::CLI::Gemfiles::ProjectGems.new(http: false, driver: :sqlite,
+                                                      template_gem: "boto-template-shared").lines
   end
 
   def test_frontend_gets_the_telemetry_gem_and_nothing_else
-    assert_equal ['gem "boto-rb-telemetry"'], Boto::CLI::Gemfiles::ProjectGems.new(http: false, driver: :sqlite, frontend: true).lines
+    assert_equal ['gem "boto-rb-telemetry"'],
+                 Boto::CLI::Gemfiles::ProjectGems.new(http: false, driver: :sqlite, frontend: true).lines
   end
 
   def test_web_gets_the_web_gem_before_the_security_gems

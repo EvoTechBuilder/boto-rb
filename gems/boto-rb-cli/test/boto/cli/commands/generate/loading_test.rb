@@ -14,7 +14,7 @@ class Boto::CLI::GenerateLoadingTest < Minitest::Test
     results = run_generated_test(MODEL_TEST_PATH)
 
     assert_operator results.size, :>=, 5
-    assert_empty results.reject(&:passed?).map { [_1.name, _1.failures.map(&:message)] }
+    assert_empty results.reject(&:passed?).map { [it.name, it.failures.map(&:message)] }
   ensure
     boot&.shutdown
   end

@@ -58,7 +58,7 @@ class Boto::CLI::ClientCommandTest < Minitest::Test
       assert_equal 0, run_command([], dir: dir, env: { "BOTO_PROJECT" => "admin" })
 
       assert File.file?(File.join(dir, "apps/admin", CLIENT))
-      refute File.exist?(File.join(dir, "apps/painel", CLIENT))
+      refute_path_exists File.join(dir, "apps/painel", CLIENT)
     end
   end
 
@@ -70,7 +70,7 @@ class Boto::CLI::ClientCommandTest < Minitest::Test
       assert_equal 1, run_command(["painel", "--check"], dir: dir, err: err)
 
       assert_includes err.string, "apps/painel/src/api/pedidos/client.ts"
-      refute File.exist?(File.join(dir, "apps/painel", CLIENT))
+      refute_path_exists File.join(dir, "apps/painel", CLIENT)
     end
   end
 
@@ -113,9 +113,9 @@ class Boto::CLI::ClientCommandTest < Minitest::Test
     quiet = { out: StringIO.new, err: StringIO.new }
     Boto::CLI::Commands::New.new(["loja"], cwd: root, **quiet).call
     dir = File.join(root, "loja")
-    Boto::CLI::Commands::Add.new(["webapi", "pedidos"], cwd: dir, **quiet).call
+    Boto::CLI::Commands::Add.new(%w[webapi pedidos], cwd: dir, **quiet).call
     File.write(File.join(dir, "Botofile"), BOTOFILE)
-    FRONTENDS.each { FileUtils.mkdir_p(File.join(dir, "apps", _1)) }
+    FRONTENDS.each { FileUtils.mkdir_p(File.join(dir, "apps", it)) }
     dir
   end
 end

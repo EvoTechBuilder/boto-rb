@@ -33,7 +33,9 @@ class TypeScriptTypesTest < Minitest::Test
   def test_string_and_its_formats_map_to_string
     formats = { "date" => "date", "date_time" => "date-time", "decimal" => "decimal", "uuid" => "uuid" }
     properties = formats.transform_values { |format| { "type" => "string", "format" => format } }
-    assert_fields(properties.merge("plain" => { "type" => "string" }), *formats.keys.map { |key| "#{key}: string" }, "plain: string")
+    assert_fields(properties.merge("plain" => { "type" => "string" }), *formats.keys.map do |key|
+      "#{key}: string"
+    end, "plain: string")
   end
 
   def test_boolean_maps_to_boolean
@@ -115,7 +117,8 @@ class TypeScriptTypesTest < Minitest::Test
   end
 
   def test_schema_without_properties_becomes_type_alias
-    assert_equal "export type Tags = string[];\n", source("Tags" => { "type" => "array", "items" => { "type" => "string" } })
+    assert_equal "export type Tags = string[];\n",
+                 source("Tags" => { "type" => "array", "items" => { "type" => "string" } })
   end
 
   def test_interfaces_come_in_alphabetical_order_whatever_the_document_order

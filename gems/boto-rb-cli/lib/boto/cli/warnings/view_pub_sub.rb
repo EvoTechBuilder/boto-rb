@@ -21,7 +21,7 @@ module Boto
         def warnings
           return [] unless @configuration && !@configuration.declared?(PUB_SUB)
 
-          @source.view_ruby_files.select { subscribes?(_1) }.map { format(MESSAGE, project: @project, file: _1) }
+          @source.view_ruby_files.select { subscribes?(it) }.map { format(MESSAGE, project: @project, file: it) }
         end
 
         private

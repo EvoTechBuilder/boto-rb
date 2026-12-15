@@ -31,12 +31,18 @@ module Boto
         def initialize(root:, ports:, env_name:, out:, err:, load_solution:, watcher:,
                        manifest_watchers: {}, clock: MONOTONIC_CLOCK, env: ENV, process_env: nil,
                        after_reload: ->(_solution) {})
-          @root, @ports, @env_name = root, ports, env_name
+          @root = root
+          @ports = ports
+          @env_name = env_name
           @env = env
           @process_env = process_env
           @after_reload = after_reload
-          @out, @err, @load_solution, @watcher = out, err, load_solution, watcher
-          @manifest_watchers, @clock = manifest_watchers, clock
+          @out = out
+          @err = err
+          @load_solution = load_solution
+          @watcher = watcher
+          @manifest_watchers = manifest_watchers
+          @clock = clock
           @mutex = Thread::Mutex.new
           @draining = false
           @reload_pending = false
@@ -118,7 +124,8 @@ module Boto
           changes = @watcher.changes
           @reload_pending = false
           @boot.shutdown
-          fresh, @fresh_solution = @fresh_solution, nil
+          fresh = @fresh_solution
+          @fresh_solution = nil
           @solution = fresh || @load_solution.call
           build
           @error_app = nil
@@ -131,8 +138,8 @@ module Boto
         # Outside the reload's rescue: a failing callback is only a warning, the reload stays in effect.
         def run_after_reload
           @after_reload.call(@solution)
-        rescue StandardError => error
-          @err.puts format(AFTER_RELOAD_FAILED, error.class, error.message)
+        rescue StandardError => e
+          @err.puts format(AFTER_RELOAD_FAILED, e.class, e.message)
         end
 
         # Assigns @boot before the apps are built, so a partial boot is still shut down by the next #shutdown.

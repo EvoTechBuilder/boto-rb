@@ -16,19 +16,19 @@ module Boto
           @layout = Boto::ProjectLayout.new(project, dir: dir)
         end
 
-        def all = files.flat_map { endpoints_in(_1) }
+        def all = files.flat_map { endpoints_in(it) }
 
         private
 
         def files
           folder = @layout.folder(:endpoints)
-          Dir.glob(RUBY_TREE, base: File.join(@dir, folder)).sort.map { File.join(folder, _1) }
+          Dir.glob(RUBY_TREE, base: File.join(@dir, folder)).sort.map { File.join(folder, it) }
         end
 
         def endpoints_in(relative)
           tree = Prism.parse(File.read(File.join(@dir, relative), encoding: Encoding::UTF_8)).value
-          ViewSource.nodes(tree, Prism::ClassNode).select { endpoint?(_1) }
-                    .map { CookieEndpoint.from(_1, file: relative) }
+          ViewSource.nodes(tree, Prism::ClassNode).select { endpoint?(it) }
+                    .map { CookieEndpoint.from(it, file: relative) }
         end
 
         def endpoint?(class_node) = class_node.superclass&.slice == ENDPOINT_SUPERCLASS

@@ -37,7 +37,8 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
     generate("boto-rb-gateway")
 
     minor = Boto::CLI::VERSION.split(".").first(2).join(".")
-    assert_includes read("boto-rb-gateway", "boto-rb-gateway.gemspec"), %(spec.add_dependency "boto-rb", "~> #{minor}.0")
+    assert_includes read("boto-rb-gateway", "boto-rb-gateway.gemspec"),
+                    %(spec.add_dependency "boto-rb", "~> #{minor}.0")
   end
 
   def test_gem_inherits_the_boto_style_and_brings_boto_rb_cli_to_its_bundle
@@ -105,7 +106,8 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
     plugins = read("boto-rb-gateway", "lib/boto/templates/gateway/files/config/plugins.rb.erb")
     assert_includes plugins, "# Plugins for <%= namespace %>, in the order they run"
     assert_includes plugins, "Boto::Plugin.configure do |plugin|"
-    assert_includes read("boto-rb-gateway", "lib/boto/templates/gateway/files/config/app.rb.erb"), "Boto.configure do |app|"
+    assert_includes read("boto-rb-gateway", "lib/boto/templates/gateway/files/config/app.rb.erb"),
+                    "Boto.configure do |app|"
   end
 
   def test_plugin_and_template_together
@@ -162,7 +164,7 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
     Dir.mkdir(File.join(@cwd, "loja", "apps"))
 
     assert_equal 0, Boto::CLI::Commands::Plugin.new(%w[new boto-rb-gateway], out: @out, err: @err,
-                                                                           cwd: File.join(@cwd, "loja")).call
+                                                                             cwd: File.join(@cwd, "loja")).call
     assert Dir.exist?(File.join(@cwd, "loja", "boto-rb-gateway", "lib"))
   end
 
@@ -227,7 +229,7 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
 
     out, _err, status = ruby_with_root_bundle("-I#{gem_dir}/lib", "-I#{gem_dir}/test", "-e", LOAD_TESTS, gem_dir)
 
-    refute status.success?
+    refute_predicate status, :success?
     assert_match(/2 runs, \d+ assertions, 1 failures, 0 errors/, out)
     assert_includes out, "test Boto::Plugins::Demo: write the plugin's tests"
   end
@@ -244,7 +246,7 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
 
     out, err, status = ruby_with_root_bundle("-I#{gem_dir}/lib", "-e", script)
 
-    assert status.success?, err
+    assert_predicate status, :success?, err
     assert_equal ["Boto::Plugins::Demo", "true"], out.lines.map(&:chomp)
   end
 
@@ -362,7 +364,7 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
   end
 
   # A child process, so the generated gem's Zeitwerk setup and the template registry stay out of this process.
-  def ruby_with_root_bundle(*args)
-    Open3.capture3({ "BUNDLE_GEMFILE" => ROOT_GEMFILE }, RbConfig.ruby, *args)
+  def ruby_with_root_bundle(*)
+    Open3.capture3({ "BUNDLE_GEMFILE" => ROOT_GEMFILE }, RbConfig.ruby, *)
   end
 end

@@ -58,7 +58,7 @@ class Boto::CLI::RunServingTest < Minitest::Test
     out = StringIO.new
 
     assert_equal 0, run_command([], out: out, env: { "BOTO_ENV" => "production", "API_TOKENS" => "t",
-                                                      "DATABASE_URL" => "sqlite://db/production.sqlite3" })
+                                                     "DATABASE_URL" => "sqlite://db/production.sqlite3" })
 
     assert @server.apps_by_port.values.all? { |app| app.is_a?(Boto::App) }
     refute_includes out.string, "reload on"

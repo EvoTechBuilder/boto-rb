@@ -56,7 +56,7 @@ module Boto
           GeneratedFile.new(path: STORAGE_PATH, content: content)
         end
 
-        def blocks = SERVICE_NAMES.map { service_block(_1) }
+        def blocks = SERVICE_NAMES.map { service_block(it) }
 
         # Only the chosen cloud service is active; the others stay as comments for the user to switch on.
         def service_block(name)
@@ -91,7 +91,7 @@ module Boto
 
         def gem_lines
           names = @service ? [STORAGE_GEM, CLOUD_GEM] : [STORAGE_GEM]
-          names.to_h { [_1, %(gem "#{_1}")] }
+          names.to_h { [it, %(gem "#{it}")] }
         end
       end
     end

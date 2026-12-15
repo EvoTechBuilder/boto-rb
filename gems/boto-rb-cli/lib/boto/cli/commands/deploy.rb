@@ -5,8 +5,8 @@ module Boto
     module Commands
       class Deploy < Command
         SUMMARY = "Prepare and run a service for production"
-        USAGE = "Usage: boto deploy [--shutdown-timeout N] [--drain-delay N]\n" \
-                "       boto deploy prepare <project> --out DIR"
+        USAGE = "Usage: boto deploy [--shutdown-timeout N] [--drain-delay N]\n       " \
+                "boto deploy prepare <project> --out DIR"
         POSITION = 14
         PREPARE = "prepare"
         DEPLOY_HOST = "0.0.0.0"
@@ -52,8 +52,8 @@ module Boto
 
         def prepare(args)
           Deployment::Preparation.new(args, out: out, err: err, cwd: cwd, invoked_from: invoked_from,
-                                      process_runner: process_runner, load_solution: -> { solution },
-                                      default_project: default_project).call
+                                            process_runner: process_runner, load_solution: -> { solution },
+                                            default_project: default_project).call
         end
 
         def serve(args)
@@ -66,8 +66,8 @@ module Boto
 
           require_secret_key(project)
           Run.new(run_argv(project.name, options), out: out, err: err, cwd: cwd,
-                                                    server_factory: server_factory,
-                                                    worker_pool_factory: worker_pool_factory, env: deploy_env).call
+                                                   server_factory: server_factory,
+                                                   worker_pool_factory: worker_pool_factory, env: deploy_env).call
         end
 
         # The image carries no .env files, so the key comes from the environment or the credentials; without either the
@@ -87,8 +87,8 @@ module Boto
           raise Error, USAGE unless positional.empty? && !values.key?(:out)
 
           values
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def service_project(plan)
@@ -176,8 +176,8 @@ module Boto
         def frontend_apps(project)
           site = Boto::StaticSite.new(File.join(cwd, project.path, DIST_DIR), base: SITE_BASE)
           { frontend_port(project) => site }
-        rescue Boto::App::BootError => error
-          raise Error, error.message
+        rescue Boto::App::BootError => e
+          raise Error, e.message
         end
 
         def frontend_port(project)

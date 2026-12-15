@@ -113,7 +113,7 @@ module Boto
           element = word ? ref : %("#{ref}")
           return element if array.elements.empty?
 
-          "#{word ? " " : ", "}#{element}"
+          "#{word ? ' ' : ', '}#{element}"
         end
 
         def self.word_array?(array)

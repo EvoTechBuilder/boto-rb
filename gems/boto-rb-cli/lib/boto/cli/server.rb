@@ -35,10 +35,10 @@ module Boto
       end
 
       # Blocks until the server stops. The block runs as a task inside the reactor, so it can call #drain.
-      def run
+      def run(&)
         Async do |task|
           apps_by_port.each { |port, app| task.async { listen(app, port) } }
-          task.async { yield } if block_given?
+          task.async(&) if block_given?
           task.async { @monitor.run } if @monitor
         end
       end

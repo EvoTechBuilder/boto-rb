@@ -66,7 +66,7 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[repository catalogo product --table Items]) }
 
     assert_equal %(invalid table "Items" (use lowercase snake_case)), error.message
-    refute File.exist?(File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb"))
+    refute_path_exists File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb")
   end
 
   def test_table_option_only_applies_to_repository
@@ -111,7 +111,7 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[repository catalogo product --model pedidos/product]) }
 
     assert_equal "pedidos is not referenced by catalogo (boto ref catalogo pedidos)", error.message
-    refute File.exist?(File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb"))
+    refute_path_exists File.join(@dir, "apps/catalogo/src/repositories/product_repository.rb")
   end
 
   def test_model_option_refuses_a_model_that_was_not_generated
@@ -121,7 +121,7 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[repository sales product --model catalog/product]) }
 
     assert_equal %(unknown model "catalog/product" (generate it first)), error.message
-    refute File.exist?(File.join(@dir, "apps/sales/src/repositories/product_repository.rb"))
+    refute_path_exists File.join(@dir, "apps/sales/src/repositories/product_repository.rb")
   end
 
   def test_model_option_only_applies_to_repository
@@ -135,7 +135,6 @@ class Boto::CLI::GenerateRepositoryTest < Minitest::Test
 
     assert_equal "--model takes <project>/<model>, like catalog/product", error.message
   end
-
 
   def test_repository_is_refused_when_another_folder_has_the_same_file
     path = "apps/catalogo/src/operations/product_repository.rb"

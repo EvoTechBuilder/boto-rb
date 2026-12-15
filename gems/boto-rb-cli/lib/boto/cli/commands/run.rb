@@ -89,7 +89,8 @@ module Boto
 
         private
 
-        attr_reader :server_factory, :free_port, :worker_pool_factory, :client_sync_factory, :vite_factory, :monitor_token
+        attr_reader :server_factory, :free_port, :worker_pool_factory, :client_sync_factory, :vite_factory,
+                    :monitor_token
 
         # Development outside loopback gets a monitor token in the process values, which every project's env reads
         # before its own .env. The sources are read here so a token already set in a .env is kept.
@@ -97,7 +98,7 @@ module Boto
           return process_env unless env_name == DEFAULT_ENV
 
           sources = [process_env, Boto::Env::Files.read(cwd, env_name: env_name),
-                     *projects.map { Boto::Env::Files.read(File.join(cwd, _1.path), env_name: env_name) }]
+                     *projects.map { Boto::Env::Files.read(File.join(cwd, it.path), env_name: env_name) }]
           process_env.merge(monitor_token.variables(host: options[:host], sources: sources)).freeze
         end
 
@@ -108,8 +109,8 @@ module Boto
 
           validate_options(options)
           options.merge(project: positional.first || default_project, project_explicit: !positional.empty?)
-        rescue OptionParser::ParseError => error
-          raise Error, error.message
+        rescue OptionParser::ParseError => e
+          raise Error, e.message
         end
 
         def default_options
@@ -134,6 +135,7 @@ module Boto
 
         def validate_options(options)
           raise Error, %(invalid port "#{options[:port]}") if options[:port] && !VALID_PORTS.cover?(options[:port])
+
           Server::ServiceLoop.check_shutdown!(shutdown_timeout: options[:shutdown_timeout],
                                               drain_delay: options[:drain_delay])
         end
@@ -162,13 +164,13 @@ module Boto
           apps_by_port = apps_by_port.merge(served.apps_by_port)
           companions.start(served)
           frontends = frontend_setup(options).runner(plan, runtime, assignment, companions: served.ports,
-                                                     names: run_plan.frontend_names(plan, assignment.ports),
-                                                     enabled: development_single_process?(options, env_name))
+                                                                                names: run_plan.frontend_names(plan, assignment.ports),
+                                                                                enabled: development_single_process?(options, env_name))
           frontends.prepare
           Server::RunBanner.new(out: out).call(assignment, host: options[:host], reloading: reloading,
-                                               processes: options[:processes],
-                                               frontends: run_plan.frontend_names(plan, assignment.ports),
-                                               companions: served.ports)
+                                                           processes: options[:processes],
+                                                           frontends: run_plan.frontend_names(plan, assignment.ports),
+                                                           companions: served.ports)
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
           service = service_loop(server, options)
           if options[:processes] > Server::ProcessCount::SINGLE

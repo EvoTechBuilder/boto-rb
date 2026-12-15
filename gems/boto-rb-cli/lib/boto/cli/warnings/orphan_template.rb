@@ -18,14 +18,14 @@ module Boto
         end
 
         def warnings
-          used = @source.view_ruby_files.map { @layout.template_path_for(@source.absolute(_1)) }
-          candidates.reject { used.include?(@source.absolute(_1)) }
-                    .map { format(MESSAGE, project: @project, file: _1) }
+          used = @source.view_ruby_files.map { @layout.template_path_for(@source.absolute(it)) }
+          candidates.reject { used.include?(@source.absolute(it)) }
+                    .map { format(MESSAGE, project: @project, file: it) }
         end
 
         private
 
-        def candidates = @source.templates.reject { ViewSource.private_path?(_1) }
+        def candidates = @source.templates.reject { ViewSource.private_path?(it) }
       end
     end
   end

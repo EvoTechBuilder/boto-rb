@@ -58,7 +58,7 @@ class Boto::CLI::ReloadSetupTest < Minitest::Test
   def test_a_webapi_project_watches_no_templates
     patterns = reload_setup.code_patterns(solution(WEBAPI))
 
-    refute(patterns.any? { _1.include?("{erb,css,js}") })
+    refute(patterns.any? { it.include?("{erb,css,js}") })
   end
 
   def test_manifest_watchers_are_keyed_by_the_files_that_restart_the_run

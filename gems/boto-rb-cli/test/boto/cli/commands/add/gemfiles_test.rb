@@ -51,7 +51,7 @@ class Boto::CLI::AddGemfilesTest < Minitest::Test
 
       assert_includes read(dir, "Gemfile"), %(gem "boto-rb-data")
       assert_includes out.string, "update Gemfile"
-      refute File.exist?(File.join(dir, "apps/api/Gemfile"))
+      refute_path_exists File.join(dir, "apps/api/Gemfile")
       refute_includes out.string, "Gemfile.projects"
       assert File.file?(File.join(dir, "apps/api/Dockerfile"))
     end

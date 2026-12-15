@@ -42,7 +42,7 @@ module Boto
         def write(name, dir: @root)
           project = find_project(name)
           base = File.join(dir, project.path)
-          orphan_folders(project, base).each { FileUtils.rm_rf(File.join(base, API_DIR, _1)) }
+          orphan_folders(project, base).each { FileUtils.rm_rf(File.join(base, API_DIR, it)) }
           expected(name).each { |path, source| write_file(File.join(base, path), source) }
         end
 
@@ -64,12 +64,12 @@ module Boto
 
         # The "ref.operationId" the browser may report; the server ignores anything else (proposta 0041).
         def operations(documents)
-          ids = documents.flat_map { |ref, document| operation_ids(document).map { "#{ref}.#{_1}" } }
+          ids = documents.flat_map { |ref, document| operation_ids(document).map { "#{ref}.#{it}" } }
           "#{JSON.generate(ids.sort)}\n"
         end
 
         def operation_ids(document)
-          document.fetch("paths", {}).values.flat_map { |item| item.values.map { _1.fetch("operationId") } }
+          document.fetch("paths", {}).values.flat_map { |item| item.values.map { it.fetch("operationId") } }
         end
 
         def openapi_document(ref)
@@ -105,8 +105,8 @@ module Boto
         def orphan_files(project, base)
           orphan_folders(project, base).flat_map do |folder|
             folder_dir = File.join(base, API_DIR, folder)
-            Dir.glob("**/*", base: folder_dir).select { File.file?(File.join(folder_dir, _1)) }
-                                              .map { "#{API_DIR}/#{folder}/#{_1}" }
+            Dir.glob("**/*", base: folder_dir).select { File.file?(File.join(folder_dir, it)) }
+               .map { "#{API_DIR}/#{folder}/#{it}" }
           end
         end
       end

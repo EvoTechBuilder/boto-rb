@@ -20,7 +20,7 @@ module Boto
           @helper_names = helper_names
         end
 
-        def warnings = (@registry.components + @registry.views).flat_map { reads_of(_1) }
+        def warnings = (@registry.components + @registry.views).flat_map { reads_of(it) }
 
         private
 
@@ -30,8 +30,8 @@ module Boto
           analysis.call.server_reads.map do |read|
             format(READ_MESSAGE, project: @project, file: shown(path), line: read.line, source: read.source)
           end
-        rescue Boto::Web::Compiler::Error, SystemCallError => error
-          [format(BROKEN_MESSAGE, project: @project, file: shown(path), error: error.message)]
+        rescue Boto::Web::Compiler::Error, SystemCallError => e
+          [format(BROKEN_MESSAGE, project: @project, file: shown(path), error: e.message)]
         end
 
         def shown(path) = path.delete_prefix("#{@dir}/")

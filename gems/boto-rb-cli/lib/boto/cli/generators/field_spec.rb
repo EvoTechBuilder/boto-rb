@@ -42,7 +42,8 @@ module Boto
           raise invalid(spec) unless parts.size == 2
 
           match = NAME.match(parts[0]) or raise invalid(spec)
-          name, owner = match[:name], match[:owner]
+          name = match[:name]
+          owner = match[:owner]
           type = FieldType.parse(parts[1])
           raise invalid(spec, type_hint(parts[1])) unless type
           raise invalid(spec, OWNER_HINT) if owner && !type.references?
@@ -92,7 +93,7 @@ module Boto
           case type.word
           when "string" then type.options[:size] ? ["max: #{type.options[:size]}"] : []
           when "decimal" then type.options.map { |key, value| "#{key}: #{value}" }
-          when FieldType::FILE then ["types: %w[#{type.options[:types].join(" ")}]"]
+          when FieldType::FILE then ["types: %w[#{type.options[:types].join(' ')}]"]
           else []
           end
         end

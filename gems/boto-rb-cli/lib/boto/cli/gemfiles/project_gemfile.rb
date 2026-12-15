@@ -27,7 +27,7 @@ module Boto
           end
 
           def gem(name, *args)
-            @lines[name] = caller_locations.find { _1.path == @path }&.lineno
+            @lines[name] = caller_locations.find { it.path == @path }&.lineno
             super
           end
 
@@ -46,10 +46,10 @@ module Boto
           return [] unless File.file?(@path)
 
           reader = evaluate
-          reader.dependencies.map { declaration(_1, reader) }
+          reader.dependencies.map { declaration(it, reader) }
         end
 
-        def declares?(name) = declarations.any? { _1.name == name }
+        def declares?(name) = declarations.any? { it.name == name }
 
         private
 
@@ -57,8 +57,8 @@ module Boto
           reader = Reader.new(@path)
           reader.eval_gemfile(@path)
           reader
-        rescue Bundler::GemfileError => error
-          raise Error, "#{relative(@path)}: #{error.message}"
+        rescue Bundler::GemfileError => e
+          raise Error, "#{relative(@path)}: #{e.message}"
         end
 
         def declaration(dependency, reader)
@@ -92,7 +92,7 @@ module Boto
         def rubygems(remote) = { type: :rubygems, remote: remote.delete_suffix("/") }.freeze
 
         def git(source)
-          refs = GIT_REF_KEYS.filter_map { [_1.to_sym, source.options[_1]] if source.options.key?(_1) }
+          refs = GIT_REF_KEYS.filter_map { [it.to_sym, source.options[it]] if source.options.key?(it) }
           { type: :git, uri: source.uri.to_s, **refs.to_h }.freeze
         end
 

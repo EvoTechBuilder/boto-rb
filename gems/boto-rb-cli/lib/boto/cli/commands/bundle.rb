@@ -45,7 +45,7 @@ module Boto
 
         def report_changes(changes)
           out.puts(UPDATED_MESSAGE)
-          changes.each { out.puts("#{CHANGE_INDENT}#{_1}") }
+          changes.each { out.puts("#{CHANGE_INDENT}#{it}") }
         end
 
         def bundle_arguments = argv.empty? ? DEFAULT_BUNDLE_ARGUMENTS : argv

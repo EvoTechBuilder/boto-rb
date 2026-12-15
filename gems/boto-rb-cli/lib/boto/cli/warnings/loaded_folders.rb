@@ -26,7 +26,7 @@ module Boto
 
         def unlisted_folders
           # An empty folder (the .keep the templates create) loads nothing, so it is not worth a warning.
-          @layout.source_dirs.reject { declared?(_1) }.select { |folder| @layout.ruby_files?(folder) }
+          @layout.source_dirs.reject { declared?(it) }.select { |folder| @layout.ruby_files?(folder) }
         end
 
         # A declared folder such as domain/models is loaded through its parent, so the parent is not unlisted.
@@ -40,7 +40,7 @@ module Boto
 
         def template_namespaces
           prefix = @layout.src? ? ProjectLayout::SRC_PREFIX : ""
-          TEMPLATE_NAMESPACES.fetch(@project.template, []).map { "#{prefix}#{_1}" }
+          TEMPLATE_NAMESPACES.fetch(@project.template, []).map { "#{prefix}#{it}" }
         end
 
         def namespace_of(folder)

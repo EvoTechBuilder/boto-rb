@@ -18,7 +18,7 @@ module Boto
 
         def warnings
           names = @modules.flat_map(&:client_helper_names)
-          @modules.flat_map { |mod| mod.client_helper_names.filter_map { problem(mod, _1, names) } }
+          @modules.flat_map { |mod| mod.client_helper_names.filter_map { problem(mod, it, names) } }
         end
 
         private
@@ -26,8 +26,8 @@ module Boto
         def problem(mod, name, names)
           Boto::Web::Compiler::ClientHelper.compile(mod, name, names)
           nil
-        rescue Boto::Web::Compiler::Error => error
-          format(MESSAGE, project: @project, error: error.message)
+        rescue Boto::Web::Compiler::Error => e
+          format(MESSAGE, project: @project, error: e.message)
         end
       end
     end

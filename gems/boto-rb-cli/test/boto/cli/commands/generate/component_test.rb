@@ -39,7 +39,7 @@ class Boto::CLI::GenerateComponentTest < Minitest::Test
   def test_component_lives_in_components_and_its_template_in_views_components
     generate(%w[component painel cart --skip-tests])
 
-    assert File.exist?(File.join(@dir, COMPONENT_PATH))
+    assert_path_exists File.join(@dir, COMPONENT_PATH)
     assert_equal "<div></div>\n", read(COMPONENT_TEMPLATE_PATH)
   end
 
@@ -84,7 +84,7 @@ class Boto::CLI::GenerateComponentTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[component painel cart --source orders/show --skip-tests]) }
 
     assert_includes error.message, %(unknown endpoint "orders/show" for --source)
-    refute File.exist?(File.join(@dir, COMPONENT_PATH))
+    refute_path_exists File.join(@dir, COMPONENT_PATH)
   end
 
   def test_component_refuses_a_project_that_is_not_web

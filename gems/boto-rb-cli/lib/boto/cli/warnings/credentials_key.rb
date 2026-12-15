@@ -51,8 +51,8 @@ module Boto
 
           Boto::Credentials::Store.read(enc_path: absolute(ENCRYPTED_FILE), key: key)
           nil
-        rescue Boto::Credentials::InvalidKey, Boto::Credentials::InvalidContent => error
-          error.message
+        rescue Boto::Credentials::InvalidKey, Boto::Credentials::InvalidContent => e
+          e.message
         end
 
         def local_key
@@ -61,8 +61,8 @@ module Boto
 
         def git_repository? = git_success?("rev-parse", "--is-inside-work-tree")
 
-        def git_success?(*args)
-          _output, status = @runner.call(GIT, "-C", @root, *args)
+        def git_success?(*)
+          _output, status = @runner.call(GIT, "-C", @root, *)
           status.success?
         rescue Errno::ENOENT
           false # git is not installed: nothing to check

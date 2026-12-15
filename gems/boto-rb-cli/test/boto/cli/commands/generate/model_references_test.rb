@@ -44,7 +44,7 @@ class Boto::CLI::GenerateModelReferencesTest < Minitest::Test
     error = assert_raises(Boto::CLI::Error) { generate(%w[model sales order product:references]) }
 
     assert_equal "product is in catalog and stock; write catalog/product:references", error.message
-    refute File.exist?(File.join(@dir, ORDER_MODEL_PATH))
+    refute_path_exists File.join(@dir, ORDER_MODEL_PATH)
   end
 
   def test_explicit_reference_picks_the_project_named_in_it
@@ -84,7 +84,8 @@ class Boto::CLI::GenerateModelReferencesTest < Minitest::Test
     generate(%w[model catalogo category name:string{80} --skip-migration], clock: clock_at(CLOCK_TIME))
     generate(%w[model catalogo product category:references?], clock: clock_at(CLOCK_TIME + 1))
 
-    assert_includes read(PRODUCT_MIGRATION_NEXT_PATH), "    t.integer :category_id, null: true\n    t.index :category_id\n"
+    assert_includes read(PRODUCT_MIGRATION_NEXT_PATH),
+                    "    t.integer :category_id, null: true\n    t.index :category_id\n"
     assert_includes @out.string,
                     "note: categories is not created by a migration of catalogo, so category_id has an index and no foreign key\n"
   end

@@ -18,7 +18,7 @@ module Boto
         end
 
         def conflicts
-          return declarations.map { GemfileConflictMessage.root_gem(_1) } if @root_gems.include?(@name)
+          return declarations.map { GemfileConflictMessage.root_gem(it) } if @root_gems.include?(@name)
 
           boto_pin_conflicts + [version_conflict, source_conflict, require_conflict, platforms_conflict].compact
         end
@@ -43,15 +43,15 @@ module Boto
           return [] unless boto_gem?
 
           declarations
-            .select { _1.requirements.any? && _1.requirements != boto_requirements }
-            .map { GemfileConflictMessage.boto_pin(_1, @boto_version) }
+            .select { it.requirements.any? && it.requirements != boto_requirements }
+            .map { GemfileConflictMessage.boto_pin(it, @boto_version) }
         end
 
         def version_requirements(declaration)
           boto_gem? ? boto_requirements : declaration.requirements
         end
 
-        def merged_requirements = declarations.flat_map { version_requirements(_1) }.uniq
+        def merged_requirements = declarations.flat_map { version_requirements(it) }.uniq
 
         def version_conflict
           return if VersionRange.satisfiable?(merged_requirements)
@@ -68,7 +68,7 @@ module Boto
         end
 
         def platforms_conflict
-          return unless differ?(declarations.map { _1.platforms.sort })
+          return unless differ?(declarations.map { it.platforms.sort })
 
           GemfileConflictMessage.platforms(@name, declarations)
         end

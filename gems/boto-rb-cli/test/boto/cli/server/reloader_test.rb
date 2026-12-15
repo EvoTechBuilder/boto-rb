@@ -39,7 +39,8 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     end
 
     def changed?
-      pending, @pending = @pending, false
+      pending = @pending
+      @pending = false
       pending
     end
   end

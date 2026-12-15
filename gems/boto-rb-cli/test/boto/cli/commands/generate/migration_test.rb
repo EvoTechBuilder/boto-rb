@@ -34,7 +34,7 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
         # end
       end
     RUBY
-    refute File.exist?(File.join(@dir, "apps/catalogo/test/db"))
+    refute_path_exists File.join(@dir, "apps/catalogo/test/db")
   end
 
   def test_migrations_generated_in_the_same_second_keep_their_order
@@ -124,6 +124,7 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
   def test_migration_name_with_a_folder_is_refused
     error = assert_raises(Boto::CLI::Error) { generate(%w[migration catalogo products/create], clock: FixedClock.new(Time.now)) }
 
-    assert_equal %(invalid migration name "products/create" (use lowercase snake_case, e.g. create_products)), error.message
+    assert_equal %(invalid migration name "products/create" (use lowercase snake_case, e.g. create_products)),
+                 error.message
   end
 end

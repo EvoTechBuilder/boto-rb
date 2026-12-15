@@ -45,7 +45,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
   def test_quick_exits_restart_after_a_doubling_delay
     err = StringIO.new
     pool = Boto::CLI::Server::WorkerPool.new(count: 1, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
-                                     max_quick_exits: 4)
+                                             max_quick_exits: 4)
 
     run_pool(pool, -> { exit!(3) }) { |thread| thread.join(JOIN_LIMIT) }
 
@@ -74,7 +74,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
   def test_the_pool_gives_up_after_too_many_quick_exits
     err = StringIO.new
     pool = Boto::CLI::Server::WorkerPool.new(count: 2, timeout: JOIN_LIMIT, err: err, first_restart_delay: 0.01,
-                                     max_quick_exits: 3)
+                                             max_quick_exits: 3)
 
     run_pool(pool, -> { exit!(3) }) do |thread|
       assert_equal 1, thread.value
@@ -114,7 +114,7 @@ class Boto::CLI::WorkerPoolTest < Minitest::Test
   end
 
   def ready_pids(dir)
-    Dir.children(dir).grep(/\A#{READY_PREFIX}/).map { |name| name.delete_prefix(READY_PREFIX).to_i }
+    Dir.children(dir).grep(/\A#{READY_PREFIX}/o).map { |name| name.delete_prefix(READY_PREFIX).to_i }
   end
 
   # The pool runs in a thread so the test can stop it; the pool is always stopped and joined, even when a
