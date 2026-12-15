@@ -7,11 +7,11 @@ module Boto
     module Adapters
       # One PostgreSQL connection. Rows come out as Arrays in column order; the pool (task 7) decides how many exist.
       class Postgres
-        def self.connect(settings)
+        def self.connect(time_zone: nil, **settings)
           connection = open_connection(settings)
-          connection.type_map_for_results = TypeMaps.results(connection)
+          connection.type_map_for_results = TypeMaps.results(connection, time_zone)
           connection.type_map_for_queries = TypeMaps.queries(connection)
-          new(connection)
+          new(connection, time_zone: time_zone)
         end
 
         def self.open_connection(settings)
@@ -20,8 +20,9 @@ module Boto
           Failure.raise_connection_failed(e)
         end
 
-        def initialize(connection)
+        def initialize(connection, time_zone: nil)
           @connection = connection
+          @time_zone = time_zone
         end
 
         def dialect
@@ -88,15 +89,16 @@ module Boto
           end
         end
 
-        # The type map encodes Time, Date and BigDecimal; only Hash and Array need the JSON text here.
+        # The type map encodes Time, Date and BigDecimal; Hash and Array need the JSON text here, and a Time needs it
+        # only when there is a write zone (its clock is the zone's, not the one the driver writes).
         def encode_binds(binds)
-          return binds unless binds.any? { structured?(it) }
+          return binds unless binds.any? { by_hand?(it) }
 
-          binds.map { structured?(it) ? Decoder.encode(it) : it }
+          binds.map { by_hand?(it) ? Decoder.encode(it, @time_zone) : it }
         end
 
-        def structured?(value)
-          value.is_a?(Hash) || value.is_a?(Array)
+        def by_hand?(value)
+          value.is_a?(Hash) || value.is_a?(Array) || (@time_zone && value.is_a?(Time))
         end
 
         def translating_errors

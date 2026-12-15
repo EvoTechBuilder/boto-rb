@@ -33,6 +33,19 @@ class PostgresAdapterTest < Minitest::Test
     assert_equal [[nil]], rows
   end
 
+  def test_timestamp_with_a_write_zone_reads_and_writes_the_zone_clock
+    zoned = Boto::Orm::Adapters::Postgres.connect(url: postgres_url_or_skip, time_zone: "-03:00")
+    time = Time.utc(2024, 1, 2, 3, 4, 5, 123_456)
+    id = zoned.insert("INSERT INTO contract_items (label, happened_at) VALUES ($1, $2) RETURNING id", ["z", time])
+
+    # The UTC adapter reads the stored clock as UTC: 00:04 is 03:04 UTC written as the -03:00 clock.
+    assert_equal [[Time.utc(2024, 1, 2, 0, 4, 5, 123_456)]],
+                 @adapter.select("SELECT happened_at FROM contract_items WHERE id = $1", [id])
+    assert_equal [[time]], zoned.select("SELECT happened_at FROM contract_items WHERE id = $1", [id])
+  ensure
+    zoned&.close
+  end
+
   def test_hash_and_array_binds_are_sent_as_json_text
     id = @adapter.insert("INSERT INTO contract_items (label, payload) VALUES ($1, $2) RETURNING id",
                          ["a", { "k" => [1] }])

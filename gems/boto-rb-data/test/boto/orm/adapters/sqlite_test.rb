@@ -70,4 +70,51 @@ class SqliteAdapterTest < Minitest::Test
 
     assert_equal [["2024-01-02 03:04:05.123456"]], @adapter.select("SELECT ?", [time])
   end
+
+  def test_write_zone_stores_the_zone_clock_and_reads_the_same_instant
+    adapter = Boto::Orm::Adapters::Sqlite.connect(database: ":memory:", time_zone: "-03:00")
+    adapter.execute("CREATE TABLE contract_items (id INTEGER PRIMARY KEY, happened_at TEXT)")
+    time = Time.utc(2024, 1, 2, 3, 4, 5, 123_456)
+    adapter.execute("INSERT INTO contract_items (id, happened_at) VALUES (?, ?)", [1, time])
+
+    assert_equal [["2024-01-02 00:04:05.123456"]], adapter.select("SELECT happened_at FROM contract_items")
+    assert_equal [[time]], adapter.select("SELECT happened_at FROM contract_items", decoders: time_decoders)
+  ensure
+    adapter&.close
+  end
+
+  def test_write_zone_writes_the_clock_of_another_offset
+    adapter = Boto::Orm::Adapters::Sqlite.connect(database: ":memory:", time_zone: "-02:00")
+    adapter.execute("CREATE TABLE contract_items (id INTEGER PRIMARY KEY, happened_at TEXT)")
+    adapter.execute("INSERT INTO contract_items (id, happened_at) VALUES (?, ?)", [1, Time.utc(2024, 7, 2, 12)])
+
+    assert_equal [["2024-07-02 10:00:00.000000"]], adapter.select("SELECT happened_at FROM contract_items")
+  ensure
+    adapter&.close
+  end
+
+  def test_nil_write_zone_keeps_writing_utc
+    adapter = Boto::Orm::Adapters::Sqlite.connect(database: ":memory:", time_zone: nil)
+
+    assert_equal [["2024-01-02 03:04:05.123456"]],
+                 adapter.select("SELECT ?", [Time.utc(2024, 1, 2, 3, 4, 5, 123_456)])
+  ensure
+    adapter&.close
+  end
+
+  def test_zoned_decoders_read_the_same_instant_on_every_select
+    adapter = Boto::Orm::Adapters::Sqlite.connect(database: ":memory:", time_zone: "-03:00")
+    decoders = time_decoders
+    expected = [[Time.utc(2024, 1, 2, 13)]]
+
+    2.times { assert_equal expected, adapter.select("SELECT '2024-01-02 10:00:00'", decoders: decoders) }
+  ensure
+    adapter&.close
+  end
+
+  private
+
+  def time_decoders
+    [Boto::Orm::Decoder.for(:time, :sqlite)]
+  end
 end

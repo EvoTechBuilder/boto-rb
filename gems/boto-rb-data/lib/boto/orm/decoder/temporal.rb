@@ -17,10 +17,13 @@ module Boto
         PLUS_BYTE = "+".ord
         ZULU_BYTE = "Z".ord
 
-        def self.parse_time(text)
+        # Text without a zone is the clock of `zone` (UTC when nil); text with an offset or "Z" keeps its own instant.
+        def self.parse_time(text, zone = nil)
           raise ArgumentError, "timestamp format not recognized" unless PATTERN.match?(text)
 
           zone_at = zone_start(text)
+          return clock_time(text, zone, zone_at) if zone && zone_at == text.bytesize
+
           utc = Time.utc(
             number(text, 0, 4), number(text, 5, 2), number(text, 8, 2),
             number(text, 11, 2), number(text, 14, 2), number(text, 17, 2),
@@ -28,6 +31,14 @@ module Boto
           )
           offset = offset_seconds(text, zone_at)
           offset.zero? ? utc : utc - offset
+        end
+
+        # Time.new takes the zone as a String offset or as an object (TZInfo) and resolves the gap and overlap itself.
+        # The result is UTC, as every decoded time is.
+        def self.clock_time(text, zone, zone_at)
+          seconds = number(text, 17, 2) + Rational(microseconds(text, zone_at), 1_000_000)
+          Time.new(number(text, 0, 4), number(text, 5, 2), number(text, 8, 2),
+                   number(text, 11, 2), number(text, 14, 2), seconds, in: zone).getutc
         end
 
         # The zone starts at the first byte that is neither a digit nor the dot of the fraction.

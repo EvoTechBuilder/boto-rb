@@ -93,6 +93,72 @@ class DecoderTest < Minitest::Test
     assert_equal time, decode(:time, Boto::Orm::Decoder.encode(time))
   end
 
+  def test_encode_with_a_nil_zone_is_utc
+    time = Time.new(2024, 1, 2, 0, 4, 5.123456r, "-03:00")
+
+    assert_equal "2024-01-02 03:04:05.123456", Boto::Orm::Decoder.encode(time, nil)
+  end
+
+  def test_encode_with_a_write_zone_writes_the_zone_clock_without_offset
+    time = Time.utc(2024, 1, 2, 13, 4, 5, 123_456)
+
+    assert_equal "2024-01-02 10:04:05.123456", Boto::Orm::Decoder.encode(time, "-03:00")
+  end
+
+  def test_encode_with_a_write_zone_leaves_other_values_alone
+    assert_equal "2024-01-02", Boto::Orm::Decoder.encode(Date.new(2024, 1, 2), "-03:00")
+    assert_equal 1, Boto::Orm::Decoder.encode(true, "-03:00")
+  end
+
+  def test_parse_time_without_zone_text_reads_the_write_zone_clock
+    read = Boto::Orm::Decoder::Temporal.parse_time("2024-01-02 10:00:00.5", "-03:00")
+
+    assert_equal Time.utc(2024, 1, 2, 13, 0, 0, 500_000), read
+    assert_predicate read, :utc?
+  end
+
+  def test_parse_time_with_zone_keeps_the_instant_of_an_explicit_offset
+    read = Boto::Orm::Decoder::Temporal.parse_time("2024-01-02 00:04:05.5-03:00", "+09:00")
+
+    assert_equal Time.utc(2024, 1, 2, 3, 4, 5, 500_000), read
+  end
+
+  def test_parse_time_with_a_nil_zone_reads_text_without_zone_as_utc
+    text = "2024-01-02 03:04:05.123456"
+
+    assert_equal Boto::Orm::Decoder::Temporal.parse_time(text), Boto::Orm::Decoder::Temporal.parse_time(text, nil)
+  end
+
+  def test_time_decoder_without_zone_is_the_shared_lambda
+    assert_same Boto::Orm::Decoder::TIME, Boto::Orm::Decoder.time_decoder(nil)
+  end
+
+  def test_time_decoder_with_zone_reads_the_clock_in_that_zone
+    decoder = Boto::Orm::Decoder.time_decoder("-03:00")
+
+    assert_equal Time.utc(2024, 1, 2, 13), decoder.call("2024-01-02 10:00:00")
+  end
+
+  def test_encode_then_decode_with_a_tzinfo_zone
+    skip "tzinfo is not in the bundle" unless tzinfo_available?
+
+    zone = TZInfo::Timezone.get("America/Sao_Paulo")
+    summer = Time.utc(2018, 1, 2, 12) # DST in Sao Paulo: UTC-02:00
+    winter = Time.utc(2018, 7, 2, 12) # standard time: UTC-03:00
+
+    assert_equal "2018-01-02 10:00:00.000000", Boto::Orm::Decoder.encode(summer, zone)
+    assert_equal "2018-07-02 09:00:00.000000", Boto::Orm::Decoder.encode(winter, zone)
+    assert_equal summer, Boto::Orm::Decoder.time_decoder(zone).call("2018-01-02 10:00:00")
+    assert_equal winter, Boto::Orm::Decoder.time_decoder(zone).call("2018-07-02 09:00:00")
+  end
+
+  def tzinfo_available?
+    require "tzinfo"
+    defined?(TZInfo::Timezone) ? true : false
+  rescue LoadError
+    false
+  end
+
   def test_encode_writes_dates_decimals_and_booleans_for_sqlite
     assert_equal "2024-01-02", Boto::Orm::Decoder.encode(Date.new(2024, 1, 2))
     assert_equal "10.5", Boto::Orm::Decoder.encode(BigDecimal("10.50"))

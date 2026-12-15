@@ -16,11 +16,29 @@ module Boto
             end
           end
 
-          def self.results(connection)
+          # Reads the timestamp clock as the write zone's; without one, as UTC.
+          class ZonedTimestamp < PG::SimpleDecoder
+            def initialize(zone:, **coder)
+              super(**coder)
+              @zone = zone
+            end
+
+            def decode(string, _tuple = nil, _field = nil)
+              Decoder::Temporal.parse_time(string, @zone)
+            end
+          end
+
+          def self.results(connection, time_zone = nil)
             map = PG::BasicTypeMapForResults.new(connection)
-            map.add_coder(PG::TextDecoder::TimestampUtc.new(oid: TIMESTAMP_OID, name: "timestamp"))
+            map.add_coder(timestamp_coder(time_zone))
             map.add_coder(Void.new(oid: VOID_OID, name: "void"))
             map
+          end
+
+          def self.timestamp_coder(time_zone)
+            return PG::TextDecoder::TimestampUtc.new(oid: TIMESTAMP_OID, name: "timestamp") if time_zone.nil?
+
+            ZonedTimestamp.new(oid: TIMESTAMP_OID, name: "timestamp", zone: time_zone)
           end
 
           def self.queries(connection)

@@ -14,9 +14,9 @@ module Boto
         raise ArgumentError, "checkout_timeout must be a Numeric > 0, got #{checkout_timeout.inspect}"
       end
 
-      def initialize(target, size:, checkout_timeout:)
+      def initialize(target, size:, checkout_timeout:, time_zone: nil)
         @target = target
-        @connections = Connections.new(target, size: size, checkout_timeout: checkout_timeout)
+        @connections = Connections.new(target, size: size, checkout_timeout: checkout_timeout, time_zone: time_zone)
         @instrumentation = Instrumentation.new
         # Thread#[] is fiber-local and a child fiber starts empty; Fiber[] would hand the connection to it.
         @owner_key = :"boto_orm_owner_#{object_id}"

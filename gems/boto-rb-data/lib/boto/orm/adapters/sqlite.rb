@@ -16,11 +16,11 @@ module Boto
         WAL = "wal"
         WAL_RETRY_SECONDS = 0.01
 
-        def self.connect(settings)
+        def self.connect(time_zone: nil, **settings)
           path = settings.fetch(:database)
           database = open_database(path)
           configure(database, path)
-          new(database)
+          new(database, time_zone: time_zone)
         end
 
         def self.open_database(path)
@@ -56,9 +56,11 @@ module Boto
           Process.clock_gettime(Process::CLOCK_MONOTONIC)
         end
 
-        def initialize(database)
+        def initialize(database, time_zone: nil)
           @database = database
           @statements = StatementCache.new(database)
+          @time_zone = time_zone
+          @time_decoder = Decoder.time_decoder(time_zone)
         end
 
         def dialect
@@ -130,12 +132,12 @@ module Boto
 
         def step_rows(statement, decoders)
           while (row = statement.step)
-            yield decoders ? Adapters.decode_row(row, decoders) : row
+            yield decoders ? Adapters.decode_row(row, decoders, @time_decoder) : row
           end
         end
 
         def bind(statement, binds)
-          binds.each_with_index { |value, index| statement.bind_param(index + 1, Decoder.encode(value)) }
+          binds.each_with_index { |value, index| statement.bind_param(index + 1, Decoder.encode(value, @time_zone)) }
         end
 
         def translating_errors

@@ -5,10 +5,11 @@ module Boto
     class Pool
       # The idle connections and the count of opened ones. Opens lazily, up to size, and waits for a return.
       class Connections
-        def initialize(target, size:, checkout_timeout:)
+        def initialize(target, size:, checkout_timeout:, time_zone: nil)
           @target = target
           @size = size
           @checkout_timeout = checkout_timeout
+          @time_zone = time_zone
           @idle = Thread::Queue.new
           @mutex = Mutex.new
           @opened = 0
@@ -64,7 +65,7 @@ module Boto
 
         # The slot is reserved before the connect: fibers may run while it waits for the server.
         def open_connection
-          @target.adapter_class.connect(@target.settings)
+          @target.adapter_class.connect(time_zone: @time_zone, **@target.settings)
         rescue StandardError
           release_slot
           raise

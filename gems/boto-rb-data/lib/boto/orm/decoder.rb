@@ -36,9 +36,17 @@ module Boto
         DECODERS.fetch(dialect_name) { raise ArgumentError, "unknown dialect #{dialect_name.inspect}" }.fetch(type, nil)
       end
 
-      def self.encode(value)
+      # The TIME lambda reads text with no zone as UTC; with a write zone, the text without one is that zone's clock.
+      def self.time_decoder(zone)
+        return TIME if zone.nil?
+
+        ->(value) { Temporal.parse_time(value, zone) }
+      end
+
+      # The zone is the adapter's write zone (any object Time accepts); nil writes UTC, as it always did.
+      def self.encode(value, zone = nil)
         case value
-        when Time then value.getutc.strftime(TIME_FORMAT)
+        when Time then format_time(value, zone)
         when Date then value.iso8601
         when BigDecimal then value.to_s("F")
         when true then 1
@@ -47,6 +55,13 @@ module Boto
         else value
         end
       end
+
+      def self.format_time(value, zone)
+        return value.getutc.strftime(TIME_FORMAT) if zone.nil?
+
+        value.getlocal(zone).strftime(TIME_FORMAT)
+      end
+      private_class_method :format_time
     end
   end
 end
