@@ -7,8 +7,6 @@ module Boto
       # model has one) and the foreign keys map to nil, their type depends on the project's ids; compile! later fills
       # in the same names.
       module ModelColumns
-        TIMESTAMP_TYPE = Time
-
         module_function
 
         def types(model)
@@ -17,7 +15,8 @@ module Boto
           model.associations.each { types[it.key] = nil if it.belongs_to? }
           return types unless model.timestamps?
 
-          types.merge(created_at: TIMESTAMP_TYPE, updated_at: TIMESTAMP_TYPE)
+          timestamp = Boto::Model::ImplicitFields.timestamp_type
+          types.merge(created_at: timestamp, updated_at: timestamp)
         end
       end
     end

@@ -31,10 +31,12 @@ module Boto
 
         # Opens a pool with no project behind it, e.g. the management UI in production. A new Boto::Orm::Pool
         # on every call, not registered: the caller owns it and must disconnect it.
-        def open(url, options = {}, size:)
+        # time_zone is the write zone (nil: UTC).
+        def open(url, options = {}, size:, time_zone: nil)
           target = OrmUrl.build(url, options)
           SqliteUrl.prepare(target)
-          pool = Boto::Orm.connect(target, size: size, checkout_timeout: checkout_timeout(options))
+          pool = Boto::Orm.connect(target, size: size, checkout_timeout: checkout_timeout(options),
+                                           time_zone: time_zone)
           probe(pool)
         rescue StandardError => e
           pool&.disconnect

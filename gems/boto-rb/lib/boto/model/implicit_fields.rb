@@ -20,9 +20,12 @@ module Boto
         ID_TYPES.fetch(ids) { raise ArgumentError, "ids must be one of: #{ID_TYPES.keys.join(', ')}" }
       end
 
+      # With an application time zone other than UTC, the timestamps follow it, as a LocalTime field does.
+      def self.timestamp_type = Boto::TimeZone.application.utc? ? Time : Boto::LocalTime
+
       def self.timestamp_definitions(declared)
         TIMESTAMP_NAMES.map do |name|
-          FieldDeclaration.build(name, Time, required: false, existing: declared)
+          FieldDeclaration.build(name, timestamp_type, required: false, existing: declared)
         end
       end
 

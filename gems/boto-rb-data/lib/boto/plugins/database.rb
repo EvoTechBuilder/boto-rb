@@ -54,10 +54,16 @@ module Boto
       end
 
       def open_connection
-        Boto::Database::Connections.open(@url, @options, size: @pool)
+        Boto::Database::Connections.open(@url, @options, size: @pool, time_zone: write_time_zone)
       end
 
       private
+
+      # UTC is nil for the Orm, which then writes the same text as before the time zone existed.
+      def write_time_zone
+        zone = Boto.database_time_zone
+        zone.utc? ? nil : zone.tzinfo
+      end
 
       def configure(url: nil, pool: nil, logger: nil)
         raise ArgumentError, URL_REMOVED_MESSAGE unless url.nil?

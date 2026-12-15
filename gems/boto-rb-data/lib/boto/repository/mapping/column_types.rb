@@ -14,6 +14,7 @@ module Boto
           Boto::Boolean => %i[boolean],
           Date => %i[date],
           Time => %i[time],
+          Boto::LocalTime => %i[time],
           Boto::Json => %i[json],
           Boto::Attachment => %i[json],
           Boto::Uuid => %i[uuid]
