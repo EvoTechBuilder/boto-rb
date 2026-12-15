@@ -8,9 +8,8 @@ nav_order: 23
 
 # Migrando para a 3.0
 
-O Boto 3.0 troca o Sequel por uma camada de banco própria, a gem
-[`boto-rb-orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-orm)
-(proposta 0071). Models, repositórios, `database.yml` e Botofile continuam
+O Boto 3.0 troca o Sequel por uma camada de banco própria, a [`Boto::Orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-data/lib/boto/orm), que
+mora na gem `boto-rb-data` (proposta 0071). Models, repositórios, `database.yml` e Botofile continuam
 iguais; muda o código que chegava direto ao Sequel.
 
 Antes de atualizar, rode `boto check` na solution 2.x: ele avisa sobre cada
@@ -45,7 +44,7 @@ def search(board_id:, text:, column_id: nil)
 end
 ```
 
-| Sequel | `boto-rb-orm` |
+| Sequel | `Boto::Orm` (em `boto-rb-data`) |
 |---|---|
 | `Sequel.ilike(:title, pattern)` | `query[:title].ilike(pattern)`, ou `.contains(text)` sem escapar à mão |
 | `Sequel.desc(:due_at)` | `query[:due_at].desc` |

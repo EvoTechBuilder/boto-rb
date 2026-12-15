@@ -399,8 +399,7 @@ boto/
 │   ├── boto-rb-redis/    # stores Redis do rate_limit e do pub/sub
 │   ├── boto-rb-swaggerui/ # plugin :swagger_ui (Swagger UI embutido)
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
-│   ├── boto-rb-data/     # Boto::Repository, :database e migrations (sobre a boto-rb-orm)
-│   ├── boto-rb-orm/      # camada de banco própria: pool, SQLite e PostgreSQL, query builder, DDL
+│   ├── boto-rb-data/     # Boto::Repository, :database, migrations e a camada de banco Boto::Orm: pool, SQLite e PostgreSQL, query builder, DDL
 │   ├── boto-rb-storage/  # plugin :storage, config/storage.yml, Disk, Memory, Mirror, URLs assinadas
 │   ├── boto-rb-storage-s3/ # serviços S3 e R2 do storage (aws-sdk-s3)
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
@@ -486,8 +485,8 @@ boto/
     (proposta 0061) isola com rollback e marca a fiber com
     `Boto::Concurrency::TEST_TRANSACTION`, que o `publish` aceita e o
     `concurrently` recusa.
-- **Banco** (proposta 0071, sai na 3.0): a `boto-rb-data` roda sobre a
-  `boto-rb-orm` (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
+- **Banco** (proposta 0071, sai na 3.0): a `boto-rb-data` traz a camada
+  `Boto::Orm` dentro dela (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
   no Botofile e no `boto new`). No Repository, `query` devolve um builder
   imutável (`Boto::Orm::Query`: `where`, `order`, `limit`, `query[:col]`,
   finais `all`, `first`, `count`, `exists?`, `delete`, `update`; sem bloco),
@@ -822,8 +821,8 @@ planos em `docs/plans/`.
   (0066), os componentes no layout (0067) e o caminho do cookie com o
   prefixo (0068), os formulários na view, `content`/`model` e os kits de UI
   (0069), o `plugin.rack` (0059), e o beta num serviço real da Evo.
-- **3.0 (em preparação)**: a `boto-rb-orm` no lugar do Sequel (proposta
-  0071, plano concluído; guia "Upgrading to 3.0" no site) e o
+- **3.0 (em preparação)**: a camada `Boto::Orm`, dentro da `boto-rb-data`, no lugar do Sequel (proposta
+  0071 e a emenda de 2026-12-14, plano concluído; guia "Upgrading to 3.0" no site) e o
   armazenamento de arquivos (proposta 0070, plano concluído:
   `boto-rb-storage` e `boto-rb-storage-s3`). Depois da 3.0, o OIDC
   (proposta 0073, plano aprovado: `boto-rb-oauth2` e `boto-rb-oidc`).

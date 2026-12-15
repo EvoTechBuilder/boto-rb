@@ -8,9 +8,8 @@ nav_order: 23
 
 # Upgrading to 3.0
 
-Boto 3.0 replaces Sequel with its own database layer, the gem
-[`boto-rb-orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-orm)
-(proposal 0071). Models, repositories, `database.yml` and the Botofile stay the
+Boto 3.0 replaces Sequel with its own database layer, [`Boto::Orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-data/lib/boto/orm), which
+lives in the `boto-rb-data` gem (proposal 0071). Models, repositories, `database.yml` and the Botofile stay the
 same; what changes is the code that reached Sequel directly.
 
 Before upgrading, run `boto check` on the 2.x solution: it warns about every line
@@ -45,7 +44,7 @@ def search(board_id:, text:, column_id: nil)
 end
 ```
 
-| Sequel | `boto-rb-orm` |
+| Sequel | `Boto::Orm` (in `boto-rb-data`) |
 |---|---|
 | `Sequel.ilike(:title, pattern)` | `query[:title].ilike(pattern)`, or `.contains(text)` without escaping by hand |
 | `Sequel.desc(:due_at)` | `query[:due_at].desc` |

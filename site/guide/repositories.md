@@ -11,8 +11,8 @@ nav_order: 9.2
 A repository is the only door between a project and its database. Each one is a
 subclass of `Boto::Repository` in `src/repositories/`, tied to one entity and one
 table; endpoints and operations never write SQL, they call the repository. It
-comes with the gem `boto-rb-data` and runs on
-[`boto-rb-orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-orm).
+comes with the gem `boto-rb-data` and runs on the database layer
+[`Boto::Orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-data/lib/boto/orm), which lives in the same gem.
 
 ```ruby
 class Catalogo::ProductRepository < Boto::Repository

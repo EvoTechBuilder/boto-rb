@@ -10,7 +10,7 @@ nav_order: 9
 
 The gem [`boto-rb-data`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-data), which `boto new` already puts in the
 Gemfile, brings typed models, repositories, relationships and migrations, on top of
-[`boto-rb-orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-orm), Boto's own database layer
+Boto's own database layer, [`Boto::Orm`](https://github.com/EvoTechBuilder/boto-rb/tree/main/gems/boto-rb-data/lib/boto/orm), which lives in the same gem
 (connection pool, SQLite and PostgreSQL drivers, query builder). Boto supports SQLite and PostgreSQL.
 
 ## Configuration

@@ -11,8 +11,8 @@ Sinatra; os outros (`db_schema`, `db_auth`, `db_auth_redis`, `db_repository`,
 `io`, `io_concurrently`, `hello_telemetry`, `sse`, e `web_page` e `web_action`
 (página de 50 itens e uma ação de uma view da `boto-rb-web`), e `db_repository_postgres`
 (o `db_repository` num PostgreSQL, só com `BOTO_TEST_POSTGRES_URL`; no macOS,
-com `?gssencmode=disable`)) medem só o Boto; o Boto lê pela `boto-rb-orm` e Roda e
-Sinatra pelo Sequel. O `repository_allocations.rb` mede `find`, `where` e `create`
+com `?gssencmode=disable`)) medem só o Boto; o Boto lê pela camada `Boto::Orm` da
+`boto-rb-data` e Roda e Sinatra pelo Sequel. O `repository_allocations.rb` mede `find`, `where` e `create`
 direto no Repository, sem servidor; o `sse`
 é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega). Cenário que depende de código novo
 é pulado com aviso quando a base medida (`BOTO_ROOT`) não o tem.
