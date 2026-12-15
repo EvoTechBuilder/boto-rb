@@ -41,7 +41,8 @@ class DispatcherTest < Minitest::Test
   def page_token = @snapshot.dump(build_view(DispatchPage, PAGE_VALUE, id: 1, page: 1))
 
   def action(name, args: {}, changed: {}, view: page_token)
-    { "v" => 1, "kind" => "action", "view" => view, "path" => [], "changed" => changed, "action" => name, "args" => args }
+    { "v" => 1, "kind" => "action", "view" => view, "path" => [], "changed" => changed, "action" => name,
+      "args" => args }
   end
 
   def refresh(view:)
@@ -76,7 +77,7 @@ class DispatcherTest < Minitest::Test
 
   def test_an_unknown_action_and_a_common_method_are_refused
     assert_equal "unknown_action", reason(@dispatcher.call(action("nope")).last)
-    assert_equal [400, "unknown_action"], @dispatcher.call(action("mount")).then { [_1[0], reason(_1[1])] }
+    assert_equal [400, "unknown_action"], @dispatcher.call(action("mount")).then { [it[0], reason(it[1])] }
   end
 
   def test_an_argument_the_action_does_not_take_is_ignored
@@ -90,14 +91,14 @@ class DispatcherTest < Minitest::Test
     status, body = @dispatcher.call(action("bump", args: { "by" => "abc" }))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal ["by"], body["errors"].map { _1[:path] }
+    assert_equal ["by"], body["errors"].map { it[:path] }
   end
 
   def test_a_missing_declared_argument_is_a_422
     status, body = @dispatcher.call(action("bump", args: {}))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal ["by"], body["errors"].map { _1[:path] }
+    assert_equal ["by"], body["errors"].map { it[:path] }
   end
 
   def test_refresh_runs_the_mount_and_keeps_a_state_the_mount_does_not_assign
@@ -184,7 +185,7 @@ class DispatcherTest < Minitest::Test
     status, body = @dispatcher.call(child(kind: "refresh", inputs: { "count" => "abc" }))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal ["count"], body["errors"].map { _1[:path] }
+    assert_equal ["count"], body["errors"].map { it[:path] }
   end
 
   def test_a_refresh_of_a_child_with_an_input_it_does_not_have_is_a_422
@@ -217,28 +218,28 @@ class DispatcherTest < Minitest::Test
     status, body = @dispatcher.call(mount(inputs: { "count" => "3", "zzz" => "1" }))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal ["zzz"], body["errors"].map { _1[:path] }
+    assert_equal ["zzz"], body["errors"].map { it[:path] }
   end
 
   def test_a_mount_with_an_input_that_does_not_fit_is_a_422
     status, body = @dispatcher.call(mount(inputs: { "count" => "abc" }))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal ["count"], body["errors"].map { _1[:path] }
+    assert_equal ["count"], body["errors"].map { it[:path] }
   end
 
   def test_a_mount_without_a_required_input_is_a_422
     status, body = @dispatcher.call(mount(inputs: {}))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal [["count", "is missing"]], body["errors"].map { [_1[:path], _1[:message]] }
+    assert_equal [["count", "is missing"]], body["errors"].map { [it[:path], it[:message]] }
   end
 
   def test_a_mount_with_a_null_required_input_is_a_422
     status, body = @dispatcher.call(mount(inputs: { "count" => nil }))
 
     assert_equal [422, "invalid_input"], [status, reason(body)]
-    assert_equal [["count", "is missing"]], body["errors"].map { [_1[:path], _1[:message]] }
+    assert_equal [["count", "is missing"]], body["errors"].map { [it[:path], it[:message]] }
   end
 
   def test_a_child_class_outside_the_registry_is_an_invalid_snapshot
@@ -248,7 +249,8 @@ class DispatcherTest < Minitest::Test
   end
 
   def test_a_view_class_outside_the_registry_is_an_invalid_snapshot
-    status, body = dispatcher(registry: Boto::Web::Registry.new(components: [DispatchBadge])).call(action("bump", args: BUMP))
+    status, body = dispatcher(registry: Boto::Web::Registry.new(components: [DispatchBadge])).call(action("bump",
+                                                                                                          args: BUMP))
 
     assert_equal [400, "invalid_snapshot"], [status, reason(body)]
   end

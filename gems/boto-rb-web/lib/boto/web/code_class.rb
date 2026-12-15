@@ -7,7 +7,7 @@ module Boto
     module CodeClass
       def self.build(base, helpers:, codes:, file:)
         Class.new(base).tap do |klass|
-          helpers.each { klass.include(_1) }
+          helpers.each { klass.include(it) }
           codes.each { |name, code| klass.class_eval("def #{name}\n#{code}\nend\n", file, 0) }
         end
       end

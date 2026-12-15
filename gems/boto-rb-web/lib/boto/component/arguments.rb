@@ -8,10 +8,11 @@ module Boto
       KEYWORD_KINDS = %i[keyreq key].freeze
       REST_KIND = :keyrest
       POSITIONAL_KINDS = %i[req opt].freeze
-      EVENT_PARAMETER = [:req, :event].freeze
+      EVENT_PARAMETER = %i[req event].freeze
 
       def arg(name, type, **constraints)
-        definition.add_arg(Definition::Arg.new(name:, type: Boto::Types.build(type, **constraints), declared_type: type))
+        definition.add_arg(Definition::Arg.new(name:, type: Boto::Types.build(type, **constraints),
+                                               declared_type: type))
       end
 
       # Coerces the keywords of an action from untrusted input; collects the errors of every arg.
@@ -23,7 +24,9 @@ module Boto
         definition.action_args(action_name).each_value do |arg|
           coerced[arg.name] = arg.type.coerce(given[arg.name])
         rescue Boto::Types::Invalid => e
-          errors.concat(e.errors.map { |error| { path: Boto::Types.join_path(arg.name.to_s, error[:path]), message: error[:message] } })
+          errors.concat(e.errors.map do |error|
+            { path: Boto::Types.join_path(arg.name.to_s, error[:path]), message: error[:message] }
+          end)
         end
         raise Boto::Types::Invalid, errors if errors.any?
 
@@ -58,7 +61,12 @@ module Boto
       # An action with no method yet has no keywords; the name check of the definition reports that case.
       def action_keyword_names(action_name)
         parameters = action_parameters(action_name)
-        raise ArgumentError, "#{action_name} cannot take **rest: declare each keyword with arg" if parameters.any? { |kind, _| kind == REST_KIND }
+        if parameters.any? do |kind, _|
+          kind == REST_KIND
+        end
+          raise ArgumentError,
+                "#{action_name} cannot take **rest: declare each keyword with arg"
+        end
 
         parameters.filter_map { |kind, keyword| keyword if KEYWORD_KINDS.include?(kind) }
       end

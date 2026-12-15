@@ -29,7 +29,7 @@ module Boto
         end
 
         # The component's <%= content %>, already HTML: the parent escaped it when it wrote it.
-        def content = @content
+        attr_reader :content
 
         # Nil without an invoker, as in a test that renders a component with no app.
         def csrf_token = @instance.invoker&.csrf_token

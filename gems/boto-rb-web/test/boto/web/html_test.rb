@@ -22,7 +22,7 @@ class HtmlTest < Minitest::Test
   end
 
   def test_style_attr_adds_the_declarations_after_the_static_style
-    assert_equal ' style="color: red; width: 10px;"', Html.style_attr("color: red", [["width", "10px"], ["top", nil]])
+    assert_equal ' style="color: red; width: 10px;"', Html.style_attr("color: red", [%w[width 10px], ["top", nil]])
   end
 
   def test_locals_attr_escapes_the_json_for_a_single_quoted_attribute

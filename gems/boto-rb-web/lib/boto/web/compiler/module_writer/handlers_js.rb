@@ -46,10 +46,14 @@ module Boto
             keywords = call.arguments&.arguments&.first
             return "({})" if keywords.nil?
             return "event" if event_splat?(keywords)
-            raise Error, "action arguments are keywords: #{handler.source}" unless keywords.is_a?(Prism::KeywordHashNode)
+            unless keywords.is_a?(Prism::KeywordHashNode)
+              raise Error, "action arguments are keywords: #{handler.source}"
+            end
 
             result = Expression.compile_node(keywords, handler.scope)
-            raise Error, "event handler arguments run in the browser: #{handler.source}" if result.equal?(Expression::SERVER)
+            if result.equal?(Expression::SERVER)
+              raise Error, "event handler arguments run in the browser: #{handler.source}"
+            end
 
             "(#{result.js})"
           end
@@ -70,7 +74,7 @@ module Boto
           def destructure(handler)
             return "" if handler.locals.empty?
 
-            "const { #{handler.locals.join(", ")} } = L; "
+            "const { #{handler.locals.join(', ')} } = L; "
           end
         end
       end

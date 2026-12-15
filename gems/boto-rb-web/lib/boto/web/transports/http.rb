@@ -22,8 +22,8 @@ module Boto
           envelope, view = read_target(env)
           env[ENVELOPE_KEY] = envelope
           @builder.run(@entries.fetch(view.class), Transports.path_params(view), env)
-        rescue *ENVELOPE_ERRORS => error
-          Transports.json(*Failure.response(error)).to_a
+        rescue *ENVELOPE_ERRORS => e
+          Transports.json(*Failure.response(e)).to_a
         end
 
         private

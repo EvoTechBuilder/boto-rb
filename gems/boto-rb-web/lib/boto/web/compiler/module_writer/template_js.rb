@@ -20,7 +20,7 @@ module Boto
 
           private
 
-          def nodes(list, scope, loops) = list.map { node(_1, scope, loops) }.join
+          def nodes(list, scope, loops) = list.map { node(it, scope, loops) }.join
 
           def node(item, scope, loops)
             case item
@@ -47,7 +47,7 @@ module Boto
           end
 
           def block_tag(block)
-            %(<boto-block data-block="#{block.id}" data-deps="#{block.deps.join(" ")}" style="display:contents"></boto-block>)
+            %(<boto-block data-block="#{block.id}" data-deps="#{block.deps.join(' ')}" style="display:contents"></boto-block>)
           end
 
           def markup(pieces, scope, loops)

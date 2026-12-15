@@ -9,7 +9,7 @@ class DirectivesTest < Minitest::Test
   Error = Boto::Web::Compiler::Error
 
   def tag_of(html, line: 1)
-    Directives.split(html, path: "page.html.erb", line:).find { _1.is_a?(Directives::Tag) }
+    Directives.split(html, path: "page.html.erb", line:).find { it.is_a?(Directives::Tag) }
   end
 
   def attribute_of(html) = tag_of(html).attributes.first
@@ -32,7 +32,8 @@ class DirectivesTest < Minitest::Test
 
   def test_event_with_modifiers
     event = attribute_of(%(<input (keyup.enter)="apply_coupon">))
-    assert_equal Directive.new(kind: :event, name: "keyup", modifiers: ["enter"], source: "apply_coupon", handler: nil), event
+    assert_equal Directive.new(kind: :event, name: "keyup", modifiers: ["enter"], source: "apply_coupon", handler: nil),
+                 event
 
     debounced = attribute_of(%(<input (input.debounce.300)="query = event.value">))
     assert_equal %w[debounce 300], debounced.modifiers
@@ -47,8 +48,8 @@ class DirectivesTest < Minitest::Test
   end
 
   def test_class_and_style_bindings
-    assert_equal [:class, "active"], attribute_of(%(<p [class.active]="open">)).then { [_1.kind, _1.name] }
-    assert_equal [:style, "width"], attribute_of(%(<p [style.width]="w">)).then { [_1.kind, _1.name] }
+    assert_equal [:class, "active"], attribute_of(%(<p [class.active]="open">)).then { [it.kind, it.name] }
+    assert_equal [:style, "width"], attribute_of(%(<p [style.width]="w">)).then { [it.kind, it.name] }
 
     map = attribute_of(%(<p [class]="{ 'a' => c }">))
     assert_equal [:class_map, nil, "{ 'a' => c }"], [map.kind, map.name, map.source]

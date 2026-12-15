@@ -32,8 +32,8 @@ module Boto
 
           env[EventsEndpoint::LIVE_CHILDREN_KEY] = @live_children.call(view.class, components(env))
           @builder.run(@streams.fetch(view.class), Transports.path_params(view), env)
-        rescue *SNAPSHOT_ERRORS => error
-          refuse(error)
+        rescue *SNAPSHOT_ERRORS => e
+          refuse(e)
         end
 
         private

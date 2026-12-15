@@ -18,7 +18,8 @@ end
 class ComponentArgumentsTest < Minitest::Test
   def test_each_arg_binds_to_the_action_right_below_it
     assert_equal({ index: 3 }, ComponentArgsCart.coerce_args(:remove, { index: 3 }))
-    assert_equal({ coupon: "SAVE", percent: 10 }, ComponentArgsCart.coerce_args(:apply, { coupon: "SAVE", percent: 10 }))
+    assert_equal({ coupon: "SAVE", percent: 10 },
+                 ComponentArgsCart.coerce_args(:apply, { coupon: "SAVE", percent: 10 }))
   end
 
   def test_coerce_args_coerces_strings_to_the_declared_type

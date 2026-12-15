@@ -16,7 +16,7 @@ module Boto
 
       def template(klass)
         source = source_of(klass)
-        kit = @kits.find { _1.owns?(klass) }
+        kit = @kits.find { it.owns?(klass) }
         return kit_template(kit, source) if kit
 
         @layout&.template_path_for(source) || source.sub(RUBY_EXTENSION, TEMPLATE_EXTENSION)

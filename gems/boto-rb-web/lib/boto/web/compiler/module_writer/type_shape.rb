@@ -19,7 +19,7 @@ module Boto
           end
 
           def schema_fields(schema)
-            schema.fields.to_h { [_1.key, describe(TypeMap.of(_1.declared_type))] }
+            schema.fields.to_h { [it.key, describe(TypeMap.of(it.declared_type))] }
           end
         end
       end

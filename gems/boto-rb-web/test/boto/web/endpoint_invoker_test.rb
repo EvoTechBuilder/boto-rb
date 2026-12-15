@@ -40,7 +40,7 @@ class Boto::Web::EndpointInvokerTest < Minitest::Test
 
     invoker.browser.copy("BLACK10")
 
-    assert_equal [["copy", "BLACK10"]], invoker.commands
+    assert_equal [%w[copy BLACK10]], invoker.commands
   end
 
   def test_csrf_token_is_nil_without_the_sessions_plugin

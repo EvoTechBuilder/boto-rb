@@ -14,7 +14,7 @@ module Boto
       def self.blocks(app_css:, tailwind:, kits:, out_dir:, source_root:)
         return [tailwind_block(app_css, kits, tailwind, out_dir, source_root)] if tailwind
 
-        [*kits.filter_map { plain_block(_1) }, *(Stylesheet.compile(app_css, nil) if app_css)]
+        [*kits.filter_map { plain_block(it) }, *(Stylesheet.compile(app_css, nil) if app_css)]
       end
 
       def self.plain_block(kit)
@@ -39,13 +39,13 @@ module Boto
       end
 
       def self.injected(kits, source_root)
-        css = kits.filter_map { File.file?(_1.app_css) ? anchored(read(_1.app_css), File.dirname(_1.app_css)) : nil }
-        sources = [source_root, *kits.map(&:src_root)].compact.map { %(@source "#{_1}";) }
+        css = kits.filter_map { File.file?(it.app_css) ? anchored(read(it.app_css), File.dirname(it.app_css)) : nil }
+        sources = [source_root, *kits.map(&:src_root)].compact.map { %(@source "#{it}";) }
         [*css, *sources].join("\n")
       end
 
       def self.anchored(css, dir)
-        css.gsub(RELATIVE_PATH) { "#{$1} \"#{File.expand_path($2, dir)}\"" }
+        css.gsub(RELATIVE_PATH) { "#{::Regexp.last_match(1)} \"#{File.expand_path(::Regexp.last_match(2), dir)}\"" }
       end
 
       def self.read(path) = File.read(path, encoding: Encoding::UTF_8)

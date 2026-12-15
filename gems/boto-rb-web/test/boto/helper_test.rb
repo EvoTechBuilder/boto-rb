@@ -34,6 +34,6 @@ class HelperTest < Minitest::Test
   end
 
   def test_a_module_that_does_not_extend_it_has_no_client
-    refute Module.new.respond_to?(:client)
+    refute_respond_to Module.new, :client
   end
 end

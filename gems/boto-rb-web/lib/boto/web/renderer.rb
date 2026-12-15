@@ -82,7 +82,7 @@ module Boto
       def block_method(id) = :"__render_block_#{id}__"
 
       def check_block!(klass, id)
-        return if compiled(klass).result.blocks.values.any? { _1.id == id }
+        return if compiled(klass).result.blocks.values.any? { it.id == id }
 
         raise ArgumentError, "unknown block #{id} in #{klass.name}"
       end

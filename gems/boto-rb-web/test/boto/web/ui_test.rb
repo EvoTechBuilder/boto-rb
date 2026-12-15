@@ -68,10 +68,15 @@ class Boto::Web::UITest < Minitest::Test
   end
 
   def test_for_project_keeps_only_the_kits_of_the_group_gems
-    Boto::Web::UI.define :acme, path: "/gems/boto-ui-acme/lib/boto/ui/acme/ui.rb", specs: [FakeSpec.new("boto-ui-acme", "/gems/boto-ui-acme")]
-    Boto::Web::UI.define :other, path: "/gems/boto-ui-other/lib/boto/ui/other/ui.rb", specs: [FakeSpec.new("boto-ui-other", "/gems/boto-ui-other")]
+    Boto::Web::UI.define :acme, path: "/gems/boto-ui-acme/lib/boto/ui/acme/ui.rb",
+                                specs: [FakeSpec.new("boto-ui-acme", "/gems/boto-ui-acme")]
+    Boto::Web::UI.define :other, path: "/gems/boto-ui-other/lib/boto/ui/other/ui.rb",
+                                 specs: [FakeSpec.new("boto-ui-other", "/gems/boto-ui-other")]
     kits = Boto::Web::UI.load(find_files: ->(_) { [] })
-    dependencies = -> { [FakeDependency.new("boto-ui-acme", [:boto_project_painel]), FakeDependency.new("boto-ui-other", [:boto_project_loja])] }
+    dependencies = lambda {
+      [FakeDependency.new("boto-ui-acme", [:boto_project_painel]),
+       FakeDependency.new("boto-ui-other", [:boto_project_loja])]
+    }
 
     selected = Boto::Web::UI.for_project(:boto_project_painel, kits:, dependencies:)
 

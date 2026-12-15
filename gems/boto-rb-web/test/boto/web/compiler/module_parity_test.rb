@@ -44,6 +44,11 @@ class ModuleParityTest < Minitest::Test
     process.stdout.write(mod.render($));
   JS
 
+  def setup
+    @renderer = Boto::Web::Renderer.new(snapshot: Boto::Web::Snapshot.new(key: KEY, ttl: 12 * 3600),
+                                        registry: REGISTRY, scope: ->(klass) { Boto::Web::ScopedCss.attribute(klass) })
+  end
+
   def test_a_client_helper_renders_the_same_in_the_browser
     helpers = Boto::Web::ProjectHelpers.new([RendererClientShout])
     renderer = Boto::Web::Renderer.new(snapshot: Boto::Web::Snapshot.new(key: KEY, ttl: 12 * 3600), registry: REGISTRY,
@@ -55,11 +60,6 @@ class ModuleParityTest < Minitest::Test
   # No session on either side: the token is empty in both, since node has no document with the meta.
   def test_the_csrf_token_renders_the_same_without_a_session
     assert_parity RendererCsrf.build
-  end
-
-  def setup
-    @renderer = Boto::Web::Renderer.new(snapshot: Boto::Web::Snapshot.new(key: KEY, ttl: 12 * 3600),
-                                        registry: REGISTRY, scope: ->(klass) { Boto::Web::ScopedCss.attribute(klass) })
   end
 
   def test_the_cart_open_with_items_and_a_coupon
@@ -120,7 +120,7 @@ class ModuleParityTest < Minitest::Test
       hydrate = "file://#{File.join(dir, 'boto-web', 'template', 'hydrate.js')}"
       stdout, stderr, status = Open3.capture3("node", "--input-type=module", "-e", SCRIPT, path,
                                               JSON.generate(dumped(instance)), hydrate)
-      assert status.success?, stderr
+      assert_predicate status, :success?, stderr
       stdout.force_encoding(Encoding::UTF_8)
     end
   end
@@ -154,9 +154,7 @@ class ModuleParityTest < Minitest::Test
 
   def next_kept(html, pos)
     match = TAG.match(html, pos)
-    until match.nil? || (match[1].empty? && kept?(match))
-      match = TAG.match(html, match.end(0))
-    end
+    match = TAG.match(html, match.end(0)) until match.nil? || (match[1].empty? && kept?(match))
     match
   end
 

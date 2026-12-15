@@ -22,7 +22,7 @@ class ComponentActionEventTest < Minitest::Test
     error = assert_raises(ArgumentError) { Class.new(Boto::Component) { action def pick(item) = item } }
 
     assert_includes error.message, "takes only the event as a positional parameter"
-    assert_raises(ArgumentError) { Class.new(Boto::Component) { action def pick(event, item) = item } }
+    assert_raises(ArgumentError) { Class.new(Boto::Component) { action def pick(_event, item) = item } }
   end
 
   def test_the_event_is_built_from_the_fields_the_browser_sent
@@ -40,11 +40,12 @@ class ComponentActionEventTest < Minitest::Test
     assert_equal [10, 21, 0], [event.x, event.y, event.button]
     assert_equal "row-3", event.target.id
     assert_equal({ id: "3" }, event.target.data)
-    assert event.target.data.frozen?
+    assert_predicate event.target.data, :frozen?
   end
 
   def test_a_field_of_the_wrong_type_is_nil_and_nothing_raises
-    event = Boto::View::Event.from("type" => 5, "checked" => "yes", "x" => "10", "y" => Float::INFINITY, "target" => "row")
+    event = Boto::View::Event.from("type" => 5, "checked" => "yes", "x" => "10", "y" => Float::INFINITY,
+                                   "target" => "row")
 
     assert_nil event.type
     assert_nil event.checked
@@ -70,7 +71,7 @@ class ComponentActionEventTest < Minitest::Test
 
   # The first 32 pairs are read; among them the value too big and the number are dropped.
   def test_data_reads_at_most_32_pairs_and_drops_the_invalid_ones
-    data = { "huge" => "x" * 1025, "number" => 7 }.merge((1..40).to_h { ["k#{_1}", "v"] })
+    data = { "huge" => "x" * 1025, "number" => 7 }.merge((1..40).to_h { ["k#{it}", "v"] })
     kept = Boto::View::Event.from("target" => { "data" => data }).target.data
 
     assert_equal 30, kept.size
@@ -86,6 +87,6 @@ class ComponentActionEventTest < Minitest::Test
     kept = Boto::View::Event.from("target" => { "data" => data }).target.data
 
     assert_equal({ item_id: "9", id: "3" }, kept)
-    assert kept.frozen?
+    assert_predicate kept, :frozen?
   end
 end

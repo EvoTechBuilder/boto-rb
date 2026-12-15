@@ -21,14 +21,14 @@ module Boto
       end
 
       # The components the template of a class renders, one level down; a view's layout counts too.
-      def children_of(klass) = (tag_names(klass) + layout_names(klass)).filter_map { @registry.component_for(_1) }
+      def children_of(klass) = (tag_names(klass) + layout_names(klass)).filter_map { @registry.component_for(it) }
 
       # True when the class or a component under it, at any depth, subscribes: its page then needs the live stream.
       def live_below?(klass, seen = {})
         return false if seen.key?(klass)
 
         seen[klass] = true
-        !klass.definition.channels_block.nil? || children_of(klass).any? { live_below?(_1, seen) }
+        !klass.definition.channels_block.nil? || children_of(klass).any? { live_below?(it, seen) }
       end
 
       private
@@ -61,7 +61,7 @@ module Boto
         nodes.flat_map do |node|
           case node
           when Compiler::Analysis::Markup then node.pieces.grep(Compiler::Directives::Tag).map(&:name)
-          when Compiler::Template::If then node.branches.flat_map { names_in(_1.last) }
+          when Compiler::Template::If then node.branches.flat_map { names_in(it.last) }
           when Compiler::Template::Each then names_in(node.children)
           # A child with content: the child itself, and the components the parent writes in its content.
           when Compiler::Analysis::ChildContent then [node.tag.name, *names_in(node.children)]

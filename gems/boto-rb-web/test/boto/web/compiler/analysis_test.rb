@@ -20,7 +20,7 @@ class AnalysisTest < Minitest::Test
   Error = Boto::Web::Compiler::Error
   Registry = Boto::Web::Registry
 
-  def analyze(klass, **options) = Analysis.new(klass, **options).call
+  def analyze(klass, **) = Analysis.new(klass, **).call
 
   def cart_registry = Registry.new(components: [AnalysisCart])
 
@@ -56,7 +56,7 @@ class AnalysisTest < Minitest::Test
 
     assert_nil the_if.block
     assert_equal "b1", block.id
-    assert_equal [:items, :coupon], block.deps
+    assert_equal %i[items coupon], block.deps
     assert_instance_of Template::Output, block.node
   end
 
@@ -101,7 +101,7 @@ class AnalysisTest < Minitest::Test
   end
 
   def test_a_registered_selector_gets_its_class_and_slots_in_document_order
-    carts = tags_of(analyze(AnalysisPage, registry: cart_registry)).select { _1.name == "boto-cart" }
+    carts = tags_of(analyze(AnalysisPage, registry: cart_registry)).select { it.name == "boto-cart" }
 
     assert_equal [AnalysisCart, AnalysisCart], carts.map(&:child)
     assert_equal [0, 1], carts.map(&:slot)
@@ -138,7 +138,8 @@ class AnalysisTest < Minitest::Test
 
   # Setting the default encoding warns under -w; the test sets it on purpose.
   def quietly
-    verbose, $VERBOSE = $VERBOSE, nil
+    verbose = $VERBOSE
+    $VERBOSE = nil
     yield
   ensure
     $VERBOSE = verbose

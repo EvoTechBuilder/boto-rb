@@ -20,7 +20,8 @@ class ProtocolTest < Minitest::Test
   end
 
   def test_a_block_envelope_needs_its_block_id
-    assert_equal "b1", Protocol.parse(JSON.generate(envelope(kind: "block", block: "b1", action: nil, args: nil)))["block"]
+    assert_equal "b1",
+                 Protocol.parse(JSON.generate(envelope(kind: "block", block: "b1", action: nil, args: nil)))["block"]
     assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(envelope(kind: "block", action: nil, args: nil))) }
   end
 
@@ -51,7 +52,7 @@ class ProtocolTest < Minitest::Test
   def test_another_version_is_unsupported
     error = assert_raises(Protocol::UnsupportedVersion) { Protocol.parse(JSON.generate(envelope(v: 2))) }
 
-    assert_equal [400, "unsupported_version"], Boto::Web::Failure.response(error).then { [_1[0], _1[1]["reason"]] }
+    assert_equal [400, "unsupported_version"], Boto::Web::Failure.response(error).then { [it[0], it[1]["reason"]] }
   end
 
   def test_text_that_is_not_an_object_is_a_bad_request
@@ -70,7 +71,7 @@ class ProtocolTest < Minitest::Test
     mount = envelope(kind: "mount", path: ["dispatch-badge:0"], inputs: { "count" => 1 }, action: nil, args: nil)
 
     assert_equal "mount", Protocol.parse(JSON.generate(mount))["kind"]
-    assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(mount.reject { _1 == "inputs" })) }
+    assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(mount.reject { it == "inputs" })) }
     assert_raises(Protocol::BadRequest) { Protocol.parse(JSON.generate(mount.merge("path" => []))) }
   end
 

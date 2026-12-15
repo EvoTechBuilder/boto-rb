@@ -15,12 +15,12 @@ module Boto
 
           # The component's states, inputs and computeds the source reads (block locals shadow them).
           def of(source, scope)
-            reads(source).select { READABLE.include?(scope.lookup(_1)&.fetch(:kind)) }.uniq
+            reads(source).select { READABLE.include?(scope.lookup(it)&.fetch(:kind)) }.uniq
           end
 
           # The block locals (of the names given) the source reads.
           def locals_used(source, names)
-            reads(source).select { names.include?(_1) }.uniq
+            reads(source).select { names.include?(it) }.uniq
           end
 
           def reads(source)
@@ -31,7 +31,7 @@ module Boto
 
           def collect(node, names)
             names << node.name if plain_read?(node)
-            node.compact_child_nodes.each { collect(_1, names) }
+            node.compact_child_nodes.each { collect(it, names) }
           end
 
           def plain_read?(node)

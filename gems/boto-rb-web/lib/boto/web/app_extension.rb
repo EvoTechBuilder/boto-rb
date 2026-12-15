@@ -56,7 +56,7 @@ module Boto
       # Every component's source is checked against the endpoints of this app, before any route is installed.
       def check_sources!(builder, registry)
         checker = SourceCheck.new(builder)
-        registry.components.each { checker.call(_1) }
+        registry.components.each { checker.call(it) }
       end
 
       # `input` still works, so the boot only points at the declarations (development and test only).
@@ -75,7 +75,7 @@ module Boto
 
       # The actions, refresh, block and mount are not routes of the router: their labels are for the metrics.
       def install_route_labels(builder, labels)
-        labels.each_route { builder.label("POST", _1, kind: :action) }
+        labels.each_route { builder.label("POST", it, kind: :action) }
       end
 
       # The project's stylesheet is built once at boot; its hooks are read on request in development only.
@@ -122,7 +122,7 @@ module Boto
       # Only the views with a live part get an entry: their own channels or a component's below them, at any depth.
       def install_events(builder, runtime)
         child_path = ChildPath.new(renderer: runtime.renderer, registry: runtime.registry, layouts: runtime.layouts)
-        streams = runtime.registry.views.select { child_path.live_below?(_1) }.to_h do |view|
+        streams = runtime.registry.views.select { child_path.live_below?(it) }.to_h do |view|
           [view, builder.unrouted_entry(EventsEndpoint.for(view), EVENTS_ROUTE)]
         end
         live_children = ChildChannels.new(snapshot: runtime.snapshot, child_path:)

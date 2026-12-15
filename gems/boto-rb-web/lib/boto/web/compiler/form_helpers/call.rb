@@ -28,7 +28,7 @@ module Boto
           end
 
           def positional
-            @positional ||= arguments.reject { keywords?(_1) }.map { Value.read(_1, @view) }
+            @positional ||= arguments.reject { keywords?(it) }.map { Value.read(it, @view) }
           end
 
           # The keyword arguments, with String keys that are HTML attribute names (or the form's submit:).
@@ -39,7 +39,7 @@ module Boto
           private
 
           def read_options
-            keywords = arguments.find { keywords?(_1) }
+            keywords = arguments.find { keywords?(it) }
             return {} unless keywords
 
             Value.read(keywords, @view).tap do |hash|

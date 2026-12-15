@@ -17,7 +17,8 @@ class Boto::Web::BrowserTest < Minitest::Test
   end
 
   def test_an_envelope_reads_the_location_language_and_time_zone_the_runtime_sent
-    envelope = action("browser" => { "location" => "/cart?coupon=BLACK10", "language" => "en-US", "time_zone" => "America/Sao_Paulo" })
+    envelope = action("browser" => { "location" => "/cart?coupon=BLACK10", "language" => "en-US",
+                                     "time_zone" => "America/Sao_Paulo" })
     browser = Browser.for_envelope(envelope, env_with_language("fr"))
 
     assert_equal({ path: "/cart", query: { "coupon" => "BLACK10" } }, browser.location)
@@ -64,7 +65,8 @@ class Boto::Web::BrowserTest < Minitest::Test
   def test_navigate_and_replace_take_only_a_path_of_this_site
     browser = Browser.for_envelope(action, {})
 
-    ["https://evil.test/", "//evil.test/", "/\\evil.test", "javascript:alert(1)", "relative", "/a\nb", "/a\tb", 7].each do |path|
+    ["https://evil.test/", "//evil.test/", "/\\evil.test", "javascript:alert(1)", "relative", "/a\nb", "/a\tb",
+     7].each do |path|
       assert_raises(ArgumentError, path.inspect) { browser.navigate(path) }
       assert_raises(ArgumentError, path.inspect) { browser.replace(path) }
     end
@@ -111,7 +113,10 @@ class Boto::Web::BrowserTest < Minitest::Test
 
   private
 
-  def action(extra = {}) = { "v" => 1, "kind" => "action", "view" => "V", "path" => [], "changed" => {}, "action" => "go", "args" => {} }.merge(extra)
+  def action(extra = {})
+    { "v" => 1, "kind" => "action", "view" => "V", "path" => [], "changed" => {}, "action" => "go",
+      "args" => {} }.merge(extra)
+  end
 
   def env_with_language(language) = Rack::MockRequest.env_for("/", "HTTP_ACCEPT_LANGUAGE" => language)
 end

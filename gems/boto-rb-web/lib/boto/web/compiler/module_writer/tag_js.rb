@@ -32,7 +32,7 @@ module Boto
 
           # A child is the element the server renders in its place; content is the parent's, already template-literal text.
           def child(tag, content)
-            path = [tag.slot.to_s, *@loops.map { "${#{_1}}" }].join(".")
+            path = [tag.slot.to_s, *@loops.map { "${#{it}}" }].join(".")
             attrs = [*event_parts(tag), *locals_part(tag), *model_attrs(tag), *inputs_part(tag)].join
 
             %(<#{tag.name} data-component="#{tag.child.name}" data-path="#{tag.name}:#{path}"#{attrs}>#{content}</#{tag.name}>)
@@ -40,10 +40,10 @@ module Boto
 
           # The data-inputs the server writes on a child: every declared input in order, null when the parent does not pass it.
           def inputs_part(tag)
-            bound = tag.attributes.grep(Directives::Directive).select { _1.kind == :property }.to_h { [_1.name.to_s, _1] }
-            entries = Snapshot::Inputs.items(tag.child).map { input_entry(_1, bound[_1.name.to_s]) }
+            bound = tag.attributes.grep(Directives::Directive).select { it.kind == :property }.to_h { [it.name.to_s, it] }
+            entries = Snapshot::Inputs.items(tag.child).map { input_entry(it, bound[it.name.to_s]) }
 
-            [%(${attr("data-inputs", JSON.stringify({ #{[*entries, *model_entry(tag)].join(", ")} }))})]
+            [%(${attr("data-inputs", JSON.stringify({ #{[*entries, *model_entry(tag)].join(', ')} }))})]
           end
 
           # The bound model travels with the inputs, as the state the parent's value is written to (see Snapshot::Inputs).
@@ -61,7 +61,7 @@ module Boto
             [%( data-model="#{binding.source}" data-model-name="#{tag.child.definition.model_name}")]
           end
 
-          def model_binding(tag) = directives(tag).find { _1.kind == :model }
+          def model_binding(tag) = directives(tag).find { it.kind == :model }
 
           def input_entry(item, binding)
             name = JSON.generate(item.name.to_s)
@@ -74,24 +74,26 @@ module Boto
           def scope_parts = @result.scope ? [Js.text(" #{@result.scope}")] : []
 
           def static_parts(statics)
-            statics.reject { %w[class style].include?(_1.name) }.map do |static|
+            statics.reject { %w[class style].include?(it.name) }.map do |static|
               Js.text(static.value == true ? " #{static.name}" : %( #{static.name}="#{static.value}"))
             end
           end
 
           def event_parts(tag)
-            events = directives(tag).select { _1.kind == :event }
+            events = directives(tag).select { it.kind == :event }
             return [] if events.empty?
 
-            entries = events.map { "#{[_1.name, *_1.modifiers].join(".")}:#{_1.handler}" }
-            [%( data-on="#{entries.join(" ")}")]
+            entries = events.map { "#{[it.name, *it.modifiers].join('.')}:#{it.handler}" }
+            [%( data-on="#{entries.join(' ')}")]
           end
 
           def locals_part(tag)
-            names = directives(tag).select { _1.kind == :event }.flat_map { @result.handlers.fetch(_1.handler).locals }.uniq
+            names = directives(tag).select do
+              it.kind == :event
+            end.flat_map { @result.handlers.fetch(it.handler).locals }.uniq
             return [] if names.empty?
 
-            ["${localsAttr({ #{names.map { "#{_1}: #{_1}" }.join(", ")} })}"]
+            ["${localsAttr({ #{names.map { "#{it}: #{it}" }.join(', ')} })}"]
           end
 
           def class_part(tag, statics) = bound_part("classAttr", "class", %i[class class_map], tag, statics)
@@ -100,11 +102,11 @@ module Boto
 
           # The static text keeps its own names; the bindings add theirs (or their declarations) after it.
           def bound_part(helper, name, kinds, tag, statics)
-            bindings = directives(tag).select { kinds.include?(_1.kind) }
+            bindings = directives(tag).select { kinds.include?(it.kind) }
             static = static_text(statics, name)
             return [] if static.nil? && bindings.empty?
 
-            ["${#{helper}(#{JSON.generate(static)}, [#{bindings.map { pair(_1) }.join(", ")}])}"]
+            ["${#{helper}(#{JSON.generate(static)}, [#{bindings.map { pair(it) }.join(', ')}])}"]
           end
 
           def pair(binding)
@@ -115,7 +117,7 @@ module Boto
           end
 
           def static_text(statics, name)
-            value = statics.find { _1.name == name }&.value
+            value = statics.find { it.name == name }&.value
             value.is_a?(String) ? value : nil
           end
 
@@ -134,7 +136,7 @@ module Boto
           def property_helper(name) = BOOLEAN_PROPERTIES.include?(name) ? "boolAttr" : "attr"
 
           def model_parts(dir, statics)
-            checkbox = statics.any? { _1.name == "type" && _1.value == "checkbox" }
+            checkbox = statics.any? { it.name == "type" && it.value == "checkbox" }
             value = checkbox ? %(${boolAttr("checked", (#{js_of(dir)}))}) : %(${attr("value", (#{js_of(dir)}))})
             [Js.text(%( data-model="#{dir.source}")), value]
           end

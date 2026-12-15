@@ -5,7 +5,8 @@ module Boto
     # The layouts of a project (src/views/_layouts/<name>.html.erb), compiled at boot. A view names its layout
     # (`layout :admin`; :application by default; false for none). :application falls back to the gem's minimal one.
     class Layouts
-      Error = Class.new(StandardError)
+      class Error < StandardError
+      end
 
       EXTENSION = ".html.erb"
       DEFAULT = Boto::View::DEFAULT_LAYOUT

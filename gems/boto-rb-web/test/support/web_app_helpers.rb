@@ -38,6 +38,7 @@ module WebAppHelpers
   def page(app, path, headers = {}) = get(app, path, BROWSER.merge(headers))
 
   def post_envelope(app, envelope, headers = {})
-    Rack::MockRequest.new(app).post(ACTIONS, headers.merge("CONTENT_TYPE" => "application/json", input: JSON.generate(envelope)))
+    Rack::MockRequest.new(app).post(ACTIONS,
+                                    headers.merge("CONTENT_TYPE" => "application/json", input: JSON.generate(envelope)))
   end
 end

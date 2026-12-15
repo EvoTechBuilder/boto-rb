@@ -8,7 +8,8 @@ module Boto
     # The Tailwind 4 binary of the project's tailwindcss-ruby gem, run on one file. The process goes through
     # runner:, so the tests run without the binary.
     class Tailwind
-      Error = Class.new(StandardError)
+      class Error < StandardError
+      end
 
       GEM_NAME = "tailwindcss-ruby"
       MINIFY_FLAG = "--minify"

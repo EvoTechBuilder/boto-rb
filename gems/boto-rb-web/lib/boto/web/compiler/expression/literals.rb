@@ -49,7 +49,7 @@ module Boto
 
             types = values.map(&:type).uniq
             item = types.size == 1 ? types.first : :any
-            result("[#{values.map(&:js).join(", ")}]", [:list, item], deps_of(*values))
+            result("[#{values.map(&:js).join(', ')}]", [:list, item], deps_of(*values))
           end
 
           # Keys are strings or symbols; the JavaScript key is always the quoted name.
@@ -61,7 +61,7 @@ module Boto
             return SERVER unless values
 
             fields = keys.zip(values).map { |key, value| "#{JSON.generate(key)}: #{value.js}" }
-            result("{#{fields.join(", ")}}", :hash, deps_of(*values))
+            result("{#{fields.join(', ')}}", :hash, deps_of(*values))
           end
 
           def literal_key(pair)

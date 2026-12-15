@@ -49,8 +49,8 @@ class ExpressionTest < Minitest::Test
   end
 
   def test_array_literal_takes_the_common_item_type
-    assert_js "[1, 2]", js: "[1, 2]", type: [:list, :integer]
-    assert_js "[1, 'a']", js: '[1, "a"]', type: [:list, :any]
+    assert_js "[1, 2]", js: "[1, 2]", type: %i[list integer]
+    assert_js "[1, 'a']", js: '[1, "a"]', type: %i[list any]
   end
 
   def test_hash_literal_quotes_its_keys
@@ -107,7 +107,7 @@ class ExpressionTest < Minitest::Test
   def test_and_or_keep_the_right_side_lazy
     assert_js "open && coupon", js: "R.and($.open, () => $.coupon)", type: :any, deps: %i[open coupon]
     assert_js "open || items.empty?", js: "R.or($.open, () => ($.items.length === 0))", type: :boolean,
-                                     deps: %i[open items]
+                                      deps: %i[open items]
   end
 
   def test_ternary
@@ -133,7 +133,7 @@ class ExpressionTest < Minitest::Test
     assert_js "quantity != 3", js: "!R.eq($.quantity, 3)", type: :boolean, deps: [:quantity]
     assert_js "discount == 0", js: "D.eq($.discount, D.from(0))", type: :boolean, deps: [:discount]
     assert_js "discount == quantity", js: "D.eq($.discount, D.from($.quantity))", type: :boolean,
-                                     deps: %i[discount quantity]
+                                      deps: %i[discount quantity]
   end
 
   def test_ordering_on_numbers_and_decimals
@@ -153,7 +153,7 @@ class ExpressionTest < Minitest::Test
     assert_js "discount + 1", js: "D.add($.discount, D.from(1))", type: :decimal, deps: [:discount]
     assert_js "discount - discount", js: "D.sub($.discount, $.discount)", type: :decimal, deps: [:discount]
     assert_js "discount * quantity", js: "D.mul($.discount, D.from($.quantity))", type: :decimal,
-                                    deps: %i[discount quantity]
+                                     deps: %i[discount quantity]
   end
 
   def test_integer_division_and_modulo_go_through_the_runtime
@@ -192,7 +192,7 @@ class ExpressionTest < Minitest::Test
 
   def test_block_methods_with_a_named_param
     assert_js "items.map { |item| item.name }", js: "R.map($.items, (item) => item.name)",
-                                                type: [:list, :string], deps: [:items]
+                                                type: %i[list string], deps: [:items]
     assert_js "items.select { |i| i.active }", js: "R.select($.items, (i) => i.active)", type: [:list, ITEM],
                                                deps: [:items]
     assert_js "items.filter { |i| i.active }", js: "R.select($.items, (i) => i.active)", type: [:list, ITEM],
@@ -204,11 +204,11 @@ class ExpressionTest < Minitest::Test
 
   def test_block_predicates_and_counts
     assert_js "items.count { |i| i.active }", js: "R.count($.items, (i) => i.active)", type: :integer,
-                                             deps: [:items]
+                                              deps: [:items]
     assert_js "items.any? { |i| i.active }", js: "R.any($.items, (i) => i.active)", type: :boolean, deps: [:items]
     assert_js "items.all? { |i| i.active }", js: "R.all($.items, (i) => i.active)", type: :boolean, deps: [:items]
     assert_js "items.none? { |i| i.active }", js: "R.none($.items, (i) => i.active)", type: :boolean,
-                                             deps: [:items]
+                                              deps: [:items]
   end
 
   def test_sum_with_block_on_decimals_and_integers
@@ -221,8 +221,8 @@ class ExpressionTest < Minitest::Test
 
   def test_map_with_numbered_and_it_params
     assert_js "items.map { _1.price * _1.qty }", js: "R.map($.items, (_1) => D.mul(_1.price, D.from(_1.qty)))",
-                                                 type: [:list, :decimal], deps: [:items]
-    assert_js "items.map { it.active }", js: "R.map($.items, (it) => it.active)", type: [:list, :boolean],
+                                                 type: %i[list decimal], deps: [:items]
+    assert_js "items.map { it.active }", js: "R.map($.items, (it) => it.active)", type: %i[list boolean],
                                          deps: [:items]
   end
 

@@ -19,8 +19,8 @@ module ShopProject
         action def buy(id:)
           self.added = call_endpoint(ShopProject::Cart::Add, product_id: id)
           self.messages = []
-        rescue Boto::View::EndpointError => error
-          self.messages = error.messages
+        rescue Boto::View::EndpointError => e
+          self.messages = e.messages
         end
 
         arg :path, String

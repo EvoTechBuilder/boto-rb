@@ -7,7 +7,7 @@ module Boto
       # <kitchen-theme title="x"></kitchen-theme> becomes __boto_component("kitchen-theme", { title: "x" }, 0).
       # The index counts the tags of each selector in the layout, so the path of each one is fixed at boot.
       class ComponentTags
-        TAG = /<(?<tag>[a-z][\w-]*)(?<attrs>(?:"[^"]*"|<%.*?%>|[^<>"])*)><\/\k<tag>>/m
+        TAG = %r{<(?<tag>[a-z][\w-]*)(?<attrs>(?:"[^"]*"|<%.*?%>|[^<>"])*)></\k<tag>>}m
         LITERAL = /\A(?:\s+[\w-]+="[^"]*")*\s*\z/
         ATTRIBUTE = /\s+([\w-]+)="([^"]*)"/
         ERB_CLOSE = "%>"
@@ -45,7 +45,7 @@ module Boto
           raise Layouts::Error, format(NOT_LITERAL, tag: selector) unless literal?(attrs)
 
           pairs = attrs.scan(ATTRIBUTE).map { |name, value| "#{name.inspect}: #{value.inspect}" }
-          "{ #{pairs.join(", ")} }".gsub(ERB_CLOSE, ERB_CLOSE_ESCAPED)
+          "{ #{pairs.join(', ')} }".gsub(ERB_CLOSE, ERB_CLOSE_ESCAPED)
         end
 
         def literal?(attrs) = !attrs.include?("<%") && LITERAL.match?(attrs)

@@ -140,7 +140,10 @@ class Boto::Web::SseTest < Minitest::Test
   def deliver(body)
     io = FakeIO.new
     Sync do |task|
-      task.async { sleep STOP_DELAY; @store.stop }
+      task.async do
+        sleep STOP_DELAY
+        @store.stop
+      end
       body.call(io)
     end
     io

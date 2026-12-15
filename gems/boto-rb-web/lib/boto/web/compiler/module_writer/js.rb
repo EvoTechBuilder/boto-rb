@@ -9,7 +9,7 @@ module Boto
           module_function
 
           # Backslashes, backticks and ${ in static HTML would change the template literal, so they are escaped.
-          def text(html) = html.gsub(/[\\`]|\$\{/) { "\\#{_1}" }
+          def text(html) = html.gsub(/[\\`]|\$\{/) { "\\#{it}" }
 
           def value(source, scope)
             result = Expression.compile(source, scope)

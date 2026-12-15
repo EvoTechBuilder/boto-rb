@@ -61,7 +61,7 @@ module Boto
         def load(find_files: Gem.method(:find_latest_files))
           LOCK.synchronize do
             load_new_files(find_files.call(GEM_PATTERN))
-            registry.each_value { mount_components(_1) }
+            registry.each_value { mount_components(it) }
           end
           registry.values
         end
@@ -109,7 +109,10 @@ module Boto
           return if prefix.nil?
 
           prefix = prefix.to_s
-          raise ReservedPrefixError, "UI kit prefix #{RESERVED_PREFIX.inspect} is reserved for the framework" if prefix == RESERVED_PREFIX
+          if prefix == RESERVED_PREFIX
+            raise ReservedPrefixError,
+                  "UI kit prefix #{RESERVED_PREFIX.inspect} is reserved for the framework"
+          end
 
           prefix
         end
@@ -118,7 +121,7 @@ module Boto
         # under another gem's test folder belongs to its own gem.
         def gem_name_for(path, specs)
           specs.select { |spec| path.start_with?(File.join(spec.full_gem_path, "")) }
-               .max_by { _1.full_gem_path.length }&.name
+               .max_by { it.full_gem_path.length }&.name
         end
 
         def duplicate_message(existing, kit)

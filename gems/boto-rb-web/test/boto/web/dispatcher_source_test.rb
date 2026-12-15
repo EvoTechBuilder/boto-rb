@@ -21,7 +21,7 @@ class Boto::Web::DispatcherSourceTest < Minitest::Test
 
   # Answers the endpoint as the request's invoker would: the stock of product 9 is refused.
   class FakeInvoker
-    def call(klass, **params)
+    def call(_klass, **params)
       raise Boto::Error::Forbidden, "closed" if params[:id] == 9
 
       { count: params[:id] * 10 }

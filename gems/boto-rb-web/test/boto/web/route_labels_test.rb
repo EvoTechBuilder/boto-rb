@@ -8,8 +8,7 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
       class BuyButton < Boto::Component
         selector "boto-buy-button"
 
-        action def buy
-        end
+        action def buy; end
       end
     end
 
@@ -22,8 +21,7 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
     module Views
       module Products
         class Index < Boto::View
-          action def add
-          end
+          action def add; end
         end
       end
     end
@@ -63,7 +61,7 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
 
   def test_each_route_lists_the_labels_of_every_class
     routes = []
-    labels.each_route { routes << _1 }
+    labels.each_route { routes << it }
 
     assert_equal 8, routes.size
     assert_includes routes, "/_boto/web/components/buy_button#mount"
@@ -73,13 +71,13 @@ class Boto::Web::RouteLabelsTest < Minitest::Test
   def test_the_labels_are_frozen
     assert_predicate labels.for(PAGE, "add"), :frozen?
     assert_predicate labels.for(BUTTON, :block), :frozen?
-    labels.each_route { assert_predicate _1, :frozen? }
+    labels.each_route { assert_predicate it, :frozen? }
   end
 
   def test_a_project_without_views_has_no_labels
     assert_nil Boto::Web::RouteLabels::NONE.for(PAGE, :refresh)
     routes = []
-    Boto::Web::RouteLabels::NONE.each_route { routes << _1 }
+    Boto::Web::RouteLabels::NONE.each_route { routes << it }
     assert_empty routes
   end
 end

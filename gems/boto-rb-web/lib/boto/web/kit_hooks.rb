@@ -6,7 +6,7 @@ module Boto
     # so a kit's hook never shares a name with a project's hook.
     class KitHooks
       def initialize(kits:, reload: false)
-        @hooks = kits.to_h { [_1.name.to_s, Hooks.new(directory: _1.hooks_root, reload:)] }
+        @hooks = kits.to_h { [it.name.to_s, Hooks.new(directory: it.hooks_root, reload:)] }
       end
 
       def call(env)

@@ -36,7 +36,7 @@ module Boto
 
       def data_key?(key) = key.is_a?(String) && key.bytesize <= MAX_KEY && DATA_KEY.match?(key)
 
-      def data_key(key) = key.is_a?(String) ? key.gsub(/[A-Z]/) { "_#{_1.downcase}" }.to_sym : nil
+      def data_key(key) = key.is_a?(String) ? key.gsub(/[A-Z]/) { "_#{it.downcase}" }.to_sym : nil
 
       # A query string as Rack parses it; a malformed one (a bad %-escape) is no query at all.
       def query(raw)

@@ -51,7 +51,7 @@ module Boto
       def self.scope_prelude(prelude, attr)
         comments = prelude[COMMENTS]
         selectors = split_selectors(prelude[comments.size..])
-        comments + selectors.map { scope_selector(_1, attr) }.join(",")
+        comments + selectors.map { scope_selector(it, attr) }.join(",")
       end
 
       def self.split_selectors(prelude)

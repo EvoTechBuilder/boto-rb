@@ -14,7 +14,7 @@ class Boto::Web::KitStylesheetTest < Minitest::Test
   Kit = Boto::Web::UI::Kit
   PROJECT_CSS = File.expand_path("../../support/styles/project/src/assets/application.css", __dir__)
   TAILWIND_CSS = File.expand_path("../../support/styles/tailwind/src/assets/application.css", __dir__)
-  TAILWIND_SRC = File.dirname(File.dirname(TAILWIND_CSS))
+  TAILWIND_SRC = File.dirname(TAILWIND_CSS, 2)
   NO_COMPONENTS = Boto::Web::Registry.new(components: [], views: [])
 
   def setup

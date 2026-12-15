@@ -22,8 +22,8 @@ module Shop
 
       arg :id, Integer
       action def add(id:)
-        item = CATALOG.find { _1.id == id } or return
-        return if items.any? { _1.id == id }
+        item = CATALOG.find { it.id == id } or return
+        return if items.any? { it.id == id }
 
         self.items = items + [item]
       end

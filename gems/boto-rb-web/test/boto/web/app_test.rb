@@ -123,7 +123,6 @@ class Boto::Web::AppTest < Minitest::Test
         def call(id:) = { id: id }
       end
     end
-
   end
 
   def csrf_plugins

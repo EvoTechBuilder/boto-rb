@@ -45,7 +45,7 @@ module Boto
             when *FILTERS.keys then result("#{FILTERS[name]}(#{base.js}, #{fn.js})", base.type, deps)
             when :find then result("R.find(#{base.js}, #{fn.js})", element, deps)
             when :count then result("R.count(#{base.js}, #{fn.js})", :integer, deps)
-            when :any?, :all?, :none? then result("R.#{name.to_s.chomp("?")}(#{base.js}, #{fn.js})", :boolean, deps)
+            when :any?, :all?, :none? then result("R.#{name.to_s.chomp('?')}(#{base.js}, #{fn.js})", :boolean, deps)
             when :sum then sum_of("R.map(#{base.js}, #{fn.js})", fn.type, deps)
             when :sort_by then sort_by(base, fn, deps)
             else SERVER

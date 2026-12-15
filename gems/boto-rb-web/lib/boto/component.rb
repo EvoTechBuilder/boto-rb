@@ -15,14 +15,15 @@ module Boto
       end
 
       def prop(name, type, required: false, **constraints)
-        definition.add_input(Definition::Input.new(name:, type: Boto::Types.build(type, **constraints), declared_type: type, required:))
+        definition.add_input(Definition::Input.new(name:, type: Boto::Types.build(type, **constraints),
+                                                   declared_type: type, required:))
         define_method(name) { @inputs[name] }
       end
 
       # The old name of prop: it still works, and the boot warns about the declaration (Boto::Web::DeprecatedInputs).
-      def input(name, type, **options)
+      def input(name, type, **)
         location = caller_locations(1, 1).first
-        prop(name, type, **options)
+        prop(name, type, **)
         definition.add_deprecated_input(name, location.path, location.lineno)
       end
 
@@ -89,7 +90,7 @@ module Boto
 
       def check_known_attributes!(attrs)
         unknown = attrs.keys - definition.input_names - definition.state_names
-        raise ArgumentError, "unknown attributes: #{unknown.join(", ")}" if unknown.any?
+        raise ArgumentError, "unknown attributes: #{unknown.join(', ')}" if unknown.any?
       end
 
       def coerce_inputs(given)
@@ -157,15 +158,15 @@ module Boto
       raise ArgumentError, NO_INVOKER_MESSAGE unless @invoker
 
       @invoker.call(klass, **params)
-    rescue Boto::Error => error
-      raise Boto::View::EndpointError.new(error.status, messages_of(error), errors_by_param(error))
+    rescue Boto::Error => e
+      raise Boto::View::EndpointError.new(e.status, messages_of(e), errors_by_param(e))
     end
 
     # A 422 carries one message per invalid param; any other error has its detail, or its status title.
     def messages_of(error)
       return [error.message] unless error.errors&.any?
 
-      error.errors.map { _1[:message] }
+      error.errors.map { it[:message] }
     end
 
     def errors_by_param(error)
@@ -182,9 +183,9 @@ module Boto
     # The browser of the request (see Web::Browser): a view's mount only reads it, an action may also run its commands.
     def browser = @invoker ? @invoker.browser : Boto::Web::Browser::NONE
 
-    def set_cookie(name, value, **options) = cookies.set(name, value, **options)
+    def set_cookie(name, value, **) = cookies.set(name, value, **)
 
-    def delete_cookie(name, **options) = cookies.delete(name, **options)
+    def delete_cookie(name, **) = cookies.delete(name, **)
 
     def write_state(name, value)
       state = self.class.definition.states.fetch(name)

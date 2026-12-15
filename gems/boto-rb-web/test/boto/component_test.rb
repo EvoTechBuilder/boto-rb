@@ -225,8 +225,8 @@ class ComponentTest < Minitest::Test
   end
 
   def test_component_has_no_route_dsl
-    refute Boto::Component.respond_to?(:get)
-    refute Boto::Component.respond_to?(:param)
-    refute Boto::Component.respond_to?(:layout)
+    refute_respond_to Boto::Component, :get
+    refute_respond_to Boto::Component, :param
+    refute_respond_to Boto::Component, :layout
   end
 end

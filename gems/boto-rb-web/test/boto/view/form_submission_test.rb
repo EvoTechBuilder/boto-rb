@@ -94,7 +94,8 @@ class ViewFormSubmissionTest < Minitest::Test
   end
 
   def test_a_message_with_no_param_beside_a_field_error_goes_to_the_form_errors
-    invoker = Invoker.new(error: unprocessable({ param: "name", message: "is required" }, { message: "dish is closed" }))
+    invoker = Invoker.new(error: unprocessable({ param: "name", message: "is required" },
+                                               { message: "dish is closed" }))
     view = filled_view(invoker)
 
     view.submit(:dish)

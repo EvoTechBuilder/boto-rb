@@ -29,7 +29,7 @@ module Boto
         return unless botofile
 
         root = File.dirname(botofile)
-        project = Boto::Botofile.load(botofile).projects.find { file.start_with?(File.join(root, _1.path, "")) }
+        project = Boto::Botofile.load(botofile).projects.find { file.start_with?(File.join(root, it.path, "")) }
         project && Boto::ProjectLayout.new(project, dir: File.join(root, project.path))
       end
 

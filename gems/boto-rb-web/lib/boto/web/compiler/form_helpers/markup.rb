@@ -44,7 +44,7 @@ module Boto
 
           def label(call)
             field = field_of(call)
-            "<label#{attributes({ "for" => id_of(field) }.merge(call.options))}>#{text_of(call, 1)}</label>"
+            "<label#{attributes({ 'for' => id_of(field) }.merge(call.options))}>#{text_of(call, 1)}</label>"
           end
 
           def input(call)
@@ -86,7 +86,7 @@ module Boto
           end
 
           def submit(call)
-            "<button#{attributes({ "type" => "submit" }.merge(call.options))}>#{text_of(call, 0)}</button>"
+            "<button#{attributes({ 'type' => 'submit' }.merge(call.options))}>#{text_of(call, 0)}</button>"
           end
 
           def component(call)
@@ -107,7 +107,7 @@ module Boto
           def submit_component(call)
             tag = Component.new(call.options["as"], registry: @registry)
             tag.check_content!
-            "<#{tag.selector}#{attributes(tag.props(call.options.except("as")))}>#{text_of(call, 0)}</#{tag.selector}>"
+            "<#{tag.selector}#{attributes(tag.props(call.options.except('as')))}>#{text_of(call, 0)}</#{tag.selector}>"
           end
 
           def select_options(call)
@@ -123,7 +123,7 @@ module Boto
             name = call.positional.first
             raise Invalid, "f.#{call.name} needs the name of a field" unless name.is_a?(Symbol)
 
-            @form.fields.find { _1.name == name } or
+            @form.fields.find { it.name == name } or
               raise Invalid, "no field #{name.inspect} in form #{@form.name.inspect}"
           end
 

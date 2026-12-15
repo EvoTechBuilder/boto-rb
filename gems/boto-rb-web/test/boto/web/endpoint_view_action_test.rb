@@ -26,6 +26,9 @@ class Boto::Web::EndpointViewActionTest < Minitest::Test
   BROWSER = { "HTTP_ACCEPT" => "text/html" }.freeze
   SNAPSHOT_PATTERN = /data-snapshot="([^"]+)"/
 
+  # The boot of the app sets each view's endpoint, which instance_for needs: it runs before every test, not by chance.
+  def setup = shop_app
+
   def test_an_action_calls_the_endpoint_and_states_its_return
     response = post_envelope(shop_app, action_envelope(index_token, "buy", "id" => 1))
 
@@ -128,9 +131,6 @@ class Boto::Web::EndpointViewActionTest < Minitest::Test
   end
 
   private
-
-  # The boot of the app sets each view's endpoint, which instance_for needs: it runs before every test, not by chance.
-  def setup = shop_app
 
   def shop_app
     Boto::App.new(namespace: ShopProject, plugins: [], env_name: "test", env: ENV_HASH, error_output: StringIO.new,

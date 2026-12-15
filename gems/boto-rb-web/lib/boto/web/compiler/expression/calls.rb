@@ -45,7 +45,9 @@ module Boto
           end
 
           def pending(args)
-            return SERVER unless args.size == 1 && (args.first.is_a?(Prism::SymbolNode) || args.first.is_a?(Prism::StringNode))
+            unless args.size == 1 && (args.first.is_a?(Prism::SymbolNode) || args.first.is_a?(Prism::StringNode))
+              return SERVER
+            end
 
             result("$.$pending(#{JSON.generate(args.first.unescaped)})", :boolean)
           end
@@ -56,7 +58,7 @@ module Boto
             values = visit_all(args)
             return SERVER unless values
 
-            result("H.#{name}(#{values.map(&:js).join(", ")})", :string, deps_of(*values))
+            result("H.#{name}(#{values.map(&:js).join(', ')})", :string, deps_of(*values))
           end
 
           # The browser's copy takes positional arguments only, and its type is unknown, so nothing is operated on it.
@@ -66,7 +68,7 @@ module Boto
             values = visit_all(args)
             return SERVER unless values
 
-            result("P.#{name}(#{values.map(&:js).join(", ")})", :any, deps_of(*values))
+            result("P.#{name}(#{values.map(&:js).join(', ')})", :any, deps_of(*values))
           end
 
           def plain?(node) = node.arguments.nil? && node.block.nil?

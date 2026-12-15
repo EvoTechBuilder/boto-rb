@@ -49,7 +49,7 @@ module SourceCheckTest
     # A component whose inputs are the names given, with the source declared on it: the check runs on it at boot.
     def component(endpoint, mapping, inputs: [:ticket_id])
       Class.new(Boto::Component) do
-        inputs.each { input _1, Integer }
+        inputs.each { input it, Integer }
         source endpoint, **mapping
       end
     end

@@ -7,7 +7,8 @@ module Boto
     # The images and fonts of a project (src/assets/), served under /boto-web/assets/<name>. Only files whose name is
     # lowercase letters, digits, "_" and "-" plus a known extension are loaded, so nothing outside the folder is read.
     class ProjectAssets
-      TooLargeError = Class.new(StandardError)
+      class TooLargeError < StandardError
+      end
 
       PATTERN = /\A[a-z0-9_-]+\.(svg|png|jpg|jpeg|gif|webp|avif|ico|woff2)\z/
       CONTENT_TYPES = {

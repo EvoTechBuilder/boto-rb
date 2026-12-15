@@ -30,8 +30,8 @@ module Boto
           states: states_of(instance), events: events_of(instance), blocks:, browser: commands_of(invoker)
         )
         [200, body]
-      rescue *Failure::HANDLED => error
-        Failure.response(error)
+      rescue *Failure::HANDLED => e
+        Failure.response(e)
       end
 
       private
@@ -76,8 +76,8 @@ module Boto
       # A missing required input is the browser's fault, so it is a 422 here, not the ArgumentError of build.
       def mount_inputs(klass, given)
         inputs = Snapshot::Inputs.coerce(klass, given)
-        missing = klass.definition.inputs.values.select { _1.required && inputs[_1.name].nil? }
-        raise Snapshot::InvalidInput.new(missing.map { { path: _1.name.to_s, message: "is missing" } }) if missing.any?
+        missing = klass.definition.inputs.values.select { it.required && inputs[it.name].nil? }
+        raise Snapshot::InvalidInput.new(missing.map { { path: it.name.to_s, message: "is missing" } }) if missing.any?
 
         inputs
       end
@@ -93,10 +93,10 @@ module Boto
       def refresh(instance, env)
         label_route(env, instance.class, :refresh)
         instance.refresh
-      rescue Boto::Error => error
+      rescue Boto::Error => e
         raise unless instance.class.definition.source
 
-        @error_output.puts "#{instance.class.name}: refresh kept its state, the source failed: #{error.message}"
+        @error_output.puts "#{instance.class.name}: refresh kept its state, the source failed: #{e.message}"
         nil
       end
 
@@ -122,7 +122,7 @@ module Boto
       end
 
       def action_name(klass, name)
-        klass.definition.actions.find { _1.to_s == name } or raise UnknownAction, "unknown action #{name}"
+        klass.definition.actions.find { it.to_s == name } or raise UnknownAction, "unknown action #{name}"
       end
 
       # Only the args the action declares are read from the browser: any other key is ignored, and no key becomes a Symbol.
@@ -148,7 +148,7 @@ module Boto
         return {} if names.empty?
 
         @renderer.analysis(instance.class).blocks.values
-                 .select { |block| block.deps.any? { names.include?(_1.to_s) } }
+                 .select { |block| block.deps.any? { names.include?(it.to_s) } }
                  .to_h { |block| [block.id, @renderer.render_block(instance, block.id)] }
       end
 
@@ -170,7 +170,7 @@ module Boto
       end
 
       def events_of(instance)
-        instance.events.map { { "name" => _1[:name].to_s, "data" => _1[:data] } }
+        instance.events.map { { "name" => it[:name].to_s, "data" => it[:data] } }
       end
     end
   end

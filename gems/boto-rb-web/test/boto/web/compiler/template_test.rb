@@ -38,7 +38,7 @@ class TemplateTest < Minitest::Test
   def test_each_with_index_takes_two_vars
     node = parse("<% items.each_with_index do |item, i| %>x<% end %>").first
 
-    assert_equal [:item, :i], node.vars
+    assert_equal %i[item i], node.vars
     assert node.with_index
   end
 

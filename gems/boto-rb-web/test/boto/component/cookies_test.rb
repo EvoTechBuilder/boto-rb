@@ -30,7 +30,7 @@ class ComponentCookiesTest < Minitest::Test
   class Sessioned < Boto::Component
     state :token, String, default: ""
 
-    action def steal = set_cookie(:"_shop_session", "x")
+    action def steal = set_cookie(:_shop_session, "x")
   end
 
   class Reader < Boto::Component

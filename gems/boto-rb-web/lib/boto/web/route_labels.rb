@@ -12,7 +12,7 @@ module Boto
       KINDS = %i[refresh block mount].freeze
 
       def initialize(registry:, namespace:)
-        @table = (registry.views + registry.components).to_h { [_1, labels_of(_1, namespace)] }.freeze
+        @table = (registry.views + registry.components).to_h { [it, labels_of(it, namespace)] }.freeze
         @routes = @table.values.flat_map(&:values).freeze
         freeze
       end
@@ -25,13 +25,13 @@ module Boto
 
       def labels_of(klass, namespace)
         base = "#{PREFIX}#{class_path(klass, namespace)}#{SEPARATOR}"
-        actions = klass.definition.actions.to_h { [_1.to_s.freeze, "#{base}#{_1}".freeze] }
+        actions = klass.definition.actions.to_h { [it.to_s.freeze, "#{base}#{it}".freeze] }
         KINDS.each_with_object(actions) { |kind, labels| labels[kind] = "#{base}#{kind}".freeze }.freeze
       end
 
       # Storefront::Components::BuyButton -> "components/buy_button": the class without the project's namespace.
       def class_path(klass, namespace)
-        klass.name.delete_prefix("#{namespace.name}::").split("::").map { Boto::Model::Naming.underscore(_1) }.join("/")
+        klass.name.delete_prefix("#{namespace.name}::").split("::").map { Boto::Model::Naming.underscore(it) }.join("/")
       end
 
       # The labels of a project without views or components: the dispatcher's default when nothing is declared.

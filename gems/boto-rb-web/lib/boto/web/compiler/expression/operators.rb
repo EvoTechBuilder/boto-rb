@@ -48,7 +48,8 @@ module Boto
           end
 
           def ordering_js(name, left, right)
-            return "#{ORDERING_DECIMAL[name]}(#{decimal_arg(left)}, #{decimal_arg(right)})" if decimal_operands?(left, right)
+            return "#{ORDERING_DECIMAL[name]}(#{decimal_arg(left)}, #{decimal_arg(right)})" if decimal_operands?(left,
+                                                                                                                 right)
             return "(#{left.js} #{ORDERING_JS[name]} #{right.js})" if numeric?(left) && numeric?(right)
 
             nil

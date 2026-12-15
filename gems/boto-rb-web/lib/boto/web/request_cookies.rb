@@ -20,9 +20,9 @@ module Boto
         Rack::Request.new(@env).cookies[name.to_s]
       end
 
-      def set(name, value, **options) = PageCookies.set(@env, name, value, **options)
+      def set(name, value, **) = PageCookies.set(@env, name, value, **)
 
-      def delete(name, **options) = PageCookies.delete(@env, name, **options)
+      def delete(name, **) = PageCookies.delete(@env, name, **)
 
       # A component built with no request (a test, or a mount outside the app): nothing to read, nothing to write.
       class Absent

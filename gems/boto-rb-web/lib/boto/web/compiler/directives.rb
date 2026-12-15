@@ -22,7 +22,8 @@ module Boto
         PROPERTY = /\A\[([\w-]+)\]\z/
         BINDING_KINDS = { "class" => :class, "style" => :style, "attr" => :attribute }.freeze
         PROPERTY_KINDS = { "class" => :class_map, "track" => :track }.freeze
-        STATIC_NAMES = { "hook" => "data-hook", "animate.enter" => "data-enter", "animate.leave" => "data-leave" }.freeze
+        STATIC_NAMES = { "hook" => "data-hook", "animate.enter" => "data-enter",
+                         "animate.leave" => "data-leave" }.freeze
 
         module_function
 
@@ -36,7 +37,7 @@ module Boto
             pos = match.end(0)
           end
           pieces << html[pos..]
-          pieces.reject { _1.is_a?(String) && _1.empty? }
+          pieces.reject { it.is_a?(String) && it.empty? }
         end
 
         def tag(match, path:, line:)

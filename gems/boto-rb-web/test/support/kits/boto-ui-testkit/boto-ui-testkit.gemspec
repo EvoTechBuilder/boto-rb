@@ -10,4 +10,5 @@ Gem::Specification.new do |spec|
 
   spec.files = Dir["lib/**/*"].select { |path| File.file?(path) }
   spec.require_paths = ["lib"]
+  spec.metadata["rubygems_mfa_required"] = "true"
 end

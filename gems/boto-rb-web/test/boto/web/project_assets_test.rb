@@ -19,7 +19,7 @@ class ProjectAssetsTest < Minitest::Test
   end
 
   def test_loads_the_known_extensions
-    %w[a.svg b.png c.jpg d.jpeg e.gif f.webp g.avif h.ico i.woff2].each { write(_1, "x") }
+    %w[a.svg b.png c.jpg d.jpeg e.gif f.webp g.avif h.ico i.woff2].each { write(it, "x") }
 
     %w[a.svg b.png c.jpg d.jpeg e.gif f.webp g.avif h.ico i.woff2].each do |name|
       assert_equal 200, assets.call(env(name)).first, name
@@ -59,7 +59,7 @@ class ProjectAssetsTest < Minitest::Test
   end
 
   def test_a_file_over_two_mebibytes_raises
-    write("big.png", "x" * (2 * 1024 * 1024 + 1))
+    write("big.png", "x" * ((2 * 1024 * 1024) + 1))
 
     error = assert_raises(ProjectAssets::TooLargeError) { assets }
 
@@ -76,7 +76,7 @@ class ProjectAssetsTest < Minitest::Test
     assert_equal "image/png", headers["content-type"]
     assert_equal "nosniff", headers["x-content-type-options"]
     assert_equal ["png-bytes"], body
-    assert body.first.frozen?
+    assert_predicate body.first, :frozen?
   end
 
   def test_a_name_not_loaded_is_not_found
@@ -91,7 +91,7 @@ class ProjectAssetsTest < Minitest::Test
 
   def test_the_digest_in_the_query_is_immutable
     write("logo.png", "x")
-    query = "v=#{digest("x")}"
+    query = "v=#{digest('x')}"
 
     _, headers, = assets.call(env("logo.png", query))
 
@@ -122,13 +122,13 @@ class ProjectAssetsTest < Minitest::Test
   def test_path_carries_the_digest
     write("logo.png", "x")
 
-    assert_equal "/boto-web/assets/logo.png?v=#{digest("x")}", assets.path("logo.png", script_name: "")
+    assert_equal "/boto-web/assets/logo.png?v=#{digest('x')}", assets.path("logo.png", script_name: "")
   end
 
   def test_path_under_a_script_name
     write("logo.png", "x")
 
-    assert_equal "/storefront/boto-web/assets/logo.png?v=#{digest("x")}",
+    assert_equal "/storefront/boto-web/assets/logo.png?v=#{digest('x')}",
                  assets.path("logo.png", script_name: "/storefront")
   end
 

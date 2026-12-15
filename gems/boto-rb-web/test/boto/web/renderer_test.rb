@@ -62,7 +62,8 @@ class RendererTest < Minitest::Test
 
   def test_a_checkbox_model_is_checked_by_its_state
     assert_includes @renderer.render(cart), %(<input type="checkbox" data-model="open" checked>)
-    assert_includes @renderer.render(RendererCart.build(open: true, items: ITEMS, coupon: "X")), %(data-model="open" checked)
+    assert_includes @renderer.render(RendererCart.build(open: true, items: ITEMS, coupon: "X")),
+                    %(data-model="open" checked)
   end
 
   def test_output_is_escaped
@@ -88,7 +89,8 @@ class RendererTest < Minitest::Test
   def test_only_the_server_output_is_wrapped_with_its_deps
     html = @renderer.render(cart)
 
-    assert_includes html, %(<p>Frete: <boto-block data-block="b1" data-deps="items coupon" style="display:contents">10</boto-block></p>)
+    assert_includes html,
+                    %(<p>Frete: <boto-block data-block="b1" data-deps="items coupon" style="display:contents">10</boto-block></p>)
     assert_equal 1, html.scan("<boto-block").size
   end
 

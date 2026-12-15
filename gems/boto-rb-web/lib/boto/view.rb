@@ -86,7 +86,7 @@ module Boto
       def define_param_reader(name)
         return if param_readers.include?(name)
         raise ArgumentError, format(PARAM_CLASH_MESSAGE, view: self.name, name:) if method_defined?(name) ||
-                                                                                   private_method_defined?(name)
+                                                                                    private_method_defined?(name)
 
         define_method(name) { @inputs[name] }
         param_readers << name
@@ -102,7 +102,7 @@ module Boto
     end
 
     def initialize(inputs, states = {}, invoker: nil)
-      super(inputs, states, invoker:)
+      super
       @loading = false
     end
 

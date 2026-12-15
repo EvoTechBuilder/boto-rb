@@ -13,16 +13,16 @@ module Boto
         form = fetch_form(name)
         clear_errors(form)
         call_endpoint(form.endpoint, body: form_body(form, extra))
-      rescue Boto::View::EndpointError => error
-        raise unless error.status == UNPROCESSABLE
+      rescue Boto::View::EndpointError => e
+        raise unless e.status == UNPROCESSABLE
 
-        distribute_errors(form, error)
+        distribute_errors(form, e)
         nil
       end
 
       def reset(name)
         form = fetch_form(name)
-        form.fields.each { write_state(_1.name, nil) }
+        form.fields.each { write_state(it.name, nil) }
         clear_errors(form)
       end
 
@@ -35,12 +35,12 @@ module Boto
       end
 
       def clear_errors(form)
-        form.fields.each { write_state(form.field_error_state(_1), nil) }
+        form.fields.each { write_state(form.field_error_state(it), nil) }
         write_state(form.errors_state, [])
       end
 
       def form_body(form, extra)
-        body = form.fields.to_h { [_1.key, public_send(_1.name)] }
+        body = form.fields.to_h { [it.key, public_send(it.name)] }
         body.merge(extra.transform_keys(&:to_s))
       end
 
@@ -55,7 +55,7 @@ module Boto
 
       # Gives the message to the field it names; a param no field takes is returned, prefixed, for the form's errors.
       def place_error(form, param, message)
-        field = form.fields.find { _1.key == param }
+        field = form.fields.find { it.key == param }
         return "#{param} #{message}" unless field
 
         write_state(form.field_error_state(field), message)
@@ -63,7 +63,7 @@ module Boto
       end
 
       def focus_first_invalid(form, errors)
-        field = form.fields.find { errors.key?(_1.key) }
+        field = form.fields.find { errors.key?(it.key) }
         browser.focus("##{form.name}_#{field.name}") if field
       end
     end

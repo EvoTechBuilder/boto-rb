@@ -22,8 +22,9 @@ module Boto
 
         Open = Struct.new(:form, :var, :depth, :line)
 
-        def self.rewrite(source, path:, view:, registry: Boto::Web::Registry.new) =
+        def self.rewrite(source, path:, view:, registry: Boto::Web::Registry.new)
           new(source, path:, view:, registry:).rewrite
+        end
 
         def initialize(source, path:, view:, registry:)
           @source = source
@@ -126,7 +127,7 @@ module Boto
         end
 
         # The newlines of the original tag go inside the first tag of the HTML, so the lines after it do not move.
-        def pad(html, newlines) = newlines.zero? ? html : html.sub(">", "\n" * newlines + ">")
+        def pad(html, newlines) = newlines.zero? ? html : html.sub(">", ("\n" * newlines) + ">")
 
         def line_at(offset) = @source[0, offset].count("\n") + 1
 

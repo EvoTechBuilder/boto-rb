@@ -40,7 +40,7 @@ module Boto
         # P is the project's client helpers, called by the template as P.name(...), as H holds the series ones.
         def helpers_export
           entries = @client_helpers.map { |name, js| "#{name}: #{js}" }
-          "const P = Object.freeze({ #{entries.join(", ")} });\n"
+          "const P = Object.freeze({ #{entries.join(', ')} });\n"
         end
 
         def render_export = "export const render = ($) => `#{TemplateJs.new(@result, @scope).call}`;\n"
@@ -54,11 +54,11 @@ module Boto
             result = Expression.compile_node(node, TypeScope.new(@component, helpers: @helper_names))
             "#{name}: ($) => #{result.js}" unless result.equal?(Expression::SERVER)
           end
-          "export const computeds = { #{entries.join(", ")} };\n"
+          "export const computeds = { #{entries.join(', ')} };\n"
         end
 
         def blocks_export
-          blocks = @result.blocks.values.to_h { [_1.id, _1.deps.map(&:to_s)] }
+          blocks = @result.blocks.values.to_h { [it.id, it.deps.map(&:to_s)] }
           "export const blocks = #{JSON.generate(blocks)};\n"
         end
 
@@ -66,7 +66,7 @@ module Boto
 
         def types_export
           declared = [*@component.definition.inputs.values, *@component.definition.states.values]
-          types = declared.to_h { [_1.name.to_s, TypeShape.describe(TypeMap.of(_1.declared_type))] }
+          types = declared.to_h { [it.name.to_s, TypeShape.describe(TypeMap.of(it.declared_type))] }
           params = @component.declared_params.to_h { |name, type| [name.to_s, TypeShape.describe(TypeMap.of(type))] }
           "export const types = #{JSON.generate(types.merge(params))};\n"
         end

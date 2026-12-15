@@ -54,7 +54,7 @@ module Boto
 
           def scopes
             parts = @view.name.to_s.split("::")
-            parts.size.downto(0).map { parts.first(_1).join("::") }
+            parts.size.downto(0).map { parts.first(it).join("::") }
           end
 
           # The field names go into the template's source, so they are checked before they get there.

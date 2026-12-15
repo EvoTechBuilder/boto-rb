@@ -26,7 +26,7 @@ module Boto
         # The values as the snapshot's "i" holds them: each one dumped by its type, nil when missing.
         def self.dump(instance)
           dumped = {}
-          each_item(instance.class) { dumped[_1.name.to_s] = dump_value(instance, _1) }
+          each_item(instance.class) { dumped[it.name.to_s] = dump_value(instance, it) }
           dumped
         end
 

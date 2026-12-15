@@ -19,7 +19,7 @@ module Boto
         grouped = whole.reverse.scan(/\d{1,3}/).join(".").reverse
         return "#{sign}#{grouped}" if precision.zero?
 
-        "#{sign}#{grouped},#{fraction.to_s.ljust(precision, "0")}"
+        "#{sign}#{grouped},#{fraction.to_s.ljust(precision, '0')}"
       end
 
       def currency(value) = "R$ #{number(value, precision: 2)}"

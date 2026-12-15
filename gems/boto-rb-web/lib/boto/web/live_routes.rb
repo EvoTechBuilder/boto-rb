@@ -13,8 +13,8 @@ module Boto
       # view_channels: the view's; children: the [path, channels] pairs of ChildChannels.
       def self.build(view_channels, children)
         owners = Hash.new { |hash, channel| hash[channel] = [] }
-        view_channels.each { owners[_1] << VIEW_PATH }
-        children.each { |path, channels| channels.each { owners[_1] << path } }
+        view_channels.each { owners[it] << VIEW_PATH }
+        children.each { |path, channels| channels.each { owners[it] << path } }
         frames = owners.to_h { |channel, paths| [channel, frame_for(channel, paths.uniq)] }
         Routes.new(frames.keys.freeze, ->(message) { frames.fetch(message.channel) })
       end

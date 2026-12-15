@@ -19,7 +19,7 @@ module Boto
         @name = name
         @endpoint = endpoint
         check_endpoint!
-        @fields = scalar_fields.each { refuse_secret!(_1) }.freeze
+        @fields = scalar_fields.each { refuse_secret!(it) }.freeze
         freeze
       end
 

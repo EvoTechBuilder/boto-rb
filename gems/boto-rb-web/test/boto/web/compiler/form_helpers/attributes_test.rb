@@ -124,7 +124,7 @@ class FormHelpersAttributesTest < Minitest::Test
 
   private
 
-  def attributes_of(name) = Attributes.new(FORM.fields.find { _1.name == name }, FORM)
+  def attributes_of(name) = Attributes.new(FORM.fields.find { it.name == name }, FORM)
 
   def rewrite(source)
     Boto::Web::Compiler::FormHelpers.rewrite(source, path: "dish.html.erb", view: AttributesView)

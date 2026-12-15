@@ -27,7 +27,8 @@ class ModuleWriterTest < Minitest::Test
     %w[render handlers computeds blocks deps types live].each do |name|
       assert_includes @source, "export const #{name} = "
     end
-    assert_includes @source, %(import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "../template/html.js";)
+    assert_includes @source,
+                    %(import { esc, attr, boolAttr, classAttr, styleAttr, localsAttr } from "../template/html.js";)
   end
 
   def test_the_imports_are_relative_so_the_app_can_be_mounted_under_a_prefix
@@ -54,12 +55,14 @@ class ModuleWriterTest < Minitest::Test
 
   def test_actions_send_their_keywords_and_assignments_run_in_the_browser
     assert_includes @source, %(h1: { assign: ($, event, L) => { $.open = !R.t($.open); } },)
-    assert_includes @source, %(h2: { action: "remove", args: ($, event, L) => { const { i } = L; return ({"index": i}); } },)
+    assert_includes @source,
+                    %(h2: { action: "remove", args: ($, event, L) => { const { i } = L; return ({"index": i}); } },)
     assert_includes @source, %(h3: { action: "apply_coupon", args: ($, event, L) => { return ({}); } },)
   end
 
   def test_the_server_block_is_an_empty_tag_and_its_deps_are_listed
-    assert_includes @source, %(<boto-block data-block="b1" data-deps="items coupon" style="display:contents"></boto-block>)
+    assert_includes @source,
+                    %(<boto-block data-block="b1" data-deps="items coupon" style="display:contents"></boto-block>)
     assert_includes @source, %(export const blocks = {"b1":["items","coupon"]};)
   end
 
@@ -92,8 +95,10 @@ class ModuleWriterTest < Minitest::Test
   def test_a_child_is_an_empty_element_with_its_path_and_events
     source = ModuleWriter.new(RendererPage, registry: REGISTRY).source
 
-    assert_includes source, %(<boto-badge data-component="RendererBadge" data-path="boto-badge:0" data-on="checked_out:h1"${attr("data-inputs", JSON.stringify({ "count": dehydrate("integer", ($.items.length)) }))}></boto-badge>)
-    assert_includes source, %(<boto-badge data-component="RendererBadge" data-path="boto-badge:1"${attr("data-inputs", JSON.stringify({ "count": dehydrate("integer", (2)) }))}></boto-badge>)
+    assert_includes source,
+                    %(<boto-badge data-component="RendererBadge" data-path="boto-badge:0" data-on="checked_out:h1"${attr("data-inputs", JSON.stringify({ "count": dehydrate("integer", ($.items.length)) }))}></boto-badge>)
+    assert_includes source,
+                    %(<boto-badge data-component="RendererBadge" data-path="boto-badge:1"${attr("data-inputs", JSON.stringify({ "count": dehydrate("integer", (2)) }))}></boto-badge>)
   end
 
   def test_a_child_writes_its_inputs_as_the_server_does
@@ -133,7 +138,8 @@ class ModuleWriterTest < Minitest::Test
   def test_the_parent_writes_its_content_inside_the_child_tag_in_its_scope
     source = ModuleWriter.new(ContentPage, registry: CONTENT_REGISTRY).source
 
-    assert_includes source, %(<boto-card data-component="ContentCard" data-path="boto-card:0"${attr("data-inputs", JSON.stringify({ "title": dehydrate("string", ("Pedido")) }))}><boto-content><p>${esc($.note)}</p><button data-on="click:h1">Fechar</button></boto-content></boto-card>)
+    assert_includes source,
+                    %(<boto-card data-component="ContentCard" data-path="boto-card:0"${attr("data-inputs", JSON.stringify({ "title": dehydrate("string", ("Pedido")) }))}><boto-content><p>${esc($.note)}</p><button data-on="click:h1">Fechar</button></boto-content></boto-card>)
   end
 
   def test_the_child_writes_an_empty_content_that_the_browser_keeps

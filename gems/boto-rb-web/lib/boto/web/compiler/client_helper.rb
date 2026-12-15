@@ -17,17 +17,17 @@ module Boto
           result = Expression.compile_node(node, scope(params, helper_names))
           raise Error, "#{label} runs on the server, so it has no browser code" if result.equal?(Expression::SERVER)
 
-          "(#{params.join(", ")}) => #{result.js}"
+          "(#{params.join(', ')}) => #{result.js}"
         end
 
         def positional_params(helper_module, name, label)
           parameters = helper_module.instance_method(name).parameters
-          return parameters.map(&:last) if parameters.all? { _1.first == :req }
+          return parameters.map(&:last) if parameters.all? { it.first == :req }
 
           raise Error, "#{label} takes only positional arguments in the browser"
         end
 
-        def scope(params, helper_names) = TypeScope.new(nil, locals: params.to_h { [_1, :any] }, helpers: helper_names)
+        def scope(params, helper_names) = TypeScope.new(nil, locals: params.to_h { [it, :any] }, helpers: helper_names)
       end
     end
   end

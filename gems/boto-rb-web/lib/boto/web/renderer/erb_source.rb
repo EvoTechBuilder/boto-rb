@@ -11,7 +11,7 @@ module Boto
         # Attribute text known at compile time.
         Literal = Data.define(:text) do
           # Inside <%= %> the literal must not contain the ERB closing tag, so %> is written as an escape.
-          def code = "#{text.inspect.gsub("%>") { '\u0025>' }}.freeze"
+          def code = "#{text.inspect.gsub('%>') { '\u0025>' }}.freeze"
         end
 
         # The ERB of a block's node, without the wrapper of that block itself.
@@ -32,7 +32,7 @@ module Boto
           root ? block_tag(root, html) : html
         end
 
-        def nodes(list) = list.map { node(_1) }.join
+        def nodes(list) = list.map { node(it) }.join
 
         private
 
@@ -63,7 +63,7 @@ module Boto
         end
 
         def block_tag(block, body)
-          %(<boto-block data-block="#{block.id}" data-deps="#{block.deps.join(" ")}" style="display:contents">#{body}</boto-block>)
+          %(<boto-block data-block="#{block.id}" data-deps="#{block.deps.join(' ')}" style="display:contents">#{body}</boto-block>)
         end
 
         def markup(pieces)
@@ -92,21 +92,21 @@ module Boto
         # A literal part goes in as template text and each helper call as its own <%= %>: no array or joined string
         # per tag at render time.
         def attrs_erb(parts)
-          parts.map { _1.is_a?(Literal) ? _1.text.gsub("<%", "<%%") : "<%= #{_1} %>" }.join
+          parts.map { it.is_a?(Literal) ? it.text.gsub("<%", "<%%") : "<%= #{it} %>" }.join
         end
 
         # The attributes of a child's root, as one Ruby expression: a frozen literal when nothing in it is dynamic.
         def attrs_code(parts)
           return Literal.new(parts.map(&:text).join).code if parts.all?(Literal)
 
-          "Boto::Web::Html.attrs(#{parts.map { _1.is_a?(Literal) ? _1.code : _1 }.join(", ")})"
+          "Boto::Web::Html.attrs(#{parts.map { it.is_a?(Literal) ? it.code : it }.join(', ')})"
         end
 
         # content is the name of the ERB variable with the content's HTML; without it the child has no content.
         def child(tag, content = nil)
-          inputs = directives(tag).select { _1.kind == :property }.map { "#{_1.name.to_sym.inspect} => (#{_1.source})" }
+          inputs = directives(tag).select { it.kind == :property }.map { "#{it.name.to_sym.inspect} => (#{it.source})" }
           extra = content ? ", #{content}" : ""
-          "<%= child(#{tag.name.inspect}, { #{[*inputs, *model_input(tag)].join(", ")} }, " \
+          "<%= child(#{tag.name.inspect}, { #{[*inputs, *model_input(tag)].join(', ')} }, " \
             "#{attrs_code([*event_parts(tag), *locals_part(tag), *model_attrs(tag)])}, " \
             "#{slot_code(tag)}#{extra}) %>"
         end
@@ -127,11 +127,11 @@ module Boto
           [literal(%( data-model="#{binding.source}" data-model-name="#{tag.child.definition.model_name}"))]
         end
 
-        def model_binding(tag) = directives(tag).find { _1.kind == :model }
+        def model_binding(tag) = directives(tag).find { it.kind == :model }
 
         # The data-path index: the static slot, then the index of each each around the tag.
         def slot_code(tag)
-          parts = [tag.slot.to_s, *@loops.map { "\#{#{_1}}" }]
+          parts = [tag.slot.to_s, *@loops.map { "\#{#{it}}" }]
           '"' + parts.join(".") + '"'
         end
 
@@ -145,45 +145,47 @@ module Boto
         def scope_parts = @result.scope ? [literal(" #{@result.scope}")] : []
 
         def static_parts(statics)
-          statics.reject { %w[class style].include?(_1.name) }.map do |static|
+          statics.reject { %w[class style].include?(it.name) }.map do |static|
             literal(static.value == true ? " #{static.name}" : %( #{static.name}="#{static.value}"))
           end
         end
 
         def event_parts(tag)
-          events = directives(tag).select { _1.kind == :event }
+          events = directives(tag).select { it.kind == :event }
           return [] if events.empty?
 
-          entries = events.map { "#{[_1.name, *_1.modifiers].join(".")}:#{_1.handler}" }
-          [literal(%( data-on="#{entries.join(" ")}"))]
+          entries = events.map { "#{[it.name, *it.modifiers].join('.')}:#{it.handler}" }
+          [literal(%( data-on="#{entries.join(' ')}"))]
         end
 
         def locals_part(tag)
-          names = directives(tag).select { _1.kind == :event }.flat_map { @result.handlers.fetch(_1.handler).locals }.uniq
+          names = directives(tag).select do
+            it.kind == :event
+          end.flat_map { @result.handlers.fetch(it.handler).locals }.uniq
           return [] if names.empty?
 
-          entries = names.map { "#{_1.to_s.inspect} => #{_1}" }
-          ["Boto::Web::Html.locals_attr({ #{entries.join(", ")} })"]
+          entries = names.map { "#{it.to_s.inspect} => #{it}" }
+          ["Boto::Web::Html.locals_attr({ #{entries.join(', ')} })"]
         end
 
         def class_part(statics, tag)
-          bindings = directives(tag).select { %i[class class_map].include?(_1.kind) }
+          bindings = directives(tag).select { %i[class class_map].include?(it.kind) }
           static = static_text(statics, "class")
           return [] if static.nil? && bindings.empty?
 
-          ["Boto::Web::Html.class_attr(#{static.inspect}, [#{pairs(bindings).join(", ")}])"]
+          ["Boto::Web::Html.class_attr(#{static.inspect}, [#{pairs(bindings).join(', ')}])"]
         end
 
         def style_part(statics, tag)
-          bindings = directives(tag).select { _1.kind == :style }
+          bindings = directives(tag).select { it.kind == :style }
           static = static_text(statics, "style")
           return [] if static.nil? && bindings.empty?
 
-          ["Boto::Web::Html.style_attr(#{static.inspect}, [#{pairs(bindings).join(", ")}])"]
+          ["Boto::Web::Html.style_attr(#{static.inspect}, [#{pairs(bindings).join(', ')}])"]
         end
 
         def static_text(statics, name)
-          value = statics.find { _1.name == name }&.value
+          value = statics.find { it.name == name }&.value
           value.is_a?(String) ? value : nil
         end
 
@@ -211,7 +213,7 @@ module Boto
         end
 
         def model_parts(dir, statics)
-          checkbox = statics.any? { _1.name == "type" && _1.value == "checkbox" }
+          checkbox = statics.any? { it.name == "type" && it.value == "checkbox" }
           value = checkbox ? "Boto::Web::Html.bool_attr(\"checked\", (#{dir.source}))" : "Boto::Web::Html.attr(\"value\", (#{dir.source}))"
           [literal(%( data-model="#{dir.source}")), value]
         end
@@ -230,7 +232,11 @@ module Boto
         def if_head(node, condition, index)
           return "else" unless condition
 
-          keyword = index.zero? ? (node.negate ? "unless" : "if") : "elsif"
+          keyword = if index.zero?
+                      node.negate ? "unless" : "if"
+                    else
+                      "elsif"
+                    end
           "#{keyword} (#{condition})"
         end
 

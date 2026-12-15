@@ -33,7 +33,7 @@ module Boto
         def component_open(node)
           return unless node.is_a?(Template::Text)
 
-          node.html.to_enum(:scan, Directives::TAG).map { Regexp.last_match }.find { @registry.component_for(_1[1]) }
+          node.html.to_enum(:scan, Directives::TAG).map { Regexp.last_match }.find { @registry.component_for(it[1]) }
         end
 
         # The text before the tag, then the tag: a Nested when it has content, else the raw text it came from.
@@ -43,7 +43,12 @@ module Boto
           line = text.line + text.html[0, match.begin(0)].count("\n")
           name = match[1]
           body = content(name, line, queue)
-          tag = blank?(body) ? raw(match[0], body, name, line) : Nested.new(open: match[0], line:, name:, children: group(body))
+          tag = if blank?(body)
+                  raw(match[0], body, name,
+                      line)
+                else
+                  Nested.new(open: match[0], line:, name:, children: group(body))
+                end
           head.html.empty? ? [tag] : [head, tag]
         end
 
@@ -66,7 +71,7 @@ module Boto
           raise Error, "#{@path}:#{line}: component tag <#{name}> has no closing tag"
         end
 
-        def blank?(body) = body.all? { _1.is_a?(Template::Text) && _1.html.strip.empty? }
+        def blank?(body) = body.all? { it.is_a?(Template::Text) && it.html.strip.empty? }
 
         def raw(open, body, name, line) = Template::Text.new(html: "#{open}#{body.map(&:html).join}</#{name}>", line:)
 

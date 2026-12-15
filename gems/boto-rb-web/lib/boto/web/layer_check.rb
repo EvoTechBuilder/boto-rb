@@ -20,7 +20,7 @@ module Boto
         return if @owners.empty?
 
         violations = project_layer.violations(forbidden_constants)
-        raise Boto::View::LayerError, violations.map { message(_1) }.join(SEPARATOR) unless violations.empty?
+        raise Boto::View::LayerError, violations.map { message(it) }.join(SEPARATOR) unless violations.empty?
       end
 
       private
@@ -28,7 +28,7 @@ module Boto
       def project_layer = @owners.first.layer
 
       def forbidden_constants
-        @owners.flat_map { _1.layer.layer_constants(_1.namespace) }
+        @owners.flat_map { it.layer.layer_constants(it.namespace) }
       end
 
       def message(violation)

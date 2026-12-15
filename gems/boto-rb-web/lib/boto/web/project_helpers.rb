@@ -12,7 +12,7 @@ module Boto
       attr_reader :modules, :client_helper_names, :client_helpers
 
       # The module constants of a namespace (Projeto::Helpers), loaded by Zeitwerk.
-      def self.from(namespace) = new(namespace.constants.map { namespace.const_get(_1) }.grep(Module))
+      def self.from(namespace) = new(namespace.constants.map { namespace.const_get(it) }.grep(Module))
 
       def initialize(modules)
         @modules = modules.freeze
@@ -25,12 +25,12 @@ module Boto
       private
 
       def check_extended
-        plain = @modules.find { !_1.is_a?(Boto::Helper) }
+        plain = @modules.find { !it.is_a?(Boto::Helper) }
         raise Error, "#{label(plain)} must extend Boto::Helper" if plain
       end
 
       def check_names
-        owners = Boto::Web::Helpers::NAMES.to_h { [_1, SERIES_OWNER] }
+        owners = Boto::Web::Helpers::NAMES.to_h { [it, SERIES_OWNER] }
         @modules.each do |mod|
           mod.instance_methods(false).each do |name|
             raise Error, "helper #{name} is defined in #{owners[name]} and in #{label(mod)}" if owners.key?(name)

@@ -9,7 +9,7 @@ module Boto
         @registry = registry
         @scope = scope
         @client_helpers = client_helpers
-        @classes = (registry.components + registry.views).to_h { [_1.name, _1] }.freeze
+        @classes = (registry.components + registry.views).to_h { [it.name, it] }.freeze
         @sources = {}
         @mutex = Mutex.new
       end

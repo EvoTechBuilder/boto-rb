@@ -31,15 +31,17 @@ module Boto
 
       # The pairs are [class name, on?]; the static text keeps its own classes.
       def class_attr(static, pairs)
-        classes = [static, *pairs.filter_map { |name, on| name if on }].compact.flat_map { _1.to_s.split }
-        classes.empty? ? "" : %( class="#{escape(classes.join(" "))}")
+        classes = [static, *pairs.filter_map { |name, on| name if on }].compact.flat_map { it.to_s.split }
+        classes.empty? ? "" : %( class="#{escape(classes.join(' '))}")
       end
 
       # The pairs are [property, value]; nil and false leave a declaration out.
       def style_attr(static, pairs)
-        declarations = [static&.strip, *pairs.reject { |_, value| value.nil? || value == false }.map { "#{_1}: #{text(_2)};" }]
-        declarations = declarations.compact.reject(&:empty?).map { _1.end_with?(";") ? _1 : "#{_1};" }
-        declarations.empty? ? "" : %( style="#{escape(declarations.join(" "))}")
+        declarations = [static&.strip, *pairs.reject do |_, value|
+          value.nil? || value == false
+        end.map { "#{_1}: #{text(_2)};" }]
+        declarations = declarations.compact.reject(&:empty?).map { it.end_with?(";") ? it : "#{it};" }
+        declarations.empty? ? "" : %( style="#{escape(declarations.join(' '))}")
       end
 
       # The block locals of a handler, for the browser: JSON in a single-quoted attribute.
@@ -55,8 +57,8 @@ module Boto
       def plain(value)
         case value
         when BigDecimal then value.to_s("F")
-        when Array then value.map { plain(_1) }
-        when Hash then value.transform_values { plain(_1) }
+        when Array then value.map { plain(it) }
+        when Hash then value.transform_values { plain(it) }
         else value.class.respond_to?(:serialize) ? plain(value.class.serialize(value)) : value
         end
       end

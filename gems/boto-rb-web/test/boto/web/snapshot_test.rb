@@ -164,7 +164,7 @@ class SnapshotTest < Minitest::Test
       @snapshot.load(token_for, changed: { "discount" => "abc", "nome_inexistente" => 1 })
     end
 
-    assert_equal %w[discount nome_inexistente], error.errors.map { _1[:path] }
+    assert_equal %w[discount nome_inexistente], error.errors.map { it[:path] }
     assert_equal "is not a state", error.errors.last[:message]
   end
 
@@ -173,7 +173,7 @@ class SnapshotTest < Minitest::Test
       @snapshot.load(token_for, changed: { "items" => [{ "id" => 1, "name" => "x", "price" => "abc" }] })
     end
 
-    assert_equal ["items[0].price"], error.errors.map { _1[:path] }
+    assert_equal ["items[0].price"], error.errors.map { it[:path] }
   end
 
   def test_refresh_inputs_are_coerced_by_the_input_types
@@ -192,7 +192,7 @@ class SnapshotTest < Minitest::Test
       @snapshot.load(token_for, inputs: { "customer_id" => "abc" })
     end
 
-    assert_equal ["customer_id"], error.errors.map { _1[:path] }
+    assert_equal ["customer_id"], error.errors.map { it[:path] }
   end
 
   def test_refresh_with_an_unknown_input_raises_invalid_input

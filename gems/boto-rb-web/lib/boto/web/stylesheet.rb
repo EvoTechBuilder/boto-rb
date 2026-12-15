@@ -7,7 +7,8 @@ module Boto
     # The CSS of a project in one file: the kits' and the project's application.css, then the .css of each view and
     # component, scoped.
     module Stylesheet
-      Error = Class.new(StandardError)
+      class Error < StandardError
+      end
 
       FILE = "app.css"
       # Only Tailwind can read these: @apply, or the @import that loads it.
@@ -32,7 +33,7 @@ module Boto
       end
 
       def self.scoped_blocks(registry, tailwind)
-        (registry.components + registry.views).sort_by(&:name).filter_map { scoped(_1, tailwind, registry.locator) }
+        (registry.components + registry.views).sort_by(&:name).filter_map { scoped(it, tailwind, registry.locator) }
       end
 
       # The .css next to the class's template, with each selector scoped to the class.

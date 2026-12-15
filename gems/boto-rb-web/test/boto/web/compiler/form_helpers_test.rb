@@ -41,7 +41,7 @@ class FormHelpersTest < Minitest::Test
 
   def test_label_points_to_the_field_and_escapes_its_text
     assert_equal %(<label for="dish_name">Nome &amp; &lt;b&gt;</label>),
-                 rewrite(in_form(%(<%= f.label :name, "Nome & <b>" %>)))[/<label.*<\/label>/]
+                 rewrite(in_form(%(<%= f.label :name, "Nome & <b>" %>)))[%r{<label.*</label>}]
   end
 
   def test_input_is_bound_to_the_state_of_the_field
@@ -134,7 +134,6 @@ class FormHelpersTest < Minitest::Test
   def test_an_argument_that_is_a_call_is_refused
     assert_refused(in_form(%(<%= f.label :name, Time.now %>)), "Time.now is not a literal")
   end
-
 
   def test_the_error_carries_the_file_and_the_line
     error = assert_raises(Boto::Web::Compiler::Error) do

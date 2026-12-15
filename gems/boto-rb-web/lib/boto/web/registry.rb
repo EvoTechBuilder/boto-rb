@@ -18,9 +18,9 @@ module Boto
         # of the kits the project's gems ship (kits: from UI.for_project).
         def from_namespace(namespace, locator: TemplateLocator.new, kits: [])
           views = classes_in(namespace, VIEWS_FOLDER, Boto::View)
-          views.each { attach_endpoint!(_1, namespace) }
-          views.each { check_version!(_1, namespace) }
-          components = classes_in(namespace, COMPONENTS_FOLDER, Boto::Component) + kits.flat_map { kit_components(_1) }
+          views.each { attach_endpoint!(it, namespace) }
+          views.each { check_version!(it, namespace) }
+          components = classes_in(namespace, COMPONENTS_FOLDER, Boto::Component) + kits.flat_map { kit_components(it) }
           new(components:, views:, locator:, kits:)
         end
 
@@ -88,7 +88,7 @@ module Boto
         @views = views.dup.freeze
         @locator = locator
         @kits = kits.dup.freeze
-        @views.each { check_template!(_1) }
+        @views.each { check_template!(it) }
         @by_selector = index_components(@components)
         freeze
       end
@@ -119,7 +119,7 @@ module Boto
         kit ? kit.selector_for(klass.definition.selector) : klass.definition.selector
       end
 
-      def kit_for(klass) = @kits.find { _1.owns?(klass) }
+      def kit_for(klass) = @kits.find { it.owns?(klass) }
 
       # A view is a component too: found under Components it would pass for one, so it is refused here.
       def check_component!(klass)

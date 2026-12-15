@@ -50,7 +50,7 @@ module Boto
       end
 
       def without_comment_lines(text)
-        text.split("\n").reject { COMMENT_LINE.match?(_1) }.join("\n")
+        text.split("\n").reject { COMMENT_LINE.match?(it) }.join("\n")
       end
 
       def path_param(env, key) = env[Boto::App::PATH_PARAMS_KEY].fetch(key)

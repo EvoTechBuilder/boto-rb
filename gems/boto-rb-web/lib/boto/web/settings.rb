@@ -8,7 +8,7 @@ module Boto
       SNAPSHOT_TTL_MESSAGE = "web: snapshot_ttl must be a positive Integer (seconds)"
       # Reserved for the WebSocket transport (proposal 0050); HTTP with SSE is the only one today.
       TRANSPORTS = %i[http].freeze
-      TRANSPORT_MESSAGE = "web: transport must be one of #{TRANSPORTS.map(&:inspect).join(", ")}".freeze
+      TRANSPORT_MESSAGE = "web: transport must be one of #{TRANSPORTS.map(&:inspect).join(', ')}".freeze
 
       attr_reader :snapshot_ttl, :transport
 

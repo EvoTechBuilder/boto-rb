@@ -35,14 +35,15 @@ module Boto
 
       def parse(json)
         envelope = load_object(json)
-        raise UnsupportedVersion, "version #{envelope["v"].inspect} is not #{VERSION}" unless envelope["v"] == VERSION
+        raise UnsupportedVersion, "version #{envelope['v'].inspect} is not #{VERSION}" unless envelope["v"] == VERSION
 
         check!(envelope)
         envelope
       end
 
       def result(view:, states:, events:, blocks:, component: nil, browser: [])
-        body = { "v" => VERSION, "kind" => "result", "view" => view, "states" => states, "events" => events, "blocks" => blocks }
+        body = { "v" => VERSION, "kind" => "result", "view" => view, "states" => states, "events" => events,
+                 "blocks" => blocks }
         body["component"] = component if component
         body["browser"] = browser if browser.any?
         body
@@ -66,7 +67,7 @@ module Boto
       end
 
       def check!(envelope)
-        raise BadRequest, "kind must be one of #{KINDS.join(", ")}" unless KINDS.include?(envelope["kind"])
+        raise BadRequest, "kind must be one of #{KINDS.join(', ')}" unless KINDS.include?(envelope["kind"])
         raise BadRequest, "view must be a string" unless envelope["view"].is_a?(String)
         raise BadRequest, "changed must be an object" unless envelope["changed"].is_a?(Hash)
         raise BadRequest, "inputs must be an object" unless envelope.fetch("inputs", {}).is_a?(Hash)
@@ -78,7 +79,10 @@ module Boto
       def check_path!(envelope)
         path = envelope["path"]
         raise BadRequest, "path must be an array of strings" unless path.is_a?(Array) && path.all?(String)
-        raise BadRequest, "component is missing" if !path.empty? && envelope["kind"] != "mount" && !envelope["component"].is_a?(String)
+        return unless !path.empty? && envelope["kind"] != "mount" && !envelope["component"].is_a?(String)
+
+        raise BadRequest,
+              "component is missing"
       end
 
       def check_kind!(envelope)

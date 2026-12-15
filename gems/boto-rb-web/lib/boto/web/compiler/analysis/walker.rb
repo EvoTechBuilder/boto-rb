@@ -45,7 +45,9 @@ module Boto
 
           private
 
-          def visit_all(nodes, locals) = Nesting.new(registry: @registry, path: @path).call(nodes).map { visit(_1, locals) }
+          def visit_all(nodes, locals)
+            Nesting.new(registry: @registry, path: @path).call(nodes).map { visit(it, locals) }
+          end
 
           def visit(node, locals)
             case node
@@ -86,7 +88,9 @@ module Boto
 
           def markup(text, locals)
             pieces = Directives.split(text.html, path: @path, line: text.line)
-            Analysis::Markup.new(pieces: pieces.each_with_index.map { |piece, index| annotate(piece, pieces[index + 1], locals) })
+            Analysis::Markup.new(pieces: pieces.each_with_index.map do |piece, index|
+              annotate(piece, pieces[index + 1], locals)
+            end)
           end
 
           def annotate(piece, following, locals)
@@ -101,7 +105,7 @@ module Boto
 
           def annotated(tag, locals)
             child = @registry.component_for(tag.name)
-            attributes = tag.attributes.map { attribute(_1, tag, locals) }
+            attributes = tag.attributes.map { attribute(it, tag, locals) }
             tag.with(attributes:, child:, slot: child && claim_slot(tag.name))
           end
 
@@ -177,7 +181,7 @@ module Boto
           def read(source, locals, line)
             scope = scope_for(locals)
             reads = Deps.of(source, scope)
-            [@root, *@frames].each { _1.deps |= reads }
+            [@root, *@frames].each { it.deps |= reads }
             result = Expression.compile(source, scope)
             return result unless result.equal?(Expression::SERVER)
 
@@ -188,7 +192,7 @@ module Boto
 
           # The outermost each around the expression, else the innermost if, else the root.
           def mark_owner
-            owner = @frames.find { _1.kind == :each } || @frames.last || @root
+            owner = @frames.find { it.kind == :each } || @frames.last || @root
             owner.marked = true
           end
 
