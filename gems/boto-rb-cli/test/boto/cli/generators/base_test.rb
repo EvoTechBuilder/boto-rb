@@ -19,7 +19,8 @@ class Boto::CLI::Generators::BaseTest < Minitest::Test
 
       assert_includes files, ".gitignore"
       assert_includes files, ".ruby-version"
-      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile bin/boto bin/console bin/dev bin/setup],
+      assert_equal %w[.dockerignore .gitignore .rubocop.yml .ruby-version AGENTS.md Botofile Gemfile
+                      bin/boto bin/console bin/dev bin/setup],
                    files.sort
       assert_equal "4.0.0", File.read(File.join(target, ".ruby-version")).strip
       assert_includes File.read(File.join(target, "Botofile")), %(solution "shop")

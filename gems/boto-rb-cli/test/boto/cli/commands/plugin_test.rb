@@ -6,13 +6,14 @@ require "open3"
 require "rbconfig"
 require "stringio"
 require "tmpdir"
+require "yaml"
 
 # Named outside Commands: any constant there is listed as a command by the runner.
 class Boto::CLI::PluginCommandTest < Minitest::Test
   ROOT_GEMFILE = File.expand_path("../../../../../../Gemfile", __dir__)
   LOAD_TESTS = 'Dir[File.join(ARGV[0], "test/**/*_test.rb")].sort.each { |file| require file }'
   BASE_FILES = %w[
-    .gitignore CHANGELOG.md Gemfile LICENSE README.md Rakefile boto-rb-gateway.gemspec
+    .gitignore .rubocop.yml CHANGELOG.md Gemfile LICENSE README.md Rakefile boto-rb-gateway.gemspec
     lib/boto/gateway.rb lib/boto/gateway/version.rb test/test_helper.rb
   ].freeze
 
@@ -37,6 +38,18 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
 
     minor = Boto::CLI::VERSION.split(".").first(2).join(".")
     assert_includes read("boto-rb-gateway", "boto-rb-gateway.gemspec"), %(spec.add_dependency "boto-rb", "~> #{minor}.0")
+  end
+
+  def test_gem_inherits_the_boto_style_and_brings_boto_rb_cli_to_its_bundle
+    generate("boto-rb-gateway")
+
+    config = YAML.load_file(File.join(@cwd, "boto-rb-gateway", ".rubocop.yml"))
+    assert_equal({ "boto-rb-cli" => "config/rubocop.yml" }, config["inherit_gem"])
+
+    gemfile = read("boto-rb-gateway", "Gemfile")
+    minor = Boto::CLI::VERSION.split(".").first(2).join(".")
+    assert_includes gemfile, %(  gem "boto-rb-cli", "~> #{minor}.0", require: false)
+    assert_includes gemfile, %(  gem "rubocop", "~> 1.93", require: false)
   end
 
   def test_entry_file_ignores_templates_and_declares_the_module

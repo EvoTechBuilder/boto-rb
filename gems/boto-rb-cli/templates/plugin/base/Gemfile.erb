@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+source "https://rubygems.org"
+
+gemspec
+
+gem "rake"
+gem "minitest"
+
+# Style (.rubocop.yml): bundle exec rubocop. inherit_gem needs boto-rb-cli, which the gem does not depend on.
+group :development, :test do
+  gem "boto-rb-cli", "<%= boto_requirement %>", require: false
+  gem "rubocop", "~> 1.93", require: false
+  gem "rubocop-minitest", "~> 0.41", require: false
+  gem "rubocop-performance", "~> 1.27", require: false
+end

@@ -25,8 +25,29 @@ class Boto::CLI::NewCommandTest < Minitest::Test
     Dir.mktmpdir do |cwd|
       new_command(["shop"], cwd: cwd).call
 
-      assert_equal %w[.dockerignore .gitignore .ruby-version AGENTS.md Botofile Gemfile Gemfile.projects bin],
+      assert_equal %w[.dockerignore .gitignore .rubocop.yml .ruby-version AGENTS.md Botofile Gemfile Gemfile.projects
+                      bin],
                    Dir.children(File.join(cwd, "shop")).sort
+    end
+  end
+
+  def test_rubocop_config_inherits_the_boto_style_of_the_cli
+    Dir.mktmpdir do |cwd|
+      new_command(["shop"], cwd: cwd).call
+
+      config = YAML.load_file(File.join(cwd, "shop", ".rubocop.yml"))
+      assert_equal({ "boto-rb-cli" => "config/rubocop.yml" }, config["inherit_gem"])
+    end
+  end
+
+  def test_generated_gemfile_declares_rubocop_for_development_and_test
+    Dir.mktmpdir do |cwd|
+      new_command(["shop"], cwd: cwd).call
+
+      gemfile = File.read(File.join(cwd, "shop", "Gemfile"))
+      assert_includes gemfile, "group :development, :test do\n  gem \"rubocop\", \"~> 1.93\", require: false\n"
+      assert_includes gemfile, %(  gem "rubocop-minitest", "~> 0.41", require: false)
+      assert_includes gemfile, %(  gem "rubocop-performance", "~> 1.27", require: false)
     end
   end
 

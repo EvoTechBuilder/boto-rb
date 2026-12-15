@@ -3,6 +3,13 @@ source "https://rubygems.org"
 gem "boto-rb", "~> <%= boto_version %>", require: "boto"
 gem "boto-rb-cli", "~> <%= boto_version %>", require: "boto/cli"
 
+# Style for the whole solution (.rubocop.yml): bundle exec rubocop
+group :development, :test do
+  gem "rubocop", "~> 1.93", require: false
+  gem "rubocop-minitest", "~> 0.41", require: false
+  gem "rubocop-performance", "~> 1.27", require: false
+end
+
 # Project tests run on Minitest, a bundled gem: Bundler only loads it when the Gemfile lists it.
 group :test do
   gem "minitest", "~> 6.0"
