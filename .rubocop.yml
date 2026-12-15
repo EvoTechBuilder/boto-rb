@@ -1,0 +1,18 @@
+inherit_from:
+  - gems/boto-rb-cli/config/rubocop.yml
+
+# Adds these exclusions to the ones of the shared config instead of replacing them.
+inherit_mode:
+  merge:
+    - Exclude
+
+AllCops:
+  # The minimum Ruby of the gemspecs, not the .ruby-version used for development.
+  TargetRubyVersion: 3.4
+  Exclude:
+    - "site/**/*"
+    - "examples/**/*"
+    - "spikes/**/*"
+    - "benchmarks/results/**/*"
+    - "**/node_modules/**/*"
+    - "**/vendor/**/*"

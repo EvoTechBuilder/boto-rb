@@ -19,6 +19,9 @@ gemspec path: "gems/boto-rb-telemetry"
 gem "rake", "~> 13.0"
 gem "minitest", "~> 6.0"
 gem "pg", "~> 1.5"
+gem "rubocop", "~> 1.93", require: false
+gem "rubocop-minitest", "~> 0.41", require: false
+gem "rubocop-performance", "~> 1.27", require: false
 
 # The e2e fixture's shop project (gems/boto-rb-web/test/e2e/fixture) uses this test-only UI kit; the group is the one boto bundle gives a project.
 group :boto_project_shop do

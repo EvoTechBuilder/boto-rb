@@ -4,6 +4,11 @@ GEM_DIRS = %w[gems/boto-rb gems/boto-rb-telemetry gems/boto-rb-cli gems/boto-rb-
 
 task default: :test
 
+desc "Run RuboCop over the repository (not part of test)"
+task :rubocop do
+  sh "bundle exec rubocop"
+end
+
 desc "Run the test suite of every gem"
 task :test do
   GEM_DIRS.each do |dir|

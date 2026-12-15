@@ -1,0 +1,56 @@
+# Boto's RuboCop style, inherited by the repository and by every solution that boto new creates
+# (inherit_gem: { boto-rb-cli: config/rubocop.yml }). Exclusions follow the solution layout.
+plugins:
+  - rubocop-minitest
+  - rubocop-performance
+
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "Gemfile.projects"
+    - "**/tmp/**/*"
+    - "apps/*/storage/**/*"
+    - "libs/*/storage/**/*"
+    - "workers/*/storage/**/*"
+    - "**/node_modules/**/*"
+    - "**/vendor/**/*"
+    - "**/dist/**/*"
+    - "apps/*/src/api/**/*"
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/FrozenStringLiteralComment:
+  EnforcedStyle: always
+
+Layout/LineLength:
+  Max: 120
+
+Style/Documentation:
+  Enabled: false
+
+Metrics:
+  Enabled: false
+
+# Metric-like: how many assertions a test makes is a judgement call, as with the Metrics group.
+Minitest/MultipleAssertions:
+  Enabled: false
+
+# Short tests without a blank line before the assertion are the house style.
+Minitest/EmptyLineBeforeAssertionMethods:
+  Enabled: false
+
+# Boto generates the compact form (class Shop::Orders::Show) and Zeitwerk accepts both.
+Style/ClassAndModuleChildren:
+  Enabled: false
+
+# Tests define helper classes next to the test; Zeitwerk needs one constant per file only in loaded code.
+Style/OneClassPerFile:
+  Exclude:
+    - "**/test/**/*"
+
+# assert_raises(Error) { ... } is the Minitest idiom.
+Lint/AmbiguousBlockAssociation:
+  Exclude:
+    - "**/test/**/*"

@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
 
-  spec.files = Dir["lib/**/*.rb"] + ["LICENSE"] + Dir["exe/*"] + Dir.glob("templates/**/*", File::FNM_DOTMATCH).select { |path| File.file?(path) }
+  spec.files = Dir["lib/**/*.rb"] + Dir["config/**/*.yml"] + ["LICENSE"] + Dir["exe/*"] + Dir.glob("templates/**/*", File::FNM_DOTMATCH).select { |path| File.file?(path) }
   spec.bindir = "exe"
   spec.executables = ["boto"]
   spec.require_paths = ["lib"]
