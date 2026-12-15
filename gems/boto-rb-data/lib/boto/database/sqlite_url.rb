@@ -17,7 +17,7 @@ module Boto
         "#{SCHEME}#{File.join(project_dir.to_s, path_of(url))}"
       end
 
-      # The url boto-rb-orm reads for a file path; the memory form keeps the pool at one connection.
+      # The url Boto::Orm reads for a file path; the memory form keeps the pool at one connection.
       def self.from_path(path) = path == MEMORY_PATH ? MEMORY_URL : "#{SCHEME}#{path}"
 
       # Creates the folder of a file database, so the first connection does not fail on a fresh checkout.

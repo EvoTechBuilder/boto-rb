@@ -13,7 +13,7 @@ module Boto
       MYSQL_SCHEMES = %w[mysql mysql2 trilogy].freeze
       MEMORY_PATHS = [":memory:", ":memory"].freeze
       MEMORY_DATABASE = ":memory:"
-      MYSQL_MESSAGE = "MySQL is not supported by boto-rb-orm: use SQLite or PostgreSQL"
+      MYSQL_MESSAGE = "MySQL is not supported by Boto::Orm: use SQLite or PostgreSQL"
       USERINFO_PASSWORD = %r{(\A[a-z][a-z0-9+.-]*://[^:/@]*:)[^/]*@}i
       QUERY_PASSWORD = /([?&]password=)[^&]*/i
       MASKED = "***"

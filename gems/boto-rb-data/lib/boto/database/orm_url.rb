@@ -5,7 +5,7 @@ require "uri"
 
 module Boto
   module Database
-    # Builds the one url that boto-rb-orm reads from a database.yml block: its url, its separate fields, or both.
+    # Builds the one url that Boto::Orm reads from a database.yml block: its url, its separate fields, or both.
     # The fields win over the url. pool_timeout is not part of the url.
     class OrmUrl
       POSTGRES_ADAPTERS = %w[postgres postgresql].freeze

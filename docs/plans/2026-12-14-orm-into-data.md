@@ -2,7 +2,7 @@
 
 Proposta: [0071](../proposals/0071-boto-rb-orm.md), emenda de 2026-12-14.
 
-Status: aprovado
+Status: **concluído** (2026-12-14). A camada `Boto::Orm` vive em `gems/boto-rb-data/lib/boto/orm/`; a `boto-rb-orm` nunca chegou ao RubyGems. Desvios: o gemspec da `boto-rb-data` também declara o `zeitwerk`, que vinha da orm; os locks dos exemplos foram editados à mão (o `bundle lock` pedia uma plataforma que eles não têm), e o checksum da `boto-rb-data` neles é regravado no release.
 
 ## Objetivo
 

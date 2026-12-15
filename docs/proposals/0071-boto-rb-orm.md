@@ -1,7 +1,7 @@
 # 0071: `boto-rb-orm`, a camada de banco do Boto no lugar do Sequel
 
 Status: implementada; emenda de 2026-12-14 (a camada vai para dentro da
-`boto-rb-data`) aprovada
+`boto-rb-data`) implementada
 
 ## Emenda (2026-12-14): a camada de banco dentro da `boto-rb-data`
 
