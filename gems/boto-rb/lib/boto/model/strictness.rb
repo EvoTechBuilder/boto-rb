@@ -16,14 +16,16 @@ module Boto
         Boto::Boolean => "must be true or false",
         Boto::Attachment => "must be a Boto::Attachment",
         Date => "must be a Date",
-        Time => "must be a Time"
+        Time => "must be a Time",
+        Boto::LocalTime => "must be a Time"
       }.freeze
 
       # Types whose Ruby class does not say what they accept, so they need their own check.
       CUSTOM_CHECKS = {
         Boto::Uuid => ->(value) { Boto::Uuid.valid?(value) },
         Boto::Json => ->(value) { value.is_a?(Hash) || value.is_a?(Array) },
-        Boto::Boolean => ->(value) { value.equal?(true) || value.equal?(false) }
+        Boto::Boolean => ->(value) { value.equal?(true) || value.equal?(false) },
+        Boto::LocalTime => ->(value) { value.is_a?(Time) }
       }.freeze
 
       def self.accepts?(type, value)

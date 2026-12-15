@@ -54,6 +54,12 @@ module Boto
         assert_equal "must be a Boto::Attachment", Strictness::MESSAGES.fetch(Boto::Attachment)
       end
 
+      def test_local_time_accepts_only_a_time
+        assert Strictness.accepts?(Boto::LocalTime, Time.utc(2026, 12, 12, 13))
+        refute Strictness.accepts?(Boto::LocalTime, "2026-12-12T10:00")
+        assert_equal "must be a Time", Strictness::MESSAGES.fetch(Boto::LocalTime)
+      end
+
       def test_every_scalar_type_has_a_message
         assert_equal Types::Scalar::DEFINITIONS.keys.sort_by(&:to_s), Strictness::MESSAGES.keys.sort_by(&:to_s)
       end

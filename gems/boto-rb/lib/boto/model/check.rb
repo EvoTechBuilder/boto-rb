@@ -7,6 +7,9 @@ module Boto
       REQUIRED_MESSAGE = "is required"
       UNKNOWN_MESSAGE = "is not a field"
 
+      # A LocalTime is stored in the zone in use; every other type is stored as it came.
+      STORED = { Boto::LocalTime => ->(value) { Boto::TimeZone.current.at(value) } }.freeze
+
       module_function
 
       def field(definition, attrs, errors)
@@ -16,10 +19,15 @@ module Boto
       # Checks a value as given, so a foreign key taken from a loaded relationship is checked the same way.
       def value(definition, input, errors)
         message = violation(definition, input)
-        return input unless message
+        return stored(definition.type, input) unless message
 
         errors << { field: definition.name, message: }
         nil
+      end
+
+      def stored(type, value)
+        conversion = STORED[type]
+        conversion ? conversion.call(value) : value
       end
 
       def unknown_keys(attrs, names, errors)

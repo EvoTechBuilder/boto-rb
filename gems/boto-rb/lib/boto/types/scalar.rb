@@ -16,6 +16,11 @@ module Boto
       STRING_JSON = { "type" => "string" }.freeze
       DATE_JSON = { "type" => "string", "format" => "date" }.freeze
       TIME_JSON = { "type" => "string", "format" => "date-time" }.freeze
+      # A lambda: the schema is built at boot, and the application zone is only final after the configuration.
+      LOCAL_TIME_JSON = lambda {
+        TIME_JSON.merge("x-boto-time-zone" => Boto::TimeZone.application.name).freeze
+      }
+      LOCAL_TIME_DUMPER = ->(value) { Boto::TimeZone.current.at(value).iso8601(3) }
       DECIMAL_JSON = { "type" => "string", "format" => "decimal" }.freeze
       UUID_JSON = { "type" => "string", "format" => "uuid" }.freeze
       # A type array is valid in OpenAPI 3.1 and 3.2 (JSON Schema 2020-12), so no version switch is needed.
@@ -63,6 +68,10 @@ module Boto
         Time => Definition.new(
           coercer: Coercion.method(:time), message: "must be a date-time (ISO 8601 with time zone)",
           json: TIME_JSON, dumper: TIME_DUMPER, unit: nil
+        ),
+        Boto::LocalTime => Definition.new(
+          coercer: Coercion.method(:local_time), message: "must be a date-time (ISO 8601)",
+          json: LOCAL_TIME_JSON, dumper: LOCAL_TIME_DUMPER, unit: nil
         )
       }.freeze
 
@@ -77,7 +86,8 @@ module Boto
       def initialize(definition, constraints)
         @definition = definition
         @constraints = constraints
-        @json_schema = definition.json.merge(constraints.json_keywords).freeze
+        json = definition.json.respond_to?(:call) ? definition.json.call : definition.json
+        @json_schema = json.merge(constraints.json_keywords).freeze
         freeze
       end
 
