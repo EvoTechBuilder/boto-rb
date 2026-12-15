@@ -1,6 +1,36 @@
 # 0071: `boto-rb-orm`, a camada de banco do Boto no lugar do Sequel
 
-Status: implementada
+Status: implementada; emenda de 2026-12-14 (a camada vai para dentro da
+`boto-rb-data`) aprovada
+
+## Emenda (2026-12-14): a camada de banco dentro da `boto-rb-data`
+
+A `boto-rb-orm` sai como gem e o código dela passa a viver na
+`boto-rb-data`, com o mesmo namespace `Boto::Orm`
+(`gems/boto-rb-data/lib/boto/orm/`). A API desta proposta não muda: quem
+usa `Boto::Orm.connect`, `pool.query`, `Boto::Orm::Error` ou
+`Boto::Orm::Decoder` segue igual; só o `require "boto/orm"` isolado deixa
+de existir (vale o `require "boto/database"`).
+
+**Por quê.** A separação foi decidida para o management-ui usar a camada
+sem puxar o Repository, e isso não aconteceu: o management-ui depende da
+`boto-rb-data` (usa o `Migrator` e o `Connections`), e o único gemspec que
+declara a `boto-rb-orm` é o da `boto-rb-data`. A gem também não isola uma
+dependência opcional (`pg` e `sqlite3` ficam fora dos dois gemspecs, como
+antes). Ela nunca foi publicada (sai na 3.0, ainda sem tag): juntar agora
+não quebra ninguém e tira uma gem do release (versão, CI, trusted
+publisher no RubyGems).
+
+**O que fica.** As camadas continuam separadas por pasta e namespace:
+`Boto::Orm` não usa nada do core nem do Repository (um teste confere), e os
+testes de alocação do pool, do adapter e do compilador seguem com ela. Se
+um dia alguém precisar da camada sem o Repository, separar de novo é mover
+a pasta.
+
+**Compatibilidade.** Nenhuma para quem está na 2.x: a `boto-rb-orm` nunca
+saiu. No CHANGELOG da 3.0, a linha da gem nova vira uma linha da
+`boto-rb-data` (a camada de banco própria dentro dela).
+
 
 ## Problema
 
@@ -267,6 +297,8 @@ pool.instrument { |sql, seconds| ... }  # o QueryHook do :telemetry
 
 Gem nova `gems/boto-rb-orm/` (`Boto::Orm`), sem depender do core
 (`boto-rb`); a `boto-rb-data` passa a depender dela no lugar do `sequel`.
+(Emenda de 2026-12-14: a pasta vai para `gems/boto-rb-data/lib/boto/orm/`,
+sem gem própria; veja a emenda no começo.)
 `sqlite3` e `pg` ficam fora do gemspec, como hoje: o projeto declara o driver
 no próprio Gemfile.
 
@@ -426,8 +458,10 @@ página do query builder (en e pt-BR) e o guia de migração 2.x -> 3.0.
   compilar o SQL no boot.
 - **ActiveRecord:** estado global, pesado, e a mesma dependência grande.
 - **ROM:** roda sobre o Sequel.
-- **Reescrever dentro da `boto-rb-data`:** mistura driver com Repository;
-  a gem separada serve ao management-ui sem puxar o Repository.
+- **Reescrever dentro da `boto-rb-data`:** descartada no começo (misturaria
+  driver com Repository; a gem separada serviria ao management-ui sem puxar
+  o Repository) e adotada na emenda de 2026-12-14, com as camadas separadas
+  por pasta: o management-ui acabou dependendo da `boto-rb-data`.
 - **Repository como instância injetada (`CardRepository.new.search`):**
   mudaria toda operation que chama um Repository, por um ganho só de escrita.
 - **`method_missing` na classe para achar o método:** custa a cada chamada e
