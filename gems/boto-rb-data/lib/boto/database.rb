@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "boto"
-require "boto/orm"
 require "zeitwerk"
 
 loader = Zeitwerk::Loader.for_gem_extension(Boto)
@@ -9,6 +8,8 @@ loader = Zeitwerk::Loader.for_gem_extension(Boto)
 loader.ignore("#{__dir__}/auto_plugins")
 # The error classes stay Boto::Repository::NotFound and so on (public names), so their folder is collapsed.
 loader.collapse("#{__dir__}/repository/errors")
+# Each adapter loads its driver at the top; an app that uses one driver must not load the other.
+loader.do_not_eager_load("#{__dir__}/orm/adapters")
 loader.setup
 
 module Boto

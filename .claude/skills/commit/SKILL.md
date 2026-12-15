@@ -18,7 +18,7 @@ description: Use para criar qualquer commit no repositório do Boto. Segue Conve
 - **type**: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`,
   `chore`, `style` ou `revert`.
 - **scope**: o nome da gem sem o prefixo `boto-rb-` (`boto` para o core,
-  `cli`, `security`, `data`, `orm`, `gateway`, `management-ui`, `redis`, `swaggerui`,
+  `cli`, `security`, `data`, `gateway`, `management-ui`, `redis`, `swaggerui`,
   `scalar`, `telemetry`, `web`, `storage`, `storage-s3`) ou `templates`, `benchmarks`, `docs`, `site`, `examples` ou `ci`. Se a mudança cobre vários escopos, omita o scope.
 - **description**: em inglês, no imperativo, minúscula, sem ponto final, com
   até 72 caracteres. Exemplo: `feat(boto): add radix router`.
