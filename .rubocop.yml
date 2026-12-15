@@ -1,5 +1,7 @@
 inherit_from:
   - gems/boto-rb-cli/config/rubocop.yml
+  # Offenses that predate RuboCop in the repository; fix them, never add to this file.
+  - .rubocop_todo.yml
 
 # Adds these exclusions to the ones of the shared config instead of replacing them.
 inherit_mode:

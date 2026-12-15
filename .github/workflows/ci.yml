@@ -15,8 +15,11 @@ on:
       - ".ruby-version"
       - ".github/workflows/ci.yml"
       - "benchmarks/**"
+      # The lint job reads the RuboCop config (the CLI's config and the project's todo).
+      - ".rubocop.yml"
+      - ".rubocop_todo.yml"
   pull_request:
-    # Same list as push: changes outside it cannot change test or benchmark results.
+    # Same list as push: changes outside it cannot change test, benchmark or lint results.
     paths:
       - "gems/**"
       - "Gemfile"
@@ -25,6 +28,8 @@ on:
       - ".ruby-version"
       - ".github/workflows/ci.yml"
       - "benchmarks/**"
+      - ".rubocop.yml"
+      - ".rubocop_todo.yml"
 
 permissions:
   contents: read
@@ -34,6 +39,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The code of every project and gem must have no RuboCop offense; .rubocop_todo.yml lists the ones still waiting.
+  lint:
+    name: lint (rubocop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: .ruby-version
+          bundler-cache: true
+
+      - name: Run RuboCop
+        run: bundle exec rake rubocop
+
   test:
     name: test (ruby ${{ matrix.ruby }}, yjit ${{ matrix.yjit }})
     runs-on: ubuntu-latest
@@ -238,9 +259,9 @@ jobs:
 
   publish:
     name: publish to RubyGems
-    # Only version tags publish, and only after every test job passed. It runs next to the benchmark.
+    # Only version tags publish, and only after every test job and the lint passed. It runs next to the benchmark.
     if: github.ref_type == 'tag'
-    needs: test
+    needs: [test, lint]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Protection rules on this environment (required reviewers) can gate every release.
