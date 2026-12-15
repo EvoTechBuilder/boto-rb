@@ -187,5 +187,56 @@ module Boto
         assert_equal SAO_PAULO, TimeZone.current.name
       end
     end
+
+    # The cached offset path must agree with TZInfo on every hour around the old Sao Paulo transitions.
+    def test_local_agrees_with_tzinfo_across_daylight_saving_years
+      zone = TimeZone.find(SAO_PAULO)
+      tzinfo = zone.tzinfo
+      start = Time.utc(2018, 1, 1)
+      (0...(2 * 365 * 24)).each do |hour|
+        clock = start + (hour * 3600)
+        expected = begin
+          tzinfo.local_to_utc(clock, true)
+        rescue TZInfo::PeriodNotFound
+          nil
+        end
+        assert_local_matches(zone, clock, expected)
+      end
+    end
+
+    def test_at_and_local_allocate_one_time_away_from_a_transition
+      zone = TimeZone.find(SAO_PAULO)
+      time = Time.utc(2026, 12, 12, 13)
+      zone.at(time)
+      zone.local(2026, 12, 12, 10)
+
+      assert_operator allocations { zone.at(time) }, :<=, 1
+      assert_operator allocations { zone.local(2026, 12, 12, 10) }, :<=, 3
+    end
+
+    private
+
+    def assert_local_matches(zone, clock, expected)
+      args = [clock.year, clock.month, clock.day, clock.hour]
+      if expected.nil?
+        assert_raises(TimeZone::InvalidTime) { zone.local(*args) }
+      else
+        local = zone.local(*args)
+
+        assert_equal expected, local, clock.inspect
+        assert_equal zone.tzinfo.utc_to_local(expected).utc_offset, local.utc_offset
+      end
+    end
+
+    # The first run of a measured line allocates a harness object, so the window is repeated and the last is kept.
+    def allocations(&)
+      Array.new(2) { window(&) }.last
+    end
+
+    def window
+      before = GC.stat(:total_allocated_objects)
+      yield
+      GC.stat(:total_allocated_objects) - before
+    end
   end
 end

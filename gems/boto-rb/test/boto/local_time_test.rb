@@ -84,7 +84,7 @@ module Boto
       TimeZone.use(SAO_PAULO) do
         assert_equal "2026-12-12T10:00:00.000-03:00", type.dump(time)
       end
-      assert_equal "2026-12-12T13:00:00.000+00:00", type.dump(time)
+      assert_equal "2026-12-12T13:00:00.000Z", type.dump(time)
     end
 
     def test_json_schema_carries_the_application_zone_name
@@ -118,6 +118,29 @@ module Boto
 
       assert_equal 422, error.status
       assert_equal [{ param: "starts_at", message: INVALID_MESSAGE }], error.errors
+    end
+
+    # The offset form costs at most one object over Time's own coercion.
+    def test_coercion_allocates_at_most_one_object_over_time
+      time_type = Types.build(Time)
+      local_type = Types.build(LocalTime)
+      input = "2026-12-12T13:00:00Z"
+      TimeZone.use(SAO_PAULO) do
+        3.times { time_type.coerce(input) && local_type.coerce(input) }
+
+        assert_operator allocations { local_type.coerce(input) }, :<=, allocations { time_type.coerce(input) } + 1
+      end
+    end
+
+    # The first run of a measured line allocates a harness object, so the window is repeated and the last is kept.
+    def allocations(&)
+      Array.new(2) { window(&) }.last
+    end
+
+    def window
+      before = GC.stat(:total_allocated_objects)
+      yield
+      GC.stat(:total_allocated_objects) - before
     end
   end
 end

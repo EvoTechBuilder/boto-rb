@@ -15,6 +15,7 @@ module Boto
       TIME_FORMAT = /\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})\z/
       # Offset optional: without one the time is read in the zone in use. Seconds optional too, as in the
       # examples of the time zone proposal.
+      ZERO_BYTE = "0".ord
       UTC_DESIGNATOR = "Z"
       UTC_OFFSET = "+00:00"
       LOCAL_TIME_FORMAT = /\A(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})T(?<hour>\d{2}):(?<minute>\d{2})
@@ -97,27 +98,55 @@ module Boto
       end
 
       def local_time_from_string(value, zone)
-        match = LOCAL_TIME_FORMAT.match(value)
-        return unless match && Date.valid_date?(match[:year].to_i, match[:month].to_i, match[:day].to_i)
-        return zone.at(zoned_time(match)) if match[:offset]
+        return full_time(value, zone) if TIME_FORMAT.match?(value)
 
-        zone.local(*local_time_parts(match))
+        match = LOCAL_TIME_FORMAT.match(value)
+        return unless match
+        return wall_clock(match, zone) unless match[:offset]
+
+        time = zoned_time(match)
+        zone.at(time) if time
       rescue Boto::TimeZone::InvalidTime
         raise Invalid.single("must be a valid time in #{zone.name}")
       rescue ArgumentError
         nil
       end
 
-      # Seconds may carry a fraction, which the zone takes as a Rational.
-      def local_time_parts(match)
-        [match[:year], match[:month], match[:day], match[:hour], match[:minute]].map(&:to_i) +
-          [(match[:second] || 0).to_r]
+      # Each part is read once: a MatchData lookup allocates the String.
+      def wall_clock(match, zone)
+        year = match[:year].to_i
+        month = match[:month].to_i
+        day = match[:day].to_i
+        return unless Date.valid_date?(year, month, day)
+
+        zone.local(year, month, day, match[:hour].to_i, match[:minute].to_i, seconds(match[:second]))
       end
 
-      # Time.iso8601 needs seconds, and the pattern makes them optional; Time.new takes the offset as written.
+      # A fraction keeps its digits as a Rational; whole seconds stay an Integer.
+      def seconds(text)
+        return 0 unless text
+
+        text.include?(".") ? text.to_r : text.to_i
+      end
+
+      # The common shape (seconds and offset) goes through Time.iso8601, the cheapest parse. Time.iso8601 rolls an
+      # impossible day over (02-30 becomes 03-02), so the day it read is compared with the written one, by bytes.
+      def full_time(value, zone)
+        time = Time.iso8601(value)
+        zone.at(time) if time.day == ((value.getbyte(8) - ZERO_BYTE) * 10) + value.getbyte(9) - ZERO_BYTE
+      rescue ArgumentError
+        nil
+      end
+
+      # An offset without seconds ("10:00-03:00"), which Time.iso8601 refuses; Time.new takes the offset as written.
       def zoned_time(match)
+        year = match[:year].to_i
+        month = match[:month].to_i
+        day = match[:day].to_i
+        return unless Date.valid_date?(year, month, day)
+
         offset = match[:offset].sub(UTC_DESIGNATOR, UTC_OFFSET)
-        Time.new(*local_time_parts(match), offset)
+        Time.new(year, month, day, match[:hour].to_i, match[:minute].to_i, seconds(match[:second]), offset)
       end
     end
   end
