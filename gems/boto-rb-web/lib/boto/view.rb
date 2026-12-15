@@ -102,7 +102,8 @@ module Boto
     end
 
     def initialize(inputs, states = {}, invoker: nil)
-      super
+      # The explicit form saves one allocation per view: a bare super rebuilds the keyword hash.
+      super(inputs, states, invoker:) # rubocop:disable Style/SuperArguments
       @loading = false
     end
 
