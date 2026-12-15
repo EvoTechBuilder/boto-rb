@@ -11,7 +11,9 @@ class Menu::OrderTotal < Boto::Operation
 
   def call
     return failure(:empty_order, "an order needs at least one item") if @lines.empty?
-    return failure(:invalid_line, "each line needs a price >= 0 and a quantity >= 1") unless @lines.all? { valid_line?(_1) }
+    return failure(:invalid_line, "each line needs a price >= 0 and a quantity >= 1") unless @lines.all? do |line|
+      valid_line?(line)
+    end
 
     success(@lines.sum(BigDecimal("0")) { |line| line[:price] * line[:quantity] }.round(CENTS))
   end
@@ -19,6 +21,7 @@ class Menu::OrderTotal < Boto::Operation
   private
 
   def valid_line?(line)
-    line[:price].is_a?(BigDecimal) && !line[:price].negative? && line[:quantity].is_a?(Integer) && line[:quantity].positive?
+    price, quantity = line.values_at(:price, :quantity)
+    price.is_a?(BigDecimal) && !price.negative? && quantity.is_a?(Integer) && quantity.positive?
   end
 end

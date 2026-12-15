@@ -11,7 +11,7 @@ class Scheduling::Partners::RevokeTest < Minitest::Test
 
     result = revoke(partner[:id], now:)
 
-    assert result.success?
+    assert_predicate result, :success?
     assert_equal now, Scheduling::PartnerRepository.find(partner[:id]).revoked_at
   end
 

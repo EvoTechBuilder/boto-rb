@@ -17,7 +17,7 @@ class Tasks::Boards::Columns::CreateTest < Minitest::Test
     assert_equal 1, json(response)["position"]
   end
 
-  def test_a_stranger_is_403
+  def test_a_stranger_is403
     response = http(:post, "/boards/#{@board.id}/columns", account: new_account, body: { name: "Doing" })
 
     assert_equal 403, response.status

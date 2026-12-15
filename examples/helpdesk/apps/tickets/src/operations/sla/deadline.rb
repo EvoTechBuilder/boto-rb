@@ -6,7 +6,7 @@ class Tickets::Sla::Deadline < Boto::Operation
   HOURS_BY_PRIORITY = { "high" => 4, "normal" => 24, "low" => 72 }.freeze
 
   def call
-    input => {priority:, opened_at:}
+    input => { priority:, opened_at: }
     hours = HOURS_BY_PRIORITY[priority]
     return failure(:unknown_priority, "unknown priority #{priority}") unless hours
 

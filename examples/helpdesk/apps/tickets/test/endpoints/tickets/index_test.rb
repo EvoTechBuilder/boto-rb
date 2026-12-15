@@ -8,7 +8,7 @@ class Tickets::Tickets::IndexTest < Minitest::Test
     mine = new_ticket(customer:)
     new_ticket
 
-    ids = json(http(:get, "/tickets", token: token_for(customer))).map { _1["id"] }
+    ids = json(http(:get, "/tickets", token: token_for(customer))).map { it["id"] }
 
     assert_equal [mine.id], ids
   end

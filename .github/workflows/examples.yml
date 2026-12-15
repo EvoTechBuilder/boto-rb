@@ -68,6 +68,9 @@ jobs:
       - name: Bundle
         run: bundle install
 
+      - name: Style
+        run: bundle exec rubocop
+
       - name: Check
         run: bin/boto check
 

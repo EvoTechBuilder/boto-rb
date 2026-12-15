@@ -7,7 +7,7 @@ class Tickets::PostMessage < Boto::Operation
   include Tickets::Announce
 
   def call
-    input => {ticket_id:, author_id:, text:}
+    input => { ticket_id:, author_id:, text: }
     ticket = ticket_repository.find(ticket_id)
     return failure(:not_found, "ticket #{ticket_id} does not exist") unless ticket
     return failure(:closed, "ticket #{ticket_id} is closed") if ticket.status == Tickets::Ticket::CLOSED

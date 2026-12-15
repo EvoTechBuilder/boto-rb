@@ -6,7 +6,7 @@ class Kitchen::Orders::Queue
 
   def self.call
     Kitchen::OrderRepository.all(order: %i[created_at id])
-                            .reject { _1.status == DELIVERED }
-                            .map { Kitchen::Orders::Present.call(_1) }
+                            .reject { it.status == DELIVERED }
+                            .map { Kitchen::Orders::Present.call(it) }
   end
 end

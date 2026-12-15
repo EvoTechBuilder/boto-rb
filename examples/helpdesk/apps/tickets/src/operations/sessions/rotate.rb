@@ -6,7 +6,7 @@ class Tickets::Sessions::Rotate < Boto::Operation
   repository :user_repository
 
   def call
-    input => {token:, now:}
+    input => { token:, now: }
     Tickets::RefreshTokenRepository.transaction { rotate(token, now) }
   end
 

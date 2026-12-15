@@ -14,6 +14,7 @@ module Tickets::Announce
   end
 
   def announce_message(message, version)
-    publish(Tickets::Channel.ticket(message.ticket_id), :message, Tickets::MessageSchema.serialize(message), id: version)
+    publish(Tickets::Channel.ticket(message.ticket_id), :message, Tickets::MessageSchema.serialize(message),
+            id: version)
   end
 end

@@ -16,7 +16,7 @@ class Kitchen::Views::Login::Show < Boto::View
 
   arg :role, String
   action def fill(role:)
-    account = demo.find { _1.role == role } or return
+    account = demo.find { it.role == role } or return
 
     self.email = account.login
   end

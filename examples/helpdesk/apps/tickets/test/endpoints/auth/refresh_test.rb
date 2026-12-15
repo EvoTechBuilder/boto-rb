@@ -20,7 +20,7 @@ class Tickets::Auth::RefreshTest < Minitest::Test
     assert_equal 200, refresh(new).status
   end
 
-  def test_a_rotated_token_is_401
+  def test_a_rotated_token_is401
     old = login_cookie
     refresh(old)
 
@@ -42,17 +42,17 @@ class Tickets::Auth::RefreshTest < Minitest::Test
     assert_equal 401, refresh(new).status
   end
 
-  def test_an_expired_token_is_401
+  def test_an_expired_token_is401
     expired = stored_refresh(new_user, expires_at: Time.now - 1)
 
     assert_equal 401, refresh(expired).status
   end
 
-  def test_an_unknown_token_is_401
+  def test_an_unknown_token_is401
     assert_equal 401, refresh("not-a-known-token").status
   end
 
-  def test_a_request_without_the_cookie_is_401
+  def test_a_request_without_the_cookie_is401
     assert_equal 401, http(:post, "/auth/refresh").status
   end
 

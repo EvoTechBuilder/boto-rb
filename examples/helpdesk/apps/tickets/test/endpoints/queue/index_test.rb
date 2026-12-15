@@ -8,12 +8,12 @@ class Tickets::Queue::IndexTest < Minitest::Test
     open_ticket = new_ticket
     new_ticket(status: "closed")
 
-    ids = json(http(:get, "/queue", token: token_for(agent))).map { _1["id"] }
+    ids = json(http(:get, "/queue", token: token_for(agent))).map { it["id"] }
 
     assert_equal [open_ticket.id], ids
   end
 
-  def test_a_customer_is_403
+  def test_a_customer_is403
     assert_equal 403, http(:get, "/queue", token: token_for(new_user)).status
   end
 end

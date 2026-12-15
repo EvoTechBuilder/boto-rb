@@ -9,7 +9,7 @@ class Tasks::CardTest < Minitest::Test
       column_id: 1,
       title: "x",
       description: "x",
-      position: 1,
+      position: 1
     }
   end
 
@@ -36,10 +36,10 @@ class Tasks::CardTest < Minitest::Test
   end
 
   def test_title_rejects_more_than_200_characters
-    assert_raises(Boto::Model::Invalid) { Tasks::Card.new(**valid_attributes.merge(title: "x" * 201)) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Card.new(**valid_attributes, title: "x" * 201) }
   end
 
   def test_position_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Tasks::Card.new(**valid_attributes.merge(position: "1")) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Card.new(**valid_attributes, position: "1") }
   end
 end

@@ -20,7 +20,7 @@ class Tickets::Queue::EventsTest < Minitest::Test
 
     state = Tickets::QueueSnapshot.call
 
-    assert_equal [ticket.id], state[:items].map { _1[:id] }
+    assert_equal [ticket.id], state[:items].map { it[:id] }
     assert_equal 1, Tickets::ChannelVersionRepository.current(Tickets::Channel.queue)
   end
 

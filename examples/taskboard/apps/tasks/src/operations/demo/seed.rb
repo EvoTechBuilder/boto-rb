@@ -8,7 +8,7 @@ class Tasks::Demo::Seed < Boto::Operation
   COLUMNS = {
     "To do" => ["Revisar o escopo do sprint", "Escrever o README"],
     "Doing" => ["Montar o quadro"],
-    "Done" => ["Cadastrar as contas demo"],
+    "Done" => ["Cadastrar as contas demo"]
   }.freeze
 
   def initialize(env:)
@@ -17,7 +17,9 @@ class Tasks::Demo::Seed < Boto::Operation
   end
 
   def call
-    return failure(:demo_disabled, "set BOTO_DEMO=1 to seed the demo accounts") unless Tasks::Demo::Accounts.enabled?(@env)
+    unless Tasks::Demo::Accounts.enabled?(@env)
+      return failure(:demo_disabled, "set BOTO_DEMO=1 to seed the demo accounts")
+    end
 
     board = board_repository.find_by(:name, BOARD_NAME) || board_repository.create(name: BOARD_NAME)
     Tasks::Demo::Accounts.all.each { |entry| join(board, upsert_account(entry)) }

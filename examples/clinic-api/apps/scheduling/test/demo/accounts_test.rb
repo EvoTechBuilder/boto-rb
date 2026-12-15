@@ -10,6 +10,6 @@ class Scheduling::Demo::AccountsTest < Minitest::Test
   end
 
   def test_lists_one_partner_key_and_one_administrator
-    assert_equal %w[administrator partner], Scheduling::Demo::Accounts.all.map { _1[:role] }.sort
+    assert_equal %w[administrator partner], Scheduling::Demo::Accounts.all.map { it[:role] }.sort
   end
 end

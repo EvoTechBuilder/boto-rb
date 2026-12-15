@@ -7,15 +7,21 @@ class Sales::Products::CreateTest < Minitest::Test
     Sales::ProductRepository.test_transaction do
       input = %({"name":"Camiseta","price":"49.90"})
 
-      response = Rack::MockRequest.new(APP).post("/products", input:, "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+      response = Rack::MockRequest.new(APP).post("/products",
+                                                 input:,
+                                                 "CONTENT_TYPE" => "application/json",
+                                                 "HTTP_AUTHORIZATION" => "Bearer test-token")
 
       assert_equal 200, response.status
       assert_equal "Camiseta", JSON.parse(response.body)["name"]
     end
   end
 
-  def test_post_invalid_product_is_422
-    response = Rack::MockRequest.new(APP).post("/products", input: %({"price":"abc"}), "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+  def test_post_invalid_product_is422
+    response = Rack::MockRequest.new(APP).post("/products",
+                                               input: %({"price":"abc"}),
+                                               "CONTENT_TYPE" => "application/json",
+                                               "HTTP_AUTHORIZATION" => "Bearer test-token")
 
     assert_equal 422, response.status
   end

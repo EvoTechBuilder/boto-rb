@@ -26,7 +26,7 @@ class Scheduling::Admin::Sessions::CreateTest < Minitest::Test
     assert_equal 200, response.status
   end
 
-  def test_a_wrong_password_is_401
+  def test_a_wrong_password_is401
     admin = new_administrator
 
     assert_equal 401, login(admin.email, "wrong-password").status
@@ -48,7 +48,7 @@ class Scheduling::Admin::Sessions::CreateTest < Minitest::Test
     assert_equal 200, login(admin.email).status
   end
 
-  def test_the_sixth_attempt_per_email_in_a_minute_is_429
+  def test_the_sixth_attempt_per_email_in_a_minute_is429
     admin = new_administrator
 
     5.times { assert_equal 401, login(admin.email, "wrong-password").status }

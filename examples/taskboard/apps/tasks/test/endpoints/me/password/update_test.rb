@@ -27,11 +27,11 @@ class Tasks::Me::Password::UpdateTest < Minitest::Test
     assert_includes response.body, "demo accounts cannot change the password"
   end
 
-  def test_wrong_current_password_is_422
+  def test_wrong_current_password_is422
     assert_equal 422, change(new_account, current: "not-the-password").status
   end
 
-  def test_without_a_token_is_401
+  def test_without_a_token_is401
     response = http(:patch, "/me/password", body: { current_password: PASSWORD, new_password: NEW_PASSWORD })
 
     assert_equal 401, response.status

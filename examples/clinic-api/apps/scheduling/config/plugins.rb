@@ -10,7 +10,8 @@ Boto::Plugin.configure do |plugin|
   plugin.use :telemetry
   # The cors plugin takes the origins Array itself (no lambda), so it is read once here at boot.
   plugin.use :cors, origins: plugin.env.fetch("CORS_ORIGINS", "").split(",")
-  # Partners send X-API-Key; administrators borrow the :admin strategy with authenticate (a JWT signed with ADMIN_JWT_SECRET).
+  # Partners send X-API-Key; administrators borrow the :admin strategy with authenticate
+  # (a JWT signed with ADMIN_JWT_SECRET).
   plugin.use :auth, strategy: Scheduling::Middlewares::Auth::PartnerKey,
                     strategies: {
                       admin: { strategy: :jwt, algorithms: %w[HS256],

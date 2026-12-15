@@ -9,6 +9,6 @@ class Scheduling::V2::Specialties::IndexTest < Minitest::Test
     response = http(:get, "/v2/specialties")
 
     assert_equal 200, response.status
-    assert_includes json(response).map { _1["name"] }, "Pediatria"
+    assert_includes json(response).map { it["name"] }, "Pediatria"
   end
 end

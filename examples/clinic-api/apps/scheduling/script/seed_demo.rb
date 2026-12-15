@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# Boots scheduling (in BOTO_ENV, development by default) and seeds the demo data. bin/setup runs it after the migrations.
+# Boots scheduling (in BOTO_ENV, development by default) and seeds the demo data.
+# bin/setup runs it after the migrations.
 require "boto"
 
 SOLUTION_ROOT = File.expand_path("../../..", __dir__)

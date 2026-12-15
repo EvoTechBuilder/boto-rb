@@ -17,7 +17,7 @@ class KitchenBoardViewTest < Minitest::Test
   # The queue of three orders; each card asks the show endpoint for its own order.
   def board
     orders = [order(GRILL, "grill"), order(COLD, "cold"), order(BOTH, "grill")]
-    invoker = FakeInvoker.new(Kitchen::Orders::Show => ->(id:) { orders.find { _1[:id] == id } })
+    invoker = FakeInvoker.new(Kitchen::Orders::Show => ->(id:) { orders.find { it[:id] == id } })
     Kitchen::Views::Board::Index.build({ orders:, stations: STATIONS }, invoker:)
   end
 

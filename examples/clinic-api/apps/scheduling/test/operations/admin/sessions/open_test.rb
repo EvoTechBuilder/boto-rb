@@ -42,6 +42,6 @@ class Scheduling::Admin::Sessions::OpenTest < Minitest::Test
 
     result = Scheduling::Admin::Sessions::Open.call(input(admin.email), demo_enabled: true)
 
-    assert result.success?
+    assert_predicate result, :success?
   end
 end

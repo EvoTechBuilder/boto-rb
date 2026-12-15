@@ -8,7 +8,7 @@ class Scheduling::Demo::IndexTest < Minitest::Test
     response = http(:get, "/demo", key: nil)
 
     assert_equal 200, response.status
-    assert_equal %w[partner administrator], json(response).map { _1["role"] }
+    assert_equal %w[partner administrator], json(response).map { it["role"] }
     partner = json(response).first
     assert_equal Scheduling::Demo::Accounts::PARTNER_KEY, partner["key"]
   end

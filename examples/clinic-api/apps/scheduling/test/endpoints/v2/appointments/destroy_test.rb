@@ -12,10 +12,10 @@ class Scheduling::V2::Appointments::DestroyTest < Minitest::Test
     assert_equal 200, response.status
     assert_equal 404, http(:get, "/v2/appointments/#{appointment.id}").status
     slots = http(:get, "/v2/doctors/#{doctor.id}/slots?date=2030-01-01")
-    assert_includes json(slots).map { Time.iso8601(_1["starts_at"]) }, Time.utc(2030, 1, 1, 9)
+    assert_includes json(slots).map { Time.iso8601(it["starts_at"]) }, Time.utc(2030, 1, 1, 9)
   end
 
-  def test_a_missing_appointment_is_404
+  def test_a_missing_appointment_is404
     assert_equal 404, http(:delete, "/v2/appointments/999999").status
   end
 end

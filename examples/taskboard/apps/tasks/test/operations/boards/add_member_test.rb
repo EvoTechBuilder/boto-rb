@@ -2,10 +2,12 @@
 
 require "test_helper"
 
+# rubocop:disable Minitest/AssertIncludes -- MembershipRepository.member? is a query, not a collection
 class Tasks::Boards::AddMemberTest < Minitest::Test
   def setup_board
     creator = new_account
-    board = Tasks::Boards::Start.call(Tasks::BoardInputSchema.coerce("name" => "Sprint 1"), account_id: creator.id).value
+    board = Tasks::Boards::Start.call(Tasks::BoardInputSchema.coerce("name" => "Sprint 1"),
+                                      account_id: creator.id).value
     [board, creator]
   end
 
@@ -15,7 +17,7 @@ class Tasks::Boards::AddMemberTest < Minitest::Test
 
     result = Tasks::Boards::AddMember.call(Tasks::MemberInputSchema.coerce("email" => guest.email), board_id: board.id)
 
-    assert result.success?
+    assert_predicate result, :success?
     assert Tasks::MembershipRepository.member?(board_id: board.id, account_id: guest.id)
   end
 
@@ -32,8 +34,11 @@ class Tasks::Boards::AddMemberTest < Minitest::Test
   def test_fails_for_an_unknown_email
     board, _creator = setup_board
 
-    result = Tasks::Boards::AddMember.call(Tasks::MemberInputSchema.coerce("email" => "nobody@example.test"), board_id: board.id)
+    result = Tasks::Boards::AddMember.call(Tasks::MemberInputSchema.coerce("email" => "nobody@example.test"),
+                                           board_id: board.id)
 
     assert_equal :account_not_found, result.failure.code
   end
 end
+
+# rubocop:enable Minitest/AssertIncludes

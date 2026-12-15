@@ -8,7 +8,7 @@ class Tasks::AccountTest < Minitest::Test
       name: "x",
       email: "x",
       password_digest: "x",
-      demo: true,
+      demo: true
     }
   end
 
@@ -35,14 +35,14 @@ class Tasks::AccountTest < Minitest::Test
   end
 
   def test_name_rejects_more_than_120_characters
-    assert_raises(Boto::Model::Invalid) { Tasks::Account.new(**valid_attributes.merge(name: "x" * 121)) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Account.new(**valid_attributes, name: "x" * 121) }
   end
 
   def test_email_rejects_more_than_255_characters
-    assert_raises(Boto::Model::Invalid) { Tasks::Account.new(**valid_attributes.merge(email: "x" * 256)) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Account.new(**valid_attributes, email: "x" * 256) }
   end
 
   def test_password_digest_rejects_more_than_255_characters
-    assert_raises(Boto::Model::Invalid) { Tasks::Account.new(**valid_attributes.merge(password_digest: "x" * 256)) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Account.new(**valid_attributes, password_digest: "x" * 256) }
   end
 end

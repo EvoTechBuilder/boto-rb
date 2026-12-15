@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# The invoker a view gets from a request, as a test double: it answers the endpoint calls with a fixed return or raises a
-# fixed error, keeps the calls it got, and hands the view a browser that keeps the commands of an action.
+# The invoker a view gets from a request, as a test double: it answers the endpoint calls with a
+# fixed return or raises a fixed error, keeps the calls it got, and hands the view a browser
+# that keeps the commands of an action.
 class KitchenViewInvoker
   attr_reader :calls, :browser, :csrf_token
 

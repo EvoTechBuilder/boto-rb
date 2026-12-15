@@ -2,7 +2,8 @@
 
 require "test_helper"
 
-# The layouts through the whole app: the header of the signed-in pages, the bare layout of the login, and the theme cookie.
+# The layouts through the whole app: the header of the signed-in pages, the bare layout of the login,
+# and the theme cookie.
 class KitchenLayoutsTest < Minitest::Test
   def test_the_header_of_a_signed_in_page_has_the_user_the_logout_form_and_the_theme
     cookie, _csrf = session_for(new_user)

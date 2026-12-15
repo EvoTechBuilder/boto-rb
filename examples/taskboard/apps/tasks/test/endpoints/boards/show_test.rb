@@ -16,11 +16,11 @@ class Tasks::Boards::ShowTest < Minitest::Test
     assert_equal "Sprint 1", json(response)["name"]
   end
 
-  def test_a_stranger_is_403
+  def test_a_stranger_is403
     assert_equal 403, http(:get, "/boards/#{@board.id}", account: new_account).status
   end
 
-  def test_without_a_token_is_401
+  def test_without_a_token_is401
     assert_equal 401, http(:get, "/boards/#{@board.id}").status
   end
 end

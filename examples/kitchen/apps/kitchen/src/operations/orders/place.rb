@@ -28,13 +28,13 @@ class Kitchen::Orders::Place < Boto::Operation
 
   def lines = input[:items]
 
-  def dish_ids = lines.map { _1[:dish_id] }.uniq
+  def dish_ids = lines.map { it[:dish_id] }.uniq
 
-  def dishes_by_id = dish_repository.where(id: dish_ids).to_h { [_1.id, _1] }
+  def dishes_by_id = dish_repository.where(id: dish_ids).to_h { [it.id, it] }
 
   def create_order(dishes)
     order = order_repository.create(table_number: input[:table_number], code: new_code, status: FIRST_STATUS)
-    lines.each { create_line(order, dishes.fetch(_1[:dish_id]), _1[:quantity]) }
+    lines.each { create_line(order, dishes.fetch(it[:dish_id]), it[:quantity]) }
     order
   end
 

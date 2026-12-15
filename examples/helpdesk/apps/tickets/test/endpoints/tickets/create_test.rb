@@ -21,11 +21,11 @@ class Tickets::Tickets::CreateTest < Minitest::Test
     assert_equal 403, http(:post, "/tickets", body:, token: token_for(agent)).status
   end
 
-  def test_a_request_without_token_is_401
+  def test_a_request_without_token_is401
     assert_equal 401, http(:post, "/tickets", body:).status
   end
 
-  def test_an_unknown_priority_is_422
+  def test_an_unknown_priority_is422
     response = http(:post, "/tickets", body: body.merge(priority: "urgent"), token: token_for(new_user))
 
     assert_equal 422, response.status

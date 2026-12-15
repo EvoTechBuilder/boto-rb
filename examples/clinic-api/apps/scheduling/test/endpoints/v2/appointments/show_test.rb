@@ -12,7 +12,7 @@ class Scheduling::V2::Appointments::ShowTest < Minitest::Test
     assert_equal "Ana", json(response)["patient_name"]
   end
 
-  def test_a_missing_appointment_is_404
+  def test_a_missing_appointment_is404
     assert_equal 404, http(:get, "/v2/appointments/999999").status
   end
 end

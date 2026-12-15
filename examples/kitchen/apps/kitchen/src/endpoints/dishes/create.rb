@@ -12,6 +12,6 @@ class Kitchen::Dishes::Create < Boto::Endpoint
 
   def call(body:)
     dish_repository.create(name: body.name, station: body.station, price: body.price,
-                                   prep_minutes: body.prep_minutes)
+                           prep_minutes: body.prep_minutes)
   end
 end

@@ -5,7 +5,7 @@ require "test_helper"
 class Scheduling::SpecialtyTest < Minitest::Test
   def valid_attributes
     {
-      name: "x",
+      name: "x"
     }
   end
 
@@ -20,6 +20,6 @@ class Scheduling::SpecialtyTest < Minitest::Test
   end
 
   def test_name_rejects_more_than_120_characters
-    assert_raises(Boto::Model::Invalid) { Scheduling::Specialty.new(**valid_attributes.merge(name: "x" * 121)) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Specialty.new(**valid_attributes, name: "x" * 121) }
   end
 end

@@ -9,7 +9,7 @@ class Tasks::Boards::Snapshot
   end
 
   def self.column_state(column, cards)
-    { id: column.id, name: column.name, position: column.position, cards: cards.map { Tasks::CardSchema.serialize(_1) } }
+    { id: column.id, name: column.name, position: column.position, cards: cards.map { Tasks::CardSchema.serialize(it) } }
   end
   private_class_method :column_state
 end

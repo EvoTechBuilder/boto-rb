@@ -10,6 +10,6 @@ class Tasks::Demo::AccountsTest < Minitest::Test
   end
 
   def test_lists_one_board_member_account
-    assert_equal ["board member"], Tasks::Demo::Accounts.all.map { _1[:role] }
+    assert_equal ["board member"], Tasks::Demo::Accounts.all.map { it[:role] }
   end
 end

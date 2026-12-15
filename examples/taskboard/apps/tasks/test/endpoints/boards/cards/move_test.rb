@@ -18,23 +18,23 @@ class Tasks::Boards::Cards::MoveTest < Minitest::Test
     assert_equal @done.id, json(response)["column_id"]
   end
 
-  def test_a_card_of_another_board_is_404
+  def test_a_card_of_another_board_is404
     other = new_board(name: "Other")
     card = new_card(other, new_column(other), title: "elsewhere")
 
     response = http(:patch, "/boards/#{@board.id}/cards/#{card.id}/move", account: @member,
-                                                                         body: { column_id: @done.id, position: 0 })
+                                                                          body: { column_id: @done.id, position: 0 })
 
     assert_equal 404, response.status
   end
 
-  def test_a_column_of_another_board_is_422
+  def test_a_column_of_another_board_is422
     other = new_board(name: "Other")
 
     assert_equal 422, move(@card, new_column(other), 0, account: @member).status
   end
 
-  def test_a_stranger_is_403
+  def test_a_stranger_is403
     assert_equal 403, move(@card, @done, 0, account: new_account).status
   end
 
@@ -42,6 +42,6 @@ class Tasks::Boards::Cards::MoveTest < Minitest::Test
 
   def move(card, column, position, account:)
     http(:patch, "/boards/#{@board.id}/cards/#{card.id}/move", account:,
-                                                              body: { column_id: column.id, position: })
+                                                               body: { column_id: column.id, position: })
   end
 end

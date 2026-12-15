@@ -17,7 +17,7 @@ class Tasks::Sessions::CreateTest < Minitest::Test
     assert json(response)["token"]
   end
 
-  def test_wrong_password_is_401
+  def test_wrong_password_is401
     account = new_account
 
     assert_equal 401, login(account.email, "wrong-password").status
@@ -39,7 +39,7 @@ class Tasks::Sessions::CreateTest < Minitest::Test
     assert_equal 200, login(account.email).status
   end
 
-  def test_the_fifth_attempt_per_email_in_a_minute_is_429
+  def test_the_fifth_attempt_per_email_in_a_minute_is429
     account = new_account
 
     5.times { assert_equal 401, login(account.email, "wrong-password").status }

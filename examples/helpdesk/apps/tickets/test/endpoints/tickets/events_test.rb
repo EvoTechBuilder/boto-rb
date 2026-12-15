@@ -36,7 +36,7 @@ class Tickets::Tickets::EventsTest < Minitest::Test
     refute authorization.call(principal_of(new_user), id: @ticket.id)
   end
 
-  def test_a_stranger_is_403_and_no_token_is_401
+  def test_a_stranger_is403_and_no_token_is401
     assert_equal 403, http(:get, "/tickets/#{@ticket.id}/events", token: token_for(new_user)).status
     assert_equal 401, http(:get, "/tickets/#{@ticket.id}/events").status
   end
@@ -87,7 +87,7 @@ class Tickets::Tickets::EventsTest < Minitest::Test
   def versions(count) = count.times { Tickets::ChannelVersionRepository.next_version(@channel) }
 
   # Opens the stream of the ticket with a writer on io, then runs the publishes in a sibling fiber.
-  def stream(io, last_id: nil, done:, &publishes)
+  def stream(io, done:, last_id: nil, &publishes)
     writer = Boto::Stream::Writer.new(io:, events: Tickets::Tickets::Events.event_schemas,
                                       route: "/tickets/#{@ticket.id}/events", heartbeat: 15, deadline: FAR_DEADLINE,
                                       clock: -> { 0.0 }, last_id:)
@@ -103,7 +103,7 @@ class Tickets::Tickets::EventsTest < Minitest::Test
     assert_raises(Boto::Stream::Closed) do
       Sync do |task|
         task.async do
-          publishes.call(->(id, event, data) { store.publish(@channel, Boto::PubSub.encode(event, data, id)) })
+          yield(->(id, event, data) { store.publish(@channel, Boto::PubSub.encode(event, data, id)) })
           wait_for(done)
           subscription.close(:shutdown)
         end

@@ -29,7 +29,7 @@ class KitchenOrdersNewViewTest < Minitest::Test
     view.add(dish_id: 1)
     view.add(dish_id: 1)
 
-    assert_equal [[1, 2]], view.lines.map { [_1.dish_id, _1.quantity] }
+    assert_equal [[1, 2]], view.lines.map { [it.dish_id, it.quantity] }
   end
 
   def test_add_ignores_a_dish_that_is_not_on_the_menu

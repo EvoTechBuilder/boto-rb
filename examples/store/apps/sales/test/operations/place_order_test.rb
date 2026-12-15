@@ -10,7 +10,7 @@ class Sales::PlaceOrderTest < Minitest::Test
 
       result = Sales::PlaceOrder.call(input)
 
-      assert result.success?
+      assert_predicate result, :success?
       assert_equal 2, result.value.quantity
     end
   end
@@ -20,7 +20,7 @@ class Sales::PlaceOrderTest < Minitest::Test
 
     result = Sales::PlaceOrder.call(input)
 
-    assert result.failure?
+    assert_predicate result, :failure?
     assert_equal :product_not_found, result.failure.code
   end
 

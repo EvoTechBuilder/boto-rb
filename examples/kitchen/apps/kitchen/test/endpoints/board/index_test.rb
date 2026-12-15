@@ -11,7 +11,7 @@ class KitchenBoardIndexTest < Minitest::Test
     Kitchen::OrderRepository.update(delivered[:id], status: "delivered")
     cookie, _csrf = session_for(new_user(role: "cook"))
 
-    ids = json(http(:get, "/board", cookie:))["orders"].map { _1["id"] }
+    ids = json(http(:get, "/board", cookie:))["orders"].map { it["id"] }
 
     assert_equal [first[:id], second[:id]], ids & [first[:id], second[:id], delivered[:id]]
     refute_includes ids, delivered[:id]

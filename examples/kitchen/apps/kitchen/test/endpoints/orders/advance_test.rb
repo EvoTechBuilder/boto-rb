@@ -30,7 +30,7 @@ class KitchenOrdersAdvanceTest < Minitest::Test
     assert_equal 409, advance(@order[:id], "delivered", @cook).status
   end
 
-  def test_an_unknown_order_is_404
+  def test_an_unknown_order_is404
     assert_equal 404, advance(999_999_999, "received", @cook).status
   end
 

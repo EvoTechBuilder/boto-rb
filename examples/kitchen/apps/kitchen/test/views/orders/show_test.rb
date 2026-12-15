@@ -33,6 +33,6 @@ class KitchenOrdersShowViewTest < Minitest::Test
 
     view.copy_code
 
-    assert_equal [["copy", "AB12CD"]], invoker.browser.commands
+    assert_equal [%w[copy AB12CD]], invoker.browser.commands
   end
 end

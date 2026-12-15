@@ -7,7 +7,7 @@ class Tickets::AssignTicket < Boto::Operation
   include Tickets::Announce
 
   def call
-    input => {ticket_id:, agent_id:}
+    input => { ticket_id:, agent_id: }
     ticket = ticket_repository.find(ticket_id)
     return failure(:not_found, "ticket #{ticket_id} does not exist") unless ticket
 

@@ -20,7 +20,7 @@ class Tickets::Tickets::AssignTest < Minitest::Test
     assert_equal 403, http(:post, "/tickets/#{ticket.id}/assign", token: token_for(new_user)).status
   end
 
-  def test_taking_a_missing_ticket_is_404
+  def test_taking_a_missing_ticket_is404
     agent = new_user(role: "agent")
 
     assert_equal 404, http(:post, "/tickets/999999/assign", token: token_for(agent)).status

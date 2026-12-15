@@ -8,7 +8,7 @@ class KitchenOrdersPlaceTest < Minitest::Test
     drink = new_dish(name: "Suco", station: "drinks", price: BigDecimal("6.75"))
 
     order = Kitchen::Orders::Place.call(table_number: 2, items: [{ dish_id: grill.id, quantity: 2 },
-                                                                { dish_id: drink.id, quantity: 3 }]).value
+                                                                 { dish_id: drink.id, quantity: 3 }]).value
 
     assert_equal [BigDecimal("45.25"), "received"], [order[:total], order[:status]]
   end

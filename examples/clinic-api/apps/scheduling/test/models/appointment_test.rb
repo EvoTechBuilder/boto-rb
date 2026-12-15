@@ -9,7 +9,7 @@ class Scheduling::AppointmentTest < Minitest::Test
       patient_name: "x",
       starts_at: Time.utc(2026, 1, 1),
       ends_at: Time.utc(2026, 1, 1),
-      price: BigDecimal("1.5"),
+      price: BigDecimal("1.5")
     }
   end
 
@@ -40,10 +40,10 @@ class Scheduling::AppointmentTest < Minitest::Test
   end
 
   def test_patient_name_rejects_more_than_120_characters
-    assert_raises(Boto::Model::Invalid) { Scheduling::Appointment.new(**valid_attributes.merge(patient_name: "x" * 121)) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Appointment.new(**valid_attributes, patient_name: "x" * 121) }
   end
 
   def test_price_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Scheduling::Appointment.new(**valid_attributes.merge(price: "1")) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Appointment.new(**valid_attributes, price: "1") }
   end
 end

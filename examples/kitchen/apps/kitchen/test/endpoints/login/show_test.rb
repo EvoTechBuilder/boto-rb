@@ -6,7 +6,7 @@ class KitchenLoginShowTest < Minitest::Test
   def test_the_page_return_has_the_demo_accounts_and_no_token
     body = json(http(:get, "/login"))
 
-    assert_equal %w[waiter cook], body["demo"].map { _1["role"] }
+    assert_equal %w[waiter cook], body["demo"].map { it["role"] }
     refute body.key?("csrf_token")
   end
 

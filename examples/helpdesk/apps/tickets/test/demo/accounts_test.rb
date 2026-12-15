@@ -10,6 +10,6 @@ class Tickets::Demo::AccountsTest < Minitest::Test
   end
 
   def test_lists_one_customer_and_one_agent
-    assert_equal %w[agent customer], Tickets::Demo::Accounts.all.map { _1[:role] }.sort
+    assert_equal %w[agent customer], Tickets::Demo::Accounts.all.map { it[:role] }.sort
   end
 end

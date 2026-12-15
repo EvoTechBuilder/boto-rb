@@ -9,7 +9,7 @@ class Scheduling::V2::Doctors::IndexTest < Minitest::Test
     response = http(:get, "/v2/doctors")
 
     assert_equal 200, response.status
-    assert_includes json(response).map { _1["id"] }, doctor.id
+    assert_includes json(response).map { it["id"] }, doctor.id
   end
 
   def test_filters_by_specialty
@@ -19,6 +19,6 @@ class Scheduling::V2::Doctors::IndexTest < Minitest::Test
 
     response = http(:get, "/v2/doctors?specialty_id=#{cardiology.id}")
 
-    assert_equal [doctor.id], json(response).map { _1["id"] }
+    assert_equal [doctor.id], json(response).map { it["id"] }
   end
 end

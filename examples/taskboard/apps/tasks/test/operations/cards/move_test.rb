@@ -72,6 +72,6 @@ class Tasks::Cards::MoveTest < Minitest::Test
   def input(column, position) = Tasks::CardMoveInputSchema.coerce("column_id" => column.id, "position" => position)
 
   def positions(column)
-    Tasks::CardRepository.where(column_id: column.id, order: %i[position id]).map { [_1.id, _1.position] }
+    Tasks::CardRepository.where(column_id: column.id, order: %i[position id]).map { [it.id, it.position] }
   end
 end

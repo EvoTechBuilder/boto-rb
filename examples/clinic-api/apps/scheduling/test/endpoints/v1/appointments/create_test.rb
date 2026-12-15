@@ -14,14 +14,14 @@ class Scheduling::V1::Appointments::CreateTest < Minitest::Test
     assert_equal Time.utc(2030, 1, 1, 10), Time.iso8601(json(response)["starts_at"])
   end
 
-  def test_a_booked_time_is_409
+  def test_a_booked_time_is409
     doctor = new_doctor
     new_appointment(doctor, starts_at: Time.utc(2030, 1, 1, 10))
 
     assert_equal 409, book(doctor).status
   end
 
-  def test_an_invalid_time_is_422
+  def test_an_invalid_time_is422
     assert_equal 422, book(new_doctor, time: "25:00").status
   end
 

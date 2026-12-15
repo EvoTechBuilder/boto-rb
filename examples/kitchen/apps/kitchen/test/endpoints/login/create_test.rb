@@ -10,7 +10,8 @@ class KitchenLoginCreateTest < Minitest::Test
 
     assert_equal 303, response.status
     assert_equal "/", response.headers["location"]
-    assert_equal({ "id" => user.id, "email" => user.email, "role" => "cook" }, json(http(:get, "/me", cookie: cookie_of(response))))
+    assert_equal({ "id" => user.id, "email" => user.email, "role" => "cook" },
+                 json(http(:get, "/me", cookie: cookie_of(response))))
   end
 
   def test_a_wrong_password_goes_back_to_the_page_signed_out
@@ -30,7 +31,7 @@ class KitchenLoginCreateTest < Minitest::Test
     assert_equal [wrong.status, wrong.headers["location"]], [unknown.status, unknown.headers["location"]]
   end
 
-  def test_the_sixth_try_in_a_minute_for_one_email_is_429
+  def test_the_sixth_try_in_a_minute_for_one_email_is429
     user = new_user
     5.times { sign_in(user.email, "wrong-password") }
 
@@ -49,8 +50,10 @@ class KitchenLoginCreateTest < Minitest::Test
     page = http(:get, "/login", accept: "text/html")
     form = URI.encode_www_form(email: user.email, password: PASSWORD, authenticity_token: csrf_of(page))
 
-    response = Rack::MockRequest.new(APP).post("/login", "HTTP_HOST" => "example.org", "HTTP_COOKIE" => cookie_of(page),
-                                                         "CONTENT_TYPE" => "application/x-www-form-urlencoded", input: form)
+    response = Rack::MockRequest.new(APP).post("/login",
+                                               "HTTP_HOST" => "example.org",
+                                               "HTTP_COOKIE" => cookie_of(page),
+                                               "CONTENT_TYPE" => "application/x-www-form-urlencoded", input: form)
 
     assert_equal [303, "/"], [response.status, response.headers["location"]], response.body
   end

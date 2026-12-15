@@ -21,7 +21,7 @@ class KitchenDishPickerTest < Minitest::Test
   end
 
   def test_it_takes_the_dish_instances_of_the_page
-    dishes = DISHES.map { Kitchen::DishSchema.coerce(_1) }
+    dishes = DISHES.map { Kitchen::DishSchema.coerce(it) }
     picker = Kitchen::Components::DishPicker.build(dishes:)
 
     html = Boto::Component.render(picker)

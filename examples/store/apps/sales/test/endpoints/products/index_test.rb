@@ -10,7 +10,7 @@ class Sales::Products::IndexTest < Minitest::Test
       response = Rack::MockRequest.new(APP).get("/products", "HTTP_AUTHORIZATION" => "Bearer test-token")
 
       assert_equal 200, response.status
-      assert_includes JSON.parse(response.body).map { _1["name"] }, "Caneca"
+      assert_includes JSON.parse(response.body).map { it["name"] }, "Caneca"
     end
   end
 end

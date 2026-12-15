@@ -21,7 +21,8 @@ class Tickets::Tickets::Events < Boto::Endpoint
 
   private
 
-  # One read for the version and the state: a change committed in between is either in the snapshot or after its version.
+  # One read for the version and the state: a change committed in between is either in the snapshot
+  # or after its version.
   def read_state(id)
     ticket_repository.transaction(isolation: :repeatable_read) do
       [Tickets::ChannelVersionRepository.current(Tickets::Channel.ticket(id)), Tickets::TicketSnapshot.call(id)]

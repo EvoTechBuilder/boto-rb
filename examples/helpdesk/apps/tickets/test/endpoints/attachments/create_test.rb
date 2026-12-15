@@ -19,17 +19,17 @@ class Tickets::Attachments::CreateTest < Minitest::Test
     assert_equal 64, json(response)["size"]
   end
 
-  def test_a_file_whose_bytes_are_not_the_declared_type_is_422
+  def test_a_file_whose_bytes_are_not_the_declared_type_is422
     customer = new_user
     ticket = new_ticket(customer:)
 
     response = upload("/tickets/#{ticket.id}/attachments", content: "just text, not an image",
-                                                          token: token_for(customer))
+                                                           token: token_for(customer))
 
     assert_equal 422, response.status
   end
 
-  def test_a_file_above_two_mib_is_422
+  def test_a_file_above_two_mib_is422
     customer = new_user
     ticket = new_ticket(customer:)
 

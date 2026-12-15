@@ -18,26 +18,34 @@ class Kitchen::Components::OrderCard < Boto::Component
     self.waited_seconds = seconds_since(order.placed_at)
   end
 
+  # rubocop:disable-next Naming/PredicateMethod -- the view reads advanceable as a state name
   computed def advanceable = order.status != "delivered"
 
   # Whole minutes from the Integer state: the division is typed, so the browser can run it.
   computed def waited_minutes = waited_seconds / 60
 
   # The four statuses of Menu::OrderStatus; a value outside them reads as unknown.
-  computed def status_label =
-    order.status == "received" ? "Recebido" :
-    order.status == "preparing" ? "Preparando" :
-    order.status == "ready" ? "Pronto" :
-    order.status == "delivered" ? "Entregue" : "Desconhecido"
+  computed def status_label
+    # rubocop:disable-next Style/CaseLikeIf -- computed runs in the browser, whose compiler has no case/when
+    if order.status == "received"
+      "Recebido"
+    elsif order.status == "preparing"
+      "Preparando"
+    elsif order.status == "ready"
+      "Pronto"
+    else
+      order.status == "delivered" ? "Entregue" : "Desconhecido"
+    end
+  end
 
   action def advance(event)
     self.order = call_endpoint(Kitchen::Orders::Advance, id: order_id, body: { from: event.target.data[:status] })
     self.messages = []
     emit :advanced, id: order_id
-  rescue Boto::View::EndpointError => error
+  rescue Boto::View::EndpointError => e
     # A stale status (409) or a refusal: the screen shows the order as it is now, with the reason.
     self.order = call_endpoint(Kitchen::Orders::Show, id: order_id)
-    self.messages = error.messages
+    self.messages = e.messages
   end
 
   private

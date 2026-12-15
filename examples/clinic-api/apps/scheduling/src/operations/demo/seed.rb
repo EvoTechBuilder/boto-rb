@@ -22,7 +22,9 @@ class Scheduling::Demo::Seed < Boto::Operation
   end
 
   def call
-    return failure(:demo_disabled, "set BOTO_DEMO=1 to seed the demo data") unless Scheduling::Demo::Accounts.enabled?(@env)
+    unless Scheduling::Demo::Accounts.enabled?(@env)
+      return failure(:demo_disabled, "set BOTO_DEMO=1 to seed the demo data")
+    end
 
     SPECIALTIES.each { |name| find_or_create_specialty(name) }
     DOCTORS.each { |entry| seed_doctor(entry) }

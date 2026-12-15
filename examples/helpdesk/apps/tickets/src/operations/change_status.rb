@@ -6,7 +6,7 @@ class Tickets::ChangeStatus < Boto::Operation
   include Tickets::Announce
 
   def call
-    input => {ticket_id:, status:}
+    input => { ticket_id:, status: }
     return failure(:not_found, "ticket #{ticket_id} does not exist") unless ticket_repository.find(ticket_id)
 
     ticket, ticket_version, queue_version = Tickets::TicketWrite.update(ticket_id, status:)

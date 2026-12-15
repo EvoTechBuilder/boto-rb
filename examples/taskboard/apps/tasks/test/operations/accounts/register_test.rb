@@ -10,7 +10,7 @@ class Tasks::Accounts::RegisterTest < Minitest::Test
   def test_creates_the_account_with_a_hashed_password
     result = Tasks::Accounts::Register.call(input("new@example.test"))
 
-    assert result.success?
+    assert_predicate result, :success?
     refute_equal PASSWORD, result.value.password_digest
     assert Boto::Security::Password.verify(PASSWORD, result.value.password_digest)
     refute result.value.demo

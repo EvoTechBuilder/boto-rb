@@ -8,7 +8,7 @@ class MenuOrderTotalTest < Minitest::Test
 
     result = Menu::OrderTotal.call(lines)
 
-    assert result.success?
+    assert_predicate result, :success?
     assert_equal BigDecimal("46.85"), result.value
     assert_equal "46.85", result.value.to_s("F")
   end

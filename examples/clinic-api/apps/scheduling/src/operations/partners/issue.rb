@@ -7,7 +7,7 @@ class Scheduling::Partners::Issue < Boto::Operation
   def call
     key = Scheduling::Partners::Key.generate
     partner = partner_repository.create(name: input, key_digest: Scheduling::Partners::Key.digest(key),
-                                                   demo: false)
+                                        demo: false)
     { id: partner.id, name: partner.name, key: }
   end
 end

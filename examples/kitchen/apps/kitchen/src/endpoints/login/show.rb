@@ -8,5 +8,5 @@ class Kitchen::Login::Show < Boto::Endpoint
   returns Kitchen::LoginPageSchema
 
   # failed: the view reads it to say the last try did not sign in.
-  def call(failed:) = { demo: Kitchen::Demo::Accounts.listed(app.env) }
+  def call(**) = { demo: Kitchen::Demo::Accounts.listed(app.env) }
 end

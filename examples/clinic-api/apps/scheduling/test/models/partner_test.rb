@@ -30,10 +30,10 @@ class Scheduling::PartnerTest < Minitest::Test
   end
 
   def test_name_rejects_more_than_120_characters
-    assert_raises(Boto::Model::Invalid) { Scheduling::Partner.new(**valid_attributes.merge(name: "x" * 121)) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Partner.new(**valid_attributes, name: "x" * 121) }
   end
 
   def test_key_digest_rejects_more_than_64_characters
-    assert_raises(Boto::Model::Invalid) { Scheduling::Partner.new(**valid_attributes.merge(key_digest: "x" * 65)) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Partner.new(**valid_attributes, key_digest: "x" * 65) }
   end
 end

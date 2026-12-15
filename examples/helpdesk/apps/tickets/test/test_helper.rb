@@ -53,11 +53,11 @@ module TicketsSupport
 
   # The Set-Cookie line of the refresh cookie in a response, or nil when the response sets none.
   def refresh_set_cookie(response)
-    response.headers["set-cookie"].to_s.split("\n").find { _1.start_with?("refresh_token=") }
+    response.headers["set-cookie"].to_s.split("\n").find { it.start_with?("refresh_token=") }
   end
 
   # The value the browser keeps: what the response sets, up to the first attribute.
-  def refresh_value(response) = refresh_set_cookie(response)&.then { _1[/\Arefresh_token=([^;]*)/, 1] }
+  def refresh_value(response) = refresh_set_cookie(response)&.then { it[/\Arefresh_token=([^;]*)/, 1] }
 
   # A refresh token of a family, stored as the endpoints store it; the raw token is what the test sends back.
   def stored_refresh(user, expires_at: Time.now + 3600, family: Boto::Security::Token.random)

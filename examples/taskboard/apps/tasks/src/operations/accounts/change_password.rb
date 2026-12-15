@@ -12,7 +12,9 @@ class Tasks::Accounts::ChangePassword < Boto::Operation
     account = account_repository.find(@account_id)
     return failure(:unknown_account) unless account
     return failure(:demo_account, "demo accounts cannot change the password") if account.demo
-    return failure(:wrong_password, "the current password is wrong") unless Boto::Security::Password.verify(input.current_password, account.password_digest)
+    return failure(:wrong_password, "the current password is wrong") unless Boto::Security::Password.verify(
+      input.current_password, account.password_digest
+    )
 
     account_repository.update(account.id, password_digest: Boto::Security::Password.hash(input.new_password))
   end

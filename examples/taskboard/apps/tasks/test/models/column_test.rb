@@ -7,7 +7,7 @@ class Tasks::ColumnTest < Minitest::Test
     {
       name: "x",
       position: 1,
-      board_id: 1,
+      board_id: 1
     }
   end
 
@@ -30,10 +30,10 @@ class Tasks::ColumnTest < Minitest::Test
   end
 
   def test_name_rejects_more_than_80_characters
-    assert_raises(Boto::Model::Invalid) { Tasks::Column.new(**valid_attributes.merge(name: "x" * 81)) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Column.new(**valid_attributes, name: "x" * 81) }
   end
 
   def test_position_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Tasks::Column.new(**valid_attributes.merge(position: "1")) }
+    assert_raises(Boto::Model::Invalid) { Tasks::Column.new(**valid_attributes, position: "1") }
   end
 end

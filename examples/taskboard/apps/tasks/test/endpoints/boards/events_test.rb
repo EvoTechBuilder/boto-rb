@@ -29,7 +29,7 @@ class Tasks::Boards::EventsTest < Minitest::Test
     @card = new_card(@board, @column, title: "Login page")
   end
 
-  def test_a_stranger_is_403_and_no_token_is_401
+  def test_a_stranger_is403_and_no_token_is401
     assert_equal 403, http(:get, "/boards/#{@board.id}/events", account: new_account).status
     assert_equal 401, http(:get, "/boards/#{@board.id}/events").status
   end

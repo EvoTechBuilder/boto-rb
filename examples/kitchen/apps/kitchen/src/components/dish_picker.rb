@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# The menu the waiter picks from. It draws the dishes it gets and tells the page which one was picked: the page keeps the
-# draft, so the picker has no data of its own.
+# The menu the waiter picks from. It draws the dishes it gets and tells the page which one was picked:
+# the page keeps the draft, so the picker has no data of its own.
 class Kitchen::Components::DishPicker < Boto::Component
   selector "kitchen-dish-picker"
   prop :dishes, [Kitchen::DishSchema]

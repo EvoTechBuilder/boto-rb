@@ -12,10 +12,10 @@ class Tasks::Boards::IndexTest < Minitest::Test
 
     response = http(:get, "/boards", account:)
 
-    assert_equal ["Mine"], json(response).map { _1["name"] }
+    assert_equal ["Mine"], json(response).map { it["name"] }
   end
 
-  def test_without_a_token_is_401
+  def test_without_a_token_is401
     assert_equal 401, http(:get, "/boards").status
   end
 end

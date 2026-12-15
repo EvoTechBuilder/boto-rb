@@ -14,14 +14,14 @@ class Tasks::Accounts::CreateTest < Minitest::Test
     refute json(response).key?("password_digest")
   end
 
-  def test_a_repeated_email_is_422
+  def test_a_repeated_email_is422
     email = "ana-#{SecureRandom.hex(4)}@example.test"
     register(email)
 
     assert_equal 422, register(email).status
   end
 
-  def test_the_same_email_in_capitals_is_422
+  def test_the_same_email_in_capitals_is422
     email = "ana-#{SecureRandom.hex(4)}@example.test"
     register(email)
 

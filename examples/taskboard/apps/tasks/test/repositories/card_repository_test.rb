@@ -31,7 +31,8 @@ class Tasks::CardRepositoryTest < Minitest::Test
     new_card(@board, @column, title: "login todo")
     in_done = new_card(@board, done, title: "login done")
 
-    assert_equal [in_done.id], Tasks::CardRepository.search(board_id: @board.id, text: "login", column_id: done.id).map(&:id)
+    assert_equal [in_done.id],
+                 Tasks::CardRepository.search(board_id: @board.id, text: "login", column_id: done.id).map(&:id)
   end
 
   def test_search_never_returns_cards_of_another_board

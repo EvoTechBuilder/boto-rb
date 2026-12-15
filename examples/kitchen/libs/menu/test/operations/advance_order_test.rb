@@ -14,7 +14,7 @@ class MenuAdvanceOrderTest < Minitest::Test
   def test_the_waiter_cannot_advance_an_order
     result = advance("received", role: "waiter")
 
-    assert result.failure?
+    assert_predicate result, :failure?
     assert_equal :forbidden, result.failure.code
   end
 

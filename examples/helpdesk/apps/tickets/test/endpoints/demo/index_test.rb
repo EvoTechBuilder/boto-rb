@@ -7,12 +7,12 @@ class Tickets::Demo::IndexTest < Minitest::Test
     response = http(:get, "/demo")
 
     assert_equal 200, response.status
-    assert_equal %w[agent customer], json(response).map { _1["role"] }.sort
+    assert_equal %w[agent customer], json(response).map { it["role"] }.sort
   end
 
   def test_the_listed_password_signs_in
     Tickets::Demo::Seed.call(env: TEST_ENV)
-    account = json(http(:get, "/demo")).find { _1["role"] == "customer" }
+    account = json(http(:get, "/demo")).find { it["role"] == "customer" }
 
     response = http(:post, "/auth/login", body: { email: account["login"], password: account["password"] })
 

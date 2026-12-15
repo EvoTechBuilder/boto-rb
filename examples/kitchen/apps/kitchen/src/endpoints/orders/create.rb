@@ -16,6 +16,6 @@ class Kitchen::Orders::Create < Boto::Endpoint
   private
 
   def lines_of(body)
-    body.items.map { { dish_id: _1.dish_id, quantity: _1.quantity } }
+    body.items.map { { dish_id: it.dish_id, quantity: it.quantity } }
   end
 end

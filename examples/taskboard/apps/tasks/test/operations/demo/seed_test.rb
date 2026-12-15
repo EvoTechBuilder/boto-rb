@@ -36,7 +36,8 @@ class Tasks::Demo::SeedTest < Minitest::Test
   def test_seeds_the_columns_and_cards_of_the_demo_board_in_order
     board = Tasks::Demo::Seed.call(env: TEST_ENV).value
 
-    assert_equal ["To do", "Doing", "Done"], Tasks::ColumnRepository.where(board_id: board.id, order: :position).map(&:name)
+    assert_equal ["To do", "Doing", "Done"],
+                 Tasks::ColumnRepository.where(board_id: board.id, order: :position).map(&:name)
     assert_equal 4, Tasks::CardRepository.count(board_id: board.id)
   end
 

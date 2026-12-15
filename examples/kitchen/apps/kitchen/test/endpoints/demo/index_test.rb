@@ -8,7 +8,7 @@ class KitchenDemoIndexTest < Minitest::Test
     response = http(:get, "/demo")
 
     assert_equal 200, response.status
-    assert_equal %w[waiter cook], json(response).map { _1["role"] }
+    assert_equal %w[waiter cook], json(response).map { it["role"] }
     assert_equal Kitchen::Demo::Accounts::PASSWORD, json(response).first["password"]
   end
 end

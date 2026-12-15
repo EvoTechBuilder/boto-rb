@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# demo_enabled comes from the endpoint: a demo account signs in only while BOTO_DEMO=1, and otherwise it fails like a wrong password.
+# demo_enabled comes from the endpoint: a demo account signs in only while BOTO_DEMO=1,
+# and otherwise it fails like a wrong password.
 class Tasks::Sessions::Open < Boto::Operation
   repository :account_repository
   # Checked when no account has the email, so the answer takes as long as a wrong password and does not tell which

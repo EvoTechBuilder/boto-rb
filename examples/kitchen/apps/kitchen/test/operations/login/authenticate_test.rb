@@ -40,6 +40,6 @@ class KitchenLoginAuthenticateTest < Minitest::Test
   def test_opens_a_demo_user_while_the_demo_is_on
     user = new_user(demo: true)
 
-    assert authenticate(user.email, demo_enabled: true).success?
+    assert_predicate authenticate(user.email, demo_enabled: true), :success?
   end
 end

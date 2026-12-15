@@ -6,7 +6,7 @@ class Tasks::MembershipTest < Minitest::Test
   def valid_attributes
     {
       board_id: 1,
-      account_id: 1,
+      account_id: 1
     }
   end
 

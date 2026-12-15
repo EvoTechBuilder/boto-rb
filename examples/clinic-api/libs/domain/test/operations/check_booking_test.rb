@@ -16,7 +16,7 @@ class Domain::CheckBookingTest < Minitest::Test
   def test_books_a_free_time
     result = check(at(12), at(13))
 
-    assert result.success?
+    assert_predicate result, :success?
     assert_equal at(12), result.value.starts_at
     assert_equal at(13), result.value.ends_at
   end
@@ -40,12 +40,12 @@ class Domain::CheckBookingTest < Minitest::Test
   end
 
   def test_touching_intervals_do_not_conflict
-    assert check(at(12), at(13), busy: [busy([11], [12])]).success?
-    assert check(at(12), at(13), busy: [busy([13], [14])]).success?
+    assert_predicate check(at(12), at(13), busy: [busy([11], [12])]), :success?
+    assert_predicate check(at(12), at(13), busy: [busy([13], [14])]), :success?
   end
 
   def test_accepts_a_booking_exactly_at_the_minimum_notice
-    assert check(at(10), at(11)).success?
+    assert_predicate check(at(10), at(11)), :success?
   end
 
   def test_rejects_a_booking_one_second_inside_the_minimum_notice

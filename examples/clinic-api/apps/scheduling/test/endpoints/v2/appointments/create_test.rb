@@ -18,14 +18,14 @@ class Scheduling::V2::Appointments::CreateTest < Minitest::Test
     assert_equal BigDecimal("150"), BigDecimal(json(response)["price"].to_s)
   end
 
-  def test_a_slot_already_booked_is_409
+  def test_a_slot_already_booked_is409
     doctor = new_doctor
     new_appointment(doctor, starts_at: Time.utc(2030, 1, 1, 10))
 
     assert_equal 409, book(doctor).status
   end
 
-  def test_a_race_lost_at_the_insert_is_409
+  def test_a_race_lost_at_the_insert_is409
     doctor = new_doctor
     new_appointment(doctor, starts_at: Time.utc(2030, 1, 1, 10))
 
@@ -35,19 +35,19 @@ class Scheduling::V2::Appointments::CreateTest < Minitest::Test
     assert_equal 409, response.status
   end
 
-  def test_a_start_off_the_shift_grid_is_422
+  def test_a_start_off_the_shift_grid_is422
     response = book(new_doctor, starts_at: Time.utc(2030, 1, 1, 9, 15).iso8601)
 
     assert_equal 422, response.status
   end
 
-  def test_a_booking_inside_the_minimum_notice_is_422
+  def test_a_booking_inside_the_minimum_notice_is422
     response = book(new_doctor, starts_at: (Time.now + 60).iso8601)
 
     assert_equal 422, response.status
   end
 
-  def test_an_unknown_doctor_is_404
+  def test_an_unknown_doctor_is404
     response = http(:post, "/v2/appointments", body: { doctor_id: 999_999, patient_name: "Ana", starts_at: FUTURE })
 
     assert_equal 404, response.status

@@ -15,6 +15,6 @@ class KitchenDemoAccountsTest < Minitest::Test
 
   def test_the_demo_is_on_with_one
     assert Kitchen::Demo::Accounts.enabled?({ "BOTO_DEMO" => "1" })
-    assert_equal %w[waiter cook], Kitchen::Demo::Accounts.listed({ "BOTO_DEMO" => "1" }).map { _1[:role] }
+    assert_equal %w[waiter cook], Kitchen::Demo::Accounts.listed({ "BOTO_DEMO" => "1" }).map { it[:role] }
   end
 end

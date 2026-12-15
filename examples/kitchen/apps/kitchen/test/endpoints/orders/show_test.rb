@@ -24,13 +24,13 @@ class KitchenOrdersShowTest < Minitest::Test
     assert_equal BigDecimal("25"), total
   end
 
-  def test_an_unknown_order_is_404
+  def test_an_unknown_order_is404
     cookie, _csrf = session_for(new_user)
 
     assert_equal 404, http(:get, "/orders/999999999", cookie:).status
   end
 
-  def test_without_a_session_the_order_is_401
+  def test_without_a_session_the_order_is401
     order = place_order(new_dish)
 
     assert_equal 401, http(:get, "/orders/#{order[:id]}").status

@@ -5,7 +5,7 @@ class Scheduling::ListSlots < Boto::Operation
   repositories :doctor_repository, :appointment_repository
 
   def call
-    input => {doctor_id:, date:, now:}
+    input => { doctor_id:, date:, now: }
     doctor = doctor_repository.find(doctor_id)
     return failure(:doctor_not_found, "doctor #{doctor_id} does not exist") unless doctor
 

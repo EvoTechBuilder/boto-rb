@@ -8,7 +8,7 @@ class KitchenDishesNewTest < Minitest::Test
     new_dish(name: "Salada", station: "cold")
     cookie, _csrf = session_for(new_user(role: "cook"))
 
-    names = json(http(:get, "/dishes/new", cookie:))["dishes"].map { _1["name"] }
+    names = json(http(:get, "/dishes/new", cookie:))["dishes"].map { it["name"] }
 
     assert_equal %w[Salada Carne], names & %w[Salada Carne]
   end

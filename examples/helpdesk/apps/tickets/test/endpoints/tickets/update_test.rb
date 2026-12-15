@@ -22,7 +22,7 @@ class Tickets::Tickets::UpdateTest < Minitest::Test
     assert_equal 403, response.status
   end
 
-  def test_an_unknown_status_is_422
+  def test_an_unknown_status_is422
     agent = new_user(role: "agent")
     ticket = new_ticket
 

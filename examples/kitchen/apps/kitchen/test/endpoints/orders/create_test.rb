@@ -33,7 +33,7 @@ class KitchenOrdersCreateTest < Minitest::Test
     assert_equal 403, post_order(cookie, csrf, [{ dish_id: @dish.id, quantity: 1 }]).status
   end
 
-  def test_a_request_without_a_session_is_401
+  def test_a_request_without_a_session_is401
     page = http(:get, "/login", accept: "text/html")
 
     response = post_order(cookie_of(page), csrf_of(page), [{ dish_id: @dish.id, quantity: 1 }])
@@ -41,7 +41,7 @@ class KitchenOrdersCreateTest < Minitest::Test
     assert_equal 401, response.status
   end
 
-  def test_an_order_without_items_is_422
+  def test_an_order_without_items_is422
     cookie, csrf = session_for(new_user)
 
     assert_equal 422, post_order(cookie, csrf, []).status
@@ -56,7 +56,7 @@ class KitchenOrdersCreateTest < Minitest::Test
     assert_equal [422, before], [response.status, Kitchen::OrderRepository.count]
   end
 
-  def test_a_quantity_below_one_is_422
+  def test_a_quantity_below_one_is422
     cookie, csrf = session_for(new_user)
 
     assert_equal 422, post_order(cookie, csrf, [{ dish_id: @dish.id, quantity: 0 }]).status

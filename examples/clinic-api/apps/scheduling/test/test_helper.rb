@@ -8,7 +8,8 @@ require "boto"
 SOLUTION_ROOT = File.expand_path("../../..", __dir__)
 # Fixed values for the tests only: the admin secret signs the admin tokens, and BOTO_DEMO=1 turns the demo on.
 # The tests that need the demo off call the operations with demo_enabled: false, because one process boots once.
-TEST_ENV = { "ADMIN_JWT_SECRET" => "test-admin-secret-for-clinic-tests-only-0123456789abcdef", "BOTO_DEMO" => "1" }.freeze
+TEST_ENV = { "ADMIN_JWT_SECRET" => "test-admin-secret-for-clinic-tests-only-0123456789abcdef",
+             "BOTO_DEMO" => "1" }.freeze
 BOOT = Boto::Boot.new(Boto::Botofile.load(File.join(SOLUTION_ROOT, "Botofile")), root: SOLUTION_ROOT, env: TEST_ENV)
 APP = BOOT.app("scheduling", env_name: "test")
 
@@ -39,8 +40,10 @@ module SchedulingSupport
                                                password_digest: Boto::Security::Password.hash(password))
   end
 
-  def admin_token(admin) = Scheduling.app.plugin(:auth).issue_token({ sub: admin.id, role: "admin" },
-                                                                    expires_in: ADMIN_TOKEN_SECONDS, strategy: :admin)
+  def admin_token(admin)
+    Scheduling.app.plugin(:auth).issue_token({ sub: admin.id, role: "admin" },
+                                             expires_in: ADMIN_TOKEN_SECONDS, strategy: :admin)
+  end
 
   # Attack tokens: signed with another secret, or issued in the past so they are already expired (no sleep needed).
   def token_signed_with(secret) = forged_token(secret:)

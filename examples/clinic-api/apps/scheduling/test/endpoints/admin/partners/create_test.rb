@@ -25,7 +25,7 @@ class Scheduling::Admin::Partners::CreateTest < Minitest::Test
     assert_equal 200, response.status
   end
 
-  def test_without_an_admin_token_is_401
+  def test_without_an_admin_token_is401
     assert_equal 401, http(:post, "/admin/partners", body: { name: "X" }, key: nil).status
   end
 
@@ -41,11 +41,11 @@ class Scheduling::Admin::Partners::CreateTest < Minitest::Test
     assert_equal 401, response.status
   end
 
-  def test_an_expired_admin_token_is_401
+  def test_an_expired_admin_token_is401
     assert_equal 401, issue(expired_admin_token).status
   end
 
-  def test_a_token_signed_with_another_secret_is_401
+  def test_a_token_signed_with_another_secret_is401
     assert_equal 401, issue(token_signed_with("another-secret-for-attack-tests-0123456789abcdef")).status
   end
 end

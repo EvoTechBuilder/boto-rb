@@ -10,17 +10,17 @@ class TicketsSecurityTest < Minitest::Test
     end
   end
 
-  def test_a_request_without_token_is_401
+  def test_a_request_without_token_is401
     assert_equal 401, http(:get, "/tickets").status
   end
 
-  def test_a_token_signed_with_another_secret_is_401
+  def test_a_token_signed_with_another_secret_is401
     response = http(:get, "/tickets", token: token_signed_with("another-secret-0123456789abcdef-0123456789"))
 
     assert_equal 401, response.status
   end
 
-  def test_an_expired_token_is_401
+  def test_an_expired_token_is401
     assert_equal 401, http(:get, "/tickets", token: expired_token).status
   end
 

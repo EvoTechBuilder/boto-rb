@@ -25,7 +25,7 @@ class Tasks::Cards::Move < Boto::Operation
   def column_on_board? = column_repository.exists?(id: input.column_id, board_id: @board_id)
 
   def move_in_transaction(card)
-    rest = cards_in(input.column_id).reject { _1.id == card.id }
+    rest = cards_in(input.column_id).reject { it.id == card.id }
     index = input.position.clamp(0, rest.size)
     rest.insert(index, card).each_with_index { |item, position| write(item, position, input.column_id) }
     renumber_source(card) if card.column_id != input.column_id
@@ -34,7 +34,7 @@ class Tasks::Cards::Move < Boto::Operation
 
   # The cards left in the column the card came from close the gap it leaves.
   def renumber_source(card)
-    cards_in(card.column_id).reject { _1.id == card.id }.each_with_index do |item, position|
+    cards_in(card.column_id).reject { it.id == card.id }.each_with_index do |item, position|
       write(item, position, card.column_id)
     end
   end

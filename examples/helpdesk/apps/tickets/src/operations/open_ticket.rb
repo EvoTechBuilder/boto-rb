@@ -7,7 +7,7 @@ class Tickets::OpenTicket < Boto::Operation
   include Tickets::Announce
 
   def call
-    input => {customer_id:, subject:, priority:, text:, now:}
+    input => { customer_id:, subject:, priority:, text:, now: }
     deadline = Tickets::Sla::Deadline.call({ priority:, opened_at: now })
     return deadline if deadline.failure?
 
@@ -22,8 +22,8 @@ class Tickets::OpenTicket < Boto::Operation
 
   def create_with_message(attrs, due_at)
     ticket = ticket_repository.create(subject: attrs[:subject], status: Tickets::Ticket::OPEN,
-                                              priority: attrs[:priority], customer_id: attrs[:customer_id],
-                                              opened_at: attrs[:now], due_at:)
+                                      priority: attrs[:priority], customer_id: attrs[:customer_id],
+                                      opened_at: attrs[:now], due_at:)
     message_repository.create(ticket_id: ticket.id, author_id: attrs[:customer_id], text: attrs[:text])
     [ticket, Tickets::ChannelVersionRepository.next_version(Tickets::Channel.queue)]
   end

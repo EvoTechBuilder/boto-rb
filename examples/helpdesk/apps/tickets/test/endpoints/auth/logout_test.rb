@@ -16,7 +16,7 @@ class Tickets::Auth::LogoutTest < Minitest::Test
     assert_equal 401, refresh(cookie).status
   end
 
-  def test_logout_without_a_cookie_is_204
+  def test_logout_without_a_cookie_is204
     assert_equal 204, http(:post, "/auth/logout").status
   end
 

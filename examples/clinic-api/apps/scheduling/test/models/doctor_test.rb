@@ -10,7 +10,7 @@ class Scheduling::DoctorTest < Minitest::Test
       price: BigDecimal("1.5"),
       slot_minutes: 1,
       work_start: 1,
-      work_end: 1,
+      work_end: 1
     }
   end
 
@@ -45,22 +45,22 @@ class Scheduling::DoctorTest < Minitest::Test
   end
 
   def test_name_rejects_more_than_120_characters
-    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes.merge(name: "x" * 121)) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes, name: "x" * 121) }
   end
 
   def test_price_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes.merge(price: "1")) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes, price: "1") }
   end
 
   def test_slot_minutes_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes.merge(slot_minutes: "1")) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes, slot_minutes: "1") }
   end
 
   def test_work_start_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes.merge(work_start: "1")) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes, work_start: "1") }
   end
 
   def test_work_end_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes.merge(work_end: "1")) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Doctor.new(**valid_attributes, work_end: "1") }
   end
 end

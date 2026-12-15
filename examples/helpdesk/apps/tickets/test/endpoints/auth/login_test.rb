@@ -50,7 +50,7 @@ class Tickets::Auth::LoginTest < Minitest::Test
     assert_nil Tickets::RefreshTokenRepository.find_by(:token_digest, token)
   end
 
-  def test_a_wrong_password_is_401
+  def test_a_wrong_password_is401
     assert_equal 401, login(new_user.email, "wrong-password").status
   end
 
@@ -72,7 +72,7 @@ class Tickets::Auth::LoginTest < Minitest::Test
     assert_equal :invalid_credentials, result.failure.code
   end
 
-  def test_the_sixth_attempt_per_email_in_a_minute_is_429
+  def test_the_sixth_attempt_per_email_in_a_minute_is429
     user = new_user
 
     5.times { assert_equal 401, login(user.email, "wrong-password").status }

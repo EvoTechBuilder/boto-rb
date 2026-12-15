@@ -7,8 +7,8 @@ require "securerandom"
 ROOT = File.expand_path("..", __dir__)
 PROJECT_DIRS = "{apps,libs,workers}/*"
 DEMO_PROJECT = "apps/tasks"
-DEV_ENV_FILE = "#{DEMO_PROJECT}/.env.development.local"
-SEED_SCRIPT = "#{DEMO_PROJECT}/script/seed_demo.rb"
+DEV_ENV_FILE = "#{DEMO_PROJECT}/.env.development.local".freeze
+SEED_SCRIPT = "#{DEMO_PROJECT}/script/seed_demo.rb".freeze
 SECRET_BYTES = 32
 
 Dir.chdir(ROOT)

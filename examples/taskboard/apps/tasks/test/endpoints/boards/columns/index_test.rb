@@ -18,15 +18,15 @@ class Tasks::Boards::Columns::IndexTest < Minitest::Test
 
     assert_equal 200, response.status
     columns = json(response)["columns"]
-    assert_equal ["To do", "Done"], columns.map { _1["name"] }
-    assert_equal ["first", "second"], columns.first["cards"].map { _1["title"] }
+    assert_equal ["To do", "Done"], columns.map { it["name"] }
+    assert_equal %w[first second], columns.first["cards"].map { it["title"] }
   end
 
-  def test_a_stranger_is_403
+  def test_a_stranger_is403
     assert_equal 403, http(:get, "/boards/#{@board.id}/columns", account: new_account).status
   end
 
-  def test_without_a_token_is_401
+  def test_without_a_token_is401
     assert_equal 401, http(:get, "/boards/#{@board.id}/columns").status
   end
 end

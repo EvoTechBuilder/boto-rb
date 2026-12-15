@@ -2,6 +2,7 @@
 
 require "test_helper"
 
+# rubocop:disable Minitest/AssertIncludes -- MembershipRepository.member? is a query, not a collection
 class Tasks::Boards::Members::CreateTest < Minitest::Test
   def setup
     @board = Tasks::BoardRepository.create(name: "Sprint 1")
@@ -22,11 +23,13 @@ class Tasks::Boards::Members::CreateTest < Minitest::Test
     assert Tasks::MembershipRepository.member?(board_id: @board.id, account_id: guest.id)
   end
 
-  def test_a_stranger_is_403
+  def test_a_stranger_is403
     assert_equal 403, add(new_account, new_account.email).status
   end
 
-  def test_an_unknown_email_is_422
+  def test_an_unknown_email_is422
     assert_equal 422, add(@member, "nobody@example.test").status
   end
 end
+
+# rubocop:enable Minitest/AssertIncludes

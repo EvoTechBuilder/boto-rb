@@ -22,6 +22,6 @@ class Scheduling::AdministratorTest < Minitest::Test
   end
 
   def test_email_rejects_more_than_255_characters
-    assert_raises(Boto::Model::Invalid) { Scheduling::Administrator.new(**valid_attributes.merge(email: "x" * 256)) }
+    assert_raises(Boto::Model::Invalid) { Scheduling::Administrator.new(**valid_attributes, email: "x" * 256) }
   end
 end

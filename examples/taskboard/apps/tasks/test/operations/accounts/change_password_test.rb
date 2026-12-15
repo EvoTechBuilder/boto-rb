@@ -14,7 +14,7 @@ class Tasks::Accounts::ChangePasswordTest < Minitest::Test
 
     result = Tasks::Accounts::ChangePassword.call(input, account_id: account.id)
 
-    assert result.success?
+    assert_predicate result, :success?
     assert Boto::Security::Password.verify(NEW_PASSWORD, Tasks::AccountRepository.find!(account.id).password_digest)
   end
 

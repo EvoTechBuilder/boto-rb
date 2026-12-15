@@ -42,6 +42,6 @@ class Tasks::Sessions::OpenTest < Minitest::Test
 
     result = Tasks::Sessions::Open.call(input(account.email), demo_enabled: true)
 
-    assert result.success?
+    assert_predicate result, :success?
   end
 end

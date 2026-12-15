@@ -25,7 +25,7 @@ class Tasks::Cards::Create < Boto::Operation
     card_repository.transaction do
       position = card_repository.count(column_id: input.column_id)
       card = card_repository.create(board_id: @board_id, column_id: input.column_id, title: input.title,
-                                          description: input.description, position:)
+                                    description: input.description, position:)
       [card, Tasks::Boards::Touch.call(@board_id)]
     end
   end

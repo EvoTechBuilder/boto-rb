@@ -27,11 +27,11 @@ class Scheduling::Admin::Partners::DestroyTest < Minitest::Test
     assert_nil Scheduling::PartnerRepository.find(demo.id).revoked_at
   end
 
-  def test_an_unknown_partner_is_404
+  def test_an_unknown_partner_is404
     assert_equal 404, revoke(999_999).status
   end
 
-  def test_without_an_admin_token_is_401
+  def test_without_an_admin_token_is401
     issued = issue_partner
 
     assert_equal 401, revoke(issued[:id], token: nil).status

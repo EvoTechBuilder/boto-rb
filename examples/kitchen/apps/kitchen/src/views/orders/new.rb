@@ -14,14 +14,14 @@ class Kitchen::Views::Orders::New < Boto::View
     self.dishes = value[:dishes]
   end
 
-  computed def total = lines.sum { _1.price * _1.quantity }
+  computed def total = lines.sum { it.price * it.quantity }
 
   arg :dish_id, Integer
   action def add(dish_id:)
-    dish = dishes.find { _1.id == dish_id } or return
+    dish = dishes.find { it.id == dish_id } or return
 
-    self.lines = if lines.any? { _1.dish_id == dish_id }
-                   lines.map { _1.dish_id == dish_id ? draft_line(dish, _1.quantity + 1) : _1 }
+    self.lines = if lines.any? { it.dish_id == dish_id }
+                   lines.map { it.dish_id == dish_id ? draft_line(dish, it.quantity + 1) : it }
                  else
                    lines + [draft_line(dish, 1)]
                  end
@@ -30,11 +30,11 @@ class Kitchen::Views::Orders::New < Boto::View
   # The remove button sends its dish id in data-id, as the picker does.
   action def remove(event)
     dish_id = event.target.data[:id].to_i
-    self.lines = lines.reject { _1.dish_id == dish_id }
+    self.lines = lines.reject { it.dish_id == dish_id }
   end
 
   action def place
-    order = submit(:order, items: lines.map { { dish_id: _1.dish_id, quantity: _1.quantity } }) or return
+    order = submit(:order, items: lines.map { { dish_id: it.dish_id, quantity: it.quantity } }) or return
     self.lines = []
     reset(:order)
     browser.navigate("/orders/#{order[:id]}")

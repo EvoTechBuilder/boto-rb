@@ -28,7 +28,7 @@ class KitchenDishesCreateTest < Minitest::Test
     response = post_dish(cookie, csrf, DISH.merge(station: "pastry"))
 
     assert_equal 422, response.status
-    assert_includes json(response)["errors"].map { _1["param"] }, "station"
+    assert_includes json(response)["errors"].map { it["param"] }, "station"
   end
 
   def test_a_price_with_three_decimal_places_is_422_and_adds_nothing

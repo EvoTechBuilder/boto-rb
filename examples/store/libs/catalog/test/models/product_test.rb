@@ -6,7 +6,7 @@ class Catalog::ProductTest < Minitest::Test
   def valid_attributes
     {
       name: "x",
-      price: BigDecimal("1.5"),
+      price: BigDecimal("1.5")
     }
   end
 
@@ -25,10 +25,10 @@ class Catalog::ProductTest < Minitest::Test
   end
 
   def test_name_rejects_more_than_120_characters
-    assert_raises(Boto::Model::Invalid) { Catalog::Product.new(**valid_attributes.merge(name: "x" * 121)) }
+    assert_raises(Boto::Model::Invalid) { Catalog::Product.new(**valid_attributes, name: "x" * 121) }
   end
 
   def test_price_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Catalog::Product.new(**valid_attributes.merge(price: "1")) }
+    assert_raises(Boto::Model::Invalid) { Catalog::Product.new(**valid_attributes, price: "1") }
   end
 end
