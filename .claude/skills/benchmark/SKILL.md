@@ -14,7 +14,9 @@ Sinatra; os outros (`db_schema`, `db_auth`, `db_auth_redis`, `db_repository`,
 com `?gssencmode=disable`)) medem só o Boto; o Boto lê pela camada `Boto::Orm` da
 `boto-rb-data` e Roda e Sinatra pelo Sequel. O `repository_allocations.rb` mede `find`, `where` e `create`
 direto no Repository, sem servidor; o `sse`
-é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega). Cenário que depende de código novo
+é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega). Mudança no caminho quente da
+`boto-rb-data` (Repository, Model, `Boto::Orm`) se mede também na suíte
+`benchmarks/orm/` (veja o `README.md` dela). Cenário que depende de código novo
 é pulado com aviso quando a base medida (`BOTO_ROOT`) não o tem.
 
 ## Regras de medição

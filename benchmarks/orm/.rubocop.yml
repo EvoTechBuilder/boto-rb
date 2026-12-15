@@ -1,0 +1,5 @@
+inherit_from: ../../.rubocop.yml
+
+# The operation names carry the row count they return (where_20, where_1000); the number is the point.
+Naming/VariableNumber:
+  Enabled: false

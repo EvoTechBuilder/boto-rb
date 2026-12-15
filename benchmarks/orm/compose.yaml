@@ -1,0 +1,33 @@
+# The ORM benchmark suite (benchmarks/orm).
+#   docker compose up -d postgres                              # only the database, the runner on the host
+#   docker compose run --rm bench --profile micro              # database and runner in containers
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: boto_orm_bench
+    # Port 55433 on the loopback, so it never collides with a local server nor listens on the network.
+    ports:
+      - "127.0.0.1:55433:5432"
+    # Room for the largest pool of one ORM (only one runs at a time) plus margin.
+    command: ["postgres", "-c", "max_connections=300", "-c", "shared_buffers=512MB"]
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 15
+
+  bench:
+    profiles: ["runner"]
+    build:
+      context: ../..
+      dockerfile: benchmarks/orm/Dockerfile
+    environment:
+      BOTO_BENCH_DATABASE_URL: postgres://postgres:bench@postgres:5432/boto_orm_bench
+      RUBY_YJIT_ENABLE: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./reports:/boto/benchmarks/orm/reports

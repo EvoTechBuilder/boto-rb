@@ -10,6 +10,8 @@ Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON f
 
 `repository_allocations.rb` mede alocações e tempo por chamada de `find`, `where` (20 linhas) e `create` direto no Repository, sem servidor: `bundle exec ruby repository_allocations.rb`. A linha de base do Sequel está em `results/2026-12-11-sequel-baseline.md`.
 
+A comparação completa da camada de dados (boto-rb-data, Sequel e ActiveRecord, no PostgreSQL: microbenchmark, concorrência, escalabilidade e carga sustentada) é uma suíte à parte, com Gemfile e Docker próprios: `orm/README.md`.
+
 `db_auth` é o `db` com os plugins `:auth` (bearer) e `:rate_limit` do boto-rb-security, e mede o custo deles (o limite é alto, então nada é bloqueado). Só para o Boto; as requisições mandam `Authorization: Bearer bench-token`.
 
 `db_auth_redis` é o `db_auth` com o rate limit contando no Redis (`Boto::Redis::RateLimitStore`, banco 15 ou `REDIS_URL`), e mede o custo do round trip ao Redis comparado ao contador em memória do `db_auth`. Só para o Boto e precisa de um Redis acessível; sem ele o cenário é pulado com um aviso.

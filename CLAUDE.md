@@ -408,7 +408,7 @@ boto/
 │   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
 │   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
-├── benchmarks/          # Boto x Roda x Sinatra
+├── benchmarks/          # Boto x Roda x Sinatra; orm/: boto-rb-data x Sequel x ActiveRecord (suíte própria, fora da CI)
 ├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
 ├── examples/            # solutions completas (store, taskboard, clinic-api, kitchen, helpdesk), com smoke na CI (veja `.claude/rules/examples.md`)
 └── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages a cada push na `main` em `site/` e a cada tag `v*`

@@ -1,0 +1,23 @@
+# frozen_string_literal: true
+
+# Kept apart from benchmarks/Gemfile: ActiveRecord is only needed here, and the CI benchmark never installs it.
+source "https://rubygems.org"
+
+boto_root = File.expand_path("../..", __dir__)
+gem "boto-rb", path: File.join(boto_root, "gems/boto-rb")
+gem "boto-rb-data", path: File.join(boto_root, "gems/boto-rb-data")
+
+gem "activerecord", "~> 8.1"
+gem "async", "~> 2.0"
+gem "pg", "~> 1.5"
+gem "sequel", "~> 5.100"
+
+# The C extension a production Sequel on PostgreSQL usually has; it needs libpq headers to build, so it is opt-in:
+# BUNDLE_WITH=sequel_pg bundle install. The report says whether the run used it.
+group :sequel_pg, optional: true do
+  gem "sequel_pg", "~> 1.17", require: false
+end
+
+group :test do
+  gem "minitest", "~> 6.0"
+end
