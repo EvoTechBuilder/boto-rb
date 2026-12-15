@@ -15,7 +15,8 @@ class SqliteAllocationTest < Minitest::Test
     @adapter = Boto::Orm::Adapters::Sqlite.connect(database: ":memory:")
     @adapter.execute("CREATE TABLE measured (id INTEGER PRIMARY KEY, name TEXT, happened_at TEXT)")
     ROWS.times do |index|
-      @adapter.insert("INSERT INTO measured (name, happened_at) VALUES (?, ?)", ["row #{index}", "2024-01-02 03:04:05.123456"])
+      @adapter.insert("INSERT INTO measured (name, happened_at) VALUES (?, ?)",
+                      ["row #{index}", "2024-01-02 03:04:05.123456"])
     end
   end
 

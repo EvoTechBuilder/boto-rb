@@ -17,7 +17,7 @@ module SchemaContract
   ].freeze
 
   def setup_schema_tables
-    DROP_STATEMENTS.each { @pool.execute(_1) }
+    DROP_STATEMENTS.each { @pool.execute(it) }
     @pool.execute(items_ddl)
     @pool.execute("CREATE UNIQUE INDEX schema_items_code ON schema_items (code)")
     @pool.execute("CREATE INDEX schema_items_amount_day ON schema_items (amount, issued_on)")
@@ -46,7 +46,7 @@ module SchemaContract
   end
 
   def item_column(name)
-    @pool.schema.columns(ITEMS).find { _1.name == name }
+    @pool.schema.columns(ITEMS).find { it.name == name }
   end
 
   def test_columns_report_the_database_type_and_the_logical_type
@@ -55,7 +55,7 @@ module SchemaContract
     expected.each do |name, db_type|
       assert_equal db_type, item_column(name).db_type, name.to_s
     end
-    assert_equal LOGICAL_TYPES, @pool.schema.columns(ITEMS).to_h { [_1.name, _1.type] }
+    assert_equal LOGICAL_TYPES, @pool.schema.columns(ITEMS).to_h { [it.name, it.type] }
   end
 
   def test_not_null_default_and_primary_key
@@ -71,23 +71,23 @@ module SchemaContract
   end
 
   def test_json_and_blob_types
-    columns = @pool.schema.columns(BLOBS).to_h { [_1.name, _1] }
+    columns = @pool.schema.columns(BLOBS).to_h { [it.name, it] }
 
     assert_equal postgres? ? :json : :string, columns[:payload].type
     assert_equal :blob, columns[:data].type
   end
 
   def test_unique_and_composite_indexes
-    indexes = @pool.schema.indexes(ITEMS).to_h { [_1.name, _1] }
+    indexes = @pool.schema.indexes(ITEMS).to_h { [it.name, it] }
 
     assert_equal [:code], indexes[:schema_items_code].columns
     assert indexes[:schema_items_code].unique
-    assert_equal [:amount, :issued_on], indexes[:schema_items_amount_day].columns
+    assert_equal %i[amount issued_on], indexes[:schema_items_amount_day].columns
     refute indexes[:schema_items_amount_day].unique
   end
 
   def test_foreign_keys_report_the_column_target_and_action
-    keys = @pool.schema.foreign_keys(ORDERS).sort_by { _1.column.to_s }
+    keys = @pool.schema.foreign_keys(ORDERS).sort_by { it.column.to_s }
 
     assert_equal [Boto::Orm::ForeignKey.new(column: :item_id, table: ITEMS, target_column: :id, on_delete: :cascade),
                   Boto::Orm::ForeignKey.new(column: :other_id, table: ITEMS, target_column: :id, on_delete: nil)], keys
@@ -99,7 +99,7 @@ module SchemaContract
   end
 
   def test_columns_by_table_matches_one_lookup_per_table
-    per_table = @pool.schema.tables.to_h { [_1, @pool.schema.columns(_1)] }
+    per_table = @pool.schema.tables.to_h { [it, @pool.schema.columns(it)] }
 
     assert_equal per_table, @pool.schema.columns_by_table
   end
@@ -108,7 +108,7 @@ module SchemaContract
     tables = @pool.schema.tables
 
     assert_includes tables, ITEMS
-    assert_empty(tables.select { _1.to_s.start_with?("sqlite_") })
+    assert_empty(tables.select { it.to_s.start_with?("sqlite_") })
   end
 
   def test_unknown_table_has_no_columns_or_indexes
@@ -161,7 +161,7 @@ class PostgresSchemaTest < Minitest::Test
   end
 
   def teardown
-    DROP_STATEMENTS.each { @pool.execute(_1) }
+    DROP_STATEMENTS.each { @pool.execute(it) }
     @pool.disconnect
   end
 

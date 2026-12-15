@@ -28,7 +28,7 @@ module StatementContract
   def test_each_yields_the_rows_without_an_array_of_rows
     rows = []
 
-    assert_nil select_statement.each(@pool, [1]) { rows << _1 }
+    assert_nil select_statement.each(@pool, [1]) { rows << it }
     assert_equal [[2, "b"], [3, "c"]], rows
   end
 
@@ -89,9 +89,9 @@ module StatementContract
   end
 
   # The warm-up runs inside the same measuring block, so the measured round is not the first one of its kind.
-  def measure_allocations
+  def measure_allocations(&)
     total = nil
-    (WARMUP_ROUNDS + 1).times { total = allocations_during { ROUNDS.times { yield } } }
+    (WARMUP_ROUNDS + 1).times { total = allocations_during { ROUNDS.times(&) } }
     total
   end
 end

@@ -15,7 +15,7 @@ module Boto
         @sql = -sql
         @arity = arity
         @kind = kind
-        @decoders = decoders&.then { _1.frozen? ? _1 : _1.dup.freeze }
+        @decoders = decoders&.then { it.frozen? ? it : it.dup.freeze }
         freeze
       end
 
@@ -29,11 +29,11 @@ module Boto
       end
 
       # Yields each row of a select as it arrives, without the Array of rows.
-      def each(pool, binds, &block)
+      def each(pool, binds, &)
         check_binds!(binds)
         raise ArgumentError, "each only runs a select, this statement is #{kind}" unless kind == :select
 
-        pool.select(sql, binds, decoders: decoders, &block)
+        pool.select(sql, binds, decoders: decoders, &)
       end
 
       private

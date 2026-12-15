@@ -12,8 +12,8 @@ class ConfigFileTest < Minitest::Test
                                            credentials: credentials)
   end
 
-  def assert_config_error(message, text, **options)
-    error = assert_raises(Boto::Database::ConfigFile::Error) { parse(text, **options) }
+  def assert_config_error(message, text, **)
+    error = assert_raises(Boto::Database::ConfigFile::Error) { parse(text, **) }
 
     assert_equal message, error.message
   end
@@ -143,7 +143,8 @@ class ConfigFileTest < Minitest::Test
 
   def test_pool_must_be_a_positive_integer
     ["0", "-1", "'3'", "2.5"].each do |value|
-      assert_config_error "#{PATH}: pool must be a positive Integer", "production:\n  url: \"sqlite::memory:\"\n  pool: #{value}\n"
+      assert_config_error "#{PATH}: pool must be a positive Integer",
+                          "production:\n  url: \"sqlite::memory:\"\n  pool: #{value}\n"
     end
   end
 
@@ -159,7 +160,7 @@ class ConfigFileTest < Minitest::Test
   end
 
   def test_timeouts_must_be_positive_numbers
-    ["pool_timeout", "connect_timeout"].each do |key|
+    %w[pool_timeout connect_timeout].each do |key|
       assert_config_error "#{PATH}: #{key} must be a positive number",
                           "production:\n  adapter: postgres\n  #{key}: 0\n"
     end
@@ -193,7 +194,8 @@ class ConfigFileTest < Minitest::Test
   end
 
   def test_yaml_aliases_are_not_allowed
-    assert_config_error "#{PATH}: could not be parsed (Psych::AliasesNotEnabled)", "base: &b\n  url: x\nproduction: *b\n"
+    assert_config_error "#{PATH}: could not be parsed (Psych::AliasesNotEnabled)",
+                        "base: &b\n  url: x\nproduction: *b\n"
   end
 
   def test_load_reads_the_file
@@ -223,8 +225,8 @@ class ConfigFileTest < Minitest::Test
 
   def test_a_missing_credential_inside_driver_options_fails_with_its_path
     assert_config_error "#{PATH}: credentials key not found: pg.keepalives",
-                        "production:\n  url: \"sqlite::memory:\"\n  driver_options:\n" \
-                        "    keepalives: <%= credentials.fetch(:pg, :keepalives) %>\n",
+                        "production:\n  url: \"sqlite::memory:\"\n  driver_options:\n    " \
+                        "keepalives: <%= credentials.fetch(:pg, :keepalives) %>\n",
                         credentials: Boto::Credentials.empty(project: "shop")
   end
 

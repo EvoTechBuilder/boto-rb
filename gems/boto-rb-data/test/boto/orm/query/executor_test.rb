@@ -33,7 +33,7 @@ module ExecutorContract
 
   def test_update_returns_the_affected_rows
     assert_equal 2, items.where(kind: "b").update(quantity: 0)
-    assert_equal [10, 0, 0], items.order(:id).all.map { _1[:quantity] }
+    assert_equal [10, 0, 0], items.order(:id).all.map { it[:quantity] }
   end
 
   def test_update_is_conditional_so_only_the_first_write_wins
@@ -57,7 +57,7 @@ module ExecutorContract
 
   def test_update_without_a_where_raises_and_changes_nothing
     assert_raises(ArgumentError) { items.update(quantity: 0) }
-    assert_equal [10, 20, 30], items.order(:id).all.map { _1[:quantity] }
+    assert_equal [10, 20, 30], items.order(:id).all.map { it[:quantity] }
   end
 
   def test_update_without_values_raises
@@ -91,7 +91,7 @@ module ExecutorContract
 
   def test_delete_returns_the_removed_rows
     assert_equal 2, items.where(kind: "b").delete
-    assert_equal [1], items.order(:id).all.map { _1[:id] }
+    assert_equal [1], items.order(:id).all.map { it[:id] }
   end
 
   def test_delete_without_a_where_raises_and_removes_nothing

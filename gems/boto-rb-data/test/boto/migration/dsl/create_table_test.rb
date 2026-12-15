@@ -33,7 +33,7 @@ class CreateTableMigrationTest < Minitest::Test
     schema = SchemaProbe.columns(@pool, :samples)
 
     assert_equal %i[string string integer integer float decimal boolean date datetime string string],
-                 %i[a b c d e f g h i j k].map { schema.fetch(_1)[:type] }
+                 %i[a b c d e f g h i j k].map { schema.fetch(it)[:type] }
     assert_equal "varchar(40)", schema[:a][:db_type]
     refute schema[:a][:null]
   end
@@ -59,7 +59,7 @@ class CreateTableMigrationTest < Minitest::Test
   def test_timestamps_are_on_by_default_and_not_null
     apply_migration(@pool) { create_table(:items) { |t| t.string :name } }
 
-    assert_equal [false, false], %i[created_at updated_at].map { column_info(:items, _1)[:null] }
+    assert_equal [false, false], %i[created_at updated_at].map { column_info(:items, it)[:null] }
   end
 
   def test_timestamps_can_be_turned_off
@@ -75,7 +75,7 @@ class CreateTableMigrationTest < Minitest::Test
     apply_migration(@pool) { create_table(:products) { |t| t.references :category, on_delete: :cascade } }
 
     assert_equal :integer, column_info(:products, :category_id)[:type]
-    assert_equal [:categories, :cascade], foreign_key(:products).values_at(:table, :on_delete)
+    assert_equal %i[categories cascade], foreign_key(:products).values_at(:table, :on_delete)
   end
 
   def test_references_to_a_uuid_key_copies_its_type
@@ -171,10 +171,16 @@ class CreateTableMigrationTest < Minitest::Test
 
   def test_primary_key_is_refused_for_a_table_with_id
     error = assert_raises(ArgumentError) do
-      apply_migration(@pool) { create_table(:codes) { |t| t.string :code; t.primary_key %i[code] } }
+      apply_migration(@pool) do
+        create_table(:codes) do |t|
+          t.string :code
+          t.primary_key %i[code]
+        end
+      end
     end
 
-    assert_equal "migration.rb:1: primary_key needs id: false, a table with id uses id as its primary key", error.message
+    assert_equal "migration.rb:1: primary_key needs id: false, a table with id uses id as its primary key",
+                 error.message
     refute table?(:codes)
   end
 
@@ -203,9 +209,9 @@ class CreateTableMigrationTest < Minitest::Test
     apply_migration(@pool, ids: ids) { create_table(name) { |t| t.string :name } }
   end
 
-  def mock_sql(dialect, ids: :integer, &block)
+  def mock_sql(dialect, ids: :integer, &)
     capture = SqlCapture.new(dialect)
-    apply_migration(capture, ids: ids, &block)
+    apply_migration(capture, ids: ids, &)
     capture.sqls.join("\n")
   end
 

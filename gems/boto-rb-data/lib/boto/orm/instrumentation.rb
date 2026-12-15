@@ -37,7 +37,7 @@ module Boto
       end
 
       def notify(sql, seconds)
-        @subscribers.each { deliver(_1, sql, seconds) }
+        @subscribers.each { deliver(it, sql, seconds) }
       end
 
       def deliver(subscriber, sql, seconds)

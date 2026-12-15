@@ -55,7 +55,8 @@ module Boto
           return 0 if sign_byte.nil? || sign_byte == ZULU_BYTE
 
           sign = sign_byte == PLUS_BYTE ? 1 : -1
-          sign * ((number(text, zone_at + 1, 2) * SECONDS_PER_HOUR) + (number(text, zone_at + 4, 2) * SECONDS_PER_MINUTE))
+          sign * ((number(text, zone_at + 1,
+                          2) * SECONDS_PER_HOUR) + (number(text, zone_at + 4, 2) * SECONDS_PER_MINUTE))
         end
 
         # Callers check PATTERN first, so every byte read here is a digit.

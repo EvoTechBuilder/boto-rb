@@ -14,12 +14,16 @@ class SqliteWalTest < Minitest::Test
 
     ROUNDS.times do
       Dir.mktmpdir do |dir|
-        url = "sqlite:#{File.join(dir, "new.sqlite3")}"
+        url = "sqlite:#{File.join(dir, 'new.sqlite3')}"
         pids = Array.new(PROCESSES) { fork { exit!(open_and_write(url)) } }
 
-        assert pids.map { Process.wait2(_1).last }.all?(&:success?), "a process failed to open the file"
+        assert pids.map { Process.wait2(it).last }.all?(&:success?), "a process failed to open the file"
       ensure
-        pids&.each { Process.kill(:KILL, _1) rescue nil }
+        pids&.each do
+          Process.kill(:KILL, it)
+        rescue StandardError
+          nil
+        end
       end
     end
   end

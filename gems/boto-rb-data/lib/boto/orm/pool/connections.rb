@@ -49,7 +49,8 @@ module Boto
           return idle if idle
           return open_connection if reserve_slot
 
-          @idle.pop(timeout: @checkout_timeout) || raise(PoolTimeout, "no connection available within #{@checkout_timeout}s")
+          @idle.pop(timeout: @checkout_timeout) || raise(PoolTimeout,
+                                                         "no connection available within #{@checkout_timeout}s")
         end
 
         def reserve_slot

@@ -42,8 +42,8 @@ class QueryUpdateTest < Minitest::Test
 
   def test_update_returns_the_number_of_rows_and_changes_them
     assert_equal 1, REPO.reprice("Caneca", 12.5)
-    assert_equal 12.5, REPO.find(1).price
-    assert_equal 5.0, REPO.find(2).price
+    assert_in_delta(12.5, REPO.find(1).price)
+    assert_in_delta(5.0, REPO.find(2).price)
   end
 
   def test_update_bumps_updated_at_and_keeps_created_at
@@ -56,7 +56,7 @@ class QueryUpdateTest < Minitest::Test
 
   def test_increment_is_atomic_in_the_database
     assert_equal 1, REPO.bump(1)
-    assert_equal 11.0, REPO.find(1).price
+    assert_in_delta(11.0, REPO.find(1).price)
   end
 
   def test_no_matching_row_returns_zero

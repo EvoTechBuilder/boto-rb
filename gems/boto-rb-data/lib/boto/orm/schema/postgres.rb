@@ -61,15 +61,15 @@ module Boto
         ON_DELETE = { "a" => nil, "r" => :restrict, "c" => :cascade, "n" => :set_null }.freeze
 
         def tables
-          @pool.select(TABLES_SQL).map { _1.first.to_sym }
+          @pool.select(TABLES_SQL).map { it.first.to_sym }
         end
 
         def foreign_keys(table)
-          @pool.select(FOREIGN_KEYS_SQL, [table.to_s]).map { foreign_key_from(_1) }
+          @pool.select(FOREIGN_KEYS_SQL, [table.to_s]).map { foreign_key_from(it) }
         end
 
         def columns(table)
-          @pool.select(COLUMNS_SQL, [table.to_s]).map { column_from(_1) }
+          @pool.select(COLUMNS_SQL, [table.to_s]).map { column_from(it) }
         end
 
         def columns_by_table

@@ -32,7 +32,7 @@ module Boto
         end
 
         def index(columns, unique: false)
-          names = Array(columns).map { Identifier.check!(_1) }
+          names = Array(columns).map { Identifier.check!(it) }
           name = Identifier.index_name(@table, names)
           record("index #{name}",
                  ->(pool) { pool.ddl.add_index(@table, names, unique: unique, name: name) },
@@ -44,8 +44,8 @@ module Boto
           record("native #{@table}.#{column}", ->(pool) { pool.ddl.add_column(@table, column, sql) })
         end
 
-        def references(name, **options)
-          reference = Reference.new(name, **options)
+        def references(name, **)
+          reference = Reference.new(name, **)
           record("references #{@table}.#{reference.column}",
                  ->(pool) { add_reference(pool, reference) },
                  ->(pool) { pool.ddl.drop_column(@table, reference.column) })

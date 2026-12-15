@@ -69,7 +69,7 @@ class DiskServiceTest < Minitest::Test
     end
 
     assert_match(/outside the root/, error.message)
-    refute File.exist?(File.join(File.dirname(@root), "escape.txt"))
+    refute_path_exists File.join(File.dirname(@root), "escape.txt")
   end
 
   def test_key_that_escapes_the_root_is_refused_on_open
@@ -103,7 +103,7 @@ class DiskServiceTest < Minitest::Test
     root = File.join(@root, "not_yet")
     service = Boto::Storage::DiskService.new(name: "disk", root: root)
 
-    assert service.healthy?
+    assert_predicate service, :healthy?
     assert File.directory?(root)
   end
 
@@ -115,7 +115,7 @@ class DiskServiceTest < Minitest::Test
     File.chmod(0o555, locked)
     service = Boto::Storage::DiskService.new(name: "disk", root: File.join(locked, "store"))
 
-    refute service.healthy?
+    refute_predicate service, :healthy?
   ensure
     File.chmod(0o755, locked) if locked && File.directory?(locked)
   end

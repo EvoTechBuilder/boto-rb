@@ -31,8 +31,8 @@ module Boto
 
         YamlConfig.check_block!(block, path: path)
         block
-      rescue Psych::Exception, NameError => error
-        raise Error, format(PARSE_MESSAGE, path: path, error: error.class), cause: nil
+      rescue Psych::Exception, NameError => e
+        raise Error, format(PARSE_MESSAGE, path: path, error: e.class), cause: nil
       end
 
       private_class_method :environment_block

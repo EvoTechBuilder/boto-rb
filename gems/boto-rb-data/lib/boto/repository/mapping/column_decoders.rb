@@ -9,8 +9,8 @@ module Boto
         module_function
 
         def for(members, columns, dialect_name)
-          by_name = columns.to_h { [_1.name, _1] }
-          members.map { decoder(by_name[_1], dialect_name) }.freeze
+          by_name = columns.to_h { [it.name, it] }
+          members.map { decoder(by_name[it], dialect_name) }.freeze
         end
 
         def decoder(column, dialect_name)

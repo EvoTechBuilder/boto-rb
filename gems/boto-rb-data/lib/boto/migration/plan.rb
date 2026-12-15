@@ -12,14 +12,14 @@ module Boto
 
       def check_migrate!(names)
         tables = Recorders::TableState.new(@pool)
-        problems = names.flat_map { migrate_problems(_1, tables) }
+        problems = names.flat_map { migrate_problems(it, tables) }
         raise PlanError.new(problems) if problems.any?
       end
 
       def check_rollback!(names)
         problems = names.flat_map do |name|
           tables = Recorders::TableState.new(@pool)
-          recorder(name, tables).record(definition(name).block).rollback_problems.map { describe(name, _1) }
+          recorder(name, tables).record(definition(name).block).rollback_problems.map { describe(name, it) }
         end
         raise IrreversibleError, problems.join("\n") if problems.any?
       end
@@ -27,7 +27,7 @@ module Boto
       private
 
       def migrate_problems(name, tables)
-        recorder(name, tables).record(definition(name).block).problems.map { describe(name, _1) }
+        recorder(name, tables).record(definition(name).block).problems.map { describe(name, it) }
       end
 
       def definition(name)

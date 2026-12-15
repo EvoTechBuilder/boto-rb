@@ -51,15 +51,15 @@ module Boto
           end
         end
 
-        def references(name, **options)
-          reference = @recorder.reference(@table, name, **options)
+        def references(name, **)
+          reference = @recorder.reference(@table, name, **)
           @recorder.step("references #{@table}.#{reference.column}") if reference
         end
 
         private
 
         def add_column(name)
-          Dsl::Identifier.check!(name).tap { @recorder.tables.add_column(@table, _1) }
+          Dsl::Identifier.check!(name).tap { @recorder.tables.add_column(@table, it) }
         end
       end
     end

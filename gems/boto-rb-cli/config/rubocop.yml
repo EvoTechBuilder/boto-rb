@@ -54,3 +54,9 @@ Style/OneClassPerFile:
 Lint/AmbiguousBlockAssociation:
   Exclude:
     - "**/test/**/*"
+
+# Boto::Orm overloads == and != on columns (query[:col] == nil is IS NULL): .nil? would change the query.
+Style/NilComparison:
+  Enabled: false
+Style/NonNilCheck:
+  Enabled: false

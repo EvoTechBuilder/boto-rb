@@ -32,7 +32,7 @@ module Boto
           Guard.check!(@pool, @table)
           old_definition = Definition.read(@pool, @table)
           new_definition = Definition.prune(yield(old_definition))
-          @pool.with_connection { swap(_1, old_definition, new_definition) }
+          @pool.with_connection { swap(it, old_definition, new_definition) }
         end
 
         private
@@ -62,7 +62,7 @@ module Boto
 
         def replace(adapter, old_definition, new_definition)
           sequence = sequence_of(adapter, old_definition)
-          statements(old_definition, new_definition).each { adapter.execute(_1) }
+          statements(old_definition, new_definition).each { adapter.execute(it) }
           restore_sequence(adapter, old_definition, sequence)
           check_foreign_keys(adapter)
         end
@@ -73,7 +73,7 @@ module Boto
            *@generator.copy_rows(@table, temp_name, kept),
            *@generator.drop_table(@table),
            *@generator.rename_table(temp_name, @table),
-           *new_definition.indexes.flat_map { @generator.add_index(_1.with(table: @table)) }]
+           *new_definition.indexes.flat_map { @generator.add_index(it.with(table: @table)) }]
         end
 
         # AUTOINCREMENT keeps its counter in sqlite_sequence, which the drop of the old table clears.

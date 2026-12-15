@@ -23,7 +23,7 @@ module Boto
 
         pending = file_names - @ledger.applied
         plan.check_migrate!(pending)
-        pending.select { apply(_1) }
+        pending.select { apply(it) }
       end
 
       # Returns the file names undone by this call, newest first.
@@ -33,12 +33,12 @@ module Boto
         return [] if undone.empty?
 
         plan.check_rollback!(undone)
-        undone.reverse.select { undo(_1) }
+        undone.reverse.select { undo(it) }
       end
 
       def status
         applied = @ledger.applied
-        file_names.map { [_1, applied.include?(_1) ? UP : DOWN] }
+        file_names.map { [it, applied.include?(it) ? UP : DOWN] }
       end
 
       private

@@ -19,7 +19,7 @@ module PoolContract
     @pool.execute("INSERT INTO pool_items (id) VALUES (7)")
     rows = []
 
-    @pool.select("SELECT id FROM pool_items") { rows << _1 }
+    @pool.select("SELECT id FROM pool_items") { rows << it }
 
     assert_equal [[7]], rows
   end

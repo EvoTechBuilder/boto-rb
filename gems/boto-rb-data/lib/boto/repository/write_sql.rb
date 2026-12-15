@@ -13,14 +13,14 @@ module Boto
 
       # returning: true on PostgreSQL, where the id comes back in the same statement, with or without columns.
       def insert(dialect, table, names, returning:)
-        sql = +"INSERT INTO #{dialect.quote(table)}"
+        sql = "INSERT INTO #{dialect.quote(table)}"
         sql << insert_values(dialect, names)
         returning ? sql << " RETURNING #{dialect.quote(ID)}" : sql
       end
 
       # The id is the last bind, after the values of the SET list.
       def update(dialect, table, names)
-        assignments = names.each_index.map { "#{dialect.quote(names[_1])} = #{dialect.placeholder(_1 + 1)}" }
+        assignments = names.each_index.map { "#{dialect.quote(names[it])} = #{dialect.placeholder(it + 1)}" }
         id_placeholder = dialect.placeholder(names.size + 1)
         "UPDATE #{dialect.quote(table)} SET #{assignments.join(COMMA)} WHERE #{dialect.quote(ID)} = #{id_placeholder}"
       end
@@ -28,8 +28,8 @@ module Boto
       def insert_values(dialect, names)
         return DEFAULT_VALUES if names.empty?
 
-        columns = names.map { dialect.quote(_1) }.join(COMMA)
-        placeholders = names.each_index.map { dialect.placeholder(_1 + 1) }.join(COMMA)
+        columns = names.map { dialect.quote(it) }.join(COMMA)
+        placeholders = names.each_index.map { dialect.placeholder(it + 1) }.join(COMMA)
         " (#{columns}) VALUES (#{placeholders})"
       end
     end

@@ -79,7 +79,7 @@ module Boto
           rows = []
           run_statement(sql, binds) do |statement|
             columns = statement.columns.map(&:to_sym).freeze
-            step_rows(statement, nil) { rows << _1 }
+            step_rows(statement, nil) { rows << it }
           end
           [columns, rows]
         end
@@ -109,12 +109,12 @@ module Boto
 
         def collect_rows(sql, binds, decoders)
           rows = []
-          each_row(sql, binds, decoders) { rows << _1 }
+          each_row(sql, binds, decoders) { rows << it }
           rows
         end
 
         def each_row(sql, binds, decoders)
-          run_statement(sql, binds) { |statement| step_rows(statement, decoders) { yield _1 } }
+          run_statement(sql, binds) { |statement| step_rows(statement, decoders) { yield it } }
         end
 
         def run_statement(sql, binds)

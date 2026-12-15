@@ -9,8 +9,8 @@ module Boto
 
       def create_model(attrs)
         values = symbolized(attrs)
-        values.each_key { refuse_managed(_1) }
-        record = mapper.entity.new(**values.merge(generated_id, timestamps_for(:created_at, :updated_at)))
+        values.each_key { refuse_managed(it) }
+        record = mapper.entity.new(**values, **generated_id, **timestamps_for(:created_at, :updated_at))
         row = mapper.row_for(record)
         row.delete(:id) if row[:id].nil?
         inserted = translate_violations { statements.insert(row.keys).call(database, row.values) }
@@ -21,11 +21,11 @@ module Boto
 
       def update_model(id, attrs)
         values = symbolized(attrs)
-        values.each_key { refuse_managed(_1) }
+        values.each_key { refuse_managed(it) }
         current = find(id)
         return current if current.nil? || values.empty?
 
-        record = current.with(**values.merge(timestamps_for(:updated_at)))
+        record = current.with(**values, **timestamps_for(:updated_at))
         row = mapper.row_for(record).except(:id, :created_at)
         translate_violations { statements.update(row.keys).call(database, [*row.values, id]) }
         record

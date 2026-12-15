@@ -24,7 +24,7 @@ module Boto
         def check!
           check_mysql
           check_port
-          NUMBER_KEYS.each { check_number(_1) }
+          NUMBER_KEYS.each { check_number(it) }
           check_driver_options
         end
 

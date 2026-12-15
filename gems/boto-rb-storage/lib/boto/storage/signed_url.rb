@@ -27,7 +27,7 @@ module Boto
       end
 
       # Lets a Handle use this object as its url_signer.
-      def call(**options) = generate(**options)
+      def call(**) = generate(**)
 
       def generate(service_name:, key:, expires_in:, disposition:, filename:, content_type:, script_name: "")
         unless DISPOSITIONS.include?(disposition.to_s)
@@ -49,6 +49,7 @@ module Boto
 
         expires, disposition, filename, content_type, signature = fields
         return unless fresh?(expires) && DISPOSITIONS.include?(disposition)
+
         expected = signature_for(service_name, key, expires, disposition, filename, content_type)
         return unless same_signature?(expected, signature)
 

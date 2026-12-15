@@ -69,7 +69,9 @@ module Boto
 
         # A relative value is not a bind: it is only written as the value of an update.
         def bind(value)
-          raise ArgumentError, "column + or - only works as the value of update, not in a where" if value.is_a?(Expression::Increment)
+          if value.is_a?(Expression::Increment)
+            raise ArgumentError, "column + or - only works as the value of update, not in a where"
+          end
 
           @binds << value
           @dialect.placeholder(@binds.size)

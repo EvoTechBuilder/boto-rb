@@ -40,7 +40,7 @@ module Boto
         Checksum.of(spy)
 
         assert_operator spy.read_sizes.size, :>, 1
-        assert(spy.read_sizes.all? { _1 <= Checksum::CHUNK_SIZE })
+        assert(spy.read_sizes.all? { it <= Checksum::CHUNK_SIZE })
         assert_equal DATA.bytesize, spy.read_sizes.sum
       end
 
@@ -55,7 +55,7 @@ module Boto
       def test_works_with_io_that_cannot_rewind
         io = Struct.new(:source) { def read(length) = source.read(length) }.new(StringIO.new("abc"))
 
-        assert_equal "sha256-#{Digest::SHA256.base64digest("abc")}", Checksum.of(io)
+        assert_equal "sha256-#{Digest::SHA256.base64digest('abc')}", Checksum.of(io)
       end
     end
   end

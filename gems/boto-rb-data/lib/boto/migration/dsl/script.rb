@@ -13,13 +13,13 @@ module Boto
           @down = nil
         end
 
-        def create_table(name, id: nil, timestamps: true, &block)
-          @steps << CreateTable.new(name, ids: @ids, id: id, timestamps: timestamps, &block).step
+        def create_table(name, id: nil, timestamps: true, &)
+          @steps << CreateTable.new(name, ids: @ids, id: id, timestamps: timestamps, &).step
         end
 
-        def alter_table(name, &block)
+        def alter_table(name, &)
           table = AlterTable.new(name)
-          block.call(table)
+          yield(table)
           @steps.concat(table.steps)
         end
 
@@ -52,17 +52,19 @@ module Boto
         def migrate_up(pool)
           return RawContext.new(pool).instance_exec(&@up) if @up
 
-          @steps.each { _1.up.call(pool) }
+          @steps.each { it.up.call(pool) }
         end
 
         def migrate_down(pool)
           return RawContext.new(pool).instance_exec(&@down) if @down
 
           reasons = irreversible_reasons
-          raise IrreversibleError, "rollback needs a down { } block " \
-                                   "(irreversible: #{reasons.join(", ")})" if reasons.any?
+          if reasons.any?
+            raise IrreversibleError, "rollback needs a down { } block " \
+                                     "(irreversible: #{reasons.join(', ')})"
+          end
 
-          @steps.reverse_each { _1.down.call(pool) }
+          @steps.reverse_each { it.down.call(pool) }
         end
 
         def irreversible_reasons

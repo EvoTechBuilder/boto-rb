@@ -69,19 +69,19 @@ class S3ServiceTest < Minitest::Test
   end
 
   def test_healthy_when_the_bucket_answers
-    assert build_service.healthy?
+    assert_predicate build_service, :healthy?
   end
 
   def test_unhealthy_when_the_bucket_is_refused
     @client.stub_responses(:head_bucket, "NoSuchBucket")
 
-    refute build_service.healthy?
+    refute_predicate build_service, :healthy?
   end
 
   def test_unhealthy_when_the_network_is_down
     @client.stub_responses(:head_bucket, Seahorse::Client::NetworkingError.new(IOError.new("down")))
 
-    refute build_service.healthy?
+    refute_predicate build_service, :healthy?
   end
 
   def test_refuses_only_one_of_the_credential_keys
@@ -97,8 +97,8 @@ class S3ServiceTest < Minitest::Test
 
   private
 
-  def build_service(**options)
-    Boto::Storage::S3::Service.new(name: "s3", bucket: BUCKET, region: StubS3::REGION, client: @client, **options)
+  def build_service(**)
+    Boto::Storage::S3::Service.new(name: "s3", bucket: BUCKET, region: StubS3::REGION, client: @client, **)
   end
 
   def put_params

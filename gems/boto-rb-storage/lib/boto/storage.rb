@@ -40,7 +40,7 @@ module Boto
   end
 end
 
-[Boto::Operation, Boto::Endpoint, Boto::Middleware].each { _1.include(Boto::Storage::Helpers) }
+[Boto::Operation, Boto::Endpoint, Boto::Middleware].each { it.include(Boto::Storage::Helpers) }
 
 Boto::Storage::Service.register("Memory", Boto::Storage::MemoryService)
 Boto::Storage::Service.register("Disk", Boto::Storage::DiskService)

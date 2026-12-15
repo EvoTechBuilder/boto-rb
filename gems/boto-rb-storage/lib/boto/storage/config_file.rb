@@ -37,8 +37,8 @@ module Boto
 
         def read(text, path:, env:, credentials:, env_name:)
           YamlConfig.load(text, env: env, credentials: credentials, env_name: env_name)
-        rescue Psych::Exception, NameError, SyntaxError => error
-          raise ConfigError, format(PARSE_MESSAGE, path: path, error: error.class)
+        rescue Psych::Exception, NameError, SyntaxError => e
+          raise ConfigError, format(PARSE_MESSAGE, path: path, error: e.class)
         end
 
         def validate(data, path:)

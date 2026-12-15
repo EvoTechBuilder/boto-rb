@@ -42,7 +42,7 @@ module Boto
           rows = []
           with_result(sql, binds) do |result|
             columns = result.fields.map(&:to_sym).freeze
-            result.each_row { rows << _1 }
+            result.each_row { rows << it }
           end
           [columns, rows]
         end
@@ -67,7 +67,7 @@ module Boto
 
         def collect_rows(sql, binds, decoders)
           rows = []
-          each_row(sql, binds, decoders) { rows << _1 }
+          each_row(sql, binds, decoders) { rows << it }
           rows
         end
 
@@ -90,9 +90,9 @@ module Boto
 
         # The type map encodes Time, Date and BigDecimal; only Hash and Array need the JSON text here.
         def encode_binds(binds)
-          return binds unless binds.any? { structured?(_1) }
+          return binds unless binds.any? { structured?(it) }
 
-          binds.map { structured?(_1) ? Decoder.encode(_1) : _1 }
+          binds.map { structured?(it) ? Decoder.encode(it) : it }
         end
 
         def structured?(value)

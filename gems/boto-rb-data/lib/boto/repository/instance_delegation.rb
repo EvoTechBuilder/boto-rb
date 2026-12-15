@@ -30,7 +30,7 @@ module Boto
       end
 
       def delegate_modules(*modules)
-        modules.each { |mod| mod.public_instance_methods(false).each { delegate_to_instance(_1) } }
+        modules.each { |mod| mod.public_instance_methods(false).each { delegate_to_instance(it) } }
       end
 
       # Defined at boot, with the method's name, so the request path only calls the generated method.

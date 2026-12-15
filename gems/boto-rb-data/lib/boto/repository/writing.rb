@@ -67,7 +67,7 @@ module Boto
         unknown = options.keys - TRANSACTION_OPTIONS
         return if unknown.empty?
 
-        raise ArgumentError, "transaction takes isolation: and savepoint:, got #{unknown.join(", ")}"
+        raise ArgumentError, "transaction takes isolation: and savepoint:, got #{unknown.join(', ')}"
       end
 
       # Inside test_transaction the code's transaction is nested, and only the outermost one can set the isolation;
@@ -91,7 +91,7 @@ module Boto
 
       # The column names (validated, Symbols) and their values, in the same order: the shape of the statement.
       def writable_columns(attrs)
-        [attrs.keys.map { writable_member(_1) }, attrs.values]
+        [attrs.keys.map { writable_member(it) }, attrs.values]
       end
 
       def writable_member(key)
@@ -119,7 +119,7 @@ module Boto
       # UTC, so the stored times do not depend on the machine's zone.
       def timestamps_for(*fields)
         now = clock.call.getutc
-        fields.select { mapper.members.include?(_1) }.to_h { [_1, now] }
+        fields.select { mapper.members.include?(it) }.to_h { [it, now] }
       end
 
       def translate_violations(&) = Violations.translate(mapper.entity, &)

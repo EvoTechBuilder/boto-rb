@@ -86,7 +86,7 @@ class StorageAppTest < Minitest::Test
 
   def store_with(plugin)
     app = track(start_app(plugin))
-    JSON.parse(upload(app).body).fetch("attachment").then { Boto::Attachment.from_h(_1) }
+    JSON.parse(upload(app).body).fetch("attachment").then { Boto::Attachment.from_h(it) }
   end
 
   def put_options = { filename: "foto.png", content_type: "image/png" }

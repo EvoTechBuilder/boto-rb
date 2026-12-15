@@ -5,7 +5,7 @@ require "stringio"
 require "tempfile"
 
 class HandleTest < Minitest::Test
-  PNG_BYTES = "\x89PNG\r\n\x1a\n#{"image body".b}".b
+  PNG_BYTES = "\x89PNG\r\n\x1a\n#{'image body'.b}".b
   KEY_FORMAT = %r{\A[a-z0-9_-]+/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png\z}
   PLAIN_KEY = "products/0193b1f2-7c1e-7a5b-9f0e-2a4c6e8d1f00.png"
 
@@ -59,7 +59,7 @@ class HandleTest < Minitest::Test
 
     @handle.open(attachment) { |io| seen = io }
 
-    assert seen.closed?
+    assert_predicate seen, :closed?
   end
 
   def test_open_without_block_returns_an_open_io
@@ -118,7 +118,10 @@ class HandleTest < Minitest::Test
 
   def test_url_uses_the_url_signer_when_the_service_has_no_signed_url
     calls = []
-    signer = ->(**options) { calls << options; "https://files.test/#{options[:key]}" }
+    signer = lambda { |**options|
+      calls << options
+      "https://files.test/#{options[:key]}"
+    }
     handle = Boto::Storage::Handle.new(plain_service(url_expires_in: 900), url_signer: signer)
 
     url = handle.url(attachment_for(PLAIN_KEY, service: "plain"), disposition: :inline)
@@ -151,7 +154,7 @@ class HandleTest < Minitest::Test
                          size: PNG_BYTES.bytesize, checksum: "sha256-test")
   end
 
-  def plain_service(**options)
-    Boto::Storage::Service.new(name: "plain", **options)
+  def plain_service(**)
+    Boto::Storage::Service.new(name: "plain", **)
   end
 end

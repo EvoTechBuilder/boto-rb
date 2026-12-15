@@ -26,13 +26,13 @@ class StoragePluginTest < Minitest::Test
     empty = Dir.mktmpdir("no-storage")
     error = assert_raises(ArgumentError) { plugin_for(empty) }
 
-    assert_match(/needs config\/storage.yml/, error.message)
+    assert_match(%r{needs config/storage.yml}, error.message)
   ensure
     FileUtils.remove_entry(empty)
   end
 
   def test_disk_services_keep_the_plugin_in_the_stack
-    assert plugin_for(@dir).handles_requests?
+    assert_predicate plugin_for(@dir), :handles_requests?
   end
 
   def test_only_signed_services_keep_the_plugin_out_of_the_stack_and_need_no_secret
@@ -40,15 +40,15 @@ class StoragePluginTest < Minitest::Test
     plugin = plugin_for(@dir, default: :cdn, env: {})
     plugin.start
 
-    refute plugin.handles_requests?
+    refute_predicate plugin, :handles_requests?
     assert_equal "https://cdn.example/cdn/#{KEY}", plugin.default.url(attachment_for("cdn"))
   end
 
   def test_a_mirror_follows_its_primary
-    write_config("cdn:\n  service: Signed\nbackup:\n  service: Signed\nmirror:\n  service: Mirror\n" \
-                 "  primary: cdn\n  mirrors: [backup]\n")
+    write_config("cdn:\n  service: Signed\nbackup:\n  service: Signed\nmirror:\n  service: Mirror\n  " \
+                 "primary: cdn\n  mirrors: [backup]\n")
 
-    refute plugin_for(@dir, default: :mirror, env: {}).handles_requests?
+    refute_predicate plugin_for(@dir, default: :mirror, env: {}), :handles_requests?
   end
 
   def test_start_without_a_secret_fails_outside_development
@@ -70,7 +70,10 @@ class StoragePluginTest < Minitest::Test
     plugin = started(plugin_for(@dir))
     seen = nil
 
-    status, = plugin.call({ "PATH_INFO" => "/products", "SCRIPT_NAME" => "" }, ->(env) { seen = env; [200, {}, []] })
+    status, = plugin.call({ "PATH_INFO" => "/products", "SCRIPT_NAME" => "" }, lambda { |env|
+      seen = env
+      [200, {}, []]
+    })
 
     assert_equal 200, status
     assert_equal "/products", seen["PATH_INFO"]
@@ -81,7 +84,10 @@ class StoragePluginTest < Minitest::Test
     reached = false
 
     status, = plugin.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/_boto/storage/local/#{KEY}",
-                            "QUERY_STRING" => "" }, ->(_env) { reached = true; [200, {}, []] })
+                            "QUERY_STRING" => "" }, lambda { |_env|
+                                                      reached = true
+                                                      [200, {}, []]
+                                                    })
 
     assert_equal 404, status
     refute reached
@@ -93,7 +99,10 @@ class StoragePluginTest < Minitest::Test
     url = nil
 
     plugin.call({ "SCRIPT_NAME" => "/painel", "PATH_INFO" => "/x" },
-                ->(_env) { url = plugin.default.url(attachment); [200, {}, []] })
+                lambda { |_env|
+                  url = plugin.default.url(attachment)
+                  [200, {}, []]
+                })
 
     assert url.start_with?("/painel/_boto/storage/local/"), url
   end

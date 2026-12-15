@@ -62,7 +62,7 @@ class AlterTableMigrationTest < Minitest::Test
     apply_migration(@pool) { alter_table(:items) { |t| t.references :category, on_delete: :set_null } }
 
     assert column?(:category_id)
-    assert_equal [:categories, :set_null], SchemaProbe.foreign_key(@pool, :items).values_at(:table, :on_delete)
+    assert_equal %i[categories set_null], SchemaProbe.foreign_key(@pool, :items).values_at(:table, :on_delete)
   end
 
   def test_rollback_of_add_drops_the_column

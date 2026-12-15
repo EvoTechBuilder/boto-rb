@@ -9,7 +9,7 @@ module SchemaProbe
   end
 
   def columns(pool, table)
-    pool.schema.columns(table).to_h { [_1.name, _1.to_h] }
+    pool.schema.columns(table).to_h { [it.name, it.to_h] }
   end
 
   def column_info(pool, table, column)
@@ -21,7 +21,7 @@ module SchemaProbe
   end
 
   def index(pool, table, name)
-    pool.schema.indexes(table).find { _1.name == name }
+    pool.schema.indexes(table).find { it.name == name }
   end
 
   def foreign_key(pool, table)

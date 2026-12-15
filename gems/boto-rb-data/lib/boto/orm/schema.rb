@@ -18,7 +18,7 @@ module Boto
 
       # One lookup for every table by default; a backend that can answer in one statement overrides it.
       def columns_by_table
-        tables.to_h { [_1, columns(_1)] }
+        tables.to_h { [it, columns(it)] }
       end
 
       private

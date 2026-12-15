@@ -17,8 +17,8 @@ module Boto
         # Errors that mean the bucket is unusable from here; anything else is a bug and must surface.
         HEALTH_ERRORS = [Aws::Errors::ServiceError, Seahorse::Client::NetworkingError].freeze
 
-        def initialize(name:, client: nil, **options)
-          super(name: name, **options)
+        def initialize(name:, client: nil, **)
+          super(name: name, **)
           check_credentials!
           @client = client
           @client_lock = Mutex.new
@@ -62,8 +62,8 @@ module Boto
           headers = Boto::Storage::FileServer::Headers.build(grant: { disposition:, filename:, content_type: }, key:)
           Aws::S3::Presigner.new(client: client).presigned_url(
             :get_object, bucket: option(:bucket), key:, expires_in:,
-            response_content_type: headers["content-type"],
-            response_content_disposition: headers["content-disposition"]
+                         response_content_type: headers["content-type"],
+                         response_content_disposition: headers["content-disposition"]
           )
         end
 

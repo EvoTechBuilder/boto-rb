@@ -28,11 +28,14 @@ module Boto
         def id_type_for(id, ids)
           return if id == false
 
-          ID_TYPES.fetch(id || ids) { raise ArgumentError, "id must be one of: #{ID_TYPES.keys.join(", ")}, or false" }
+          ID_TYPES.fetch(id || ids) { raise ArgumentError, "id must be one of: #{ID_TYPES.keys.join(', ')}, or false" }
         end
 
         def create(pool)
-          table, id_type, timestamps, block = @table, @id_type, @timestamps, @block
+          table = @table
+          id_type = @id_type
+          timestamps = @timestamps
+          block = @block
           pool.ddl.create_table(table) do
             Recorders::TableWriter.new(self, pool, table).build(id_type, timestamps, &block)
           end

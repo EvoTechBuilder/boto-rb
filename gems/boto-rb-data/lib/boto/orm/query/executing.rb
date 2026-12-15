@@ -5,12 +5,12 @@ module Boto
     class Query
       # The finals: each one hands this query to the executor injected by the Repository (or the pool).
       module Executing
-        def all(**options)
-          executor!.all(self, **options)
+        def all(**)
+          executor!.all(self, **)
         end
 
-        def first(**options)
-          executor!.first(limit(1), **options)
+        def first(**)
+          executor!.first(limit(1), **)
         end
 
         def count

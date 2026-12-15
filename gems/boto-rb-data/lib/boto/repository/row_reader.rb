@@ -16,12 +16,12 @@ module Boto
       def columns = mapper.members
 
       def entities(rows, includes)
-        return rows.map { build(_1) } if includes.nil?
+        return rows.map { build(it) } if includes.nil?
 
         preloaded = Including.preload(mapper, rows, includes)
-        return rows.map { build(_1) } if preloaded.empty?
+        return rows.map { build(it) } if preloaded.empty?
 
-        rows.map { build(_1, Including.attach(_1, preloaded)) }
+        rows.map { build(it, Including.attach(it, preloaded)) }
       end
 
       def entity(row, includes)
@@ -35,8 +35,8 @@ module Boto
       # An invalid model names the repository and its id, so the error points at the row.
       def build(row, relations = nil)
         relations ? mapper.build(row, relations) : mapper.build(row)
-      rescue Boto::Model::Invalid => error
-        raise Boto::Model::Invalid.new([{ field: invalid_label(row), message: error.message }])
+      rescue Boto::Model::Invalid => e
+        raise Boto::Model::Invalid.new([{ field: invalid_label(row), message: e.message }])
       end
 
       def invalid_label(row)

@@ -25,8 +25,8 @@ module Boto
           @recorder.guard { add_column(name) }
         end
 
-        def references(name, **options)
-          @recorder.reference(@table, name, **options)
+        def references(name, **)
+          @recorder.reference(@table, name, **)
         end
 
         def primary_key(columns)
@@ -39,10 +39,10 @@ module Boto
 
         # t.strin :name is the commonest typo: it becomes an unknown type problem with a suggestion,
         # not a NoMethodError.
-        def method_missing(type, name = nil, **options)
+        def method_missing(type, name = nil, **)
           return super unless name.is_a?(Symbol) || name.is_a?(String)
 
-          column(type, name, **options)
+          column(type, name, **)
         end
 
         def respond_to_missing?(*) = false
@@ -50,7 +50,7 @@ module Boto
         private
 
         def add_column(name)
-          Dsl::Identifier.check!(name).tap { @recorder.tables.add_column(@table, _1) }
+          Dsl::Identifier.check!(name).tap { @recorder.tables.add_column(@table, it) }
         end
       end
     end

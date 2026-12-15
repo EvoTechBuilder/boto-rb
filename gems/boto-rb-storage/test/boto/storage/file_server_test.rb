@@ -135,7 +135,8 @@ class FileServerTest < Minitest::Test
 
   def test_stream_without_a_path_is_served_in_blocks
     server = build_server(signed: @signed, services: [StreamService.new(name: "stream")])
-    env = Rack::MockRequest.env_for(sign(service_name: "stream", filename: "big.bin", content_type: "application/octet-stream"))
+    env = Rack::MockRequest.env_for(sign(service_name: "stream", filename: "big.bin",
+                                         content_type: "application/octet-stream"))
 
     status, headers, body = server.call(env)
     chunks = []

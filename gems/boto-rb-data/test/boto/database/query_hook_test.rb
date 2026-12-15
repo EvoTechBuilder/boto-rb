@@ -10,7 +10,7 @@ class QueryHookTest < Minitest::Test
   end
 
   def teardown
-    @handles.each { Boto::Database::QueryHook.unsubscribe(_1) }
+    @handles.each { Boto::Database::QueryHook.unsubscribe(it) }
     Boto::Database::QueryHook.unwatch(@pool)
     @pool.disconnect
   end
@@ -21,7 +21,7 @@ class QueryHookTest < Minitest::Test
 
     @pool.select("SELECT 1")
 
-    sql, seconds = @calls.find { _1.first == "SELECT 1" }
+    sql, seconds = @calls.find { it.first == "SELECT 1" }
     assert_equal "SELECT 1", sql
     assert_operator seconds, :>=, 0
   end
@@ -51,7 +51,7 @@ class QueryHookTest < Minitest::Test
     @pool.select("SELECT 1")
 
     assert_empty @calls
-    refute Boto::Database::QueryHook.subscribed?
+    refute_predicate Boto::Database::QueryHook, :subscribed?
   end
 
   def test_unwatched_pool_stops_the_notifications

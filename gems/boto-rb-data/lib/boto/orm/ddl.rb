@@ -16,23 +16,24 @@ module Boto
         @pool.dialect.name
       end
 
-      def create_table(name, &block)
-        run(@generator.create_table(TableBuilder.build(name, &block)))
+      def create_table(name, &)
+        run(@generator.create_table(TableBuilder.build(name, &)))
       end
 
       def drop_table(name)
         run(@generator.drop_table(name))
       end
 
-      def add_column(table, column, sql_type, **options)
-        run(@generator.add_column(table, ColumnDef.build(column, sql_type, **options)))
+      def add_column(table, column, sql_type, **)
+        run(@generator.add_column(table, ColumnDef.build(column, sql_type, **)))
       end
 
       # SQLite needs the indexes of the column to drop them first, so they are read here.
       def drop_column(table, column)
-        return run(@generator.drop_column(table, column, @pool.schema.indexes(table))) unless rebuild_drop?(table, column)
+        return run(@generator.drop_column(table, column, @pool.schema.indexes(table))) unless rebuild_drop?(table,
+                                                                                                            column)
 
-        rebuild(table) { |definition| definition.with(columns: definition.columns.reject { _1.name == column.to_sym }) }
+        rebuild(table) { |definition| definition.with(columns: definition.columns.reject { it.name == column.to_sym }) }
       end
 
       def rename_column(table, old_name, new_name)
@@ -54,12 +55,13 @@ module Boto
         return run(@generator.add_foreign_key(table, column_def, foreign_key)) unless database_type == :sqlite
 
         rebuild(table) do |definition|
-          definition.with(columns: [*definition.columns, column_def], foreign_keys: [*definition.foreign_keys, foreign_key])
+          definition.with(columns: [*definition.columns, column_def],
+                          foreign_keys: [*definition.foreign_keys, foreign_key])
         end
       end
 
-      def alter_table(table, &block)
-        AlterTable.new(self, table).instance_exec(&block)
+      def alter_table(table, &)
+        AlterTable.new(self, table).instance_exec(&)
       end
 
       def execute(sql)
@@ -69,12 +71,12 @@ module Boto
       private
 
       def run(statements)
-        @pool.transaction { statements.each { @pool.execute(_1) } }
+        @pool.transaction { statements.each { @pool.execute(it) } }
       end
 
       # The rebuild opens its own transaction, so it cannot run inside run's.
-      def rebuild(table, &change)
-        SqliteRebuild.new(@pool, table).call(&change)
+      def rebuild(table, &)
+        SqliteRebuild.new(@pool, table).call(&)
       end
 
       def rebuild_drop?(table, column)

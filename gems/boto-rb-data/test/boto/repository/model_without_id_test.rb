@@ -53,7 +53,7 @@ class ModelWithoutIdTest < Minitest::Test
   def setup
     @pool = MemoryPool.open(*TABLES)
     Boto::Database::Connections.register(WithoutIdShop, @pool)
-    [WithoutIdShop::ProductRepository, WithoutIdShop::TagRepository, LINK].each { _1.prepare!(@pool) }
+    [WithoutIdShop::ProductRepository, WithoutIdShop::TagRepository, LINK].each { it.prepare!(@pool) }
     @product = WithoutIdShop::ProductRepository.create(name: "Dom")
     @other_product = WithoutIdShop::ProductRepository.create(name: "Emma")
     @tag = WithoutIdShop::TagRepository.create(label: "lit")
@@ -77,8 +77,8 @@ class ModelWithoutIdTest < Minitest::Test
   def test_where_all_exists_and_count_work_without_an_id
     seed_links
 
-    assert_equal [[1, 1], [1, 2], [2, 1]], LINK.all.map { [_1.product_id, _1.tag_id] }
-    assert_equal [[1, 1], [1, 2]], LINK.where(product_id: 1).map { [_1.product_id, _1.tag_id] }
+    assert_equal [[1, 1], [1, 2], [2, 1]], LINK.all.map { [it.product_id, it.tag_id] }
+    assert_equal [[1, 1], [1, 2]], LINK.where(product_id: 1).map { [it.product_id, it.tag_id] }
     assert LINK.exists?(product_id: 2, tag_id: 1)
     refute LINK.exists?(product_id: 2, tag_id: 2)
     assert_equal 3, LINK.count

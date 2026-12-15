@@ -102,7 +102,7 @@ class IncludingTest < Minitest::Test
     )
     Boto::Database::Connections.register(IncludingShop, @pool)
     [CATEGORIES, PRODUCTS, IncludingShop::PairRepository, IncludingShop::BookRepository,
-     IncludingShop::OrderRepository, IncludingShop::ItemRepository].each { _1.prepare!(@pool) }
+     IncludingShop::OrderRepository, IncludingShop::ItemRepository].each { it.prepare!(@pool) }
   end
 
   def teardown
@@ -114,7 +114,7 @@ class IncludingTest < Minitest::Test
     products = nil
 
     assert_equal 2, count_queries { products = PRODUCTS.all(includes: :category) }
-    assert_equal %w[Livros Revistas Livros], products.map { _1.category.name }
+    assert_equal %w[Livros Revistas Livros], products.map { it.category.name }
   end
 
   def test_has_many_loads_the_children_grouped_per_parent_in_one_extra_query
@@ -129,14 +129,14 @@ class IncludingTest < Minitest::Test
   def test_find_find_by_and_where_accept_includes
     assert_equal "Livros", PRODUCTS.find(1, includes: :category).category.name
     assert_equal "Revistas", PRODUCTS.find_by_name("Caneca", includes: :category).category.name
-    assert_equal %w[Revistas], PRODUCTS.where(name: "Caneca", includes: :category).map { _1.category.name }
+    assert_equal %w[Revistas], PRODUCTS.where(name: "Caneca", includes: :category).map { it.category.name }
     assert_equal 2, CATEGORIES.find!(1, includes: :products).products.size
   end
 
   def test_the_builder_takes_includes_on_its_finals
     products = PRODUCTS.named_with_category("Caneca")
 
-    assert_equal %w[Revistas], products.map { _1.category.name }
+    assert_equal %w[Revistas], products.map { it.category.name }
   end
 
   def test_a_list_with_no_names_or_no_rows_runs_no_relationship_query

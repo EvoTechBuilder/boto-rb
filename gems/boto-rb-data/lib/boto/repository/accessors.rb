@@ -16,7 +16,7 @@ module Boto
 
       def repository(name, klass = nil) = declare_repository(name, klass)
 
-      def repositories(*names) = names.each { declare_repository(_1, nil) }
+      def repositories(*names) = names.each { declare_repository(it, nil) }
 
       # Pending names: name => the explicit class, or nil to find the class by name.
       def repository_declarations
@@ -24,7 +24,7 @@ module Boto
       end
 
       def resolve_all_repositories!
-        repository_declarations.keys.each { resolve_repository!(_1) }
+        repository_declarations.keys.each { resolve_repository!(it) }
       end
 
       # Public because the method declared at class level calls it on its owner.
@@ -43,12 +43,12 @@ module Boto
 
       def self.owners_of(project)
         prefix = "#{project.name}#{NAMESPACE_SEPARATOR}"
-        HOSTS.flat_map { descendants(_1) }.select do |owner|
+        HOSTS.flat_map { descendants(it) }.select do |owner|
           owner.name.to_s.start_with?(prefix) && owner.repository_declarations.any?
         end
       end
 
-      def self.descendants(klass) = klass.subclasses.flat_map { [_1, *descendants(_1)] }
+      def self.descendants(klass) = klass.subclasses.flat_map { [it, *descendants(it)] }
 
       # The project is the first segment of the owner's name, as in ProjectApp and Repository.namespace.
       def self.lookup(owner, name, klass)

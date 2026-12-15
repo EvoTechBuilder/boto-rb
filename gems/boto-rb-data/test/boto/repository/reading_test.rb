@@ -29,9 +29,9 @@ class ReadingTest < Minitest::Test
   def setup
     @pool = MemoryPool.open(
       "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), price REAL, " \
-      "note VARCHAR(255))" # note is not in the entity: must be ignored when reading
+      "note VARCHAR(255))" # NOTE: is not in the entity: must be ignored when reading
     )
-    SEED.each { @pool.execute("INSERT INTO products (name, price) VALUES (?, ?)", [_1[:name], _1[:price]]) }
+    SEED.each { @pool.execute("INSERT INTO products (name, price) VALUES (?, ?)", [it[:name], it[:price]]) }
     Boto::Database::Connections.register(ReadingTestShop, @pool)
     REPO.prepare!(@pool)
   end
@@ -62,7 +62,7 @@ class ReadingTest < Minitest::Test
   end
 
   def test_all_accepts_an_array_or_a_string_for_order
-    assert_equal [5, 3, 4, 1, 2], REPO.all(order: [:price, :id]).map(&:id)
+    assert_equal [5, 3, 4, 1, 2], REPO.all(order: %i[price id]).map(&:id)
     assert_equal [5], REPO.all(order: "price", limit: 1).map(&:id)
   end
 
@@ -105,11 +105,11 @@ class ReadingTest < Minitest::Test
   def test_exists_with_and_without_filters
     assert REPO.exists?(name: "Adesivo")
     refute REPO.exists?(name: "nada")
-    assert REPO.exists?
+    assert_predicate REPO, :exists?
 
     @pool.execute("DELETE FROM products")
 
-    refute REPO.exists?
+    refute_predicate REPO, :exists?
   end
 
   def test_count_with_and_without_filters
@@ -147,7 +147,7 @@ class ReadingTest < Minitest::Test
 
     assert_equal 1, builder.first.id
     assert_equal 2, builder.count
-    assert builder.exists?
+    assert_predicate builder, :exists?
     assert_equal 2, builder.delete
     refute REPO.exists?(name: "Caneca")
   end

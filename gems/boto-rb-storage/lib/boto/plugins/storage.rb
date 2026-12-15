@@ -91,7 +91,7 @@ module Boto
           guard: Boto::Storage::TransactionGuard }
       end
 
-      def sign_url(**options) = @signed_url.generate(**options, script_name: Fiber[SCRIPT_NAME_KEY].to_s)
+      def sign_url(**) = @signed_url.generate(**, script_name: Fiber[SCRIPT_NAME_KEY].to_s)
 
       def lookup_service(name)
         @registry.fetch(name)

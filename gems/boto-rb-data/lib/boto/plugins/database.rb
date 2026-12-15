@@ -70,7 +70,7 @@ module Boto
         raise ArgumentError, NO_SOURCE_MESSAGE unless config_file?
 
         settings = Boto::Database::ConfigFile.load(config_path, env_name: env_name, env: env, project_dir: project_dir,
-                                                               credentials: project_credentials)
+                                                                credentials: project_credentials)
         @url = settings.url
         @options = settings.options
         @pool = validate_pool(pool || settings.pool)
@@ -90,9 +90,9 @@ module Boto
       # inferred for all the models before any of them compiles, so a relationship sees the right ids.
       def check_repositories(database)
         found = repositories
-        found.each { _1.infer_shape!(database) }
-        found.each { _1.prepare!(database) }
-        found.each { _1.check!(database) }
+        found.each { it.infer_shape!(database) }
+        found.each { it.prepare!(database) }
+        found.each { it.check!(database) }
       rescue StandardError
         database.disconnect
         raise

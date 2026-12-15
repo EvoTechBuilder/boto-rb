@@ -23,7 +23,7 @@ module Boto
       def clock = @clock || DEFAULT_CLOCK
 
       # The class given to entity, nil until declared.
-      def entity_class = @entity_class
+      attr_reader :entity_class
 
       # Binds at once, so the finders exist at boot. A model that compiles later is bound again by prepare!.
       def entity(entity_class)
@@ -65,7 +65,7 @@ module Boto
         columns = db.schema.columns(table_name)
         raise SchemaMismatch, "#{name}: table #{table_name} does not exist" if columns.empty?
 
-        error = mapper.schema_errors(table_name, columns.to_h { [_1.name, _1] }).first
+        error = mapper.schema_errors(table_name, columns.to_h { [it.name, it] }).first
         raise SchemaMismatch, "#{name}: #{error}" if error
       end
 
@@ -117,8 +117,8 @@ module Boto
         raise MissingDeclarationError, "#{name} has no entity; declare it with `entity YourData`" if @entity_class.nil?
 
         @mapper = mapper_for(@entity_class)
-        @finder_names&.each { singleton_class.remove_method(_1) }
-        @finder_names = @mapper.members.map { define_finder(_1) }
+        @finder_names&.each { singleton_class.remove_method(it) }
+        @finder_names = @mapper.members.map { define_finder(it) }
         @mapper
       end
 

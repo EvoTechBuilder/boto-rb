@@ -12,7 +12,7 @@ module Boto
       def find(id, includes: nil)
         require_id!
         row = nil
-        statements.find.each(database, [id]) { row = _1 }
+        statements.find.each(database, [id]) { row = it }
         row && reader.entity(row, includes)
       end
 
@@ -72,7 +72,7 @@ module Boto
 
       # The SQL of a plain equality does not depend on the values, so one statement serves every call of the shape.
       def cached_rows(filters, sorting, limit, offset)
-        key = [filters.keys.map { mapper.member(_1) }, sorting, !limit.nil?, !offset.nil?]
+        key = [filters.keys.map { mapper.member(it) }, sorting, !limit.nil?, !offset.nil?]
         statement = statements.wheres.fetch(key) { compile_select(filters, sorting, limit, offset).first }
         statement.call(database, bind_values(filters, limit, offset))
       end
@@ -105,7 +105,7 @@ module Boto
 
       def sorting_for(order)
         fields = Array(order)
-        fields.empty? ? nil : fields.map { mapper.member(_1) }
+        fields.empty? ? nil : fields.map { mapper.member(it) }
       end
 
       def validate_bounds(limit, offset)

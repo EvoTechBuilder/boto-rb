@@ -17,8 +17,8 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb"] + ["LICENSE"]
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "boto-rb", "= #{Boto::Database::VERSION}"
   spec.add_dependency "bigdecimal", ">= 3.1"
+  spec.add_dependency "boto-rb", "= #{Boto::Database::VERSION}"
   spec.add_dependency "zeitwerk", "~> 2.7"
   spec.add_development_dependency "pg", "~> 1.5"
   spec.add_development_dependency "sqlite3", "~> 2.0"

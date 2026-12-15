@@ -11,7 +11,7 @@ module Boto
 
         def all(query)
           columns, rows = @pool.select_with_columns(*query.to_sql)
-          rows.map { columns.zip(_1).to_h }
+          rows.map { columns.zip(it).to_h }
         end
 
         def first(query)

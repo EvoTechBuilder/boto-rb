@@ -12,7 +12,7 @@ module Boto
           builder = new(name)
           return builder.to_table unless block
 
-          block.arity == 1 ? block.call(builder) : builder.instance_exec(&block)
+          block.arity == 1 ? yield(builder) : builder.instance_exec(&block)
           builder.to_table
         end
 
@@ -35,8 +35,8 @@ module Boto
           @columns << ColumnDef.build(key, IDENTITY_TYPE, identity: true)
         end
 
-        def column(name, sql_type, **options)
-          @columns << ColumnDef.build(name, sql_type, **options)
+        def column(name, sql_type, **)
+          @columns << ColumnDef.build(name, sql_type, **)
         end
 
         def foreign_key(column, target, type:, null: true, on_delete: nil)
@@ -59,10 +59,10 @@ module Boto
         def composite_primary_key(names)
           names = names.map(&:to_sym)
           missing = names - columns
-          raise ArgumentError, "primary_key uses columns not declared before it: #{missing.join(", ")}" if missing.any?
+          raise ArgumentError, "primary_key uses columns not declared before it: #{missing.join(', ')}" if missing.any?
 
           @composite_key = names
-          @columns.map! { names.include?(_1.name) ? _1.with(null: false) : _1 }
+          @columns.map! { names.include?(it.name) ? it.with(null: false) : it }
         end
       end
     end

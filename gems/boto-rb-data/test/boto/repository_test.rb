@@ -39,9 +39,9 @@ class RepositoryTest < Minitest::Test
   end
 
   def test_declared_needs_both_an_entity_and_a_table
-    assert RepositoryTestShop::ItemRepository.declared?
-    refute RepositoryTestShop::NoEntityRepository.declared?
-    refute RepositoryTestShop::NoTableRepository.declared?
+    assert_predicate RepositoryTestShop::ItemRepository, :declared?
+    refute_predicate RepositoryTestShop::NoEntityRepository, :declared?
+    refute_predicate RepositoryTestShop::NoTableRepository, :declared?
   end
 
   def test_entity_defines_a_finder_for_each_member

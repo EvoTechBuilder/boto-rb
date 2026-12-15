@@ -7,19 +7,19 @@ module Boto
     # Boto column types, their SQL per adapter, and the checks that run before any DDL.
     module TypeCatalog
       ADAPTERS = %i[postgres sqlite].freeze
-      SAME = ->(sql) { ADAPTERS.to_h { [_1, sql] } }
+      SAME = ->(sql) { ADAPTERS.to_h { [it, sql] } }
       DEFAULT_SIZE = 255
 
       SQL = {
-        string: SAME.("varchar(%<size>d)"),
-        text: SAME.("text"),
-        integer: SAME.("integer"),
+        string: SAME.call("varchar(%<size>d)"),
+        text: SAME.call("text"),
+        integer: SAME.call("integer"),
         bigint: { postgres: "bigint", sqlite: "integer" },
-        float: SAME.("double precision"),
-        decimal: SAME.("numeric(%<precision>d,%<scale>d)"),
-        boolean: SAME.("boolean"),
-        date: SAME.("date"),
-        time: SAME.("timestamp"),
+        float: SAME.call("double precision"),
+        decimal: SAME.call("numeric(%<precision>d,%<scale>d)"),
+        boolean: SAME.call("boolean"),
+        date: SAME.call("date"),
+        time: SAME.call("timestamp"),
         json: { postgres: "jsonb", sqlite: "text" },
         uuid: { postgres: "uuid", sqlite: "varchar(36)" }
       }.freeze
@@ -66,7 +66,7 @@ module Boto
         # column is a Boto::Orm::Column. Compares db_type: on SQLite a json column is text, so the logical type
         # cannot tell them apart.
         def compatible?(type, column)
-          DB_TYPES.fetch(type, []).any? { _1.match?(column.db_type) }
+          DB_TYPES.fetch(type, []).any? { it.match?(column.db_type) }
         end
 
         private
@@ -75,23 +75,23 @@ module Boto
           suggestion = DidYouMean::SpellChecker.new(dictionary: SQL.keys.map(&:to_s)).correct(type.to_s).first
           return "unknown type #{type.inspect} (did you mean #{suggestion.to_sym.inspect}?)" if suggestion
 
-          "unknown type #{type.inspect}, use one of: #{SQL.keys.join(", ")}"
+          "unknown type #{type.inspect}, use one of: #{SQL.keys.join(', ')}"
         end
 
         def unknown_options(type, options)
           allowed = TYPE_OPTIONS.fetch(type, []) + COMMON_OPTIONS
-          (options.keys - allowed).map { "#{_1} is not an option of #{type}" }
+          (options.keys - allowed).map { "#{it} is not an option of #{type}" }
         end
 
         def missing_options(type, options)
-          (REQUIRED_OPTIONS.fetch(type, []) - options.keys).map { "#{type} requires #{_1}:" }
+          (REQUIRED_OPTIONS.fetch(type, []) - options.keys).map { "#{type} requires #{it}:" }
         end
 
         def invalid_numbers(options)
           options.slice(*NUMERIC_OPTIONS).filter_map do |key, value|
             next if valid_number?(key, value)
 
-            "#{key} must be #{key == :scale ? "an Integer >= 0" : "a positive Integer"}"
+            "#{key} must be #{key == :scale ? 'an Integer >= 0' : 'a positive Integer'}"
           end
         end
 

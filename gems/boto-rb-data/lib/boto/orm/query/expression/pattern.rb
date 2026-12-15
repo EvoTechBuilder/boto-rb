@@ -17,7 +17,12 @@ module Boto
             dialect = compiler.dialect
             column_sql = compiler.quote(@column_name)
             placeholder_sql = compiler.bind(@pattern)
-            compiler << (@case_insensitive ? dialect.ilike(column_sql, placeholder_sql) : dialect.like(column_sql, placeholder_sql))
+            compiler << (if @case_insensitive
+                           dialect.ilike(column_sql,
+                                         placeholder_sql)
+                         else
+                           dialect.like(column_sql, placeholder_sql)
+                         end)
           end
         end
       end

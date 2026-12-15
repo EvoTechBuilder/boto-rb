@@ -67,9 +67,9 @@ module Boto
         end
 
         # Returns the reference, or nil when its options are invalid.
-        def reference(owner, name, **options)
+        def reference(owner, name, **)
           guard do
-            reference = Dsl::Reference.new(name, **options)
+            reference = Dsl::Reference.new(name, **)
             require_table(reference.table)
             require_id(reference.table)
             check_primary_key(reference) if reference.type
@@ -79,7 +79,7 @@ module Boto
         end
 
         def check_columns(table, columns)
-          Array(columns).map { Dsl::Identifier.check!(_1) }.each { require_column(table, _1) }
+          Array(columns).map { Dsl::Identifier.check!(it) }.each { require_column(table, it) }
         end
 
         def check_composite_key(table, columns)
@@ -130,7 +130,7 @@ module Boto
         end
 
         def line_of_call
-          caller_locations.find { File.expand_path(_1.path) == @file }&.lineno || 0
+          caller_locations.find { File.expand_path(it.path) == @file }&.lineno || 0
         end
       end
     end

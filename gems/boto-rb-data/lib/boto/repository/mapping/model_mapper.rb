@@ -11,7 +11,7 @@ module Boto
         def initialize(model)
           @types = ModelColumns.types(model).freeze
           super(model, @types.keys)
-          @converters = @members.map { TypeConversion.for(@types[_1]) }.freeze
+          @converters = @members.map { TypeConversion.for(@types[it]) }.freeze
           @json_columns = @types.filter_map { |name, type| name if type == Boto::Json }.freeze
           @attachment_columns = @types.filter_map { |name, type| name if type == Boto::Attachment }.freeze
         end
@@ -37,7 +37,7 @@ module Boto
 
         # Read from the entity on each call: the relationships are resolved (with their target) only at compile!.
         def association(name)
-          entity.associations.find { _1.name == name } ||
+          entity.associations.find { it.name == name } ||
             raise(ArgumentError, %(unknown association "#{name}" for #{entity}))
         end
 

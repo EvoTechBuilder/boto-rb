@@ -51,7 +51,7 @@ class DdlSqliteGeneratorTest < Minitest::Test
 
   private
 
-  def column_def(name, sql_type, **options)
-    Boto::Orm::Ddl::ColumnDef.build(name, sql_type, **options)
+  def column_def(name, sql_type, **)
+    Boto::Orm::Ddl::ColumnDef.build(name, sql_type, **)
   end
 end

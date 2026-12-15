@@ -47,7 +47,7 @@ module Boto
         true
       end
 
-      def signed_url(key, **options) = @primary.signed_url(key, **options)
+      def signed_url(key, **) = @primary.signed_url(key, **)
 
       def respond_to?(method_name, include_all = false)
         return @primary.respond_to?(:signed_url) if method_name.to_sym == :signed_url

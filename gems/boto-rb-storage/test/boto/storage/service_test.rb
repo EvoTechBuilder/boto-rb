@@ -71,7 +71,7 @@ class ServiceTest < Minitest::Test
   end
 
   def test_base_service_has_no_signed_url
-    refute Boto::Storage::Service.new(name: "base").respond_to?(:signed_url)
+    refute_respond_to Boto::Storage::Service.new(name: "base"), :signed_url
   end
 
   def test_register_and_lookup

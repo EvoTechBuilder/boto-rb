@@ -53,7 +53,7 @@ class ModelReadingTest < Minitest::Test
       "VALUES ('Caneca', '9.5', '#{DOM_CODE}', '[1,2]', '2026-11-28', '2026-11-28 08:30:00', 0, 1)"
     )
     Boto::Database::Connections.register(ModelReadingShop, @pool)
-    [ModelReadingShop::CategoryRepository, PRODUCTS].each { _1.prepare!(@pool) }
+    [ModelReadingShop::CategoryRepository, PRODUCTS].each { it.prepare!(@pool) }
   end
 
   def teardown

@@ -55,7 +55,12 @@ module DdlGeneratorContract
   end
 
   def test_composite_primary_key_needs_its_columns_declared_before_it
-    error = assert_raises(ArgumentError) { create { column(:a, "integer"); primary_key(%i[a b]) } }
+    error = assert_raises(ArgumentError) do
+      create do
+        column(:a, "integer")
+        primary_key(%i[a b])
+      end
+    end
 
     assert_includes error.message, "b"
   end
@@ -117,7 +122,8 @@ module DdlGeneratorContract
   end
 
   def test_add_column
-    assert_equal [%(ALTER TABLE "orders" ADD COLUMN "note" text)], generator.add_column(:orders, column_def(:note, "text"))
+    assert_equal [%(ALTER TABLE "orders" ADD COLUMN "note" text)],
+                 generator.add_column(:orders, column_def(:note, "text"))
   end
 
   def test_add_column_with_index
@@ -142,11 +148,11 @@ module DdlGeneratorContract
 
   private
 
-  def create(&block)
-    generator.create_table(Boto::Orm::Ddl::TableBuilder.build(:orders, &block))
+  def create(&)
+    generator.create_table(Boto::Orm::Ddl::TableBuilder.build(:orders, &))
   end
 
-  def column_def(name, sql_type, **options)
-    Boto::Orm::Ddl::ColumnDef.build(name, sql_type, **options)
+  def column_def(name, sql_type, **)
+    Boto::Orm::Ddl::ColumnDef.build(name, sql_type, **)
   end
 end

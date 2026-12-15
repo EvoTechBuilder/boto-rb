@@ -34,7 +34,8 @@ class PostgresAdapterTest < Minitest::Test
   end
 
   def test_hash_and_array_binds_are_sent_as_json_text
-    id = @adapter.insert("INSERT INTO contract_items (label, payload) VALUES ($1, $2) RETURNING id", ["a", { "k" => [1] }])
+    id = @adapter.insert("INSERT INTO contract_items (label, payload) VALUES ($1, $2) RETURNING id",
+                         ["a", { "k" => [1] }])
 
     assert_equal [[{ "k" => [1] }]], @adapter.select("SELECT payload FROM contract_items WHERE id = $1", [id])
   end

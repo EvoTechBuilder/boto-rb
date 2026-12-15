@@ -12,7 +12,7 @@ module Boto
       module_function
 
       def preload(mapper, rows, includes)
-        mapper.associations_for(Array(includes)).map { load(_1, rows, mapper) }
+        mapper.associations_for(Array(includes)).map { load(it, rows, mapper) }
       end
 
       # The relationships of one row, by name, for the model constructor.
@@ -26,16 +26,16 @@ module Boto
 
       def belongs_to(association, rows, mapper)
         index = mapper.index_of(association.key)
-        keys = rows.filter_map { _1[index] }.uniq
+        keys = rows.filter_map { it[index] }.uniq
         related = related_rows(association, :id, keys, mapper.entity)
-        Preloaded.new(name: association.name, index: index, values: related.to_h { [_1.id, _1] })
+        Preloaded.new(name: association.name, index: index, values: related.to_h { [it.id, it] })
       end
 
       def has_many(association, rows, mapper)
         index = mapper.index_of(:id)
-        keys = rows.map { _1[index] }.uniq
+        keys = rows.map { it[index] }.uniq
         related = related_rows(association, association.key, keys, mapper.entity)
-        values = related.group_by { _1.to_h[association.key] }
+        values = related.group_by { it.to_h[association.key] }
         values.default = NO_MODELS
         Preloaded.new(name: association.name, index: index, values: values)
       end

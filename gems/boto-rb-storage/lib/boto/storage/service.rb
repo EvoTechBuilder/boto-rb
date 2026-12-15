@@ -24,7 +24,7 @@ module Boto
         end
 
         # Only services that resolve paths (Disk) use the project folder; the others ignore it.
-        def build(name:, project_dir: nil, **options) = new(name:, **options)
+        def build(name:, project_dir: nil, **) = new(name:, **)
 
         def required_options = @required_options || []
 

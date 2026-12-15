@@ -15,24 +15,24 @@ class QueryToSqlTest < Minitest::Test
   end
 
   def test_empty_array_is_always_false
-    assert_compiles('SELECT * FROM "orders" WHERE (1 = 0)', []) { _1.where(c: []) }
+    assert_compiles('SELECT * FROM "orders" WHERE (1 = 0)', []) { it.where(c: []) }
   end
 
   def test_inclusive_range_is_between
-    assert_compiles('SELECT * FROM "orders" WHERE "n" BETWEEN ? AND ?', [1, 5]) { _1.where(n: 1..5) }
+    assert_compiles('SELECT * FROM "orders" WHERE "n" BETWEEN ? AND ?', [1, 5]) { it.where(n: 1..5) }
   end
 
   def test_exclusive_range_is_lower_bound_and_strict_upper_bound
-    assert_compiles('SELECT * FROM "orders" WHERE ("n" >= ? AND "n" < ?)', [1, 5]) { _1.where(n: 1...5) }
+    assert_compiles('SELECT * FROM "orders" WHERE ("n" >= ? AND "n" < ?)', [1, 5]) { it.where(n: 1...5) }
   end
 
   def test_range_without_end_is_lower_bound_only
-    assert_compiles('SELECT * FROM "orders" WHERE "n" >= ?', [1]) { _1.where(n: 1..) }
+    assert_compiles('SELECT * FROM "orders" WHERE "n" >= ?', [1]) { it.where(n: 1..) }
   end
 
   def test_range_without_start_is_upper_bound_only
-    assert_compiles('SELECT * FROM "orders" WHERE "n" <= ?', [5]) { _1.where(n: ..5) }
-    assert_compiles('SELECT * FROM "orders" WHERE "n" < ?', [5]) { _1.where(n: ...5) }
+    assert_compiles('SELECT * FROM "orders" WHERE "n" <= ?', [5]) { it.where(n: ..5) }
+    assert_compiles('SELECT * FROM "orders" WHERE "n" < ?', [5]) { it.where(n: ...5) }
   end
 
   def test_or_and_not_combine_with_parentheses
@@ -42,7 +42,7 @@ class QueryToSqlTest < Minitest::Test
     assert_compiles('SELECT * FROM "orders" WHERE ("a" > ? AND "b" < ?)', [1, 2]) do |query|
       query.where((query[:a] > 1) & (query[:b] < 2))
     end
-    assert_compiles('SELECT * FROM "orders" WHERE NOT ("a" = ?)', [1]) { _1.where(!(_1[:a] == 1)) }
+    assert_compiles('SELECT * FROM "orders" WHERE NOT ("a" = ?)', [1]) { it.where(!(it[:a] == 1)) }
   end
 
   def test_nested_expressions_keep_precedence
@@ -52,23 +52,23 @@ class QueryToSqlTest < Minitest::Test
   end
 
   def test_column_against_column_has_no_bind
-    assert_compiles('SELECT * FROM "orders" WHERE "a" = "b"', []) { _1.where(_1[:a] == _1[:b]) }
+    assert_compiles('SELECT * FROM "orders" WHERE "a" = "b"', []) { it.where(it[:a] == it[:b]) }
   end
 
   def test_comparison_operators_bind_the_value
-    assert_compiles('SELECT * FROM "orders" WHERE "a" <> ?', [1]) { _1.where(_1[:a] != 1) }
-    assert_compiles('SELECT * FROM "orders" WHERE "a" <= ?', [1]) { _1.where(_1[:a] <= 1) }
-    assert_compiles('SELECT * FROM "orders" WHERE "a" >= ?', [1]) { _1.where(_1[:a] >= 1) }
+    assert_compiles('SELECT * FROM "orders" WHERE "a" <> ?', [1]) { it.where(it[:a] != 1) }
+    assert_compiles('SELECT * FROM "orders" WHERE "a" <= ?', [1]) { it.where(it[:a] <= 1) }
+    assert_compiles('SELECT * FROM "orders" WHERE "a" >= ?', [1]) { it.where(it[:a] >= 1) }
   end
 
   def test_nil_comparisons_become_null_checks
     assert_compiles('SELECT * FROM "orders" WHERE "a" IS NULL', []) { _1.where(_1[:a] == nil) }
     assert_compiles('SELECT * FROM "orders" WHERE "a" IS NOT NULL', []) { _1.where(_1[:a] != nil) }
-    assert_compiles('SELECT * FROM "orders" WHERE "a" IS NOT NULL', []) { _1.where(_1[:a].not_null) }
+    assert_compiles('SELECT * FROM "orders" WHERE "a" IS NOT NULL', []) { it.where(it[:a].not_null) }
   end
 
   def test_in_takes_a_list
-    assert_compiles('SELECT * FROM "orders" WHERE "a" IN (?, ?)', [1, 2]) { _1.where(_1[:a].in([1, 2])) }
+    assert_compiles('SELECT * FROM "orders" WHERE "a" IN (?, ?)', [1, 2]) { it.where(it[:a].in([1, 2])) }
   end
 
   def test_like_keeps_the_user_pattern
@@ -112,7 +112,7 @@ class QueryToSqlTest < Minitest::Test
   end
 
   def test_limit_and_offset_are_binds
-    assert_compiles('SELECT * FROM "orders" LIMIT ? OFFSET ?', [10, 20]) { _1.limit(10).offset(20) }
+    assert_compiles('SELECT * FROM "orders" LIMIT ? OFFSET ?', [10, 20]) { it.limit(10).offset(20) }
   end
 
   def test_select_replaces_the_star_with_quoted_columns
@@ -128,11 +128,11 @@ class QueryToSqlTest < Minitest::Test
   end
 
   def test_exists_selects_one_row
-    assert_compiles('SELECT 1 FROM "orders" WHERE "a" = ? LIMIT 1', [1], final: :exists_sql) { _1.where(a: 1) }
+    assert_compiles('SELECT 1 FROM "orders" WHERE "a" = ? LIMIT 1', [1], final: :exists_sql) { it.where(a: 1) }
   end
 
   def test_delete_with_where
-    assert_compiles('DELETE FROM "orders" WHERE "a" = ?', [1], final: :delete_sql) { _1.where(a: 1) }
+    assert_compiles('DELETE FROM "orders" WHERE "a" = ?', [1], final: :delete_sql) { it.where(a: 1) }
   end
 
   def test_update_writes_the_values_before_the_where

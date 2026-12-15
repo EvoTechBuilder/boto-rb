@@ -12,7 +12,7 @@ class SqliteRebuildTest < Minitest::Test
 
   def setup
     @dir = Dir.mktmpdir
-    @pool = Boto::Orm.connect("sqlite:#{File.join(@dir, "rebuild.sqlite3")}")
+    @pool = Boto::Orm.connect("sqlite:#{File.join(@dir, 'rebuild.sqlite3')}")
   end
 
   def teardown
@@ -116,7 +116,7 @@ class SqliteRebuildTest < Minitest::Test
 
     ddl.add_foreign_key(:ddl_orders, :other_id, :ddl_customers, type: "integer")
 
-    assert_equal [:cascade, nil], @pool.schema.foreign_keys(:ddl_orders).sort_by { _1.column.to_s }.map(&:on_delete)
+    assert_equal [:cascade, nil], @pool.schema.foreign_keys(:ddl_orders).sort_by { it.column.to_s }.map(&:on_delete)
     assert_equal [:ddl_orders], @pool.schema.foreign_keys(:ddl_links).map(&:table)
     @pool.execute("INSERT INTO ddl_orders (id) VALUES (1)")
     @pool.execute("INSERT INTO ddl_links (id, order_id) VALUES (1, 1)")
@@ -278,11 +278,11 @@ class SqliteRebuildTest < Minitest::Test
 
   def rebuild_with_foreign_key(column)
     key = FOREIGN_KEY.new(column: column, target: :ddl_customers, on_delete: nil)
-    REBUILD.new(@pool, :ddl_orders).call { _1.with(foreign_keys: [*_1.foreign_keys, key]) }
+    REBUILD.new(@pool, :ddl_orders).call { it.with(foreign_keys: [*it.foreign_keys, key]) }
   end
 
   def column(table, name)
-    @pool.schema.columns(table).find { _1.name == name }
+    @pool.schema.columns(table).find { it.name == name }
   end
 
   def column_names(table)
@@ -298,6 +298,6 @@ class SqliteRebuildTest < Minitest::Test
   end
 
   def index_named(table, name)
-    @pool.schema.indexes(table).find { _1.name == name }
+    @pool.schema.indexes(table).find { it.name == name }
   end
 end

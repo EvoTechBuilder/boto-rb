@@ -50,7 +50,10 @@ module Boto
         end
 
         def placeholder(index)
-          raise ArgumentError, "placeholder index starts at 1, got #{index.inspect}" unless index.is_a?(Integer) && index.positive?
+          unless index.is_a?(Integer) && index.positive?
+            raise ArgumentError,
+                  "placeholder index starts at 1, got #{index.inspect}"
+          end
 
           bind_placeholder(index)
         end

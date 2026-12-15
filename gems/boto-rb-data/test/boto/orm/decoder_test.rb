@@ -8,11 +8,11 @@ class DecoderTest < Minitest::Test
   end
 
   def test_integer_string_and_text_need_no_decoder_on_sqlite
-    %i[integer string text].each { assert_nil Boto::Orm::Decoder.for(_1, :sqlite), _1.to_s }
+    %i[integer string text].each { assert_nil Boto::Orm::Decoder.for(it, :sqlite), it.to_s }
   end
 
   def test_postgres_needs_no_decoder_because_the_type_map_covers_every_type
-    Boto::Orm::Decoder::TYPES.each { assert_nil Boto::Orm::Decoder.for(_1, :postgres), _1.to_s }
+    Boto::Orm::Decoder::TYPES.each { assert_nil Boto::Orm::Decoder.for(it, :postgres), it.to_s }
   end
 
   def test_boolean_from_sqlite_integers
@@ -28,8 +28,8 @@ class DecoderTest < Minitest::Test
   end
 
   def test_float
-    assert_equal 1.5, decode(:float, "1.5")
-    assert_equal 2.0, decode(:float, 2)
+    assert_in_delta(1.5, decode(:float, "1.5"))
+    assert_in_delta(2.0, decode(:float, 2))
   end
 
   def test_date_from_iso_text

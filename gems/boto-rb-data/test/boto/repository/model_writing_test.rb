@@ -73,12 +73,12 @@ class ModelWritingTest < Minitest::Test
     @now = NOW
     @pool = MemoryPool.open(*TABLES)
     Boto::Database::Connections.register(ModelWritingShop, @pool)
-    REPOSITORIES.each { _1.prepare!(@pool) }
-    REPOSITORIES.each { _1.clock = -> { @now } }
+    REPOSITORIES.each { it.prepare!(@pool) }
+    REPOSITORIES.each { it.clock = -> { @now } }
   end
 
   def teardown
-    REPOSITORIES.each { _1.clock = nil }
+    REPOSITORIES.each { it.clock = nil }
     ModelWritingShop::NoteRepository.id_generator = nil
     Boto::Database::Connections.unregister(ModelWritingShop)
     @pool.disconnect

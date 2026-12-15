@@ -45,7 +45,7 @@ class SqliteUrlTest < Minitest::Test
     Dir.mktmpdir do |dir|
       Boto::Database::SqliteUrl.prepare({ adapter: "sqlite", database: File.join(dir, "x", "y.db") })
 
-      refute File.exist?(File.join(dir, "x"))
+      refute_path_exists File.join(dir, "x")
     end
   end
 end

@@ -21,15 +21,15 @@ module Boto
           @lock.synchronize do
             first = !subscribed?
             @subscribers = [*@subscribers, subscriber].freeze
-            @pools.each { feed(_1) } if first
+            @pools.each { feed(it) } if first
           end
           subscriber
         end
 
         def unsubscribe(handle)
           @lock.synchronize do
-            @subscribers = @subscribers.reject { _1.equal?(handle) }.freeze
-            @pools.each { unfeed(_1) } unless subscribed?
+            @subscribers = @subscribers.reject { it.equal?(handle) }.freeze
+            @pools.each { unfeed(it) } unless subscribed?
           end
         end
 
@@ -45,13 +45,13 @@ module Boto
 
         def unwatch(pool)
           @lock.synchronize do
-            @pools = @pools.reject { _1.equal?(pool) }.freeze
+            @pools = @pools.reject { it.equal?(pool) }.freeze
             unfeed(pool)
           end
         end
 
         def notify(sql, seconds)
-          @subscribers.each { deliver(_1.callable, sql, seconds) }
+          @subscribers.each { deliver(it.callable, sql, seconds) }
         end
 
         private

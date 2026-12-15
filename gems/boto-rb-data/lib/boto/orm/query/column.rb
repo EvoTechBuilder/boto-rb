@@ -54,8 +54,8 @@ module Boto
         def ilike(pattern) = Expression::Pattern.new(name, pattern, case_insensitive: true)
         def contains(text) = ilike("#{WILDCARD}#{escape(text)}#{WILDCARD}")
         def starts_with(text) = ilike("#{escape(text)}#{WILDCARD}")
-        def +(amount) = increment(Expression::Increment::PLUS_SQL, amount)
-        def -(amount) = increment(Expression::Increment::MINUS_SQL, amount)
+        def +(other) = increment(Expression::Increment::PLUS_SQL, other)
+        def -(other) = increment(Expression::Increment::MINUS_SQL, other)
         def asc = Order.new(column_name: name, direction_sql: Order::ASCENDING)
         def desc = Order.new(column_name: name, direction_sql: Order::DESCENDING)
 

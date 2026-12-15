@@ -16,7 +16,7 @@ module Boto
 
         # Explicit, so add and drop of the same index agree on the name.
         def self.index_name(table, columns)
-          "#{table}_#{columns.join("_")}_index"
+          "#{table}_#{columns.join('_')}_index"
         end
       end
     end

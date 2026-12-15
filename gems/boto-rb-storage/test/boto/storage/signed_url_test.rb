@@ -69,7 +69,7 @@ class SignedUrlTest < Minitest::Test
     assert_nil verify(nil)
     assert_nil verify(params.merge("expires" => "soon"))
     assert_nil verify(params.reject { |name, _| name == "signature" })
-    assert_nil verify(params.merge("expires" => ["1", "2"]))
+    assert_nil verify(params.merge("expires" => %w[1 2]))
   end
 
   def test_disposition_other_than_attachment_or_inline_fails_verification

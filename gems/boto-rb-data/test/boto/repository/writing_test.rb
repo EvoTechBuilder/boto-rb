@@ -31,7 +31,8 @@ class WritingTest < Minitest::Test
   # UTC on purpose: boto-rb-data stores and reads times in UTC, so a UTC clock round-trips unchanged.
   NOW = Time.utc(2026, 11, 27, 12)
   LATER = Time.utc(2026, 11, 27, 13)
-  BOOM = Class.new(StandardError)
+  class BOOM < StandardError
+  end
   TABLES = [
     "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255) UNIQUE, price REAL, " \
     "created_at TIMESTAMP, updated_at TIMESTAMP)",
@@ -44,7 +45,7 @@ class WritingTest < Minitest::Test
     @now = NOW
     @pool = MemoryPool.open(*TABLES)
     Boto::Database::Connections.register(WritingTestShop, @pool)
-    [PRODUCT_REPO, ITEM_REPO, ORDER_REPO].each { _1.prepare!(@pool) }
+    [PRODUCT_REPO, ITEM_REPO, ORDER_REPO].each { it.prepare!(@pool) }
     PRODUCT_REPO.clock = -> { @now }
   end
 
@@ -76,10 +77,10 @@ class WritingTest < Minitest::Test
 
     product = PRODUCT_REPO.update(1, price: 29.9)
 
-    assert_equal 29.9, product.price
+    assert_in_delta(29.9, product.price)
     assert_equal NOW, product.created_at
     assert_equal LATER, product.updated_at
-    assert_equal 29.9, PRODUCT_REPO.find(1).price
+    assert_in_delta(29.9, PRODUCT_REPO.find(1).price)
   end
 
   def test_update_of_a_missing_id_returns_nil

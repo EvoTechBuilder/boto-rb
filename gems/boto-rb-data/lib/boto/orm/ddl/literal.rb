@@ -42,7 +42,8 @@ module Boto
         end
 
         def self.unsupported(value)
-          raise ArgumentError, "default must be nil, a Boolean, a number, a String, a Date or a Time, got #{value.inspect}"
+          raise ArgumentError,
+                "default must be nil, a Boolean, a number, a String, a Date or a Time, got #{value.inspect}"
         end
 
         private_class_method :finite_float, :date_literal, :quoted, :unsupported

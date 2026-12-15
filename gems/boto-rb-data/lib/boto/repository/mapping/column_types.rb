@@ -22,7 +22,7 @@ module Boto
         module_function
 
         def compatible?(type, column)
-          CATALOG.fetch(type, []).any? { Boto::Database::TypeCatalog.compatible?(_1, column) }
+          CATALOG.fetch(type, []).any? { Boto::Database::TypeCatalog.compatible?(it, column) }
         end
 
         def expected(type) = CATALOG.fetch(type, []).join(" or ")

@@ -7,22 +7,23 @@ module Boto
       class Sqlite < Schema
         TABLES_SQL = "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 7) <> 'sqlite_' ORDER BY name"
         # NO ACTION is the default, so it is nil here, as the DDL reads it.
-        ON_DELETE = { "CASCADE" => :cascade, "RESTRICT" => :restrict, "SET NULL" => :set_null, "NO ACTION" => nil }.freeze
+        ON_DELETE = { "CASCADE" => :cascade, "RESTRICT" => :restrict, "SET NULL" => :set_null,
+                      "NO ACTION" => nil }.freeze
 
         def tables
-          @pool.select(TABLES_SQL).map { _1.first.to_sym }
+          @pool.select(TABLES_SQL).map { it.first.to_sym }
         end
 
         def columns(table)
-          @pool.select("PRAGMA table_info(#{quote(table)})").map { column_from(_1) }
+          @pool.select("PRAGMA table_info(#{quote(table)})").map { column_from(it) }
         end
 
         def indexes(table)
-          @pool.select("PRAGMA index_list(#{quote(table)})").map { index_from(_1) }
+          @pool.select("PRAGMA index_list(#{quote(table)})").map { index_from(it) }
         end
 
         def foreign_keys(table)
-          @pool.select("PRAGMA foreign_key_list(#{quote(table)})").map { foreign_key_from(_1) }
+          @pool.select("PRAGMA foreign_key_list(#{quote(table)})").map { foreign_key_from(it) }
         end
 
         private
@@ -47,7 +48,7 @@ module Boto
         # Row: seq, name, unique, origin, partial. The key columns come from index_info, in key order.
         def index_from(row)
           _seq, name, unique, _origin, _partial = row
-          columns = @pool.select("PRAGMA index_info(#{quote(name)})").filter_map { _1[2]&.to_sym }
+          columns = @pool.select("PRAGMA index_info(#{quote(name)})").filter_map { it[2]&.to_sym }
           Index.new(name: name.to_sym, columns: columns.freeze, unique: unique == 1)
         end
       end

@@ -28,13 +28,13 @@ module Boto
       end
 
       def order(*items)
-        with_clauses(orders: (clauses.orders + items.map { order_for(_1) }).freeze)
+        with_clauses(orders: (clauses.orders + items.map { order_for(it) }).freeze)
       end
 
       def select(*names)
         raise ArgumentError, "select needs at least one column" if names.empty?
 
-        with_clauses(columns: names.map { resolve(_1) }.freeze)
+        with_clauses(columns: names.map { resolve(it) }.freeze)
       end
 
       def limit(count)
@@ -78,7 +78,8 @@ module Boto
       private
 
       def with_clauses(**changes)
-        self.class.new(table: table, dialect: dialect, column: @column, executor: @executor, clauses: clauses.with(**changes))
+        self.class.new(table: table, dialect: dialect, column: @column, executor: @executor,
+                       clauses: clauses.with(**changes))
       end
 
       def conditions_for(expression, filters)

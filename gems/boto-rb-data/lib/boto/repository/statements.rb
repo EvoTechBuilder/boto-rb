@@ -66,10 +66,10 @@ module Boto
 
       def build_default_order(id, columns)
         names = id ? [:id] : columns.select(&:primary_key).map(&:name)
-        names.map { Order.new(column_name: _1, direction_sql: Order::ASCENDING) }.freeze
+        names.map { Order.new(column_name: it, direction_sql: Order::ASCENDING) }.freeze
       end
 
-      def stamps_in(mapper, names) = names.select { mapper.index_of(_1) }.freeze
+      def stamps_in(mapper, names) = names.select { mapper.index_of(it) }.freeze
     end
   end
 end

@@ -19,13 +19,13 @@ module Boto
           end
 
           def self.unsupported_clause?(pool, table)
-            pool.select(TABLE_SQL, [table.to_s]).any? { UNSUPPORTED_CLAUSES.match?(_1.first.to_s) }
+            pool.select(TABLE_SQL, [table.to_s]).any? { UNSUPPORTED_CLAUSES.match?(it.first.to_s) }
           end
 
           # PRAGMA foreign_key_list gives one row per column; a seq above 0 is the second column of one key.
           def self.composite_foreign_key?(pool, table)
             pool.select("PRAGMA foreign_key_list(#{pool.dialect.quote(table)})")
-                .any? { _1[FOREIGN_KEY_SEQUENCE].positive? }
+                .any? { it[FOREIGN_KEY_SEQUENCE].positive? }
           end
 
           def self.refuse(table, reason)

@@ -76,13 +76,13 @@ class MirrorServiceTest < Minitest::Test
     attachment = put_note(@handle)
 
     assert_equal "memory://#{attachment.key}", @handle.url(attachment)
-    assert @service.respond_to?(:signed_url)
+    assert_respond_to @service, :signed_url
   end
 
   def test_respond_to_signed_url_is_false_when_the_primary_has_none
     service = build_mirror(primary: PlainService.new(name: "local"), mirrors: [@mirror])
 
-    refute service.respond_to?(:signed_url)
+    refute_respond_to service, :signed_url
   end
 
   def test_refuses_prefix_on_the_mirror
@@ -106,8 +106,8 @@ class MirrorServiceTest < Minitest::Test
 
   private
 
-  def build_mirror(primary:, mirrors:, **options)
-    Boto::Storage::MirrorService.new(name: "backup", primary:, mirrors:, **options)
+  def build_mirror(primary:, mirrors:, **)
+    Boto::Storage::MirrorService.new(name: "backup", primary:, mirrors:, **)
   end
 
   def put_note(handle)

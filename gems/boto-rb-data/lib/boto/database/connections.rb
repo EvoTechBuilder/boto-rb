@@ -36,10 +36,10 @@ module Boto
           SqliteUrl.prepare(target)
           pool = Boto::Orm.connect(target, size: size, checkout_timeout: checkout_timeout(options))
           probe(pool)
-        rescue StandardError => error
+        rescue StandardError => e
           pool&.disconnect
           # cause: nil keeps the driver error, which may print the URL, out of the boot report.
-          raise Boto::Database::ConnectionError, "database: could not connect (#{error.class})", cause: nil
+          raise Boto::Database::ConnectionError, "database: could not connect (#{e.class})", cause: nil
         end
 
         private

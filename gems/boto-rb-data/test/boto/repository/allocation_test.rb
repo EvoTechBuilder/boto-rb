@@ -22,7 +22,7 @@ class AllocationTest < Minitest::Test
   CALLS = 500
   WARMUP_ROUNDS = 3
   SEED_TIME = Time.utc(2026, 12, 11)
-  GROUP_NAMES = Array.new(GROUP_COUNT) { "group #{_1}" }.freeze
+  GROUP_NAMES = Array.new(GROUP_COUNT) { "group #{it}" }.freeze
 
   FIND_CEILING = 10
   WHERE_CEILING = 170
@@ -52,7 +52,7 @@ class AllocationTest < Minitest::Test
   end
 
   def test_find_allocates_under_the_ceiling_and_under_sequel
-    assert_operator allocations_per_call { |index| REPO.find(index % ROW_COUNT + 1) }, :<=, FIND_CEILING
+    assert_operator allocations_per_call { |index| REPO.find((index % ROW_COUNT) + 1) }, :<=, FIND_CEILING
     assert_operator FIND_CEILING, :<, SEQUEL_FIND
   end
 
@@ -75,9 +75,9 @@ class AllocationTest < Minitest::Test
   # The block runs once per call with the call's index. Warm-up rounds fill the statement caches first, so the
   # measured calls are the steady state.
   def allocations_per_call
-    WARMUP_ROUNDS.times { CALLS.times { yield _1 } }
+    WARMUP_ROUNDS.times { CALLS.times { yield it } }
     before = GC.stat(:total_allocated_objects)
-    CALLS.times { yield _1 }
+    CALLS.times { yield it }
     (GC.stat(:total_allocated_objects) - before).fdiv(CALLS).round(2)
   end
 end

@@ -35,8 +35,12 @@ module Boto
 
       attr_reader :schema, :ddl
 
-      def select(sql, binds = EMPTY_BINDS, decoders: nil, &block)
-        with_connection { |adapter| @instrumentation.measure(sql) { adapter.select(sql, binds, decoders: decoders, &block) } }
+      def select(sql, binds = EMPTY_BINDS, decoders: nil, &)
+        with_connection do |adapter|
+          @instrumentation.measure(sql) do
+            adapter.select(sql, binds, decoders: decoders, &)
+          end
+        end
       end
 
       def select_with_columns(sql, binds = EMPTY_BINDS)
@@ -64,8 +68,8 @@ module Boto
         end
       end
 
-      def transaction(**options, &block)
-        Transaction.run(self, options, &block)
+      def transaction(**options, &)
+        Transaction.run(self, options, &)
       end
 
       # Keeps one connection for the fiber until the block ends; the transaction uses it through with_connection.

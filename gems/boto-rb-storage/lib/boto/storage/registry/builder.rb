@@ -16,9 +16,9 @@ module Boto
         end
 
         # The block resolves the name of a Mirror part to its service (the Registry's fetch).
-        def build(name, entry, &part)
+        def build(name, entry, &)
           check_markers!(name, entry)
-          return mirror(name, entry, &part) if entry["service"] == MIRROR
+          return mirror(name, entry, &) if entry["service"] == MIRROR
 
           service(name, entry)
         end
@@ -27,21 +27,21 @@ module Boto
 
         def check_markers!(name, entry)
           YamlConfig.check_block!(entry, path: "#{@file}: #{name}")
-        rescue YamlConfig::Error => error
-          raise ConfigError, error.message
+        rescue YamlConfig::Error => e
+          raise ConfigError, e.message
         end
 
-        def mirror(name, entry, &part)
-          MirrorService.new(name: name, primary: part.call(entry["primary"]), mirrors: entry["mirrors"].map(&part))
-        rescue ArgumentError => error
-          raise ConfigError, format(OPTION_MESSAGE, path: @file, message: error.message)
+        def mirror(name, entry, &)
+          MirrorService.new(name: name, primary: yield(entry["primary"]), mirrors: entry["mirrors"].map(&))
+        rescue ArgumentError => e
+          raise ConfigError, format(OPTION_MESSAGE, path: @file, message: e.message)
         end
 
         def service(name, entry)
           klass = Service.lookup(entry["service"])
           klass.build(name: name, project_dir: @project_dir, **options(entry))
-        rescue ArgumentError => error
-          raise ConfigError, format(OPTION_MESSAGE, path: @file, message: error.message)
+        rescue ArgumentError => e
+          raise ConfigError, format(OPTION_MESSAGE, path: @file, message: e.message)
         end
 
         def options(entry) = entry.except("service").transform_keys(&:to_sym)

@@ -10,8 +10,8 @@ module Boto
           @table = table
         end
 
-        def add_foreign_key(column, target, **options)
-          @ddl.add_foreign_key(@table, column, target, **options)
+        def add_foreign_key(column, target, **)
+          @ddl.add_foreign_key(@table, column, target, **)
         end
       end
     end

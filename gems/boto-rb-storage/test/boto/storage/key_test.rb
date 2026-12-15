@@ -11,13 +11,13 @@ module Boto
       def test_generates_prefixed_key_with_uuid_v7_and_extension
         key = Key.generate(prefix: "avatars/users", content_type: "image/png")
 
-        assert_match %r{\Aavatars/users/#{UUID_PATTERN}\.png\z}, key
+        assert_match %r{\Aavatars/users/#{UUID_PATTERN}\.png\z}o, key
       end
 
       def test_generates_key_without_prefix
         key = Key.generate(prefix: nil, content_type: "image/png")
 
-        assert_match %r{\A#{UUID_PATTERN}\.png\z}, key
+        assert_match(/\A#{UUID_PATTERN}\.png\z/o, key)
       end
 
       def test_uuid_is_version_7

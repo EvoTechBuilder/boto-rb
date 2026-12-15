@@ -21,7 +21,7 @@ module Boto
             keys = columns.select(&:primary_key).map(&:name)
             uniques = unique_columns(table, indexes, keys)
             identity = autoincrement?(pool, table) && keys.size == 1
-            TableDef.new(name: table.to_sym, columns: columns.map { column_def(_1, keys, uniques, identity) },
+            TableDef.new(name: table.to_sym, columns: columns.map { column_def(it, keys, uniques, identity) },
                          composite_key: keys.size > 1 ? keys : nil, foreign_keys: foreign_key_defs(pool, table),
                          indexes: user_indexes(table, indexes))
           end
@@ -29,22 +29,22 @@ module Boto
           # What the rebuilt table keeps of its indexes and foreign keys: the ones whose columns are still there.
           def self.prune(definition)
             names = definition.columns.map(&:name)
-            definition.with(indexes: definition.indexes.select { (_1.columns - names).empty? },
-                            foreign_keys: definition.foreign_keys.select { names.include?(_1.column) })
+            definition.with(indexes: definition.indexes.select { (it.columns - names).empty? },
+                            foreign_keys: definition.foreign_keys.select { names.include?(it.column) })
           end
 
           # Native DROP COLUMN refuses keys, UNIQUE columns and foreign keys, so those take the rebuild.
           def self.constrained?(definition, column)
-            definition.foreign_keys.any? { _1.column == column } ||
+            definition.foreign_keys.any? { it.column == column } ||
               definition.composite_key&.include?(column) ||
-              definition.columns.any? { _1.name == column && (_1.primary_key || _1.unique) }
+              definition.columns.any? { it.name == column && (it.primary_key || it.unique) }
           end
 
           def self.column_def(column, keys, uniques, identity)
             key = column.primary_key && keys.size == 1
             ColumnDef.build(column.name, column.db_type, primary_key: key, null: column.null,
-                            default: default_of(column.default), unique: uniques.include?(column.name),
-                            identity: identity && key)
+                                                         default: default_of(column.default), unique: uniques.include?(column.name),
+                                                         identity: identity && key)
           end
 
           # The default comes from PRAGMA as SQL already; nil means no DEFAULT clause.
@@ -54,14 +54,14 @@ module Boto
 
           # The generator writes UNIQUE on one column only, so a constraint over several columns is refused, not dropped.
           def self.unique_columns(table, indexes, keys)
-            constraints = indexes.select { auto_index?(_1) && _1.columns.sort != keys.sort }
-            return constraints.map { _1.columns.first } if constraints.all? { _1.columns.size == 1 }
+            constraints = indexes.select { auto_index?(it) && it.columns.sort != keys.sort }
+            return constraints.map { it.columns.first } if constraints.all? { it.columns.size == 1 }
 
             raise Error, "#{table}: UNIQUE over several columns cannot be rebuilt yet"
           end
 
           def self.autoincrement?(pool, table)
-            pool.select(TABLE_SQL, [table.to_s]).any? { AUTOINCREMENT.match?(_1.first) }
+            pool.select(TABLE_SQL, [table.to_s]).any? { AUTOINCREMENT.match?(it.first) }
           end
 
           def self.foreign_key_defs(pool, table)
@@ -75,7 +75,7 @@ module Boto
           end
 
           def self.user_indexes(table, indexes)
-            indexes.reject { auto_index?(_1) }.map do |index|
+            indexes.reject { auto_index?(it) }.map do |index|
               IndexDef.new(table: table.to_sym, name: index.name, columns: index.columns, unique: index.unique)
             end
           end

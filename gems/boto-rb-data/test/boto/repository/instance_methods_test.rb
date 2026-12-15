@@ -59,7 +59,7 @@ class InstanceMethodsTest < Minitest::Test
       "CREATE TABLE cards (id INTEGER PRIMARY KEY, board_id INTEGER NOT NULL, title VARCHAR(255) NOT NULL, " \
       "status VARCHAR(20) NOT NULL, deadline INTEGER NOT NULL)"
     )
-    SEED.each { @pool.execute("INSERT INTO cards (board_id, title, status, deadline) VALUES (?, ?, ?, ?)", _1) }
+    SEED.each { @pool.execute("INSERT INTO cards (board_id, title, status, deadline) VALUES (?, ?, ?, ?)", it) }
     Boto::Database::Connections.register(InstanceMethodsTestShop, @pool)
     REPO.prepare!(@pool)
     ARCHIVE.prepare!(@pool)
@@ -82,7 +82,7 @@ class InstanceMethodsTest < Minitest::Test
   def test_block_reaches_the_instance_method_through_the_class
     titles = []
 
-    REPO.each_card(1) { titles << _1.title }
+    REPO.each_card(1) { titles << it.title }
 
     assert_equal ["Fix login", "Write docs", "Fix bug"], titles
   end
@@ -153,10 +153,10 @@ class InstanceMethodsAllocationTest < Minitest::Test
   private
 
   # The block runs CALLS times per round. Warm-up rounds run first, so the measured calls are the steady state.
-  def allocations
-    WARMUP_ROUNDS.times { CALLS.times { yield } }
+  def allocations(&)
+    WARMUP_ROUNDS.times { CALLS.times(&) }
     before = GC.stat(:total_allocated_objects)
-    CALLS.times { yield }
+    CALLS.times(&)
     GC.stat(:total_allocated_objects) - before
   end
 end

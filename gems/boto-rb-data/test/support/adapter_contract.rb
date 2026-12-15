@@ -13,15 +13,15 @@ module AdapterContract
   def setup
     super
     @adapter = open_adapter
-    DROP_STATEMENTS.each { @adapter.execute(_1) }
-    schema_statements.each { @adapter.execute(_1) }
+    DROP_STATEMENTS.each { @adapter.execute(it) }
+    schema_statements.each { @adapter.execute(it) }
   end
 
   def teardown
     super
     return unless @adapter&.alive?
 
-    DROP_STATEMENTS.each { @adapter.execute(_1) }
+    DROP_STATEMENTS.each { @adapter.execute(it) }
     @adapter.close
   end
 
@@ -118,7 +118,7 @@ module AdapterContract
   def test_other_driver_errors_become_the_base_error
     error = assert_raises(Boto::Orm::Error) { @adapter.select("SELECT * FROM contract_missing") }
 
-    assert_equal Boto::Orm::Error, error.class
+    assert_instance_of Boto::Orm::Error, error
     assert_nil error.cause
   end
 
@@ -135,7 +135,7 @@ module AdapterContract
     insert_item(label: "x", quantity: 2)
     rows = []
 
-    @adapter.select("SELECT #{q(:label)}, #{q(:quantity)} FROM #{q(ITEMS)}") { rows << _1 }
+    @adapter.select("SELECT #{q(:label)}, #{q(:quantity)} FROM #{q(ITEMS)}") { rows << it }
 
     assert_equal [["x", 2]], rows
   end
@@ -174,8 +174,8 @@ module AdapterContract
 
   def insert_item(label: "a", **values)
     values = { label: label, **values }
-    columns = values.keys.map { q(_1) }.join(", ")
-    placeholders = (1..values.size).map { dialect.placeholder(_1) }.join(", ")
+    columns = values.keys.map { q(it) }.join(", ")
+    placeholders = (1..values.size).map { dialect.placeholder(it) }.join(", ")
     @adapter.insert("INSERT INTO #{q(ITEMS)} (#{columns}) VALUES (#{placeholders})#{returning}", values.values)
   end
 end

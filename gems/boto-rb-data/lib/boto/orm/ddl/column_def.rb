@@ -9,8 +9,8 @@ module Boto
         OPTIONS = { primary_key: false, null: true, default: NO_DEFAULT, unique: false, index: false,
                     identity: false }.freeze
 
-        def self.build(name, sql_type, **options)
-          new(name: name.to_sym, sql_type: sql_type, **OPTIONS, **options)
+        def self.build(name, sql_type, **)
+          new(name: name.to_sym, sql_type: sql_type, **OPTIONS, **)
         end
       end
     end

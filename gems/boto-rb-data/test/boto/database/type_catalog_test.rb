@@ -16,7 +16,7 @@ class TypeCatalogTest < Minitest::Test
   end
 
   def test_json_is_jsonb_and_text
-    assert_equal ["jsonb", "text"], adapters_for(:json)
+    assert_equal %w[jsonb text], adapters_for(:json)
   end
 
   def test_uuid_is_native_or_a_36_character_string
@@ -24,12 +24,12 @@ class TypeCatalogTest < Minitest::Test
   end
 
   def test_boolean_is_boolean_on_both
-    assert_equal ["boolean", "boolean"], adapters_for(:boolean)
+    assert_equal %w[boolean boolean], adapters_for(:boolean)
   end
 
   def test_integer_and_bigint
-    assert_equal ["integer", "integer"], adapters_for(:integer)
-    assert_equal ["bigint", "integer"], adapters_for(:bigint)
+    assert_equal %w[integer integer], adapters_for(:integer)
+    assert_equal %w[bigint integer], adapters_for(:bigint)
   end
 
   def test_every_type_maps_every_adapter
@@ -123,10 +123,12 @@ class TypeCatalogTest < Minitest::Test
   private
 
   def adapters_for(type)
-    CATALOG::ADAPTERS.map { CATALOG.sql_type(type, _1) }
+    CATALOG::ADAPTERS.map { CATALOG.sql_type(type, it) }
   end
 
   # The column the Orm reads, with its SQL type in lowercase, as compatible? expects.
-  def column(db_type) = Boto::Orm::Column.new(name: :value, type: nil, db_type: db_type, null: true, default: nil,
-                                              primary_key: false)
+  def column(db_type)
+    Boto::Orm::Column.new(name: :value, type: nil, db_type: db_type, null: true, default: nil,
+                          primary_key: false)
+  end
 end

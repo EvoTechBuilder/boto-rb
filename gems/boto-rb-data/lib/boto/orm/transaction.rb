@@ -8,12 +8,12 @@ module Boto
       ROLLBACK_SQL = "ROLLBACK"
       SAVEPOINT_PREFIX = "boto_orm_sp_"
 
-      def self.run(pool, options, &block)
+      def self.run(pool, options, &)
         settings = Options.parse(options)
         hold = pool.current_hold
-        return new(pool, hold, settings).nested(&block) if hold
+        return new(pool, hold, settings).nested(&) if hold
 
-        pool.hold_connection { |fresh| new(pool, fresh, settings).outer(&block) }
+        pool.hold_connection { |fresh| new(pool, fresh, settings).outer(&) }
       end
 
       def initialize(pool, hold, options)
@@ -22,20 +22,20 @@ module Boto
         @options = options
       end
 
-      def outer(&block)
+      def outer(&)
         isolation = isolation_sql
         @pool.execute(@pool.dialect.begin_sql)
-        scope(isolation, COMMIT_SQL, ROLLBACK_SQL, &block)
+        scope(isolation, COMMIT_SQL, ROLLBACK_SQL, &)
       end
 
-      def nested(&block)
+      def nested(&)
         raise ArgumentError, "isolation: applies only to the outermost transaction" if @options.isolation
         return yield unless @options.savepoint
 
         name = "#{SAVEPOINT_PREFIX}#{@hold.depth}"
         dialect = @pool.dialect
         @pool.execute(dialect.savepoint_sql(name))
-        scope(nil, dialect.release_savepoint_sql(name), dialect.rollback_to_savepoint_sql(name), &block)
+        scope(nil, dialect.release_savepoint_sql(name), dialect.rollback_to_savepoint_sql(name), &)
       end
 
       private

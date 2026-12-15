@@ -18,7 +18,8 @@ module Boto
           unknown = given.keys - KEYS
           return if unknown.empty?
 
-          raise ArgumentError, "unknown transaction option #{unknown.map(&:inspect).join(', ')}, accepted: #{KEYS.join(', ')}"
+          raise ArgumentError,
+                "unknown transaction option #{unknown.map(&:inspect).join(', ')}, accepted: #{KEYS.join(', ')}"
         end
 
         def self.check_rollback(value)

@@ -9,7 +9,7 @@ module Boto
 
         PLACEHOLDER_LIMIT = 256
         # Built at load time so the binds up to PLACEHOLDER_LIMIT never allocate.
-        PLACEHOLDERS = Array.new(PLACEHOLDER_LIMIT) { "$#{_1 + 1}".freeze }.freeze
+        PLACEHOLDERS = Array.new(PLACEHOLDER_LIMIT) { "$#{it + 1}".freeze }.freeze
         ISOLATION_SQL = {
           read_committed: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED",
           repeatable_read: "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ",

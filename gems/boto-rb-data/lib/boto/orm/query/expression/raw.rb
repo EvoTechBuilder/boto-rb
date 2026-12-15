@@ -13,7 +13,10 @@ module Boto
             raise ArgumentError, "fragment must be a String, got #{fragment.inspect}" unless fragment.is_a?(String)
 
             pieces = fragment.split(PLACEHOLDER_MARK, -1)
-            raise ArgumentError, "fragment has #{pieces.size - 1} placeholders for #{binds.size} binds" unless pieces.size == binds.size + 1
+            unless pieces.size == binds.size + 1
+              raise ArgumentError,
+                    "fragment has #{pieces.size - 1} placeholders for #{binds.size} binds"
+            end
 
             @pieces = pieces.map(&:freeze).freeze
             @binds = binds.freeze

@@ -20,8 +20,8 @@ module Boto
 
         # SQLite refuses to drop a column that an index uses, so those indexes go first.
         def drop_column(table, column, indexes)
-          holding = indexes.select { _1.columns.include?(column.to_sym) }
-          holding.flat_map { drop_index(_1.name) } + super
+          holding = indexes.select { it.columns.include?(column.to_sym) }
+          holding.flat_map { drop_index(it.name) } + super
         end
 
         def rename_table(from, to)

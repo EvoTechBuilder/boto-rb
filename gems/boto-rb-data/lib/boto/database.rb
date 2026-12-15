@@ -21,4 +21,4 @@ end
 
 # The core does not know repositories: loading this gem gives its operations, endpoints and middlewares the
 # `repository` declarations.
-Boto::Repository::Accessors::HOSTS.each { _1.extend(Boto::Repository::Accessors) }
+Boto::Repository::Accessors::HOSTS.each { it.extend(Boto::Repository::Accessors) }

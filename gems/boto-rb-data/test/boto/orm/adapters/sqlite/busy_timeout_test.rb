@@ -11,7 +11,7 @@ class SqliteBusyTimeoutTest < Minitest::Test
 
   def setup
     @dir = Dir.mktmpdir
-    @pool = Boto::Orm.connect("sqlite:#{File.join(@dir, "busy.sqlite3")}", size: 2)
+    @pool = Boto::Orm.connect("sqlite:#{File.join(@dir, 'busy.sqlite3')}", size: 2)
     @pool.execute("CREATE TABLE items (id integer PRIMARY KEY, name text)")
   end
 
@@ -23,7 +23,11 @@ class SqliteBusyTimeoutTest < Minitest::Test
   def test_a_second_writer_waits_for_the_lock_and_the_reactor_keeps_running
     ticks = 0
     Sync do
-      holder = Async { @pool.transaction { @pool.execute("INSERT INTO items (name) VALUES ('a')") && sleep(HOLD_SECONDS) } }
+      holder = Async do
+        @pool.transaction do
+          @pool.execute("INSERT INTO items (name) VALUES ('a')") && sleep(HOLD_SECONDS)
+        end
+      end
       ticker = Async { 5.times { sleep(HOLD_SECONDS / 10) && ticks += 1 } }
       Async { @pool.execute("INSERT INTO items (name) VALUES ('b')") }.wait
       [holder, ticker].each(&:wait)

@@ -7,7 +7,7 @@ module DdlContract
   TABLES = %i[ddl_links ddl_orders ddl_customers ddl_types].freeze
 
   def drop_contract_tables
-    (TABLES & @pool.schema.tables).each { @pool.execute("DROP TABLE #{_1}") }
+    (TABLES & @pool.schema.tables).each { @pool.execute("DROP TABLE #{it}") }
   end
 
   def test_create_table_with_an_id
@@ -242,7 +242,7 @@ module DdlContract
   end
 
   def column(table, name)
-    @pool.schema.columns(table).find { _1.name == name }
+    @pool.schema.columns(table).find { it.name == name }
   end
 
   def column_names(table)
@@ -258,7 +258,7 @@ module DdlContract
   end
 
   def index_named(table, name)
-    @pool.schema.indexes(table).find { _1.name == name }
+    @pool.schema.indexes(table).find { it.name == name }
   end
 
   def create_customers_and_orders(on_delete:)

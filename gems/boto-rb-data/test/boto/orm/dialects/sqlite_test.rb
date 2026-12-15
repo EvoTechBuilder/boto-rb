@@ -16,7 +16,7 @@ class SqliteDialectTest < Minitest::Test
   end
 
   def test_placeholder_is_always_a_question_mark
-    [1, 2, 256, 257].each { assert_equal "?", dialect.placeholder(_1) }
+    [1, 2, 256, 257].each { assert_equal "?", dialect.placeholder(it) }
   end
 
   def test_like_and_ilike_share_the_same_expression
@@ -27,7 +27,7 @@ class SqliteDialectTest < Minitest::Test
   end
 
   def test_every_isolation_level_is_nil
-    %i[read_committed repeatable_read serializable].each { assert_nil dialect.isolation_sql(_1) }
+    %i[read_committed repeatable_read serializable].each { assert_nil dialect.isolation_sql(it) }
   end
 
   def test_transactions_begin_immediate

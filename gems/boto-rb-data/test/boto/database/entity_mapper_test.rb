@@ -33,7 +33,7 @@ class EntityMapperTest < Minitest::Test
   end
 
   def test_missing_columns_lists_the_members_without_a_column
-    assert_equal [:right], @mapper.missing_columns([:left, :other])
-    assert_empty @mapper.missing_columns([:left, :right])
+    assert_equal [:right], @mapper.missing_columns(%i[left other])
+    assert_empty @mapper.missing_columns(%i[left right])
   end
 end

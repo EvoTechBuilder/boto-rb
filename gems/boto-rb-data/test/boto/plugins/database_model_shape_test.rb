@@ -158,7 +158,7 @@ class DatabaseModelShapeTest < Minitest::Test
   def start_database(namespace, statements)
     path = File.join(@dir, "#{namespace.name.downcase}.db")
     pool = Boto::Orm.connect("sqlite://#{path}")
-    statements.each { pool.execute(_1) }
+    statements.each { pool.execute(it) }
     pool.disconnect
     write_database_yml(path)
     plugin = Boto::Plugins::Database.new(env_name: "test", env: {}, project_dir: @dir)

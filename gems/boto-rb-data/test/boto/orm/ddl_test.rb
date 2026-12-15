@@ -10,7 +10,7 @@ class DdlSqliteTest < Minitest::Test
 
   def setup
     @dir = Dir.mktmpdir
-    @pool = Boto::Orm.connect("sqlite:#{File.join(@dir, "ddl.sqlite3")}")
+    @pool = Boto::Orm.connect("sqlite:#{File.join(@dir, 'ddl.sqlite3')}")
   end
 
   def teardown

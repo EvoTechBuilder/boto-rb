@@ -15,7 +15,7 @@ module Boto
 
       attr_reader :root
 
-      def self.build(name:, project_dir:, **options) = new(name:, project_dir:, **options)
+      def self.build(name:, project_dir:, **) = new(name:, project_dir:, **)
 
       def initialize(name:, project_dir: Dir.pwd, **options)
         super(name: name, **options)

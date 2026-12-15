@@ -25,13 +25,15 @@ class PoolAllocationTest < Minitest::Test
   def test_with_connection_allocates_nothing
     total = allocations_after_warmup { @pool.with_connection { nil } }
 
-    assert_equal MAX_ALLOCATIONS_PER_CHECKOUT, total / ITERATIONS, "allocated #{total} objects in #{ITERATIONS} checkouts"
+    assert_equal MAX_ALLOCATIONS_PER_CHECKOUT, total / ITERATIONS,
+                 "allocated #{total} objects in #{ITERATIONS} checkouts"
   end
 
   def test_with_connection_inside_a_transaction_allocates_nothing
     total = @pool.transaction { allocations_after_warmup { @pool.with_connection { nil } } }
 
-    assert_equal MAX_ALLOCATIONS_PER_CHECKOUT, total / ITERATIONS, "allocated #{total} objects in #{ITERATIONS} checkouts"
+    assert_equal MAX_ALLOCATIONS_PER_CHECKOUT, total / ITERATIONS,
+                 "allocated #{total} objects in #{ITERATIONS} checkouts"
   end
 
   def test_execute_without_subscribers_allocates_what_the_adapter_does
@@ -39,7 +41,8 @@ class PoolAllocationTest < Minitest::Test
     direct = allocations_after_warmup { adapter.execute("SELECT 1") }
     pooled = allocations_after_warmup { @pool.execute("SELECT 1") }
 
-    assert_equal direct / ITERATIONS, pooled / ITERATIONS, "the pool added #{pooled - direct} objects in #{ITERATIONS} executes"
+    assert_equal direct / ITERATIONS, pooled / ITERATIONS,
+                 "the pool added #{pooled - direct} objects in #{ITERATIONS} executes"
   ensure
     adapter&.close
   end
@@ -47,8 +50,8 @@ class PoolAllocationTest < Minitest::Test
   private
 
   # The first runs pay for lazy state (fiber locals, statement cache); only a later run is counted.
-  def allocations_after_warmup(&block)
-    WARMUP_RUNS.times { allocations_during { ITERATIONS.times(&block) } }
-    allocations_during { ITERATIONS.times(&block) }
+  def allocations_after_warmup(&)
+    WARMUP_RUNS.times { allocations_during { ITERATIONS.times(&) } }
+    allocations_during { ITERATIONS.times(&) }
   end
 end

@@ -50,12 +50,12 @@ module DialectContract
   def test_placeholder_up_to_the_limit_allocates_nothing
     indexes = (1..Boto::Orm::Dialects::Postgres::PLACEHOLDER_LIMIT).to_a
 
-    assert_no_allocations { indexes.each { dialect.placeholder(_1) } }
+    assert_no_allocations { indexes.each { dialect.placeholder(it) } }
   end
 
   def test_quote_past_the_cache_limit_quotes_without_storing
     fresh = dialect.class.new
-    Boto::Orm::Dialects::Common::QUOTE_CACHE_LIMIT.times { fresh.quote("t#{_1}") }
+    Boto::Orm::Dialects::Common::QUOTE_CACHE_LIMIT.times { fresh.quote("t#{it}") }
 
     assert_equal '"over"', fresh.quote("over")
     assert_operator allocations_during { fresh.quote("over") }, :>, 0

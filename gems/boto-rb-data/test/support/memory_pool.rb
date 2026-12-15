@@ -7,7 +7,7 @@ module MemoryPool
 
   def open(*statements)
     pool = Boto::Orm.connect("sqlite::memory:")
-    statements.each { pool.execute(_1) }
+    statements.each { pool.execute(it) }
     pool
   end
 end

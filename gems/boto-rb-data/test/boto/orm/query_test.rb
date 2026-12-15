@@ -41,8 +41,8 @@ class QueryTest < Minitest::Test
     end
   end
 
-  def query(**options)
-    Boto::Orm::Query.new(table: :orders, dialect: SQLITE, **options)
+  def query(**)
+    Boto::Orm::Query.new(table: :orders, dialect: SQLITE, **)
   end
 
   def test_steps_return_new_queries_and_leave_the_base_alone

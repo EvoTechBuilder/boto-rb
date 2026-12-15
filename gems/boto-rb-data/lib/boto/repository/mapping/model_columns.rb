@@ -13,8 +13,8 @@ module Boto
 
         def types(model)
           types = model.id? ? { id: nil } : {}
-          model.field_definitions.each { types[_1.name] = _1.type }
-          model.associations.each { types[_1.key] = nil if _1.belongs_to? }
+          model.field_definitions.each { types[it.name] = it.type }
+          model.associations.each { types[it.key] = nil if it.belongs_to? }
           return types unless model.timestamps?
 
           types.merge(created_at: TIMESTAMP_TYPE, updated_at: TIMESTAMP_TYPE)

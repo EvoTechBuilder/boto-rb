@@ -20,7 +20,7 @@ module Boto
 
         def create_table(table)
           indexes = table.indexes + column_indexes(table.name, table.columns)
-          [create_table_sql(table), *indexes.map { index_sql(_1) }]
+          [create_table_sql(table), *indexes.map { index_sql(it) }]
         end
 
         def drop_table(name)
@@ -29,7 +29,7 @@ module Boto
 
         def add_column(table, column)
           [alter_table_sql(table, "ADD COLUMN #{column_sql(column)}"),
-           *column_indexes(table, [column]).map { index_sql(_1) }]
+           *column_indexes(table, [column]).map { index_sql(it) }]
         end
 
         # PostgreSQL drops a column's indexes with it; SQLite overrides this and drops them first.
@@ -64,10 +64,10 @@ module Boto
         end
 
         def create_table_sql(table)
-          definitions = table.columns.map { column_sql(_1) }
+          definitions = table.columns.map { column_sql(it) }
           definitions << "#{PRIMARY_KEY} (#{column_list(table.composite_key)})" if table.composite_key
-          definitions.concat(table.foreign_keys.map { "FOREIGN KEY (#{quote(_1.column)}) #{references_sql(_1)}" })
-          "CREATE TABLE #{quote(table.name)} (#{definitions.join(", ")})"
+          definitions.concat(table.foreign_keys.map { "FOREIGN KEY (#{quote(it.column)}) #{references_sql(it)}" })
+          "CREATE TABLE #{quote(table.name)} (#{definitions.join(', ')})"
         end
 
         def column_sql(column)
@@ -98,7 +98,7 @@ module Boto
 
         def on_delete_sql(action)
           sql = ON_DELETE.fetch(action) do
-            raise ArgumentError, "on_delete must be one of: #{ON_DELETE.keys.join(", ")}, got #{action.inspect}"
+            raise ArgumentError, "on_delete must be one of: #{ON_DELETE.keys.join(', ')}, got #{action.inspect}"
           end
           "ON DELETE #{sql}"
         end
@@ -109,11 +109,11 @@ module Boto
         end
 
         def column_indexes(table, columns)
-          columns.select(&:index).map { IndexDef.for_column(table, _1.name) }
+          columns.select(&:index).map { IndexDef.for_column(table, it.name) }
         end
 
         def column_list(names)
-          names.map { quote(_1) }.join(", ")
+          names.map { quote(it) }.join(", ")
         end
       end
     end

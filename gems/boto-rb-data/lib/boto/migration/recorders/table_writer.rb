@@ -23,16 +23,16 @@ module Boto
           @with_id = !id_type.nil?
           add_id(id_type) if @with_id
           yield self if block_given?
-          %i[created_at updated_at].each { time(_1, null: false) } if timestamps
+          %i[created_at updated_at].each { time(it, null: false) } if timestamps
         end
 
         # Composite key of a table without id; the columns must already be declared in this block.
         def primary_key(columns)
           raise ArgumentError, ID_PRIMARY_KEY_MESSAGE if @with_id
 
-          names = Array(columns).map { Dsl::Identifier.check!(_1) }
+          names = Array(columns).map { Dsl::Identifier.check!(it) }
           missing = names - @generator.columns
-          raise ArgumentError, "primary_key uses columns not declared before it: #{missing.join(", ")}" if missing.any?
+          raise ArgumentError, "primary_key uses columns not declared before it: #{missing.join(', ')}" if missing.any?
 
           @generator.primary_key(names)
         end
@@ -46,13 +46,13 @@ module Boto
           @generator.column(Dsl::Identifier.check!(name), sql)
         end
 
-        def references(name, **options)
-          reference = Dsl::Reference.new(name, **options)
+        def references(name, **)
+          reference = Dsl::Reference.new(name, **)
           @generator.foreign_key(reference.column, reference.table, **reference.foreign_key_options(@pool))
         end
 
         def index(columns, unique: false)
-          names = Array(columns).map { Dsl::Identifier.check!(_1) }
+          names = Array(columns).map { Dsl::Identifier.check!(it) }
           @generator.index(names, unique: unique, name: Dsl::Identifier.index_name(@table, names))
         end
 

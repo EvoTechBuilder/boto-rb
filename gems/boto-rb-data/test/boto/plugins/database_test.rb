@@ -28,7 +28,7 @@ class DatabasePluginTest < Minitest::Test
   def teardown
     @plugins.each(&:stop)
     Boto::Database::Connections.unregister(DatabaseTestShop)
-    @dirs.each { FileUtils.remove_entry(_1) }
+    @dirs.each { FileUtils.remove_entry(it) }
   end
 
   def test_without_url_it_reads_config_database_yml_of_the_project
@@ -60,7 +60,7 @@ class DatabasePluginTest < Minitest::Test
   end
 
   def test_project_without_database_yml_fails_at_boot
-    error = assert_raises(ArgumentError) { build_plugin(project_dir: Dir.mktmpdir.tap { @dirs << _1 }) }
+    error = assert_raises(ArgumentError) { build_plugin(project_dir: Dir.mktmpdir.tap { @dirs << it }) }
 
     assert_equal "database: needs config/database.yml in the project", error.message
   end
@@ -238,13 +238,13 @@ class DatabasePluginTest < Minitest::Test
     credentials = Boto::Credentials.empty(project: "shop")
     error = assert_raises(Boto::Database::ConfigFile::Error) { build_plugin(project_dir: dir, project_credentials: credentials) }
 
-    assert_equal "#{File.join(dir, "config", "database.yml")}: credentials key not found: db.path", error.message
+    assert_equal "#{File.join(dir, 'config', 'database.yml')}: credentials key not found: db.path", error.message
   end
 
   private
 
-  def build_plugin(project_dir: project_with_yaml(MEMORY_YAML), **options)
-    Boto::Plugins::Database.new(env_name: "test", env: {}, project_dir: project_dir, **options)
+  def build_plugin(project_dir: project_with_yaml(MEMORY_YAML), **)
+    Boto::Plugins::Database.new(env_name: "test", env: {}, project_dir: project_dir, **)
   end
 
   def project_with_url(url) = project_with_yaml("test:\n  url: #{url.inspect}\n")
@@ -257,8 +257,8 @@ class DatabasePluginTest < Minitest::Test
     dir
   end
 
-  def start_plugin(**options)
-    plugin = build_plugin(**options)
+  def start_plugin(**)
+    plugin = build_plugin(**)
     plugin.attach(app_named(DatabaseTestShop))
     @plugins << plugin
     plugin.start

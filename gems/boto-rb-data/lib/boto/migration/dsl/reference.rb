@@ -35,7 +35,7 @@ module Boto
 
         # A foreign key points at the id, so a table without one (id: false) cannot be referenced.
         def primary_key_type(pool)
-          id = pool.schema.columns(table).find { _1.name == PRIMARY_KEY }
+          id = pool.schema.columns(table).find { it.name == PRIMARY_KEY }
           raise ArgumentError, "table #{table.inspect} has no id to reference" unless id
 
           id.db_type
@@ -43,13 +43,13 @@ module Boto
 
         def plural(name)
           name = name.to_s
-          name.end_with?("y") ? "#{name.delete_suffix("y")}ies" : "#{name}s"
+          name.end_with?("y") ? "#{name.delete_suffix('y')}ies" : "#{name}s"
         end
 
         def check_on_delete!(action)
           return if action.nil? || ON_DELETE.include?(action)
 
-          raise ArgumentError, "on_delete must be one of #{ON_DELETE.join(", ")}"
+          raise ArgumentError, "on_delete must be one of #{ON_DELETE.join(', ')}"
         end
       end
     end

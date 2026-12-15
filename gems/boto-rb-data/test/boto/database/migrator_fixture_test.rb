@@ -45,7 +45,8 @@ class MigratorFixtureTest < Minitest::Test
     migrator.migrate
 
     assert_equal [ADD_COLOR], migrator.rollback(steps: 1)
-    assert_equal [CREATE_WIDGETS, ADD_SIZE], @pool.select("SELECT filename FROM schema_migrations ORDER BY filename").flatten
+    assert_equal [CREATE_WIDGETS, ADD_SIZE],
+                 @pool.select("SELECT filename FROM schema_migrations ORDER BY filename").flatten
   end
 
   private
@@ -53,6 +54,6 @@ class MigratorFixtureTest < Minitest::Test
   def migrator = Boto::Database::Migrator.new(@pool, @dir)
 
   def copy_of_fixture
-    File.join(@tmp, "app.sqlite3").tap { FileUtils.cp(FIXTURE_DB, _1) }
+    File.join(@tmp, "app.sqlite3").tap { FileUtils.cp(FIXTURE_DB, it) }
   end
 end
