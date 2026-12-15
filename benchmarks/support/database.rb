@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-require "boto/orm"
+require "boto/database"
 
-# The users table of the Boto db scenarios, on Boto::Orm (proposal 0071). Roda and Sinatra use support/sequel_database.
+# The users table of the Boto db scenarios, on Boto::Orm (boto-rb-data, proposal 0071). Roda and Sinatra use support/sequel_database.
 module BenchDatabase
   USER_COUNT = 1000
   MEMORY_URL = "sqlite::memory:"

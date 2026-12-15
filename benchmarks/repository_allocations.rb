@@ -5,7 +5,7 @@ require "boto/database"
 require_relative "support/database"
 
 # Alocacoes e tempo por chamada do Boto::Repository (boto-rb-data), sem servidor HTTP.
-# Linha de base do Sequel em results/2026-12-11-sequel-baseline.md; hoje roda sobre a boto-rb-orm (proposta 0071).
+# Linha de base do Sequel em results/2026-12-11-sequel-baseline.md; hoje roda sobre a camada Boto::Orm da boto-rb-data (proposta 0071).
 module BenchRepositoryAllocations
   REQUEST_COUNT = 2_000
   WARMUP_COUNT = 200

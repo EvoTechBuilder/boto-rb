@@ -4,7 +4,7 @@ require "boto"
 require "boto/database"
 require_relative "../../support/database"
 
-# Igual ao db_schema, mas a leitura passa pelo Boto::Repository (boto-rb-data). Mede o custo do Repository sobre a boto-rb-orm.
+# Igual ao db_schema, mas a leitura passa pelo Boto::Repository (boto-rb-data). Mede o custo do Repository sobre a camada Boto::Orm da boto-rb-data.
 # Sem o plugin :database: a conexao e registrada e o Repository preparado direto, como o plugin faria no boot.
 module BenchDbRepository
   DB = BenchDatabase.connect

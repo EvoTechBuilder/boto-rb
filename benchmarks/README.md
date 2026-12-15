@@ -1,10 +1,10 @@
 # Benchmarks do Boto
 
-Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON fixo) e `db` (`GET /users/:id` lendo um SQLite em memória: no Boto pela `boto-rb-orm`, em Roda e Sinatra pelo Sequel, que é o que os usuários deles rodam). Cada app roda num falcon próprio, com 50 conexões. Também mede alocações por request.
+Compara o Boto com Roda e Sinatra em dois cenários: `hello` (`GET /` com JSON fixo) e `db` (`GET /users/:id` lendo um SQLite em memória: no Boto pela camada `Boto::Orm` da `boto-rb-data`, em Roda e Sinatra pelo Sequel, que é o que os usuários deles rodam). Cada app roda num falcon próprio, com 50 conexões. Também mede alocações por request.
 
 `db_schema` é o `db` com `returns` de um schema (`id` e `name`), e mede o custo do `returns`. Só existe para o Boto: Roda e Sinatra não têm equivalente, então não serve para comparar frameworks.
 
-`db_repository` é o `db_schema` com a leitura feita pelo `Boto::Repository` da boto-rb-data (sobre a mesma `boto-rb-orm`), e mede o custo do Repository em cima do pool puro. Só para o Boto; sem a pasta `gems/boto-rb-data` (bases antigas) o cenário é pulado com um aviso.
+`db_repository` é o `db_schema` com a leitura feita pelo `Boto::Repository` da boto-rb-data (sobre a mesma camada `Boto::Orm`), e mede o custo do Repository em cima do pool puro. Só para o Boto; sem a pasta `gems/boto-rb-data` (bases antigas) o cenário é pulado com um aviso.
 
 `db_repository_postgres` é o `db_repository` num PostgreSQL de verdade, em `BOTO_TEST_POSTGRES_URL` (a mesma variável dos testes das gems; a tabela `users` é recriada). Sem a variável, o cenário é pulado com um aviso. No macOS, ponha `?gssencmode=disable` na URL: sem isso o libpq carrega o Kerberos antes do fork do falcon e o processo cai.
 
