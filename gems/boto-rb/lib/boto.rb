@@ -26,4 +26,11 @@ module Boto
 
   # Promise.all for callables: runs them in parallel under a fiber scheduler, returns results in order.
   def self.concurrently(*callables, timeout: nil) = Concurrency.run(callables, timeout: timeout)
+
+  # The zone the database stores and reads times in; the solution sets it at boot (Boot#apply_time_zones).
+  def self.database_time_zone = @database_time_zone ||= TimeZone.find(TimeZone::DEFAULT_APPLICATION)
+
+  def self.database_time_zone=(zone)
+    @database_time_zone = zone
+  end
 end

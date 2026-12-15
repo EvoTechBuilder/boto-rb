@@ -38,6 +38,7 @@ module Boto
     # ports: project name => port. The port overrides PORT for that project, even over the process value.
     def initialize(solution, root:, env: ENV, process_env: nil, warn_output: $stderr, ports: {})
       @solution = solution
+      apply_time_zones
       @root = root
       @env = env
       @ports = ports.dup.freeze
@@ -191,6 +192,13 @@ module Boto
 
     def load_order(name)
       @solution.dependencies_of(name) + [name]
+    end
+
+    # Global (the application zone and the database zone), so set before any project code loads.
+    def apply_time_zones
+      application = Boto::TimeZone.find(@solution.time_zone || Boto::TimeZone::DEFAULT_APPLICATION)
+      Boto::TimeZone.application = application
+      Boto.database_time_zone = @solution.database_time_zone ? Boto::TimeZone.find(@solution.database_time_zone) : application
     end
   end
 end

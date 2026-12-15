@@ -64,6 +64,11 @@ module Boto
         nil
       end
 
+      def time_zone(name, database: nil)
+        @settings.declare_time_zone(name, database, ::Kernel.caller_locations(1, 1).first.lineno)
+        nil
+      end
+
       def solution(name)
         line = ::Kernel.caller_locations(1, 1).first.lineno
         invalid!("solution declared twice", line) if @solution_name

@@ -39,6 +39,13 @@ module Boto
         nil
       end
 
+      def declare_time_zone(name, database, line)
+        invalid!("time_zone declared twice", line) if @values.key?(:time_zone)
+        @values[:time_zone] = time_zone_name(name, "time_zone", line)
+        @values[:database_time_zone] = time_zone_name(database, "database", line) unless database.nil?
+        nil
+      end
+
       def to_h
         @values.dup.freeze
       end
@@ -102,6 +109,14 @@ module Boto
         return value.map { |folder| folder.dup.freeze }.freeze if value.is_a?(::Array)
 
         value.dup.freeze
+      end
+
+      def time_zone_name(value, option, line)
+        invalid!("#{option}: must be a String", line) unless value.is_a?(::String)
+        ::Boto::TimeZone.find(value)
+        value.dup.freeze
+      rescue ::Boto::TimeZone::UnknownError => e
+        invalid!(e.message, line)
       end
 
       def normalize_generators(options, line)
