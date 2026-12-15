@@ -97,6 +97,14 @@ class Boto::CLI::BotofileEditorTest < Minitest::Test
                  Boto::CLI::Workspace::BotofileEditor.keep_projects(source, %w[domain])
   end
 
+  # deploy prepare ships the reduced Botofile: the solution time zone must go with it.
+  def test_keep_projects_keeps_the_time_zone_line
+    zone = %(time_zone "America/Sao_Paulo", database: "UTC"\n)
+    source = %(solution "shop"\n#{zone}project "domain", template: :library\nproject "api", template: :webapi\n)
+    assert_equal %(solution "shop"\n#{zone}project "domain", template: :library\n),
+                 Boto::CLI::Workspace::BotofileEditor.keep_projects(source, %w[domain])
+  end
+
   def test_keep_projects_removes_block_and_multiline_declarations
     source = <<~BOTOFILE
       solution "shop"
