@@ -31,6 +31,7 @@ module Boto
           warn_project_lockfile(plan, names)
           warn_sequel_usage(plan, names)
           warn_mysql_database(plan, names)
+          warn_time_zone(plan, names)
           warn_credentials_key(plan, names)
           web_failures = warn_web(plan, names)
           storage_failures = warn_storage(plan, names)
@@ -147,6 +148,18 @@ module Boto
 
         def mysql_database_warnings(project)
           Warnings::MysqlDatabase.new(project: project, dir: File.join(cwd, project.path)).warnings
+        end
+
+        # The DST warning is about the solution, so it prints once; the LocalTime one checks each selected project.
+        def warn_time_zone(plan, names)
+          dst = Warnings::TimeZoneDst.new(time_zone: plan.time_zone, database_time_zone: plan.database_time_zone)
+          dst.warnings.each { err.puts it }
+          selected_projects(plan, names).flat_map { local_time_warnings(plan, it) }.each { err.puts it }
+        end
+
+        def local_time_warnings(plan, project)
+          Warnings::LocalTimeWithoutZone.new(project: project, dir: File.join(cwd, project.path),
+                                             time_zone: plan.time_zone).warnings
         end
 
         def warn_credentials_key(plan, names)

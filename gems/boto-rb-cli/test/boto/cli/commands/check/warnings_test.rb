@@ -161,4 +161,28 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
       assert_includes err, "apps/orders/config/database.yml uses MySQL"
     end
   end
+
+  def test_daylight_saving_time_zone_warns_without_failing_the_check
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write(cwd, "Botofile", "#{BOTOFILE}time_zone \"Europe/Lisbon\"\n")
+
+      status, out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_equal "No isolation violations in 3 projects\n", out
+      assert_includes err, 'Botofile: time_zone "Europe/Lisbon" has daylight saving time and no database:'
+    end
+  end
+
+  def test_local_time_without_time_zone_warns_without_failing_the_check
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd, orders: "class Orders::Order\n  field :placed_at, Boto::LocalTime\nend\n")
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_includes err, "apps/orders/src/endpoints/order.rb:2: Boto::LocalTime without time_zone"
+    end
+  end
 end
