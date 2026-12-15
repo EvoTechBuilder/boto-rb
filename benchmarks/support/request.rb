@@ -28,6 +28,6 @@ class BenchRequest
   def rack_key(name)
     return "CONTENT_TYPE" if name == CONTENT_TYPE
 
-    "HTTP_#{name.upcase.tr("-", "_")}"
+    "HTTP_#{name.upcase.tr('-', '_')}"
   end
 end

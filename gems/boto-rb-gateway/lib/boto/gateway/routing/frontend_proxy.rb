@@ -61,7 +61,7 @@ module Boto
         end
 
         def request_path(env)
-          path = "#{env["SCRIPT_NAME"]}#{env["PATH_INFO"]}"
+          path = "#{env['SCRIPT_NAME']}#{env['PATH_INFO']}"
           query = env["QUERY_STRING"].to_s
           query.empty? ? path : "#{path}?#{query}"
         end

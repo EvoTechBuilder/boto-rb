@@ -70,10 +70,14 @@ module Boto
         end
 
         def test_traces_come_newest_first_and_respect_the_limit
-          batch = BatchFixture.batch("traces" => (1..3).map { |number| BatchFixture.trace("trace_id" => hex_id(number)) })
+          batch = BatchFixture.batch("traces" => (1..3).map do |number|
+            BatchFixture.trace("trace_id" => hex_id(number))
+          end)
           @store.ingest(BatchSchema.validate(batch), received_at: NOW)
 
-          assert_equal [hex_id(3), hex_id(2), hex_id(1)], @store.traces("pedidos", limit: 10).map { |trace| trace["trace_id"] }
+          assert_equal [hex_id(3), hex_id(2), hex_id(1)], @store.traces("pedidos", limit: 10).map { |trace|
+            trace["trace_id"]
+          }
           assert_equal [hex_id(3), hex_id(2)], @store.traces("pedidos", limit: 2).map { |trace| trace["trace_id"] }
         end
 
@@ -173,7 +177,8 @@ module Boto
         end
 
         def test_browser_calls_are_kept_by_ref_operation_and_status
-          ingest("browser_calls" => [BatchFixture.browser_call, BatchFixture.browser_call("status" => 500, "count" => 2)])
+          ingest("browser_calls" => [BatchFixture.browser_call,
+                                     BatchFixture.browser_call("status" => 500, "count" => 2)])
 
           calls = series.select { |row| row["kind"] == "browser_call" }.sort_by { |row| row["status"] }
           assert_equal [[200, 12], [500, 2]], calls.map { |row| [row["status"], row["count"]] }

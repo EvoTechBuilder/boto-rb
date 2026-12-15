@@ -14,8 +14,8 @@ class SecureHeadersTest < Minitest::Test
                 "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; " \
                 "form-action 'self'; object-src 'none'"
 
-  def build(env_name: "production", **options)
-    Boto::Plugins::SecureHeaders.new(env_name: env_name, **options)
+  def build(env_name: "production", **)
+    Boto::Plugins::SecureHeaders.new(env_name: env_name, **)
   end
 
   def headers_for(plugin, env = Rack::MockRequest.env_for("/"), app: APP)

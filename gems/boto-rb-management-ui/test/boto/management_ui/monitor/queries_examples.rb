@@ -52,7 +52,7 @@ module Boto
 
           card = service_card("pedidos")
           assert_in_delta 13.6 / 60, card["cpu"], 1e-9
-          assert_equal 2.0, card["cpu_limit"]
+          assert_in_delta(2.0, card["cpu_limit"])
           assert_equal 862_000_000, card["memory"]
           assert_equal 2 * 1_073_741_824, card["memory_limit"]
         end
@@ -210,7 +210,7 @@ module Boto
 
         def test_browser_errors_list_the_js_errors_with_their_browsers_by_count
           ingest_browser("browser_errors" => [BatchFixture.browser_error("browsers" => { "Safari 18" => 1,
-                                                                                          "Chrome 131" => 2 })])
+                                                                                         "Chrome 131" => 2 })])
 
           errors = queries.browser_errors(service: "painel", period: "1h")["errors"]
           assert_equal 1, errors.size
@@ -310,7 +310,7 @@ module Boto
         def pedidos_routes
           [BatchFixture.route,
            BatchFixture.route("verb" => "POST", "route" => "/orders", "status" => 500, "count" => 10, "sum" => 0.5,
-                              "buckets" => [10] + [0] * 14)]
+                              "buckets" => [10] + ([0] * 14))]
         end
 
         def ingest(changes = {})

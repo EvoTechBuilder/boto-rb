@@ -17,14 +17,14 @@ module Boto
         # Net::HTTP#request calls start and then itself again when the connection is closed, so the inner call (the
         # one that is started) is the one that records, and the outer one only passes through.
         module NetHttp
-          def request(req, body = nil, &block)
+          def request(req, body = nil, &)
             trace = Tracing::Current.trace
             return super unless trace&.outbound && started?
 
             authority = "#{address}:#{port}"
             HttpSpans.record(trace, verb: req.method, authority:, path: req.path, status: :code) do |span_id|
               HttpSpans.propagate(trace, req, authority, span_id)
-              super(req, body, &block)
+              super(req, body, &)
             end
           end
         end

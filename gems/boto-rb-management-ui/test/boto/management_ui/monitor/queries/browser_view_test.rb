@@ -41,7 +41,7 @@ module Boto
           def test_the_error_fraction_is_at_most_one
             rows = [page_row("/a", "views", 2)]
 
-            assert_equal 1.0, view_of(rows, errors: [{ "count" => 5 }])["summary"]["error_rate"]
+            assert_in_delta(1.0, view_of(rows, errors: [{ "count" => 5 }])["summary"]["error_rate"])
           end
 
           def test_without_views_there_is_no_error_fraction
@@ -49,7 +49,7 @@ module Boto
           end
 
           def test_cls_is_read_from_its_raw_buckets
-            rows = [page_row("/a", "views", 10), page_row("/a", "CLS", 80, buckets: [0] * 3 + [80] + [0] * 11)]
+            rows = [page_row("/a", "views", 10), page_row("/a", "CLS", 80, buckets: ([0] * 3) + [80] + ([0] * 11))]
 
             # All 80 values sit in the 0.05..0.075 bucket: the p75 is 0.05 + 0.75 * 0.025, not divided.
             assert_in_delta 0.06875, view_of(rows)["routes"].first["vitals"]["CLS"]["p75"], 1e-12

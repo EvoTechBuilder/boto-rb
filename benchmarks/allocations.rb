@@ -15,7 +15,9 @@ module BenchAllocations
 
   # IO scenarios are left out: their time is sleep, and without a fiber scheduler it would block the count.
   def self.measure_all
-    BenchScenarios.matrix(only: BenchScenarios.method(:measures_allocations?)) { |framework, scenario| measure(framework, scenario) }
+    BenchScenarios.matrix(only: BenchScenarios.method(:measures_allocations?)) do |framework, scenario|
+      measure(framework, scenario)
+    end
   end
 
   def self.measure(framework, scenario)
@@ -44,7 +46,8 @@ module BenchAllocations
 
   def self.build_envs(scenario, count, offset:, page: nil)
     Array.new(count) do |index|
-      request = BenchScenarios.request_for(scenario, path: BenchScenarios.path_for(scenario, offset + index), page: page)
+      request = BenchScenarios.request_for(scenario, path: BenchScenarios.path_for(scenario, offset + index),
+                                                     page: page)
       Rack::MockRequest.env_for(request.path, request.rack_env.merge(method: request.verb, input: request.body.to_s))
     end
   end
@@ -52,7 +55,7 @@ module BenchAllocations
   def self.read_body(response)
     _status, _headers, body = response
     text = +""
-    body.each { text << _1 }
+    body.each { text << it }
     body.close if body.respond_to?(:close)
     text
   end
@@ -67,7 +70,7 @@ module BenchAllocations
 
   def self.consume(response)
     _status, _headers, body = response
-    body.each { }
+    body.each {}
     body.close if body.respond_to?(:close)
   end
 

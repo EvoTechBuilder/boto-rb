@@ -10,7 +10,7 @@ class HistogramTest < Minitest::Test
   def test_starts_empty_with_fifteen_buckets
     assert_predicate @histogram, :empty?
     assert_equal 0, @histogram.count
-    assert_equal 0.0, @histogram.sum
+    assert_in_delta(0.0, @histogram.sum)
     assert_equal Array.new(15, 0), @histogram.buckets
   end
 
@@ -55,7 +55,7 @@ class HistogramTest < Minitest::Test
     @histogram.reset
 
     assert_predicate @histogram, :empty?
-    assert_equal 0.0, @histogram.sum
+    assert_in_delta(0.0, @histogram.sum)
     assert_same buckets, @histogram.buckets
     assert_equal Array.new(15, 0), @histogram.buckets
   end

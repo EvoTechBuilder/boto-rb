@@ -16,7 +16,7 @@ module Boto
       ERROR = "error"
       NULL = "null"
       NEEDS_ESCAPE = /["\\\x00-\x1f\x7f]/
-      MILLISECOND_TEXT = Array.new(MS_PER_SECOND) { format("%03d", _1).freeze }.freeze
+      MILLISECOND_TEXT = Array.new(MS_PER_SECOND) { format("%03d", it).freeze }.freeze
       CAPACITY = 256
       TIME_OPEN = %({"time":")
       DOT = "."

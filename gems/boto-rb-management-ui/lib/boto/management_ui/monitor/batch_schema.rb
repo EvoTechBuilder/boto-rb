@@ -127,7 +127,10 @@ module Boto
 
           def service(value)
             valid = value.is_a?(String) && value.length <= MAX_SERVICE_LENGTH && SERVICE_FORMAT.match?(value)
-            raise Invalid, "service must match #{SERVICE_FORMAT.source}, up to #{MAX_SERVICE_LENGTH} characters" unless valid
+            unless valid
+              raise Invalid,
+                    "service must match #{SERVICE_FORMAT.source}, up to #{MAX_SERVICE_LENGTH} characters"
+            end
 
             value
           end

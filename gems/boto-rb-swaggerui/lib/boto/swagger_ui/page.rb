@@ -27,13 +27,13 @@ module Boto
           <head>
           <meta charset="utf-8">
           <title>#{escape(@title)}</title>
-          <link rel="stylesheet" href="#{escape(asset("swagger-ui.css"))}">
-          <link rel="stylesheet" href="#{escape(asset("boto.css"))}">
+          <link rel="stylesheet" href="#{escape(asset('swagger-ui.css'))}">
+          <link rel="stylesheet" href="#{escape(asset('boto.css'))}">
           </head>
           <body>
           <div id="swagger-ui"></div>
-          <script src="#{escape(asset("swagger-ui-bundle.js"))}"></script>
-          <script src="#{escape(asset("swagger-ui-standalone-preset.js"))}"></script>
+          <script src="#{escape(asset('swagger-ui-bundle.js'))}"></script>
+          <script src="#{escape(asset('swagger-ui-standalone-preset.js'))}"></script>
           <script src="#{escape(asset(INITIALIZER_NAME))}"></script>
           </body>
           </html>

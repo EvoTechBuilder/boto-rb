@@ -139,7 +139,7 @@ class Boto::Plugins::CsrfTest < Minitest::Test
 
   private
 
-  def build(**options) = CSRF.new(env_name: "test", **options)
+  def build(**) = CSRF.new(env_name: "test", **)
 
   def status_of(env, plugin = build) = plugin.call(env, PASS_APP).first
 

@@ -34,11 +34,11 @@ class Boto::Authentication::BasicTest < Minitest::Test
   end
 
   def test_rejects_header_without_colon
-    assert_nil strategy.call(env("Basic #{["admin"].pack("m0")}"))
+    assert_nil strategy.call(env("Basic #{['admin'].pack('m0')}"))
   end
 
   def test_rejects_invalid_utf8_user_without_raising
-    assert_nil strategy.call(env("Basic #{["\xff:x".b].pack("m0")}"))
+    assert_nil strategy.call(env("Basic #{["\xff:x".b].pack('m0')}"))
   end
 
   def test_rejects_other_scheme
@@ -84,14 +84,20 @@ class Boto::Authentication::BasicTest < Minitest::Test
 
   def test_lambda_credentials_are_not_read_on_new
     reads = []
-    BASIC.new(credentials: -> { reads << :read; CREDENTIALS })
+    BASIC.new(credentials: lambda {
+      reads << :read
+      CREDENTIALS
+    })
 
     assert_empty reads
   end
 
   def test_load_reads_lambda_credentials_once
     reads = []
-    strategy = BASIC.new(credentials: -> { reads << :read; CREDENTIALS })
+    strategy = BASIC.new(credentials: lambda {
+      reads << :read
+      CREDENTIALS
+    })
 
     assert_same strategy, strategy.load!
     strategy.load!
@@ -101,7 +107,10 @@ class Boto::Authentication::BasicTest < Minitest::Test
 
   def test_first_call_loads_lambda_credentials_when_not_loaded
     reads = []
-    strategy = BASIC.new(credentials: -> { reads << :read; CREDENTIALS })
+    strategy = BASIC.new(credentials: lambda {
+      reads << :read
+      CREDENTIALS
+    })
 
     assert_equal({ user: "admin" }, strategy.call(env(basic_header("admin", "s3cret"))))
     assert_equal 1, reads.size
@@ -168,9 +177,9 @@ class Boto::Authentication::BasicTest < Minitest::Test
     scheme = Class.new(BASIC) do
       private
 
-      def configure(scope:, **options)
+      def configure(scope:, **)
         @scope = scope
-        super(**options)
+        super(**)
       end
     end
 
@@ -180,8 +189,8 @@ class Boto::Authentication::BasicTest < Minitest::Test
 
   private
 
-  def strategy(**options)
-    BASIC.new(credentials: CREDENTIALS, **options)
+  def strategy(**)
+    BASIC.new(credentials: CREDENTIALS, **)
   end
 
   def plugin(scheme)
@@ -193,6 +202,6 @@ class Boto::Authentication::BasicTest < Minitest::Test
   end
 
   def basic_header(user, password)
-    "Basic #{["#{user}:#{password}"].pack("m0")}"
+    "Basic #{["#{user}:#{password}"].pack('m0')}"
   end
 end

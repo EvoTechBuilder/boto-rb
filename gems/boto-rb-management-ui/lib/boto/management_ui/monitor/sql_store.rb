@@ -39,7 +39,7 @@ module Boto
         end
 
         def series(service:, from:, to:)
-          @reader.all(in_range(:boto_monitor_series, service, from, to).order(:minute)).map { Rows.series(_1) }
+          @reader.all(in_range(:boto_monitor_series, service, from, to).order(:minute)).map { Rows.series(it) }
         end
 
         def streams(service:, from:, to:)
@@ -48,17 +48,17 @@ module Boto
 
         def runtime_series(service:, from:, to:)
           query = in_range(RUNTIME, service, from, to).order(:minute, :id)
-          @reader.all(query).map { Rows.runtime_series(_1) }
+          @reader.all(query).map { Rows.runtime_series(it) }
         end
 
         def errors(service, source: DEFAULT_ERROR_SOURCE)
           @reader.all(@reader.query(:boto_monitor_errors).where(service: service, source: source).order(:id))
-                 .map { Rows.error(_1) }
+                 .map { Rows.error(it) }
         end
 
         def n_plus_ones(service)
           rows = @reader.all(@reader.query(:boto_monitor_n_plus_ones).where(service: service).order(:id))
-          rows.map { Rows.n_plus_one(_1) }
+          rows.map { Rows.n_plus_one(it) }
         end
 
         def traces_by_id(trace_id)
@@ -111,9 +111,9 @@ module Boto
         def insert_trace(service, trace, received_at)
           row = trace.slice(*Rows::TRACE_COLUMNS.map(&:to_s)).transform_keys(&:to_sym)
           @statements.insert(:boto_monitor_traces, row.merge(
-            service: service, received_at: received_at, started_at: Time.iso8601(trace["started_at"]),
-            spans: JSON.generate(trace["spans"])
-          ))
+                                                     service: service, received_at: received_at, started_at: Time.iso8601(trace["started_at"]),
+                                                     spans: JSON.generate(trace["spans"])
+                                                   ))
         end
 
         def in_range(table, service, from, to)

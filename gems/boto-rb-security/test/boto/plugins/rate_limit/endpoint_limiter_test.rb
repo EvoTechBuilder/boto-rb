@@ -88,7 +88,7 @@ class Boto::Plugins::RateLimit::EndpointLimiterTest < Minitest::Test
     key = store.keys.first
     assert key.start_with?("endpoint:#{SCOPE}:")
     refute_includes key, "ana@example.com"
-    assert_match(/\Aendpoint:#{Regexp.escape(SCOPE)}:[0-9a-f]{64}\z/, key)
+    assert_match(/\Aendpoint:#{Regexp.escape(SCOPE)}:[0-9a-f]{64}\z/o, key)
   end
 
   def test_the_store_key_is_the_hex_digest_of_the_key

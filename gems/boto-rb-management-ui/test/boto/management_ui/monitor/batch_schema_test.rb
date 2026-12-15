@@ -67,7 +67,7 @@ module Boto
 
         def test_buckets_must_have_fifteen_counts
           assert_invalid(batch_with_route("buckets" => [0] * 14))
-          assert_invalid(batch_with_route("buckets" => [0] * 14 + [-1]))
+          assert_invalid(batch_with_route("buckets" => ([0] * 14) + [-1]))
           assert_invalid(batch_with_route("buckets" => "nope"))
         end
 
@@ -92,12 +92,16 @@ module Boto
 
         def test_errors_are_capped_at_100
           assert_invalid(BatchFixture.batch("errors" => Array.new(101) { BatchFixture.error }))
-          assert_equal 100, BatchSchema.validate(BatchFixture.batch("errors" => Array.new(100) { BatchFixture.error }))["errors"].size
+          assert_equal 100, BatchSchema.validate(BatchFixture.batch("errors" => Array.new(100) {
+            BatchFixture.error
+          }))["errors"].size
         end
 
         def test_traces_are_capped_at_200
           assert_invalid(BatchFixture.batch("traces" => Array.new(201) { BatchFixture.trace }))
-          assert_equal 200, BatchSchema.validate(BatchFixture.batch("traces" => Array.new(200) { BatchFixture.trace }))["traces"].size
+          assert_equal 200, BatchSchema.validate(BatchFixture.batch("traces" => Array.new(200) {
+            BatchFixture.trace
+          }))["traces"].size
         end
 
         def test_error_needs_a_fingerprint_a_count_and_times
@@ -271,7 +275,9 @@ module Boto
 
         def test_pages_are_capped_at_200
           assert_invalid(BatchFixture.batch("pages" => Array.new(201) { BatchFixture.page }))
-          assert_equal 200, BatchSchema.validate(BatchFixture.batch("pages" => Array.new(200) { BatchFixture.page }))["pages"].size
+          assert_equal 200, BatchSchema.validate(BatchFixture.batch("pages" => Array.new(200) {
+            BatchFixture.page
+          }))["pages"].size
         end
 
         def test_page_fields_are_checked

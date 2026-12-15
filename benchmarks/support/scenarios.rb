@@ -84,7 +84,7 @@ module BenchScenarios
 
   # Rack env keys for the same headers: "Authorization" becomes "HTTP_AUTHORIZATION".
   def self.rack_env_for(scenario)
-    headers_for(scenario).to_h { |name, value| ["HTTP_#{name.upcase.tr("-", "_")}", value] }
+    headers_for(scenario).to_h { |name, value| ["HTTP_#{name.upcase.tr('-', '_')}", value] }
   end
 
   def self.frameworks_for(scenario)
@@ -199,7 +199,7 @@ module BenchScenarios
   def self.web_skip_notice
     return if web_available?
 
-    "#{WEB_SCENARIOS.join(", ")} skipped: #{WEB_GEM_DIR} not found"
+    "#{WEB_SCENARIOS.join(', ')} skipped: #{WEB_GEM_DIR} not found"
   end
 
   def self.layout_skip_notice
@@ -214,7 +214,7 @@ module BenchScenarios
   end
 
   def self.warn_skipped(io: $stderr)
-    skip_notices.each { io.puts(_1) }
+    skip_notices.each { io.puts(it) }
   end
 
   def self.db_scenario?(scenario) = DB_SCENARIOS.include?(scenario)

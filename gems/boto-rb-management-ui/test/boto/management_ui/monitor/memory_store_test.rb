@@ -26,14 +26,16 @@ module Boto
 
         def test_errors_are_capped_dropping_the_oldest
           store = MemoryStore.new(max_errors: 2, clock: @clock)
-          ["a", "b", "c"].each { |name| store.ingest(batch_with_error(name), received_at: NOW) }
+          %w[a b c].each { |name| store.ingest(batch_with_error(name), received_at: NOW) }
 
           assert_equal %w[b c], store.errors("pedidos").map { |error| error["fingerprint"] }
         end
 
         def test_traces_are_capped_keeping_the_newest_first
           store = MemoryStore.new(max_traces: 3, clock: @clock)
-          batch = BatchFixture.batch("traces" => (1..5).map { |number| BatchFixture.trace("trace_id" => format("%032x", number)) })
+          batch = BatchFixture.batch("traces" => (1..5).map do |number|
+            BatchFixture.trace("trace_id" => format("%032x", number))
+          end)
           store.ingest(BatchSchema.validate(batch), received_at: NOW)
 
           assert_equal [5, 4, 3].map { |number| format("%032x", number) },
@@ -53,9 +55,9 @@ module Boto
         def test_browser_data_leaves_the_window_like_the_rest
           store = MemoryStore.new(window: 60, clock: @clock)
           store.ingest(BatchSchema.validate(BatchFixture.batch(
-            "pages" => [BatchFixture.page], "browser_calls" => [BatchFixture.browser_call],
-            "browser_errors" => [BatchFixture.browser_error]
-          )), received_at: NOW)
+                                              "pages" => [BatchFixture.page], "browser_calls" => [BatchFixture.browser_call],
+                                              "browser_errors" => [BatchFixture.browser_error]
+                                            )), received_at: NOW)
 
           @clock.now = NOW + 3600
           assert_empty store.errors("pedidos", source: "browser")

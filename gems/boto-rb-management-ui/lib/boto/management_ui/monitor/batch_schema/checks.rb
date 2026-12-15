@@ -58,7 +58,7 @@ module Boto
           end
 
           def one_of(value, name, options)
-            raise Invalid, "#{name} must be one of #{options.join(", ")}" unless options.include?(value)
+            raise Invalid, "#{name} must be one of #{options.join(', ')}" unless options.include?(value)
 
             value
           end

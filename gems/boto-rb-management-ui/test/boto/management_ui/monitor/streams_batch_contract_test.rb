@@ -21,7 +21,8 @@ class StreamsBatchContractTest < Minitest::Test
     store = Boto::ManagementUi::Monitor::MemoryStore.new(clock: clock)
     store.ingest(validated_batch(streams), received_at: clock.now)
 
-    result = Boto::ManagementUi::Monitor::Queries.new(store: store, clock: clock).streams(service: SERVICE, period: PERIOD)
+    result = Boto::ManagementUi::Monitor::Queries.new(store: store, clock: clock).streams(service: SERVICE,
+                                                                                          period: PERIOD)
     route = result["routes"].find { |entry| entry["route"] == "/ticks" }
     assert_equal 1, result["open"]
     assert_equal [2, 1, 14], route.values_at("opened", "resumed", "events_sent")
@@ -49,7 +50,7 @@ class StreamsBatchContractTest < Minitest::Test
     agent.start
     agent.flush
     agent.stop
-    Boto::ManagementUi::Monitor::BatchSchema.validate(JSON.parse(JSON.generate(batches.find { _1.key?(:streams) })))
+    Boto::ManagementUi::Monitor::BatchSchema.validate(JSON.parse(JSON.generate(batches.find { it.key?(:streams) })))
   end
 
   def build_agent(transport, streams)

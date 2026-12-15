@@ -14,7 +14,7 @@ class Boto::Redis::RateLimitStoreErrorStatusesTest < Minitest::Test
 
   private
 
-  def build_store(**options)
-    Boto::Redis::RateLimitStore.new(client: Object.new, **options)
+  def build_store(**)
+    Boto::Redis::RateLimitStore.new(client: Object.new, **)
   end
 end

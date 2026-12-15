@@ -32,7 +32,7 @@ class LocalSenderTest < Minitest::Test
     built.stop
 
     assert_equal :last, @received.pop(timeout: WAIT)
-    refute built.thread.alive?
+    refute_predicate built.thread, :alive?
   end
 
   def test_the_loop_delivers_on_its_interval

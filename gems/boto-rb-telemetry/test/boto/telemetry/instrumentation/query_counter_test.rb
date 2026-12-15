@@ -18,17 +18,17 @@ class QueryCounterTest < Minitest::Test
   end
 
   def test_nothing_counts_before_a_request_starts
-    refute QueryCounter.running?
+    refute_predicate QueryCounter, :running?
   end
 
   def test_counts_each_shape_and_finish_returns_them
     previous = QueryCounter.start(@env)
-    assert QueryCounter.running?
+    assert_predicate QueryCounter, :running?
     2.times { QueryCounter.count("SELECT ?") }
     QueryCounter.count("SELECT * FROM users")
 
     assert_equal({ "SELECT ?" => 2, "SELECT * FROM users" => 1 }, QueryCounter.finish(@env, previous))
-    refute QueryCounter.running?
+    refute_predicate QueryCounter, :running?
   end
 
   def test_a_request_without_statements_finishes_with_nil

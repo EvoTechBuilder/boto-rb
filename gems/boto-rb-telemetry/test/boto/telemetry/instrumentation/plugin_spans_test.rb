@@ -16,12 +16,12 @@ class PluginSpansTest < Minitest::Test
   class Timed < Boto::Plugin
     scope :endpoint
 
-    def initialize(clock:, before: 0.0, after: 0.0, fail: false, **options)
+    def initialize(clock:, before: 0.0, after: 0.0, fail: false, **)
       @clock = clock
       @before = before
       @after = after
       @fail = fail
-      super(**options)
+      super(**)
     end
 
     def call(env, app)
@@ -40,7 +40,7 @@ class PluginSpansTest < Minitest::Test
     @clock = FakeClock.new
     @previous = Boto::Telemetry::Tracing::Current.set(nil)
     @trace = Boto::Telemetry::Tracing::Trace.new(trace_id: "a" * 32, parent_id: nil, verb: "GET", path: "/",
-                                        started_at: Time.now, clock: @clock)
+                                                 started_at: Time.now, clock: @clock)
     Boto::Telemetry::Tracing::Current.set(@trace)
   end
 
@@ -48,9 +48,14 @@ class PluginSpansTest < Minitest::Test
     Boto::Telemetry::Tracing::Current.set(@previous)
   end
 
-  def timed(**options) = Timed.new(env_name: "production", clock: @clock, **options)
+  def timed(**) = Timed.new(env_name: "production", clock: @clock, **)
 
-  def spending(seconds) = ->(_env) { @clock.now += seconds; OK }
+  def spending(seconds)
+    lambda { |_env|
+      @clock.now += seconds
+      OK
+    }
+  end
 
   def wrapped(plugin, app)
     Boto::Telemetry::Instrumentation::PluginSpans.wrap(plugin, app, clock: @clock)
@@ -141,7 +146,13 @@ class PluginSpansTest < Minitest::Test
                                      options: { clock: @clock, before: before, after: after })
   end
 
-  def pausing_then(seconds) = ->(_env) { Fiber.yield; @clock.now += seconds; OK }
+  def pausing_then(seconds)
+    lambda { |_env|
+      Fiber.yield
+      @clock.now += seconds
+      OK
+    }
+  end
 
   def test_the_rack_span_is_named_after_the_middleware_and_lasts_its_own_time
     wrapped(rack(before: 1.0), spending(5.0)).call({})

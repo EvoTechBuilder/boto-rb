@@ -74,7 +74,7 @@ module Boto
       def csp_policy(csp)
         return if csp == false
 
-        directives = merged_directives(csp).map { |name, sources| "#{name} #{sources.join(" ")}" }
+        directives = merged_directives(csp).map { |name, sources| "#{name} #{sources.join(' ')}" }
         directives.join(DIRECTIVE_SEPARATOR).freeze
       end
 

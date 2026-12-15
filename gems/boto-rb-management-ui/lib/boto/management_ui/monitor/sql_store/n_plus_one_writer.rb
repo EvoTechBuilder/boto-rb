@@ -38,9 +38,9 @@ module Boto
 
           def add(key, previous, entry)
             @statements.update(TABLE, key, row(entry).merge(
-              count: previous[:count] + entry["count"], max_repeats: [previous[:max_repeats], entry["max_repeats"]].max,
-              first_at: previous[:first_at]
-            ))
+                                             count: previous[:count] + entry["count"], max_repeats: [previous[:max_repeats], entry["max_repeats"]].max,
+                                             first_at: previous[:first_at]
+                                           ))
           end
 
           def row(entry)

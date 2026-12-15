@@ -60,7 +60,7 @@ module SwaggerUiVendor
       end
     end
     missing = FILES - contents.keys
-    raise "faltando no tarball: #{missing.join(", ")}" unless missing.empty?
+    raise "faltando no tarball: #{missing.join(', ')}" unless missing.empty?
 
     contents
   end

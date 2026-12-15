@@ -32,10 +32,10 @@ module Boto
           check_request!(env)
           @collector.record(Payload.parse(read_body(env), operations: @operations, filter: @filter))
           [NO_CONTENT, {}, []]
-        rescue Boto::Error => error
-          error.to_response
-        rescue Payload::Invalid => invalid
-          Boto::Error::BadRequest.new(invalid.message).to_response
+        rescue Boto::Error => e
+          e.to_response
+        rescue Payload::Invalid => e
+          Boto::Error::BadRequest.new(e.message).to_response
         end
 
         private
@@ -43,7 +43,9 @@ module Boto
         def check_request!(env)
           raise Boto::Error::MethodNotAllowed.new([POST]) unless env[METHOD_KEY] == POST
           raise Boto::Error::Forbidden.new unless same_origin?(env)
-          raise Boto::Error::UnsupportedMediaType.new unless CONTENT_TYPES.include?(Rack::MediaType.type(env[CONTENT_TYPE_KEY]))
+          unless CONTENT_TYPES.include?(Rack::MediaType.type(env[CONTENT_TYPE_KEY]))
+            raise Boto::Error::UnsupportedMediaType.new
+          end
 
           admit!(env)
         end

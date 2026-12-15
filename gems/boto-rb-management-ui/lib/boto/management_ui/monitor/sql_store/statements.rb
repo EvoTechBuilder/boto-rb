@@ -28,15 +28,15 @@ module Boto
             binds = []
             assignments = values.map { |column, value| assignment(column, value, summed, binds) }
             conditions = key.map { |column, value| condition(column, value, binds) }
-            sql = "UPDATE #{quote(table)} SET #{assignments.join(", ")} WHERE #{conditions.join(" AND ")}"
+            sql = "UPDATE #{quote(table)} SET #{assignments.join(', ')} WHERE #{conditions.join(' AND ')}"
             @pool.execute(sql, binds)
           end
 
           private
 
           def insert_sql(table, columns)
-            names = columns.map { quote(_1) }.join(", ")
-            marks = columns.each_index.map { @dialect.placeholder(_1 + 1) }.join(", ")
+            names = columns.map { quote(it) }.join(", ")
+            marks = columns.each_index.map { @dialect.placeholder(it + 1) }.join(", ")
             "INSERT INTO #{quote(table)} (#{names}) VALUES (#{marks})"
           end
 

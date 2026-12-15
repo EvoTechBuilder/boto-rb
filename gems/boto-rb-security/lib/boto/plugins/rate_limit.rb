@@ -16,8 +16,8 @@ module Boto
       def call(env, app)
         count, reset_in = begin
           @store.increment(client_key(env), @period)
-        rescue Boto::Error => error
-          return error.to_response
+        rescue Boto::Error => e
+          return e.to_response
         end
 
         status, headers, body = count > @limit ? too_many_requests(reset_in) : app.call(env)
@@ -74,7 +74,10 @@ module Boto
       end
 
       def build_store(store, clock, max_keys)
-        return MemoryStore.new(clock: clock || DEFAULT_CLOCK, max_keys: max_keys || MemoryStore::DEFAULT_MAX_KEYS) unless store
+        unless store
+          return MemoryStore.new(clock: clock || DEFAULT_CLOCK,
+                                 max_keys: max_keys || MemoryStore::DEFAULT_MAX_KEYS)
+        end
 
         raise ArgumentError, "max_keys only applies to the default store" unless max_keys.nil?
 

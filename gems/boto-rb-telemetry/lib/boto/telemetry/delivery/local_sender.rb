@@ -43,9 +43,9 @@ module Boto
             batch = @build_batch.call
             @transport.call(batch) if batch
           end
-        rescue StandardError => error
+        rescue StandardError => e
           # The loop must keep running; the next batch carries the data, so a failed one is not retried.
-          report(error)
+          report(e)
         end
 
         private

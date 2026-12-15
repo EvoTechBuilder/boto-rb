@@ -8,7 +8,7 @@ class BenchScenariosTest < Minitest::Test
   def test_app_path_points_to_the_ru_file
     expected = File.join(BenchScenarios::ROOT, "apps", "roda", "db.ru")
     assert_equal expected, BenchScenarios.app_path("roda", "db")
-    assert File.exist?(expected)
+    assert_path_exists expected
   end
 
   def test_hello_always_uses_root
@@ -36,7 +36,8 @@ class BenchScenariosTest < Minitest::Test
         without_concurrently do
           without_web do
             assert_equal ["boto"], BenchScenarios.frameworks_for("db_schema")
-            assert_equal %w[db_schema db_auth db_repository io], BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry hello_telemetry_plugins db]
+            assert_equal %w[db_schema db_auth db_repository io],
+                         BenchScenarios.scenarios_for("boto") - %w[hello hello_telemetry hello_telemetry_plugins db]
             assert_equal %w[hello db], BenchScenarios.scenarios_for("roda")
           end
         end
@@ -71,8 +72,8 @@ class BenchScenariosTest < Minitest::Test
     assert_equal "/", BenchScenarios.load_path("io")
     assert_equal "/", BenchScenarios.load_path("io_concurrently")
     assert_equal "/", BenchScenarios.path_for("io_concurrently", 7)
-    assert File.exist?(BenchScenarios.app_path("boto", "io"))
-    assert File.exist?(BenchScenarios.app_path("boto", "io_concurrently"))
+    assert_path_exists BenchScenarios.app_path("boto", "io")
+    assert_path_exists BenchScenarios.app_path("boto", "io_concurrently")
   end
 
   def test_concurrently_skip_notice_names_the_missing_file
@@ -98,14 +99,14 @@ class BenchScenariosTest < Minitest::Test
           without_telemetry do
             without_web do
               combinations = BenchScenarios.combinations
-              assert_includes combinations, ["boto", "db_schema"]
-              assert_includes combinations, ["boto", "db_auth"]
-              assert_includes combinations, ["boto", "db_repository"]
-              assert_includes combinations, ["boto", "io"]
-              refute_includes combinations, ["roda", "db_schema"]
-              refute_includes combinations, ["sinatra", "db_auth"]
-              refute_includes combinations, ["roda", "db_repository"]
-              refute_includes combinations, ["roda", "io"]
+              assert_includes combinations, %w[boto db_schema]
+              assert_includes combinations, %w[boto db_auth]
+              assert_includes combinations, %w[boto db_repository]
+              assert_includes combinations, %w[boto io]
+              refute_includes combinations, %w[roda db_schema]
+              refute_includes combinations, %w[sinatra db_auth]
+              refute_includes combinations, %w[roda db_repository]
+              refute_includes combinations, %w[roda io]
               assert_equal 10, combinations.size
             end
           end
@@ -115,13 +116,13 @@ class BenchScenariosTest < Minitest::Test
   end
 
   def test_combinations_include_db_auth_redis_only_with_redis
-    without_redis { refute_includes BenchScenarios.combinations, ["boto", "db_auth_redis"] }
+    without_redis { refute_includes BenchScenarios.combinations, %w[boto db_auth_redis] }
     with_redis do
       with_data do
         without_concurrently do
           without_telemetry do
             without_web do
-              assert_includes BenchScenarios.combinations, ["boto", "db_auth_redis"]
+              assert_includes BenchScenarios.combinations, %w[boto db_auth_redis]
               assert_equal 11, BenchScenarios.combinations.size
             end
           end
@@ -165,7 +166,7 @@ class BenchScenariosTest < Minitest::Test
     assert_predicate request, :get?
     assert_equal "/cart", request.path
     assert_equal "text/html", request.headers.fetch("Accept")
-    assert File.exist?(BenchScenarios.app_path("boto", "web_layout"))
+    assert_path_exists BenchScenarios.app_path("boto", "web_layout")
   end
 
   def test_web_scenarios_request_the_cart_page_and_the_action_endpoint
@@ -175,8 +176,8 @@ class BenchScenariosTest < Minitest::Test
     assert_equal "/_boto/web", BenchScenarios.path_for("web_action", 3)
     assert_equal "/cart", BenchScenarios.page_path("web_action")
     assert_nil BenchScenarios.page_path("web_page")
-    assert File.exist?(BenchScenarios.app_path("boto", "web_page"))
-    assert File.exist?(BenchScenarios.app_path("boto", "web_action"))
+    assert_path_exists BenchScenarios.app_path("boto", "web_page")
+    assert_path_exists BenchScenarios.app_path("boto", "web_action")
   end
 
   def test_web_page_request_is_a_get_without_body
@@ -195,7 +196,8 @@ class BenchScenariosTest < Minitest::Test
 
   def test_web_skip_notice_names_the_missing_folder
     without_web do
-      assert_equal "web_page, web_action, web_layout skipped: gems/boto-rb-web not found", BenchScenarios.web_skip_notice
+      assert_equal "web_page, web_action, web_layout skipped: gems/boto-rb-web not found",
+                   BenchScenarios.web_skip_notice
     end
     with_web { assert_nil BenchScenarios.web_skip_notice }
   end
@@ -211,20 +213,20 @@ class BenchScenariosTest < Minitest::Test
   def test_hello_telemetry_is_left_out_without_gem_folder
     without_telemetry do
       assert_empty BenchScenarios.frameworks_for("hello_telemetry")
-      refute_includes BenchScenarios.combinations, ["boto", "hello_telemetry"]
+      refute_includes BenchScenarios.combinations, %w[boto hello_telemetry]
     end
   end
 
-def test_hello_telemetry_plugins_follows_the_telemetry_gem_folder
-  with_telemetry { assert_equal ["boto"], BenchScenarios.frameworks_for("hello_telemetry_plugins") }
-  without_telemetry { assert_empty BenchScenarios.frameworks_for("hello_telemetry_plugins") }
-  assert File.exist?(BenchScenarios.app_path("boto", "hello_telemetry_plugins"))
-end
+  def test_hello_telemetry_plugins_follows_the_telemetry_gem_folder
+    with_telemetry { assert_equal ["boto"], BenchScenarios.frameworks_for("hello_telemetry_plugins") }
+    without_telemetry { assert_empty BenchScenarios.frameworks_for("hello_telemetry_plugins") }
+    assert_path_exists BenchScenarios.app_path("boto", "hello_telemetry_plugins")
+  end
 
   def test_hello_telemetry_counts_allocations_and_uses_hello_path
     assert BenchScenarios.measures_allocations?("hello_telemetry")
     assert_equal "/", BenchScenarios.load_path("hello_telemetry")
-    assert File.exist?(BenchScenarios.app_path("boto", "hello_telemetry"))
+    assert_path_exists BenchScenarios.app_path("boto", "hello_telemetry")
   end
 
   def test_telemetry_skip_notice_names_the_missing_folder
@@ -241,28 +243,28 @@ end
     assert BenchScenarios.db_scenario?("db_schema")
     assert_equal "/users/500", BenchScenarios.load_path("db_schema")
     assert_equal "/users/1", BenchScenarios.path_for("db_schema", 0)
-    assert File.exist?(BenchScenarios.app_path("boto", "db_schema"))
+    assert_path_exists BenchScenarios.app_path("boto", "db_schema")
   end
 
   def test_db_auth_is_a_db_scenario_with_the_same_paths
     assert BenchScenarios.db_scenario?("db_auth")
     assert_equal "/users/500", BenchScenarios.load_path("db_auth")
     assert_equal "/users/1", BenchScenarios.path_for("db_auth", 0)
-    assert File.exist?(BenchScenarios.app_path("boto", "db_auth"))
+    assert_path_exists BenchScenarios.app_path("boto", "db_auth")
   end
 
   def test_db_auth_redis_is_a_db_scenario_with_its_own_app
     assert BenchScenarios.db_scenario?("db_auth_redis")
     assert_equal "/users/500", BenchScenarios.load_path("db_auth_redis")
     assert_equal "/users/1", BenchScenarios.path_for("db_auth_redis", 0)
-    assert File.exist?(BenchScenarios.app_path("boto", "db_auth_redis"))
+    assert_path_exists BenchScenarios.app_path("boto", "db_auth_redis")
   end
 
   def test_db_repository_is_a_db_scenario_with_its_own_app
     assert BenchScenarios.db_scenario?("db_repository")
     assert_equal "/users/500", BenchScenarios.load_path("db_repository")
     assert_equal "/users/1", BenchScenarios.path_for("db_repository", 0)
-    assert File.exist?(BenchScenarios.app_path("boto", "db_repository"))
+    assert_path_exists BenchScenarios.app_path("boto", "db_repository")
   end
 
   def test_db_auth_redis_runs_only_on_boto_when_redis_is_available
@@ -299,7 +301,7 @@ end
     without_data do
       assert_empty BenchScenarios.frameworks_for("db_repository")
       refute_includes BenchScenarios.scenarios_for("boto"), "db_repository"
-      refute_includes BenchScenarios.combinations, ["boto", "db_repository"]
+      refute_includes BenchScenarios.combinations, %w[boto db_repository]
     end
   end
 
@@ -354,7 +356,9 @@ end
     without_redis do
       with_data do
         without_concurrently do
-          matrix = BenchScenarios.matrix(only: BenchScenarios.method(:measures_allocations?)) { |_f, scenario| scenario }
+          matrix = BenchScenarios.matrix(only: BenchScenarios.method(:measures_allocations?)) do |_f, scenario|
+            scenario
+          end
           refute_includes matrix["boto"].keys, "io"
           assert_equal %w[hello db], matrix["roda"].keys
         end

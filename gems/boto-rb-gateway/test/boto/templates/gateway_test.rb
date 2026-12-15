@@ -24,7 +24,7 @@ class GatewayTemplateTest < Minitest::Test
 
   # The gateway only routes: the monitor and its auth live in the management ui, so no production plugins ship.
   def test_ships_no_production_plugins
-    refute File.exist?(File.join(@files, "config", "environments", "production", "plugins.rb"))
+    refute_path_exists File.join(@files, "config", "environments", "production", "plugins.rb")
   end
 
   # The gateway boots its HTTP refs in the tests, and a web ref refuses to boot outside development without a key.

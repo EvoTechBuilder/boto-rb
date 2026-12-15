@@ -57,7 +57,8 @@ class Boto::Plugins::AuthTest < Minitest::Test
   end
 
   def test_jwt_and_signature_resolve_by_name
-    assert_instance_of Boto::Authentication::Jwt, build(strategy: :jwt, algorithms: ["HS256"], secret: "s3cret").strategy
+    assert_instance_of Boto::Authentication::Jwt,
+                       build(strategy: :jwt, algorithms: ["HS256"], secret: "s3cret").strategy
     assert_instance_of Boto::Authentication::Signature, build(strategy: :signature, secret: "s3cret").strategy
   end
 
@@ -113,7 +114,10 @@ class Boto::Plugins::AuthTest < Minitest::Test
 
   def test_start_loads_the_strategy_secrets
     reads = []
-    plugin = build(strategy: :bearer, tokens: -> { reads << :read; ["t"] })
+    plugin = build(strategy: :bearer, tokens: lambda {
+      reads << :read
+      ["t"]
+    })
 
     assert_empty reads
     plugin.start
@@ -157,8 +161,8 @@ class Boto::Plugins::AuthTest < Minitest::Test
 
   private
 
-  def build(**options)
-    AUTH.new(env_name: "production", **options)
+  def build(**)
+    AUTH.new(env_name: "production", **)
   end
 
   def env_with(header)
@@ -170,6 +174,6 @@ class Boto::Plugins::AuthTest < Minitest::Test
   end
 
   def jwt_env(claims, secret: "s3cret")
-    env_with("Bearer #{JWT.encode(claims, secret, "HS256")}")
+    env_with("Bearer #{JWT.encode(claims, secret, 'HS256')}")
   end
 end

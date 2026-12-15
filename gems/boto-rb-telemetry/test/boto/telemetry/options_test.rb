@@ -51,7 +51,8 @@ class OptionsTest < Minitest::Test
   end
 
   def test_browser_takes_the_given_values
-    settings = Boto::Telemetry::Options.browser_settings({ sample: 0.5, trace_sample: 0, routes: 3 }, development: false)
+    settings = Boto::Telemetry::Options.browser_settings({ sample: 0.5, trace_sample: 0, routes: 3 },
+                                                         development: false)
 
     assert_equal({ sample: 0.5, trace_sample: 0.0, routes: 3 }, settings)
   end

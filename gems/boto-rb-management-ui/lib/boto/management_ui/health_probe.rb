@@ -27,8 +27,8 @@ module Boto
         return Result.new(status: NONE, detail: nil) unless app.plugins.any? { |plugin| health_plugin?(plugin) }
 
         probe(app, host)
-      rescue StandardError => error
-        failing("#{error.class}: #{error.message}")
+      rescue StandardError => e
+        failing("#{e.class}: #{e.message}")
       end
 
       def probe(app, host)

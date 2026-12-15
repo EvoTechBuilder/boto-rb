@@ -3,7 +3,6 @@
 require "test_helper"
 require "json"
 require "rack/mock"
-require "set"
 
 class BrowserReceiverTest < Minitest::Test
   Receiver = Boto::Telemetry::Browser::Receiver
@@ -80,7 +79,8 @@ class BrowserReceiverTest < Minitest::Test
   end
 
   def test_body_over_64_kib_without_a_declared_length_is_413
-    assert_equal 413, request(body: "x" * (Boto::Telemetry::Browser::Payload::MAX_BYTES + 1), declared_length: false).first
+    assert_equal 413,
+                 request(body: "x" * (Boto::Telemetry::Browser::Payload::MAX_BYTES + 1), declared_length: false).first
   end
 
   def test_body_of_exactly_64_kib_is_read
@@ -111,7 +111,7 @@ class BrowserReceiverTest < Minitest::Test
     window = RateWindow.new(limit: 60, period: 60, clock: -> { 0.0 })
     results = Array.new(61) { request(limiter: window).first }
 
-    assert_equal [204] * 60 + [429], results
+    assert_equal ([204] * 60) + [429], results
   end
 
   def test_forwarded_for_counts_only_behind_a_trusted_proxy

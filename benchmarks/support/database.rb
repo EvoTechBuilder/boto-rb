@@ -16,7 +16,7 @@ module BenchDatabase
       column(:name, "text", null: false)
     end
     insert = "INSERT INTO users (id, name) VALUES (#{pool.dialect.placeholder(1)}, #{pool.dialect.placeholder(2)})"
-    pool.transaction { seed_rows.each { pool.insert(insert, [_1[:id], _1[:name]]) } }
+    pool.transaction { seed_rows.each { pool.insert(insert, [it[:id], it[:name]]) } }
     pool
   end
 

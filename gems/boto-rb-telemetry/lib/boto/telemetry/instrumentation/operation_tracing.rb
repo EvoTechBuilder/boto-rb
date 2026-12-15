@@ -33,11 +33,11 @@ module Boto
           end
 
           # The agent of the operation's own project: an operation of a project that runs elsewhere is not counted here.
-          def trace(operation)
+          def trace(operation, &)
             agent = @agents[project_name(operation)]
             return yield unless agent
 
-            measure(agent, operation) { yield }
+            measure(agent, operation, &)
           end
 
           private

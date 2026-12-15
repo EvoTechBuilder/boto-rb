@@ -24,7 +24,7 @@ module Boto
       def test_solution_rows_mask_secrets
         rows = Panel::EnvRows.solution(SOLUTION)
 
-        assert_equal ["REDIS_URL", "SENTRY_DSN"], rows.map(&:name)
+        assert_equal %w[REDIS_URL SENTRY_DSN], rows.map(&:name)
         assert_equal [".env", ".env.local"], rows.map(&:source)
         assert_equal [false, true], rows.map(&:masked)
         assert_equal "••••••••", rows.last.value

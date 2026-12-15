@@ -33,12 +33,12 @@ module Boto
           <head>
           <meta charset="utf-8">
           <title>#{escape(@title)}</title>
-          <link rel="icon" href="#{escape(asset("ruby.svg"))}">
-          <link rel="stylesheet" href="#{escape(asset("boto.css"))}">
+          <link rel="icon" href="#{escape(asset('ruby.svg'))}">
+          <link rel="stylesheet" href="#{escape(asset('boto.css'))}">
           </head>
           <body>
           <div id="app"></div>
-          <script src="#{escape(asset("standalone.js"))}"></script>
+          <script src="#{escape(asset('standalone.js'))}"></script>
           <script src="#{escape(asset(INITIALIZER_NAME))}"></script>
           </body>
           </html>

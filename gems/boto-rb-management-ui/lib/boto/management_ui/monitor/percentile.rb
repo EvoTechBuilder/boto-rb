@@ -30,7 +30,7 @@ module Boto
           return bounds.last if index == bounds.size
 
           lower = index.zero? ? 0.0 : bounds[index - 1]
-          lower + fraction * (bounds[index] - lower)
+          lower + (fraction * (bounds[index] - lower))
         end
       end
     end

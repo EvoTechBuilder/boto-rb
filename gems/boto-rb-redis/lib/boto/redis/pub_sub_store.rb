@@ -68,7 +68,8 @@ module Boto
       def subscribe(channels, queue_size:)
         raise ArgumentError, "subscribe needs at least one channel" if channels.empty?
 
-        subscription = PubSub::Subscription.new(channels: channels.uniq, queue_size: queue_size, on_close: method(:forget))
+        subscription = PubSub::Subscription.new(channels: channels.uniq, queue_size: queue_size,
+                                                on_close: method(:forget))
         await(attach(subscription))
         subscription
       rescue PubSub::Unavailable
@@ -105,7 +106,10 @@ module Boto
         raise ArgumentError, "url must be a String or a lambda" unless url.is_a?(String) || url.respond_to?(:call)
         raise ArgumentError, "solution must be a non-empty String" unless solution.is_a?(String) && !solution.empty?
         raise ArgumentError, "timeout must be a positive Numeric" unless timeout.is_a?(Numeric) && timeout.positive?
-        raise ArgumentError, "pool_size must be a positive Integer" unless pool_size.is_a?(Integer) && pool_size.positive?
+        return if pool_size.is_a?(Integer) && pool_size.positive?
+
+        raise ArgumentError,
+              "pool_size must be a positive Integer"
       end
 
       def read_url
@@ -139,7 +143,8 @@ module Boto
 
       # The closed connection and the drain signal end the reader's loop; the join only waits for it to return.
       def join_reader
-        reader, @reader = @reader, nil
+        reader = @reader
+        @reader = nil
         reader&.join(STOP_JOIN_TIMEOUT)
       end
 
@@ -268,7 +273,8 @@ module Boto
       end
 
       def close_pool
-        pool, @pool = @pool, nil
+        pool = @pool
+        @pool = nil
         pool&.close
       end
     end

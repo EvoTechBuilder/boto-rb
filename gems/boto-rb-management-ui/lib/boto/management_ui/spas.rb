@@ -37,12 +37,12 @@ module Boto
         config(env, spa)
       end
 
-      def start = @spas.each_value { _1.browser.start }
+      def start = @spas.each_value { it.browser.start }
 
-      def stop = @spas.each_value { _1.browser.stop }
+      def stop = @spas.each_value { it.browser.stop }
 
       # Hands the pending browser series to the delivery now, instead of at the next interval.
-      def flush = @spas.each_value { _1.browser.flush }
+      def flush = @spas.each_value { it.browser.flush }
 
       private
 

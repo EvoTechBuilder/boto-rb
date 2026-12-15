@@ -30,14 +30,16 @@ class BatchTest < Minitest::Test
     batch = parsed(build_batch(collector:, errors:, n_plus_ones: groups, traces:).build)
 
     assert_equal KEYS, batch.keys
-    assert_equal [1, "pedidos", "pedidos-1", 4211, "0.27.0"], batch.values_at("version", "service", "instance", "process", "boto")
+    assert_equal [1, "pedidos", "pedidos-1", 4211, "0.27.0"],
+                 batch.values_at("version", "service", "instance", "process", "boto")
     assert_equal ["2026-12-01T12:00:00Z", "2026-12-01T12:00:00Z", "2026-12-01T12:00:10Z"],
                  batch.values_at("started_at", "from", "to")
-    assert_equal %w[GET /orders/:id 200 1], batch["routes"].first.values_at("verb", "route", "status", "count").map(&:to_s)
+    assert_equal %w[GET /orders/:id 200 1],
+                 batch["routes"].first.values_at("verb", "route", "status", "count").map(&:to_s)
     assert_equal "OrdersShow", batch["routes"].first["operation"]
     assert_equal "Pedidos::Orders::Create", batch["operations"].first["name"]
     assert_equal 0, batch["in_flight"]
-    assert_equal ["RuntimeError", "4bf9"], batch["errors"].first.values_at("class", "trace_id")
+    assert_equal %w[RuntimeError 4bf9], batch["errors"].first.values_at("class", "trace_id")
     assert_equal ["GET /orders/:id|SELECT ?", 3], batch["n_plus_ones"].first.values_at("fingerprint", "count")
     assert_equal({ "kind" => "sql", "name" => "SELECT ?", "start" => 0.25, "duration" => 0.5 },
                  batch["traces"].first["spans"].first)
@@ -116,7 +118,7 @@ class BatchTest < Minitest::Test
 
   def runtime
     Runtime.new(
-      cgroup_root: "/nonexistent", proc_root: "/nonexistent", ps: ->(_pid) { nil }, cpu_clock: -> { 1.5 },
+      cgroup_root: "/nonexistent", proc_root: "/nonexistent", ps: ->(_pid) {}, cpu_clock: -> { 1.5 },
       gc: -> { 7 }, pool: -> { { size: 20, in_use: 8 } }
     )
   end
@@ -131,15 +133,15 @@ class BatchTest < Minitest::Test
 
   def raised(klass, message)
     raise klass, message
-  rescue StandardError => error
-    error
+  rescue StandardError => e
+    e
   end
 
   def batch_with(browser: nil)
     Batch.new(service: "painel", process: 1, boto_version: "0.27.0", started_at: STARTED,
               collector: Collector.new(routes: []), traces: TraceBuffer.new,
               errors: Errors.new(project_dir: "/app", clock: -> { STARTED }),
-              n_plus_ones: NPlusOnes.new(clock: -> { STARTED }), runtime: Runtime.new(pool: -> { nil }),
+              n_plus_ones: NPlusOnes.new(clock: -> { STARTED }), runtime: Runtime.new(pool: -> {}),
               browser:, instance: "host", clock: -> { STARTED + 10 }).build
   end
 

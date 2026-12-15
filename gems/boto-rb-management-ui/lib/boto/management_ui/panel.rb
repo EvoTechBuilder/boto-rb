@@ -59,7 +59,7 @@ module Boto
       # The monitor script: its parts joined inside one IIFE. The header comment stays outside it.
       def self.script
         body = SCRIPT_PARTS.map { |part| read_asset("monitor", part, "js") }.join
-        "#{read_asset("monitor", "header", "js")}(function () {\n  \"use strict\";\n\n#{body}})();\n"
+        "#{read_asset('monitor', 'header', 'js')}(function () {\n  \"use strict\";\n\n#{body}})();\n"
       end
 
       def self.stylesheet
@@ -99,7 +99,7 @@ module Boto
 
       # The monitor api takes PATH_INFO relative to its mount point and SCRIPT_NAME as the mount point.
       def monitor_env(env, path)
-        env.merge("SCRIPT_NAME" => "#{env["SCRIPT_NAME"]}#{@paths.monitor}",
+        env.merge("SCRIPT_NAME" => "#{env['SCRIPT_NAME']}#{@paths.monitor}",
                   "PATH_INFO" => path.delete_prefix(@paths.monitor))
       end
 

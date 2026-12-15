@@ -48,7 +48,7 @@ module BenchSse
     def read(expected)
       while @received < expected
         @socket.readpartial(READ_SIZE).scan(TIMESTAMP) do |(at)|
-          @latencies << Process.clock_gettime(Process::CLOCK_REALTIME) - at.to_f
+          @latencies << (Process.clock_gettime(Process::CLOCK_REALTIME) - at.to_f)
           @received += 1
         end
       end

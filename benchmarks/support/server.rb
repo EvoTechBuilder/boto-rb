@@ -53,7 +53,7 @@ class BenchServer
   def start
     FileUtils.mkdir_p(@logs_dir)
     @pid = Process.spawn(*command, chdir: BenchScenarios::ROOT, pgroup: true,
-                                   out: [log_path, "w"], err: [:child, :out])
+                                   out: [log_path, "w"], err: %i[child out])
     wait_until_listening
   end
 
@@ -76,7 +76,9 @@ class BenchServer
   # Sends the request once and returns its body; the cart action reads the page's snapshot from it.
   def ensure_ok!(request)
     response = perform(request)
-    raise failure("#{url}#{request.path} respondeu #{response.code}, esperado #{OK_STATUS}") unless response.code == OK_STATUS
+    unless response.code == OK_STATUS
+      raise failure("#{url}#{request.path} respondeu #{response.code}, esperado #{OK_STATUS}")
+    end
 
     response.body
   rescue Net::OpenTimeout, Net::ReadTimeout, SystemCallError => e

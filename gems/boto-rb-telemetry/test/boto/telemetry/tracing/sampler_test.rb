@@ -20,7 +20,7 @@ class SamplerTest < Minitest::Test
     sampler = build(sample: 0, all: true)
 
     assert_equal "all", sampler.keep?(status: 200, duration: 0.01, error: false, sampled: false)
-    assert sampler.start_trace?
+    assert_predicate sampler, :start_trace?
   end
 
   def test_error_flag_keeps_with_reason_error
@@ -74,13 +74,13 @@ class SamplerTest < Minitest::Test
   end
 
   def test_start_trace_follows_the_sample_draw
-    assert build(sample: 0.5, random: FixedRandom.new(0.4)).start_trace?
-    refute build(sample: 0.5, random: FixedRandom.new(0.6)).start_trace?
+    assert_predicate build(sample: 0.5, random: FixedRandom.new(0.4)), :start_trace?
+    refute_predicate build(sample: 0.5, random: FixedRandom.new(0.6)), :start_trace?
   end
 
   def test_sample_zero_never_starts_a_trace_and_one_always_does
-    refute build(sample: 0).start_trace?
-    assert build(sample: 1).start_trace?
+    refute_predicate build(sample: 0), :start_trace?
+    assert_predicate build(sample: 1), :start_trace?
   end
 
   def test_sample_outside_zero_to_one_is_rejected

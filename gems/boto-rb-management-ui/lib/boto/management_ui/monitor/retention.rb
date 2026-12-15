@@ -46,15 +46,13 @@ module Boto
         private
 
         def loop_until_stopped
-          until @wakeup.pop(timeout: @interval)
-            run_once_logging
-          end
+          run_once_logging until @wakeup.pop(timeout: @interval)
         end
 
         def run_once_logging
           run_once
-        rescue StandardError => error
-          @log.puts("boto monitor retention failed: #{error.class}: #{error.message}")
+        rescue StandardError => e
+          @log.puts("boto monitor retention failed: #{e.class}: #{e.message}")
         end
       end
     end

@@ -107,7 +107,10 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   # boto check and boto openapi build the app without REDIS_URL: a lambda is read on start, not on new.
   def test_lambda_url_is_read_on_start
     reads = 0
-    store = Store.new(url: -> { reads += 1; CLOSED_PORT_URL }, solution: unique_solution)
+    store = Store.new(url: lambda {
+      reads += 1
+      CLOSED_PORT_URL
+    }, solution: unique_solution)
     assert_equal 0, reads
 
     assert_raises(PubSub::Unavailable) { Sync { store.start } }
@@ -115,7 +118,7 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   end
 
   def test_lambda_url_that_is_not_a_string_raises_on_start
-    store = Store.new(url: -> { nil }, solution: unique_solution)
+    store = Store.new(url: -> {}, solution: unique_solution)
 
     assert_raises(ArgumentError) { Sync { store.start } }
   end
@@ -280,7 +283,7 @@ class Boto::Redis::PubSubStoreTest < Minitest::Test
   # Only the connections of this store's solution: other tests close theirs at their own pace.
   def store_connections(client, solution)
     name = format(Store::CLIENT_NAME_TEMPLATE, solution)
-    client.call("CLIENT", "LIST").lines.count { _1.include?(" name=#{name} ") }
+    client.call("CLIENT", "LIST").lines.count { it.include?(" name=#{name} ") }
   end
 
   # Redis closes the sockets a moment after the client does; the count is checked again until it settles.

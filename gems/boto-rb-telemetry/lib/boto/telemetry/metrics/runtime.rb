@@ -16,7 +16,7 @@ module Boto
         LINUX = RUBY_PLATFORM.include?("linux")
         CPU_CLOCK = -> { Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) }
         GC_COUNT = -> { GC.count }
-        NO_POOL = -> { nil }
+        NO_POOL = -> {}
         # Off Linux there is no /proc, so the RSS comes from ps. On Linux /proc is always there, so ps is skipped.
         DEFAULT_PS = lambda do |pid|
           IO.popen(["ps", "-o", "rss=", "-p", pid.to_s], err: File::NULL, &:read) unless LINUX
@@ -30,7 +30,8 @@ module Boto
           end
 
           def call(value)
-            last, @last = @last, value
+            last = @last
+            @last = value
             last.nil? ? @zero : value - last
           end
         end

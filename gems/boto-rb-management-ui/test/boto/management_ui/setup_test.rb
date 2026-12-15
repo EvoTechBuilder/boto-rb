@@ -49,9 +49,9 @@ module Boto
       end
 
       def test_public_ingest_only_on_exact_one
-        assert setup_for(env: { Setup::PUBLIC_INGEST_VARIABLE => "1" }).public_ingest?
-        refute setup_for(env: { Setup::PUBLIC_INGEST_VARIABLE => "true" }).public_ingest?
-        refute setup_for(env: {}).public_ingest?
+        assert_predicate setup_for(env: { Setup::PUBLIC_INGEST_VARIABLE => "1" }), :public_ingest?
+        refute_predicate setup_for(env: { Setup::PUBLIC_INGEST_VARIABLE => "true" }), :public_ingest?
+        refute_predicate setup_for(env: {}), :public_ingest?
       end
 
       def test_retention_defaults_when_unset_or_empty

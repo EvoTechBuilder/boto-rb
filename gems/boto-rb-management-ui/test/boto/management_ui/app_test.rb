@@ -23,7 +23,7 @@ module Boto
           @store = store
         end
 
-        def store = @store
+        attr_reader :store
       end
 
       def setup
@@ -46,7 +46,7 @@ module Boto
       end
 
       def test_json_stylesheet_and_script_are_at_the_root
-        services = JSON.parse(mock.get("/services.json").body)["services"].map { _1["name"] }
+        services = JSON.parse(mock.get("/services.json").body)["services"].map { it["name"] }
 
         assert_includes services, "catalogo"
         assert_equal "text/css; charset=utf-8", mock.get("/panel.css").headers["content-type"]
@@ -132,7 +132,6 @@ module Boto
         }
         PanelFakes.context(apps: apps, ports: { "catalogo" => 4101, SPA => 4102 })
       end
-
     end
   end
 end

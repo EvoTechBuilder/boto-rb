@@ -30,7 +30,10 @@ module Boto
         cipher.auth_data = @name
         body = cipher.update(JSON.generate("d" => data, "x" => expires_at)) + cipher.final
         token = encode(iv + cipher.auth_tag + body)
-        raise TooLarge, "session cookie has #{token.bytesize} bytes; the limit is #{MAX_BYTES}" if token.bytesize > MAX_BYTES
+        if token.bytesize > MAX_BYTES
+          raise TooLarge,
+                "session cookie has #{token.bytesize} bytes; the limit is #{MAX_BYTES}"
+        end
 
         token
       end
@@ -46,7 +49,7 @@ module Boto
 
       private
 
-      def expires_at = @expire_after && @clock.now.to_i + @expire_after
+      def expires_at = @expire_after && (@clock.now.to_i + @expire_after)
 
       def expired?(expires_at) = !expires_at.nil? && @clock.now.to_i > expires_at
 

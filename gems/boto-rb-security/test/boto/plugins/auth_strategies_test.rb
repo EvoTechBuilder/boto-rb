@@ -28,7 +28,7 @@ class Boto::Plugins::AuthStrategiesTest < Minitest::Test
   def test_for_strategy_shares_the_same_instance
     plugin = build(strategies: { admin: jwt_definition(SECRET) })
 
-    assert plugin.for_strategy(:admin).strategy.equal?(plugin.for_strategy(:admin).strategy)
+    assert_same plugin.for_strategy(:admin).strategy, plugin.for_strategy(:admin).strategy
   end
 
   def test_for_strategy_sets_scheme_name_and_keeps_main_strategy
@@ -74,7 +74,10 @@ class Boto::Plugins::AuthStrategiesTest < Minitest::Test
 
   def test_start_loads_named_strategy_secrets_once
     reads = []
-    secret = -> { reads << :read; SECRET }
+    secret = lambda {
+      reads << :read
+      SECRET
+    }
     plugin = build(strategies: { admin: jwt_definition(secret) })
 
     assert_empty reads

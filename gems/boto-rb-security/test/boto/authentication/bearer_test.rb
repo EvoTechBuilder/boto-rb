@@ -69,14 +69,20 @@ class Boto::Authentication::BearerTest < Minitest::Test
 
   def test_lambda_tokens_are_not_read_on_new
     reads = []
-    BEARER.new(tokens: -> { reads << :read; TOKENS })
+    BEARER.new(tokens: lambda {
+      reads << :read
+      TOKENS
+    })
 
     assert_empty reads
   end
 
   def test_load_reads_lambda_tokens_once
     reads = []
-    strategy = BEARER.new(tokens: -> { reads << :read; TOKENS })
+    strategy = BEARER.new(tokens: lambda {
+      reads << :read
+      TOKENS
+    })
 
     assert_same strategy, strategy.load!
     strategy.load!
@@ -86,7 +92,10 @@ class Boto::Authentication::BearerTest < Minitest::Test
 
   def test_first_call_loads_lambda_tokens_when_not_loaded
     reads = []
-    strategy = BEARER.new(tokens: -> { reads << :read; TOKENS })
+    strategy = BEARER.new(tokens: lambda {
+      reads << :read
+      TOKENS
+    })
 
     assert_equal({ token_index: 1 }, strategy.call(env("Bearer beta")))
     assert_equal 1, reads.size
@@ -153,9 +162,9 @@ class Boto::Authentication::BearerTest < Minitest::Test
     scheme = Class.new(BEARER) do
       private
 
-      def configure(scope:, **options)
+      def configure(scope:, **)
         @scope = scope
-        super(**options)
+        super(**)
       end
     end
 
@@ -165,8 +174,8 @@ class Boto::Authentication::BearerTest < Minitest::Test
 
   private
 
-  def strategy(**options)
-    BEARER.new(tokens: TOKENS, **options)
+  def strategy(**)
+    BEARER.new(tokens: TOKENS, **)
   end
 
   def plugin(scheme)

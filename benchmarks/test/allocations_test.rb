@@ -14,29 +14,29 @@ class BenchAllocationsTest < Minitest::Test
 
   def test_build_envs_spreads_db_paths
     envs = BenchAllocations.build_envs("db", 3, offset: 0)
-    assert_equal ["/users/1", "/users/2", "/users/3"], envs.map { _1["PATH_INFO"] }
+    assert_equal ["/users/1", "/users/2", "/users/3"], envs.map { it["PATH_INFO"] }
   end
 
   def test_build_envs_spreads_db_schema_paths
     envs = BenchAllocations.build_envs("db_schema", 2, offset: 0)
-    assert_equal ["/users/1", "/users/2"], envs.map { _1["PATH_INFO"] }
+    assert_equal ["/users/1", "/users/2"], envs.map { it["PATH_INFO"] }
   end
 
   def test_build_envs_spreads_db_repository_paths
     envs = BenchAllocations.build_envs("db_repository", 2, offset: 0)
-    assert_equal ["/users/1", "/users/2"], envs.map { _1["PATH_INFO"] }
+    assert_equal ["/users/1", "/users/2"], envs.map { it["PATH_INFO"] }
   end
 
   def test_build_envs_hits_root_for_io_scenarios
     envs = BenchAllocations.build_envs("io_concurrently", 2, offset: 0)
-    assert_equal ["/", "/"], envs.map { _1["PATH_INFO"] }
+    assert_equal ["/", "/"], envs.map { it["PATH_INFO"] }
   end
 
   def test_build_envs_sends_bearer_token_only_for_db_auth
     auth_envs = BenchAllocations.build_envs("db_auth", 2, offset: 0)
-    assert_equal ["Bearer bench-token"] * 2, auth_envs.map { _1["HTTP_AUTHORIZATION"] }
+    assert_equal ["Bearer bench-token"] * 2, auth_envs.map { it["HTTP_AUTHORIZATION"] }
     redis_envs = BenchAllocations.build_envs("db_auth_redis", 2, offset: 0)
-    assert_equal ["Bearer bench-token"] * 2, redis_envs.map { _1["HTTP_AUTHORIZATION"] }
+    assert_equal ["Bearer bench-token"] * 2, redis_envs.map { it["HTTP_AUTHORIZATION"] }
     assert_nil BenchAllocations.build_envs("db", 1, offset: 0).first["HTTP_AUTHORIZATION"]
   end
 

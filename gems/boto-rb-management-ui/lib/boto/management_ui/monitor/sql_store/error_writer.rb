@@ -39,9 +39,9 @@ module Boto
 
           def add(key, previous, error)
             @statements.update(TABLE, key, error_row(error).merge(
-              count: previous[:count] + error["count"], first_at: previous[:first_at],
-              browsers: merge_browsers(previous[:browsers], error["browsers"])
-            ))
+                                             count: previous[:count] + error["count"], first_at: previous[:first_at],
+                                             browsers: merge_browsers(previous[:browsers], error["browsers"])
+                                           ))
           end
 
           def error_row(error)

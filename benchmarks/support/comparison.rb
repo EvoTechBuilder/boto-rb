@@ -23,17 +23,22 @@ module BenchComparison
 
     rows = [
       row(scenario, "rps", baseline["rps"], current["rps"]) { |change| change < -RPS_TOLERANCE },
-      row(scenario, "p99_ms", baseline["p99_ms"], current["p99_ms"]) { |change, diff| change > P99_TOLERANCE && diff > P99_MIN_DIFF_MS }
+      row(scenario, "p99_ms", baseline["p99_ms"], current["p99_ms"]) do |change, diff|
+        change > P99_TOLERANCE && diff > P99_MIN_DIFF_MS
+      end
     ]
     return rows unless current["allocations"] && baseline["allocations"]
 
-    rows << row(scenario, "allocations", baseline["allocations"], current["allocations"]) { |_change, diff| diff >= ALLOCATIONS_TOLERANCE }
+    rows << row(scenario, "allocations", baseline["allocations"], current["allocations"]) do |_change, diff|
+      diff >= ALLOCATIONS_TOLERANCE
+    end
   end
 
   def self.row(scenario, metric, baseline, current)
     change = relative_change(baseline, current)
     regressed = block_given? && yield(change, current - baseline)
-    Row.new(scenario: scenario, metric: metric, baseline: baseline, current: current, change: change, regressed: regressed)
+    Row.new(scenario: scenario, metric: metric, baseline: baseline, current: current, change: change,
+            regressed: regressed)
   end
 
   def self.relative_change(baseline, current)

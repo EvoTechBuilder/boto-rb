@@ -43,7 +43,7 @@ class BenchRunner
 
   def announce
     combinations = BenchScenarios.combinations.size
-    write("Benchmark: #{BenchScenarios::FRAMEWORKS.join(", ")} (#{@load_test.name}), " \
+    write("Benchmark: #{BenchScenarios::FRAMEWORKS.join(', ')} (#{@load_test.name}), " \
           "#{@total} medições (#{combinations} combinações x #{@rounds} rodadas)\n")
   end
 
@@ -51,8 +51,8 @@ class BenchRunner
     @server_factory.call(BenchScenarios.app_path(framework, scenario)) do |server|
       measure_against(server, scenario)
     end
-  rescue StandardError => error
-    write(" #{FAILED_LABEL}: #{error.message}\n")
+  rescue StandardError => e
+    write(" #{FAILED_LABEL}: #{e.message}\n")
     raise
   end
 

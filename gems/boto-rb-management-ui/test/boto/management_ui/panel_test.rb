@@ -118,7 +118,7 @@ module Boto
         now = Time.now
         # Stamped from now: the panel answers only the last period, so a fixed time would pass for an hour only.
         n_plus_one = Boto::ManagementUi::Monitor::BatchFixture.n_plus_one("first_at" => (now - 50).utc.iso8601,
-                                                       "last_at" => (now - 5).utc.iso8601)
+                                                                          "last_at" => (now - 5).utc.iso8601)
         batch = recent_batch(now).merge("n_plus_ones" => [n_plus_one])
         InProcessReceiver.new(store: store).ingest(batch, received_at: now)
 
@@ -167,8 +167,8 @@ module Boto
       def test_stylesheet_has_the_spa_classes_of_the_design
         stylesheet = mock.get("/_boto/panel.css").body
 
-        selectors = %w[.vital--good .vital--warn .vital--poor .info__btn .info__tip .legend .chip .split
-                       .split\ .svc .split\ .net .span__bar--browser .span__svc .badge--spa .callout .stat__value--warn]
+        selectors = [".vital--good", ".vital--warn", ".vital--poor", ".info__btn", ".info__tip", ".legend", ".chip",
+                     ".split", ".split .svc", ".split .net", ".span__bar--browser", ".span__svc", ".badge--spa", ".callout", ".stat__value--warn"]
         selectors.each do |selector|
           assert_includes stylesheet, selector
         end
@@ -225,9 +225,8 @@ module Boto
         assert script.start_with?("// Behaviour of the /_boto panel")
         assert_includes script, "(function () {\n  \"use strict\";\n\n"
         assert script.end_with?("  refresh();\n})();\n")
-        %w[DEFAULT_PERIOD function\ append function\ fmt function\ load function\ openSolution
-           function\ routesPane function\ tracesPane function\ runtimePane function\ pagesPane
-           function\ chartConfig function\ showMainTab].each do |marker|
+        ["DEFAULT_PERIOD", "function append", "function fmt", "function load", "function openSolution",
+         "function routesPane", "function tracesPane", "function runtimePane", "function pagesPane", "function chartConfig", "function showMainTab"].each do |marker|
           assert_includes script, marker
         end
       end
@@ -267,7 +266,7 @@ module Boto
         catalogo = PanelFakes.catalogo_app
         pedidos = PanelFakes.run_app(PanelFakes::Pedidos, port: nil, plugins: [PanelFakes.telemetry])
         gateway = PanelFakes.run_app(namespace, port: 3000,
-                                     plugins: [PanelFakes.gateway_plugin([["catalogo", "/catalogo", catalogo]])])
+                                                plugins: [PanelFakes.gateway_plugin([["catalogo", "/catalogo", catalogo]])])
         context = PanelFakes.context(apps: { "gateway" => gateway, "catalogo" => catalogo, "pedidos" => pedidos },
                                      ports: { "gateway" => 3000 }, gateways: { "gateway" => ["catalogo"] })
         Boto::ManagementUi::Panel.new(context: context, env_name: "development", monitor_api: monitor_api, base: base)
@@ -275,7 +274,7 @@ module Boto
 
       # Answers with the SCRIPT_NAME and PATH_INFO it received, so a test can check how the panel rewrote them.
       def echo_api
-        ->(env) { [200, {}, ["#{env["SCRIPT_NAME"]}|#{env["PATH_INFO"]}"]] }
+        ->(env) { [200, {}, ["#{env['SCRIPT_NAME']}|#{env['PATH_INFO']}"]] }
       end
 
       def deliver_recent_batch(now = Time.now)
@@ -293,9 +292,9 @@ module Boto
       def recent_batch(now)
         stamp = ->(seconds_ago) { (now - seconds_ago).utc.iso8601 }
         batch = Boto::ManagementUi::Monitor::BatchFixture
-        batch.batch("from" => stamp.(30), "to" => stamp.(20), "started_at" => stamp.(60),
-                    "errors" => [batch.error("first_at" => stamp.(50), "last_at" => stamp.(5))],
-                    "traces" => [batch.trace("started_at" => stamp.(10))])
+        batch.batch("from" => stamp.call(30), "to" => stamp.call(20), "started_at" => stamp.call(60),
+                    "errors" => [batch.error("first_at" => stamp.call(50), "last_at" => stamp.call(5))],
+                    "traces" => [batch.trace("started_at" => stamp.call(10))])
       end
     end
   end

@@ -32,7 +32,9 @@ module Boto
         end
 
         def test_a_batch_forwarded_inside_the_network_or_with_public_on_is_accepted
-          assert_equal 202, post(JSON.generate(BatchFixture.batch), auth.merge("HTTP_X_FORWARDED_FOR" => "10.0.0.2, 192.168.1.4")).status
+          assert_equal 202,
+                       post(JSON.generate(BatchFixture.batch),
+                            auth.merge("HTTP_X_FORWARDED_FOR" => "10.0.0.2, 192.168.1.4")).status
 
           app = Ingest.new(store: @store, token: TOKEN, clock: Struct.new(:now).new(NOW), public: true)
           response = Rack::MockRequest.new(app).post(PATH, input: JSON.generate(BatchFixture.batch),

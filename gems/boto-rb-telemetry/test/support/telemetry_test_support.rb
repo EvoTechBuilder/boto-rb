@@ -28,7 +28,7 @@ module TelemetryTestSupport
                   n_plus_one: Boto::Telemetry::Instrumentation::NPlusOnes::DEFAULT_THRESHOLD)
     sampler = Boto::Telemetry::Tracing::Sampler.new(sample:, slow:, all:)
     Boto::Telemetry::Agent.new(service:, routes:, sampler:, delivery:, project_dir: "/apps/#{service}",
-                               boto_version: "0.27.0", pool: -> { nil }, outbound:, n_plus_one:)
+                               boto_version: "0.27.0", pool: -> {}, outbound:, n_plus_one:)
   end
 
   # Objects allocated by the block, with the GC paused so a collection cannot hide some of them.

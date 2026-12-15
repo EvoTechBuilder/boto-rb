@@ -15,7 +15,7 @@ class BenchAppsTest < Minitest::Test
   def get(framework, scenario, path, extra_env: BenchScenarios.rack_env_for(scenario))
     status, headers, body = app(framework, scenario).call(Rack::MockRequest.env_for(path, extra_env))
     text = +""
-    body.each { text << _1 }
+    body.each { text << it }
     body.close if body.respond_to?(:close)
     [status, headers["content-type"], text]
   end
@@ -29,7 +29,9 @@ class BenchAppsTest < Minitest::Test
     end
   end
 
-  BenchScenarios.combinations.select { |_framework, scenario| BenchScenarios.db_scenario?(scenario) }.each do |framework, scenario|
+  BenchScenarios.combinations.select do |_framework, scenario|
+    BenchScenarios.db_scenario?(scenario)
+  end.each do |framework, scenario|
     define_method("test_#{framework}_#{scenario}_returns_user") do
       status, type, text = get(framework, scenario, BenchScenarios::DB_LOAD_PATH)
       assert_equal 200, status

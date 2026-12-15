@@ -128,8 +128,8 @@ class Boto::Redis::RateLimitStoreTest < Minitest::Test
 
   private
 
-  def measure_allocations(&block)
-    Array.new(ALLOCATION_WINDOWS) { allocations(&block) }.last
+  def measure_allocations(&)
+    Array.new(ALLOCATION_WINDOWS) { allocations(&) }.last
   end
 
   def allocations
@@ -138,8 +138,8 @@ class Boto::Redis::RateLimitStoreTest < Minitest::Test
     GC.stat(:total_allocated_objects) - before
   end
 
-  def build_store(**options)
-    Boto::Redis::RateLimitStore.new(url: @url, prefix: @prefix, clock: @clock, **options)
+  def build_store(**)
+    Boto::Redis::RateLimitStore.new(url: @url, prefix: @prefix, clock: @clock, **)
   end
 
   def delete_test_keys

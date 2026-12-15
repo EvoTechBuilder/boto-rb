@@ -17,7 +17,7 @@ module Boto
         end
 
         def self.parse(name)
-          raise ArgumentError, "period must be one of #{SECONDS.keys.join(", ")}" unless valid?(name)
+          raise ArgumentError, "period must be one of #{SECONDS.keys.join(', ')}" unless valid?(name)
 
           new(name, SECONDS.fetch(name))
         end

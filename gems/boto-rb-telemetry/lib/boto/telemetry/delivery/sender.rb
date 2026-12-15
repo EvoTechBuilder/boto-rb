@@ -86,8 +86,8 @@ module Boto
 
           status = @http.call(@uri, Zlib.gzip(JSON.generate(batch)), @headers, @timeout)
           failed("HTTP #{status}") unless SUCCESS.cover?(status)
-        rescue StandardError => error
-          failed("#{error.class}: #{error.message}")
+        rescue StandardError => e
+          failed("#{e.class}: #{e.message}")
         end
 
         def failed(reason)
@@ -105,7 +105,10 @@ module Boto
 
         def ingest_uri(url)
           uri = URI.parse(url.to_s)
-          raise ArgumentError, "telemetry url must be http or https: #{url.inspect}" unless uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+          unless uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+            raise ArgumentError,
+                  "telemetry url must be http or https: #{url.inspect}"
+          end
 
           URI.parse(url.to_s.delete_suffix("/") + INGEST_PATH)
         rescue URI::InvalidURIError

@@ -13,7 +13,7 @@ module BenchRepositoryAllocations
   GROUP_COUNT = 50
   WHERE_ROW_COUNT = 20
   MICROSECONDS = 1_000_000
-  GROUP_NAMES = Array.new(GROUP_COUNT) { "group #{_1}" }.freeze
+  GROUP_NAMES = Array.new(GROUP_COUNT) { "group #{it}" }.freeze
   HEADER = "| operação | alocações/chamada | µs/chamada |"
   SEPARATOR = "| --- | --- | --- |"
 
@@ -34,12 +34,12 @@ module BenchRepositoryAllocations
     end
     Boto::Database::Connections.register(self, pool)
     AccountRepository.prepare!(pool)
-    pool.transaction { ROW_COUNT.times { AccountRepository.create(name: GROUP_NAMES[_1 % GROUP_COUNT]) } }
+    pool.transaction { ROW_COUNT.times { AccountRepository.create(name: GROUP_NAMES[it % GROUP_COUNT]) } }
   end
 
   def self.measurements
     [
-      measure("find(id)") { |index| AccountRepository.find(index % ROW_COUNT + 1) },
+      measure("find(id)") { |index| AccountRepository.find((index % ROW_COUNT) + 1) },
       measure("where(...) com #{WHERE_ROW_COUNT} linhas") { |index| AccountRepository.where(name: group_name(index)) },
       measure("create(...)") { |index| AccountRepository.create(name: group_name(index)) }
     ]
@@ -47,28 +47,30 @@ module BenchRepositoryAllocations
 
   def self.group_name(index) = GROUP_NAMES[index % GROUP_COUNT]
 
-  def self.measure(label, &operation)
-    calls(WARMUP_COUNT, &operation)
+  def self.measure(label, &)
+    calls(WARMUP_COUNT, &)
     before = GC.stat(:total_allocated_objects)
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    calls(REQUEST_COUNT, &operation)
+    calls(REQUEST_COUNT, &)
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
     allocated = GC.stat(:total_allocated_objects) - before
     Measurement.new(label, (allocated.to_f / REQUEST_COUNT).round(2), (elapsed * MICROSECONDS / REQUEST_COUNT).round(2))
   end
 
   def self.calls(count)
-    count.times { yield _1 }
+    count.times { yield it }
   end
 
   def self.format_table(measurements)
-    rows = measurements.map { "| #{_1.label} | #{_1.allocations} | #{_1.microseconds} |" }
+    rows = measurements.map { "| #{it.label} | #{it.allocations} | #{it.microseconds} |" }
     [HEADER, SEPARATOR, *rows].join("\n")
   end
 
   def self.run
     setup
-    raise "where(...) devolveu linhas diferentes de #{WHERE_ROW_COUNT}" unless AccountRepository.where(name: GROUP_NAMES[0]).size == WHERE_ROW_COUNT
+    unless AccountRepository.where(name: GROUP_NAMES[0]).size == WHERE_ROW_COUNT
+      raise "where(...) devolveu linhas diferentes de #{WHERE_ROW_COUNT}"
+    end
 
     puts format_table(measurements)
   end

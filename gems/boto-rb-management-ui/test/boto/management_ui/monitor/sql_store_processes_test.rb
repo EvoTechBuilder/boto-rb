@@ -42,7 +42,7 @@ module Boto
 
         def total_requests(path)
           database = open_file(path)
-          database.query(:boto_monitor_series).where(kind: "routes").all.sum { _1[:count] }
+          database.query(:boto_monitor_series).where(kind: "routes").all.sum { it[:count] }
         ensure
           database&.disconnect
         end

@@ -40,7 +40,8 @@ module Boto
         @secure = validate_secure(secure)
         raise ArgumentError, "sessions: same_site: :none needs secure: true" if @same_site == :none && !@secure
 
-        @cipher = Boto::Security::SessionCipher.new(key: session_key, name: @cookie_name, clock: clock, expire_after: @expire_after)
+        @cipher = Boto::Security::SessionCipher.new(key: session_key, name: @cookie_name, clock: clock,
+                                                    expire_after: @expire_after)
       end
 
       # Cookies do not split by port, so projects sharing a host get their own name: _<project>_session.
@@ -48,11 +49,12 @@ module Boto
       def default_key
         return DEFAULT_KEY if project_dir.nil?
 
-        "_#{File.basename(project_dir).tr("-", "_")}_session"
+        "_#{File.basename(project_dir).tr('-', '_')}_session"
       end
 
       def session_key
-        secret = Boto::Security::SecretKey.secret(env: env || {}, environment: env_name, credentials: project_credentials)
+        secret = Boto::Security::SecretKey.secret(env: env || {}, environment: env_name,
+                                                  credentials: project_credentials)
         Boto::Security::SecretKey.subkey(KEY_PURPOSE, secret: secret)
       end
 
@@ -94,7 +96,7 @@ module Boto
       def validate_same_site(value)
         return value if SAME_SITE.include?(value)
 
-        raise ArgumentError, "sessions: same_site must be one of #{SAME_SITE.map(&:inspect).join(", ")}"
+        raise ArgumentError, "sessions: same_site must be one of #{SAME_SITE.map(&:inspect).join(', ')}"
       end
 
       def validate_secure(value)

@@ -105,7 +105,8 @@ module Boto
         other = app.plugins.find { |plugin| plugin != self && plugin.respond_to?(:path) && plugin.path == @path }
         return if other.nil?
 
-        raise ArgumentError, "scalar: :#{other.class.plugin_name} already serves #{@path}; give one of them another path:"
+        raise ArgumentError,
+              "scalar: :#{other.class.plugin_name} already serves #{@path}; give one of them another path:"
       end
 
       def check_no_endpoint_on_path!(app)

@@ -26,8 +26,8 @@ class AgentTest < Minitest::Test
     @database.disconnect
   end
 
-  def started(**options)
-    build_agent(**options).tap do |agent|
+  def started(**)
+    build_agent(**).tap do |agent|
       @agents << agent
       agent.start
     end
@@ -71,7 +71,7 @@ class AgentTest < Minitest::Test
 
       span = delivery.last[:traces].first[:spans].first
       assert_equal "http", span[:kind]
-      assert_match(/\AGET 127\.0\.0\.1:\d+\/orders\/:id 200\z/, span[:name])
+      assert_match(%r{\AGET 127\.0\.0\.1:\d+/orders/:id 200\z}, span[:name])
       assert server.requests.last.headers.key?("traceparent")
     end
   end
@@ -249,7 +249,10 @@ class AgentTest < Minitest::Test
   def test_the_trace_of_the_request_is_the_current_one_while_the_app_runs
     agent = started(sample: 1)
     seen = nil
-    serve(agent, ->(_env) { seen = Boto::Telemetry::Tracing::Current.trace && :inside; [200, {}, []] })
+    serve(agent, lambda { |_env|
+      seen = Boto::Telemetry::Tracing::Current.trace && :inside
+      [200, {}, []]
+    })
 
     assert_equal :inside, seen
     assert_nil Boto::Telemetry::Tracing::Current.trace

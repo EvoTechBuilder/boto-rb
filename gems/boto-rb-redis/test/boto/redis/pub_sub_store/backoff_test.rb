@@ -24,7 +24,7 @@ class Boto::Redis::PubSubStore::BackoffTest < Minitest::Test
 
     backoff.reset
 
-    assert_equal 0.1, backoff.next_delay
+    assert_in_delta(0.1, backoff.next_delay)
   end
 
   def test_rejects_a_zero_or_negative_delay

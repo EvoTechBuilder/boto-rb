@@ -38,7 +38,7 @@ module Boto
       def check!
         return unless production?
 
-        REQUIRED_VARIABLES.each { required(_1) }
+        REQUIRED_VARIABLES.each { required(it) }
       end
 
       def token = value(TOKEN_VARIABLE)
@@ -60,7 +60,7 @@ module Boto
         text = value(USERS_VARIABLE)
         return NO_USERS unless text
 
-        pairs = text.split(PAIR_SEPARATOR).map { parse_user(_1) }
+        pairs = text.split(PAIR_SEPARATOR).map { parse_user(it) }
         raise ArgumentError, DUPLICATE_USER_MESSAGE unless pairs.map(&:first).uniq.size == pairs.size
 
         pairs.to_h.freeze

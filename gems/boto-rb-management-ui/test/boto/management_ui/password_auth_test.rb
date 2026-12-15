@@ -33,7 +33,7 @@ module Boto
       end
 
       def header(user, password)
-        { Authentication::AUTHORIZATION => "Basic #{["#{user}:#{password}"].pack("m0")}" }
+        { Authentication::AUTHORIZATION => "Basic #{["#{user}:#{password}"].pack('m0')}" }
       end
     end
   end

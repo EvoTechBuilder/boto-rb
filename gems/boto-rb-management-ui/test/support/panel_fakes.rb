@@ -77,8 +77,8 @@ module PanelFakes
   class Telemetry < Boto::Plugin
     scope :global
 
-    def initialize(browser: false, **options)
-      super(**options)
+    def initialize(browser: false, **)
+      super(**)
       @browser = browser
     end
 
@@ -98,8 +98,8 @@ module PanelFakes
 
     attr_reader :mounts
 
-    def initialize(mounts:, **options)
-      super(**options)
+    def initialize(mounts:, **)
+      super(**)
       @mounts = mounts
     end
   end

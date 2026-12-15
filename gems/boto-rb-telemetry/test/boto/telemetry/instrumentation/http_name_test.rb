@@ -12,7 +12,8 @@ class HttpNameTest < Minitest::Test
   end
 
   def test_the_status_is_optional
-    assert_equal "POST catalogo:3000/products", HttpName.call(verb: "POST", authority: "catalogo:3000", path: "/products")
+    assert_equal "POST catalogo:3000/products",
+                 HttpName.call(verb: "POST", authority: "catalogo:3000", path: "/products")
   end
 
   def test_numeric_segments_become_id
@@ -21,7 +22,8 @@ class HttpNameTest < Minitest::Test
   end
 
   def test_uuid_segments_become_id
-    assert_equal "GET catalogo:3000/orders/:id", HttpName.call(verb: "GET", authority: "catalogo:3000", path: "/orders/#{UUID}")
+    assert_equal "GET catalogo:3000/orders/:id",
+                 HttpName.call(verb: "GET", authority: "catalogo:3000", path: "/orders/#{UUID}")
   end
 
   def test_words_that_only_contain_digits_are_kept

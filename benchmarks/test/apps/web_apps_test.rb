@@ -46,7 +46,8 @@ class BenchWebAppsTest < Minitest::Test
   def app(scenario) = LOADED[scenario] ||= Rack::Builder.parse_file(BenchScenarios.app_path("boto", scenario))
 
   def call(scenario, request)
-    env = Rack::MockRequest.env_for(request.path, request.rack_env.merge(method: request.verb, input: request.body.to_s))
+    env = Rack::MockRequest.env_for(request.path,
+                                    request.rack_env.merge(method: request.verb, input: request.body.to_s))
     status, headers, body = app(scenario).call(env)
     [status, headers["content-type"], BenchAllocations.read_body([status, headers, body])]
   end

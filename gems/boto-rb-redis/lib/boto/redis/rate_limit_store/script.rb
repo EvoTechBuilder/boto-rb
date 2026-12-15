@@ -8,7 +8,7 @@ module Boto
       # INCR and, on the first hit of a window, PEXPIRE, in one atomic round trip.
       # Returns [count, pttl]: the counter and the milliseconds left before it expires.
       module Script
-        SOURCE = <<~LUA.freeze
+        SOURCE = <<~LUA
           local count = redis.call('INCR', KEYS[1])
           if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
           return {count, redis.call('PTTL', KEYS[1])}

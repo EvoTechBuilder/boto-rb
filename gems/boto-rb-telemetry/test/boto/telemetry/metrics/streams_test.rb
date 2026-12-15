@@ -13,7 +13,7 @@ class StreamsTest < Minitest::Test
     @streams = Boto::Telemetry::Metrics::Streams.new
   end
 
-  def row(drained, route = ROUTE) = drained[:routes].find { _1[:route] == route }
+  def row(drained, route = ROUTE) = drained[:routes].find { it[:route] == route }
 
   def test_opened_counts_the_route_and_the_resumes_apart
     @streams.opened(ROUTE, resumed: false)
@@ -39,7 +39,7 @@ class StreamsTest < Minitest::Test
     row = row(drained)
 
     assert_equal [1, 1, 1, 1, 1, 1], row.values_at(:opened, :resumed, :events_sent, :serialization_failures,
-                                                  :write_failures, :overflows)
+                                                   :write_failures, :overflows)
     assert_equal 1, row[:rejected][:draining]
     assert_equal 1, row[:closed][:end]
     assert_equal [1, 0.5], [row[:duration][:count], row[:duration][:sum]]

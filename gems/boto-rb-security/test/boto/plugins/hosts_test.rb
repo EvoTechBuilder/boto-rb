@@ -79,6 +79,7 @@ class HostsTest < Minitest::Test
     assert_equal :global, Boto::Plugins::Hosts.scope
     assert_equal :hosts, Boto::Plugins::Hosts.plugin_name
   end
+
   def test_empty_or_dot_entries_are_rejected
     ["", "."].each do |entry|
       assert_raises(ArgumentError) { Boto::Plugins::Hosts.new(env_name: "production", allow: [entry]) }

@@ -19,7 +19,7 @@ module Boto
   module Plugins
     class GatewayTest < Minitest::Test
       FakeApp = Struct.new(:services, :frontends)
-      GATEWAY = ->(env) { [200, {}, ["gateway #{env["PATH_INFO"]}"]] }
+      GATEWAY = ->(env) { [200, {}, ["gateway #{env['PATH_INFO']}"]] }
       NAMESPACE = GatewayPluginFakes::Gate
       TITLE = "GatewayPluginFakes::Gate"
       MANAGEMENT_URL = "http://127.0.0.1:3900"
@@ -70,7 +70,7 @@ module Boto
       def test_invalid_prefix_fails_at_attach
         error = assert_raises(ArgumentError) { attached(prefixes: { "catalogo" => "/" }) }
 
-        assert_match(/\Agateway: prefix of "catalogo" cannot be "\/"/, error.message)
+        assert_match(%r{\Agateway: prefix of "catalogo" cannot be "/"}, error.message)
       end
 
       def test_removed_options_are_refused_at_boot
@@ -143,15 +143,15 @@ module Boto
       private
 
       def echo(name)
-        ->(env) { [200, {}, ["#{name}|#{env["SCRIPT_NAME"]}|#{env["PATH_INFO"]}"]] }
+        ->(env) { [200, {}, ["#{name}|#{env['SCRIPT_NAME']}|#{env['PATH_INFO']}"]] }
       end
 
-      def plugin(env_name: "test", **options)
-        Boto::Plugins::Gateway.new(env_name: env_name, **options)
+      def plugin(env_name: "test", **)
+        Boto::Plugins::Gateway.new(env_name: env_name, **)
       end
 
-      def attached(env_name: "test", frontends: {}, **options)
-        plugin(env_name: env_name, **options).tap { |gateway| gateway.attach(fake_app(frontends:)) }
+      def attached(env_name: "test", frontends: {}, **)
+        plugin(env_name: env_name, **).tap { |gateway| gateway.attach(fake_app(frontends:)) }
       end
 
       def fake_app(frontends: {}) = FakeApp.new(@services, frontends)

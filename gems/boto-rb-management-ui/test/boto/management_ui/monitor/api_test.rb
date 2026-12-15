@@ -55,7 +55,7 @@ module Boto
 
           assert_equal 200, response.status
           assert_equal 2, JSON.parse(response.body)["spans"].size
-          assert_equal 404, @request.get("/services/pedidos/traces/#{"f" * 32}.json").status
+          assert_equal 404, @request.get("/services/pedidos/traces/#{'f' * 32}.json").status
           assert_equal 404, @request.get("/services/pedidos/traces/not-a-hex-id.json").status
         end
 

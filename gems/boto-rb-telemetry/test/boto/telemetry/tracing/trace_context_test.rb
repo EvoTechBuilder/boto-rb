@@ -43,13 +43,13 @@ class TraceContextTest < Minitest::Test
   end
 
   def test_rejects_non_hex_characters
-    assert_nil TraceContext.parse("00-#{TRACE_ID.sub("4", "g")}-#{PARENT_ID}-01")
-    assert_nil TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID.sub("0", "z")}-01")
+    assert_nil TraceContext.parse("00-#{TRACE_ID.sub('4', 'g')}-#{PARENT_ID}-01")
+    assert_nil TraceContext.parse("00-#{TRACE_ID}-#{PARENT_ID.sub('0', 'z')}-01")
   end
 
   def test_rejects_all_zero_ids
-    assert_nil TraceContext.parse("00-#{"0" * 32}-#{PARENT_ID}-01")
-    assert_nil TraceContext.parse("00-#{TRACE_ID}-#{"0" * 16}-01")
+    assert_nil TraceContext.parse("00-#{'0' * 32}-#{PARENT_ID}-01")
+    assert_nil TraceContext.parse("00-#{TRACE_ID}-#{'0' * 16}-01")
   end
 
   def test_returns_nil_when_the_header_is_missing

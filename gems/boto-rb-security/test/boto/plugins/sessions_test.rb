@@ -24,9 +24,9 @@ class SessionsTest < Minitest::Test
     end
   end
 
-  def build(env_name: "production", secret: SECRET, **options)
+  def build(env_name: "production", secret: SECRET, **)
     env = secret ? { "BOTO_SECRET_KEY" => secret } : {}
-    Boto::Plugins::Sessions.new(env_name: env_name, env: env, **options)
+    Boto::Plugins::Sessions.new(env_name: env_name, env: env, **)
   end
 
   def clock(time = NOW) = Struct.new(:now).new(Time.at(time))
@@ -42,7 +42,10 @@ class SessionsTest < Minitest::Test
   def cookie_pair(headers) = set_cookie_of(headers).split("; ", 2).first
 
   def writing(plugin, user = "ana")
-    request(plugin, ->(env) { Rack::Request.new(env).session["user"] = user; OK })
+    request(plugin, lambda { |env|
+      Rack::Request.new(env).session["user"] = user
+      OK
+    })
   end
 
   def test_scope_and_plugin_name
@@ -187,7 +190,8 @@ class SessionsTest < Minitest::Test
   def test_production_without_a_key_fails_at_boot
     error = assert_raises(Boto::Security::SecretKey::Missing) { build(secret: nil) }
 
-    assert_includes error.message, "BOTO_SECRET_KEY (or secret_key in the project's credentials) is required outside development"
+    assert_includes error.message,
+                    "BOTO_SECRET_KEY (or secret_key in the project's credentials) is required outside development"
   end
 
   def test_production_takes_the_key_from_the_project_credentials
@@ -213,7 +217,10 @@ class SessionsTest < Minitest::Test
   end
 
   def test_session_cookie_is_written_with_the_app_headers_kept
-    app = ->(env) { Rack::Request.new(env).session["user"] = "ana"; [200, { "set-cookie" => "other=1" }, ["ok"]] }
+    app = lambda { |env|
+      Rack::Request.new(env).session["user"] = "ana"
+      [200, { "set-cookie" => "other=1" }, ["ok"]]
+    }
     headers = request(build, app)[1]
 
     assert_equal 2, Array(headers["set-cookie"]).size
@@ -221,7 +228,10 @@ class SessionsTest < Minitest::Test
   end
 
   def test_session_above_the_cookie_limit_raises
-    big = ->(env) { Rack::Request.new(env).session["blob"] = "x" * 5000; OK }
+    big = lambda { |env|
+      Rack::Request.new(env).session["blob"] = "x" * 5000
+      OK
+    }
 
     assert_raises(Boto::Security::SessionCipher::TooLarge) { request(build, big) }
   end

@@ -85,7 +85,10 @@ class Boto::Redis::RateLimitStore::FailureTest < Minitest::Test
   # boto check and boto openapi build the app without REDIS_URL: a lambda is read on first use, not on new.
   def test_lambda_url_is_not_read_on_new
     reads = 0
-    Boto::Redis::RateLimitStore.new(url: -> { reads += 1; format(SECRET_URL, port: closed_port) }, logger: @log,
+    Boto::Redis::RateLimitStore.new(url: lambda {
+      reads += 1
+      format(SECRET_URL, port: closed_port)
+    }, logger: @log,
                                     clock: @clock)
 
     assert_equal 0, reads
@@ -93,7 +96,10 @@ class Boto::Redis::RateLimitStore::FailureTest < Minitest::Test
 
   def test_lambda_url_is_read_once
     reads = 0
-    url = -> { reads += 1; format(SECRET_URL, port: closed_port) }
+    url = lambda {
+      reads += 1
+      format(SECRET_URL, port: closed_port)
+    }
     store = Boto::Redis::RateLimitStore.new(url: url, timeout: 0.05, logger: @log, clock: @clock)
     store.increment("client", PERIOD)
     store.increment("client", PERIOD)
@@ -103,12 +109,12 @@ class Boto::Redis::RateLimitStore::FailureTest < Minitest::Test
 
   private
 
-  def build_store(client, **options)
-    Boto::Redis::RateLimitStore.new(client: client, logger: @log, clock: @clock, **options)
+  def build_store(client, **)
+    Boto::Redis::RateLimitStore.new(client: client, logger: @log, clock: @clock, **)
   end
 
-  def build_url_store(port, **options)
-    Boto::Redis::RateLimitStore.new(url: format(SECRET_URL, port: port), clock: @clock, **options)
+  def build_url_store(port, **)
+    Boto::Redis::RateLimitStore.new(url: format(SECRET_URL, port: port), clock: @clock, **)
   end
 
   # A port nobody listens on, so connecting fails at once without touching the network.

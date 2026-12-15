@@ -73,14 +73,20 @@ class Boto::Authentication::ApiKeyTest < Minitest::Test
 
   def test_lambda_keys_are_not_read_on_new
     reads = []
-    API_KEY.new(keys: -> { reads << :read; KEYS })
+    API_KEY.new(keys: lambda {
+      reads << :read
+      KEYS
+    })
 
     assert_empty reads
   end
 
   def test_load_reads_lambda_keys_once
     reads = []
-    strategy = API_KEY.new(keys: -> { reads << :read; KEYS })
+    strategy = API_KEY.new(keys: lambda {
+      reads << :read
+      KEYS
+    })
 
     assert_same strategy, strategy.load!
     strategy.load!
@@ -90,7 +96,10 @@ class Boto::Authentication::ApiKeyTest < Minitest::Test
 
   def test_first_call_loads_lambda_keys_when_not_loaded
     reads = []
-    strategy = API_KEY.new(keys: -> { reads << :read; KEYS })
+    strategy = API_KEY.new(keys: lambda {
+      reads << :read
+      KEYS
+    })
 
     assert_equal({ key_id: "ci" }, strategy.call({ "HTTP_X_API_KEY" => "k1" }))
     assert_equal 1, reads.size
@@ -160,9 +169,9 @@ class Boto::Authentication::ApiKeyTest < Minitest::Test
     scheme = Class.new(API_KEY) do
       private
 
-      def configure(scope:, **options)
+      def configure(scope:, **)
         @scope = scope
-        super(**options)
+        super(**)
       end
     end
 

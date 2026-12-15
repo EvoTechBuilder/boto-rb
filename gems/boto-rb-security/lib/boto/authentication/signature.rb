@@ -67,7 +67,7 @@ module Boto
       end
 
       def validate_algorithm(algorithm)
-        raise ArgumentError, "algorithm deve ser #{ALGORITHMS.join(" ou ")}" unless ALGORITHMS.include?(algorithm)
+        raise ArgumentError, "algorithm deve ser #{ALGORITHMS.join(' ou ')}" unless ALGORITHMS.include?(algorithm)
 
         Boto::Security::Secrets.frozen_copy(algorithm)
       end

@@ -61,11 +61,13 @@ module Boto
 
       def test_health_status_drives_ready_and_failing_predicates
         ready = Panel::ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app, [])
-        failing = Panel::ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app(checks: { "db" => -> { false } }), [])
+        failing = Panel::ServiceInfo.build("catalogo", "/catalogo", PanelFakes.catalogo_app(checks: { "db" => lambda {
+          false
+        } }), [])
 
-        assert ready.ready?
-        refute ready.failing?
-        assert failing.failing?
+        assert_predicate ready, :ready?
+        refute_predicate ready, :failing?
+        assert_predicate failing, :failing?
       end
 
       def test_openapi_link_has_the_prefix_and_default_path

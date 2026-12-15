@@ -5,15 +5,18 @@ module BenchReport
 
   def self.table(frameworks)
     rows = frameworks.flat_map do |framework, scenarios|
-      scenarios.map { |scenario, numbers| [framework, scenario, numbers["rps"], numbers["p99_ms"], numbers["allocations"]] }
+      scenarios.map do |scenario, numbers|
+        [framework, scenario, numbers["rps"], numbers["p99_ms"], numbers["allocations"]]
+      end
     end
     format_rows([HEADERS, *rows.map { |row| row.map(&:to_s) }])
   end
 
   def self.comparison(rows)
-    headers = ["scenario", "metric", "baseline", "current", "change", "regression"]
+    headers = %w[scenario metric baseline current change regression]
     body = rows.map do |row|
-      [row.scenario, row.metric, row.baseline.to_s, row.current.to_s, percent(row.change), row.regressed ? "SIM" : "não"]
+      [row.scenario, row.metric, row.baseline.to_s, row.current.to_s, percent(row.change),
+       row.regressed ? "SIM" : "não"]
     end
     format_rows([headers, *body])
   end

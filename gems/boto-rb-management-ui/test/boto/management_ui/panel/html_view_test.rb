@@ -98,15 +98,15 @@ module Boto
       def test_only_the_first_environment_is_open
         html = render(PanelFakes.page)
 
-        assert_equal 1, html.scan(/<details class="service__env" open>/).size
-        assert_equal 2, html.scan(/<details class="service__env">/).size
+        assert_equal 1, html.scan('<details class="service__env" open>').size
+        assert_equal 2, html.scan('<details class="service__env">').size
       end
 
       def test_each_service_is_a_closed_accordion_with_its_links_out_of_the_summary
         html = render(PanelFakes.page)
         summary = html[%r{<summary class="service__head">.*?</summary>}m]
 
-        assert_equal 3, html.scan(/<details class="service">/).size
+        assert_equal 3, html.scan('<details class="service">').size
         refute_includes summary, "<a "
         assert_includes summary, "<h2 class=\"service__name\">"
       end

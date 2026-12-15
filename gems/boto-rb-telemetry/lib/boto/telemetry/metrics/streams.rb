@@ -56,8 +56,8 @@ module Boto
         private
 
         def series(route)
-          @series[route] ||= Series.new(COUNTERS.to_h { [_1, 0] }, REJECTIONS.to_h { [_1, 0] },
-                                        CLOSINGS.to_h { [_1, 0] }, Histogram.new)
+          @series[route] ||= Series.new(COUNTERS.to_h { [it, 0] }, REJECTIONS.to_h { [it, 0] },
+                                        CLOSINGS.to_h { [it, 0] }, Histogram.new)
         end
 
         # An unknown reason is ignored: the core's reasons are fixed, and a new one should not add a key per batch.
@@ -70,7 +70,7 @@ module Boto
         end
 
         def quiet?(current)
-          current.duration.empty? && [current.counts, current.rejected, current.closed].all? { _1.values.all?(&:zero?) }
+          current.duration.empty? && [current.counts, current.rejected, current.closed].all? { it.values.all?(&:zero?) }
         end
 
         def take_row(route, current)

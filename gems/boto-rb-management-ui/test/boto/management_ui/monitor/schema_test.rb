@@ -54,7 +54,7 @@ module Boto
           end
 
           error = SqlStore.new(database: @database).errors("pedidos").first
-          assert_equal ["old", "server"], [error["fingerprint"], error["source"]]
+          assert_equal %w[old server], [error["fingerprint"], error["source"]]
           assert_includes @database.schema.columns(:boto_monitor_series).map(&:name), :metric
         end
 
@@ -65,7 +65,7 @@ module Boto
         end
 
         def applied_files
-          @database.query(Schema::CONTROL_TABLE).all.map { _1[:filename] }.sort
+          @database.query(Schema::CONTROL_TABLE).all.map { it[:filename] }.sort
         end
 
         def insert_old_error

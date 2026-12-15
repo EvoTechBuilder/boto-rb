@@ -37,7 +37,8 @@ class SecuritySecretKeyTest < Minitest::Test
       Boto::Security::SecretKey.secret(env: {}, environment: "production")
     end
 
-    assert_includes error.message, "BOTO_SECRET_KEY (or secret_key in the project's credentials) is required outside development"
+    assert_includes error.message,
+                    "BOTO_SECRET_KEY (or secret_key in the project's credentials) is required outside development"
     assert_includes error.message, "ruby -rsecurerandom -e 'puts SecureRandom.hex(32)'"
   end
 

@@ -76,7 +76,7 @@ class SenderTest < Minitest::Test
     sender.stop
 
     assert_equal 1, http.calls.size
-    refute sender.thread.alive?
+    refute_predicate sender.thread, :alive?
   end
 
   def test_stop_without_start_does_nothing

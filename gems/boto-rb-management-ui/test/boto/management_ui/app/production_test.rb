@@ -27,7 +27,7 @@ module Boto
           @store = store
         end
 
-        def store = @store
+        attr_reader :store
       end
 
       def setup
@@ -111,7 +111,7 @@ module Boto
         PanelFakes.context(apps: {}, ports: {})
       end
 
-      def basic(user, password) = "Basic #{["#{user}:#{password}"].pack("m0")}"
+      def basic(user, password) = "Basic #{["#{user}:#{password}"].pack('m0')}"
     end
   end
 end

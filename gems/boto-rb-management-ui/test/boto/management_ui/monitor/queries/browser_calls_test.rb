@@ -13,7 +13,9 @@ module Boto
 
             calls = BrowserCalls.new(rows).call
 
-            assert_equal [["productsList", 9], ["ordersShow", 4]], calls.map { |call| [call["operation"], call["calls"]] }
+            assert_equal [["productsList", 9], ["ordersShow", 4]], calls.map { |call|
+              [call["operation"], call["calls"]]
+            }
           end
 
           def test_the_latency_comes_from_the_summed_buckets_in_seconds
@@ -33,7 +35,7 @@ module Boto
 
           def test_service_p95_is_the_p95_of_the_route_series_of_the_same_operation
             routes = [route_row("status" => 200), route_row("status" => 500),
-                      route_row("operation" => "productsList", "buckets" => [0] * 14 + [1])]
+                      route_row("operation" => "productsList", "buckets" => ([0] * 14) + [1])]
 
             call = BrowserCalls.new([call_row], routes_by_ref: { "pedidos" => routes }).call.first
 
@@ -42,7 +44,7 @@ module Boto
           end
 
           def test_service_p95_leaves_the_head_requests_out
-            routes = [route_row, route_row("verb" => "HEAD", "buckets" => [0] * 14 + [50])]
+            routes = [route_row, route_row("verb" => "HEAD", "buckets" => ([0] * 14) + [50])]
 
             call = BrowserCalls.new([call_row], routes_by_ref: { "pedidos" => routes }).call.first
 
@@ -53,7 +55,8 @@ module Boto
             other_operation = [route_row("operation" => "productsList")]
 
             assert_nil BrowserCalls.new([call_row]).call.first["service_p95"]
-            assert_nil BrowserCalls.new([call_row], routes_by_ref: { "pedidos" => other_operation }).call.first["service_p95"]
+            assert_nil BrowserCalls.new([call_row],
+                                        routes_by_ref: { "pedidos" => other_operation }).call.first["service_p95"]
             assert_nil BrowserCalls.new([call_row], routes_by_ref: { "outro" => [route_row] }).call.first["service_p95"]
           end
 

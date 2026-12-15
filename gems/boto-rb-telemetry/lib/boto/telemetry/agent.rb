@@ -35,8 +35,8 @@ module Boto
         @traces = Tracing::TraceBuffer.new
         @browser = Browser::Collector.new(routes: browser_routes, traces: @traces) if browser_routes
         @batch = Delivery::Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
-                           collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
-                           runtime: Metrics::Runtime.new(pool:), browser: @browser, streams:)
+                                     collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
+                                     runtime: Metrics::Runtime.new(pool:), browser: @browser, streams:)
         @built = false
         @skip_last_batch = false
       end
@@ -147,7 +147,7 @@ module Boto
       def new_trace(env, started_at, context = Tracing::TraceContext.parse(env[TRACEPARENT_KEY]))
         trace_id, parent_id, parent_sampled = context || [Tracing::TraceContext.new_trace_id, nil, false]
         Tracing::Trace.new(trace_id:, parent_id:, verb: env[METHOD_KEY], path: env[PATH_KEY],
-                  started_at:, clock: Tracing::Current::CLOCK, outbound: @outbound, parent_sampled:)
+                           started_at:, clock: Tracing::Current::CLOCK, outbound: @outbound, parent_sampled:)
       end
     end
   end

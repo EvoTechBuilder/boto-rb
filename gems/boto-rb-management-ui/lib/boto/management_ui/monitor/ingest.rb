@@ -67,8 +67,8 @@ module Boto
           [202, {}, []]
         rescue TooLarge
           error(413, "payload too large")
-        rescue BatchSchema::Invalid => failure
-          error(400, failure.message)
+        rescue BatchSchema::Invalid => e
+          error(400, e.message)
         rescue JSON::ParserError, Zlib::Error
           error(400, "body is not valid JSON or gzip")
         end

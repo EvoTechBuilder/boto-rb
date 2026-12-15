@@ -63,7 +63,7 @@ module Boto
         mounts = [["catalogo", "/contas", @catalogo], ["pedidos", "/pedidos", @pedidos],
                   ["painel", "/painel", PanelFakes::Frontend.new]]
         gateway = PanelFakes.run_app(PanelFakes::Gateway, port: 3000,
-                                     plugins: [PanelFakes.gateway_plugin(mounts)])
+                                                          plugins: [PanelFakes.gateway_plugin(mounts)])
         PanelFakes.context(apps: { "gateway" => gateway, "catalogo" => @catalogo, "pedidos" => @pedidos },
                            ports: { "gateway" => 3000, "catalogo" => 4101, "pedidos" => 4102, "painel" => 4103 },
                            gateways: { "gateway" => %w[catalogo pedidos painel] })

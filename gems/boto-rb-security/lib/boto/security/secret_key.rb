@@ -24,6 +24,7 @@ module Boto
       def self.secret(env:, environment:, credentials: nil, generate: GENERATE)
         value = env[ENV_NAME]
         return value unless value.nil? || value.empty?
+
         stored = credentials&.dig(CREDENTIALS_KEY)
         return stored if stored.is_a?(String) && !stored.empty?
         return generate.call if environment.to_s == DEVELOPMENT

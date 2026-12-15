@@ -43,7 +43,8 @@ module Boto
                                    ports: run_context.ports.merge("board" => 5173))
         board = ServiceList.new(context, frontend_check: answering(5173)).entries.last
 
-        assert_equal ["board", "spa", 5173, HealthProbe::READY], [board.name, board.type, board.port, board.health.status]
+        assert_equal ["board", "spa", 5173, HealthProbe::READY],
+                     [board.name, board.type, board.port, board.health.status]
         assert_equal Tabs::SPA_SUBTABS, board.tabs
         assert_nil board.openapi
         assert_empty board.routes
@@ -53,7 +54,7 @@ module Boto
         context = run_context.with(ports: run_context.ports.merge("board" => 5173))
         board = ServiceList.new(context, frontend_check: answering(5173)).entries.last
 
-        assert_equal ["board", "spa"], [board.name, board.type]
+        assert_equal %w[board spa], [board.name, board.type]
         assert_nil board.random_port
         assert_empty board.env
         assert_empty board.tabs
@@ -62,7 +63,8 @@ module Boto
       def test_a_spa_behind_the_gateway_gets_its_address
         board_mount = ["board", "/board", PanelFakes.frontend]
         catalogo = PanelFakes.catalogo_app(port: 4101)
-        gateway = PanelFakes.run_app(PanelFakes::Gateway, port: 3000, plugins: [PanelFakes.gateway_plugin([board_mount])])
+        gateway = PanelFakes.run_app(PanelFakes::Gateway, port: 3000,
+                                                          plugins: [PanelFakes.gateway_plugin([board_mount])])
         context = PanelFakes.context(apps: { "gateway" => gateway, "catalogo" => catalogo },
                                      ports: { "gateway" => 3000, "catalogo" => 4101, "board" => 5173 },
                                      gateways: { "gateway" => ["board"] })
@@ -102,7 +104,7 @@ module Boto
 
       def gateway_app(catalogo)
         PanelFakes.run_app(PanelFakes::Gateway, port: 3000,
-                           plugins: [PanelFakes.gateway_plugin([["catalogo", "/contas", catalogo]])])
+                                                plugins: [PanelFakes.gateway_plugin([["catalogo", "/contas", catalogo]])])
       end
     end
   end

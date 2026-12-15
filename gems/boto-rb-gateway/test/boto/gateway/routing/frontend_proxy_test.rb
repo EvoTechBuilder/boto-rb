@@ -62,7 +62,7 @@ module Boto
       end
 
       def test_answers_frontend_so_the_management_ui_lists_it_as_a_frontend
-        assert Routing::FrontendProxy.new("http://127.0.0.1:1").frontend?
+        assert_predicate Routing::FrontendProxy.new("http://127.0.0.1:1"), :frontend?
       end
 
       def test_forwards_the_whole_path_and_query
@@ -164,8 +164,8 @@ module Boto
 
       private
 
-      def with_canned_server(**options)
-        server = CannedServer.new(**options)
+      def with_canned_server(**)
+        server = CannedServer.new(**)
         yield server.url
       ensure
         server&.close

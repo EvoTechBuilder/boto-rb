@@ -45,7 +45,7 @@ module Boto
 
     def header(env, name) = env[rack_key(name)]
 
-    def rack_key(name) = "HTTP_#{name.upcase.tr("-", "_")}"
+    def rack_key(name) = "HTTP_#{name.upcase.tr('-', '_')}"
 
     def secure_compare(given, expected) = Boto::Security::Secrets.equal?(given, expected)
 

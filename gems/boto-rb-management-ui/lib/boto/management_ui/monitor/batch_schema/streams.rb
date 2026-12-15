@@ -21,7 +21,7 @@ module Boto
             data = stringify(item, "streams route")
             { "route" => text(data["route"], "streams route", max: MAX_PATH_LENGTH) }
               .merge(counters(data), "rejected" => reasons(data["rejected"], "rejected", STREAM_REJECTIONS),
-                     "closed" => reasons(data["closed"], "closed", STREAM_CLOSINGS), "duration" => duration(data["duration"]))
+                                     "closed" => reasons(data["closed"], "closed", STREAM_CLOSINGS), "duration" => duration(data["duration"]))
           end
 
           def self.counters(data)

@@ -3,7 +3,6 @@
 require "test_helper"
 require "json"
 require "rack/mock"
-require "set"
 
 # The batch the real :telemetry agent builds from browser events must pass the gateway's schema. Each gem tests its
 # own side; this test holds the two sides to one contract (a decimal sum once slipped between them).
@@ -32,10 +31,10 @@ class BrowserBatchContractTest < Minitest::Test
   def test_a_browser_batch_of_the_agent_passes_the_schema
     validated = validated_batch
 
-    assert_equal %w[CLS INP LCP views], validated["pages"].map { _1["metric"] }.uniq.sort
-    assert_equal ["UsersShow"], validated["browser_calls"].map { _1["operation"] }
-    assert_equal ["TypeError"], validated["browser_errors"].map { _1["class"] }
-    assert_includes validated["traces"].flat_map { |trace| trace["spans"].map { _1["kind"] } }, "fetch"
+    assert_equal %w[CLS INP LCP views], validated["pages"].map { it["metric"] }.uniq.sort
+    assert_equal ["UsersShow"], validated["browser_calls"].map { it["operation"] }
+    assert_equal ["TypeError"], validated["browser_errors"].map { it["class"] }
+    assert_includes validated["traces"].flat_map { |trace| trace["spans"].map { it["kind"] } }, "fetch"
   end
 
   def test_the_pages_json_of_the_batch_has_the_official_ratings
@@ -43,8 +42,8 @@ class BrowserBatchContractTest < Minitest::Test
     store = Boto::ManagementUi::Monitor::MemoryStore.new(clock: clock)
     store.ingest(validated_batch, received_at: clock.now)
     routes = Boto::ManagementUi::Monitor::Queries.new(store: store, clock: clock)
-                                            .pages(service: SERVICE, period: PERIOD)["routes"]
-                                            .to_h { |route| [route["route"], route["vitals"]] }
+                                                 .pages(service: SERVICE, period: PERIOD)["routes"]
+                                                 .to_h { |route| [route["route"], route["vitals"]] }
 
     cls = routes.fetch("/pedidos/:id").fetch("CLS")
     assert_in_delta 0.14, cls["p75"], 0.01
@@ -74,7 +73,7 @@ class BrowserBatchContractTest < Minitest::Test
     POSTS.each { |route, events| rum.call(rum_env(route, events)) }
     agent.flush
     agent.stop
-    batches.find { _1[:pages]&.any? }
+    batches.find { it[:pages]&.any? }
   end
 
   def build_agent(transport)

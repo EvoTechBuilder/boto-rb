@@ -29,7 +29,7 @@ module Boto
           MonitorDatabase.insert(@database, :boto_monitor_series, row.except(:id))
           ingest
 
-          counts = @database.query(:boto_monitor_series).where(kind: "routes").all.sum { _1[:count] }
+          counts = @database.query(:boto_monitor_series).where(kind: "routes").all.sum { it[:count] }
           assert_equal 3 * BatchFixture.route["count"], counts
         end
 
@@ -109,13 +109,14 @@ module Boto
 
           @store.purge(before_metrics: MINUTE_START + 180, before_traces: MINUTE_START + 180)
 
-          minutes = @store.series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600).map { |row| row["minute"] }
+          minutes = @store.series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600).map do |row|
+            row["minute"]
+          end
           assert_equal [MINUTE_START + 300], minutes.uniq
           assert_equal [hex_id(2)], @store.traces("pedidos", limit: 10).map { |trace| trace["trace_id"] }
           assert_empty @store.errors("pedidos")
           assert_equal ["pedidos-7c9f-1"], @store.instances("pedidos").map { |info| info["instance"] }
         end
-
       end
 
       class SqlStorePostgresTest < Minitest::Test

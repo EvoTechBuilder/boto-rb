@@ -78,7 +78,7 @@ class BrowserCollectorTest < Minitest::Test
     rows = @collector.drain[:browser_calls].sort_by { |row| row[:status].to_i }
 
     assert_equal [[nil, 1, 5.0], [200, 2, 100.0]], rows.map { |row| [row[:status], row[:count], row[:sum]] }
-    assert_equal ["pedidos", "ordersShow"], [rows.first[:ref], rows.first[:operation]]
+    assert_equal %w[pedidos ordersShow], [rows.first[:ref], rows.first[:operation]]
   end
 
   def test_error_groups_by_fingerprint_with_digits_folded_and_the_line_of_the_source
@@ -111,7 +111,8 @@ class BrowserCollectorTest < Minitest::Test
     trace_hash = @traces.drain.first
     spans = trace_hash[:spans].map { |span| [span[:kind], span[:name], span[:duration], span[:id]] }
 
-    assert_equal [TRACE_ID, nil, "/pedidos/:id", 200], [trace_hash[:trace_id], trace_hash[:parent_id], trace_hash[:route], trace_hash[:status]]
+    assert_equal [TRACE_ID, nil, "/pedidos/:id", 200],
+                 [trace_hash[:trace_id], trace_hash[:parent_id], trace_hash[:route], trace_hash[:status]]
     assert_equal "sample", trace_hash[:reason]
     assert_equal Time.at(1_730_000_000).utc.iso8601, trace_hash[:started_at]
     assert_equal [["browser", "/pedidos/:id", 0.062, nil], ["fetch", "pedidos.ordersShow", 0.062, SPAN_ID]], spans

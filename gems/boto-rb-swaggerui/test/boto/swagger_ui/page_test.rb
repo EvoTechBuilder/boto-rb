@@ -73,5 +73,4 @@ class PageTest < Minitest::Test
   def page(title: "Pedidos API", document_url: "/docs/openapi.json", versions: [])
     Boto::SwaggerUi::Page.new(title: title, document_url: document_url, assets_path: ASSETS_PATH, versions: versions)
   end
-
 end

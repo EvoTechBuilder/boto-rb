@@ -80,7 +80,7 @@ class SecuritySessionCipherTest < Minitest::Test
     clock = Struct.new(:now).new(Time.at(NOW))
     token = cipher(clock: clock).seal(DATA)
 
-    clock.now = Time.at(NOW + 10 * 365 * 24 * 3600)
+    clock.now = Time.at(NOW + (10 * 365 * 24 * 3600))
 
     assert_equal DATA, cipher(clock: clock).unseal(token)
   end

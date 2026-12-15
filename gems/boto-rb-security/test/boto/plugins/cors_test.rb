@@ -117,8 +117,8 @@ class Boto::Plugins::CorsTest < Minitest::Test
 
   private
 
-  def plugin(**options)
-    Boto::Plugins::Cors.new(env_name: "production", **options)
+  def plugin(**)
+    Boto::Plugins::Cors.new(env_name: "production", **)
   end
 
   def env_for(**options)

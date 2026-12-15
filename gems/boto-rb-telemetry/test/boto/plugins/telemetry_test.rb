@@ -61,15 +61,15 @@ class TelemetryPluginTest < Minitest::Test
     @database.disconnect
   end
 
-  def plugin(env: {}, env_name: "production", **options)
+  def plugin(env: {}, env_name: "production", **)
     built = Boto::Plugins::Telemetry.new(env_name:, project_dir: PROJECT_DIR, env: Boto::Env.new(env),
-                                         output: @output, **options)
+                                         output: @output, **)
     @plugins << built
     built
   end
 
-  def started(**options)
-    plugin(**options).tap(&:start)
+  def started(**)
+    plugin(**).tap(&:start)
   end
 
   def batches
@@ -95,11 +95,11 @@ class TelemetryPluginTest < Minitest::Test
     telemetry.agent.flush
 
     assert_equal 1, batches.last[:streams][:open]
-    assert_equal [["/users/:id", true]], batches.last[:streams][:routes].map { [_1[:route], _1[:resumed] == 1] }
+    assert_equal [["/users/:id", true]], batches.last[:streams][:routes].map { [it[:route], it[:resumed] == 1] }
   end
 
-  def collecting(**options)
-    plugin(log: false, transport: ->(batch) { batches << batch }, **options).tap do |built|
+  def collecting(**)
+    plugin(log: false, transport: ->(batch) { batches << batch }, **).tap do |built|
       built.attach(RoutesApp.new([USERS_SHOW], "Pedidos"))
       built.start
     end
@@ -404,7 +404,7 @@ class TelemetryPluginTest < Minitest::Test
       telemetry.call(rum_env(body), answering(200))
       telemetry.agent.flush
 
-      assert_equal [["pedidos", "ordersShow"]], batches.last[:browser_calls].map { |row| [row[:ref], row[:operation]] }
+      assert_equal [%w[pedidos ordersShow]], batches.last[:browser_calls].map { |row| [row[:ref], row[:operation]] }
     end
   end
 
@@ -473,9 +473,12 @@ class TelemetryPluginTest < Minitest::Test
 
   PluginsApp = Struct.new(:route_labels, :title, :plugins)
 
-  def built_with_project(dir, **options)
+  def built_with_project(dir, **)
     Boto::Plugins::Telemetry.new(env_name: "production", project_dir: dir, env: Boto::Env.new({}),
-                                 output: @output, transport: ->(batch) { batches << batch }, log: false, **options)
-      .tap { |built| @plugins << built; built.attach(RoutesApp.new([USERS_SHOW], "Pedidos")) }
+                                 output: @output, transport: ->(batch) { batches << batch }, log: false, **)
+                            .tap do |built|
+      @plugins << built
+      built.attach(RoutesApp.new([USERS_SHOW], "Pedidos"))
+    end
   end
 end

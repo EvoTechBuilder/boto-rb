@@ -59,8 +59,8 @@ class RequestLogTest < Minitest::Test
   end
 
   def test_rounds_duration_to_one_decimal_as_float
-    assert_equal 12.4, JSON.parse(line(duration: 0.0124))["duration_ms"]
-    assert_equal 12.0, JSON.parse(line(duration: 0.012))["duration_ms"]
+    assert_in_delta(12.4, JSON.parse(line(duration: 0.0124))["duration_ms"])
+    assert_in_delta(12.0, JSON.parse(line(duration: 0.012))["duration_ms"])
   end
 
   def test_escapes_quotes_backslashes_and_control_characters_from_the_client

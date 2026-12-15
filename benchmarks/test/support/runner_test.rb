@@ -56,8 +56,18 @@ class BenchRunnerTest < Minitest::Test
 
   # Runs with db_auth_redis, io_concurrently, hello_telemetry and the web scenarios left out and db_repository in, so
   # the combination count is COMBINATIONS.
-  def run_without_redis(**options)
-    without_redis { with_data { without_concurrently { without_telemetry { without_web { build_runner(**options).run } } } } }
+  def run_without_redis(**)
+    without_redis do
+      with_data do
+        without_concurrently do
+          without_telemetry do
+            without_web do
+              build_runner(**).run
+            end
+          end
+        end
+      end
+    end
   end
 
   def test_prints_header_and_one_progress_line_per_round
@@ -68,7 +78,7 @@ class BenchRunnerTest < Minitest::Test
     assert_equal HEADER, lines.first
     assert_equal TOTAL, lines.size - 1
     assert_equal "[1/#{TOTAL}] boto hello round 1/#{ROUNDS} ... 1000 req/s, p99 12.5 ms\n", lines[1]
-    assert_equal (1..TOTAL).to_a, lines.drop(1).map { |line| line[/\A\[(\d+)\//, 1].to_i }
+    assert_equal (1..TOTAL).to_a, lines.drop(1).map { |line| line[%r{\A\[(\d+)/}, 1].to_i }
     lines.drop(1).each { |line| assert line.end_with?(" 1000 req/s, p99 12.5 ms\n"), line }
   end
 
@@ -104,7 +114,7 @@ class BenchRunnerTest < Minitest::Test
     result = run_without_redis(out: StringIO.new)
 
     assert_nil result["boto"]["io"]["allocations"]
-    assert_equal 1000.0, result["boto"]["io"]["rps"]
+    assert_in_delta(1000.0, result["boto"]["io"]["rps"])
   end
 
   def test_io_concurrently_runs_only_with_concurrency_file
@@ -118,7 +128,15 @@ class BenchRunnerTest < Minitest::Test
 
   def test_db_repository_is_left_out_without_data_gem
     result = without_redis do
-      without_data { without_concurrently { without_telemetry { without_web { build_runner(out: StringIO.new).run } } } }
+      without_data do
+        without_concurrently do
+          without_telemetry do
+            without_web do
+              build_runner(out: StringIO.new).run
+            end
+          end
+        end
+      end
     end
 
     assert_equal %w[hello db db_schema db_auth io], result["boto"].keys
@@ -151,7 +169,15 @@ class BenchRunnerTest < Minitest::Test
   def test_db_auth_redis_runs_with_auth_when_redis_is_available
     load_test = FakeLoadTest.new
     result = with_redis do
-      with_data { without_concurrently { without_telemetry { without_web { build_runner(out: StringIO.new, load_test: load_test).run } } } }
+      with_data do
+        without_concurrently do
+          without_telemetry do
+            without_web do
+              build_runner(out: StringIO.new, load_test: load_test).run
+            end
+          end
+        end
+      end
     end
 
     assert_equal %w[hello db db_schema db_auth db_auth_redis db_repository io], result["boto"].keys

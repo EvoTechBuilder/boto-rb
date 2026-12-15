@@ -16,7 +16,7 @@ class RuntimeTest < Minitest::Test
       assert_equal 431_000_000, reading[:memory]
       assert_equal "cgroup", reading[:memory_source]
       assert_equal 1_073_741_824, reading[:memory_limit]
-      assert_equal 2.0, reading[:cpu_limit]
+      assert_in_delta(2.0, reading[:cpu_limit])
     end
   end
 
@@ -112,12 +112,12 @@ class RuntimeTest < Minitest::Test
   private
 
   # Defaults keep the test host out of it: no real ps, a fixed clock and no pool.
-  def build(cgroup, proc_root, **options)
+  def build(cgroup, proc_root, **)
     defaults = {
-      cgroup_root: cgroup, proc_root: proc_root, ps: ->(_pid) { nil }, cpu_clock: -> { 0.0 },
-      pid: 42, gc: -> { 0 }, pool: -> { nil }
+      cgroup_root: cgroup, proc_root: proc_root, ps: ->(_pid) {}, cpu_clock: -> { 0.0 },
+      pid: 42, gc: -> { 0 }, pool: -> {}
     }
-    Boto::Telemetry::Metrics::Runtime.new(**defaults.merge(options))
+    Boto::Telemetry::Metrics::Runtime.new(**defaults, **)
   end
 
   def with_roots

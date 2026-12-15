@@ -39,14 +39,14 @@ module Boto
           log = PurgeLog.new
           Retention.new(store: log, clock: FakeClock.new(NOW)).run_once
 
-          assert_equal({ before_metrics: NOW - 7 * DAY, before_traces: NOW - 3 * DAY }, log.next_call)
+          assert_equal({ before_metrics: NOW - (7 * DAY), before_traces: NOW - (3 * DAY) }, log.next_call)
         end
 
         def test_windows_can_be_changed
           log = PurgeLog.new
           Retention.new(store: log, clock: FakeClock.new(NOW), metrics_days: 2, traces_days: 1).run_once
 
-          assert_equal({ before_metrics: NOW - 2 * DAY, before_traces: NOW - DAY }, log.next_call)
+          assert_equal({ before_metrics: NOW - (2 * DAY), before_traces: NOW - DAY }, log.next_call)
         end
 
         def test_store_without_purge_is_left_alone

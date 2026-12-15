@@ -46,10 +46,10 @@ class SqlSpansTest < Minitest::Test
   end
 
   def test_the_hook_is_dropped_when_the_last_agent_stops
-    assert Boto::Database::QueryHook.subscribed?
+    assert_predicate Boto::Database::QueryHook, :subscribed?
 
     @agent.stop
-    refute Boto::Database::QueryHook.subscribed?
+    refute_predicate Boto::Database::QueryHook, :subscribed?
     @agent.start
   end
 
@@ -57,6 +57,6 @@ class SqlSpansTest < Minitest::Test
     other = build_agent(sample: 1)
     other.start
     other.stop
-    assert Boto::Database::QueryHook.subscribed?
+    assert_predicate Boto::Database::QueryHook, :subscribed?
   end
 end

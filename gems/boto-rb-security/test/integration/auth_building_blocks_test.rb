@@ -180,7 +180,7 @@ class AuthBuildingBlocksTest < Minitest::Test
     configuration = Boto::Configuration.new(env_name: "production")
                                        .declare_plugin(:rate_limit, limit: 1_000, period: 60, clock: -> { 0 })
                                        .declare_plugin(:auth, strategy: AuthBlocksApp::Auth::UserToken,
-                                                   algorithms: %w[HS256], secret: AuthBlocksApp::SECRET)
+                                                              algorithms: %w[HS256], secret: AuthBlocksApp::SECRET)
     bind_namespace(configuration.plugins)
     Boto::App.new(namespace: AuthBlocksApp, plugins: configuration.plugins, env_name: "production",
                   error_output: StringIO.new)

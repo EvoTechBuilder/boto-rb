@@ -12,7 +12,9 @@ class ErrorsTest < Minitest::Test
 
   def test_same_error_at_the_same_place_adds_up
     errors = new_errors
-    2.times { errors.record(raised_at("operations/orders/create.rb:18"), verb: "POST", route: "/orders", trace_id: "t1") }
+    2.times do
+      errors.record(raised_at("operations/orders/create.rb:18"), verb: "POST", route: "/orders", trace_id: "t1")
+    end
     entries = errors.drain
 
     assert_equal 1, entries.size

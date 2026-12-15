@@ -45,7 +45,7 @@ class RateLimitStoreIntegrationTest < Minitest::Test
   def test_healthy_against_a_real_redis
     store = Boto::Redis::RateLimitStore.new(url: @url)
 
-    assert store.healthy?
+    assert_predicate store, :healthy?
   ensure
     store&.close
   end

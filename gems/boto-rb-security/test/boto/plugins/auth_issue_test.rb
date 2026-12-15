@@ -34,7 +34,7 @@ class Boto::Plugins::AuthIssueTest < Minitest::Test
   def test_expired_token_issued_in_the_past_is_refused_with_401
     past = Struct.new(:now).new(Time.now - 3600)
     token = Boto::Security::Token.issue({ sub: "user-1" }, expires_in: 60, algorithm: "HS256",
-                                        secret: SECRET, clock: past)
+                                                           secret: SECRET, clock: past)
 
     status, _headers, _body = build(strategy: :jwt, algorithms: ["HS256"], secret: SECRET).call(
       bearer(token), FORBIDDEN_APP
@@ -75,8 +75,8 @@ class Boto::Plugins::AuthIssueTest < Minitest::Test
 
   private
 
-  def build(**options)
-    AUTH.new(env_name: "production", **options)
+  def build(**)
+    AUTH.new(env_name: "production", **)
   end
 
   def bearer(token)

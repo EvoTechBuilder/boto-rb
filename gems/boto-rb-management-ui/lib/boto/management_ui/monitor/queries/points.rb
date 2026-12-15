@@ -51,7 +51,7 @@ module Boto
             per_minute = group(rows) { |row| row["minute"].to_i }
             last = Period.minute_floor(now)
             Array.new(SPARK_MINUTES) do |index|
-              per_minute.fetch(last - (SPARK_MINUTES - 1 - index) * SECONDS_PER_MINUTE, empty)["count"]
+              per_minute.fetch(last - ((SPARK_MINUTES - 1 - index) * SECONDS_PER_MINUTE), empty)["count"]
             end
           end
         end

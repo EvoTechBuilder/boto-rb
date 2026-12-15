@@ -29,14 +29,15 @@ module Boto
 
         load!
         Boto::Security::Token.issue(claims, expires_in: expires_in, algorithm: algorithm, secret: @key,
-                                    issuer: issuer, audience: audience)
+                                            issuer: issuer, audience: audience)
       end
 
       private
 
       attr_reader :key, :issuer, :audience
 
-      def configure(algorithms:, secret: nil, public_key: nil, issuer: nil, audience: nil, leeway: 0, realm: DEFAULT_REALM)
+      def configure(algorithms:, secret: nil, public_key: nil, issuer: nil, audience: nil, leeway: 0,
+                    realm: DEFAULT_REALM)
         @algorithms = validate_algorithms(algorithms)
         raise ArgumentError, "informe secret ou public_key, exatamente um" if secret.nil? == public_key.nil?
 
@@ -71,7 +72,7 @@ module Boto
         unless algorithms.is_a?(Array) && !algorithms.empty? && algorithms.all?(String)
           raise ArgumentError, "algorithms deve ser um Array não vazio de Strings"
         end
-        raise ArgumentError, "o algoritmo 'none' não é aceito" if algorithms.any? { _1.casecmp?(NONE_ALGORITHM) }
+        raise ArgumentError, "o algoritmo 'none' não é aceito" if algorithms.any? { it.casecmp?(NONE_ALGORITHM) }
 
         Boto::Security::Secrets.frozen_copy(algorithms)
       end

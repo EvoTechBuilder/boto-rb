@@ -20,7 +20,8 @@ class SqlTest < Minitest::Test
   end
 
   def test_keeps_booleans_and_null
-    assert_equal "UPDATE t SET a = ?, b = TRUE, c = NULL, d = FALSE", Sql.normalize("UPDATE t SET a = 1, b = TRUE, c = NULL, d = FALSE")
+    assert_equal "UPDATE t SET a = ?, b = TRUE, c = NULL, d = FALSE",
+                 Sql.normalize("UPDATE t SET a = 1, b = TRUE, c = NULL, d = FALSE")
   end
 
   def test_collapses_whitespace_and_collapses_in_lists_of_strings
@@ -34,7 +35,7 @@ class SqlTest < Minitest::Test
   end
 
   def test_truncates_long_statements_to_the_limit_with_ellipsis
-    sql = "SELECT #{"a" * 3000}"
+    sql = "SELECT #{'a' * 3000}"
     normalized = Sql.normalize(sql)
 
     assert_equal Sql::MAX_LENGTH + Sql::ELLIPSIS.length, normalized.length

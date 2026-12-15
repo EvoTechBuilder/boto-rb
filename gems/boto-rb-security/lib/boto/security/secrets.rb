@@ -23,7 +23,7 @@ module Boto
       def self.frozen_copy(value)
         case value
         when String then value.dup.freeze
-        when Array then value.map { frozen_copy(_1) }.freeze
+        when Array then value.map { frozen_copy(it) }.freeze
         when Hash then value.to_h { |key, item| [frozen_copy(key), frozen_copy(item)] }.freeze
         else value
         end

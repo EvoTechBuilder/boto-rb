@@ -45,13 +45,21 @@ module Boto
         end
 
         def validate_sample(sample)
-          raise ArgumentError, "sample must be a number between 0 and 1, got #{sample.inspect}" unless sample.is_a?(Numeric) && sample.between?(0, 1)
+          unless sample.is_a?(Numeric) && sample.between?(
+            0, 1
+          )
+            raise ArgumentError,
+                  "sample must be a number between 0 and 1, got #{sample.inspect}"
+          end
 
           sample
         end
 
         def validate_slow(slow)
-          raise ArgumentError, "slow must be a positive number of seconds, got #{slow.inspect}" unless slow.is_a?(Numeric) && slow.positive?
+          unless slow.is_a?(Numeric) && slow.positive?
+            raise ArgumentError,
+                  "slow must be a positive number of seconds, got #{slow.inspect}"
+          end
 
           slow
         end

@@ -28,7 +28,7 @@ module BenchLoadTest
       return read_output(command, reader, waiter) if waiter.join(timeout)
 
       abort_group(waiter, reader)
-      raise TimeoutError, "#{command.join(" ")} excedeu #{timeout}s e foi morto"
+      raise TimeoutError, "#{command.join(' ')} excedeu #{timeout}s e foi morto"
     end
   end
 
@@ -88,7 +88,8 @@ module BenchLoadTest
 
     def warm_up(url, request)
       BenchLoadTest.with_optional_file(request.body) do |body_file|
-        BenchLoadTest.capture(command(url, @profile[:warmup], headers: request.headers, body_file:), timeout: CAPTURE_TIMEOUT)
+        BenchLoadTest.capture(command(url, @profile[:warmup], headers: request.headers, body_file:),
+                              timeout: CAPTURE_TIMEOUT)
       end
       nil
     end
@@ -148,7 +149,8 @@ module BenchLoadTest
     def measure(url, request)
       duration = @profile[:duration]
       BenchLoadTest.with_optional_file(lua_script(request)) do |script|
-        parse(BenchLoadTest.capture(command(url, duration, headers: request.headers, script:), timeout: timeout_for(duration)))
+        parse(BenchLoadTest.capture(command(url, duration, headers: request.headers, script:),
+                                    timeout: timeout_for(duration)))
       end
     end
 

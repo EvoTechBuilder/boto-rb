@@ -124,7 +124,8 @@ class HttpSpansTest < Minitest::Test
       trace = traced { async_get(server, "/orders/7") }
 
       assert_equal "GET 127.0.0.1:#{server.port}/orders/:id 200", trace.spans.first.name
-      assert_equal TraceContext.format(TRACE_ID, trace.spans.first.id, true), server.requests.last.headers["traceparent"]
+      assert_equal TraceContext.format(TRACE_ID, trace.spans.first.id, true),
+                   server.requests.last.headers["traceparent"]
     end
   end
 

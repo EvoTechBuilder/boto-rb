@@ -15,17 +15,18 @@ class CollectorTest < Minitest::Test
   def test_head_of_a_get_route_keeps_the_route
     @collector.record_request("HEAD", "/orders/:id", 200, 0.001)
 
-    assert_equal [["HEAD", "/orders/:id"]], @collector.drain[:routes].map { [_1[:verb], _1[:route]] }
+    assert_equal [["HEAD", "/orders/:id"]], @collector.drain[:routes].map { [it[:verb], it[:route]] }
   end
 
   def test_route_series_carry_the_operation_of_their_endpoint
-    collector = Boto::Telemetry::Metrics::Collector.new(routes: [["GET", "/orders/:id", "OrdersShow"], ["POST", "/orders", "OrdersCreate"]])
+    collector = Boto::Telemetry::Metrics::Collector.new(routes: [["GET", "/orders/:id", "OrdersShow"],
+                                                                 ["POST", "/orders", "OrdersCreate"]])
     collector.record_request("GET", "/orders/:id", 200, 0.01)
     collector.record_request("HEAD", "/orders/:id", 200, 0.01)
     collector.record_request("POST", "/orders", 201, 0.3)
     collector.record_request("GET", "/nowhere", 404, 0.01)
 
-    assert_equal ["OrdersShow", "OrdersShow", "OrdersCreate", nil], collector.drain[:routes].map { _1[:operation] }
+    assert_equal ["OrdersShow", "OrdersShow", "OrdersCreate", nil], collector.drain[:routes].map { it[:operation] }
   end
 
   def test_drain_on_a_fresh_collector_is_empty
@@ -130,5 +131,4 @@ class CollectorTest < Minitest::Test
 
     assert_equal 0, allocated
   end
-
 end

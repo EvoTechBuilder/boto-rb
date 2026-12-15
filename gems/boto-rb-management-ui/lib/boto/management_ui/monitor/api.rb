@@ -41,7 +41,7 @@ module Boto
           return error(env, 404, "not found") unless name
 
           period = period_name(env)
-          return error(env, 400, "period must be one of #{Period::SECONDS.keys.join(", ")}") unless period
+          return error(env, 400, "period must be one of #{Period::SECONDS.keys.join(', ')}") unless period
 
           data = @queries.public_send(name, **arguments(name, captures, period))
           data.nil? ? error(env, 404, "not found") : reply(env, 200, data)

@@ -64,20 +64,20 @@ module ScalarVendor
       end
     end
     missing = FILES - contents.keys
-    raise "faltando no tarball: #{missing.join(", ")}" unless missing.empty?
+    raise "faltando no tarball: #{missing.join(', ')}" unless missing.empty?
 
     contents
   end
 
   def license_notice(package)
-    raise "licença inesperada: #{package["license"].inspect}" unless package["license"] == LICENSE_NAME
+    raise "licença inesperada: #{package['license'].inspect}" unless package["license"] == LICENSE_NAME
 
     <<~TEXT
-      #{package.fetch("name")} #{package.fetch("version")}, #{package.fetch("homepage")}
+      #{package.fetch('name')} #{package.fetch('version')}, #{package.fetch('homepage')}
 
       MIT License
 
-      Copyright (c) #{package.fetch("author")}
+      Copyright (c) #{package.fetch('author')}
 
       Permission is hereby granted, free of charge, to any person obtaining a copy
       of this software and associated documentation files (the "Software"), to deal

@@ -46,7 +46,8 @@ class BenchComparisonTest < Minitest::Test
   end
 
   def test_allocation_increase_regresses
-    assert_equal ["allocations"], regressed_metrics(document(hello: numbers(allocations: 101.0)), document(hello: numbers))
+    assert_equal ["allocations"],
+                 regressed_metrics(document(hello: numbers(allocations: 101.0)), document(hello: numbers))
   end
 
   def test_allocation_decrease_passes
@@ -62,7 +63,7 @@ class BenchComparisonTest < Minitest::Test
   def test_db_schema_missing_in_baseline_is_skipped
     current = document(hello: numbers, db_schema: numbers(rps: 1.0))
     baseline = document(hello: numbers)
-    assert_empty rows_for(current, baseline).select { _1.scenario == "db_schema" }
+    assert_empty rows_for(current, baseline).select { it.scenario == "db_schema" }
     assert_empty regressed_metrics(current, baseline)
   end
 
@@ -82,7 +83,9 @@ class BenchComparisonTest < Minitest::Test
   end
 
   def test_change_is_relative_to_baseline
-    row = rows_for(document(hello: numbers(rps: 1100.0)), document(hello: numbers)).find { _1.metric == "rps" && _1.scenario == "hello" }
+    row = rows_for(document(hello: numbers(rps: 1100.0)), document(hello: numbers)).find do
+      it.metric == "rps" && it.scenario == "hello"
+    end
     assert_in_delta 0.1, row.change
   end
 end

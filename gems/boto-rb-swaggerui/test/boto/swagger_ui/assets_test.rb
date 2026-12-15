@@ -9,6 +9,11 @@ class AssetsTest < Minitest::Test
   JS_TYPE = "text/javascript; charset=utf-8"
   SVG_TYPE = "image/svg+xml"
 
+  def teardown
+    FileUtils.remove_entry(@fake_vendor_dir) if @fake_vendor_dir
+    FileUtils.remove_entry(@fake_brand_dir) if @fake_brand_dir
+  end
+
   def test_load_reads_vendored_and_brand_files
     assets = Boto::SwaggerUi::Assets.load
 
@@ -56,11 +61,6 @@ class AssetsTest < Minitest::Test
     assert_equal [JS_TYPE, "preset-body"], assets.fetch("swagger-ui-standalone-preset.js")
     assert_equal [CSS_TYPE, "brand-css"], assets.fetch("boto.css")
     assert_equal [SVG_TYPE, "brand-svg"], assets.fetch("ruby.svg")
-  end
-
-  def teardown
-    FileUtils.remove_entry(@fake_vendor_dir) if @fake_vendor_dir
-    FileUtils.remove_entry(@fake_brand_dir) if @fake_brand_dir
   end
 
   private

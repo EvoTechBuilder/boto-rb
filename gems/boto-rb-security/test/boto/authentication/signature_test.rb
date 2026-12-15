@@ -8,8 +8,8 @@ class Boto::Authentication::SignatureTest < Minitest::Test
   BODY = '{"event":"order.created"}'
   NOW = 1_700_000_000
 
-  def strategy(**options)
-    Boto::Authentication::Signature.new(**{ secret: SECRET }.merge(options))
+  def strategy(**)
+    Boto::Authentication::Signature.new(secret: SECRET, **)
   end
 
   def env_for(body: BODY, headers: {})
@@ -102,7 +102,7 @@ class Boto::Authentication::SignatureTest < Minitest::Test
       @io = StringIO.new(content)
     end
 
-    def read(*args) = @io.read(*args)
+    def read(*) = @io.read(*)
   end
 
   def test_tolerance_accepts_timestamp_inside_window
@@ -156,14 +156,20 @@ class Boto::Authentication::SignatureTest < Minitest::Test
 
   def test_lambda_secret_is_not_read_on_new
     reads = []
-    Boto::Authentication::Signature.new(secret: -> { reads << :read; SECRET })
+    Boto::Authentication::Signature.new(secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     assert_empty reads
   end
 
   def test_load_reads_lambda_secret_once
     reads = []
-    verifier = Boto::Authentication::Signature.new(secret: -> { reads << :read; SECRET })
+    verifier = Boto::Authentication::Signature.new(secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     assert_same verifier, verifier.load!
     verifier.load!
@@ -173,7 +179,10 @@ class Boto::Authentication::SignatureTest < Minitest::Test
 
   def test_first_call_loads_lambda_secret_when_not_loaded
     reads = []
-    verifier = Boto::Authentication::Signature.new(secret: -> { reads << :read; SECRET })
+    verifier = Boto::Authentication::Signature.new(secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     assert_equal({ signed: true }, verifier.call(env_for(headers: { "HTTP_X_SIGNATURE" => hmac(BODY) })))
     assert_equal 1, reads.size

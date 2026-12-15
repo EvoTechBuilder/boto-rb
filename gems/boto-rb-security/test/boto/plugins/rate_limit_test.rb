@@ -242,9 +242,9 @@ class Boto::Plugins::RateLimitTest < Minitest::Test
     def healthy? = @answer
   end
 
-  def build_plugin(**options)
+  def build_plugin(**)
     Boto::Plugins::RateLimit.new(
-      env_name: "production", limit: LIMIT, period: PERIOD, clock: @clock, **options
+      env_name: "production", limit: LIMIT, period: PERIOD, clock: @clock, **
     )
   end
 
@@ -258,7 +258,7 @@ class Boto::Plugins::RateLimitTest < Minitest::Test
     assert_equal reset.to_s, response.headers["ratelimit-reset"]
   end
 
-  def assert_invalid(**options)
-    assert_raises(ArgumentError) { build_plugin(**options) }
+  def assert_invalid(**)
+    assert_raises(ArgumentError) { build_plugin(**) }
   end
 end

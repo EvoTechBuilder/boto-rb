@@ -76,15 +76,15 @@ module Boto
         "boto.css" => [CSS, IMMUTABLE],
         "initializer.js" => [JS, NO_CACHE]
       }.freeze
-      BASIC_AUTH = { "HTTP_AUTHORIZATION" => "Basic #{["admin:secret"].pack("m0")}" }.freeze
+      BASIC_AUTH = { "HTTP_AUTHORIZATION" => "Basic #{['admin:secret'].pack('m0')}" }.freeze
       MOUNT_PREFIX = "/catalogo"
 
-      def scalar(**options)
-        Boto::Plugins::Scalar.new(env_name: "production", **options)
+      def scalar(**)
+        Boto::Plugins::Scalar.new(env_name: "production", **)
       end
 
-      def openapi(**options)
-        Boto::Plugins::OpenAPI.new(env_name: "production", **options)
+      def openapi(**)
+        Boto::Plugins::OpenAPI.new(env_name: "production", **)
       end
 
       def basic_auth
@@ -96,8 +96,8 @@ module Boto
                       error_output: StringIO.new).tap(&:start)
       end
 
-      def versioned_app(**options)
-        app(namespace: ScalarVersionFakes, api_versions: { v1: { deprecated: true } }, **options)
+      def versioned_app(**)
+        app(namespace: ScalarVersionFakes, api_versions: { v1: { deprecated: true } }, **)
       end
 
       def get(application, path, headers = {})
@@ -213,7 +213,7 @@ module Boto
       def test_script_name_prefixes_the_page_and_document_links
         application = app
         body = get(application, "/scalar", "SCRIPT_NAME" => MOUNT_PREFIX).body
-        assert_includes body, %(href="#{MOUNT_PREFIX}#{asset_url("boto.css")}")
+        assert_includes body, %(href="#{MOUNT_PREFIX}#{asset_url('boto.css')}")
         init = get(application, asset_url("initializer.js"), "SCRIPT_NAME" => MOUNT_PREFIX).body
         assert_includes init, %("#{MOUNT_PREFIX}/openapi.json")
       end
@@ -274,7 +274,7 @@ module Boto
 
       def test_another_plugin_on_the_same_path_fails_at_boot
         error = assert_raises(ArgumentError) { app(plugins: [openapi, ScalarFakes::SwaggerUi.new(env_name: "production"), scalar(path: "/docs")]) }
-        assert_match(/already serves \/docs/, error.message)
+        assert_match(%r{already serves /docs}, error.message)
       end
 
       def test_swagger_ui_on_its_own_path_lives_alongside

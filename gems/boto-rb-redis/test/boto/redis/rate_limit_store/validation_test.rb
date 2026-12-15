@@ -51,7 +51,7 @@ class Boto::Redis::RateLimitStore::ValidationTest < Minitest::Test
 
   private
 
-  def new_store(**options)
-    Boto::Redis::RateLimitStore.new(logger: StringIO.new, **options)
+  def new_store(**)
+    Boto::Redis::RateLimitStore.new(logger: StringIO.new, **)
   end
 end

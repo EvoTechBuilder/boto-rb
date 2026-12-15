@@ -153,13 +153,13 @@ class NamedStrategiesTest < Minitest::Test
   def expired_admin_token
     clock = NamedStrategiesShop::PastClock.new(Time.now - NamedStrategiesShop::EXPIRED_BY)
     Boto::Security::Token.issue({ sub: "root" }, expires_in: NamedStrategiesShop::TOKEN_TTL,
-                                algorithm: NamedStrategiesShop::ALGORITHM, secret: NamedStrategiesShop::ADMIN_SECRET,
-                                clock: clock)
+                                                 algorithm: NamedStrategiesShop::ALGORITHM, secret: NamedStrategiesShop::ADMIN_SECRET,
+                                                 clock: clock)
   end
 
   def foreign_token
     Boto::Security::Token.issue({ sub: "root" }, expires_in: NamedStrategiesShop::TOKEN_TTL,
-                                algorithm: NamedStrategiesShop::ALGORITHM, secret: NamedStrategiesShop::OTHER_SECRET)
+                                                 algorithm: NamedStrategiesShop::ALGORITHM, secret: NamedStrategiesShop::OTHER_SECRET)
   end
 
   def get(path, token: nil) = request("GET", path, token: token)

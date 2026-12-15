@@ -39,14 +39,14 @@ module Boto
           unknown = prefixes.keys - services.keys
           return if unknown.empty?
 
-          raise ArgumentError, "#{ERROR_PREFIX}prefixes names #{unknown.map(&:inspect).join(", ")}, which is not a ref"
+          raise ArgumentError, "#{ERROR_PREFIX}prefixes names #{unknown.map(&:inspect).join(', ')}, which is not a ref"
         end
 
         def check_no_frontend_prefix!(prefixes, frontends)
           names = prefixes.keys & frontends.keys
           return if names.empty?
 
-          raise ArgumentError, "#{ERROR_PREFIX}prefixes names #{names.map(&:inspect).join(", ")}, " \
+          raise ArgumentError, "#{ERROR_PREFIX}prefixes names #{names.map(&:inspect).join(', ')}, " \
                                "which is a frontend: it always mounts at its name"
         end
 

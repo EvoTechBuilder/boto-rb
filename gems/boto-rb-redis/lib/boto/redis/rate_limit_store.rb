@@ -56,8 +56,8 @@ module Boto
         window = window_of(now, period)
         count, pttl = Script.run(client, counter_key(key, period, window), ms_until_window_end(now, window, period))
         [count, seconds_from_ms(pttl)]
-      rescue *FAILURES => error
-        handle_failure(error, now, period)
+      rescue *FAILURES => e
+        handle_failure(e, now, period)
       end
 
       # Only FAILURES count as unhealthy, like in increment: any other error is a bug and should surface.
@@ -108,8 +108,14 @@ module Boto
       def validate_options!(prefix, timeout, pool_size, on_error)
         raise ArgumentError, "prefix must be a non-empty String" unless prefix.is_a?(String) && !prefix.empty?
         raise ArgumentError, "timeout must be a positive Numeric" unless timeout.is_a?(Numeric) && timeout.positive?
-        raise ArgumentError, "pool_size must be a positive Integer" unless pool_size.is_a?(Integer) && pool_size.positive?
-        raise ArgumentError, "on_error must be one of #{ON_ERROR_MODES.inspect}" unless ON_ERROR_MODES.include?(on_error)
+        unless pool_size.is_a?(Integer) && pool_size.positive?
+          raise ArgumentError,
+                "pool_size must be a positive Integer"
+        end
+        return if ON_ERROR_MODES.include?(on_error)
+
+        raise ArgumentError,
+              "on_error must be one of #{ON_ERROR_MODES.inspect}"
       end
 
       # Returns [pool, endpoint]. The pool lets concurrent fibers and threads each use their own connection.
@@ -147,11 +153,11 @@ module Boto
       end
 
       def ms_until_window_end(now, window, period)
-        [((window + 1) * period - now) * MS_PER_SECOND, MIN_TTL_MS].max.ceil
+        [(((window + 1) * period) - now) * MS_PER_SECOND, MIN_TTL_MS].max.ceil
       end
 
       def reset_in(now, window, period)
-        [((window + 1) * period - now).ceil, MIN_RESET_SECONDS].max
+        [(((window + 1) * period) - now).ceil, MIN_RESET_SECONDS].max
       end
 
       def seconds_from_ms(pttl)

@@ -13,8 +13,8 @@ class Boto::Authentication::JwtTest < Minitest::Test
     @rsa_key ||= OpenSSL::PKey::RSA.generate(2048)
   end
 
-  def strategy(**options)
-    Boto::Authentication::Jwt.new(**{ algorithms: ["HS256"], secret: SECRET }.merge(options))
+  def strategy(**)
+    Boto::Authentication::Jwt.new(algorithms: ["HS256"], secret: SECRET, **)
   end
 
   def env_with(authorization)
@@ -38,8 +38,8 @@ class Boto::Authentication::JwtTest < Minitest::Test
 
     assert_equal "user-1", principal[:sub]
     assert_equal "admin", principal[:role]
-    assert principal.frozen?
-    assert principal.keys.all? { _1.is_a?(Symbol) }
+    assert_predicate principal, :frozen?
+    assert principal.keys.all? { it.is_a?(Symbol) }
   end
 
   def test_wrong_signature_is_rejected
@@ -184,14 +184,20 @@ class Boto::Authentication::JwtTest < Minitest::Test
 
   def test_lambda_secret_is_not_read_on_new
     reads = []
-    Boto::Authentication::Jwt.new(algorithms: ["HS256"], secret: -> { reads << :read; SECRET })
+    Boto::Authentication::Jwt.new(algorithms: ["HS256"], secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     assert_empty reads
   end
 
   def test_load_reads_lambda_secret_once
     reads = []
-    verifier = strategy(secret: -> { reads << :read; SECRET })
+    verifier = strategy(secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     assert_same verifier, verifier.load!
     verifier.load!
@@ -201,7 +207,10 @@ class Boto::Authentication::JwtTest < Minitest::Test
 
   def test_first_call_loads_lambda_secret_when_not_loaded
     reads = []
-    verifier = strategy(secret: -> { reads << :read; SECRET })
+    verifier = strategy(secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     refute_nil verifier.call(bearer(hs256(valid_claims)))
     assert_equal 1, reads.size
@@ -209,7 +218,10 @@ class Boto::Authentication::JwtTest < Minitest::Test
 
   def test_issue_loads_lambda_secret_when_not_loaded
     reads = []
-    verifier = strategy(secret: -> { reads << :read; SECRET })
+    verifier = strategy(secret: lambda {
+      reads << :read
+      SECRET
+    })
 
     verifier.issue({ "sub" => "user-1" }, expires_in: 60)
 

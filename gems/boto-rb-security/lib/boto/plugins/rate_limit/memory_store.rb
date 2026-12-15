@@ -25,7 +25,7 @@ module Boto
           window = (now / period).floor
           @mutex.synchronize do
             drop_windows_before(window)
-            count = count_request((@windows[window] ||= {}), key)
+            count = count_request(@windows[window] ||= {}, key)
             [count, reset_in(now, window, period)]
           end
         end

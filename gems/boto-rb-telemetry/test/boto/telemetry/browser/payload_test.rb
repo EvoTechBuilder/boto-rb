@@ -25,8 +25,8 @@ class PayloadTest < Minitest::Test
   def test_result_and_events_are_frozen
     payload = parse([vital])
 
-    assert payload.frozen?
-    assert payload.events.frozen?
+    assert_predicate payload, :frozen?
+    assert_predicate payload.events, :frozen?
   end
 
   def test_accepts_a_body_of_exactly_64_kib
@@ -150,7 +150,8 @@ class PayloadTest < Minitest::Test
   end
 
   def test_short_numbers_such_as_line_column_and_status_stay
-    event = parse([error(message: "HTTP 422", source: "assets/index.js:1:48211", stack: "at assets/index.js:1:48211")]).events.first
+    event = parse([error(message: "HTTP 422", source: "assets/index.js:1:48211",
+                         stack: "at assets/index.js:1:48211")]).events.first
 
     assert_equal "HTTP 422", event.message
     assert_equal "assets/index.js:1:48211", event.source
@@ -200,7 +201,7 @@ class PayloadTest < Minitest::Test
   end
 
   def test_route_over_512_characters_rejects_the_batch
-    assert_invalid(/route must be/, envelope([], route: "/#{"a" * 512}"))
+    assert_invalid(/route must be/, envelope([], route: "/#{'a' * 512}"))
   end
 
   def test_route_that_is_empty_after_the_cut_rejects_the_batch
