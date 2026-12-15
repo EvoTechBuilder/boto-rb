@@ -13,6 +13,7 @@ module Boto
           "Boto::Boolean" => "true",
           "Date" => "Date.new(2026, 1, 1)",
           "Time" => "Time.utc(2026, 1, 1)",
+          "Boto::LocalTime" => "Time.utc(2026, 1, 1)",
           "Boto::Json" => '{ "key" => "value" }',
           "Boto::Uuid" => %("#{IdType::EXAMPLE_UUID}"),
           # Spread over lines: the test template indents the continuation lines of a value.

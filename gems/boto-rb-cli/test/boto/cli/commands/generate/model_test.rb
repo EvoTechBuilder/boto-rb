@@ -66,7 +66,7 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
   def test_model_maps_every_type_and_optional_marker
     generate(%w[model catalogo product name:string description:text? stock:integer? popularity:bigint?
                 weight:float? active:boolean? released_on:date? published_at:time? metadata:json? external_id:uuid?
-                price:decimal{10,2}], clock: clock_at(CLOCK_TIME))
+                starts_at:local_time? price:decimal{10,2}], clock: clock_at(CLOCK_TIME))
 
     model = read(MODEL_PATH)
     assert_includes model, "  field :description, String, required: false, text: true\n"
@@ -76,9 +76,11 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
     assert_includes model, "  field :active, Boto::Boolean, required: false\n"
     assert_includes model, "  field :released_on, Date, required: false\n"
     assert_includes model, "  field :published_at, Time, required: false\n"
+    assert_includes model, "  field :starts_at, Boto::LocalTime, required: false\n"
     assert_includes model, "  field :metadata, Boto::Json, required: false\n"
     assert_includes model, "  field :external_id, Boto::Uuid, required: false\n"
     migration = read(PRODUCT_MIGRATION_PATH)
+    assert_includes migration, "    t.time :starts_at\n"
     assert_includes migration, "    t.text :description\n"
     assert_includes migration, "    t.bigint :popularity\n"
     assert_includes migration, "    t.json :metadata\n"
@@ -196,6 +198,12 @@ class Boto::CLI::GenerateModelTest < Minitest::Test
         end
       end
     RUBY
+  end
+
+  def test_local_time_example_in_the_generated_test_is_a_utc_time
+    generate(%w[model catalogo event starts_at:local_time], clock: clock_at(CLOCK_TIME))
+
+    assert_includes read("apps/catalogo/test/models/event_test.rb"), "starts_at: Time.utc(2026, 1, 1)"
   end
 
   def test_no_timestamps_leaves_the_model_to_discover_the_table_without_timestamps

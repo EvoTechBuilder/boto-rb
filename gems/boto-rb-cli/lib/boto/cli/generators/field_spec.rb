@@ -26,6 +26,7 @@ module Boto
           "boolean" => "Boto::Boolean",
           "date" => "Date",
           "time" => "Time",
+          "local_time" => "Boto::LocalTime",
           "json" => "Boto::Json",
           "uuid" => "Boto::Uuid"
         }.freeze

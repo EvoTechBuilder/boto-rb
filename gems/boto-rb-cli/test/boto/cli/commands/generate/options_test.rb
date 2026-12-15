@@ -112,7 +112,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
   def test_unknown_field_type_is_refused_before_anything_is_written
     error = assert_raises(Boto::CLI::Error) { generate(%w[schema catalogo product price:money]) }
 
-    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid, [type] or the name of a schema of the project)),
+    assert_equal %(unknown type "money" for field "price" (use string, text, integer, bigint, float, decimal, boolean, date, time, local_time, json, uuid, [type] or the name of a schema of the project)),
                  error.message
     refute_path_exists File.join(@dir, SCHEMA_PATH)
   end

@@ -46,6 +46,13 @@ class Boto::CLI::GenerateMigrationTest < Minitest::Test
                  Dir.children(File.join(@dir, "apps/catalogo/db/migrations")).sort
   end
 
+  def test_local_time_field_is_a_time_column
+    generate(["migration", PROJECT, "create_products", "starts_at:local_time"],
+             clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))
+
+    assert_includes read(PRODUCT_MIGRATION_PATH), "    t.time :starts_at, null: false\n"
+  end
+
   def test_migration_with_fields_creates_the_table_with_its_columns
     generate(["migration", PROJECT, "create_products", "name:string{120}", "price:decimal{10,2}"],
              clock: FixedClock.new(Time.utc(2026, 11, 27, 13, 5, 9)))

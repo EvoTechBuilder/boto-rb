@@ -7,6 +7,8 @@ module Boto
       class ModelField
         # An attachment is stored as its JSON value: the service, key, filename, content type, size and checksum.
         ATTACHMENT_COLUMN = "json"
+        # A local_time is stored in a plain time column; the model converts it to the application's zone.
+        COLUMN_TYPES = { "local_time" => "time" }.freeze
 
         attr_reader :spec
 
@@ -54,7 +56,9 @@ module Boto
         def column_type
           return FieldType::REFERENCES if references?
 
-          spec.type.word == FieldType::ATTACHMENT ? ATTACHMENT_COLUMN : spec.type.word
+          return ATTACHMENT_COLUMN if spec.type.word == FieldType::ATTACHMENT
+
+          COLUMN_TYPES.fetch(spec.type.word, spec.type.word)
         end
 
         def column_arguments

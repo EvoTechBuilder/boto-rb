@@ -22,6 +22,12 @@ class Boto::CLI::GenerateSchemaTest < Minitest::Test
     RUBY
   end
 
+  def test_local_time_field_is_declared_as_a_local_time
+    generate(%w[schema catalogo product starts_at:local_time])
+
+    assert_includes read(SCHEMA_PATH), "  field :starts_at, Boto::LocalTime\n"
+  end
+
   def test_schema_test_has_flunk_placeholders
     generate(%w[schema catalogo product id:integer])
 

@@ -12,7 +12,8 @@ class Boto::CLI::FieldSpecTest < Minitest::Test
       "float" => "Float",
       "boolean" => "Boto::Boolean",
       "date" => "Date",
-      "time" => "Time"
+      "time" => "Time",
+      "local_time" => "Boto::LocalTime"
     }.each do |type, expected|
       assert_equal expected, parse("field:#{type}").type_source, type
     end

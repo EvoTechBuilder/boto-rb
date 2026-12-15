@@ -196,7 +196,7 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
     generate(%w[schema catalogo product --skip-tests])
     error = assert_raises(Boto::CLI::Error) { generate(%w[endpoint catalogo products/show get /products/:id id:product]) }
 
-    assert_equal %(path param "id" must be a scalar type (string, text, integer, bigint, float, decimal, boolean, date, time, json, uuid)),
+    assert_equal %(path param "id" must be a scalar type (string, text, integer, bigint, float, decimal, boolean, date, time, local_time, json, uuid)),
                  error.message
   end
 
