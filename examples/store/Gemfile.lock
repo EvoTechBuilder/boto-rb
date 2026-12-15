@@ -39,17 +39,15 @@ GEM
       boto-rb (= 2.6.0)
       falcon (~> 0.57)
     boto-rb-data (2.6.0)
+      bigdecimal (>= 3.1)
       boto-rb (= 2.6.0)
-      boto-rb-orm (= 2.6.0)
+      zeitwerk (~> 2.7)
     boto-rb-gateway (2.6.0)
       boto-rb (= 2.6.0)
     boto-rb-management-ui (2.6.0)
       boto-rb (= 2.6.0)
       boto-rb-data (= 2.6.0)
       boto-rb-security (= 2.6.0)
-    boto-rb-orm (2.6.0)
-      bigdecimal
-      zeitwerk (~> 2.7)
     boto-rb-security (2.6.0)
       boto-rb (= 2.6.0)
       jwt (~> 3.0)
@@ -166,7 +164,6 @@ CHECKSUMS
   boto-rb-data (2.6.0) sha256=8e6b3b0c98da363b271f129e3bd479e2d8ff4b9d53017fd008814d08ed026e7c
   boto-rb-gateway (2.6.0) sha256=9f7a5d8224903af168d819119db232c8565040353e1751b07dce4b39bf5c135c
   boto-rb-management-ui (2.6.0) sha256=8d6123614e94cd7bbfbcf695d2ab53dd241a55aefae04b1b068250b3c7826628
-  boto-rb-orm (2.6.0) sha256=e213b15ce83bba829e2353517fbd4821f7fa7def9ca629ff6116ce9c39e5fe6f
   boto-rb-security (2.6.0) sha256=92e2268de12a63e6bc98b8bb76af314d95ec896dca453f2506ed86bba3db7cbb
   boto-rb-web (2.6.0) sha256=17aec714ef8c26b90035a0ec1896ba4ae276fd70a5e8ab9a37ab1d273bff47ac
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de

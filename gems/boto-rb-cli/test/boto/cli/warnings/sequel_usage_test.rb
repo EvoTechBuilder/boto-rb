@@ -9,7 +9,7 @@ class Boto::CLI::Warnings::SequelUsageTest < Minitest::Test
   REPOSITORY = "src/repositories/card_repository.rb"
   REPOSITORY_SOURCE = "class CardRepository\n  def open\n    Sequel.ilike(:title, 'x')\n  end\nend\n"
   MESSAGE = "apps/tasks/src/repositories/card_repository.rb:3 uses Sequel directly; Boto 3.0 replaces " \
-            "Sequel with boto-rb-orm (see proposal 0071)"
+            "Sequel with its own database layer in boto-rb-data (see proposal 0071)"
 
   def test_sequel_call_in_a_repository_warns_with_file_and_line
     assert_equal [MESSAGE], warnings_for(REPOSITORY => REPOSITORY_SOURCE)
@@ -39,15 +39,15 @@ class Boto::CLI::Warnings::SequelUsageTest < Minitest::Test
     migration = "db/migrations/20261211120000_create_cards.rb"
 
     assert_equal ["apps/tasks/db/migrations/20261211120000_create_cards.rb:1 uses Sequel directly; " \
-                  "Boto 3.0 replaces Sequel with boto-rb-orm (see proposal 0071)"],
+                  "Boto 3.0 replaces Sequel with its own database layer in boto-rb-data (see proposal 0071)"],
                  warnings_for(migration => "Sequel.migration do\nend\n")
   end
 
   def test_flat_layout_warns_in_code_but_not_in_tests
     source = { "models/card.rb" => "Sequel::Model\n", "test/card_test.rb" => "Sequel::Model\n" }
 
-    assert_equal ["apps/tasks/models/card.rb:1 uses Sequel directly; Boto 3.0 replaces Sequel with " \
-                  "boto-rb-orm (see proposal 0071)"],
+    assert_equal ["apps/tasks/models/card.rb:1 uses Sequel directly; Boto 3.0 replaces Sequel with its own database " \
+                  "layer in boto-rb-data (see proposal 0071)"],
                  warnings_for(source)
   end
 

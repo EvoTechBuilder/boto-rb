@@ -84,7 +84,7 @@ without code changes.
 
       user, orders = concurrently(-> { Catalogo::UserRepository.find!(id) }, -> { Catalogo::OrderRepository.where(user_id: id) })
 
-- **Never** block the reactor: no long CPU loops inside a request and no blocking database drivers (the databases are SQLite and PostgreSQL through `boto-rb-orm`). `concurrently` cannot run inside a repository `transaction`
+- **Never** block the reactor: no long CPU loops inside a request and no blocking database drivers (the databases are SQLite and PostgreSQL through `boto-rb-data`). `concurrently` cannot run inside a repository `transaction`
 
 ### API versions
 

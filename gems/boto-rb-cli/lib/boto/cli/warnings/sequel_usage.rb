@@ -3,8 +3,8 @@
 module Boto
   module CLI
     module Warnings
-      # Boto 3.0 replaces Sequel with boto-rb-orm, so code that names Sequel directly stops working then. Only
-      # warns; nothing here fails.
+      # Boto 3.0 replaces Sequel with its own database layer in boto-rb-data, so code that names Sequel directly
+      # stops working then. Only warns; nothing here fails.
       class SequelUsage
         # Read as bytes: under a non-UTF-8 locale a file with accents would raise on the regexp; the patterns are ASCII.
         BINARY = "rb"
@@ -12,8 +12,8 @@ module Boto
         COMMENT_LINE = /\A\s*#/
         RUBY_GLOB = "**/*.rb"
         TEST_PREFIX = "test/"
-        MESSAGE = "%<path>s:%<line>s uses Sequel directly; Boto 3.0 replaces Sequel with boto-rb-orm " \
-                  "(see proposal 0071)"
+        MESSAGE = "%<path>s:%<line>s uses Sequel directly; Boto 3.0 replaces Sequel with its own database " \
+                  "layer in boto-rb-data (see proposal 0071)"
 
         def initialize(project:, dir:)
           @project = project

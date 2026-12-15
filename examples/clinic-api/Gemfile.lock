@@ -39,15 +39,13 @@ GEM
       boto-rb (= 2.6.0)
       falcon (~> 0.57)
     boto-rb-data (2.6.0)
+      bigdecimal (>= 3.1)
       boto-rb (= 2.6.0)
-      boto-rb-orm (= 2.6.0)
+      zeitwerk (~> 2.7)
     boto-rb-management-ui (2.6.0)
       boto-rb (= 2.6.0)
       boto-rb-data (= 2.6.0)
       boto-rb-security (= 2.6.0)
-    boto-rb-orm (2.6.0)
-      bigdecimal
-      zeitwerk (~> 2.7)
     boto-rb-scalar (2.6.0)
       boto-rb (= 2.6.0)
     boto-rb-security (2.6.0)
@@ -175,7 +173,6 @@ CHECKSUMS
   boto-rb-cli (2.6.0) sha256=63d53b4aeeb7848726ba621eeee325c429457ef27709fea30f9559294e4cef4e
   boto-rb-data (2.6.0) sha256=8e6b3b0c98da363b271f129e3bd479e2d8ff4b9d53017fd008814d08ed026e7c
   boto-rb-management-ui (2.6.0) sha256=8d6123614e94cd7bbfbcf695d2ab53dd241a55aefae04b1b068250b3c7826628
-  boto-rb-orm (2.6.0) sha256=e213b15ce83bba829e2353517fbd4821f7fa7def9ca629ff6116ce9c39e5fe6f
   boto-rb-scalar (2.6.0) sha256=a51565e9c53efec596d53143ef2a314e19ac9cf28d1ca96cd1ef466bf3fb2844
   boto-rb-security (2.6.0) sha256=92e2268de12a63e6bc98b8bb76af314d95ec896dca453f2506ed86bba3db7cbb
   boto-rb-swaggerui (2.6.0) sha256=f323c10a4e4c7557c2016feeaaedb14a1b7caf3ca7d28a2913534b09a186b37e
