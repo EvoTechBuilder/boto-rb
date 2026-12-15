@@ -20,5 +20,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "bigdecimal", ">= 3.1"
   spec.add_dependency "marcel", "~> 2.1"
   spec.add_dependency "rack", "~> 3.1"
+  spec.add_dependency "tzinfo", "~> 2.0"
   spec.add_dependency "zeitwerk", "~> 2.7"
 end
