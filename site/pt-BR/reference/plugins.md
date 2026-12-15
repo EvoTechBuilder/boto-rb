@@ -230,6 +230,37 @@ plugin.use :pubsub, on_publish_error: :log
 | `on_publish_error:` | `:raise` | O que fazer quando o `publish` falha: `:raise` levanta o erro, `:log` só registra. Outro valor é recusado. |
 | `error_output:` | `$stderr` | Onde sai o log do `:log` (uso interno). |
 
+## `:storage`
+
+**Gem:** `boto-rb-storage`. **Escopo:** global. Liga sozinho quando o projeto tem `config/storage.yml`: não há `plugin.use :storage` para escrever, e as opções ficam no arquivo. Liga o projeto aos seus serviços nomeados (arquivos, mirrors, S3 e R2), monta-os no start e serve as URLs assinadas dos serviços que não têm URL própria. O health check `storage`, em `/health/ready`, pergunta a cada serviço em uso. Os serviços, o `app.storage` e os helpers estão no [guia de upload de arquivos]({{ '/guide/uploads/' | relative_url }}).
+
+```yaml
+# apps/catalogo/config/storage.yml
+local:
+  service: Disk
+  root: storage
+```
+{: data-file="apps/catalogo/config/storage.yml" }
+
+| Chave | Serviços | Padrão | Descrição |
+|---|---|---|---|
+| `service` | todos | obrigatória | `Disk`, `Memory`, `Mirror`, `S3`, `R2` (ou um nome que outra gem registra). |
+| `root` | `Disk` | obrigatória | Pasta, relativa ao projeto ou absoluta. |
+| `path` | `Disk` | `/_boto/storage` | Onde o projeto serve as URLs assinadas. |
+| `bucket` | `S3`, `R2` | obrigatória | Nome do bucket. |
+| `region` | `S3` | obrigatória | Região (o `R2` é sempre `auto`). |
+| `account_id` | `R2` | obrigatória | Monta o endpoint `https://<account_id>.r2.cloudflarestorage.com`. |
+| `endpoint` | `S3` | sem | URL de outro serviço compatível com S3 (MinIO, Spaces, B2). |
+| `access_key_id`, `secret_access_key` | `S3`, `R2` | sem | Obrigatórias no `R2`; no `S3`, sem elas vale a cadeia padrão do SDK. |
+| `primary`, `mirrors` | `Mirror` | obrigatórias | Nomes de outros serviços do arquivo (um `Mirror` não pode conter outro). |
+| `prefix` | todos menos `Mirror` | sem | Prefixo de todas as chaves, para um bucket servir vários projetos. |
+| `url_expires_in` | todos menos `Mirror` | `300` | Validade padrão das URLs assinadas, em segundos. |
+
+O arquivo é lido com ERB, como o `database.yml`: `env`, as `credentials` do
+projeto e o `env_name`. Só os serviços que o ambiente usa precisam das variáveis
+e das credentials. Uma chave desconhecida ou faltando para o boot com o arquivo,
+o serviço e a chave.
+
 ## `:telemetry`
 
 **Gem:** `boto-rb-telemetry`. **Escopo:** global. De preferência logo depois do `:health`.

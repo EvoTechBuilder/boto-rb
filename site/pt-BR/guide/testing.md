@@ -39,3 +39,16 @@ Para testar a pilha completa (roteamento, params e plugins), o `test_helper.rb` 
 response = Rack::MockRequest.new(APP).get("/users/1", "HTTP_AUTHORIZATION" => "Bearer test-token")
 assert_equal 200, response.status
 ```
+
+## Arquivos nos testes
+
+O serviço `test` do `config/storage.yml` grava em `tmp/storage`, que o git ignora, e nenhum teste precisa de rede. `Boto::Storage.for` devolve o serviço de storage padrão do projeto carregado, ou um serviço nomeado com um segundo argumento:
+
+```ruby
+file = Rack::Multipart::UploadedFile.new("test/fixtures/foto.png", "image/png")
+response = Rack::MockRequest.new(APP).post("/products/1/images", params: { image: file })
+attachment = Boto::Attachment.from_h(JSON.parse(response.body).fetch("attachment"))
+assert Boto::Storage.for(:catalogo).exist?(attachment)
+```
+
+Para não usar disco nos testes, aponte o serviço `test` para `service: Memory`, cujas URLs são `memory://<key>`. O [guia de upload de arquivos]({{ '/guide/uploads/' | relative_url }}) mostra o endpoint.

@@ -101,6 +101,11 @@ end
   todos os erros.
 - **Imutáveis e por valor**, como um `Data`: `with`, `==`, `to_h` e pattern
   matching.
+- **`Boto::Attachment` também é um tipo de campo.** `field :image, Boto::Attachment, required: false`
+  guarda um arquivo armazenado (o serviço, a chave, o nome, o tipo, o tamanho e o
+  checksum que `storage.put` devolve). A coluna é `json` (`t.json :image`), e o
+  repository a lê de volta como `Boto::Attachment`. `boto g model catalogo product image:attachment`
+  gera os dois; veja [Upload de arquivos]({{ '/guide/uploads/' | relative_url }}).
 - **`id`, `created_at` e `updated_at` implícitos.** O tipo do `id` vem do
   `ids` do Botofile (`:integer`, `:uuid_v7` ou `:uuid_v4`). `timestamps false`
   desliga os timestamps.

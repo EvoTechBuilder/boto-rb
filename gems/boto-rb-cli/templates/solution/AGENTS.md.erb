@@ -96,8 +96,12 @@ without code changes.
 
 - A `Boto::FormFile` field in the `body` schema makes the endpoint accept `multipart/form-data`. **Always** declare `types:` (MIME types or `image/*`) and a `max:` in bytes
 - The type is checked from the file's bytes. **Never** trust `filename` or the client's content type to decide what a file is
-- The tempfile is deleted after the request: copy it (`body.image.open { |io| ... }`) before returning if you need to keep it
+- The tempfile is deleted after the request: to keep the file, store it with `storage.put(body.image)` (see Storage below)
 - Files are only allowed in top-level fields of the body schema
+
+### Storage
+
+- Files are stored in the named services of `config/storage.yml` (`Disk`, `Memory`, `S3`, `R2`, `Mirror`), and `app.storage :name` in `config/app.rb` (or `config/environments/<env>/app.rb`) picks the default. In an endpoint or operation, `storage.put(body.image)` returns a `Boto::Attachment`: store it in a model field (`field :image, Boto::Attachment, required: false`) and never build the key or the path yourself
 
 ## Boto configuration guidelines
 

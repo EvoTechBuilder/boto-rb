@@ -12,6 +12,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-data`: `repository :name` and `repositories :a, :b` in operations, endpoints and middlewares give a private method with the repository's short name, resolved at boot (`Boto::Repository::UnknownRepository`, `Boto::Repository::NameConflict`).
 - `boto-rb-cli`: the `AGENTS.md` that `boto new` writes describes repositories on `boto-rb-orm`: the query builder, methods without `self.` and `repository`/`repositories`.
 - `boto-rb-cli`: `boto check` warns, without failing, about `Sequel` used directly in a project's code (`src/` and `db/migrations/`, one warning per line) and about MySQL (`mysql://`, `mysql2://`, `trilogy://` or `adapter: mysql`/`mysql2`/`trilogy`) in `config/database.yml`, both ahead of Boto 3.0, which replaces Sequel with `boto-rb-orm` and supports only SQLite and PostgreSQL (proposal 0071).
+- `boto-rb`: `Boto::Attachment`, the immutable reference to a stored file (service, key, filename, content type, size and checksum), and `app.storage :name` in `config/app.rb` to pick the default storage service (proposal 0070).
+- `boto-rb-data`: `Boto::Attachment` as a field type of a model, kept in a `json` column (proposal 0070).
+- `boto-rb-storage`: new gem with the `:storage` plugin, turned on by `config/storage.yml`: the `Disk`, `Memory` and `Mirror` services, the `storage` helper in endpoints, operations and middlewares (`put`, `open`, `read`, `exist?`, `delete`, `url`), signed URLs served at `/_boto/storage`, the `storage` health check and `Boto::Storage.for` for the tests (proposal 0070).
+- `boto-rb-storage-s3`: new gem with the `S3` and `R2` services for `config/storage.yml` (proposal 0070).
+- `boto-rb-telemetry`: `X-Amz-Signature` and `X-Amz-Credential` are masked in the query of the logs and traces (proposal 0070).
+- `boto-rb-cli`: `boto g storage <project> [s3|r2]` writes `config/storage.yml` and the `app.storage` lines; `boto g model` takes `attachment` fields and `boto g schema` takes `file{image/png,image/jpeg}` uploads (proposal 0070).
+- `boto-rb-cli`: `boto check` validates `config/storage.yml` (the gem of each service, the `app.storage` names, the library and spa placement) and warns about production `Disk` and `Memory` services, literal keys and a `Disk` root that git does not ignore (proposal 0070).
+- `boto-rb-cli`: `boto deploy prepare` copies `config/storage.yml` and never the `root` of a `Disk`; `boto new` ignores the stored files in `.gitignore` and `.dockerignore`, and its `AGENTS.md` describes storage (proposal 0070).
 
 ### Changed
 

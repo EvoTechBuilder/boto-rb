@@ -101,6 +101,11 @@ end
   all the errors.
 - **Immutable and by value**, like a `Data`: `with`, `==`, `to_h` and pattern
   matching.
+- **`Boto::Attachment` is a field type too.** `field :image, Boto::Attachment, required: false`
+  keeps a stored file (the service, the key, the name, the type, the size and the checksum
+  that `storage.put` returns). The column is `json` (`t.json :image`), and the repository
+  reads it back as a `Boto::Attachment`. `boto g model catalogo product image:attachment`
+  writes both; see [File uploads]({{ '/guide/uploads/' | relative_url }}).
 - **`id`, `created_at` and `updated_at` are implicit.** The type of `id` comes from the
   `ids` of the Botofile (`:integer`, `:uuid_v7` or `:uuid_v4`). `timestamps false`
   turns the timestamps off.

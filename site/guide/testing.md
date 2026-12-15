@@ -39,3 +39,16 @@ To test the full stack (routing, params and plugins), the generated `test_helper
 response = Rack::MockRequest.new(APP).get("/users/1", "HTTP_AUTHORIZATION" => "Bearer test-token")
 assert_equal 200, response.status
 ```
+
+## Files in tests
+
+The `test` service of `config/storage.yml` writes to `tmp/storage`, which git ignores, and no test needs the network. `Boto::Storage.for` gives the default storage service of the booted project, or a named one with a second argument:
+
+```ruby
+file = Rack::Multipart::UploadedFile.new("test/fixtures/foto.png", "image/png")
+response = Rack::MockRequest.new(APP).post("/products/1/images", params: { image: file })
+attachment = Boto::Attachment.from_h(JSON.parse(response.body).fetch("attachment"))
+assert Boto::Storage.for(:catalogo).exist?(attachment)
+```
+
+To keep the tests off the disk, point the `test` service at `service: Memory`, whose URLs are `memory://<key>`. The [file uploads guide]({{ '/guide/uploads/' | relative_url }}) shows the endpoint.

@@ -230,6 +230,34 @@ plugin.use :pubsub, on_publish_error: :log
 | `on_publish_error:` | `:raise` | What to do when `publish` fails: `:raise` raises the error, `:log` only logs it. Any other value is refused. |
 | `error_output:` | `$stderr` | Where the `:log` output goes (internal use). |
 
+## `:storage`
+
+**Gem:** `boto-rb-storage`. **Scope:** global. Turns on by itself when the project has `config/storage.yml`: there is no `plugin.use :storage` to write, and the file holds the options. It connects the project to its named services (files, mirrors, S3 and R2), builds them at start, and serves the signed URLs of the services that have no URL of their own. Its `storage` health check, in `/health/ready`, asks each service in use. The services, `app.storage` and the helpers are in the [file uploads guide]({{ '/guide/uploads/' | relative_url }}).
+
+```yaml
+# apps/catalogo/config/storage.yml
+local:
+  service: Disk
+  root: storage
+```
+{: data-file="apps/catalogo/config/storage.yml" }
+
+| Key | Services | Default | Description |
+|---|---|---|---|
+| `service` | all | required | `Disk`, `Memory`, `Mirror`, `S3`, `R2` (or a name that another gem registers). |
+| `root` | `Disk` | required | Folder, relative to the project or absolute. |
+| `path` | `Disk` | `/_boto/storage` | Where the project serves the signed URLs. |
+| `bucket` | `S3`, `R2` | required | Bucket name. |
+| `region` | `S3` | required | Region (`R2` is always `auto`). |
+| `account_id` | `R2` | required | Builds the endpoint `https://<account_id>.r2.cloudflarestorage.com`. |
+| `endpoint` | `S3` | none | URL of another S3-compatible service (MinIO, Spaces, B2). |
+| `access_key_id`, `secret_access_key` | `S3`, `R2` | none | Required in `R2`; in `S3`, without them, the SDK's default chain is used. |
+| `primary`, `mirrors` | `Mirror` | required | Names of other services in the file (a `Mirror` cannot contain another). |
+| `prefix` | all but `Mirror` | none | Prefix of every key, so one bucket serves several projects. |
+| `url_expires_in` | all but `Mirror` | `300` | Default validity of the signed URLs, in seconds. |
+
+The file is read with ERB, as `database.yml` is: `env`, the project's `credentials` and `env_name`. Only the services that the environment uses need their variables and credentials. An unknown key or a missing one stops the boot with the file, the service and the key.
+
 ## `:telemetry`
 
 **Gem:** `boto-rb-telemetry`. **Scope:** global. Preferably right after `:health`.
