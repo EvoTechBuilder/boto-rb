@@ -1,6 +1,6 @@
 # 0070: armazenamento de arquivos (`boto-rb-storage` e `boto-rb-storage-s3`)
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 

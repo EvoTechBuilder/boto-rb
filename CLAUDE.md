@@ -184,6 +184,10 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `Boto::View` e o template em `views/` e os testes; `component <nome>
   [state:tipo ...] [--source <endpoint>]` em `src/components/`, seletor
   `boto-<nome>` com hífens, template em `views/_components/`)
+  (tipos `attachment` no model e na migration, coluna json, e
+  `"campo:file{image/png,image/jpeg}"` no schema; `storage <projeto>
+  [s3|r2]` escreve o `config/storage.yml`, as linhas `app.storage` dos
+  ambientes e as gems no Gemfile do projeto)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -249,7 +253,11 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `asset_path` de um nome não servido no layout (`missing_asset`) e com
   erro do registro (seletor repetido, view sem template), um arquivo por aviso em `warnings/`;
   avisa sobre `config/master.key` que o git não ignora e credentials que a
-  chave local não abre)
+  chave local não abre; falha com `config/storage.yml` em library ou spa,
+  estrutura ou `Mirror` inválidos, tipo de serviço sem a gem declarada e
+  `app.storage` fora do arquivo, e avisa sobre `storage.yml` sem
+  `app.storage`, model com `Boto::Attachment` sem storage, produção em
+  `Disk`/`Memory`, `root` que o git não ignora e chave de acesso literal)
 - `boto console [projeto]` (IRB com a solution, ou o projeto e suas refs)
 - `boto credentials edit|show [projeto]` (proposta 0055: decifra num
   temporário 0600 fora da solution, abre `$VISUAL`/`$EDITOR`, valida o YAML
@@ -257,7 +265,7 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
 - `boto deploy prepare <projeto> --out DIR` (solution reduzida: fecho de
   refs, Botofile só com ele, gems só desses grupos; um gateway ou um spa vai
   sozinho, sem as refs, e o spa leva o `src/api/` fresco; nunca copia
-  `*.key`) e `boto deploy`
+  `*.key`, `storage/` nem o `root` de um `Disk`) e `boto deploy`
   (sobe o único projeto HTTP ou spa em produção: `0.0.0.0`, `PORT` do
   ambiente, sem reload, um processo por núcleo por padrão, proposta 0031;
   recusa um projeto web sem `BOTO_SECRET_KEY` e sem credentials);
@@ -305,6 +313,7 @@ apps/pedidos/
 ├── Gemfile              # gems externas do projeto; depois de mudar, `boto bundle`
 ├── Dockerfile           # build a partir da raiz; do usuário depois de gerado
 ├── config/
+│   ├── storage.yml      # serviços de arquivos (proposta 0070); liga o :storage
 │   ├── app.rb           # Boto.configure: api_version, middleware, uploads (todos os ambientes)
 │   ├── plugins.rb       # Boto::Plugin.configure: plugins, na ordem em que rodam
 │   ├── environments/    # <env>/app.rb e <env>/plugins.rb: mudam opções ou removem
@@ -392,6 +401,8 @@ boto/
 │   ├── boto-rb-scalar/   # plugin :scalar (Scalar embutido, alternativa ao Swagger UI)
 │   ├── boto-rb-data/     # Boto::Repository, :database e migrations (sobre a boto-rb-orm)
 │   ├── boto-rb-orm/      # camada de banco própria: pool, SQLite e PostgreSQL, query builder, DDL
+│   ├── boto-rb-storage/  # plugin :storage, config/storage.yml, Disk, Memory, Mirror, URLs assinadas
+│   ├── boto-rb-storage-s3/ # serviços S3 e R2 do storage (aws-sdk-s3)
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
 │   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
 │   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
@@ -440,7 +451,26 @@ boto/
   `body`) faz o endpoint aceitar `multipart/form-data`. `types:` obrigatório,
   conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
   `app.uploads max_size:` (10 MiB), `app.file_type` e `app.file_types` no
-  `config/app.rb`. Armazenamento fica para uma futura `boto-rb-storage`.
+  `config/app.rb`.
+- **Armazenamento** (proposta 0070, sai na 3.0; gem `boto-rb-storage`, S3 e
+  R2 na `boto-rb-storage-s3`): `config/storage.yml` declara serviços com
+  nome (`Disk`, `Memory`, `Mirror`, `S3`, `R2` ou outro que uma gem
+  registra com `Boto::Storage::Service.register`; ERB do
+  `Boto::YamlConfig`, com `env`, `credentials` e `env_name`) e liga o
+  plugin `:storage` sozinho; `app.storage :nome` (core, chega ao plugin por
+  `Boto::Plugin#app_storage`) escolhe o padrão do ambiente. `storage` e
+  `storage(:nome)` em endpoint, operation e middleware dão um
+  `Boto::Storage::Handle` (`put` de `FormFile` ou IO, `open`, `read`,
+  `exist?`, `delete`, `url(expires_in:, disposition:)`; `put`/`delete`
+  recusados em `transaction`); o `put` devolve um `Boto::Attachment` (core,
+  imutável, com o nome do serviço), campo de model numa coluna json, recusado
+  no `Boto::Schema`. O padrão e os mirrors dele são montados no boot
+  (`Registry`); os outros no primeiro uso. Serviços sem `signed_url` (Disk,
+  Memory) têm URLs assinadas pelo app (`SignedUrl`, HMAC da subchave
+  `:storage`) e servidas pelo `FileServer` em `/_boto/storage` (opção
+  `path`), com `nosniff`, CSP `sandbox` e `inline` só para tipos seguros;
+  sem eles, o plugin fica fora da pilha. Nos testes,
+  `Boto::Storage.for(:projeto)`.
 - **Server-sent events** (propostas 0043 e 0044; WebSocket fica para depois):
   - **No endpoint:** `events status: StatusSchema, item: ItemSchema` (recusa
     `returns`, `body` e `status`); `subscribe(*canais)` antes de ler o
@@ -793,7 +823,10 @@ planos em `docs/plans/`.
   prefixo (0068), os formulários na view, `content`/`model` e os kits de UI
   (0069), o `plugin.rack` (0059), e o beta num serviço real da Evo.
 - **3.0 (em preparação)**: a `boto-rb-orm` no lugar do Sequel (proposta
-  0071, plano concluído; guia "Upgrading to 3.0" no site).
+  0071, plano concluído; guia "Upgrading to 3.0" no site) e o
+  armazenamento de arquivos (proposta 0070, plano concluído:
+  `boto-rb-storage` e `boto-rb-storage-s3`). Depois da 3.0, o OIDC
+  (proposta 0073, plano aprovado: `boto-rb-oauth2` e `boto-rb-oidc`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
