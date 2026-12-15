@@ -10,8 +10,8 @@ module Boto
         def self.connect(time_zone: nil, **settings)
           connection = open_connection(settings)
           connection.type_map_for_results = TypeMaps.results(connection, time_zone)
-          connection.type_map_for_queries = TypeMaps.queries(connection)
-          new(connection, time_zone: time_zone)
+          connection.type_map_for_queries = TypeMaps.queries(connection, time_zone)
+          new(connection)
         end
 
         def self.open_connection(settings)
@@ -20,9 +20,8 @@ module Boto
           Failure.raise_connection_failed(e)
         end
 
-        def initialize(connection, time_zone: nil)
+        def initialize(connection)
           @connection = connection
-          @time_zone = time_zone
         end
 
         def dialect
@@ -89,16 +88,15 @@ module Boto
           end
         end
 
-        # The type map encodes Time, Date and BigDecimal; Hash and Array need the JSON text here, and a Time needs it
-        # only when there is a write zone (its clock is the zone's, not the one the driver writes).
+        # The type map encodes Time (in the write zone), Date and BigDecimal; only Hash and Array need JSON text here.
         def encode_binds(binds)
-          return binds unless binds.any? { by_hand?(it) }
+          return binds unless binds.any? { structured?(it) }
 
-          binds.map { by_hand?(it) ? Decoder.encode(it, @time_zone) : it }
+          binds.map { structured?(it) ? Decoder.encode(it) : it }
         end
 
-        def by_hand?(value)
-          value.is_a?(Hash) || value.is_a?(Array) || (@time_zone && value.is_a?(Time))
+        def structured?(value)
+          value.is_a?(Hash) || value.is_a?(Array)
         end
 
         def translating_errors

@@ -28,6 +28,19 @@ module Boto
             end
           end
 
+          # Writes a Time as the clock of the write zone (UTC without one) and no offset: a `timestamp` column would
+          # otherwise keep the clock of whatever offset the Time carried.
+          class ZonedTime < PG::SimpleEncoder
+            def initialize(zone:, **coder)
+              super(**coder)
+              @zone = zone
+            end
+
+            def encode(value)
+              Decoder.encode(value, @zone)
+            end
+          end
+
           def self.results(connection, time_zone = nil)
             map = PG::BasicTypeMapForResults.new(connection)
             map.add_coder(timestamp_coder(time_zone))
@@ -41,8 +54,10 @@ module Boto
             ZonedTimestamp.new(oid: TIMESTAMP_OID, name: "timestamp", zone: time_zone)
           end
 
-          def self.queries(connection)
-            PG::BasicTypeMapForQueries.new(connection)
+          def self.queries(connection, time_zone = nil)
+            map = PG::BasicTypeMapForQueries.new(connection)
+            map[Time] = ZonedTime.new(zone: time_zone)
+            map
           end
         end
       end
