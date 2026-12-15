@@ -19,6 +19,9 @@ module Boto
         JSON_CONTENT_TYPE = "application/json"
         # The token the webapi test_helper puts in API_TOKENS.
         TEST_TOKEN = "test-token"
+        # The call sits in a test method: its arguments go two levels in, and its closing parenthesis one level in.
+        ARGUMENT_INDENT = " " * 6
+        CLOSE_INDENT = " " * 4
 
         attr_reader :route
 
@@ -106,11 +109,14 @@ module Boto
           [route.verb, slug].reject(&:empty?).join("_")
         end
 
+        # With options, one argument per line: the line of a call with auth and a body goes past 120 columns.
         def request_call
-          args = [%("#{request_path}"), *request_options].join(", ")
-          return %(Rack::MockRequest.new(APP).request("QUERY", #{args})) if route.verb == QUERY_VERB
+          verb_method, leading = route.verb == QUERY_VERB ? ["request", [%("QUERY")]] : [route.verb, []]
+          args = [*leading, %("#{request_path}"), *request_options]
+          return "Rack::MockRequest.new(APP).#{verb_method}(#{args.join(', ')})" if request_options.empty?
 
-          "Rack::MockRequest.new(APP).#{route.verb}(#{args})"
+          arguments = args.map { "#{ARGUMENT_INDENT}#{it}" }.join(",\n")
+          "Rack::MockRequest.new(APP).#{verb_method}(\n#{arguments}\n#{CLOSE_INDENT})"
         end
 
         def request_path = effective_path.gsub(/:\w+/, PARAM_PLACEHOLDER)

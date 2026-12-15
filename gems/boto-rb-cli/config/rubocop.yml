@@ -60,3 +60,7 @@ Style/NilComparison:
   Enabled: false
 Style/NonNilCheck:
   Enabled: false
+
+# boto add and boto g storage append to Gemfiles, and reordering moves the comments away from their gems.
+Bundler/OrderedGems:
+  Enabled: false

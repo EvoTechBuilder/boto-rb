@@ -106,7 +106,10 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
 
       class Catalogo::Products::ShowTest < Minitest::Test
         def test_get_products_id
-          response = Rack::MockRequest.new(APP).get("/products/1", "HTTP_AUTHORIZATION" => "Bearer test-token")
+          response = Rack::MockRequest.new(APP).get(
+            "/products/1",
+            "HTTP_AUTHORIZATION" => "Bearer test-token"
+          )
           flunk "assert the response of GET /products/:id (status \#{response.status})"
         end
       end
@@ -127,10 +130,22 @@ class Boto::CLI::GenerateEndpointTest < Minitest::Test
     generate(%w[endpoint catalogo products/create post /products --body create_product])
     generate(%w[endpoint catalogo products/search query /products/search])
 
-    assert_includes read(CREATE_ENDPOINT_TEST_PATH),
-                    %(Rack::MockRequest.new(APP).post("/products", input: "{}", "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token"))
-    assert_includes read(SEARCH_ENDPOINT_TEST_PATH),
-                    %(Rack::MockRequest.new(APP).request("QUERY", "/products/search", input: "{}", "HTTP_AUTHORIZATION" => "Bearer test-token"))
+    assert_includes read(CREATE_ENDPOINT_TEST_PATH), <<~CALL
+      Rack::MockRequest.new(APP).post(
+            "/products",
+            input: "{}",
+            "CONTENT_TYPE" => "application/json",
+            "HTTP_AUTHORIZATION" => "Bearer test-token"
+          )
+    CALL
+    assert_includes read(SEARCH_ENDPOINT_TEST_PATH), <<~CALL
+      Rack::MockRequest.new(APP).request(
+            "QUERY",
+            "/products/search",
+            input: "{}",
+            "HTTP_AUTHORIZATION" => "Bearer test-token"
+          )
+    CALL
   end
 
   def test_endpoint_refuses_an_unknown_body_schema_before_writing

@@ -35,7 +35,7 @@ class Boto::CLI::GenerateEndpointVersionsTest < Minitest::Test
     generate(%w[endpoint catalogo v2/products/show])
 
     assert_includes read("apps/catalogo/test/endpoints/v2/products/show_test.rb"),
-                    %(get("/v2/products/1", "HTTP_AUTHORIZATION" => "Bearer test-token"))
+                    %(get(\n      "/v2/products/1",\n      "HTTP_AUTHORIZATION" => "Bearer test-token"\n    ))
   end
 
   def test_versioned_endpoint_deduces_the_schema_from_its_version_folder_first

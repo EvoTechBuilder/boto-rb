@@ -23,7 +23,8 @@ class Boto::CLI::GenerateAttachmentTest < Minitest::Test
   def test_attachment_test_builds_the_model_with_a_valid_attachment
     generate(%w[model catalogo product image:attachment], clock: clock_at(CLOCK_TIME))
 
-    assert_includes read(MODEL_TEST_PATH), 'image: Boto::Attachment.new(service: "local", key: "files/a.png", filename:'
+    assert_includes read(MODEL_TEST_PATH),
+                    "image: Boto::Attachment.new(\n        service: \"local\", key: \"files/a.png\", filename: \"a.png\",\n"
     assert_includes read(MODEL_TEST_PATH), "def test_requires_image"
   end
 

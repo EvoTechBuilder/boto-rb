@@ -72,7 +72,7 @@ class Boto::CLI::GenerateViewTest < Minitest::Test
     generate(%w[view painel orders/index])
 
     assert_includes read(ENDPOINT_TEST_PATH), "class Painel::Orders::IndexTest < Minitest::Test\n"
-    assert_includes read(ENDPOINT_TEST_PATH), "value = Painel::Orders::Index.new.call()\n"
+    assert_includes read(ENDPOINT_TEST_PATH), "value = Painel::Orders::Index.new.call\n"
   end
 
   def test_view_with_tests_writes_the_view_test_that_builds_and_renders_the_view

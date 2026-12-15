@@ -45,8 +45,12 @@ class Boto::CLI::AddLibraryTest < Minitest::Test
     with_solution do |dir|
       add_command(%w[library domain], cwd: dir).call
 
-      assert_equal %(# Gems this project uses. Run `boto bundle` after changing this file.\n) \
-                   + %(source "https://rubygems.org"\n), read(dir, "libs/domain/Gemfile")
+      assert_equal <<~GEMFILE, read(dir, "libs/domain/Gemfile")
+        # frozen_string_literal: true
+
+        # Gems this project uses. Run `boto bundle` after changing this file.
+        source "https://rubygems.org"
+      GEMFILE
     end
   end
 end

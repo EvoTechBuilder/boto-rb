@@ -12,6 +12,6 @@ class <%= template_class %>TemplateTest < Minitest::Test
 
     template = Boto::Templates.fetch(:<%= template %>)
     assert_equal "<%= folder %>", template.folder
-    assert_equal <%= http %>, template.http
+    <%= http ? "assert" : "refute" %> template.http
   end
 end

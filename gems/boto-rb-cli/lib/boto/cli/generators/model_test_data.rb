@@ -15,8 +15,13 @@ module Boto
           "Time" => "Time.utc(2026, 1, 1)",
           "Boto::Json" => '{ "key" => "value" }',
           "Boto::Uuid" => %("#{IdType::EXAMPLE_UUID}"),
-          "Boto::Attachment" => 'Boto::Attachment.new(service: "local", key: "files/a.png", filename: "a.png", ' \
-                                'content_type: "image/png", size: 1, checksum: "sha256-x")'
+          # Spread over lines: the test template indents the continuation lines of a value.
+          "Boto::Attachment" => [
+            "Boto::Attachment.new(",
+            '        service: "local", key: "files/a.png", filename: "a.png",',
+            '        content_type: "image/png", size: 1, checksum: "sha256-x"',
+            "      )"
+          ].join("\n"),
         }.freeze
         NUMERIC_TYPES = %w[Integer Float BigDecimal].freeze
 
