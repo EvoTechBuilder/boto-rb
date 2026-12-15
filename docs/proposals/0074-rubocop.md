@@ -1,6 +1,6 @@
 # 0074: RuboCop no repositório do Boto e nas solutions do `boto new`
 
-Status: aprovada
+Status: implementada
 
 ## Problema
 

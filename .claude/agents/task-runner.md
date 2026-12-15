@@ -24,6 +24,9 @@ você recebe é todo o seu contexto.
   Zeitwerk (o nome do arquivo bate com o da constante).
 - Rode o comando de teste do brief com e sem `RUBY_YJIT_ENABLE=1`. Só termine
   com tudo passando.
+- Rode `bundle exec rubocop <arquivos>` nos arquivos que tocou e corrija as
+  ofensas. Não use `-A` nem acrescente ao `.rubocop_todo.yml`; um `-a` que muda
+  teste ou comportamento é desfeito e relatado.
 - Não faça commit nem push, e não adicione gems.
 - Se o brief for ambíguo ou a task não couber no que foi pedido, pare e
   pergunte no relatório, em vez de adivinhar.
