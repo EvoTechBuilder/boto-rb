@@ -55,6 +55,19 @@ end
 
 O método privado `where_dataset` também saiu: o `query.where(...)` o substitui.
 
+## Nomes do Sequel e do ActiveRecord
+
+| Sequel ou ActiveRecord | `Boto::Orm` (em `boto-rb-data`) |
+|---|---|
+| `pluck(:id)` (ActiveRecord), `select_map(:id)` (Sequel) | `query.values(:id)`; com vários nomes, um Array por linha |
+| `insert_all(rows)` (ActiveRecord), `multi_insert(rows)` (Sequel) | `insert_many(rows)`; uma duplicata levanta `Boto::Repository::UniqueViolation`, sem `DO NOTHING` |
+| `upsert_all(rows, unique_by:)` (ActiveRecord) | `upsert_many(rows, unique_by:)`, com `update:` para limitar as colunas |
+| `Model.where(...).update_all(...)` (ActiveRecord) | `query.where(...).update(...)`; recusa um builder sem `where` |
+| `sum`, `average`, `minimum`, `maximum` | os mesmos nomes no builder: `query.where(...).sum(:total)` |
+| `group(...)`, `having(...)` | os mesmos nomes; o `having` recebe `query[:total].sum > 1000` |
+| `last` | `query.order(:id).last` |
+| `after_commit`, `after_rollback` | os mesmos nomes no repositório e no pool |
+
 ## Métodos sem `self.`
 
 Os métodos próprios de um repositório podem ser escritos sem `self.`
@@ -94,6 +107,26 @@ O `Boto::Database::Connections.for(Namespace)` devolve um `Boto::Orm::Pool`:
 `pool.execute(sql, binds)`, `pool.transaction { }` e
 `pool.schema.columns(:table)`. Tire o `sequel` do `Gemfile` do projeto quando
 nada mais o citar, e rode `boto bundle`.
+
+## Um model que redefine o `initialize`
+
+**BREAKING.** Um model que define o próprio `initialize` levanta
+`Boto::Model::Invalid` ao ser compilado, no boot. Os repositórios leem as linhas
+com `Boto::Model.restore`, que pula esse código, então as conferências passam
+para a DSL do model: as opções do `field`, como `max:`, `precision:`, `scale:` e
+`required: false`, e o `belongs_to` e o `has_many`.
+
+```ruby
+class Bad::Order < Boto::Model
+  field :total, BigDecimal, precision: 10, scale: 2
+
+  def initialize(**attrs)
+    super
+  end
+end
+# Bad::Order.compile! levanta Boto::Model::Invalid:
+#   initialize is redefined: restore skips its code, so validate through the model DSL (field, belongs_to, has_many)
+```
 
 ## Novo na 3.0, opcional
 

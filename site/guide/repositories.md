@@ -80,6 +80,110 @@ repo.test_transaction { ... }             # tests: always rolls back
 - **Tables without `id`:** `find`, `update` and `delete` raise
   `Boto::Repository::MissingIdError` (see [Database]({{ '/guide/database/' | relative_url }})).
 
+## Batch writes
+
+```ruby
+items = Shop::ItemRepository
+items.insert_many([{ order_id: 1, sku: "A", quantity: 2 }, { order_id: 1, sku: "B", quantity: 1 }, { order_id: 2, sku: "C", quantity: 5 }])  # => 3
+items.update_many([{ id: 1, quantity: 3 }, { id: 2, sku: "B-2" }])  # => 2
+items.delete_many([3, 3])                                           # => 1
+```
+
+From a run on SQLite: `insert_many` gives the number of rows written,
+`update_many` the number of rows it changed and `delete_many` the number of rows
+deleted (a repeated id counts once).
+
+- **The same checks as `create`, `update` and `delete`:** an unknown key raises,
+  and `id`, `created_at` and `updated_at` are refused as values (in `update_many`
+  the `id` only says which row changes). The rows of one call share the same
+  timestamp.
+- **Rows of one call have the same keys:** `insert_many` raises `ArgumentError`
+  with the index of the first row that differs.
+- **Big lists are cut in batches** by the dialect's bind limit. More than one
+  batch runs in one transaction, or in the one already open, so it is all or
+  nothing. An empty list gives `0` without a query.
+- **A duplicate raises:** `insert_many` raises `Boto::Repository::UniqueViolation`,
+  unlike Rails' `insert_all`, which skips the duplicate. To write over existing
+  rows, use `upsert_many`.
+
+## Upserts
+
+```ruby
+products = Shop::ProductRepository
+
+products.upsert({ sku: "A-1", name: "Caneca", price: BigDecimal("29.9") }, unique_by: :sku)  # => the product
+products.upsert_many([{ sku: "B-1", name: "Copo", price: BigDecimal("9") }, { sku: "C-1", name: "Prato", price: BigDecimal("12") }], unique_by: :sku)  # => 2
+products.upsert_many([{ sku: "D-1", name: "Tigela", price: BigDecimal("5") }], unique_by: :sku, update: [:price])  # => 1
+```
+
+- **`unique_by:` is required** and names the primary key or a unique index of the
+  table, as one column or an Array. It is checked against the indexes of the
+  table before any SQL. A key that has no index raises
+  `Boto::Repository::UnknownUniqueIndex`, with the keys the table does have:
+
+  ```text
+  products: no primary key or unique index on (name); unique keys: (sku), (id)
+  ```
+
+- **`update:`** limits the columns that change on a conflict. By default these
+  are all the sent columns, except the ones in `unique_by:`. `update: []` raises
+  `ArgumentError`: without a column to update the statement would be `DO NOTHING`,
+  and a conflict would have no row to return.
+- **A repeated key is refused** before any statement runs: two rows with the same
+  `unique_by:` raise `ArgumentError`, the same on PostgreSQL and SQLite.
+- **The return:** `upsert` gives the entity as the database wrote it; `upsert_many`
+  gives the number of rows written.
+
+## Updates and reads
+
+`update` validates the fields it was given and writes only those columns, plus
+`updated_at`. The other columns keep what the database has, so a trigger or an
+audit log sees only the columns that changed. It returns the entity as the
+database wrote it, and `nil` for an id that does not exist.
+
+Reading a row does not check again what the database already guarantees. The
+checks left depend on the database:
+
+| Check | PostgreSQL | SQLite |
+|---|---|---|
+| required field | skipped when the column is `NOT NULL` | skipped when the column is `NOT NULL` |
+| type | skipped: the column's decoder gives the field's class | always checked (a text can sit in an `integer` column) |
+| `max:` of a `String` | skipped when the column is `varchar(n)` and `n` fits | always checked |
+| `precision:` and `scale:` of a `BigDecimal` | skipped when the column is `numeric(p, s)` and both fit | always checked |
+| other constraints | always checked | always checked |
+
+## After the commit
+
+```ruby
+orders.transaction do
+  orders.after_commit { log << :commit }
+  orders.after_rollback { log << :rollback }
+end
+# log => [:commit]
+
+orders.transaction do
+  orders.after_commit { log << :commit }
+  orders.after_rollback { log << :rollback }
+  raise "boom"
+end
+# log => [:rollback]
+```
+
+From a run on SQLite, with the hooks registered inside the block. Outside a
+transaction, `after_commit` runs at once.
+
+- **`after_commit`** runs after the `COMMIT` of the outer transaction, in the order
+  it was registered, with the connection already released, so a `publish` works
+  there.
+- **`after_rollback`** runs after the `ROLLBACK`. Outside a transaction it is
+  ignored, because there is nothing to undo.
+- **A savepoint** (`savepoint: true`) that is rolled back runs its `after_rollback`
+  hooks and drops its `after_commit` hooks; the outer transaction goes on.
+- **An error in an `after_commit`** does not undo the data, which is already
+  committed. The other hooks still run and the first error goes to the caller of
+  `transaction`. An error in an `after_rollback` goes to the log, and the error
+  that caused the rollback is the one raised.
+
 ## Your own methods
 
 A repository's own methods are plain methods, without `self.`. Inside them,
@@ -163,7 +267,8 @@ other connections, the second would announce a change that may still roll back.
 `test_transaction` wraps a test and rolls back what it wrote. A `publish` after an
 operation's commit works inside it, as it does in production; a `publish` inside a
 `transaction` and `concurrently` are still refused. It cannot run inside another
-transaction. In `test/test_helper.rb`:
+transaction. The `after_commit` of a `transaction` inside the test runs when that
+inner transaction commits, so the test sees its effect. In `test/test_helper.rb`:
 
 ```ruby
 module RollbackEachTest

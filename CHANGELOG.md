@@ -30,6 +30,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-cli`: the `local_time` token in `boto g model`, `schema` and `migration`: `starts_at:local_time` generates a `Boto::LocalTime` field and a `time` column (proposal 0072).
 - `boto-rb-cli`: `boto check` warns, without failing, about a `time_zone` without `database:` in a zone with daylight saving time, and about a `Boto::LocalTime` in a project's code when the Botofile has no `time_zone` (proposal 0072).
 
+- `boto-rb-data`: `values(*names)`, `distinct`, `sum`, `average`, `minimum`, `maximum`, `count(name)` (the non-NULL values of a column), `last` and the `includes` step in the query builder; `values` builds no entity and `last` inverts the order (proposal 0075).
+- `boto-rb-data`: `group(*names)` and `having(expression)` in the query builder: aggregates and `count` return a Hash per group, and `having` and `order` take the aggregates of a column (`query[:total].sum`). A grouped query gives no entities (proposal 0075).
+- `boto-rb-data`: `insert_many`, `update_many`, `delete_many`, `upsert` and `upsert_many` in repositories, in batches within the bind limit of the dialect and in one transaction when there are several. `upsert` takes `unique_by:` (checked against the table's indexes, which raise `Boto::Repository::UnknownUniqueIndex`) and `update:` (proposal 0075).
+- `boto-rb-data`: `after_commit` and `after_rollback` in repositories and pools: the hooks run after the outer transaction commits or rolls back, so a `publish` after the commit works (proposal 0075).
+- `boto-rb-cli`: `boto check` warns, without failing, about a required field whose column accepts `NULL` in a project with `:database` (proposal 0075).
+
 ### Changed
 
 - `boto-rb`: `Time.zone` exists in every process that loads `boto-rb`, in UTC without a `time_zone` in the Botofile; a gem that defines its own `Time.zone` can no longer be loaded with it (proposal 0072).
@@ -39,6 +45,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **BREAKING** `boto-rb-data`: `transaction` accepts only `isolation:` (`:read_committed`, `:repeatable_read`, `:serializable`) and `savepoint:`; any other key raises `ArgumentError`.
 - **BREAKING** `boto-rb-data`: `Boto::Database::Connections.for` returns a `Boto::Orm::Pool` in place of a `Sequel::Database`.
 - **BREAKING** `boto-rb-data`: every migration returns `Boto::Migration.define { }`; a file with `Sequel.migration` stops `boto db migrate`.
+- `boto-rb`: `Boto::Model.restore` builds the rows that repositories read, checking only what the database does not guarantee: on PostgreSQL, the type, `varchar(n)` and `numeric(p, s)` limits that the column already enforces are skipped; on SQLite, the type and the limits are always checked (proposal 0075).
+- `boto-rb-data`: `update` validates and writes only the columns it was given, plus `updated_at`, so a trigger or an audit log sees only those; on PostgreSQL it is one `UPDATE ... RETURNING`, and it returns the entity as the database wrote it. A row that is already invalid in the database no longer blocks an update of other columns (proposal 0075).
+- `boto-rb`: `Boto::Model.input_names` returns a frozen Set in place of an Array (proposal 0075).
+- **BREAKING** `boto-rb`: a model that redefines `initialize` raises `Boto::Model::Invalid` when it is compiled, at boot, because `restore` skips that code. Move the checks to the model DSL (`field` options, `belongs_to`, `has_many`); see the guide "Upgrading to 3.0" (proposal 0075).
 
 ### Removed
 
@@ -49,6 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - `boto-rb-data`: on PostgreSQL, a `Time` with an offset other than UTC is written in the clock of the write zone, not in the clock of its own offset as before (proposal 0072).
+- `boto-rb-data`: the pool hands a connection to the waiters in arrival order, and a fiber that gives one back no longer takes it again ahead of the waiters, which caused `PoolTimeout` under load (proposal 0075).
+- `boto-rb`: an optional `Boto::LocalTime` field that is `nil` no longer breaks the model check.
 
 ## [2.6.0] - 2026-12-11
 

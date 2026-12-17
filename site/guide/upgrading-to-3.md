@@ -55,6 +55,19 @@ end
 
 The private helper `where_dataset` is gone too: `query.where(...)` replaces it.
 
+## Sequel and ActiveRecord names
+
+| Sequel or ActiveRecord | `Boto::Orm` (in `boto-rb-data`) |
+|---|---|
+| `pluck(:id)` (ActiveRecord), `select_map(:id)` (Sequel) | `query.values(:id)`; with several names, one Array per row |
+| `insert_all(rows)` (ActiveRecord), `multi_insert(rows)` (Sequel) | `insert_many(rows)`; a duplicate raises `Boto::Repository::UniqueViolation`, with no `DO NOTHING` |
+| `upsert_all(rows, unique_by:)` (ActiveRecord) | `upsert_many(rows, unique_by:)`, with `update:` to limit the columns |
+| `Model.where(...).update_all(...)` (ActiveRecord) | `query.where(...).update(...)`; refuses a builder without `where` |
+| `sum`, `average`, `minimum`, `maximum` | the same names on the builder: `query.where(...).sum(:total)` |
+| `group(...)`, `having(...)` | the same names; `having` takes `query[:total].sum > 1000` |
+| `last` | `query.order(:id).last` |
+| `after_commit`, `after_rollback` | the same names on the repository and on the pool |
+
 ## Methods without `self.`
 
 A repository's own methods can be written without `self.` (`def search`); callers
@@ -93,6 +106,26 @@ else, `pool.instrument { |sql, seconds| ... }`.
 `pool.execute(sql, binds)`, `pool.transaction { }` and `pool.schema.columns(:table)`.
 Remove `sequel` from the project's `Gemfile` once nothing names it, and run
 `boto bundle`.
+
+## A model that redefines `initialize`
+
+**BREAKING.** A model that defines its own `initialize` raises
+`Boto::Model::Invalid` when it is compiled, at boot. Repositories read rows with
+`Boto::Model.restore`, which skips that code, so the checks move to the model
+DSL: the options of `field`, such as `max:`, `precision:`, `scale:` and
+`required: false`, and `belongs_to` and `has_many`.
+
+```ruby
+class Bad::Order < Boto::Model
+  field :total, BigDecimal, precision: 10, scale: 2
+
+  def initialize(**attrs)
+    super
+  end
+end
+# Bad::Order.compile! raises Boto::Model::Invalid:
+#   initialize is redefined: restore skips its code, so validate through the model DSL (field, belongs_to, has_many)
+```
 
 ## New in 3.0, optional
 

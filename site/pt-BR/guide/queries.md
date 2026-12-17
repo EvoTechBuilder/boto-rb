@@ -48,6 +48,9 @@ end
 | <code>a &#124; b</code>, `a & b`, `!a` | `OR`, `AND`, `NOT` |
 | `order(:a, query[:b].desc)`, `limit(n)`, `offset(n)` | `ORDER BY`, `LIMIT`, `OFFSET` |
 | `query.sql("lower(title) = ?", value)` | um fragmento cru, só com binds `?` |
+| `distinct` | `SELECT DISTINCT`, para `all`, `values` e `count` |
+| `includes(*names)` | os relacionamentos que o `all(includes:)` carrega, uma consulta cada |
+| `group(*names)`, `having(expression)` | `GROUP BY` e `HAVING` (veja [Agrupamento](#agrupamento)) |
 
 Dois `where` se juntam com `AND`. O SQL de um builder do `pool.query(:cards)`,
 de uma execução real no SQLite (num repositório, o `SELECT` lista as colunas da
@@ -73,9 +76,100 @@ Os únicos métodos que vão ao banco.
 | `delete` | linhas apagadas; recusa builder sem `where` |
 | `update(field: value)` | linhas alteradas; recusa builder sem `where` |
 | `to_sql` | `[sql, binds]`, sem executar (testes e depuração) |
+| `values(*names)` | um Array dos valores de um nome, ou um Array de linhas com vários nomes (veja [Leitura de colunas](#leitura-de-colunas)) |
+| `sum(name)`, `average(name)`, `minimum(name)`, `maximum(name)`, `count(name)` | o agregado de uma coluna (veja [Agregados](#agregados)) |
+| `last(includes: nil)` | a última entidade, ou `nil` (veja [Leitura de colunas](#leitura-de-colunas)) |
 
 O `includes:` carrega relacionamentos como no `find` e no `where`, uma
 consulta por relacionamento.
+
+## Leitura de colunas
+
+O `values` não monta entidade, então é o jeito de ler muitas linhas. Cada coluna
+sai com o tipo do campo da entidade. O `last` inverte cada `order` (`asc`
+vira `desc`) e, sem `order`, usa `id desc`. Com `limit` ou `offset` ele levanta
+`ArgumentError`, porque inverter a ordem mudaria quais linhas entram no recorte.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  def paid_ids = query.where(status: "paid").order(:id).values(:id)
+  def paid_totals = query.where(status: "paid").order(:id).values(:id, :total)
+  def statuses = query.distinct.order(:status).values(:status)
+  def latest = query.order(:id).last
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+De uma execução real no SQLite, com quatro pedidos, dois deles pagos:
+
+```ruby
+paid_ids     # => [2, 3]
+paid_totals  # => [[2, 0.12e4], [3, 0.4e3]]
+statuses     # => ["new", "paid"]
+latest.id    # => 4
+```
+
+## Agregados
+
+Os agregados rodam sob `where` e `distinct`; `order`, `limit` e `offset` não os
+mudam, como no SQL. Um conjunto sem linhas dá `0` no `sum` e `nil` nos outros.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  def revenue = query.where(status: "paid").sum(:total)
+  def average_order = query.average(:total)
+  def cheapest = query.minimum(:total)
+  def biggest = query.maximum(:total)
+  def priced = query.count(:total)
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+Na mesma execução: `revenue` é `0.16e4`, `average_order` é `0.41e3`,
+`cheapest` é `0.1e2`, `biggest` é `0.12e4` e `priced` é `4`.
+
+- `sum`, `minimum` e `maximum` saem com o tipo da coluna (`BigDecimal`, `Time`...).
+- `count(name)` conta as linhas cuja coluna não é `NULL`; o `count` sozinho
+  conta as linhas.
+- `sum` e `average` pedem coluna numérica: qualquer outra levanta `ArgumentError`.
+
+## Agrupamento
+
+O `group` transforma os agregados e o `count` num Hash: a chave é o valor da
+coluna, decodificado, e o valor é o agregado. Com dois ou mais nomes, a chave é
+um Array.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  def per_status = query.group(:status).count
+  def big_customers = query.group(:customer_id).having(query[:total].sum > 1000).sum(:total)
+  def priced_per_status = query.group(:status).count(:total)
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+```ruby
+per_status        # => {"new" => 2, "paid" => 2}
+big_customers     # => {7 => 0.16e4}
+priced_per_status # => {"new" => 2, "paid" => 2}
+```
+
+- O `having` recebe condições sobre os agregados de uma coluna: `query[:total].sum`,
+  `.average`, `.minimum`, `.maximum` e `.count`, com os mesmos operadores de uma
+  coluna. Sem `group`, o `having` levanta `ArgumentError`.
+- O `order` aceita um agregado também: `order(query[:total].sum.desc)`.
+- O `count(name)` pula os valores `NULL` dentro de cada grupo.
+- Uma consulta agrupada não devolve entidades: o `all` levanta `ArgumentError`,
+  porque uma linha agrupada não é uma entidade.
 
 ## Atualização condicional e relativa
 

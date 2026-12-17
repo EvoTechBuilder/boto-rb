@@ -47,6 +47,9 @@ end
 | <code>a &#124; b</code>, `a & b`, `!a` | `OR`, `AND`, `NOT` |
 | `order(:a, query[:b].desc)`, `limit(n)`, `offset(n)` | `ORDER BY`, `LIMIT`, `OFFSET` |
 | `query.sql("lower(title) = ?", value)` | a raw fragment, with `?` binds only |
+| `distinct` | `SELECT DISTINCT`, for `all`, `values` and `count` |
+| `includes(*names)` | the relationships `all(includes:)` loads, one query each |
+| `group(*names)`, `having(expression)` | `GROUP BY` and `HAVING` (see [Groups](#groups)) |
 
 Two `where` calls join with `AND`. The SQL of a builder of `pool.query(:cards)`,
 from a real run on SQLite (in a repository, the `SELECT` lists the entity's
@@ -72,9 +75,103 @@ The only methods that reach the database.
 | `delete` | rows deleted; refuses a builder without `where` |
 | `update(field: value)` | rows changed; refuses a builder without `where` |
 | `to_sql` | `[sql, binds]`, without running (tests and debugging) |
+| `values(*names)` | an Array of the values of one name, or an Array of rows with several names (see [Reading columns](#reading-columns)) |
+| `sum(name)`, `average(name)`, `minimum(name)`, `maximum(name)`, `count(name)` | the aggregate of a column (see [Aggregates](#aggregates)) |
+| `last(includes: nil)` | the last entity, or `nil` (see [Reading columns](#reading-columns)) |
 
 `includes:` loads relationships as in `find` and `where`, one query per
 relationship.
+
+## Reading columns
+
+`values` builds no entity, so it is the way to read many rows. Each column comes
+out with the type of the entity's field. `last` inverts each `order` (`asc`
+becomes `desc`) and, without `order`, uses `id desc`. With `limit` or `offset`
+it raises `ArgumentError`, because inverting the order would change which rows
+are picked.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  def paid_ids = query.where(status: "paid").order(:id).values(:id)
+  def paid_totals = query.where(status: "paid").order(:id).values(:id, :total)
+  def statuses = query.distinct.order(:status).values(:status)
+  def latest = query.order(:id).last
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+From a run on SQLite, with four orders, two of them paid:
+
+```ruby
+paid_ids     # => [2, 3]
+paid_totals  # => [[2, 0.12e4], [3, 0.4e3]]
+statuses     # => ["new", "paid"]
+latest.id    # => 4
+```
+
+## Aggregates
+
+Aggregates run under `where` and `distinct`; `order`, `limit` and `offset` do
+not change them, as in SQL. A set with no rows gives `0` for `sum` and `nil` for
+the others.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  def revenue = query.where(status: "paid").sum(:total)
+  def average_order = query.average(:total)
+  def cheapest = query.minimum(:total)
+  def biggest = query.maximum(:total)
+  def priced = query.count(:total)
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+From the same run: `revenue` is `0.16e4`, `average_order` is `0.41e3`,
+`cheapest` is `0.1e2`, `biggest` is `0.12e4` and `priced` is `4`.
+
+- `sum`, `minimum` and `maximum` come out with the type of the column
+  (`BigDecimal`, `Time`...).
+- `count(name)` counts the rows whose column is not `NULL`; `count` alone counts
+  the rows.
+- `sum` and `average` need a numeric column: any other raises `ArgumentError`.
+
+## Groups
+
+`group` turns the aggregates and `count` into a Hash: the key is the value of
+the column, decoded, and the value is the aggregate. With two or more names, the
+key is an Array.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  def per_status = query.group(:status).count
+  def big_customers = query.group(:customer_id).having(query[:total].sum > 1000).sum(:total)
+  def priced_per_status = query.group(:status).count(:total)
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+```ruby
+per_status        # => {"new" => 2, "paid" => 2}
+big_customers     # => {7 => 0.16e4}
+priced_per_status # => {"new" => 2, "paid" => 2}
+```
+
+- `having` takes conditions on the aggregates of a column: `query[:total].sum`,
+  `.average`, `.minimum`, `.maximum` and `.count`, with the same operators as a
+  column. Without `group`, `having` raises `ArgumentError`.
+- `order` takes an aggregate too: `order(query[:total].sum.desc)`.
+- `count(name)` skips the `NULL` values inside each group.
+- A grouped query gives no entities: `all` raises `ArgumentError`, because a
+  grouped row is not an entity.
 
 ## Conditional and relative updates
 
