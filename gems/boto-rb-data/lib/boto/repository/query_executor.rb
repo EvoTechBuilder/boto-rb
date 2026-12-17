@@ -22,6 +22,15 @@ module Boto
         all(query, includes: includes).first
       end
 
+      def relations? = true
+
+      # `last` without an order sorts by id, so an entity without one refuses it.
+      def id_column
+        return :id if @mapper.members.include?(:id)
+
+        raise ArgumentError, "last needs an order: #{@mapper.entity} has no id to sort by"
+      end
+
       # The rows of the columns the query selects, decoded as all decodes them: no entity and no Hash per row.
       def values(query)
         names = query.clauses.columns

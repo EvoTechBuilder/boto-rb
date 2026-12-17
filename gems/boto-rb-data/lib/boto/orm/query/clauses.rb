@@ -4,9 +4,9 @@ module Boto
   module Orm
     class Query
       # What a builder step changes: a step builds a new Query with a new Clauses, the old one stays as it was.
-      Clauses = Data.define(:wheres, :orders, :columns, :limit_value, :offset_value, :distinct)
+      Clauses = Data.define(:wheres, :orders, :columns, :limit_value, :offset_value, :distinct, :includes)
       Clauses::EMPTY = Clauses.new(wheres: [].freeze, orders: [].freeze, columns: nil, limit_value: nil,
-                                   offset_value: nil, distinct: false).freeze
+                                   offset_value: nil, distinct: false, includes: [].freeze).freeze
     end
   end
 end

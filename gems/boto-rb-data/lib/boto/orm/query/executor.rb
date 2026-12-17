@@ -18,6 +18,14 @@ module Boto
           all(query).first
         end
 
+        # The pool has no relationships to load: the Repository answers true.
+        def relations? = false
+
+        # The pool knows no entity, so it has no id to sort `last` by: an order is needed there.
+        def id_column
+          raise ArgumentError, "last needs an order: the pool has no id to sort by"
+        end
+
         def count(query)
           @pool.select(*query.count_sql).first.first
         end

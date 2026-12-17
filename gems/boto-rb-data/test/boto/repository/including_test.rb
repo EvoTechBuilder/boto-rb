@@ -193,7 +193,32 @@ class IncludingTest < Minitest::Test
                  "IncludingShop::Shelf`", error.message
   end
 
+  def test_the_includes_step_joins_the_call_and_a_repeated_name_loads_once
+    assert_equal 2, count_queries { builder.includes(:category).all(includes: %i[category category]) }
+    assert_equal %w[Livros Revistas Livros], builder.includes(:category).order(:id).all.map { it.category.name }
+  end
+
+  def test_the_includes_step_works_on_first_and_last
+    assert_equal "Livros", builder.includes(:category).order(:id).first.category.name
+    assert_equal "Livros", builder.includes(:category).order(:id).last.category.name
+    assert_equal "Livros", builder.order(:id).last(includes: :category).category.name
+  end
+
+  def test_an_unknown_name_in_the_includes_step_raises_on_the_final
+    error = assert_raises(ArgumentError) { builder.includes(:nope).all }
+
+    assert_equal %(unknown association "nope" for IncludingShop::Product), error.message
+  end
+
+  def test_the_includes_step_raises_on_the_pool
+    error = assert_raises(ArgumentError) { @pool.query(:products).includes(:category) }
+
+    assert_includes error.message, "Repository"
+  end
+
   private
+
+  def builder = PRODUCTS.send(:shared_instance).query
 
   # The pool reports each statement once it runs; the reads are the SELECTs.
   def count_queries
