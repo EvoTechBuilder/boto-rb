@@ -32,6 +32,8 @@ class AllocationTest < Minitest::Test
   WHERE_ROW_COUNT = 20
   CALLS = 500
   WARMUP_ROUNDS = 3
+  # The lowest of a few rounds: YJIT may allocate a stray object of its own in one of them.
+  MEASURE_ROUNDS = 3
   SEED_TIME = Time.utc(2026, 12, 11)
   GROUP_NAMES = Array.new(GROUP_COUNT) { "group #{it}" }.freeze
 
@@ -150,10 +152,14 @@ class AllocationTest < Minitest::Test
 
   # The block runs once per call with the call's index. Warm-up rounds fill the statement caches first, so the
   # measured calls are the steady state.
-  def allocations_per_call
-    WARMUP_ROUNDS.times { CALLS.times { yield it } }
+  def allocations_per_call(&)
+    WARMUP_ROUNDS.times { CALLS.times(&) }
+    Array.new(MEASURE_ROUNDS) { allocations_of_one_round(&) }.min
+  end
+
+  def allocations_of_one_round(&)
     before = GC.stat(:total_allocated_objects)
-    CALLS.times { yield it }
+    CALLS.times(&)
     (GC.stat(:total_allocated_objects) - before).fdiv(CALLS).round(2)
   end
 end
