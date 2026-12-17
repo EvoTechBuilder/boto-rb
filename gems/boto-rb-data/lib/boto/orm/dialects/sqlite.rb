@@ -18,6 +18,24 @@ module Boto
         LIKE_KEYWORD = "LIKE"
 
         BEGIN_IMMEDIATE_SQL = "BEGIN IMMEDIATE"
+        # RIGHT and FULL JOIN came with SQLite 3.39; the version is the library's, checked before any SQL.
+        OUTER_JOIN_MINIMUM = Gem::Version.new("3.39.0").freeze
+        OUTER_JOINS = %i[right full].freeze
+
+        # The version of the SQLite library in use (nil when unknown, which refuses the outer joins).
+        attr_reader :version
+
+        def initialize(version: nil)
+          super()
+          @version = version
+        end
+
+        def check_join!(kind)
+          return unless OUTER_JOINS.include?(kind)
+          return if version && Gem::Version.new(version) >= OUTER_JOIN_MINIMUM
+
+          raise Unsupported, "#{kind.to_s.upcase} JOIN needs SQLite 3.39 or later, this one is #{version || 'unknown'}"
+        end
 
         def name
           :sqlite

@@ -59,6 +59,11 @@ module Boto
           fetch_isolation(self.class::ISOLATION_SQL, level)
         end
 
+        # Only SQLite has a version limit on joins (see Sqlite#check_join!); the other dialects take all five kinds.
+        def check_join!(_kind)
+          nil
+        end
+
         def placeholder(index)
           unless index.is_a?(Integer) && index.positive?
             raise ArgumentError,

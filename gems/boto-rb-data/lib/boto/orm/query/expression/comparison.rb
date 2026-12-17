@@ -21,7 +21,7 @@ module Boto
           private
 
           def write_right(compiler)
-            return compiler << compiler.quote(@right.name) if @right.is_a?(Column)
+            return compiler << compiler.column_sql(@right.name) if @right.is_a?(Column)
 
             compiler << compiler.bind(@right)
           end

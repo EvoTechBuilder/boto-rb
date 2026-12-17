@@ -6,6 +6,7 @@ module Boto
       # Turns a Query into [sql, binds] with one buffer and one binds Array per compile. Values are always binds.
       class Compiler
         include Keywords
+        include Joins
 
         attr_reader :dialect
 
@@ -16,6 +17,8 @@ module Boto
           # No capacity: argument, its kwargs Hash would cost two objects per compile; the buffer grows by realloc, not by objects.
           @buffer = String.new
           @binds = []
+          # nil until the joins are written: a column may name only the joins before its ON, see Joins#check_alias!.
+          @visible_joins = nil
         end
 
         def compile_select
@@ -47,7 +50,7 @@ module Boto
 
           @buffer << SELECT_KEYWORD << function_sql << CALL_OPEN
           @buffer << DISTINCT_KEYWORD if @clauses.distinct
-          @buffer << quote(column) << CALL_CLOSE << FROM_KEYWORD
+          write_column(column) << CALL_CLOSE << FROM_KEYWORD
           write_table_and_where
           finish
         end
@@ -99,8 +102,14 @@ module Boto
           if target.is_a?(Expression::Aggregate)
             target.write_to(self)
           else
-            @buffer << quote(target)
+            write_column(target)
           end
+          self
+        end
+
+        # The name of a column as the SQL writes it: quoted alone, or qualified by its table once a join is in the query.
+        def write_column(name)
+          @buffer << column_sql(name)
           self
         end
 
@@ -130,7 +139,7 @@ module Boto
         # since they choose which groups come back. A nil column is COUNT(*), which has no DISTINCT.
         def compile_grouped_aggregate(function_sql, column)
           @buffer << SELECT_KEYWORD
-          write_list(@clauses.groups, COMMA) { |name| @buffer << quote(name) }
+          write_list(@clauses.groups, COMMA) { |name| write_column(name) }
           @buffer << COMMA << function_sql << CALL_OPEN
           write_aggregated(column)
           @buffer << CALL_CLOSE << FROM_KEYWORD
@@ -150,7 +159,7 @@ module Boto
             @buffer << ALL_COLUMNS
           else
             @buffer << DISTINCT_KEYWORD if @clauses.distinct
-            @buffer << quote(column)
+            write_column(column)
           end
         end
 
@@ -160,13 +169,21 @@ module Boto
 
         def write_columns
           columns = @clauses.columns
-          return @buffer << ALL_COLUMNS if columns.nil?
+          return write_all_columns if columns.nil?
 
-          write_list(columns, COMMA) { |name| @buffer << quote(name) }
+          write_list(columns, COMMA) { |name| write_column(name) }
+        end
+
+        # With a join, `*` would take the columns of every table, so the query names its own table.
+        def write_all_columns
+          return @buffer << ALL_COLUMNS if @clauses.joins.empty?
+
+          @buffer << quote(@query.table) << ALL_OF_TABLE_SQL
         end
 
         def write_table_and_where
           @buffer << quote(@query.table)
+          write_joins
           write_where
         end
 
@@ -198,7 +215,7 @@ module Boto
           return if @clauses.groups.empty?
 
           @buffer << GROUP_KEYWORD
-          write_list(@clauses.groups, COMMA) { |name| @buffer << quote(name) }
+          write_list(@clauses.groups, COMMA) { |name| write_column(name) }
         end
 
         def write_having

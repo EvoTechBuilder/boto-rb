@@ -21,7 +21,7 @@ module Boto
 
           def write_to(compiler)
             compiler << Aggregating::FUNCTION_SQL.fetch(function) << Keywords::CALL_OPEN
-            compiler << compiler.quote(column_name) << Keywords::CALL_CLOSE
+            compiler << compiler.column_sql(column_name) << Keywords::CALL_CLOSE
           end
         end
       end

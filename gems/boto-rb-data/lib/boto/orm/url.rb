@@ -45,7 +45,7 @@ module Boto
         path = memory ? MEMORY_DATABASE : rest.delete_prefix("//")
         raise ArgumentError, "SQLite URL has no database path" if path.empty?
 
-        Target.new(adapter_class: Adapters::Sqlite, dialect: Dialects::Sqlite::INSTANCE,
+        Target.new(adapter_class: Adapters::Sqlite, dialect: Dialects::Sqlite.new(version: Adapters::Sqlite::VERSION),
                    settings: { database: path }, memory: memory, url: url)
       end
 

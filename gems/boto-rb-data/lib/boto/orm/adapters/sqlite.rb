@@ -8,6 +8,9 @@ module Boto
       # One SQLite connection. Rows come out as Arrays in column order; the pool (task 7) decides how many exist.
       class Sqlite
         MEMORY_PATHS = ["", ":memory:"].freeze
+        # The library loaded at run time, which runs the SQL (SQLITE_VERSION is the one the gem was built against):
+        # the joins check it without a round trip to the database.
+        VERSION = SQLite3::SQLITE_LOADED_VERSION
         # A writer waits this long for another connection's write lock instead of failing at once; the driver's
         # Ruby-level handler sleeps, so under the fiber scheduler the wait yields to the other fibers.
         BUSY_TIMEOUT_MS = 5_000

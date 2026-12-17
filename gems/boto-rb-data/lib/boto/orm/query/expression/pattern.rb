@@ -15,7 +15,7 @@ module Boto
 
           def write_to(compiler)
             dialect = compiler.dialect
-            column_sql = compiler.quote(@column_name)
+            column_sql = compiler.column_sql(@column_name)
             placeholder_sql = compiler.bind(@pattern)
             compiler << (if @case_insensitive
                            dialect.ilike(column_sql,

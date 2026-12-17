@@ -28,6 +28,10 @@ module Boto
         LIMIT_ONE_SQL = " LIMIT 1"
         CALL_OPEN = "("
         CALL_CLOSE = ")"
+        DOT_SQL = "."
+        ALL_OF_TABLE_SQL = ".*"
+        AS_KEYWORD = " AS "
+        JOIN_ON_KEYWORD = " ON "
       end
     end
   end

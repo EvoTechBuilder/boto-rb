@@ -8,6 +8,7 @@ module Boto
       include Aggregating
       include Steps
       include Grouping
+      include Joining
 
       attr_reader :table, :dialect, :clauses
 
@@ -22,8 +23,9 @@ module Boto
         freeze
       end
 
-      def [](name)
-        Column.new(name: resolve(name), dialect: dialect)
+      # query[:column], or query[:alias, :column] for a column of a joined table.
+      def [](name, member = nil)
+        Column.new(name: resolve(member.nil? ? name : [name, member]), dialect: dialect)
       end
 
       def where(expression = nil, **filters)
@@ -60,6 +62,7 @@ module Boto
 
       # A delete or update without a filter would touch every row, so it is refused before any SQL or executor call.
       def require_where!(action)
+        refuse_joined!(action)
         return unless clauses.wheres.empty?
 
         raise ArgumentError, "#{action} needs a where: without one it would touch every row"
@@ -70,15 +73,32 @@ module Boto
         raise ArgumentError, "update needs at least one value" if values.empty?
       end
 
-      # Column name of a Symbol (or of the repository's member): the one place names are checked for every final.
+      # Column name of a Symbol (or of the repository's member), or a Qualified for [alias, column]: the one place
+      # names are checked for every final.
       def resolve(name)
+        return resolve_qualified(name) if name.is_a?(Array)
+
+        resolve_member(name)
+      end
+
+      private
+
+      def resolve_member(name)
         return @column.call(name) unless @column.nil?
         return name if name.is_a?(Symbol)
 
         raise ArgumentError, "column name must be a Symbol, got #{name.inspect}"
       end
 
-      private
+      def resolve_qualified(pair)
+        return Qualified.new(table: pair[0], column: resolve_member(pair[1])) if valid_pair?(pair)
+
+        raise ArgumentError, "a joined column is [alias, column] of Symbols, got #{pair.inspect}"
+      end
+
+      def valid_pair?(pair)
+        pair.size == 2 && pair[0].is_a?(Symbol)
+      end
 
       def with_clauses(**changes)
         self.class.new(table: table, dialect: dialect, column: @column, executor: @executor,
