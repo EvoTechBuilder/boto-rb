@@ -8,6 +8,7 @@ module Boto
       COMMA = ", "
       ID = :id
       DEFAULT_VALUES = " DEFAULT VALUES"
+      VALUES_ALIAS = "v"
 
       module_function
 
@@ -27,6 +28,19 @@ module Boto
         returning ? "#{sql} RETURNING #{returning.map { dialect.quote(it) }.join(COMMA)}" : sql
       end
 
+      # PostgreSQL: one UPDATE for row_count rows of one shape. The VALUES list holds the id and the new values of each
+      # row; the casts give every bind its column type, so a NULL keeps the type the join needs.
+      def update_from(dialect, table, names, types, row_count)
+        columns = [ID, *names]
+        tuples = Array.new(row_count) { |row| "(#{cast_placeholders(dialect, columns, types, row * columns.size)})" }
+        target = dialect.quote(table)
+        source = dialect.quote(VALUES_ALIAS)
+        assignments = names.map { "#{dialect.quote(it)} = #{source}.#{dialect.quote(it)}" }
+        "UPDATE #{target} SET #{assignments.join(COMMA)} FROM (VALUES #{tuples.join(COMMA)}) " \
+          "AS #{source} (#{quoted_list(dialect, columns)}) " \
+          "WHERE #{target}.#{dialect.quote(ID)} = #{source}.#{dialect.quote(ID)}"
+      end
+
       # One VALUES tuple per row, with the binds numbered row after row, so a whole batch is one statement.
       def insert_rows(dialect, table, names, row_count)
         columns = names.map { dialect.quote(it) }.join(COMMA)
@@ -42,6 +56,13 @@ module Boto
       def placeholders(dialect, count, offset)
         Array.new(count) { dialect.placeholder(offset + it + 1) }.join(COMMA)
       end
+
+      # Each bind takes the cast of its column: "$1::bigint", from the db_type the schema reported.
+      def cast_placeholders(dialect, columns, types, offset)
+        columns.each_index.map { "#{dialect.placeholder(offset + it + 1)}::#{types.fetch(columns[it])}" }.join(COMMA)
+      end
+
+      def quoted_list(dialect, names) = names.map { dialect.quote(it) }.join(COMMA)
 
       def insert_values(dialect, names)
         return DEFAULT_VALUES if names.empty?

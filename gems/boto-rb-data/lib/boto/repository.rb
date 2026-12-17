@@ -9,10 +9,11 @@ module Boto
     include Writing
     include ModelWriting
     include BulkWriting
+    include BulkUpdating
     include ClassState
     extend InstanceDelegation
 
-    delegate_modules Reading, Writing, ModelWriting, BulkWriting
+    delegate_modules Reading, Writing, ModelWriting, BulkWriting, BulkUpdating
     private_class_method :query
 
     DEFAULT_CLOCK = -> { Time.now }

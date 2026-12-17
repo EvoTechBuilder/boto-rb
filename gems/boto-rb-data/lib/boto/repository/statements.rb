@@ -31,6 +31,8 @@ module Boto
         @returning_updates = ShapeCache.new
         @bulk_inserts = ShapeCache.new
         @bulk_deletes = ShapeCache.new
+        @update_froms = ShapeCache.new
+        @db_types = columns.to_h { [it.name, it.db_type] }.freeze
         @wheres = ShapeCache.new
         compile_by_id(id)
         @count = Statement.new(sql: query.count_sql.first, arity: 0, kind: :select)
@@ -68,6 +70,14 @@ module Boto
         @bulk_inserts.fetch([names, row_count]) do
           sql = WriteSql.insert_rows(dialect, table, names, row_count)
           Statement.new(sql: sql, arity: names.size * row_count, kind: :execute)
+        end
+      end
+
+      # PostgreSQL only: row_count rows of one shape in one UPDATE, binds: each row's id, then its values.
+      def update_from(names, row_count)
+        @update_froms.fetch([names, row_count]) do
+          sql = WriteSql.update_from(dialect, table, names, @db_types, row_count)
+          Statement.new(sql: sql, arity: (names.size + 1) * row_count, kind: :execute)
         end
       end
 

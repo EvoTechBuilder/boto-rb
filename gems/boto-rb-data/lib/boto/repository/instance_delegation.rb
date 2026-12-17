@@ -10,7 +10,8 @@ module Boto
         ClassState.private_instance_methods(false) +
         Reading.public_instance_methods(false) +
         Writing.public_instance_methods(false) +
-        BulkWriting.public_instance_methods(false)
+        BulkWriting.public_instance_methods(false) +
+        BulkUpdating.public_instance_methods(false)
       ).freeze
 
       # Runs for every def in a repository subclass; the class method is set up only for public methods.
