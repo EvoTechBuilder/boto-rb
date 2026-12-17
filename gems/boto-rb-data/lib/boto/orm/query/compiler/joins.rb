@@ -12,7 +12,7 @@ module Boto
             return quote(name) if name.is_a?(Symbol) && @clauses.joins.empty?
             return qualified_sql(@query.table, name) unless name.is_a?(Qualified)
 
-            check_alias!(name.table)
+            check_member!(check_alias!(name.table), name.column)
             qualified_sql(name.table, name.column)
           end
 
@@ -51,10 +51,17 @@ module Boto
             join.condition.write_to(self)
           end
 
+          # The join that names the table, nil for the query's own table.
           def check_alias!(table)
-            return if table == @query.table || visible_joins.any? { it.alias == table }
+            return if table == @query.table
 
-            raise ArgumentError, "#{table} is not a table of this query: join it before naming its columns"
+            visible_joins.find { it.alias == table } ||
+              raise(ArgumentError, "#{table} is not a table of this query: join it before naming its columns")
+          end
+
+          # Only a joined repository checks its columns: the query's own table was checked when it was named.
+          def check_member!(join, column)
+            join&.target&.member(column)
           end
 
           def visible_joins

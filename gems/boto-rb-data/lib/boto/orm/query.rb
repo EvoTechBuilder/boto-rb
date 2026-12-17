@@ -10,9 +10,10 @@ module Boto
       include Grouping
       include Joining
 
-      attr_reader :table, :dialect, :clauses
+      attr_reader :table, :dialect, :clauses, :joiner
 
-      def initialize(table:, dialect:, column: nil, executor: nil, clauses: Clauses::EMPTY)
+      # joiner turns a join's name into its table, alias, ON and target (the Repository's relations); nil for the pool.
+      def initialize(table:, dialect:, column: nil, executor: nil, clauses: Clauses::EMPTY, joiner: nil)
         raise ArgumentError, "table must be a Symbol, got #{table.inspect}" unless table.is_a?(Symbol)
 
         @table = table
@@ -20,7 +21,13 @@ module Boto
         @column = column
         @executor = executor
         @clauses = clauses
+        @joiner = joiner
         freeze
+      end
+
+      # The joined repository a column of this query belongs to; nil for the query's own table.
+      def target_of(qualified)
+        clauses.joins.find { it.alias == qualified.table }&.target
       end
 
       # query[:column], or query[:alias, :column] for a column of a joined table.
@@ -90,10 +97,21 @@ module Boto
         raise ArgumentError, "column name must be a Symbol, got #{name.inspect}"
       end
 
+      # The query's own table is checked by the entity, as query[:col] is. A joined column is checked by its join's
+      # target when the SQL is compiled: its ON may name it before the join is in the query.
       def resolve_qualified(pair)
-        return Qualified.new(table: pair[0], column: resolve_member(pair[1])) if valid_pair?(pair)
+        unless valid_pair?(pair)
+          raise ArgumentError, "a joined column is [alias, column] of Symbols, got #{pair.inspect}"
+        end
 
-        raise ArgumentError, "a joined column is [alias, column] of Symbols, got #{pair.inspect}"
+        column = pair[0] == table ? resolve_member(pair[1]) : symbol_member(pair[1])
+        Qualified.new(table: pair[0], column: column)
+      end
+
+      def symbol_member(name)
+        return name if name.is_a?(Symbol)
+
+        raise ArgumentError, "column name must be a Symbol, got #{name.inspect}"
       end
 
       def valid_pair?(pair)
@@ -102,7 +120,7 @@ module Boto
 
       def with_clauses(**changes)
         self.class.new(table: table, dialect: dialect, column: @column, executor: @executor,
-                       clauses: clauses.with(**changes))
+                       clauses: clauses.with(**changes), joiner: @joiner)
       end
 
       def conditions_for(expression, filters)

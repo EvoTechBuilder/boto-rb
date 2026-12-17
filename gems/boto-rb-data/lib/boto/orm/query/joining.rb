@@ -5,19 +5,26 @@ module Boto
     class Query
       # The join steps. Each one adds a Join to the clauses, and the compiler writes them in the order of the steps.
       module Joining
-        def joins(table, on:, as: nil) = add_join(:inner, table, as, on)
-        def left_joins(table, on:, as: nil) = add_join(:left, table, as, on)
-        def right_joins(table, on:, as: nil) = add_join(:right, table, as, on)
-        def full_joins(table, on:, as: nil) = add_join(:full, table, as, on)
-        def cross_joins(table, as: nil) = add_join(:cross, table, as, nil)
+        def joins(table, on: nil, as: nil) = join_step(:inner, table, on, as)
+        def left_joins(table, on: nil, as: nil) = join_step(:left, table, on, as)
+        def right_joins(table, on: nil, as: nil) = join_step(:right, table, on, as)
+        def full_joins(table, on: nil, as: nil) = join_step(:full, table, on, as)
+        def cross_joins(table, as: nil) = join_step(:cross, table, nil, as)
 
-        # The one way a join enters the query. The Repository (task 11) builds the ON of a relation and calls it with
-        # that condition: the ON is ready here, so nothing about relations reaches this file.
-        def add_join(kind, table, as, condition)
+        # With a joiner (the Repository), it turns the name into the table, alias, ON and target; the pool has none.
+        def join_step(kind, table, on, as)
+          return add_join(kind, table, as, on, nil) if joiner.nil?
+
+          table, joined, condition, target = joiner.call(self, kind, table, on, as)
+          add_join(kind, table, joined, condition, target)
+        end
+
+        # The one way a join enters the query. The ON is ready here: a joiner has already built it.
+        def add_join(kind, table, as, condition, target)
           dialect.check_join!(kind)
           joined = as || table
           validate_join!(kind, table, joined, condition)
-          join = Join.new(kind: kind, table: table, alias: joined, condition: condition)
+          join = Join.new(kind: kind, table: table, alias: joined, condition: condition, target: target)
           with_clauses(joins: (clauses.joins + [join]).freeze)
         end
 

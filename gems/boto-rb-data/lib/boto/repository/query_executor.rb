@@ -5,7 +5,12 @@ module Boto
     # Runs the finals of a builder query (all, first, count, exists?, delete) for one repository. Rows come back as
     # entities through the reader, so a query returns the same objects as find and where.
     class QueryExecutor
+      Qualified = Boto::Orm::Query::Qualified
       PARTIAL_SELECT_MESSAGE = "a repository query reads every column of its entity: select is not supported"
+      # A right or full join can leave the row of this repository out: its entities cannot be read from it.
+      ROWLESS_JOINS = %i[right full].freeze
+      ROWLESS_MESSAGE = "all, first and last refuse right_joins and full_joins: " \
+                        "the row of this repository may be missing"
 
       def initialize(pool, reader, mapper:, clock:)
         @pool = pool
@@ -33,7 +38,7 @@ module Boto
 
       # The rows of the columns the query selects, decoded as all decodes them: no entity and no Hash per row.
       def values(query)
-        names = query.clauses.columns
+        names = read_names(query, query.clauses.columns)
         sql, binds = query.to_sql
         rows = @pool.select(sql, binds, decoders: @reader.value_reader.decoders_for(names))
         @reader.value_reader.convert(rows, names)
@@ -46,13 +51,14 @@ module Boto
       # The aggregates are checked before any SQL; the reader gives each value the type of its field.
       def aggregate(query, function, name)
         aggregates = @reader.aggregates
-        aggregates.check!(function, name)
+        column = ref_for(query, name)
+        aggregates.check!(function, column)
         sql, binds = query.aggregate_sql(function, name)
-        groups = query.clauses.groups
-        rows = @pool.select(sql, binds, decoders: aggregates.decoders(function, name, groups))
-        return aggregates.read(function, name, rows) if groups.empty?
+        groups = read_names(query, query.clauses.groups)
+        rows = @pool.select(sql, binds, decoders: aggregates.decoders(function, column, groups))
+        return aggregates.read(function, column, rows) if groups.empty?
 
-        aggregates.read_grouped(function, name, groups, rows)
+        aggregates.read_grouped(function, column, groups, rows)
       end
 
       def exists?(query)
@@ -87,8 +93,31 @@ module Boto
 
       def rows_for(query)
         refuse_partial_select!(query)
+        refuse_rowless_join!(query)
         sql, binds = query.to_sql
         @pool.select(sql, binds, decoders: @reader.decoders)
+      end
+
+      def refuse_rowless_join!(query)
+        return unless query.clauses.joins.any? { ROWLESS_JOINS.include?(it.kind) }
+
+        raise ArgumentError, ROWLESS_MESSAGE
+      end
+
+      # Names of this repository stay as they are. A joined column becomes a JoinedColumn, read by its repository, and
+      # a column of this table is its member. The loop runs only when a Qualified name is there, so a plain query
+      # allocates nothing more.
+      def read_names(query, names)
+        return names unless names.any?(Qualified)
+
+        names.map { ref_for(query, it) }
+      end
+
+      def ref_for(query, name)
+        return name unless name.is_a?(Qualified)
+
+        target = query.target_of(name)
+        target.nil? ? name.column : JoinedColumn.new(reader: target.reader, member: name.column)
       end
 
       # The reader maps rows by position, so a row with fewer or other columns would be read as the wrong fields.

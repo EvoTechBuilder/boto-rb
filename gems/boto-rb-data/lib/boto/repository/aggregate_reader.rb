@@ -17,15 +17,14 @@ module Boto
       # Keys are the Ruby types of the fields: an empty sum takes the zero of its field's type, Integer otherwise.
       ZEROS = { BigDecimal => DECIMAL_ZERO, Float => FLOAT_ZERO }.freeze
 
-      def initialize(mapper:, value_reader:)
-        @mapper = mapper
+      def initialize(value_reader:)
         @value_reader = value_reader
       end
 
       def check!(function, name)
         return unless NUMERIC_FUNCTIONS.include?(function)
 
-        type = @mapper.type_of(name)
+        type = @value_reader.type_of(name)
         return if type.nil? || NUMERIC_TYPES.include?(type)
 
         raise ArgumentError, "#{function} needs a numeric field, and #{name} is #{type}"
@@ -67,12 +66,12 @@ module Boto
       # SQLite's AVG is always a Float, and PostgreSQL's is a numeric (a BigDecimal) for integer and decimal fields.
       def average(name, value)
         return value if value.nil?
-        return Float(value) if @mapper.type_of(name) == Float
+        return Float(value) if @value_reader.type_of(name) == Float
 
         value.is_a?(BigDecimal) ? value : BigDecimal(value.to_s)
       end
 
-      def zero(name) = ZEROS.fetch(@mapper.type_of(name), INTEGER_ZERO)
+      def zero(name) = ZEROS.fetch(@value_reader.type_of(name), INTEGER_ZERO)
     end
   end
 end

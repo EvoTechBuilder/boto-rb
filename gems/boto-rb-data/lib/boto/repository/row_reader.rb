@@ -12,7 +12,7 @@ module Boto
         @mapper = mapper
         @decoders = decoders
         @value_reader = ValueReader.new(mapper: mapper, decoders: decoders)
-        @aggregates = AggregateReader.new(mapper: mapper, value_reader: @value_reader)
+        @aggregates = AggregateReader.new(value_reader: @value_reader)
       end
 
       def columns = mapper.members

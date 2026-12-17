@@ -37,13 +37,15 @@ module Boto
         @update_froms = ShapeCache.new
         @db_types = columns.to_h { [it.name, it.db_type] }.freeze
         @wheres = ShapeCache.new
+        @joiner = Joiner.new(mapper: mapper)
         compile_by_id(id)
         @count = Statement.new(sql: query.count_sql.first, arity: 0, kind: :select)
       end
 
       # A builder for the table, selecting every member in the order the reader expects.
       def query(executor = nil)
-        builder = Query.new(table: table, dialect: dialect, column: mapper.method(:member), executor: executor)
+        builder = Query.new(table: table, dialect: dialect, column: mapper.method(:member), executor: executor,
+                            joiner: @joiner)
         builder.select(*mapper.members)
       end
 

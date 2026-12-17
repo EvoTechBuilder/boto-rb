@@ -41,6 +41,11 @@ module Boto
         @table = name
       end
 
+      # What a query that joins this repository reads from it (its table, members and decoders).
+      def join_target
+        JoinTarget.new(table: table_name, mapper: mapper, reader: reader.value_reader)
+      end
+
       def declared?
         !@entity_class.nil? && !@table.nil?
       end
