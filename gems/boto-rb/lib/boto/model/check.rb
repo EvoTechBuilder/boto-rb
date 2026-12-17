@@ -8,7 +8,7 @@ module Boto
       UNKNOWN_MESSAGE = "is not a field"
 
       # A LocalTime is stored in the zone in use; every other type is stored as it came.
-      STORED = { Boto::LocalTime => ->(value) { Boto::TimeZone.current.at(value) } }.freeze
+      STORED = { Boto::LocalTime => ->(value) { value && Boto::TimeZone.current.at(value) } }.freeze
 
       module_function
 

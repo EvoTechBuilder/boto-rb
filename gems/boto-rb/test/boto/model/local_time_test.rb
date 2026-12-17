@@ -30,6 +30,14 @@ module Boto
         end
       end
 
+      class Visit < Boto::Model
+        field :ends_at, Boto::LocalTime, required: false
+      end
+
+      def test_keeps_nil_in_an_optional_field
+        assert_nil Visit.new(ends_at: nil).ends_at
+      end
+
       def test_refuses_a_string
         error = assert_raises(Model::Invalid) { Appointment.new(starts_at: "2026-12-12T10:00") }
 
