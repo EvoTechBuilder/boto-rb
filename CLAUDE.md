@@ -525,7 +525,9 @@ boto/
   grava só as colunas pedidas e a leitura monta o model pelo
   `Boto::Model.restore`, conferindo só o que o banco não garante (por isso
   um model não pode redefinir `initialize`); o pool atende na ordem de
-  chegada. `repository :nome` e `repositories :a, :b` em operation,
+  chegada; no PostgreSQL, cada conexão prepara o SQL que roda pela segunda
+  vez (até 256, LRU; `prepared_statements: false` no `database.yml` ou no
+  `Boto::Orm.connect` desliga; proposta 0076). `repository :nome` e `repositories :a, :b` em operation,
   endpoint e middleware dão um método privado com o nome curto, resolvido no
   boot (`UnknownRepository`, `NameConflict`). Fora de um Repository,
   `Boto::Database::Connections.for` devolve o `Boto::Orm::Pool`
@@ -859,7 +861,8 @@ planos em `docs/plans/`.
   armazenamento de arquivos (proposta 0070, plano concluído:
   `boto-rb-storage` e `boto-rb-storage-s3`) e o fuso horário da aplicação
   (proposta 0072, plano concluído) e o builder completo com escrita em lote
-  (proposta 0075, plano concluído). Depois da 3.0, o OIDC
+  (proposta 0075, plano concluído) e os prepared statements no PostgreSQL
+  (proposta 0076, plano concluído). Depois da 3.0, o OIDC
   (proposta 0073, plano aprovado: `boto-rb-oauth2` e `boto-rb-oidc`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma

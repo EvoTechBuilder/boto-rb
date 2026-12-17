@@ -16,7 +16,9 @@ com `?gssencmode=disable`)) medem só o Boto; o Boto lê pela camada `Boto::Orm`
 direto no Repository, sem servidor; o `sse`
 é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega). Mudança no caminho quente da
 `boto-rb-data` (Repository, Model, `Boto::Orm`) se mede também na suíte
-`benchmarks/orm/` (veja o `README.md` dela). Cenário que depende de código novo
+`benchmarks/orm/` (veja o `README.md` dela): no container, sempre `docker compose run --build`
+(a imagem copia o código no build); no host, o Sequel só tem o `sequel_pg` com `BUNDLE_WITH=sequel_pg`, então
+antes/depois do boto vale no host, e a comparação com o Sequel, no container. Cenário que depende de código novo
 é pulado com aviso quando a base medida (`BOTO_ROOT`) não o tem.
 
 ## Regras de medição
