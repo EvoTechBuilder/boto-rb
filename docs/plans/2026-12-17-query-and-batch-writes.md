@@ -2,7 +2,7 @@
 
 Proposta: [0075](../proposals/0075-query-and-batch-writes.md) (aprovada).
 
-Status: aprovado (2026-12-17).
+Status: concluído (2026-12-17). Medição: [2026-12-17-orm-0075](../../benchmarks/results/2026-12-17-orm-0075.md).
 
 ## Objetivo
 
