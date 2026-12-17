@@ -61,6 +61,11 @@ module Boto
         mark_fiber(Boto::Concurrency::TEST_TRANSACTION) { database.transaction(rollback: :always, &) }
       end
 
+      # Hooks of the transaction open on this repository's connection; see Boto::Orm::Transaction.
+      def after_commit(&) = database.after_commit(&)
+
+      def after_rollback(&) = database.after_rollback(&)
+
       private
 
       def refuse_unknown_transaction_options!(options)

@@ -72,6 +72,12 @@ module Boto
         Transaction.run(self, options, &)
       end
 
+      # Run after the outermost transaction commits, in registration order; at once outside a transaction.
+      def after_commit(&) = Transaction.after_commit(self, &)
+
+      # Run after the outermost transaction rolls back; ignored outside a transaction.
+      def after_rollback(&) = Transaction.after_rollback(self, &)
+
       # Keeps one connection for the fiber until the block ends; the transaction uses it through with_connection.
       def hold_connection
         adapter = @connections.checkout
