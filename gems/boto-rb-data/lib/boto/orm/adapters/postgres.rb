@@ -7,11 +7,11 @@ module Boto
     module Adapters
       # One PostgreSQL connection. Rows come out as Arrays in column order; the pool (task 7) decides how many exist.
       class Postgres
-        def self.connect(time_zone: nil, **settings)
+        def self.connect(time_zone: nil, prepared_statements: true, **settings)
           connection = open_connection(settings)
           connection.type_map_for_results = TypeMaps.results(connection, time_zone)
           connection.type_map_for_queries = TypeMaps.queries(connection, time_zone)
-          new(connection)
+          new(connection, statements: prepared_statements ? StatementCache.new(connection) : nil)
         end
 
         def self.open_connection(settings)
@@ -20,8 +20,9 @@ module Boto
           Failure.raise_connection_failed(e)
         end
 
-        def initialize(connection)
+        def initialize(connection, statements: nil)
           @connection = connection
+          @statements = statements
         end
 
         def dialect
@@ -87,11 +88,27 @@ module Boto
         def with_result(sql, binds)
           result = nil
           translating_errors do
-            result = @connection.exec_params(sql, encode_binds(binds))
+            result = run(sql, encode_binds(binds))
             yield result
           ensure
             result&.clear
           end
+        end
+
+        # A SQL is prepared from its second run on; the first one goes as plain text.
+        def run(sql, binds)
+          name = @statements&.name_for(sql)
+          name ? exec_prepared(sql, name, binds) : @connection.exec_params(sql, binds)
+        end
+
+        # A plan cached before an ALTER fails (0A000). Inside a transaction the server aborted it: no retry there.
+        def exec_prepared(sql, name, binds)
+          @connection.exec_prepared(name, binds)
+        rescue PG::FeatureNotSupported => e
+          @statements.forget(sql)
+          raise e unless @connection.transaction_status == PG::PQTRANS_IDLE
+
+          @connection.exec_params(sql, binds)
         end
 
         # The type map encodes Time (in the write zone), Date and BigDecimal; only Hash and Array need JSON text here.

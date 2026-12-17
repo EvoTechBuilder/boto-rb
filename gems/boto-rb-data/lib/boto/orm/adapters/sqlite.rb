@@ -19,6 +19,7 @@ module Boto
         WAL = "wal"
         WAL_RETRY_SECONDS = 0.01
 
+        # prepared_statements: lands in settings and is dropped here; the driver already caches its statements.
         def self.connect(time_zone: nil, **settings)
           path = settings.fetch(:database)
           database = open_database(path)

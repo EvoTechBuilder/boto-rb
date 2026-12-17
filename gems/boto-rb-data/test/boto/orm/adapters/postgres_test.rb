@@ -9,6 +9,9 @@ class PostgresAdapterTest < Minitest::Test
   COLUMN_ROWS = 100
   COLUMN_CEILING = 20
   CALLS = 50
+  # The find is measured over more calls: the LRU's hash rebuilds now and then, one object per thousand calls.
+  FIND_CALLS = 1000
+  FIND_TOLERANCE = 0.01
 
   def open_adapter
     Boto::Orm::Adapters::Postgres.connect(url: postgres_url_or_skip)
@@ -66,13 +69,69 @@ class PostgresAdapterTest < Minitest::Test
     assert_equal [[{ "k" => [1] }]], @adapter.select("SELECT payload FROM contract_items WHERE id = $1", [id])
   end
 
+  def test_repeated_sql_is_prepared_from_its_second_run
+    sql = "SELECT label FROM contract_items WHERE id = $1"
+    id = insert_item
+
+    2.times { @adapter.select(sql, [id]) }
+
+    assert_equal [[1]], @adapter.select("SELECT count(*) FROM pg_prepared_statements WHERE statement = $1", [sql])
+  end
+
+  def test_statement_cache_off_leaves_no_server_statement
+    adapter = Boto::Orm::Adapters::Postgres.connect(url: postgres_url_or_skip, prepared_statements: false)
+    3.times { adapter.select("SELECT 1") }
+
+    assert_equal [[0]], adapter.select("SELECT count(*) FROM pg_prepared_statements")
+  ensure
+    adapter&.close
+  end
+
+  def test_prepared_statement_follows_an_alter_outside_a_transaction
+    sql = "SELECT * FROM contract_items WHERE id = $1"
+    id = insert_item
+    3.times { @adapter.select(sql, [id]) }
+    width = @adapter.select(sql, [id]).first.size
+
+    @adapter.execute("ALTER TABLE contract_items ADD COLUMN extra INTEGER")
+
+    assert_equal width + 1, @adapter.select(sql, [id]).first.size
+  end
+
+  def test_prepared_statement_after_an_alter_inside_a_transaction_raises_then_recovers
+    sql = "SELECT * FROM contract_items WHERE id = $1"
+    id = insert_item
+    3.times { @adapter.select(sql, [id]) }
+    width = @adapter.select(sql, [id]).first.size
+    @adapter.execute("ALTER TABLE contract_items ADD COLUMN extra INTEGER")
+    @adapter.execute("BEGIN")
+
+    assert_raises(Boto::Orm::Error) { @adapter.select(sql, [id]) }
+    @adapter.execute("ROLLBACK")
+
+    assert_equal width + 1, @adapter.select(sql, [id]).first.size
+  end
+
+  # The cached statement skips the parse, so a find allocates no more than the plain path.
+  def test_find_allocates_no_more_with_the_statement_cache
+    id = insert_item
+    sql = "SELECT id, label FROM contract_items WHERE id = $1"
+    plain = Boto::Orm::Adapters::Postgres.connect(url: postgres_url_or_skip, prepared_statements: false)
+    cached_allocations = allocations(calls: FIND_CALLS) { @adapter.select(sql, [id]) }
+    plain_allocations = allocations(calls: FIND_CALLS) { plain.select(sql, [id]) }
+
+    assert_operator cached_allocations, :<=, plain_allocations + FIND_TOLERANCE
+  ensure
+    plain&.close
+  end
+
   private
 
-  def allocations(&)
+  def allocations(calls: CALLS, &)
     3.times(&)
     before = GC.stat(:total_allocated_objects)
-    CALLS.times(&)
-    (GC.stat(:total_allocated_objects) - before).fdiv(CALLS)
+    calls.times(&)
+    (GC.stat(:total_allocated_objects) - before).fdiv(calls)
   end
 end
 
