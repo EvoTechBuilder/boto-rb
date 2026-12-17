@@ -83,12 +83,17 @@ module Boto
         end
 
         # Same error as the new of the model: every failing field is listed, and the Invalid names them all.
+        # The errors Array is made only for an invalid row: a valid read allocates nothing here.
         def check(values, row)
-          errors = []
+          errors = nil
           @checked.each do |index, definition|
-            values = replaced(values, row, index, Boto::Model::Check.value(definition, values[index], errors))
+            value = values[index]
+            message = Boto::Model::Check.violation(definition, value)
+            next (errors ||= []) << { field: definition.name, message: } if message
+
+            values = replaced(values, row, index, Boto::Model::Check.stored(definition.type, value))
           end
-          raise Boto::Model::Invalid, errors unless errors.empty?
+          raise Boto::Model::Invalid, errors if errors
 
           values
         end
