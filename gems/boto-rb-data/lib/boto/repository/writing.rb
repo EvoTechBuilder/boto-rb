@@ -28,9 +28,7 @@ module Boto
         return find(id) if names.empty?
 
         stamp(names, values, statements.update_stamps)
-        values << id
-        translate_violations { statements.update(names).call(database, values) }
-        find(id)
+        run_update(names, values, id)
       end
 
       def delete(id)
@@ -103,6 +101,21 @@ module Boto
         member = mapper.member(key)
         refuse_managed(member)
         member
+      end
+
+      # The entity after the UPDATE, or nil when the id does not exist. PostgreSQL returns the row with the UPDATE, so
+      # the row is read in one statement; the other dialects read it back with a find.
+      def run_update(names, values, id)
+        return update_and_find(names, values, id) unless statements.returning?
+
+        row = nil
+        translate_violations { statements.update_returning(names).each(database, [*values, id]) { row = it } }
+        row && reader.entity(row, nil)
+      end
+
+      def update_and_find(names, values, id)
+        translate_violations { statements.update(names).call(database, [*values, id]) }
+        find(id)
       end
 
       def refuse_managed(member)

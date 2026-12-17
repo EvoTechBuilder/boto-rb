@@ -18,11 +18,13 @@ module Boto
         returning ? sql << " RETURNING #{dialect.quote(ID)}" : sql
       end
 
-      # The id is the last bind, after the values of the SET list.
-      def update(dialect, table, names)
+      # The id is the last bind, after the values of the SET list. returning: the columns to read back (PostgreSQL).
+      def update(dialect, table, names, returning: nil)
         assignments = names.each_index.map { "#{dialect.quote(names[it])} = #{dialect.placeholder(it + 1)}" }
         id_placeholder = dialect.placeholder(names.size + 1)
-        "UPDATE #{dialect.quote(table)} SET #{assignments.join(COMMA)} WHERE #{dialect.quote(ID)} = #{id_placeholder}"
+        sql = "UPDATE #{dialect.quote(table)} SET #{assignments.join(COMMA)} " \
+              "WHERE #{dialect.quote(ID)} = #{id_placeholder}"
+        returning ? "#{sql} RETURNING #{returning.map { dialect.quote(it) }.join(COMMA)}" : sql
       end
 
       def insert_values(dialect, names)

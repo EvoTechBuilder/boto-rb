@@ -28,6 +28,7 @@ module Boto
         @returning = dialect.returning? && id
         @inserts = ShapeCache.new
         @updates = ShapeCache.new
+        @returning_updates = ShapeCache.new
         @wheres = ShapeCache.new
         compile_by_id(id)
         @count = Statement.new(sql: query.count_sql.first, arity: 0, kind: :select)
@@ -51,6 +52,16 @@ module Boto
           Statement.new(sql: WriteSql.update(dialect, table, names), arity: names.size + 1, kind: :execute)
         end
       end
+
+      # PostgreSQL only: the UPDATE hands back the row, so the caller needs no find after it.
+      def update_returning(names)
+        @returning_updates.fetch(names) do
+          sql = WriteSql.update(dialect, table, names, returning: mapper.members)
+          Statement.new(sql: sql, arity: names.size + 1, kind: :select, decoders: reader.decoders)
+        end
+      end
+
+      def returning? = @returning
 
       private
 

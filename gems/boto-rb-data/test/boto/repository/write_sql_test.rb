@@ -32,6 +32,11 @@ class WriteSqlTest < Minitest::Test
                  Boto::Repository::WriteSql.update(POSTGRES, :products, %i[name])
   end
 
+  def test_update_on_postgres_returns_the_columns_read_back
+    assert_equal 'UPDATE "products" SET "name" = $1 WHERE "id" = $2 RETURNING "id", "name"',
+                 Boto::Repository::WriteSql.update(POSTGRES, :products, %i[name], returning: %i[id name])
+  end
+
   def test_an_identifier_with_quotes_is_escaped
     sql = Boto::Repository::WriteSql.insert(SQLITE, :products, [:"na\"me"], returning: false)
 

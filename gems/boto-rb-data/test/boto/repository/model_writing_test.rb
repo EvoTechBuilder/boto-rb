@@ -43,12 +43,23 @@ module ModelWritingShop
     entity Tag
     table :tags
   end
+
+  class Badge < Boto::Model
+    timestamps false
+    field :code, String, max: 3
+  end
+
+  class BadgeRepository < Boto::Repository
+    entity Badge
+    table :badges
+  end
 end
 
 ModelWritingShop::Category.compile!(ids: :integer)
 ModelWritingShop::Product.compile!(ids: :integer)
 ModelWritingShop::Note.compile!(ids: :uuid_v7)
 ModelWritingShop::Tag.compile!(ids: :uuid_v4)
+ModelWritingShop::Badge.compile!(ids: :integer)
 
 class ModelWritingTest < Minitest::Test
   NOW = Time.utc(2026, 11, 27, 12)
@@ -57,10 +68,11 @@ class ModelWritingTest < Minitest::Test
   UUID_V4 = /\A\h{8}-\h{4}-4\h{3}-[89ab]\h{3}-\h{12}\z/
   REPOSITORIES = [
     ModelWritingShop::CategoryRepository, ModelWritingShop::ProductRepository,
-    ModelWritingShop::NoteRepository, ModelWritingShop::TagRepository
+    ModelWritingShop::NoteRepository, ModelWritingShop::TagRepository, ModelWritingShop::BadgeRepository
   ].freeze
 
   TABLES = [
+    "CREATE TABLE badges (id INTEGER PRIMARY KEY, code VARCHAR(3))",
     "CREATE TABLE categories (id INTEGER PRIMARY KEY, name VARCHAR(255))",
     "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), price NUMERIC(10,2), " \
     "meta VARCHAR(255), category_id INTEGER NOT NULL REFERENCES categories (id), " \
@@ -174,5 +186,120 @@ class ModelWritingTest < Minitest::Test
     ModelWritingShop::ProductRepository.create(name: "Dom", price: BigDecimal("39.9"), category: category)
 
     assert_raises(ArgumentError) { ModelWritingShop::ProductRepository.update(1, created_at: LATER) }
+  end
+
+  def test_update_refuses_an_unknown_name_before_any_statement
+    seed_product
+
+    sqls = sql_during do
+      error = assert_raises(Boto::Model::Invalid) { ModelWritingShop::ProductRepository.update(1, colour: "red") }
+      assert_includes error.message, "colour is not a field"
+    end
+
+    assert_empty sqls
+  end
+
+  def test_update_checks_a_type_before_any_statement
+    seed_product
+
+    sqls = sql_during do
+      assert_raises(Boto::Model::Invalid) { ModelWritingShop::ProductRepository.update(1, price: "29.9") }
+    end
+
+    assert_empty sqls
+  end
+
+  def test_update_checks_the_restrictions_of_the_names_given
+    ModelWritingShop::BadgeRepository.create(code: "ok")
+
+    sqls = sql_during do
+      error = assert_raises(Boto::Model::Invalid) { ModelWritingShop::BadgeRepository.update(1, code: "toolong") }
+      assert_includes error.message, "code"
+    end
+
+    assert_empty sqls
+  end
+
+  def test_update_refuses_nil_in_a_required_name
+    seed_product
+
+    error = assert_raises(Boto::Model::Invalid) { ModelWritingShop::ProductRepository.update(1, name: nil) }
+
+    assert_includes error.message, "name is required"
+  end
+
+  def test_update_writes_only_the_names_given_and_updated_at
+    seed_product
+
+    sqls = sql_during { ModelWritingShop::ProductRepository.update(1, name: "Novo") }
+    update_sql = sqls.find { it.start_with?("UPDATE") }
+
+    assert_match(/updated_at/, update_sql)
+    assert_match(/name/, update_sql)
+    refute_match(/price|meta|category_id|created_at/, update_sql)
+  end
+
+  def test_update_of_a_model_takes_two_statements_on_sqlite
+    seed_product
+
+    assert_equal 2, sql_during { ModelWritingShop::ProductRepository.update(1, name: "Novo") }.size
+  end
+
+  def test_update_with_a_category_object_fills_the_foreign_key
+    seed_product
+    other = ModelWritingShop::CategoryRepository.create(name: "Revistas")
+
+    updated = ModelWritingShop::ProductRepository.update(1, category: other)
+
+    assert_equal other.id, updated.category_id
+    assert_equal other.id, ModelWritingShop::ProductRepository.find(1).category_id
+  end
+
+  def test_update_with_a_category_that_does_not_match_the_foreign_key_raises
+    seed_product
+    other = ModelWritingShop::CategoryRepository.create(name: "Revistas")
+
+    error = assert_raises(Boto::Model::Invalid) do
+      ModelWritingShop::ProductRepository.update(1, category: other, category_id: 99)
+    end
+
+    assert_includes error.message, "does not match category"
+  end
+
+  # Two updates of different names from a stale read: the second one does not write back what it did not change.
+  def test_updates_of_different_names_keep_both
+    seed_product
+    stale = ModelWritingShop::ProductRepository.find(1)
+
+    ModelWritingShop::ProductRepository.update(1, name: "Dom Casmurro")
+    ModelWritingShop::ProductRepository.update(1, meta: { "pages" => 300 })
+
+    product = ModelWritingShop::ProductRepository.find(1)
+    assert_equal "Dom Casmurro", product.name
+    assert_equal({ "pages" => 300 }, product.meta)
+    assert_equal "Dom", stale.name
+  end
+
+  def test_update_without_names_returns_the_current_record
+    seed_product
+
+    assert_equal ModelWritingShop::ProductRepository.find(1), ModelWritingShop::ProductRepository.update(1)
+  end
+
+  private
+
+  def seed_product
+    category = ModelWritingShop::CategoryRepository.create(name: "Livros")
+    ModelWritingShop::ProductRepository.create(name: "Dom", price: BigDecimal("39.9"), category: category)
+  end
+
+  # The SQL the pool runs inside the block, in order: an update that raises before the database leaves it empty.
+  def sql_during
+    sqls = []
+    handle = @pool.instrument { |sql, _seconds| sqls << sql }
+    yield
+    sqls
+  ensure
+    @pool.unsubscribe(handle)
   end
 end

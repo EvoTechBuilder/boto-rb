@@ -19,16 +19,14 @@ module Boto
         record.id ? record : record.with(id: inserted)
       end
 
+      # Checks and writes only the names given (plus updated_at): the rest of the row is not read or rewritten.
       def update_model(id, attrs)
         values = symbolized(attrs)
         values.each_key { refuse_managed(it) }
-        current = find(id)
-        return current if current.nil? || values.empty?
+        return find(id) if values.empty?
 
-        record = current.with(**values, **timestamps_for(:updated_at))
-        row = mapper.row_for(record).except(:id, :created_at)
-        translate_violations { statements.update(row.keys).call(database, [*row.values, id]) }
-        record
+        columns = mapper.changes(values).merge(timestamps_for(:updated_at))
+        run_update(columns.keys, columns.values, id)
       end
 
       def symbolized(attrs) = attrs.transform_keys(&:to_sym)

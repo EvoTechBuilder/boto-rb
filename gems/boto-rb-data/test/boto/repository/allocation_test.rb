@@ -47,6 +47,8 @@ class AllocationTest < Minitest::Test
   # Model rows: the read builds the model from the row without a Hash per row (the Data path above is unchanged).
   MODEL_FIND_CEILING = 7
   MODEL_WIDE_CEILING = 510
+  # The update of a model checks and writes the names given only: 34 objects before that, 22 measured after it.
+  MODEL_UPDATE_CEILING = 24
 
   def setup
     @pool = MemoryPool.open(
@@ -101,6 +103,14 @@ class AllocationTest < Minitest::Test
 
     assert_operator allocations_per_call { WIDE_REPO.where(name: WIDE_NAME) }, :<=, MODEL_WIDE_CEILING
     assert_operator allocations_per_call { WIDE_REPO.all }, :<=, MODEL_WIDE_CEILING
+  end
+
+  def test_a_model_update_of_two_names_allocates_under_its_ceiling
+    allocations = allocations_per_call do |index|
+      WIDE_REPO.update((index % WIDE_ROW_COUNT) + 1, name: WIDE_NAME, active: false)
+    end
+
+    assert_operator allocations, :<=, MODEL_UPDATE_CEILING
   end
 
   private

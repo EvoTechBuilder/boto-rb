@@ -87,6 +87,16 @@ class WritingTest < Minitest::Test
     assert_nil PRODUCT_REPO.update(99, price: 1.0)
   end
 
+  def test_update_writes_only_the_names_given_and_reads_the_row_back_on_sqlite
+    PRODUCT_REPO.create(name: "Caneca", price: 39.9)
+
+    sqls = sql_during { PRODUCT_REPO.update(1, price: 29.9) }
+
+    assert_equal 2, sqls.size
+    assert_match(/price/, sqls.first)
+    refute_match(/name/, sqls.first)
+  end
+
   def test_update_without_attributes_returns_the_current_entity_and_changes_nothing
     created = PRODUCT_REPO.create(name: "Caneca", price: 39.9)
     @now = LATER
@@ -305,5 +315,17 @@ class WritingTest < Minitest::Test
 
     assert_equal "a'b\"c", updated.name
     assert_equal "a'b\"c", PRODUCT_REPO.find(created.id).name
+  end
+
+  private
+
+  # The SQL the pool runs inside the block, in order.
+  def sql_during
+    sqls = []
+    handle = @pool.instrument { |sql, _seconds| sqls << sql }
+    yield
+    sqls
+  ensure
+    @pool.unsubscribe(handle)
   end
 end

@@ -15,6 +15,7 @@ module Boto
           super(model, @types.keys)
           @conversions = conversions_for(trusted).freeze
           @checked = checks_for(model, trusted).freeze
+          @changes = ChangeChecks.new(model)
           @json_columns = @types.filter_map { |name, type| name if type == Boto::Json }.freeze
           @attachment_columns = @types.filter_map { |name, type| name if type == Boto::Attachment }.freeze
         end
@@ -31,8 +32,12 @@ module Boto
 
         # Json and attachment columns go to the database as JSON text; everything else already reaches the driver as
         # the model holds it.
-        def row_for(record)
-          row = record.to_h
+        def row_for(record) = encode(record.to_h)
+
+        # The checked columns of an update: only the names given, with the same rules as new.
+        def changes(values) = encode(@changes.call(values))
+
+        def encode(row)
           @json_columns.each { |name| row[name] = JSON.generate(row[name]) unless row[name].nil? }
           @attachment_columns.each { |name| row[name] = JSON.generate(row[name].to_h) unless row[name].nil? }
           row
