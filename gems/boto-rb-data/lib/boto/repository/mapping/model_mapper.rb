@@ -25,8 +25,8 @@ module Boto
         def type_of(member) = @types[member]
 
         # relations: the loaded associations (name => model), which the model takes with its values. A row with no
-        # conversion and no check goes to restore as it is; otherwise it is copied once, since the
-        # driver's row is frozen.
+        # conversion and no check goes to restore as it is; otherwise it is copied only if one of them changes a value,
+        # since the driver's row is frozen.
         def build(row, relations = nil)
           values = @conversions.empty? && @checked.empty? ? row : converted(row)
           entity.restore(values, relations)
@@ -74,20 +74,31 @@ module Boto
           end
         end
 
+        # The driver's row is frozen and most converters hand the same object back (PostgreSQL already returns a
+        # Time for a timestamp), so the row is copied only when a value really changes.
         def converted(row)
-          values = row.dup
-          @conversions.each { |index, convert| values[index] = convert.call(values[index]) }
-          check(values) unless @checked.empty?
-          values
+          values = row
+          @conversions.each { |index, convert| values = replaced(values, row, index, convert.call(values[index])) }
+          @checked.empty? ? values : check(values, row)
         end
 
         # Same error as the new of the model: every failing field is listed, and the Invalid names them all.
-        def check(values)
+        def check(values, row)
           errors = []
           @checked.each do |index, definition|
-            values[index] = Boto::Model::Check.value(definition, values[index], errors)
+            values = replaced(values, row, index, Boto::Model::Check.value(definition, values[index], errors))
           end
           raise Boto::Model::Invalid, errors unless errors.empty?
+
+          values
+        end
+
+        def replaced(values, row, index, value)
+          return values if value.equal?(values[index])
+
+          values = values.dup if values.equal?(row)
+          values[index] = value
+          values
         end
       end
     end
