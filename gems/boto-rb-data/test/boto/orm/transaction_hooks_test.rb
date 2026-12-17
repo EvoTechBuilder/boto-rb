@@ -154,20 +154,22 @@ class TransactionHooksTest < Minitest::Test
   end
 
   def test_failing_after_rollback_is_logged_and_the_original_error_is_raised
-    _out, err = capture_io do
-      error = assert_raises(Boom) do
-        @pool.transaction do
-          @pool.after_rollback { raise KeyError, "hook" }
-          @pool.after_rollback { @log << :second }
-          raise Boom
-        end
+    output = StringIO.new
+    pool = MemoryPool.open(error_output: output)
+    assert_raises(Boom) do
+      pool.transaction do
+        pool.after_rollback { raise KeyError, "hook" }
+        pool.after_rollback { @log << :second }
+        raise Boom
       end
-
-      assert_kind_of Boom, error
     end
 
     assert_equal [:second], @log
-    assert_includes err, "after_rollback failed: KeyError: hook"
+    lines = output.string.lines
+    assert_equal "boto: after_rollback failed: KeyError: hook\n", lines.first
+    assert_match(/transaction_hooks_test\.rb:\d+/, lines[1])
+  ensure
+    pool&.disconnect
   end
 
   private

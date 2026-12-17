@@ -5,8 +5,8 @@
 module MemoryPool
   module_function
 
-  def open(*statements, time_zone: nil)
-    pool = Boto::Orm.connect("sqlite::memory:", time_zone: time_zone)
+  def open(*statements, time_zone: nil, error_output: $stderr)
+    pool = Boto::Orm.connect("sqlite::memory:", time_zone: time_zone, error_output: error_output)
     statements.each { pool.execute(it) }
     pool
   end

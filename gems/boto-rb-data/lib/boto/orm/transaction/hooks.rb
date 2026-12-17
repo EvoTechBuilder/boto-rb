@@ -39,12 +39,13 @@ module Boto
           raise failure if failure
         end
 
-        # The caller must see the error that rolled the transaction back, so a failing block only goes to the output.
-        def run_rollbacks(output: $stderr)
+        # The caller must see the error that rolled the transaction back, so a failing block only goes to the output,
+        # with its backtrace, as the app logs an internal error.
+        def run_rollbacks(output)
           @rollbacks.each do |block|
             block.call
           rescue StandardError => e
-            output.puts("boto: after_rollback failed: #{e.class}: #{e.message}")
+            output.puts(["boto: after_rollback failed: #{e.class}: #{e.message}", *e.backtrace])
           end
         end
       end

@@ -8,24 +8,8 @@ module Boto
       ROLLBACK_SQL = "ROLLBACK"
       SAVEPOINT_PREFIX = "boto_orm_sp_"
 
-      # Outside any transaction the block runs at once; directly inside test_transaction it runs at once too.
-      def self.after_commit(pool, &block)
-        hold = pool.current_hold
-        return yield if hold.nil? || test_level?(hold)
-
-        (hold.hooks ||= Hooks.new).add_commit(block)
-      end
-
-      def self.after_rollback(pool, &block)
-        hold = pool.current_hold
-        return if hold.nil? || test_level?(hold)
-
-        (hold.hooks ||= Hooks.new).add_rollback(block)
-      end
-
-      def self.test_level?(hold)
-        hold.test_depth == hold.depth
-      end
+      extend Registration
+      include Settling
 
       def self.run(pool, options, &)
         settings = Options.parse(options)
@@ -113,27 +97,6 @@ module Boto
         @hold.depth -= 1
         @pool.execute(sql) if sql
         settle(frame, parent, outcome) if frame
-      end
-
-      def settle(frame, parent, outcome)
-        if outcome == :release
-          @hold.hooks = parent ? parent.absorb(frame) : frame
-        elsif @outermost
-          @deferred = [frame, outcome]
-        else
-          run(frame, outcome)
-        end
-      end
-
-      def run_deferred
-        return unless @deferred
-
-        frame, outcome = @deferred
-        run(frame, outcome)
-      end
-
-      def run(frame, outcome)
-        outcome == :commit ? frame.run_commits : frame.run_rollbacks
       end
     end
   end

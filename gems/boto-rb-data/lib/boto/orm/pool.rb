@@ -14,8 +14,11 @@ module Boto
         raise ArgumentError, "checkout_timeout must be a Numeric > 0, got #{checkout_timeout.inspect}"
       end
 
-      def initialize(target, size:, checkout_timeout:, time_zone: nil)
+      attr_reader :error_output, :schema, :ddl
+
+      def initialize(target, size:, checkout_timeout:, time_zone: nil, error_output: $stderr)
         @target = target
+        @error_output = error_output
         @connections = Connections.new(target, size: size, checkout_timeout: checkout_timeout, time_zone: time_zone)
         @instrumentation = Instrumentation.new
         # Thread#[] is fiber-local and a child fiber starts empty; Fiber[] would hand the connection to it.
@@ -32,8 +35,6 @@ module Boto
       def query(table)
         Query.new(table: table, dialect: dialect, executor: @executor)
       end
-
-      attr_reader :schema, :ddl
 
       def select(sql, binds = EMPTY_BINDS, decoders: nil, &)
         with_connection do |adapter|

@@ -167,7 +167,8 @@ module AggregatesContract
   def test_the_pool_gives_the_driver_values
     assert_in_delta 40.49, sales.sum(:total), 0.001
     assert_equal 3, sales.count(:note)
-    assert_nil sales.where(name: "nobody").sum(:total)
+    assert_equal 0, sales.where(name: "nobody").sum(:total) # no column type here: the Integer zero
+    assert_nil sales.where(name: "nobody").maximum(:total)
   end
 
   def test_the_pool_refuses_a_column_the_table_does_not_have

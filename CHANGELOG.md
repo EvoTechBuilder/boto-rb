@@ -40,6 +40,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - `boto-rb-data`: SQLite names are quoted with backticks (`` `orders`.`id` ``) in place of double quotes. SQLite reads an unknown double-quoted name as a string, so `pool.query(:t).where(nmae: "nmae").delete` matched every row; an unknown name is now an error. PostgreSQL keeps double quotes (proposal 0075).
+- `boto-rb-data`: `Boto::Orm.connect(error_output:)` takes where a failing `after_rollback` block is written, with its backtrace (`$stderr` by default), and an empty `sum` in a pool query is `0`, as in repositories (proposal 0075).
 - `boto-rb`: `Time.zone` exists in every process that loads `boto-rb`, in UTC without a `time_zone` in the Botofile; a gem that defines its own `Time.zone` can no longer be loaded with it (proposal 0072).
 - `boto-rb-data`: a solution with `time_zone` and no `database:` writes times in the clock of that zone; data written before keeps the UTC clock and is read shifted, so convert it or add `database: "UTC"` (proposal 0072).
 - **BREAKING** `boto-rb-data`: repositories and migrations run on `Boto::Orm`, in `boto-rb-data`; Sequel is no longer a dependency (proposal 0071). See the guide "Upgrading to 3.0" on the site.

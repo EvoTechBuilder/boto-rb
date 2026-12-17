@@ -5,6 +5,8 @@ module Boto
     class Query
       # Runs the finals for a pool, for callers without a Repository. Rows are Hashes here: this is not the Repository's hot path.
       class Executor
+        EMPTY_SUM = 0
+
         def initialize(pool)
           @pool = pool
         end
@@ -37,7 +39,7 @@ module Boto
         # The driver's value as it is: the pool has no column types, so an empty sum is nil here.
         def aggregate(query, function, column)
           rows = @pool.select(*query.aggregate_sql(function, column))
-          return rows.first.first unless query.grouped?
+          return ungrouped(rows.first.first, function) unless query.grouped?
 
           rows.to_h { [Grouping.key_of(it), it.last] }
         end
@@ -52,6 +54,13 @@ module Boto
 
         def update(query, values)
           @pool.execute(*query.update_sql(values))
+        end
+
+        private
+
+        # SQL sums no rows to NULL; the pool has no column type, so an empty sum is the Integer zero.
+        def ungrouped(value, function)
+          value.nil? && function == :sum ? EMPTY_SUM : value
         end
       end
     end
