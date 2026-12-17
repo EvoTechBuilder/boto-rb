@@ -13,10 +13,41 @@ module Boto
 
       def compile
         @model.class_eval(instance_source, __FILE__, __LINE__)
+        @model.class_eval(restore_source, __FILE__, __LINE__)
         self
       end
 
       private
+
+      def restore_source
+        <<~RUBY
+          # The Repository's door: the values come from the database, already checked by the schema, so they are
+          # stored by position without validation. Models built from outside data use new, which validates all of it.
+          def self.restore(values, relations = nil)
+            allocate.__send__(:__restore__, values, relations)
+          end
+
+          # Same ivar order as initialize (relations first), so both builds share one object shape.
+          private def __restore__(values, relations)
+            #{restore_associations}
+            #{restore_fields}
+            freeze
+          end
+        RUBY
+      end
+
+      def restore_fields
+        names.each_with_index.map { |name, index| "@#{name} = values[#{index}]" }.join("\n")
+      end
+
+      def restore_associations
+        return "" if @associations.empty?
+
+        loaded = @associations.map do |association|
+          "#{association.ivar_name} = loaded.fetch(:#{association.name}, ::Boto::Model::Association::UNLOADED)"
+        end
+        ["loaded = relations || ::Boto::Model::NO_RELATIONS", *loaded].join("\n")
+      end
 
       def instance_source
         <<~RUBY

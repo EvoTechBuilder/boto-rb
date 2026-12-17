@@ -22,7 +22,10 @@ module Boto
     include Value
 
     NO_ASSOCIATIONS = [].freeze
+    NO_RELATIONS = {}.freeze
     DEFAULT_IDS = :integer
+    CUSTOM_INITIALIZE_MESSAGE = "is redefined: restore skips its code, so validate through the model DSL " \
+                                "(field, belongs_to, has_many)"
 
     def self.inherited(subclass)
       super
@@ -106,11 +109,17 @@ module Boto
       super
     end
 
+    # Compiles on first use, as new does; the compiled class then answers with its own generated restore.
+    def self.restore(values, relations = nil)
+      compile!.restore(values, relations)
+    end
+
     # Implicit fields join the declared ones here, so field_definitions lists them only once compiled.
     # Relationships resolve here too: the classes must be loaded, which the Boot guarantees after eager load.
     def self.compile!(ids: prepared_ids)
       return self if compiled?
 
+      reject_custom_initialize!
       resolved = Associations.resolve(self, associations)
       definitions = ImplicitFields.build(declared: declared_definitions(resolved, ids), ids:, timestamps: timestamps?,
                                          id: id?)
@@ -138,11 +147,19 @@ module Boto
       @associations = resolved
       @field_definitions = definitions.freeze
       @field_names = definitions.map(&:name).freeze
-      @input_names = (@field_names + resolved.map(&:name)).freeze
+      @input_names = (@field_names + resolved.map(&:name)).to_set.freeze
+    end
+
+    # Compiler defines its own initialize, so only one that is not BasicObject's was written by the model.
+    def self.reject_custom_initialize!
+      return if instance_method(:initialize).owner == BasicObject
+
+      raise Invalid, [{ field: :initialize, message: CUSTOM_INITIALIZE_MESSAGE }]
     end
 
     def self.prepared_ids = @prepared_ids || DEFAULT_IDS
 
-    private_class_method :declare_association, :declared_definitions, :install, :prepared_ids
+    private_class_method :declare_association, :declared_definitions, :install, :reject_custom_initialize!,
+                         :prepared_ids
   end
 end
