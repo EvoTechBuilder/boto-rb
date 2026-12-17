@@ -34,6 +34,14 @@ module Boto
         @pool.select(*query.count_sql).first.first
       end
 
+      # The aggregates are checked before any SQL; the reader gives each value the type of its field.
+      def aggregate(query, function, name)
+        aggregates = @reader.aggregates
+        aggregates.check!(function, name)
+        sql, binds = query.aggregate_sql(function, name)
+        aggregates.read(function, name, @pool.select(sql, binds, decoders: aggregates.decoders(function, name)))
+      end
+
       def exists?(query)
         !@pool.select(*query.exists_sql).empty?
       end

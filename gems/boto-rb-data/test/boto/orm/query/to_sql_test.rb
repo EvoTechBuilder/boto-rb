@@ -188,7 +188,25 @@ class QueryToSqlTest < Minitest::Test
                     final: :count_sql) { it.select(:n).distinct }
   end
 
+  def test_aggregate_keeps_only_the_where_and_ignores_order_and_limit
+    assert_aggregate('SELECT SUM("total") FROM "orders" WHERE "a" = ?', [1], :sum, :total) do |query|
+      query.where(a: 1).order(:id).limit(5).offset(2)
+    end
+  end
+
+  def test_distinct_goes_inside_the_aggregate_call
+    assert_aggregate('SELECT AVG(DISTINCT "total") FROM "orders"', [], :average, :total, &:distinct)
+    assert_aggregate('SELECT COUNT("note") FROM "orders"', [], :count, :note, &:itself)
+    assert_aggregate('SELECT COUNT(DISTINCT "note") FROM "orders"', [], :count, :note, &:distinct)
+  end
+
   private
+
+  # Runs the same builder on both dialects and checks the SQL and the binds of the aggregate.
+  def assert_aggregate(sql, binds, function, column)
+    assert_equal [sql, binds], yield(build(SQLITE)).aggregate_sql(function, column)
+    assert_equal [numbered(sql), binds], yield(build(POSTGRES)).aggregate_sql(function, column)
+  end
 
   # Runs the same builder on both dialects and checks the SQL and the binds of the final method.
   def assert_compiles(sql, binds, final: :to_sql, postgres_sql: numbered(sql))

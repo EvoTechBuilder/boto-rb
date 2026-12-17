@@ -38,6 +38,15 @@ module Boto
           finish
         end
 
+        # DISTINCT goes inside the call, so SUM(DISTINCT col) adds each value once; there is no ORDER, LIMIT or OFFSET.
+        def compile_aggregate(function_sql, column)
+          @buffer << SELECT_KEYWORD << function_sql << CALL_OPEN
+          @buffer << DISTINCT_KEYWORD if @clauses.distinct
+          @buffer << quote(column) << CALL_CLOSE << FROM_KEYWORD
+          write_table_and_where
+          finish
+        end
+
         def compile_exists
           @buffer << EXISTS_KEYWORD
           write_table_and_where
