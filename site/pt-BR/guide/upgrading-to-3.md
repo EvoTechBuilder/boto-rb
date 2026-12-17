@@ -65,6 +65,7 @@ O método privado `where_dataset` também saiu: o `query.where(...)` o substitui
 | `Model.where(...).update_all(...)` (ActiveRecord) | `query.where(...).update(...)`; recusa um builder sem `where` |
 | `sum`, `average`, `minimum`, `maximum` | os mesmos nomes no builder: `query.where(...).sum(:total)` |
 | `group(...)`, `having(...)` | os mesmos nomes; o `having` recebe `query[:total].sum > 1000` |
+| `joins(:customer)`, `left_outer_joins(:items)` (ActiveRecord); `join(:customers, id: :customer_id)`, `left_join(...)` (Sequel) | `joins` e `left_joins`, pelo nome da relação ou com `on:`; `right_joins`, `full_joins` e `cross_joins` também (veja [Joins]({{ '/guide/queries/#joins' | relative_url }})) |
 | `last` | `query.order(:id).last` |
 | `after_commit`, `after_rollback` | os mesmos nomes no repositório e no pool |
 
@@ -124,7 +125,7 @@ class Bad::Order < Boto::Model
     super
   end
 end
-# Bad::Order.compile! levanta Boto::Model::Invalid:
+# Bad::Order.compile! raises Boto::Model::Invalid:
 #   initialize is redefined: restore skips its code, so validate through the model DSL (field, belongs_to, has_many)
 ```
 

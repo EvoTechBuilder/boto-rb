@@ -50,6 +50,7 @@ end
 | `distinct` | `SELECT DISTINCT`, for `all`, `values` and `count` |
 | `includes(*names)` | the relationships `all(includes:)` loads, one query each |
 | `group(*names)`, `having(expression)` | `GROUP BY` and `HAVING` (see [Groups](#groups)) |
+| `joins`, `left_joins`, `right_joins`, `full_joins`, `cross_joins` | `INNER`, `LEFT OUTER`, `RIGHT OUTER`, `FULL OUTER` and `CROSS JOIN` (see [Joins](#joins)) |
 
 Two `where` calls join with `AND`. The SQL of a builder of `pool.query(:cards)`,
 from a real run on SQLite (in a repository, the `SELECT` lists the entity's
@@ -172,6 +173,97 @@ priced_per_status # => {"new" => 2, "paid" => 2}
 - `count(name)` skips the `NULL` values inside each group.
 - A grouped query gives no entities: `all` raises `ArgumentError`, because a
   grouped row is not an entity.
+
+## Joins
+
+A join brings the rows of another table into the query: `joins` is an
+`INNER JOIN`, `left_joins` a `LEFT OUTER JOIN`, `right_joins` a `RIGHT OUTER
+JOIN`, `full_joins` a `FULL OUTER JOIN` and `cross_joins` a `CROSS JOIN`. A
+relation name joins by the key the model declares; a repository (or a table, in
+the pool) takes an `on:` condition.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  # The key comes from the relation the model declares (belongs_to or has_many).
+  def from_city(city) = query.joins(:customer).where(query[:customer, :city] == city).order(:id).all
+  def without_items = query.left_joins(:items).where(query[:items, :id].null).order(:id).all
+  def item_count = query.left_joins(:items).group(:id).count([:items, :id])
+
+  # The general form: a repository (or a table, in the pool), with on: and as:.
+  def replacements
+    query.joins(Shop::OrderRepository, as: :original, on: query[:replaces_id] == query[:original, :id])
+         .values(:id, [:original, :id])
+  end
+
+  def buyer_emails = query.left_joins(:customer).order(:id).values(:id, [:customer, :email])
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+From a run on SQLite, with four orders: order 2 replaces order 1, orders 3 and 4
+have no items, and order 4 points to a customer that has no row:
+
+```ruby
+from_city("Recife") # => [1, 3]
+without_items       # => [3, 4]
+item_count          # => {1 => 2, 2 => 1, 3 => 0, 4 => 0}
+replacements        # => [[2, 1]]
+buyer_emails        # => [[1, "ana@x.com"], [2, "bruno@x.com"], [3, "ana@x.com"], [4, nil]]
+```
+
+The same joins on the pool, with a table name and an `on:`:
+
+```ruby
+pool = Boto::Database::Connections.for(Shop)
+orders = pool.query(:orders)
+orders.left_joins(:customers, on: orders[:customer_id] == orders[:customers, :id])
+      .values(:id, [:customers, :email])
+orders.cross_joins(:items).count # => 12
+```
+
+The SQL of `from_city` with `to_sql` in place of `all`, from the same run: with a
+join, every column comes out qualified.
+
+```ruby
+["SELECT \"orders\".\"id\", \"orders\".\"total\", \"orders\".\"replaces_id\", \"orders\".\"customer_id\" FROM \"orders\" INNER JOIN \"customers\" AS \"customer\" ON \"orders\".\"customer_id\" = \"customer\".\"id\" WHERE \"customer\".\"city\" = ?", ["Recife"]]
+```
+
+- **Two forms.** By relation, `joins(:customer)` (one or more names): the `ON`
+  comes from the key of the `belongs_to` or `has_many`, and the alias is the
+  relation's name. General, `joins(target, as:, on:)`: `target` is a Repository
+  (in a repository) or a table Symbol (in the pool). The default alias is the
+  table's name; `as:` is required when the table is already in the query (a
+  self join, or the same table twice). An unknown relation raises
+  `ArgumentError`, as `includes` does, and so does a repeated alias.
+- **`on:`** is a condition of the builder (`==`, `<`, `&`, `|`, `null`...) with
+  columns from both sides; values go as binds. The pool needs `on:` for a
+  table, and `cross_joins` refuses it. A column of an alias that is not in the
+  query yet raises `ArgumentError`.
+- **Bound column:** `query[:alias, :member]` is the form in conditions (`where`,
+  `on:`, `having`). In `values`, `group` and the aggregates (`count` too), a
+  name goes as `[:alias, :member]`; a `query[...]` there raises `ArgumentError`.
+- **Qualified columns:** with any join, every column comes out qualified
+  (`"orders"."id"`, `"original"."id"`), so equal names do not clash.
+- **What a repository returns:** `all`, `first` and `last` read only the columns
+  of the main entity; the relation is not loaded (use `includes` for that). With
+  `joins`, `left_joins` and `cross_joins` they always give an entity. With
+  `right_joins` and `full_joins` the main row can be missing, so `all`, `first`
+  and `last` raise `ArgumentError`; `values`, `count`, the aggregates and
+  `exists?` still work.
+- **Repeated rows:** `has_many` and `cross_joins` repeat the main row. Combine
+  with `distinct`; Boto does not add a `DISTINCT` by itself.
+- **Order:** the joins go into the SQL in the order of the steps, and an `on:`
+  can use the aliases of the joins before it.
+- **Database:** PostgreSQL has all five. SQLite has `RIGHT` and `FULL` from
+  version 3.39; below it, `right_joins` and `full_joins` raise
+  `Boto::Orm::Unsupported` with the version found, before any SQL.
+
+`delete` and `update` refuse a builder with a join: the statement would not say
+which joined table it touches.
+{: .note }
 
 ## Conditional and relative updates
 

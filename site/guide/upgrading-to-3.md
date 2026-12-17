@@ -65,6 +65,7 @@ The private helper `where_dataset` is gone too: `query.where(...)` replaces it.
 | `Model.where(...).update_all(...)` (ActiveRecord) | `query.where(...).update(...)`; refuses a builder without `where` |
 | `sum`, `average`, `minimum`, `maximum` | the same names on the builder: `query.where(...).sum(:total)` |
 | `group(...)`, `having(...)` | the same names; `having` takes `query[:total].sum > 1000` |
+| `joins(:customer)`, `left_outer_joins(:items)` (ActiveRecord); `join(:customers, id: :customer_id)`, `left_join(...)` (Sequel) | `joins` and `left_joins`, by relation name or with `on:`; `right_joins`, `full_joins` and `cross_joins` too (see [Joins]({{ '/guide/queries/#joins' | relative_url }})) |
 | `last` | `query.order(:id).last` |
 | `after_commit`, `after_rollback` | the same names on the repository and on the pool |
 

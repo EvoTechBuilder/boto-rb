@@ -51,6 +51,7 @@ end
 | `distinct` | `SELECT DISTINCT`, para `all`, `values` e `count` |
 | `includes(*names)` | os relacionamentos que o `all(includes:)` carrega, uma consulta cada |
 | `group(*names)`, `having(expression)` | `GROUP BY` e `HAVING` (veja [Agrupamento](#agrupamento)) |
+| `joins`, `left_joins`, `right_joins`, `full_joins`, `cross_joins` | `INNER`, `LEFT OUTER`, `RIGHT OUTER`, `FULL OUTER` e `CROSS JOIN` (veja [Joins](#joins)) |
 
 Dois `where` se juntam com `AND`. O SQL de um builder do `pool.query(:cards)`,
 de uma execução real no SQLite (num repositório, o `SELECT` lista as colunas da
@@ -170,6 +171,98 @@ priced_per_status # => {"new" => 2, "paid" => 2}
 - O `count(name)` pula os valores `NULL` dentro de cada grupo.
 - Uma consulta agrupada não devolve entidades: o `all` levanta `ArgumentError`,
   porque uma linha agrupada não é uma entidade.
+
+## Joins
+
+Um join traz as linhas de outra tabela para a consulta: o `joins` é um
+`INNER JOIN`, o `left_joins` um `LEFT OUTER JOIN`, o `right_joins` um `RIGHT OUTER
+JOIN`, o `full_joins` um `FULL OUTER JOIN` e o `cross_joins` um `CROSS JOIN`. Um
+nome de relação faz o join pela chave que o model declara; um repositório (ou
+uma tabela, no pool) recebe uma condição `on:`.
+
+```ruby
+class Shop::OrderRepository < Boto::Repository
+  entity Shop::Order
+  table :orders
+
+  # The key comes from the relation the model declares (belongs_to or has_many).
+  def from_city(city) = query.joins(:customer).where(query[:customer, :city] == city).order(:id).all
+  def without_items = query.left_joins(:items).where(query[:items, :id].null).order(:id).all
+  def item_count = query.left_joins(:items).group(:id).count([:items, :id])
+
+  # The general form: a repository (or a table, in the pool), with on: and as:.
+  def replacements
+    query.joins(Shop::OrderRepository, as: :original, on: query[:replaces_id] == query[:original, :id])
+         .values(:id, [:original, :id])
+  end
+
+  def buyer_emails = query.left_joins(:customer).order(:id).values(:id, [:customer, :email])
+end
+```
+{: data-file="apps/shop/src/repositories/order_repository.rb" }
+
+De uma execução real no SQLite, com quatro pedidos: o pedido 2 substitui o 1,
+os pedidos 3 e 4 não têm itens, e o pedido 4 aponta para um cliente que não tem
+linha:
+
+```ruby
+from_city("Recife") # => [1, 3]
+without_items       # => [3, 4]
+item_count          # => {1 => 2, 2 => 1, 3 => 0, 4 => 0}
+replacements        # => [[2, 1]]
+buyer_emails        # => [[1, "ana@x.com"], [2, "bruno@x.com"], [3, "ana@x.com"], [4, nil]]
+```
+
+Os mesmos joins no pool, com o nome de uma tabela e um `on:`:
+
+```ruby
+pool = Boto::Database::Connections.for(Shop)
+orders = pool.query(:orders)
+orders.left_joins(:customers, on: orders[:customer_id] == orders[:customers, :id])
+      .values(:id, [:customers, :email])
+orders.cross_joins(:items).count # => 12
+```
+
+O SQL do `from_city` com `to_sql` no lugar do `all`, da mesma execução: com um
+join, toda coluna sai qualificada.
+
+```ruby
+["SELECT \"orders\".\"id\", \"orders\".\"total\", \"orders\".\"replaces_id\", \"orders\".\"customer_id\" FROM \"orders\" INNER JOIN \"customers\" AS \"customer\" ON \"orders\".\"customer_id\" = \"customer\".\"id\" WHERE \"customer\".\"city\" = ?", ["Recife"]]
+```
+
+- **Duas formas.** Pela relação, `joins(:customer)` (um ou mais nomes): o `ON`
+  vem da chave do `belongs_to` ou do `has_many`, e o apelido é o nome da
+  relação. Geral, `joins(alvo, as:, on:)`: o `alvo` é um Repository (num
+  repositório) ou um Symbol de tabela (no pool). O apelido padrão é o nome da
+  tabela; o `as:` é obrigatório quando a tabela já está na consulta (um
+  auto-join, ou a mesma tabela duas vezes). Relação desconhecida levanta
+  `ArgumentError`, como o `includes`, e apelido repetido também.
+- **`on:`** é uma condição do builder (`==`, `<`, `&`, `|`, `null`...) com
+  colunas dos dois lados; os valores vão por bind. O pool exige `on:` para uma
+  tabela, e o `cross_joins` recusa. Coluna de um apelido que ainda não está na
+  consulta levanta `ArgumentError`.
+- **Coluna ligada:** `query[:apelido, :membro]` é a forma nas condições (`where`,
+  `on:`, `having`). Em `values`, `group` e nos agregados (o `count` também), um
+  nome vai como `[:apelido, :membro]`; um `query[...]` ali levanta `ArgumentError`.
+- **Colunas qualificadas:** com qualquer join, toda coluna sai qualificada
+  (`"orders"."id"`, `"original"."id"`), então nomes iguais não colidem.
+- **O que o repositório devolve:** `all`, `first` e `last` leem só as colunas da
+  entidade principal; a relação não é carregada (para isso, `includes`). Com
+  `joins`, `left_joins` e `cross_joins` eles sempre dão uma entidade. Com
+  `right_joins` e `full_joins` a linha principal pode faltar, então `all`,
+  `first` e `last` levantam `ArgumentError`; `values`, `count`, os agregados e
+  `exists?` seguem valendo.
+- **Linhas repetidas:** `has_many` e `cross_joins` repetem a linha principal.
+  Combine com `distinct`; o Boto não põe um `DISTINCT` sozinho.
+- **Ordem:** os joins entram no SQL na ordem dos passos, e um `on:` pode usar os
+  apelidos dos joins anteriores.
+- **Banco:** o PostgreSQL tem os cinco. O SQLite tem `RIGHT` e `FULL` a partir da
+  versão 3.39; abaixo dela, `right_joins` e `full_joins` levantam
+  `Boto::Orm::Unsupported` com a versão encontrada, antes de qualquer SQL.
+
+`delete` e `update` recusam um builder com join: o comando não diria em qual
+tabela unida ele mexe.
+{: .note }
 
 ## Atualização condicional e relativa
 
