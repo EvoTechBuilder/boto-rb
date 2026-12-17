@@ -234,7 +234,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `Gemfile.projects` desatualizado; plugin cuja gem o projeto e suas refs não
   declaram; avisa, sem falhar, sobre `Sequel` no código e MySQL no
   `database.yml` (proposta 0071), sobre `time_zone` sem `database:` num fuso
-  com horário de verão e `Boto::LocalTime` sem `time_zone` (proposta 0072) e sobre
+  com horário de verão e `Boto::LocalTime` sem `time_zone` (proposta 0072),
+  sobre campo obrigatório de model em coluna que aceita `NULL` (proposta 0075) e sobre
   `:telemetry` sem `BOTO_MONITOR_URL` ou com `browser: { sample: 1.0 }` em
   produção e pastas
   extras que passam a ser carregadas, proposta 0038; falha com o cliente de um spa
@@ -508,15 +509,28 @@ boto/
   `Boto::Orm` dentro dela (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
   no Botofile e no `boto new`). No Repository, `query` devolve um builder
   imutável (`Boto::Orm::Query`: `where`, `order`, `limit`, `query[:col]`,
-  finais `all`, `first`, `count`, `exists?`, `delete`, `update`; sem bloco),
+  `distinct`, `includes`, `group`/`having` (com `query[:col].sum` e os
+  outros agregados) e os joins `joins`/`left_joins`/`right_joins`/
+  `full_joins`/`cross_joins` (pela relação no Repository, com `as:`/`on:` e
+  `query[:apelido, :col]`; `Boto::Orm::Unsupported` no SQLite antes da 3.39);
+  finais `all`, `first`, `last`, `count`, `values`, `sum`, `average`,
+  `minimum`, `maximum`, `exists?`, `delete`, `update`; sem bloco; proposta
+  0075),
   os métodos próprios são escritos sem `self.` (uma instância congelada por
   Repository, repassada pela classe) e `transaction` só aceita `isolation:`
-  e `savepoint:`. `repository :nome` e `repositories :a, :b` em operation,
+  e `savepoint:`, com `after_commit`/`after_rollback`. Escrita em lote
+  (proposta 0075): `insert_many`, `update_many`, `delete_many`, `upsert` e
+  `upsert_many` (`unique_by:` conferido contra os índices,
+  `UnknownUniqueIndex`), em lotes pelo `max_binds` do dialeto. O `update`
+  grava só as colunas pedidas e a leitura monta o model pelo
+  `Boto::Model.restore`, conferindo só o que o banco não garante (por isso
+  um model não pode redefinir `initialize`); o pool atende na ordem de
+  chegada. `repository :nome` e `repositories :a, :b` em operation,
   endpoint e middleware dão um método privado com o nome curto, resolvido no
   boot (`UnknownRepository`, `NameConflict`). Fora de um Repository,
   `Boto::Database::Connections.for` devolve o `Boto::Orm::Pool`
   (`pool.query`, `select`, `execute`, `instrument`). Benchmark em
-  `benchmarks/results/2026-12-11-orm.md`.
+  `benchmarks/results/2026-12-11-orm.md` e a suíte `benchmarks/orm/`.
   - **Limites:** `app.streams heartbeat:, max_duration:, max_connections:,
     max_per_client:, queue_size:` no `config/app.rb`; 503 (limite, drain) ou
     429 (por principal ou IP do cliente), com `Retry-After`. No shutdown,
@@ -844,7 +858,8 @@ planos em `docs/plans/`.
   0071 e a emenda de 2026-12-14, plano concluído; guia "Upgrading to 3.0" no site) e o
   armazenamento de arquivos (proposta 0070, plano concluído:
   `boto-rb-storage` e `boto-rb-storage-s3`) e o fuso horário da aplicação
-  (proposta 0072, plano concluído). Depois da 3.0, o OIDC
+  (proposta 0072, plano concluído) e o builder completo com escrita em lote
+  (proposta 0075, plano concluído). Depois da 3.0, o OIDC
   (proposta 0073, plano aprovado: `boto-rb-oauth2` e `boto-rb-oidc`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
