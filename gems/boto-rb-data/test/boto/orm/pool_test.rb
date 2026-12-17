@@ -75,6 +75,47 @@ class SqlitePoolTest < Minitest::Test
   end
 end
 
+class PoolOptionsTest < Minitest::Test
+  def test_prepared_statements_is_accepted_by_sqlite
+    pool = Boto::Orm.connect("sqlite::memory:", prepared_statements: false)
+
+    assert_equal [[1]], pool.select("SELECT 1")
+  ensure
+    pool&.disconnect
+  end
+
+  def test_prepared_statements_must_be_true_or_false
+    error = assert_raises(ArgumentError) { Boto::Orm.connect("sqlite::memory:", prepared_statements: "yes") }
+
+    assert_equal 'prepared_statements must be true or false, got "yes"', error.message
+  end
+end
+
+class PostgresPreparedStatementsTest < Minitest::Test
+  REPEATED_SQL = "SELECT 1"
+  REPEATS = 3
+  COUNT_SQL = "SELECT count(*) FROM pg_prepared_statements"
+
+  def test_disabled_pool_prepares_nothing
+    assert_equal 0, prepared_after_repeats(prepared_statements: false)
+  end
+
+  def test_default_pool_prepares_repeated_statements
+    assert_equal 1, prepared_after_repeats({})
+  end
+
+  private
+
+  # One connection only: the server statements of the pool are the ones this session holds.
+  def prepared_after_repeats(options)
+    pool = Boto::Orm.connect(postgres_url_or_skip, size: 1, **options)
+    REPEATS.times { pool.select(REPEATED_SQL) }
+    pool.select(COUNT_SQL).first.first
+  ensure
+    pool&.disconnect
+  end
+end
+
 class PostgresPoolTest < Minitest::Test
   include PoolContract
 

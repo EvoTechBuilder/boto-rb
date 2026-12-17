@@ -45,6 +45,12 @@ class OrmUrlTest < Minitest::Test
     assert_equal "postgres://h/shop?connect_timeout=3", url
   end
 
+  def test_prepared_statements_stay_out_of_the_postgres_url
+    url = build(nil, adapter: "postgres", host: "h", database: "shop", prepared_statements: false)
+
+    assert_equal "postgres://h/shop", url
+  end
+
   def test_unknown_adapter_url_is_kept_for_the_orm_to_refuse
     assert_equal "mysql2://h/x", build("mysql2://h/x", adapter: "mysql2")
   end

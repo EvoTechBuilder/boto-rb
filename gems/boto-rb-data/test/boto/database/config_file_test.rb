@@ -70,6 +70,18 @@ class ConfigFileTest < Minitest::Test
     assert_equal 5, settings.pool
   end
 
+  def test_prepared_statements_is_an_option_not_the_pool
+    settings = parse("production:\n  url: \"sqlite::memory:\"\n  prepared_statements: false\n")
+
+    assert_equal({ prepared_statements: false }, settings.options)
+    assert_equal 5, settings.pool
+  end
+
+  def test_prepared_statements_must_be_true_or_false
+    assert_config_error "#{PATH}: prepared_statements must be true or false",
+                        "production:\n  url: \"sqlite::memory:\"\n  prepared_statements: \"no\"\n"
+  end
+
   def test_postgres_keys_reach_the_options
     text = <<~YAML
       production:

@@ -13,7 +13,7 @@ module Boto
       ADAPTER_KEY = "adapter"
       USER_KEY = "user"
       DRIVER_OPTIONS_KEY = "driver_options"
-      FIELDS = %w[adapter host port database username password pool_timeout].freeze
+      FIELDS = %w[adapter host port database username password pool_timeout prepared_statements].freeze
       POSTGRES_OPTIONS = %w[sslmode sslrootcert connect_timeout search_path encoding application_name].freeze
       OPTION_KEYS = [*FIELDS, *POSTGRES_OPTIONS, DRIVER_OPTIONS_KEY].freeze
       KNOWN_KEYS = [URL_KEY, POOL_KEY, *OPTION_KEYS].freeze

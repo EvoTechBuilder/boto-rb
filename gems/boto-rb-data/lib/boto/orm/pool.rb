@@ -7,19 +7,23 @@ module Boto
       EMPTY_BINDS = Adapters::EMPTY_BINDS
 
       # Called by Boto::Orm.connect, the only place a Pool is built.
-      def self.check_options!(size, checkout_timeout)
+      def self.check_options!(size, checkout_timeout, prepared_statements)
         raise ArgumentError, "size must be an Integer >= 1, got #{size.inspect}" unless size.is_a?(Integer) && size >= 1
-        return if checkout_timeout.is_a?(Numeric) && checkout_timeout.positive?
+        unless checkout_timeout.is_a?(Numeric) && checkout_timeout.positive?
+          raise ArgumentError, "checkout_timeout must be a Numeric > 0, got #{checkout_timeout.inspect}"
+        end
+        return if [true, false].include?(prepared_statements)
 
-        raise ArgumentError, "checkout_timeout must be a Numeric > 0, got #{checkout_timeout.inspect}"
+        raise ArgumentError, "prepared_statements must be true or false, got #{prepared_statements.inspect}"
       end
 
       attr_reader :error_output, :schema, :ddl
 
-      def initialize(target, size:, checkout_timeout:, time_zone: nil, error_output: $stderr)
+      def initialize(target, size:, checkout_timeout:, time_zone: nil, prepared_statements: true, error_output: $stderr)
         @target = target
         @error_output = error_output
-        @connections = Connections.new(target, size: size, checkout_timeout: checkout_timeout, time_zone: time_zone)
+        @connections = Connections.new(target, size: size, checkout_timeout: checkout_timeout, time_zone: time_zone,
+                                               prepared_statements: prepared_statements)
         @instrumentation = Instrumentation.new
         # Thread#[] is fiber-local and a child fiber starts empty; Fiber[] would hand the connection to it.
         @owner_key = :"boto_orm_owner_#{object_id}"

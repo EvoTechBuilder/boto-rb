@@ -36,7 +36,8 @@ module Boto
           target = OrmUrl.build(url, options)
           SqliteUrl.prepare(target)
           pool = Boto::Orm.connect(target, size: size, checkout_timeout: checkout_timeout(options),
-                                           time_zone: time_zone)
+                                           time_zone: time_zone,
+                                           prepared_statements: options.fetch(:prepared_statements, true))
           probe(pool)
         rescue StandardError => e
           pool&.disconnect

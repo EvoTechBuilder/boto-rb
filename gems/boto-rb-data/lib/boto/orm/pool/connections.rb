@@ -9,11 +9,12 @@ module Boto
         # Handed to a waiter when a slot is free: it opens the connection itself, so the slot is not counted twice.
         OPEN_SLOT = Object.new.freeze
 
-        def initialize(target, size:, checkout_timeout:, time_zone: nil)
+        def initialize(target, size:, checkout_timeout:, time_zone: nil, prepared_statements: true)
           @target = target
           @size = size
           @checkout_timeout = checkout_timeout
           @time_zone = time_zone
+          @prepared_statements = prepared_statements
           @idle = []
           @waiters = Waiters.new
           @mutex = Mutex.new
@@ -96,7 +97,8 @@ module Boto
 
         # The slot is reserved before the connect: fibers may run while it waits for the server.
         def open_connection
-          @target.adapter_class.connect(time_zone: @time_zone, **@target.settings)
+          @target.adapter_class.connect(time_zone: @time_zone, prepared_statements: @prepared_statements,
+                                        **@target.settings)
         rescue StandardError
           release_slot
           raise
