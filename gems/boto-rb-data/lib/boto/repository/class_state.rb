@@ -12,6 +12,7 @@ module Boto
       def database = self.class.__send__(:database)
       def mapper = self.class.__send__(:mapper)
       def clock = self.class.clock
+      def max_binds = self.class.max_binds
       def id? = self.class.id?
       def id_generator = self.class.__send__(:id_generator)
       def require_id! = self.class.__send__(:require_id!)

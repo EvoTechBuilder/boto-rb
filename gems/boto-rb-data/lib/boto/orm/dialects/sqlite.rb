@@ -10,6 +10,8 @@ module Boto
         QUESTION_MARK = "?"
         # Type affinity lets any value into any column, and the length and precision of a column are not enforced.
         ENFORCES = %i[not_null].freeze
+        # The default SQLITE_MAX_VARIABLE_NUMBER of SQLite 3.32 and later.
+        MAX_BINDS = 32_766
         # SQLite only runs serializable transactions, so no level needs SQL of its own.
         ISOLATION_SQL = { read_committed: nil, repeatable_read: nil, serializable: nil }.freeze
         # LIKE is already case-insensitive for ASCII in SQLite, so ilike is the same expression.

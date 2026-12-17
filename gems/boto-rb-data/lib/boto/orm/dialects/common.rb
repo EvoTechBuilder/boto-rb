@@ -38,6 +38,11 @@ module Boto
           self.class::ENFORCES
         end
 
+        # The most binds one statement takes; a bulk write cuts its rows to fit it (Repository::Batches).
+        def max_binds
+          self.class::MAX_BINDS
+        end
+
         def savepoint_sql(name)
           "SAVEPOINT #{quote(name)}"
         end

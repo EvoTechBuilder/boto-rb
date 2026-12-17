@@ -27,6 +27,22 @@ module Boto
         returning ? "#{sql} RETURNING #{returning.map { dialect.quote(it) }.join(COMMA)}" : sql
       end
 
+      # One VALUES tuple per row, with the binds numbered row after row, so a whole batch is one statement.
+      def insert_rows(dialect, table, names, row_count)
+        columns = names.map { dialect.quote(it) }.join(COMMA)
+        tuples = Array.new(row_count) { |row| "(#{placeholders(dialect, names.size, row * names.size)})" }
+        "INSERT INTO #{dialect.quote(table)} (#{columns}) VALUES #{tuples.join(COMMA)}"
+      end
+
+      def delete_ids(dialect, table, id_count)
+        "DELETE FROM #{dialect.quote(table)} WHERE #{dialect.quote(ID)} IN (#{placeholders(dialect, id_count, 0)})"
+      end
+
+      # The placeholders of count binds, after the ones already used: offset is how many came before.
+      def placeholders(dialect, count, offset)
+        Array.new(count) { dialect.placeholder(offset + it + 1) }.join(COMMA)
+      end
+
       def insert_values(dialect, names)
         return DEFAULT_VALUES if names.empty?
 

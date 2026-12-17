@@ -29,6 +29,8 @@ module Boto
         @inserts = ShapeCache.new
         @updates = ShapeCache.new
         @returning_updates = ShapeCache.new
+        @bulk_inserts = ShapeCache.new
+        @bulk_deletes = ShapeCache.new
         @wheres = ShapeCache.new
         compile_by_id(id)
         @count = Statement.new(sql: query.count_sql.first, arity: 0, kind: :select)
@@ -58,6 +60,20 @@ module Boto
         @returning_updates.fetch(names) do
           sql = WriteSql.update(dialect, table, names, returning: mapper.members)
           Statement.new(sql: sql, arity: names.size + 1, kind: :select, decoders: reader.decoders)
+        end
+      end
+
+      # A multi-row INSERT for row_count rows; its binds are the values of the rows, row after row.
+      def bulk_insert(names, row_count)
+        @bulk_inserts.fetch([names, row_count]) do
+          sql = WriteSql.insert_rows(dialect, table, names, row_count)
+          Statement.new(sql: sql, arity: names.size * row_count, kind: :execute)
+        end
+      end
+
+      def bulk_delete(id_count)
+        @bulk_deletes.fetch(id_count) do
+          Statement.new(sql: WriteSql.delete_ids(dialect, table, id_count), arity: id_count, kind: :execute)
         end
       end
 

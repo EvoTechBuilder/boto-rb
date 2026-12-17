@@ -49,6 +49,8 @@ class AllocationTest < Minitest::Test
   MODEL_WIDE_CEILING = 510
   # The update of a model checks and writes the names given only: 34 objects before that, 22 measured after it.
   MODEL_UPDATE_CEILING = 24
+  # insert_many: the objects each row adds, from the difference between 100 and 10 rows (8.02 measured).
+  BULK_ROW_CEILING = 9
 
   def setup
     @pool = MemoryPool.open(
@@ -123,7 +125,26 @@ class AllocationTest < Minitest::Test
     assert_operator allocations, :<=, MODEL_UPDATE_CEILING
   end
 
+  def test_insert_many_allocates_a_constant_amount_per_row
+    per_row = (bulk_insert_allocations(100) - bulk_insert_allocations(10)) / 90.0
+
+    assert_operator per_row, :<=, BULK_ROW_CEILING
+  end
+
+  def test_insert_many_costs_less_per_row_than_a_create
+    create = allocations_per_call { |index| REPO.create(name: group_name(index)) }
+
+    assert_operator bulk_insert_allocations(100) / 100.0, :<, create
+  end
+
   private
+
+  # Warm-up first: the statement for this row count is compiled and kept before the count starts.
+  def bulk_insert_allocations(count)
+    rows = Array.new(count) { |index| { name: group_name(index) } }
+    REPO.insert_many(rows)
+    allocations_during { REPO.insert_many(rows) }
+  end
 
   def group_name(index) = GROUP_NAMES[index % GROUP_COUNT]
 

@@ -8,19 +8,23 @@ module Boto
     include Reading
     include Writing
     include ModelWriting
+    include BulkWriting
     include ClassState
     extend InstanceDelegation
 
-    delegate_modules Reading, Writing, ModelWriting
+    delegate_modules Reading, Writing, ModelWriting, BulkWriting
     private_class_method :query
 
     DEFAULT_CLOCK = -> { Time.now }
 
     class << self
       # Replaced in tests, so timestamps can be checked without waiting on the real time.
-      attr_writer :clock, :id_generator
+      attr_writer :clock, :id_generator, :max_binds
 
       def clock = @clock || DEFAULT_CLOCK
+
+      # The bind limit of the bulk writes: the dialect's, unless a test sets a smaller one.
+      def max_binds = @max_binds || statements.dialect.max_binds
 
       # The class given to entity, nil until declared.
       attr_reader :entity_class
