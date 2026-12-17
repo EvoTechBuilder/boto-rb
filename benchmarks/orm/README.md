@@ -13,8 +13,11 @@ Tudo em containers (PostgreSQL 17 e o runner com Ruby 4.0, libpq e
 
 ```bash
 cd benchmarks/orm
-docker compose run --rm bench --profile all
+docker compose run --build --rm bench --profile all
 ```
+
+A imagem copia o repositório no build: sem `--build`, a rodada mede o código da
+última build.
 
 Só o banco no container e o runner na máquina:
 

@@ -2,7 +2,7 @@
 
 Proposta: [0076](../proposals/0076-postgres-prepared-statements.md) (aprovada).
 
-Status: aprovado (2026-12-17).
+Status: concluído (2026-12-17). Medição: [2026-12-17-orm-0076](../../benchmarks/results/2026-12-17-orm-0076.md).
 
 ## Objetivo
 
