@@ -43,6 +43,16 @@ module OrmBench
       def update_score(id, score) = @write[id]&.tap { it.update(score: score) }
       # The method name is the operation name, not a predicate.
       def delete(id) = @write.where(id: id).delete == 1 # rubocop:disable Naming/PredicateMethod
+      def values(group) = @user.where(g100: group).select_map(:id)
+      def sum(group) = @user.where(g1000: group).sum(:score)
+      def insert_many(rows) = @write.dataset.multi_insert(stamped(rows))
+
+      def upsert_many(rows)
+        conflict = { score: ::Sequel[:excluded][:score] }
+        @write.dataset.insert_conflict(target: :email, update: conflict).multi_insert(stamped(rows))
+      end
+
+      def update_many(rows) = @db.transaction { rows.each { update_score(it[:id], it[:score]) } }
 
       # A plain dataset: Hashes with Sequel's typecasting, no model.
       def rows(group) = @db[:bench_users].where(g100: group).all
@@ -60,12 +70,15 @@ module OrmBench
 
       def version = ::Sequel::VERSION
 
+      # multi_insert skips the timestamps plugin, so the stamps the other ORMs write are set here, one instant per call.
+      def stamped(rows)
+        now = Time.now.utc
+        rows.map { it.merge(created_at: now, updated_at: now) }
+      end
+
       def notes
-        sequel_pg = if Gem.loaded_specs["sequel_pg"]
-                      "with sequel_pg #{Gem.loaded_specs['sequel_pg'].version}"
-                    else
-                      "without sequel_pg"
-                    end
+        spec = Gem.loaded_specs["sequel_pg"]
+        sequel_pg = spec ? "with sequel_pg #{spec.version}" : "without sequel_pg"
         "Sequel::Model, #{sequel_pg}; create and update save inside a transaction (Sequel default); " \
           "update loads the record first; delete is Dataset#delete by id (no model load); rows is a naked dataset."
       end

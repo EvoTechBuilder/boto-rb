@@ -36,6 +36,8 @@ module OrmBench
 
           # query is private: a project writes its own finders inside the repository.
           def first_in_group(group) = query.where(g100: group).order(:id).first
+          def ids_in_group(group) = query.where(g100: group).values(:id)
+          def score_total(group) = query.where(g1000: group).sum(:score)
         end
 
         class WriteRepository < ::Boto::Repository
@@ -68,6 +70,11 @@ module OrmBench
       def create(attrs) = Bench::WriteRepository.create(**attrs)
       def update_score(id, score) = Bench::WriteRepository.update(id, score: score)
       def delete(id) = Bench::WriteRepository.delete(id)
+      def values(group) = Bench::UserRepository.ids_in_group(group)
+      def sum(group) = Bench::UserRepository.score_total(group)
+      def insert_many(rows) = Bench::WriteRepository.insert_many(rows)
+      def upsert_many(rows) = Bench::WriteRepository.upsert_many(rows, unique_by: :email, update: %i[score])
+      def update_many(rows) = Bench::WriteRepository.update_many(rows)
 
       # Pool#select: the statement and its rows as Arrays, with the pg type maps the adapter installs.
       def rows(group) = @database.select(ROWS_SQL, [group])

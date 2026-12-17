@@ -78,6 +78,19 @@ module OrmBench
 
     def drop_schema = TABLES.each { @connection.exec("DROP TABLE IF EXISTS #{it}") }
 
+    # The batch checks read the rows back with pg: each ORM returns a different thing from insert_many or update_many.
+    def scores_by_email(emails) = scores_where("email", emails)
+
+    def scores_by_id(ids) = scores_where("id", ids).transform_keys(&:to_i)
+
     def close = @connection.close
+
+    private
+
+    def scores_where(column, values)
+      list = values.map { @connection.escape_literal(it.to_s) }.join(", ")
+      rows = @connection.exec("SELECT #{column}, score FROM bench_writes WHERE #{column} IN (#{list})").values
+      rows.to_h { |key, score| [key, score.to_i] }
+    end
   end
 end

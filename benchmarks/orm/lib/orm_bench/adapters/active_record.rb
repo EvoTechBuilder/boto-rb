@@ -39,6 +39,11 @@ module OrmBench
       def update_score(id, score) = Bench::Write.find_by(id: id)&.tap { it.update!(score: score) }
       # The method name is the operation name, not a predicate.
       def delete(id) = Bench::Write.where(id: id).delete_all == 1 # rubocop:disable Naming/PredicateMethod
+      def values(group) = Bench::User.where(g100: group).pluck(:id)
+      def sum(group) = Bench::User.where(g1000: group).sum(:score)
+      def insert_many(rows) = Bench::Write.insert_all(rows)
+      def upsert_many(rows) = Bench::Write.upsert_all(rows, unique_by: :email, update_only: %i[score])
+      def update_many(rows) = Bench::Write.transaction { rows.each { update_score(it[:id], it[:score]) } }
 
       # pluck: Arrays with the column types cast, no model.
       def rows(group) = Bench::User.where(g100: group).pluck(*ATTRIBUTES)

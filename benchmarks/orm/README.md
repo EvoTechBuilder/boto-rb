@@ -108,6 +108,11 @@ prepared statement):
 | create | `Repo.create(**attrs)` | `Model.create(attrs)` | `create!(attrs)` |
 | update | `Repo.update(id, score:)` | `Model[id].update(score:)` | `find_by(id:).update!(score:)` |
 | delete | `Repo.delete(id)` | `where(id:).delete` | `where(id:).delete_all` |
+| values | `query.where(g100:).values(:id)` (método do repository) | `where(g100:).select_map(:id)` | `where(g100:).pluck(:id)` |
+| sum | `query.where(g1000:).sum(:score)` (método do repository) | `where(g1000:).sum(:score)` | idem |
+| insert_many (100 linhas) | `Repo.insert_many(rows)` | `multi_insert(rows)` | `insert_all(rows)` |
+| upsert_many (100 linhas) | `Repo.upsert_many(rows, unique_by: :email, update: [:score])` | `insert_conflict(target: :email, update: {score:}).multi_insert(rows)` | `upsert_all(rows, unique_by: :email, update_only: [:score])` |
+| update_many (100 linhas) | `Repo.update_many(rows)` (um UPDATE por lote) | `update` por linha numa transação | `update!` por linha numa transação |
 
 As diferenças que sobram estão nos números, não escondidas: Sequel e
 ActiveRecord salvam dentro de uma transação (BEGIN/INSERT/COMMIT = 3
@@ -115,9 +120,17 @@ statements; o `boto-rb-data` faz 1), o `update` dos três lê o registro antes
 de gravar, e o `score` novo sempre difere do gravado, porque Sequel e
 ActiveRecord pulam o UPDATE de um registro sem mudança e o `boto-rb-data`
 sempre grava. A coluna "Queries por operação" conta os statements (BEGIN e
-COMMIT incluídos). `pluck` ficou de fora: o Repository recusa `select`
-parcial (o leitor mapeia por posição), então não há operação equivalente no
-`boto-rb-data`.
+COMMIT incluídos). `values` é o `pluck` de uma coluna: o Repository não aceita
+`select` parcial de registros, mas devolve os valores de uma coluna.
+
+As operações de lote (insert_many, upsert_many, update_many) gravam 100 linhas
+por chamada. Elas são conferidas lendo as linhas de volta pelo `pg`, porque
+cada ORM devolve coisa diferente de um lote (nil, um `Result`, uma contagem).
+O insert_many acrescenta linhas a `bench_writes` (como o create, só se apaga
+na recriação entre filhos); o upsert_many e o update_many só mudam o `score`
+de linhas semeadas, então a tabela não cresce por eles. O update_many não tem
+lote equivalente no Sequel nem no ActiveRecord: o equivalente é um `update`
+por linha dentro de uma transação, e a coluna de queries mostra a diferença.
 
 **Materialização.** A mesma consulta de 100 linhas em quatro profundidades:
 `driver` (gem `pg` pura, linhas como Strings, sem conversão de tipo: o piso,
