@@ -24,6 +24,8 @@ module Boto
           write_columns
           @buffer << FROM_KEYWORD
           write_table_and_where
+          write_group
+          write_having
           write_order
           write_bound(LIMIT_KEYWORD, @clauses.limit_value)
           write_bound(OFFSET_KEYWORD, @clauses.offset_value)
@@ -39,7 +41,10 @@ module Boto
         end
 
         # DISTINCT goes inside the call, so SUM(DISTINCT col) adds each value once; there is no ORDER, LIMIT or OFFSET.
+        # With a group the aggregate is one row per group (see compile_grouped_aggregate).
         def compile_aggregate(function_sql, column)
+          return compile_grouped_aggregate(function_sql, column) unless @clauses.groups.empty?
+
           @buffer << SELECT_KEYWORD << function_sql << CALL_OPEN
           @buffer << DISTINCT_KEYWORD if @clauses.distinct
           @buffer << quote(column) << CALL_CLOSE << FROM_KEYWORD
@@ -89,6 +94,16 @@ module Boto
           @dialect.placeholder(@binds.size)
         end
 
+        # A name is quoted; an aggregate writes its own call, SUM("total"). Returns the compiler, so a caller can chain <<.
+        def write_target(target)
+          if target.is_a?(Expression::Aggregate)
+            target.write_to(self)
+          else
+            @buffer << quote(target)
+          end
+          self
+        end
+
         # A flag instead of each_with_index: passing the index through a block that yields allocates per call.
         def write_list(items, separator)
           first = true
@@ -109,6 +124,34 @@ module Boto
           write_table_and_where
           @buffer << DISTINCT_COUNT_END
           finish
+        end
+
+        # One row per group: the group columns, then the aggregate. The order and the window of the query are kept,
+        # since they choose which groups come back. A nil column is COUNT(*), which has no DISTINCT.
+        def compile_grouped_aggregate(function_sql, column)
+          @buffer << SELECT_KEYWORD
+          write_list(@clauses.groups, COMMA) { |name| @buffer << quote(name) }
+          @buffer << COMMA << function_sql << CALL_OPEN
+          write_aggregated(column)
+          @buffer << CALL_CLOSE << FROM_KEYWORD
+          write_table_and_where
+          write_group
+          write_having
+          write_order
+          write_bound(LIMIT_KEYWORD, @clauses.limit_value)
+          write_bound(OFFSET_KEYWORD, @clauses.offset_value)
+          finish
+        end
+
+        def write_aggregated(column)
+          if column.nil?
+            raise ArgumentError, "count of groups with distinct needs a column" if @clauses.distinct
+
+            @buffer << ALL_COLUMNS
+          else
+            @buffer << DISTINCT_KEYWORD if @clauses.distinct
+            @buffer << quote(column)
+          end
         end
 
         def finish
@@ -151,11 +194,25 @@ module Boto
           write_list(@clauses.wheres, AND_KEYWORD) { |condition| condition.write_to(self) }
         end
 
+        def write_group
+          return if @clauses.groups.empty?
+
+          @buffer << GROUP_KEYWORD
+          write_list(@clauses.groups, COMMA) { |name| @buffer << quote(name) }
+        end
+
+        def write_having
+          return if @clauses.havings.empty?
+
+          @buffer << HAVING_KEYWORD
+          write_list(@clauses.havings, AND_KEYWORD) { |condition| condition.write_to(self) }
+        end
+
         def write_order
           return if @clauses.orders.empty?
 
           @buffer << ORDER_KEYWORD
-          write_list(@clauses.orders, COMMA) { |order| @buffer << quote(order.column_name) << order.direction_sql }
+          write_list(@clauses.orders, COMMA) { |order| write_target(order.column_name) << order.direction_sql }
         end
 
         def write_bound(keyword, value)

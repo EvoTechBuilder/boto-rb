@@ -3,7 +3,7 @@
 module Boto
   module Orm
     class Query
-      # One item of ORDER BY: the resolved column name and its direction SQL.
+      # One item of ORDER BY: a column name or an Expression::Aggregate (`query[:total].sum`), and its direction.
       Order = Data.define(:column_name, :direction_sql) do
         # The same column in the other direction: `last` reads the rows of an order backwards.
         def reversed

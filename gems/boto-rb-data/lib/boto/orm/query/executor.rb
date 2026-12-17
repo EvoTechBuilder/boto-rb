@@ -36,7 +36,10 @@ module Boto
 
         # The driver's value as it is: the pool has no column types, so an empty sum is nil here.
         def aggregate(query, function, column)
-          @pool.select(*query.aggregate_sql(function, column)).first.first
+          rows = @pool.select(*query.aggregate_sql(function, column))
+          return rows.first.first unless query.grouped?
+
+          rows.to_h { [Grouping.key_of(it), it.last] }
         end
 
         def exists?(query)

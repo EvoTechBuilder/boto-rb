@@ -15,7 +15,7 @@ module Boto
           end
 
           def write_to(compiler)
-            compiler << compiler.quote(@column_name) << IN_OPEN_SQL
+            compiler.write_target(@column_name) << IN_OPEN_SQL
             compiler.write_list(@values, Compiler::COMMA) { |value| compiler << compiler.bind(value) }
             compiler << CLOSE_PAREN
           end

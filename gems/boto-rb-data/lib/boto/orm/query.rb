@@ -7,6 +7,7 @@ module Boto
       include Executing
       include Aggregating
       include Steps
+      include Grouping
 
       attr_reader :table, :dialect, :clauses
 

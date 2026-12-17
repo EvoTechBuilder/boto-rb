@@ -21,6 +21,8 @@ module Boto
         LIMIT_KEYWORD = " LIMIT "
         OFFSET_KEYWORD = " OFFSET "
         DISTINCT_KEYWORD = "DISTINCT "
+        GROUP_KEYWORD = " GROUP BY "
+        HAVING_KEYWORD = " HAVING "
         COUNT_DISTINCT_KEYWORD = "SELECT COUNT(*) FROM (SELECT DISTINCT "
         DISTINCT_COUNT_END = ") boto_distinct"
         LIMIT_ONE_SQL = " LIMIT 1"

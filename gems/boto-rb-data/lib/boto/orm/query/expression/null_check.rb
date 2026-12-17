@@ -16,7 +16,7 @@ module Boto
           end
 
           def write_to(compiler)
-            compiler << compiler.quote(@column_name) << @suffix_sql
+            compiler.write_target(@column_name) << @suffix_sql
           end
         end
       end

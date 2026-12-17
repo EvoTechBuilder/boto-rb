@@ -7,12 +7,14 @@ module Boto
       module Executing
         # Anonymous ** forwards without a Hash; only the includes step builds the merged options.
         def all(**)
+          refuse_grouped!("all")
           return executor!.all(self, **) if clauses.includes.empty?
 
           executor!.all(self, **with_includes(**))
         end
 
         def first(**)
+          refuse_grouped!("first")
           return executor!.first(limit(1), **) if clauses.includes.empty?
 
           executor!.first(limit(1), **with_includes(**))
@@ -20,6 +22,7 @@ module Boto
 
         # The orders are inverted, so the first row of the reversed query is the last row of this one.
         def last(**)
+          refuse_grouped!("last")
           return executor!.first(last_query, **) if clauses.includes.empty?
 
           executor!.first(last_query, **with_includes(**))
@@ -29,20 +32,25 @@ module Boto
         def values(*names)
           raise ArgumentError, "values needs at least one column" if names.empty?
 
-          rows = executor!.values(select(*names))
+          query = select(*names)
+          query.refuse_values_outside_group!
+          rows = executor!.values(query)
           names.size == 1 ? rows.map(&:first) : rows
         end
 
         def exists?
+          refuse_grouped!("exists?")
           executor!.exists?(self)
         end
 
         def delete
+          refuse_grouped!("delete")
           require_where!("delete")
           executor!.delete(self)
         end
 
         def update(**values)
+          refuse_grouped!("update")
           require_update!(values)
           executor!.update(self, values)
         end

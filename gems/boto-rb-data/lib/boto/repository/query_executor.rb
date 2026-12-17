@@ -48,7 +48,11 @@ module Boto
         aggregates = @reader.aggregates
         aggregates.check!(function, name)
         sql, binds = query.aggregate_sql(function, name)
-        aggregates.read(function, name, @pool.select(sql, binds, decoders: aggregates.decoders(function, name)))
+        groups = query.clauses.groups
+        rows = @pool.select(sql, binds, decoders: aggregates.decoders(function, name, groups))
+        return aggregates.read(function, name, rows) if groups.empty?
+
+        aggregates.read_grouped(function, name, groups, rows)
       end
 
       def exists?(query)

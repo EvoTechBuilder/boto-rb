@@ -17,7 +17,7 @@ module Boto
           end
 
           def write_to(compiler)
-            compiler << compiler.quote(@column_name) << BETWEEN_SQL << compiler.bind(@first)
+            compiler.write_target(@column_name) << BETWEEN_SQL << compiler.bind(@first)
             compiler << AND_SQL << compiler.bind(@last)
           end
         end
