@@ -281,7 +281,7 @@ Cada um entra com teste de alocação, testes em SQLite e PostgreSQL, benchmark,
 
 - **Objetivo:**
   - `INSERT ... ON CONFLICT (<unique_by>) DO UPDATE SET col = excluded.col`;
-  - `unique_by:` é conferido contra os índices únicos (ou a PK) lidos no `prepare!` só dos repositories que chamam upsert (`UnknownUniqueIndex`), com o `indexes(table)` do `Schema::Postgres` e o equivalente do SQLite (`PRAGMA index_list`/`index_info`) se ainda faltar;
+  - `unique_by:` é conferido contra os índices únicos (ou a PK) lidos no primeiro upsert de cada repository (`UnknownUniqueIndex`), com o `indexes(table)` do `Schema::Postgres` e o equivalente do SQLite (`PRAGMA index_list`/`index_info`) se ainda faltar;
   - `update:` limita as colunas; `update: []` levanta;
   - `created_at` só entra na inserção, `updated_at` nas duas;
   - `upsert` devolve a entidade: `RETURNING` no PostgreSQL, releitura pelo `unique_by` no SQLite;

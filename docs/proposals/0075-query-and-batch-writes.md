@@ -179,7 +179,7 @@ orders.cross_joins(:sizes).count
   Repository (no Repository) ou um Symbol de tabela (no pool); o apelido
   padrão é o nome da tabela, e `as:` é obrigatório quando ela já está na
   consulta (auto-join ou a mesma tabela duas vezes). Relação desconhecida:
-  `UnknownAssociation` (o mesmo do `includes`); apelido repetido:
+  `ArgumentError` (o mesmo do `includes`); apelido repetido:
   `ArgumentError`.
 - **`on:`** é uma condição do builder (`==`, `<`, `&`, `|`, `null`...), com
   colunas dos dois lados; valores vão por bind. Coluna de apelido que ainda
@@ -470,7 +470,8 @@ como já acontece.
   migrations), mas o Repository só lê as colunas. Uma consulta a mais por banco no
   PostgreSQL (`pg_index`) e uma por tabela no SQLite (`PRAGMA index_list` e
   `index_info`), só para os repositories que usam o upsert, lidos no
-  `prepare!` junto com as colunas.
+  primeiro upsert de cada um (não no `prepare!`: no boot não se sabe quem
+  vai chamar o upsert).
 - **Consultas novas:** um Query por passo (como hoje), o SQL compilado e o
   resultado. `values` e agregados não criam entidade nem Hash por linha;
   `group` cria o Hash do resultado. O caminho de `all`/`first`/`count` sem
