@@ -6,6 +6,8 @@ require "support/dialect_contract"
 class PostgresDialectTest < Minitest::Test
   include DialectContract
 
+  def mark = '"'
+
   def dialect
     Boto::Orm::Dialects::Postgres::INSTANCE
   end

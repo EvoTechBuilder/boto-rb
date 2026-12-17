@@ -193,8 +193,8 @@ class RepositorySqliteJoinsTest < Minitest::Test
     sql, binds = query.joins(:customer).where(query[:customer, :city] == "Recife").to_sql
 
     assert_equal ["Recife"], binds
-    assert_match(/INNER JOIN "join_customers" AS "customer" ON "join_orders"."customer_id" = "customer"."id"/, sql)
-    assert_match(/WHERE "customer"."city" = \?/, sql)
+    assert_match(/INNER JOIN `join_customers` AS `customer` ON `join_orders`.`customer_id` = `customer`.`id`/, sql)
+    assert_match(/WHERE `customer`.`city` = \?/, sql)
   end
 end
 

@@ -59,7 +59,7 @@ columns instead of `*`):
 ```ruby
 cards = pool.query(:cards).where(board_id: 1)
 cards.where(cards[:due_at] < "2026-12-14").where(done: false).order(cards[:due_at].desc).to_sql
-# => ["SELECT * FROM \"cards\" WHERE \"board_id\" = ? AND \"due_at\" < ? AND \"done\" = ? ORDER BY \"due_at\" DESC",
+# => ["SELECT * FROM `cards` WHERE `board_id` = ? AND `due_at` < ? AND `done` = ? ORDER BY `due_at` DESC",
 #     [1, "2026-12-14", false]]
 ```
 
@@ -228,7 +228,7 @@ The SQL of `from_city` with `to_sql` in place of `all`, from the same run: with 
 join, every column comes out qualified.
 
 ```ruby
-["SELECT \"orders\".\"id\", \"orders\".\"total\", \"orders\".\"replaces_id\", \"orders\".\"customer_id\" FROM \"orders\" INNER JOIN \"customers\" AS \"customer\" ON \"orders\".\"customer_id\" = \"customer\".\"id\" WHERE \"customer\".\"city\" = ?", ["Recife"]]
+["SELECT `orders`.`id`, `orders`.`total`, `orders`.`replaces_id`, `orders`.`customer_id` FROM `orders` INNER JOIN `customers` AS `customer` ON `orders`.`customer_id` = `customer`.`id` WHERE `customer`.`city` = ?", ["Recife"]]
 ```
 
 - **Two forms.** By relation, `joins(:customer)` (one or more names): the `ON`

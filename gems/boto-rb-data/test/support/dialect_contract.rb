@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
-# Cases both dialects share; the including test defines `dialect`.
+# Cases both dialects share; the including test defines `dialect` and `mark`, the character it quotes names with.
 module DialectContract
   CALLS_PER_MEASURE = 1000
   WARMUP_CALLS = 3
 
   def test_quote_table
     {
-      order: '"order"',
-      "order" => '"order"',
-      'a"b' => '"a""b"',
-      :'a"b' => '"a""b"'
+      order: "#{mark}order#{mark}",
+      "order" => "#{mark}order#{mark}",
+      "a#{mark}b" => "#{mark}a#{mark}#{mark}b#{mark}",
+      :"a#{mark}b" => "#{mark}a#{mark}#{mark}b#{mark}"
     }.each { |identifier, expected| assert_equal expected, dialect.quote(identifier), identifier.inspect }
   end
 
@@ -22,9 +22,9 @@ module DialectContract
   end
 
   def test_savepoint_names_are_quoted
-    assert_equal 'SAVEPOINT "my point"', dialect.savepoint_sql("my point")
-    assert_equal 'RELEASE SAVEPOINT "my point"', dialect.release_savepoint_sql("my point")
-    assert_equal 'ROLLBACK TO SAVEPOINT "my point"', dialect.rollback_to_savepoint_sql("my point")
+    assert_equal "SAVEPOINT #{mark}my point#{mark}", dialect.savepoint_sql("my point")
+    assert_equal "RELEASE SAVEPOINT #{mark}my point#{mark}", dialect.release_savepoint_sql("my point")
+    assert_equal "ROLLBACK TO SAVEPOINT #{mark}my point#{mark}", dialect.rollback_to_savepoint_sql("my point")
   end
 
   def test_escape_like_escapes_the_backslash_first
@@ -57,7 +57,7 @@ module DialectContract
     fresh = dialect.class.new
     Boto::Orm::Dialects::Common::QUOTE_CACHE_LIMIT.times { fresh.quote("t#{it}") }
 
-    assert_equal '"over"', fresh.quote("over")
+    assert_equal "#{mark}over#{mark}", fresh.quote("over")
     assert_operator allocations_during { fresh.quote("over") }, :>, 0
   end
 

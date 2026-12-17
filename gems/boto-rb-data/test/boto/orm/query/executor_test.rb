@@ -27,6 +27,12 @@ module ExecutorContract
     @pool.query(ITEMS)
   end
 
+  # SQLite once read an unknown "name" as the string 'name', so this matched, and deleted, every row.
+  def test_an_unknown_column_is_an_error_and_deletes_nothing
+    assert_raises(Boto::Orm::Error) { items.where(knid: "knid").delete }
+    assert_equal 3, items.count
+  end
+
   def counters
     @pool.query(COUNTERS)
   end

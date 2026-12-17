@@ -60,7 +60,7 @@ entidade no lugar do `*`):
 ```ruby
 cards = pool.query(:cards).where(board_id: 1)
 cards.where(cards[:due_at] < "2026-12-14").where(done: false).order(cards[:due_at].desc).to_sql
-# => ["SELECT * FROM \"cards\" WHERE \"board_id\" = ? AND \"due_at\" < ? AND \"done\" = ? ORDER BY \"due_at\" DESC",
+# => ["SELECT * FROM `cards` WHERE `board_id` = ? AND `due_at` < ? AND `done` = ? ORDER BY `due_at` DESC",
 #     [1, "2026-12-14", false]]
 ```
 
@@ -227,7 +227,7 @@ O SQL do `from_city` com `to_sql` no lugar do `all`, da mesma execução: com um
 join, toda coluna sai qualificada.
 
 ```ruby
-["SELECT \"orders\".\"id\", \"orders\".\"total\", \"orders\".\"replaces_id\", \"orders\".\"customer_id\" FROM \"orders\" INNER JOIN \"customers\" AS \"customer\" ON \"orders\".\"customer_id\" = \"customer\".\"id\" WHERE \"customer\".\"city\" = ?", ["Recife"]]
+["SELECT `orders`.`id`, `orders`.`total`, `orders`.`replaces_id`, `orders`.`customer_id` FROM `orders` INNER JOIN `customers` AS `customer` ON `orders`.`customer_id` = `customer`.`id` WHERE `customer`.`city` = ?", ["Recife"]]
 ```
 
 - **Duas formas.** Pela relação, `joins(:customer)` (um ou mais nomes): o `ON`

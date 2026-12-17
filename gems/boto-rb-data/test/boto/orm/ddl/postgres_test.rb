@@ -6,6 +6,10 @@ require "support/ddl_generator_contract"
 class DdlPostgresGeneratorTest < Minitest::Test
   include DdlGeneratorContract
 
+  def sql(text) = text
+
+  def quoted_names_sql = %(CREATE TABLE "a""b" ("c""d" integer))
+
   def generator
     @generator ||= Boto::Orm::Ddl::Postgres.new(Boto::Orm::Dialects::Postgres::INSTANCE)
   end

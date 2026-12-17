@@ -201,9 +201,9 @@ class UpsertTest < Minitest::Test
     warm_up_indexes
     insert = sql_during { PRODUCTS.upsert({ sku: "A", name: "a", price: 1 }, unique_by: :sku) }.first
 
-    assert_includes insert, %(ON CONFLICT ("sku") DO UPDATE SET )
-    assert_includes insert, %("name" = excluded."name")
-    refute_includes insert, %("created_at" = excluded)
+    assert_includes insert, %(ON CONFLICT (`sku`) DO UPDATE SET )
+    assert_includes insert, %(`name` = excluded.`name`)
+    refute_includes insert, %(`created_at` = excluded)
   end
 
   # The first upsert of a repository reads its unique indexes; the tests that count statements run after it.

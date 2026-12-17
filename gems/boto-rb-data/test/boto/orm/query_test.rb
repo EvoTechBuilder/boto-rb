@@ -50,9 +50,9 @@ class QueryTest < Minitest::Test
     left = base.where(b: 2)
     right = base.where(c: 3)
 
-    assert_equal ['SELECT * FROM "orders" WHERE "a" = ? AND "b" = ?', [1, 2]], left.to_sql
-    assert_equal ['SELECT * FROM "orders" WHERE "a" = ? AND "c" = ?', [1, 3]], right.to_sql
-    assert_equal ['SELECT * FROM "orders" WHERE "a" = ?', [1]], base.to_sql
+    assert_equal ["SELECT * FROM `orders` WHERE `a` = ? AND `b` = ?", [1, 2]], left.to_sql
+    assert_equal ["SELECT * FROM `orders` WHERE `a` = ? AND `c` = ?", [1, 3]], right.to_sql
+    assert_equal ["SELECT * FROM `orders` WHERE `a` = ?", [1]], base.to_sql
   end
 
   def test_query_and_its_state_are_frozen
@@ -68,7 +68,7 @@ class QueryTest < Minitest::Test
     translate = ->(name) { name == :title ? :name : raise(ArgumentError, "unknown column #{name}") }
     scoped = query(column: translate)
 
-    assert_equal ['SELECT * FROM "orders" WHERE "name" = ?', ["x"]], scoped.where(title: "x").to_sql
+    assert_equal ["SELECT * FROM `orders` WHERE `name` = ?", ["x"]], scoped.where(title: "x").to_sql
     assert_raises(ArgumentError) { scoped.where(secret: 1) }
   end
 
@@ -100,7 +100,7 @@ class QueryTest < Minitest::Test
   def test_limit_and_offset_take_integers_from_zero
     assert_raises(ArgumentError) { query.limit(-1) }
     assert_raises(ArgumentError) { query.offset("1") }
-    assert_equal ['SELECT * FROM "orders" LIMIT ?', [0]], query.limit(0).to_sql
+    assert_equal ["SELECT * FROM `orders` LIMIT ?", [0]], query.limit(0).to_sql
   end
 
   def test_raw_fragment_must_match_its_binds
@@ -153,6 +153,6 @@ class QueryTest < Minitest::Test
   def test_order_accepts_symbols_and_column_directions
     ordered = query.order(:a, query[:b].desc)
 
-    assert_equal ['SELECT * FROM "orders" ORDER BY "a" ASC, "b" DESC', []], ordered.to_sql
+    assert_equal ["SELECT * FROM `orders` ORDER BY `a` ASC, `b` DESC", []], ordered.to_sql
   end
 end

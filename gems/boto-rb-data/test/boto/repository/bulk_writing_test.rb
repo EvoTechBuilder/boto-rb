@@ -186,7 +186,7 @@ class BulkWritingTest < Minitest::Test
     assert_equal 3, sqls.count { it.start_with?("INSERT") }
     assert_equal 1, sqls.count { it.start_with?("BEGIN") }
     assert_equal 1, sqls.count { it.start_with?("COMMIT") }
-    expected = 'INSERT INTO "bulk_products" ("name", "price", "created_at", "updated_at") ' \
+    expected = "INSERT INTO `bulk_products` (`name`, `price`, `created_at`, `updated_at`) " \
                "VALUES (?, ?, ?, ?), (?, ?, ?, ?)"
     assert_includes sqls, expected
     assert_equal 5, PRODUCTS.count

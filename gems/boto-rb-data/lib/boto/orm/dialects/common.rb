@@ -75,8 +75,11 @@ module Boto
 
         private
 
+        def identifier_quote = QUOTE
+
         def remember_quote(name)
-          quoted = "#{QUOTE}#{name.gsub(QUOTE, QUOTE * 2)}#{QUOTE}".freeze
+          mark = identifier_quote
+          quoted = "#{mark}#{name.gsub(mark, mark * 2)}#{mark}".freeze
           @quote_cache[name] = quoted if @quote_cache.size < QUOTE_CACHE_LIMIT
           quoted
         end

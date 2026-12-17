@@ -166,14 +166,14 @@ class JoinsSqlTest < Minitest::Test
   POSTGRES = Boto::Orm::Dialects::Postgres::INSTANCE
 
   def test_inner_join_with_where_is_qualified_on_both_databases
-    assert_equal [join_sql("?"), [50]], build(SQLITE).to_sql
+    assert_equal [join_sql("?").tr('"', "`"), [50]], build(SQLITE).to_sql
     assert_equal [join_sql("$1"), [50]], build(POSTGRES).to_sql
   end
 
   def test_join_with_as_names_the_table_by_its_alias
     query = Boto::Orm::Query.new(table: :orders, dialect: SQLITE)
     sql = query.joins(:customers, as: :c, on: query[:customer_id] == query[:c, :id]).to_sql.first
-    assert_equal 'SELECT "orders".* FROM "orders" INNER JOIN "customers" AS "c" ON "orders"."customer_id" = "c"."id"',
+    assert_equal "SELECT `orders`.* FROM `orders` INNER JOIN `customers` AS `c` ON `orders`.`customer_id` = `c`.`id`",
                  sql
   end
 

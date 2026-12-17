@@ -6,6 +6,8 @@ require "support/dialect_contract"
 class SqliteDialectTest < Minitest::Test
   include DialectContract
 
+  def mark = "`"
+
   def dialect
     Boto::Orm::Dialects::Sqlite::INSTANCE
   end

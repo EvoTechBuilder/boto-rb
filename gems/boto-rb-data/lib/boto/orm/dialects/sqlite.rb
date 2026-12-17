@@ -8,6 +8,9 @@ module Boto
         include Common
 
         QUESTION_MARK = "?"
+        # SQLite reads an unknown "name" as a string literal, so where(nope: "nope") would match every row; an unknown
+        # `name` is an error.
+        BACKTICK = "`"
         # Type affinity lets any value into any column, and the length and precision of a column are not enforced.
         ENFORCES = %i[not_null].freeze
         # The default SQLITE_MAX_VARIABLE_NUMBER of SQLite 3.32 and later.
@@ -62,6 +65,8 @@ module Boto
         INSTANCE = new.freeze
 
         private
+
+        def identifier_quote = BACKTICK
 
         def bind_placeholder(_index)
           QUESTION_MARK
