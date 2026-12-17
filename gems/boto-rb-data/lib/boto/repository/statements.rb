@@ -22,7 +22,10 @@ module Boto
         @mapper = mapper
         decoders = Mapping::ColumnDecoders.for(mapper.members, columns, dialect.name)
         @reader = RowReader.new(name: name, mapper: mapper, decoders: decoders)
-        @default_order = build_default_order(id, columns)
+        @primary_key = columns.select(&:primary_key).map(&:name).freeze
+        @default_order = build_default_order(id)
+        @upserts = ShapeCache.new
+        @returning_upserts = ShapeCache.new
         @insert_stamps = stamps_in(mapper, STAMPS)
         @update_stamps = stamps_in(mapper, UPDATED_AT)
         @returning = dialect.returning? && id
@@ -81,6 +84,27 @@ module Boto
         end
       end
 
+      # An upsert of row_count rows; its binds are the values of the rows, as in bulk_insert.
+      def upsert(names, row_count, conflict, update)
+        @upserts.fetch([names, row_count, conflict, update]) do
+          sql = WriteSql.upsert(dialect, table, names, row_count, conflict: conflict, update: update)
+          Statement.new(sql: sql, arity: names.size * row_count, kind: :execute)
+        end
+      end
+
+      # PostgreSQL only: one row, read back by the statement itself (RETURNING the members of the entity).
+      def upsert_returning(names, conflict, update)
+        @returning_upserts.fetch([names, conflict, update]) do
+          sql = WriteSql.upsert(dialect, table, names, 1, conflict: conflict, update: update, returning: mapper.members)
+          Statement.new(sql: sql, arity: names.size, kind: :select, decoders: reader.decoders)
+        end
+      end
+
+      # Read by the first upsert, not at prepare!: only the repositories that upsert pay for the index query.
+      def unique_keys
+        @unique_keys ||= UniqueKeys.new(yield, @primary_key)
+      end
+
       def bulk_delete(id_count)
         @bulk_deletes.fetch(id_count) do
           Statement.new(sql: WriteSql.delete_ids(dialect, table, id_count), arity: id_count, kind: :execute)
@@ -101,8 +125,8 @@ module Boto
         @delete = Statement.new(sql: by_id.delete_sql.first, arity: 1, kind: :execute)
       end
 
-      def build_default_order(id, columns)
-        names = id ? [:id] : columns.select(&:primary_key).map(&:name)
+      def build_default_order(id)
+        names = id ? [:id] : @primary_key
         names.map { Order.new(column_name: it, direction_sql: Order::ASCENDING) }.freeze
       end
 

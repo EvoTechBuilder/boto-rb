@@ -48,6 +48,15 @@ module Boto
         "INSERT INTO #{dialect.quote(table)} (#{columns}) VALUES #{tuples.join(COMMA)}"
       end
 
+      # The conflict target is the unique key; the SET takes each updated column from the row being inserted. The
+      # same syntax runs on SQLite and PostgreSQL. returning: the columns to read back (PostgreSQL, one row).
+      def upsert(dialect, table, names, row_count, conflict:, update:, returning: nil)
+        assignments = update.map { "#{dialect.quote(it)} = excluded.#{dialect.quote(it)}" }.join(COMMA)
+        sql = "#{insert_rows(dialect, table, names, row_count)} " \
+              "ON CONFLICT (#{quoted_list(dialect, conflict)}) DO UPDATE SET #{assignments}"
+        returning ? "#{sql} RETURNING #{quoted_list(dialect, returning)}" : sql
+      end
+
       def delete_ids(dialect, table, id_count)
         "DELETE FROM #{dialect.quote(table)} WHERE #{dialect.quote(ID)} IN (#{placeholders(dialect, id_count, 0)})"
       end
