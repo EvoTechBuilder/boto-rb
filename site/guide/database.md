@@ -67,12 +67,32 @@ production:
 | `adapter`, `host`, `port`, `database`, `username`, `password` | Separate fields; `adapter` is required without `url`. |
 | `pool` | Connections in the pool (default `5`). |
 | `pool_timeout` | Seconds to wait for a free connection. |
+| `prepared_statements` | `true` (default) or `false`. On PostgreSQL, a SQL that runs a second time on a connection is prepared. |
 | `sslmode`, `sslrootcert`, `connect_timeout`, `search_path`, `encoding`, `application_name` | PostgreSQL options. |
 | `driver_options` | Hash passed as is to the driver, for the other libpq options. |
 
 An unknown key stops the boot (`user` is called `username`), and so does a MySQL
 URL or adapter (`mysql://`, `mysql2://`, `trilogy://`). The messages
 name the keys, never the values.
+
+### Prepared statements
+
+On PostgreSQL, each connection prepares the SQL it runs for the second time
+and keeps up to 256 of them, so the server stops planning the same query on
+every call (a `find` takes about 15% less). Nothing changes in the code:
+the SQL, the binds and the instrumentation are the same.
+
+- **PgBouncer in transaction mode** before 1.21 does not keep prepared
+  statements across transactions: turn them off with
+  `prepared_statements: false`. From 1.21 on, set `max_prepared_statements`
+  in PgBouncer.
+- **Very uneven data:** after a few runs PostgreSQL may switch to a generic
+  plan, the same for every value. If a query gets slower because of it, set
+  `plan_cache_mode = force_custom_plan` in the database or turn the option
+  off for the project.
+- **A migration that changes a table** in the same process: the prepared
+  statement is dropped and the query runs again; inside a transaction it
+  raises, and the next call prepares it again.
 
 ## Models
 

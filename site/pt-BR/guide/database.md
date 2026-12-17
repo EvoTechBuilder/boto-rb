@@ -67,12 +67,31 @@ production:
 | `adapter`, `host`, `port`, `database`, `username`, `password` | Campos separados; o `adapter` é obrigatório sem `url`. |
 | `pool` | Conexões do pool (padrão `5`). |
 | `pool_timeout` | Segundos de espera por uma conexão livre. |
+| `prepared_statements` | `true` (padrão) ou `false`. No PostgreSQL, o SQL que roda pela segunda vez numa conexão é preparado. |
 | `sslmode`, `sslrootcert`, `connect_timeout`, `search_path`, `encoding`, `application_name` | Opções do PostgreSQL. |
 | `driver_options` | Hash repassado como está ao driver, para as outras opções do libpq. |
 
 Uma chave desconhecida para o boot (o `user` se chama `username`), e uma URL
 ou um adapter de MySQL (`mysql://`, `mysql2://`, `trilogy://`) também. As
 mensagens citam as chaves, nunca os valores.
+
+### Prepared statements
+
+No PostgreSQL, cada conexão prepara o SQL que roda pela segunda vez e guarda
+até 256 deles, então o servidor deixa de planejar a mesma consulta a cada
+chamada (um `find` leva uns 15% a menos). Nada muda no código: o SQL, os
+binds e a instrumentação são os mesmos.
+
+- **PgBouncer em modo transaction** antes da 1.21 não guarda prepared
+  statements entre transações: desligue com `prepared_statements: false`.
+  Da 1.21 em diante, configure `max_prepared_statements` no PgBouncer.
+- **Dados muito desiguais:** depois de algumas execuções o PostgreSQL pode
+  trocar para um plano genérico, igual para todo valor. Se uma consulta
+  ficar mais lenta por isso, use `plan_cache_mode = force_custom_plan` no
+  banco ou desligue a opção no projeto.
+- **Migration que muda uma tabela** no mesmo processo: o prepared statement
+  é descartado e a consulta roda de novo; dentro de uma transação ela
+  levanta, e a chamada seguinte prepara de novo.
 
 ## Models
 
