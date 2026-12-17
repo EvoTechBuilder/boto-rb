@@ -29,20 +29,34 @@ module ModelReadingShop
     entity Product
     table :products
   end
+
+  class Item < Boto::Model
+    timestamps false
+    field :code, String, max: 5
+    field :qty, Integer
+  end
+
+  class ItemRepository < Boto::Repository
+    entity Item
+    table :items
+  end
 end
 
 ModelReadingShop::Category.compile!
 ModelReadingShop::Product.compile!
+ModelReadingShop::Item.compile!
 
 # The columns are text or integers on purpose: SQLite hands back what the column stores, and the mapper has to turn
 # it into the model's types.
 class ModelReadingTest < Minitest::Test
   PRODUCTS = ModelReadingShop::ProductRepository
+  ITEMS = ModelReadingShop::ItemRepository
   DOM_CODE = "01a22441-c06c-77b1-bf8b-421584f66992"
 
   def setup
     @pool = MemoryPool.open(
       "CREATE TABLE categories (id INTEGER PRIMARY KEY, name VARCHAR(255))",
+      "CREATE TABLE items (id INTEGER PRIMARY KEY, code VARCHAR(5) NOT NULL, qty INTEGER NOT NULL)",
       "CREATE TABLE products (id INTEGER PRIMARY KEY, name VARCHAR(255), price VARCHAR(255), " \
       "code VARCHAR(36), meta VARCHAR(255), released_at VARCHAR(255), published_at VARCHAR(255), " \
       "active INTEGER, category_id INTEGER)",
@@ -53,7 +67,7 @@ class ModelReadingTest < Minitest::Test
       "VALUES ('Caneca', '9.5', '#{DOM_CODE}', '[1,2]', '2026-11-28', '2026-11-28 08:30:00', 0, 1)"
     )
     Boto::Database::Connections.register(ModelReadingShop, @pool)
-    [ModelReadingShop::CategoryRepository, PRODUCTS].each { it.prepare!(@pool) }
+    [ModelReadingShop::CategoryRepository, PRODUCTS, ITEMS].each { it.prepare!(@pool) }
   end
 
   def teardown
@@ -96,5 +110,35 @@ class ModelReadingTest < Minitest::Test
 
     assert_includes error.message, "ModelReadingShop::ProductRepository (id 3)"
     assert_includes error.message, "name is required"
+  end
+
+  def test_a_model_read_from_a_valid_row_keeps_its_values
+    @pool.execute("INSERT INTO items (code, qty) VALUES ('abc', 3)")
+
+    item = ITEMS.find(1)
+
+    assert_equal "abc", item.code
+    assert_equal 3, item.qty
+    assert_equal({ id: 1, code: "abc", qty: 3 }, item.to_h)
+  end
+
+  # SQLite keeps the text of an integer column, so the read must check the type: the database would not.
+  def test_text_in_an_integer_column_raises_with_the_id
+    @pool.execute("INSERT INTO items (code, qty) VALUES ('abc', 'muitos')")
+
+    error = assert_raises(Boto::Model::Invalid) { ITEMS.find(1) }
+
+    assert_includes error.message, "ModelReadingShop::ItemRepository (id 1)"
+    assert_includes error.message, "qty"
+  end
+
+  # SQLite ignores the length of a varchar, so a longer string written by SQL reaches the read: max: must check it.
+  def test_a_string_longer_than_max_written_outside_the_model_raises_with_the_id
+    @pool.execute("INSERT INTO items (code, qty) VALUES ('abcdefgh', 1)")
+
+    error = assert_raises(Boto::Model::Invalid) { ITEMS.find(1) }
+
+    assert_includes error.message, "ModelReadingShop::ItemRepository (id 1)"
+    assert_includes error.message, "code"
   end
 end

@@ -12,6 +12,17 @@ module AllocationTestShop
     entity Account
     table :accounts
   end
+
+  class WideAccount < Boto::Model
+    timestamps false
+    field :name, String, max: 255
+    field :active, Boto::Boolean
+  end
+
+  class WideAccountRepository < Boto::Repository
+    entity WideAccount
+    table :wide_accounts
+  end
 end
 
 class AllocationTest < Minitest::Test
@@ -30,18 +41,30 @@ class AllocationTest < Minitest::Test
   SEQUEL_FIND = 128
   SEQUEL_WHERE = 1306
   SEQUEL_CREATE = 168
+  WIDE_ROW_COUNT = 100
+  WIDE_NAME = "wide"
+  WIDE_REPO = AllocationTestShop::WideAccountRepository
+  # Model rows: the read builds the model from the row without a Hash per row (the Data path above is unchanged).
+  MODEL_FIND_CEILING = 7
+  MODEL_WIDE_CEILING = 510
 
   def setup
     @pool = MemoryPool.open(
       "CREATE TABLE accounts (id INTEGER PRIMARY KEY, name VARCHAR(255) NOT NULL, created_at TIMESTAMP NOT NULL)",
-      <<~SQL
+      <<~SQL,
         WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < #{ROW_COUNT})
         INSERT INTO accounts (id, name, created_at)
         SELECT n, 'group ' || ((n - 1) % #{GROUP_COUNT}), '2026-12-11 00:00:00.000000' FROM numbers
       SQL
+      "CREATE TABLE wide_accounts (id INTEGER PRIMARY KEY, name VARCHAR(255) NOT NULL, active INTEGER NOT NULL)",
+      <<~SQL
+        WITH RECURSIVE numbers(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < #{WIDE_ROW_COUNT})
+        INSERT INTO wide_accounts (id, name, active) SELECT n, '#{WIDE_NAME}', 1 FROM numbers
+      SQL
     )
     Boto::Database::Connections.register(AllocationTestShop, @pool)
     REPO.prepare!(@pool)
+    WIDE_REPO.prepare!(@pool)
     REPO.clock = -> { SEED_TIME }
   end
 
@@ -66,6 +89,18 @@ class AllocationTest < Minitest::Test
   def test_create_allocates_under_the_ceiling_and_under_sequel
     assert_operator allocations_per_call { |index| REPO.create(name: group_name(index)) }, :<=, CREATE_CEILING
     assert_operator CREATE_CEILING, :<, SEQUEL_CREATE
+  end
+
+  def test_a_model_find_allocates_under_its_ceiling
+    assert_operator allocations_per_call { |index| WIDE_REPO.find((index % WIDE_ROW_COUNT) + 1) },
+                    :<=, MODEL_FIND_CEILING
+  end
+
+  def test_a_model_where_and_all_of_a_hundred_rows_allocate_under_their_ceiling
+    assert_equal WIDE_ROW_COUNT, WIDE_REPO.where(name: WIDE_NAME).size
+
+    assert_operator allocations_per_call { WIDE_REPO.where(name: WIDE_NAME) }, :<=, MODEL_WIDE_CEILING
+    assert_operator allocations_per_call { WIDE_REPO.all }, :<=, MODEL_WIDE_CEILING
   end
 
   private

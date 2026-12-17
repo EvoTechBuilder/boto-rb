@@ -5,25 +5,28 @@ require "json"
 module Boto
   class Repository
     module Mapping
-      # Maps rows to a Boto::Model. The converters and the association table are built once, when the repository
-      # declares its entity, so a row runs no reflection. The row is an Array in the order of members.
+      # Maps rows to a Boto::Model. The converters, the checks and the association table are built once, when the
+      # repository is prepared, so a row runs no reflection. The row is an Array in the order of members, which is the
+      # order of the model's fields, so the model takes it as it is.
       class ModelMapper < Boto::Database::EntityMapper
-        def initialize(model)
+        # trusted: the fields the database guarantees (ReadChecks), which a row does not check again.
+        def initialize(model, trusted = [])
           @types = ModelColumns.types(model).freeze
           super(model, @types.keys)
-          @converters = @members.map { TypeConversion.for(@types[it]) }.freeze
+          @conversions = conversions_for(trusted).freeze
+          @checked = checks_for(model, trusted).freeze
           @json_columns = @types.filter_map { |name, type| name if type == Boto::Json }.freeze
           @attachment_columns = @types.filter_map { |name, type| name if type == Boto::Attachment }.freeze
         end
 
         def model? = true
 
-        # relations: the loaded associations (name => model), which the model takes in its constructor.
+        # relations: the loaded associations (name => model), which the model takes with its values. A row with no
+        # conversion and no check goes to restore as it is; otherwise it is copied once, since the
+        # driver's row is frozen.
         def build(row, relations = nil)
-          attrs = {}
-          @members.each_index { |index| attrs[@members[index]] = convert(index, row[index]) }
-          attrs.merge!(relations) if relations
-          entity.new(**attrs)
+          values = @conversions.empty? && @checked.empty? ? row : converted(row)
+          entity.restore(values, relations)
         end
 
         # Json and attachment columns go to the database as JSON text; everything else already reaches the driver as
@@ -47,9 +50,37 @@ module Boto
 
         private
 
-        def convert(index, value)
-          convert = @converters[index]
-          convert ? convert.call(value) : value
+        def conversions_for(trusted)
+          @members.each_index.filter_map do |index|
+            member = @members[index]
+            convert = TypeConversion.for(@types[member], checked: !trusted.include?(member))
+            [index, convert] if convert
+          end
+        end
+
+        # Only the fields the database does not guarantee, with their definitions: Check.value checks one at a time.
+        def checks_for(model, trusted)
+          definitions = model.field_definitions.to_h { [it.name, it] }
+          @members.each_index.filter_map do |index|
+            member = @members[index]
+            [index, definitions[member]] if definitions[member] && !trusted.include?(member)
+          end
+        end
+
+        def converted(row)
+          values = row.dup
+          @conversions.each { |index, convert| values[index] = convert.call(values[index]) }
+          check(values) unless @checked.empty?
+          values
+        end
+
+        # Same error as the new of the model: every failing field is listed, and the Invalid names them all.
+        def check(values)
+          errors = []
+          @checked.each do |index, definition|
+            values[index] = Boto::Model::Check.value(definition, values[index], errors)
+          end
+          raise Boto::Model::Invalid, errors unless errors.empty?
         end
       end
     end

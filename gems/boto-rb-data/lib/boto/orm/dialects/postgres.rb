@@ -7,6 +7,8 @@ module Boto
       class Postgres
         include Common
 
+        # The column types are strict: a varchar(n) or numeric(p, s) column refuses values beyond its limits.
+        ENFORCES = %i[not_null type varchar_length numeric_precision].freeze
         PLACEHOLDER_LIMIT = 256
         # Built at load time so the binds up to PLACEHOLDER_LIMIT never allocate.
         PLACEHOLDERS = Array.new(PLACEHOLDER_LIMIT) { "$#{it + 1}".freeze }.freeze

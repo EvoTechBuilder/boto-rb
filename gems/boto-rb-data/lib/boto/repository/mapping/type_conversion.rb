@@ -21,10 +21,16 @@ module Boto
           Boto::Attachment => ->(value) { attachment(value) }
         }.freeze
 
+        # A field that is checked gets its LocalTime stored by Check.value; one that is not checked stores it here,
+        # since restore takes the value as it is.
+        UNCHECKED_BY_TYPE = BY_TYPE.merge(
+          Boto::LocalTime => ->(value) { Boto::Model::Check.stored(Boto::LocalTime, value) }
+        ).freeze
+
         module_function
 
         # nil for a type that comes back as it goes in (String, Integer, Boto::Uuid), so the mapper skips it.
-        def for(type) = BY_TYPE[type]
+        def for(type, checked: true) = (checked ? BY_TYPE : UNCHECKED_BY_TYPE)[type]
 
         # SQLite returns the JSON text, PostgreSQL (jsonb) the decoded Hash; both become the Attachment.
         def attachment(value)

@@ -33,6 +33,11 @@ module Boto
           BEGIN_SQL
         end
 
+        # What the database refuses to store wrong, so a read can skip the model check for it (Mapping::ReadChecks).
+        def enforces
+          self.class::ENFORCES
+        end
+
         def savepoint_sql(name)
           "SAVEPOINT #{quote(name)}"
         end

@@ -49,9 +49,10 @@ module Boto
       # statements against the database the boot connected.
       def prepare!(database)
         @entity_class.compile! if model_entity?
-        bind!
+        columns = database.schema.columns(table_name)
+        bind!(trusted_reads(columns, database.dialect))
         @statements = Statements.new(name: name, table: table_name, dialect: database.dialect, mapper: mapper,
-                                     columns: database.schema.columns(table_name), id: id?)
+                                     columns: columns, id: id?)
       end
 
       # Data entities always have an id; a model has one unless it declares id false.
@@ -100,10 +101,17 @@ module Boto
         raise MissingDeclarationError, "#{name} is not prepared: call prepare! with its database first"
       end
 
-      def mapper_for(entity_class)
-        return Mapping::ModelMapper.new(entity_class) if entity_class < Boto::Model
+      def mapper_for(entity_class, trusted)
+        return Mapping::ModelMapper.new(entity_class, trusted) if entity_class < Boto::Model
 
         Boto::Database::EntityMapper.new(entity_class)
+      end
+
+      # The fields a read can skip, from the table's columns and what the dialect enforces. Data entities have none.
+      def trusted_reads(columns, dialect)
+        return [] unless model_entity?
+
+        Mapping::ReadChecks.trusted(@entity_class, columns.to_h { [it.name, it] }, dialect.enforces)
       end
 
       def define_finder(member)
@@ -113,10 +121,10 @@ module Boto
       end
 
       # Builds the mapper and the finders from the entity as it is now. A finder of a member that went away is removed.
-      def bind!
+      def bind!(trusted = [])
         raise MissingDeclarationError, "#{name} has no entity; declare it with `entity YourData`" if @entity_class.nil?
 
-        @mapper = mapper_for(@entity_class)
+        @mapper = mapper_for(@entity_class, trusted)
         @finder_names&.each { singleton_class.remove_method(it) }
         @finder_names = @mapper.members.map { define_finder(it) }
         @mapper
