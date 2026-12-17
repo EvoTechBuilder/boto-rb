@@ -170,6 +170,24 @@ class QueryToSqlTest < Minitest::Test
     assert_equal ['SELECT * FROM "we""ird"', []], query.to_sql
   end
 
+  def test_distinct_adds_distinct_to_the_select
+    assert_compiles('SELECT DISTINCT "n" FROM "orders" WHERE "a" = ?', [1]) do |query|
+      query.select(:n).where(a: 1).distinct
+    end
+  end
+
+  def test_distinct_count_counts_the_distinct_rows_in_a_subquery
+    assert_compiles('SELECT COUNT(*) FROM (SELECT DISTINCT * FROM "orders" WHERE "a" = ?) boto_distinct', [1],
+                    final: :count_sql) do |query|
+      query.where(a: 1).distinct
+    end
+  end
+
+  def test_distinct_count_of_a_selected_column_keeps_its_columns
+    assert_compiles('SELECT COUNT(*) FROM (SELECT DISTINCT "n" FROM "orders") boto_distinct', [],
+                    final: :count_sql) { it.select(:n).distinct }
+  end
+
   private
 
   # Runs the same builder on both dialects and checks the SQL and the binds of the final method.

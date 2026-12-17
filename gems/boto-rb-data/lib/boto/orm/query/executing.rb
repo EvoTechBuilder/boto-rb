@@ -17,6 +17,14 @@ module Boto
           executor!.count(self)
         end
 
+        # One name gives a flat Array; several give one Array per row, in the order of the names.
+        def values(*names)
+          raise ArgumentError, "values needs at least one column" if names.empty?
+
+          rows = executor!.values(select(*names))
+          names.size == 1 ? rows.map(&:first) : rows
+        end
+
         def exists?
           executor!.exists?(self)
         end

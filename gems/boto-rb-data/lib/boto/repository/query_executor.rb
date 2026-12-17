@@ -22,6 +22,14 @@ module Boto
         all(query, includes: includes).first
       end
 
+      # The rows of the columns the query selects, decoded as all decodes them: no entity and no Hash per row.
+      def values(query)
+        names = query.clauses.columns
+        sql, binds = query.to_sql
+        rows = @pool.select(sql, binds, decoders: @reader.value_reader.decoders_for(names))
+        @reader.value_reader.convert(rows, names)
+      end
+
       def count(query)
         @pool.select(*query.count_sql).first.first
       end

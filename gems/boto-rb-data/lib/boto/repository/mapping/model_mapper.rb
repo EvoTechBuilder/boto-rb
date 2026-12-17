@@ -22,6 +22,8 @@ module Boto
 
         def model? = true
 
+        def type_of(member) = @types[member]
+
         # relations: the loaded associations (name => model), which the model takes with its values. A row with no
         # conversion and no check goes to restore as it is; otherwise it is copied once, since the
         # driver's row is frozen.

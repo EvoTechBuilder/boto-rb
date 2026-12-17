@@ -5,12 +5,13 @@ module Boto
     # Builds entities from the rows a statement returns: Arrays in the order of the mapper's members, already decoded
     # by the statement. The includes are loaded once per call, before the first row is built.
     class RowReader
-      attr_reader :mapper, :decoders
+      attr_reader :mapper, :decoders, :value_reader
 
       def initialize(name:, mapper:, decoders:)
         @name = name
         @mapper = mapper
         @decoders = decoders
+        @value_reader = ValueReader.new(mapper: mapper, decoders: decoders)
       end
 
       def columns = mapper.members

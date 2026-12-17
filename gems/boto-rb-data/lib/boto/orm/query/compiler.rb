@@ -20,6 +20,7 @@ module Boto
 
         def compile_select
           @buffer << SELECT_KEYWORD
+          @buffer << DISTINCT_KEYWORD if @clauses.distinct
           write_columns
           @buffer << FROM_KEYWORD
           write_table_and_where
@@ -30,6 +31,8 @@ module Boto
         end
 
         def compile_count
+          return compile_distinct_count if @clauses.distinct
+
           @buffer << COUNT_KEYWORD
           write_table_and_where
           finish
@@ -88,6 +91,16 @@ module Boto
         end
 
         private
+
+        # COUNT(DISTINCT col) skips NULLs, so a count of distinct rows counts the rows of a DISTINCT subquery.
+        def compile_distinct_count
+          @buffer << COUNT_DISTINCT_KEYWORD
+          write_columns
+          @buffer << FROM_KEYWORD
+          write_table_and_where
+          @buffer << DISTINCT_COUNT_END
+          finish
+        end
 
         def finish
           [@buffer, @binds]

@@ -105,6 +105,16 @@ class AllocationTest < Minitest::Test
     assert_operator allocations_per_call { WIDE_REPO.all }, :<=, MODEL_WIDE_CEILING
   end
 
+  # values reads one column of each row with no entity and no Hash: it must allocate less than all of the same rows.
+  def test_values_of_one_column_of_a_hundred_rows_allocate_less_than_all
+    assert_equal WIDE_ROW_COUNT, WIDE_REPO.send(:shared_instance).query.values(:id).size
+
+    values = allocations_per_call { WIDE_REPO.send(:shared_instance).query.values(:id) }
+    entities = allocations_per_call { WIDE_REPO.all }
+
+    assert_operator values, :<, entities
+  end
+
   def test_a_model_update_of_two_names_allocates_under_its_ceiling
     allocations = allocations_per_call do |index|
       WIDE_REPO.update((index % WIDE_ROW_COUNT) + 1, name: WIDE_NAME, active: false)

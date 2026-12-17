@@ -23,6 +23,9 @@ module Boto
         raise ArgumentError, %(unknown field "#{name}" for #{entity})
       end
 
+      # The field type a model declares for a member; Data declares none.
+      def type_of(_member) = nil
+
       # The position of a member in the row, nil when the entity does not declare it.
       def index_of(name) = @indexes[name]
 

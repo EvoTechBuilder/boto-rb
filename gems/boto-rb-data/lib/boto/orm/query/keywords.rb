@@ -20,6 +20,9 @@ module Boto
         ORDER_KEYWORD = " ORDER BY "
         LIMIT_KEYWORD = " LIMIT "
         OFFSET_KEYWORD = " OFFSET "
+        DISTINCT_KEYWORD = "DISTINCT "
+        COUNT_DISTINCT_KEYWORD = "SELECT COUNT(*) FROM (SELECT DISTINCT "
+        DISTINCT_COUNT_END = ") boto_distinct"
         LIMIT_ONE_SQL = " LIMIT 1"
       end
     end

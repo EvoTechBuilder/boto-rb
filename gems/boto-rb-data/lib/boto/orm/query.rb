@@ -5,6 +5,7 @@ module Boto
     # Immutable query builder: every step returns a new Query, and only the finals (all, first, count, ...) reach the executor.
     class Query
       include Executing
+      include Steps
 
       attr_reader :table, :dialect, :clauses
 

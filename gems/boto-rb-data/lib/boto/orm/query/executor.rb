@@ -22,6 +22,10 @@ module Boto
           @pool.select(*query.count_sql).first.first
         end
 
+        def values(query)
+          @pool.select(*query.to_sql)
+        end
+
         def exists?(query)
           !@pool.select(*query.exists_sql).empty?
         end
