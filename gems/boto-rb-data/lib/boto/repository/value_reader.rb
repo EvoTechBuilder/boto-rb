@@ -32,6 +32,14 @@ module Boto
         rows.map { converted(it, names, positions) }
       end
 
+      # The column is the adapter's own Array, so it is converted in place.
+      def convert_column(values, name)
+        conversion = conversion_of(name)
+        return values unless conversion
+
+        values.map! { it.nil? ? nil : conversion.call(it) }
+      end
+
       private
 
       def joined?(name) = name.is_a?(JoinedColumn)

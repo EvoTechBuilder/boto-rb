@@ -36,6 +36,12 @@ module Boto
           nil
         end
 
+        # One column as a flat Array, which the driver builds without an Array per row.
+        def select_column(sql, binds = EMPTY_BINDS, decoder: nil)
+          values = with_result(sql, binds) { it.column_values(0) }
+          decoder ? Adapters.decode_column!(values, decoder) : values
+        end
+
         # The names come from the result itself, so the caller needs no second round trip to learn them.
         def select_with_columns(sql, binds = EMPTY_BINDS)
           columns = nil

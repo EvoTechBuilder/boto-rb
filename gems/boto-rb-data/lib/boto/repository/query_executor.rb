@@ -44,6 +44,14 @@ module Boto
         @reader.value_reader.convert(rows, names)
       end
 
+      # One column as a flat Array: no Array per row.
+      def column(query)
+        name = read_names(query, query.clauses.columns).first
+        value_reader = @reader.value_reader
+        sql, binds = query.to_sql
+        value_reader.convert_column(@pool.select_column(sql, binds, decoder: value_reader.decoder_of(name)), name)
+      end
+
       def count(query)
         @pool.select(*query.count_sql).first.first
       end

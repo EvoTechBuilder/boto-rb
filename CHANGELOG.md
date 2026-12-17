@@ -39,6 +39,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- `boto-rb-data`: `values` of one column reads the column whole (`PG::Result#column_values`), with no Array per row: 100 ids on PostgreSQL allocate 42 objects in place of 239. The pool gains `select_column(sql, binds)`.
 - `boto-rb-data`: SQLite names are quoted with backticks (`` `orders`.`id` ``) in place of double quotes. SQLite reads an unknown double-quoted name as a string, so `pool.query(:t).where(nmae: "nmae").delete` matched every row; an unknown name is now an error. PostgreSQL keeps double quotes (proposal 0075).
 - `boto-rb-data`: `Boto::Orm.connect(error_output:)` takes where a failing `after_rollback` block is written, with its backtrace (`$stderr` by default), and an empty `sum` in a pool query is `0`, as in repositories (proposal 0075).
 - `boto-rb`: `Time.zone` exists in every process that loads `boto-rb`, in UTC without a `time_zone` in the Botofile; a gem that defines its own `Time.zone` can no longer be loaded with it (proposal 0072).

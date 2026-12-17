@@ -51,6 +51,8 @@ class AllocationTest < Minitest::Test
   MODEL_WIDE_CEILING = 510
   # The update of a model checks and writes the names given only: 34 objects before that, 22 measured after it.
   MODEL_UPDATE_CEILING = 24
+  # SQLite builds an Array per row in the driver; the column is not copied again (133 when each row was, 128 now).
+  VALUES_ONE_COLUMN_CEILING = 128
   # insert_many: the objects each row adds, from the difference between 100 and 10 rows (8.02 measured).
   BULK_ROW_CEILING = 9
 
@@ -117,6 +119,11 @@ class AllocationTest < Minitest::Test
     entities = allocations_per_call { WIDE_REPO.all }
 
     assert_operator values, :<, entities
+  end
+
+  def test_values_of_one_column_allocate_under_its_ceiling
+    allocations = allocations_per_call { WIDE_REPO.send(:shared_instance).query.values(:id) }
+    assert_operator allocations, :<=, VALUES_ONE_COLUMN_CEILING
   end
 
   def test_a_model_update_of_two_names_allocates_under_its_ceiling

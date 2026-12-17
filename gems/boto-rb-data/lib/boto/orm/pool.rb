@@ -44,6 +44,12 @@ module Boto
         end
       end
 
+      def select_column(sql, binds = EMPTY_BINDS, decoder: nil)
+        with_connection do |adapter|
+          @instrumentation.measure(sql) { adapter.select_column(sql, binds, decoder: decoder) }
+        end
+      end
+
       def select_with_columns(sql, binds = EMPTY_BINDS)
         with_connection { |adapter| @instrumentation.measure(sql) { adapter.select_with_columns(sql, binds) } }
       end

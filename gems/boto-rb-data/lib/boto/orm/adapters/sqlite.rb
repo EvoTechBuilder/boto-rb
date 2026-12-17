@@ -78,6 +78,13 @@ module Boto
           nil
         end
 
+        # One column as a flat Array: the first value of each row, without copying the row to decode it.
+        def select_column(sql, binds = EMPTY_BINDS, decoder: nil)
+          values = []
+          run_statement(sql, binds) { |statement| step_rows(statement, nil) { values << it[0] } }
+          decoder ? Adapters.decode_column!(values, decoder, @time_decoder) : values
+        end
+
         # The column names come with the rows, so the caller needs no second round trip to learn them.
         def select_with_columns(sql, binds = EMPTY_BINDS)
           columns = nil

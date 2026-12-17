@@ -34,8 +34,7 @@ module Boto
 
           query = select(*names)
           query.refuse_values_outside_group!
-          rows = executor!.values(query)
-          names.size == 1 ? rows.map(&:first) : rows
+          names.size == 1 ? executor!.column(query) : executor!.values(query)
         end
 
         def exists?

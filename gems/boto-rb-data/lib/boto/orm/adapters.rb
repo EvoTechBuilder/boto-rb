@@ -26,6 +26,12 @@ module Boto
         end
         values
       end
+
+      # A column the adapter built itself, so it is decoded in place: no second Array.
+      def self.decode_column!(values, decoder, time_decoder = Decoder::TIME)
+        decoder = time_decoder if decoder.equal?(Decoder::TIME)
+        values.map! { it.nil? ? nil : decoder.call(it) }
+      end
     end
   end
 end

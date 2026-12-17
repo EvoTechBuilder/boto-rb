@@ -66,6 +66,23 @@ module AdapterContract
     assert_nil round_trip("payload", :json, nil)
   end
 
+  def test_select_column_gives_a_flat_array_decoded
+    first = insert_item(happened_at: Time.utc(2024, 1, 2, 3, 4, 5))
+    insert_item(happened_at: nil)
+    decoder = Boto::Orm::Decoder.for(:time, dialect.name)
+
+    values = @adapter.select_column("SELECT #{q(:happened_at)} FROM #{q(ITEMS)} ORDER BY #{q(:id)}", decoder: decoder)
+
+    assert_equal [Time.utc(2024, 1, 2, 3, 4, 5), nil], values
+    by_id = "SELECT #{q(:id)} FROM #{q(ITEMS)} WHERE #{q(:id)} = #{dialect.placeholder(1)}"
+
+    assert_equal [first], @adapter.select_column(by_id, [first])
+  end
+
+  def test_select_column_with_no_rows_is_empty
+    assert_empty @adapter.select_column("SELECT #{q(:id)} FROM #{q(PARENTS)}")
+  end
+
   def test_select_with_columns_names_the_columns_as_symbols
     @adapter.execute("INSERT INTO #{q(PARENTS)} (id) VALUES (5)")
 

@@ -36,6 +36,10 @@ module Boto
           @pool.select(*query.to_sql)
         end
 
+        def column(query)
+          @pool.select_column(*query.to_sql)
+        end
+
         # The driver's value as it is: the pool has no column types, so an empty sum is nil here.
         def aggregate(query, function, column)
           rows = @pool.select(*query.aggregate_sql(function, column))

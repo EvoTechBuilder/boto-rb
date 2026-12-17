@@ -6,6 +6,10 @@ require "support/adapter_contract"
 class PostgresAdapterTest < Minitest::Test
   include AdapterContract
 
+  COLUMN_ROWS = 100
+  COLUMN_CEILING = 20
+  CALLS = 50
+
   def open_adapter
     Boto::Orm::Adapters::Postgres.connect(url: postgres_url_or_skip)
   end
@@ -46,11 +50,29 @@ class PostgresAdapterTest < Minitest::Test
     zoned&.close
   end
 
+  # The driver builds the column itself: no Array per row, so a hundred rows cost about what one does.
+  def test_select_column_allocates_no_array_per_row
+    @adapter.execute("INSERT INTO contract_items (label) SELECT 'x' FROM generate_series(1, #{COLUMN_ROWS})")
+    sql = "SELECT id FROM contract_items"
+
+    assert_equal COLUMN_ROWS, @adapter.select_column(sql).size
+    assert_operator allocations { @adapter.select_column(sql) }, :<=, COLUMN_CEILING
+  end
+
   def test_hash_and_array_binds_are_sent_as_json_text
     id = @adapter.insert("INSERT INTO contract_items (label, payload) VALUES ($1, $2) RETURNING id",
                          ["a", { "k" => [1] }])
 
     assert_equal [[{ "k" => [1] }]], @adapter.select("SELECT payload FROM contract_items WHERE id = $1", [id])
+  end
+
+  private
+
+  def allocations(&)
+    3.times(&)
+    before = GC.stat(:total_allocated_objects)
+    CALLS.times(&)
+    (GC.stat(:total_allocated_objects) - before).fdiv(CALLS)
   end
 end
 
