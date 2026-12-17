@@ -11,6 +11,9 @@ module Boto
         POSITION = 6
         # The routes do not depend on production secrets, so the gateway's app boots as in development (as in openapi).
         ROUTES_ENV_NAME = "development"
+        # The columns are read from the development database, the one `boto db` migrates by default.
+        SCHEMA_ENV_NAME = "development"
+        DATABASE_CONFIG = File.join("config", "database.yml")
 
         # document_for: the OpenAPI source of the spa client check; nil uses the real boot (tests inject one).
         def initialize(argv, document_for: nil, **)
@@ -32,6 +35,7 @@ module Boto
           warn_sequel_usage(plan, names)
           warn_mysql_database(plan, names)
           warn_time_zone(plan, names)
+          warn_nullable_required(plan, names)
           warn_credentials_key(plan, names)
           web_failures = warn_web(plan, names)
           storage_failures = warn_storage(plan, names)
@@ -160,6 +164,43 @@ module Boto
         def local_time_warnings(plan, project)
           Warnings::LocalTimeWithoutZone.new(project: project, dir: File.join(cwd, project.path),
                                              time_zone: plan.time_zone).warnings
+        end
+
+        def warn_nullable_required(plan, names)
+          http_projects(plan, names).select { database_config?(it) }
+                                    .flat_map { nullable_required_warnings(plan, it) }
+                                    .each { err.puts it }
+        end
+
+        def database_config?(project)
+          File.file?(File.join(cwd, project.path, DATABASE_CONFIG))
+        end
+
+        # Boots the project in development to reach its repositories and their database. A project that does not boot
+        # (no database, no tables yet) gets no warning here: the boot reports it.
+        def nullable_required_warnings(plan, project)
+          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
+          boot.app(project.name, env_name: SCHEMA_ENV_NAME)
+          Warnings::NullableRequiredField.new(repositories: repository_classes(project),
+                                              database: project_database(project)).warnings
+        rescue StandardError
+          []
+        ensure
+          boot&.shutdown
+        end
+
+        def project_database(project)
+          Boto::Database::Connections.for(Object.const_get(project.namespace_name))
+        end
+
+        # Repositories of the project's namespace. A class whose constant an earlier boot unloaded is left out.
+        def repository_classes(project)
+          prefix = "#{project.namespace_name}::"
+          Boto::Repository.subclasses.select { current_constant?(it) && it.name.start_with?(prefix) }
+        end
+
+        def current_constant?(klass)
+          klass.name && Object.const_defined?(klass.name) && Object.const_get(klass.name).equal?(klass)
         end
 
         def warn_credentials_key(plan, names)
