@@ -4,13 +4,18 @@ module Boto
   module Orm
     class Pool
       # The idle connections and the count of opened ones. Opens lazily, up to size, and waits for a return.
+      # Fair: a checkout that finds someone waiting queues behind them, and a return goes straight to the oldest waiter.
       class Connections
+        # Handed to a waiter when a slot is free: it opens the connection itself, so the slot is not counted twice.
+        OPEN_SLOT = Object.new.freeze
+
         def initialize(target, size:, checkout_timeout:, time_zone: nil)
           @target = target
           @size = size
           @checkout_timeout = checkout_timeout
           @time_zone = time_zone
-          @idle = Thread::Queue.new
+          @idle = []
+          @waiters = Waiters.new
           @mutex = Mutex.new
           @opened = 0
           @closed = false
@@ -27,40 +32,66 @@ module Boto
         end
 
         def checkin(adapter)
-          return discard(adapter) if @closed
-
-          @idle.push(adapter)
+          discard(adapter) unless @mutex.synchronize { keep?(adapter) }
         end
 
         def close
-          @closed = true
-          until (adapter = @idle.pop(timeout: 0)).nil?
-            discard(adapter)
+          idle = @mutex.synchronize do
+            @closed = true
+            @idle.shift(@idle.size)
           end
+          idle.each { discard(it) }
         end
 
         def stats
-          { size: @size, in_use: @opened - @idle.size, waiting: @idle.num_waiting }
+          @mutex.synchronize { { size: @size, in_use: @opened - @idle.size, waiting: @waiters.size } }
         end
 
         private
 
-        def acquire
-          idle = @idle.pop(timeout: 0)
-          return idle if idle
-          return open_connection if reserve_slot
+        # Under the mutex. A closed pool keeps nothing; otherwise the oldest waiter gets it before the idle list.
+        def keep?(adapter)
+          return false if @closed
 
-          @idle.pop(timeout: @checkout_timeout) || raise(PoolTimeout,
-                                                         "no connection available within #{@checkout_timeout}s")
+          @idle.push(adapter) unless @waiters.hand_off?(adapter)
+          true
         end
 
-        def reserve_slot
-          @mutex.synchronize do
-            return false if @opened >= @size
+        def acquire
+          value = @mutex.synchronize { take_or_queue }
+          value = await(value) if value.is_a?(Thread::Queue)
+          value.equal?(OPEN_SLOT) ? open_connection : value
+        end
 
-            @opened += 1
-            true
+        # Under the mutex. Idle connections exist only with no waiter, so a newcomer may skip the line only then.
+        def take_or_queue
+          adapter = @idle.pop
+          return adapter if adapter
+          return OPEN_SLOT if @waiters.empty? && reserve_slot?
+
+          @waiters.enter
+        end
+
+        def reserve_slot?
+          return false if @opened >= @size
+
+          @opened += 1
+          true
+        end
+
+        def await(ticket)
+          ticket.pop(timeout: @checkout_timeout) || withdraw(ticket)
+        end
+
+        # A value handed over at the same instant as the timeout is used, not lost.
+        def withdraw(ticket)
+          @mutex.synchronize do
+            handed = ticket.pop(timeout: 0)
+            return handed if handed
+
+            @waiters.leave(ticket)
           end
+          raise PoolTimeout, "no connection available within #{@checkout_timeout}s"
         end
 
         # The slot is reserved before the connect: fibers may run while it waits for the server.
@@ -78,7 +109,14 @@ module Boto
         end
 
         def release_slot
-          @mutex.synchronize { @opened -= 1 }
+          @mutex.synchronize { free_slot }
+        end
+
+        # Under the mutex. The slot passes to the oldest waiter, which opens the connection; with none, it is freed.
+        def free_slot
+          return if !@closed && @waiters.hand_off?(OPEN_SLOT)
+
+          @opened -= 1
         end
       end
     end
