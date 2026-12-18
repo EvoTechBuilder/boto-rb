@@ -95,6 +95,10 @@ class PostgresPreparedStatementsTest < Minitest::Test
   REPEATED_SQL = "SELECT 1"
   REPEATS = 3
   COUNT_SQL = "SELECT count(*) FROM pg_prepared_statements"
+  COUNT_BY_TEXT_SQL = "SELECT count(*) FROM pg_prepared_statements WHERE statement = $1"
+  PARAM_SQL = "SELECT $1::integer + 1"
+  PID_SQL = "SELECT pg_backend_pid()"
+  EXTRA_STATEMENTS = 20
 
   def test_disabled_pool_prepares_nothing
     assert_equal 0, prepared_after_repeats(prepared_statements: false)
@@ -104,7 +108,39 @@ class PostgresPreparedStatementsTest < Minitest::Test
     assert_equal 1, prepared_after_repeats({})
   end
 
+  # The server ends the idle session: libpq only learns it on the next query, which fails. The pool then
+  # opens a new connection, whose cache starts empty, so no name from the dead session is ever executed.
+  def test_a_connection_the_server_ended_starts_a_fresh_statement_cache
+    pool = Boto::Orm.connect(postgres_url_or_skip, size: 1)
+    REPEATS.times { pool.select(PARAM_SQL, [1]) }
+    terminate(pool.select(PID_SQL).first.first)
+
+    assert_raises(Boto::Orm::Error) { pool.select(PARAM_SQL, [1]) }
+    REPEATS.times { assert_equal [[3]], pool.select(PARAM_SQL, [2]) }
+    assert_equal 1, pool.select(COUNT_BY_TEXT_SQL, [PARAM_SQL]).first.first
+  ensure
+    pool&.disconnect
+  end
+
+  # More distinct statements than the limit: the server never holds more than STATEMENT_LIMIT for a connection.
+  def test_distinct_statements_beyond_the_limit_stay_bounded_on_the_server
+    pool = Boto::Orm.connect(postgres_url_or_skip, size: 1)
+    limit = Boto::Orm::Adapters::Postgres::StatementCache::STATEMENT_LIMIT
+    (limit + EXTRA_STATEMENTS).times { |index| 2.times { pool.select("SELECT #{index}") } }
+
+    assert_equal limit, pool.select(COUNT_SQL).first.first
+  ensure
+    pool&.disconnect
+  end
+
   private
+
+  def terminate(pid)
+    killer = Boto::Orm.connect(postgres_url_or_skip, size: 1, prepared_statements: false)
+    killer.select("SELECT pg_terminate_backend($1)", [pid])
+  ensure
+    killer&.disconnect
+  end
 
   # One connection only: the server statements of the pool are the ones this session holds.
   def prepared_after_repeats(options)
