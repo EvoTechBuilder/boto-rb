@@ -130,7 +130,7 @@ module OrmBench
         samples = recorder.take.flatten
         now = Probe.clock
         gc = Probe.gc_snapshot
-        windows << { at_s: (now - started).round(1), ops: samples.size,
+        windows << { at_s: (now - started).round(1), seconds: (now - window_start).round(1), ops: samples.size,
                      throughput: (samples.size / (now - window_start)).round(1), latency: Stats.latency(samples),
                      errors: recorder.take_errors[:counts],
                      gc: Probe.gc_delta(gc_before, gc).except(:allocated_objects),
@@ -138,8 +138,9 @@ module OrmBench
         gc
       end
 
+      # The run ends mid-window: a stub of under half an interval says nothing about the end and is left out.
       def sustained_summary(windows)
-        first, last = windows.values_at(0, -1)
+        first, last = windows.reject { it[:seconds] < @config.fetch(:interval) / 2.0 }.values_at(0, -1)
         { ops: windows.sum { it[:ops] }, windows: windows,
           errors: { counts: merged_errors(windows) },
           throughput_drift_percent: drift(first[:throughput], last[:throughput]),
