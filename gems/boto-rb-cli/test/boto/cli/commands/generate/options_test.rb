@@ -97,7 +97,7 @@ class Boto::CLI::GenerateOptionsTest < Minitest::Test
   def test_unknown_generator_lists_the_available_ones
     error = assert_raises(Boto::CLI::Error) { generate(%w[widget catalogo show]) }
 
-    assert_equal %(unknown generator "widget" (available: schema, model, endpoint, operation, view, component, repository, migration, storage)),
+    assert_equal %(unknown generator "widget" (available: schema, model, endpoint, operation, view, component, repository, migration, storage, oidc-login)),
                  error.message
   end
 

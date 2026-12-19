@@ -12,9 +12,10 @@ module Boto
         VIEW_KIND = "view"
         COMPONENT_KIND = "component"
         STORAGE_KIND = "storage"
+        OIDC_LOGIN_KIND = "oidc-login"
         TABLE_KINDS = [REPOSITORY_KIND, MIGRATION_KIND].freeze
-        KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND, STORAGE_KIND].freeze
-        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, STORAGE_KIND].freeze
+        KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND, STORAGE_KIND, OIDC_LOGIN_KIND].freeze
+        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, STORAGE_KIND, OIDC_LOGIN_KIND].freeze
         # Their name is optional: `boto g storage <project>` writes the local storage, a cloud name adds its service.
         NAMELESS_KINDS = [STORAGE_KIND].freeze
         NO_STORAGE_TEMPLATES = %i[library spa].freeze
@@ -61,6 +62,7 @@ module Boto
           return view(name, args, options) if kind == VIEW_KIND
           return component(name, args, options) if kind == COMPONENT_KIND
           return storage(name) if kind == STORAGE_KIND
+          return oidc_login(name) if kind == OIDC_LOGIN_KIND
 
           Blueprint.new(kind, name: name, fields: @field_list.schema(args), namespace: namespace, layout: @layout)
         end
@@ -215,6 +217,12 @@ module Boto
           return if kind == COMPONENT_KIND || options[:source].nil?
 
           raise Error, "--source only applies to component"
+        end
+
+        def oidc_login(provider)
+          OidcLoginRequirements.new(project: @project, folder: @folder, project_gemfile: @project_gemfile)
+                               .check!(provider)
+          OidcLoginBlueprint.new(namespace: namespace, layout: @layout, provider: provider)
         end
 
         def ensure_web!

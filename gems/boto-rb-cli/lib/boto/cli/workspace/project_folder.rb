@@ -7,7 +7,6 @@ module Boto
       class ProjectFolder
         # config/plugins.rb, or config/app.rb in projects made before it.
         CONFIG_FILES = [File.join("config", "plugins.rb"), File.join("config", "app.rb")].freeze
-        AUTH_PLUGIN = /^\s*(?:plugin|app)\.use\s+:auth\b/
         MIGRATION_GLOB = "*.rb"
         MIGRATION_VERSION = /\A\d{14}(?=_)/
         VERSION_PARTS = "a4a2a2a2a2a2"
@@ -40,8 +39,12 @@ module Boto
           version && Time.utc(*version.unpack(VERSION_PARTS).map(&:to_i))
         end
 
-        def auth_enabled?
-          CONFIG_FILES.map { File.join(@dir, it) }.any? { File.file?(it) && AUTH_PLUGIN.match?(File.read(it, encoding: Encoding::UTF_8)) }
+        def auth_enabled? = plugin_enabled?(:auth)
+
+        # Whether a config file of the project turns the plugin on with plugin.use (or app.use in older projects).
+        def plugin_enabled?(name)
+          pattern = /^\s*(?:plugin|app)\.use\s+:#{name}\b/
+          CONFIG_FILES.map { File.join(@dir, it) }.any? { File.file?(it) && pattern.match?(File.read(it, encoding: Encoding::UTF_8)) }
         end
 
         # The path, under the project, of a file in another code folder that would define the same constant.

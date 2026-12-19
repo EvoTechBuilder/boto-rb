@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+class <%= namespace %>::Sessions::Destroy < Boto::Endpoint
+  delete "/logout"
+  redirects
+
+  # Without a login the principal is nil: the session is cleared and nothing goes to the provider.
+  def call = redirect_to oidc.sign_out(provider: principal&.fetch(:provider, nil), return_to: "/")
+end

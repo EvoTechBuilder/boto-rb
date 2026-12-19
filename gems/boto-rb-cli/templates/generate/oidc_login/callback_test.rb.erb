@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= namespace %>::Sessions::CallbackTest < Minitest::Test
+  # The provider is the one declared with plugin.use :oidc in config/plugins.rb.
+  PROVIDER = "<%= provider %>"
+  Identity = Struct.new(:provider, :issuer, :subject, :email, :name, :return_to, keyword_init: true)
+
+  # Stands in for the oidc of a request: complete answers the identity, and every call is recorded.
+  class FakeOidc
+    attr_reader :calls
+
+    def initialize(identity)
+      @identity = identity
+      @calls = []
+    end
+
+    def complete(provider, **params)
+      @calls << [:complete, provider, params]
+      @identity
+    end
+
+    def sign_in(**data)
+      @calls << [:sign_in, data]
+    end
+  end
+
+  def test_callback_completes_the_login_signs_in_and_returns_to_the_page
+    identity = Identity.new(provider: PROVIDER, issuer: "https://issuer.test", subject: "subject-1",
+                            email: "ana@example.test", name: "Ana", return_to: "/orders")
+    oidc = FakeOidc.new(identity)
+    endpoint = <%= namespace %>::Sessions::Callback.new
+    endpoint.define_singleton_method(:oidc) { oidc }
+
+    redirect = endpoint.call(provider: PROVIDER, code: "code-1", state: "state-1")
+
+    assert_equal [[:complete, PROVIDER, { code: "code-1", state: "state-1", iss: nil }],
+                  [:sign_in, { email: "ana@example.test", name: "Ana" }]], oidc.calls
+    assert_equal "/orders", redirect.location
+  end
+end

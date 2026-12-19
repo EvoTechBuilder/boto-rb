@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+class <%= namespace %>::Sessions::Start < Boto::Endpoint
+  get "/login/:provider"
+  skip :auth
+  param :provider, String
+  param :return_to, String, required: false
+  redirects
+
+  def call(provider:, return_to: "/") = redirect_to oidc.authorization_url(provider, return_to:)
+end

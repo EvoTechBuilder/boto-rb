@@ -1,0 +1,46 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= namespace %>::Sessions::DestroyTest < Minitest::Test
+  # The provider is the one declared with plugin.use :oidc in config/plugins.rb.
+  PROVIDER = "<%= provider %>"
+
+  # Stands in for the oidc of a request: records the sign out and answers the return_to, as a local sign out does.
+  class FakeOidc
+    attr_reader :calls
+
+    def initialize
+      @calls = []
+    end
+
+    def sign_out(provider: nil, return_to: nil)
+      @calls << [provider, return_to]
+      return_to
+    end
+  end
+
+  def test_destroy_signs_out_the_provider_of_the_principal_and_returns_home
+    oidc = FakeOidc.new
+    principal = { provider: PROVIDER }
+    endpoint = <%= namespace %>::Sessions::Destroy.new
+    endpoint.define_singleton_method(:oidc) { oidc }
+    endpoint.define_singleton_method(:principal) { principal }
+
+    redirect = endpoint.call
+
+    assert_equal [[PROVIDER, "/"]], oidc.calls
+    assert_equal "/", redirect.location
+  end
+
+  def test_destroy_without_a_principal_signs_out_locally
+    oidc = FakeOidc.new
+    endpoint = <%= namespace %>::Sessions::Destroy.new
+    endpoint.define_singleton_method(:oidc) { oidc }
+    endpoint.define_singleton_method(:principal) { nil }
+
+    endpoint.call
+
+    assert_equal [[nil, "/"]], oidc.calls
+  end
+end

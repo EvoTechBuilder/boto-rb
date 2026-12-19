@@ -96,6 +96,16 @@ class Boto::CLI::GeneratedCodeStyleTest < Minitest::Test
     generate(%w[view painel orders/show], dir)
     generate(%w[component painel cart name:string{40}? count:integer], dir)
     generate(%w[component painel cart_item --source orders/show], dir)
+    enable_oidc(File.join(dir, "apps/painel"))
+    generate(%w[oidc-login painel corp], dir)
+    assert_path_exists File.join(dir, "apps/painel/src/endpoints/sessions/callback.rb"), @err.string
+  end
+
+  # The gem and the plugin line oidc-login asks for; the user writes them before running it.
+  def enable_oidc(project)
+    File.write(File.join(project, "Gemfile"), %(gem "boto-rb-oidc"\n), mode: "a")
+    plugins = File.join(project, "config/plugins.rb")
+    File.write(plugins, File.read(plugins).sub("  plugin.use :csrf\n", "  plugin.use :csrf\n  plugin.use :oidc\n"))
   end
 
   def generate(argv, dir)

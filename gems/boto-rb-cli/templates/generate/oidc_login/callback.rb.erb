@@ -1,0 +1,18 @@
+# frozen_string_literal: true
+
+class <%= namespace %>::Sessions::Callback < Boto::Endpoint
+  get "/login/:provider/callback"
+  skip :auth
+  param :provider, String
+  param :code, String
+  param :state, String
+  param :iss, String, required: false
+  redirects
+
+  def call(provider:, code:, state:, iss: nil)
+    identity = oidc.complete(provider, code:, state:, iss:)
+    # Link the account by identity.issuer and identity.subject: an e-mail can change or be unverified.
+    oidc.sign_in(email: identity.email, name: identity.name)
+    redirect_to identity.return_to
+  end
+end

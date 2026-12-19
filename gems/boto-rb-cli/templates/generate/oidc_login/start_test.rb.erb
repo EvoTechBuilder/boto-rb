@@ -1,0 +1,34 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= namespace %>::Sessions::StartTest < Minitest::Test
+  # The provider is the one declared with plugin.use :oidc in config/plugins.rb.
+  PROVIDER = "<%= provider %>"
+  AUTHORIZE_PATH = "/authorize?client_id=test"
+
+  # Stands in for the oidc of a request: records the call and answers with the path the provider would get.
+  class FakeOidc
+    attr_reader :calls
+
+    def initialize
+      @calls = []
+    end
+
+    def authorization_url(provider, return_to:)
+      @calls << [provider, return_to]
+      AUTHORIZE_PATH
+    end
+  end
+
+  def test_start_redirects_to_the_authorization_url_of_the_provider
+    oidc = FakeOidc.new
+    endpoint = <%= namespace %>::Sessions::Start.new
+    endpoint.define_singleton_method(:oidc) { oidc }
+
+    redirect = endpoint.call(provider: PROVIDER, return_to: "/orders")
+
+    assert_equal [[PROVIDER, "/orders"]], oidc.calls
+    assert_equal AUTHORIZE_PATH, redirect.location
+  end
+end
