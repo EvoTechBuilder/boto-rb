@@ -94,6 +94,7 @@ jobs:
       RUBY_YJIT_ENABLE: ${{ matrix.yjit && '1' || '' }}
       REDIS_URL: redis://localhost:6379/15
       BOTO_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/boto_test
+      BOTO_TEST_KEYCLOAK_URL: http://127.0.0.1:8080
     steps:
       - uses: actions/checkout@v4
 
@@ -111,6 +112,21 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
+
+      # boto-rb-oidc's integration suite logs in against a real Keycloak with the realm of its test/integration/realm.json.
+      # A service would need `command:` to import the realm, which GitHub does not accept, so it runs here.
+      - name: Start Keycloak
+        run: |
+          docker run -d --name keycloak -p 8080:8080 \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
+            -v "$GITHUB_WORKSPACE/gems/boto-rb-oidc/test/integration/realm.json:/opt/keycloak/data/import/realm.json:ro" \
+            quay.io/keycloak/keycloak:26.6 start-dev --import-realm
+          for _ in $(seq 1 90); do
+            curl -fsS http://127.0.0.1:8080/realms/boto-test/.well-known/openid-configuration > /dev/null && exit 0
+            sleep 2
+          done
+          docker logs keycloak
+          exit 1
 
       - name: Run tests
         run: bundle exec rake test
