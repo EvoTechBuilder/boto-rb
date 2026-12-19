@@ -72,7 +72,7 @@ class ProviderConfigChecksTest < Minitest::Test
   end
 
   def test_asymmetric_algorithms_are_accepted
-    assert_equal %w[PS256 EdDSA], build_config(algorithms: %w[PS256 EdDSA]).algorithms
+    assert_equal %w[PS256 EdDSA], build_config(algorithms: %w[PS256 EdDSA]).option(:algorithms)
   end
 
   def test_pkce_must_be_s256_plain_or_false

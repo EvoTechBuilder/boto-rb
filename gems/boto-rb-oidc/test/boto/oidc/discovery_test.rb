@@ -199,6 +199,46 @@ class DiscoveryTest < Minitest::Test
     assert_match(/jwks_uri/, error.message)
   end
 
+  def test_document_carries_what_the_provider_announces
+    announced = metadata(token_endpoint_auth_methods_supported: %w[client_secret_post],
+                         id_token_signing_alg_values_supported: %w[RS256 ES256],
+                         authorization_response_iss_parameter_supported: true)
+
+    document = discovery(FakeHttp.new(reply(announced))).document
+
+    assert_equal %w[client_secret_post], document.token_auth_methods
+    assert_equal %w[RS256 ES256], document.id_token_algorithms
+    assert document.iss_parameter
+  end
+
+  def test_what_the_provider_does_not_announce_is_nil
+    document = discovery(FakeHttp.new(reply)).document
+
+    assert_nil document.token_auth_methods
+    assert_nil document.id_token_algorithms
+    assert_nil document.iss_parameter
+  end
+
+  def test_a_malformed_announcement_is_ignored
+    announced = metadata(token_endpoint_auth_methods_supported: "client_secret_basic",
+                         authorization_response_iss_parameter_supported: "yes")
+
+    document = discovery(FakeHttp.new(reply(announced))).document
+
+    assert_nil document.token_auth_methods
+    assert_nil document.iss_parameter
+  end
+
+  def test_discovery_off_leaves_the_announced_fields_nil
+    overrides = {
+      authorization_endpoint: "https://login.example.com/authorize",
+      token_endpoint: "https://login.example.com/token", jwks_uri: "https://login.example.com/jwks"
+    }
+    document = discovery(FakeHttp.new(reply), discovery: false, overrides:).document
+
+    assert_nil document.id_token_algorithms
+  end
+
   private
 
   def assert_ttl_seconds(headers:, expected:)

@@ -21,7 +21,8 @@ module Boto
       def discovery_document(token_endpoint: TOKEN_ENDPOINT)
         Boto::Oidc::Discovery::Document.new(issuer: ISSUER, authorization_endpoint: "#{ISSUER}/authorize",
                                             token_endpoint:, jwks_uri: "#{ISSUER}/jwks", userinfo_endpoint: nil,
-                                            end_session_endpoint: nil, revocation_endpoint: nil)
+                                            end_session_endpoint: nil, revocation_endpoint: nil,
+                                            token_auth_methods: nil, id_token_algorithms: nil, iss_parameter: nil)
       end
 
       # Records the issuer the discovery was asked for, and the host of every HttpClient the plugin builds.

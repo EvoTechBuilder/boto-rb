@@ -21,7 +21,13 @@ module Boto
       MAX_AGE = /\bmax-age=(\d+)/
       JSON_HEADERS = { "accept" => "application/json" }.freeze
 
-      Document = Data.define(:issuer, *ENDPOINTS)
+      # What the provider announces beside its endpoints; nil when it does not, or when discovery is off.
+      ANNOUNCED = %i[token_auth_methods id_token_algorithms iss_parameter].freeze
+      TOKEN_AUTH_METHODS_KEY = "token_endpoint_auth_methods_supported"
+      ID_TOKEN_ALGORITHMS_KEY = "id_token_signing_alg_values_supported"
+      ISS_PARAMETER_KEY = "authorization_response_iss_parameter_supported"
+
+      Document = Data.define(:issuer, *ENDPOINTS, *ANNOUNCED)
 
       # discovery: nil uses <issuer>/.well-known/openid-configuration, a String is the URL, false turns it off.
       # ttl: nil takes the Cache-Control max-age, within MIN_TTL and MAX_TTL; an Integer is used as is.
@@ -96,8 +102,24 @@ module Boto
         insecure = endpoints.keys.reject { |name| endpoints[name].nil? || secure?(endpoints[name]) }
         raise DiscoveryError, "discovery endpoints must use https: #{insecure.join(', ')}" if insecure.any?
 
-        Document.new(issuer: @issuer, **endpoints)
+        Document.new(issuer: @issuer, **endpoints, **announced(metadata))
       end
+
+      def announced(metadata)
+        {
+          token_auth_methods: string_list(metadata[TOKEN_AUTH_METHODS_KEY]),
+          id_token_algorithms: string_list(metadata[ID_TOKEN_ALGORITHMS_KEY]),
+          iss_parameter: boolean_or_nil(metadata[ISS_PARAMETER_KEY])
+        }
+      end
+
+      def string_list(value)
+        return unless value.is_a?(Array) && value.all?(String)
+
+        value.map(&:freeze).freeze
+      end
+
+      def boolean_or_nil(value) = [true, false].include?(value) ? value : nil
 
       def secure?(url)
         return false unless url.is_a?(String)

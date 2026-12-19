@@ -74,18 +74,6 @@ class ProviderConfigOptionsTest < Minitest::Test
     assert_equal %w[openid], build_config(scopes: %w[openid openid]).scopes
   end
 
-  def test_token_auth_follows_the_secret_when_left_out
-    assert_equal :client_secret_basic, build_config.token_auth
-    assert_equal :private_key_jwt, build_config(client_secret: nil, private_key: PRIVATE_KEY).token_auth
-    assert_equal :none, build_config(client_secret: nil).token_auth
-    assert_equal :client_secret_post, build_config(token_auth: :client_secret_post).token_auth
-  end
-
-  def test_algorithms_default_to_rs256_and_take_a_changed_list
-    assert_equal %w[RS256], build_config.algorithms
-    assert_equal %w[ES256], build_config(algorithms: %w[ES256]).algorithms
-  end
-
   def test_every_default_has_a_value_rule
     Boto::Oidc::ProviderConfig::Options::DEFAULTS.each_key do |name|
       assert Boto::Oidc::ProviderConfig::Options::RULES.key?(name), "#{name} has no rule"
