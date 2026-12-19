@@ -20,7 +20,8 @@ module Boto
       HTTP_SCHEME = "http"
       POLICY_OPTIONS = %i[audience algorithms leeway require_claims scopes realm].freeze
       KEY_OPTIONS = %i[issuer issuer_template tenants discovery jwks_uri http allow_http timeout
-                       jwks_refresh_interval].freeze
+                       jwks_refresh_interval login_path].freeze
+      SOURCE_ERROR = "the :oidc strategy needs issuer: (bearer tokens), login_path: (a browser's session) or both"
       ISSUE_ERROR = "the :oidc strategy only verifies tokens; the identity provider issues them"
       AUDIENCE_ERROR = "audience: is required: a String or a list of Strings, the identifier of this API"
       ALGORITHMS_ERROR = "algorithms must be a non-empty list of asymmetric algorithms (RS, PS, ES or EdDSA); " \
@@ -35,10 +36,16 @@ module Boto
         configure(**)
       end
 
+      # The session of a browser wins; a bearer token is checked only when the strategy has an issuer.
       def call(env)
-        claims = verified_claims(env)
-        authenticate(claims) if claims
+        @session_reader&.principal(env) || (bearer_principal(env) if @bearer)
       end
+
+      def attach(app)
+        @session_reader = @login_path && SessionReader.attached(app, @login_path)
+      end
+
+      def unauthorized(env) = @session_reader ? @session_reader.response(env, login_challenge) : super
 
       # The provider issues the tokens; a resource server has no key to sign with.
       def issue(*, **) = raise(ArgumentError, ISSUE_ERROR)
@@ -48,10 +55,23 @@ module Boto
       def configure(**options)
         check_unknown!(options)
         @allow_http = options[:allow_http]
+        @login_path = options[:login_path] && SessionReader.check_path!(options[:login_path])
+        @bearer = %i[issuer issuer_template].any? { options.key?(it) }
+        raise ArgumentError, SOURCE_ERROR unless @bearer || @login_path
+        return unless @bearer
+
         configure_policy(options)
         configure_keys(options)
         @decode_options = build_decode_options
         @key_finder = method(:signing_key).to_proc
+      end
+
+      # Sent with the 401 only when bearer tokens are accepted too: a session-only login has no Bearer to offer.
+      def login_challenge = (challenge if @bearer)
+
+      def bearer_principal(env)
+        claims = verified_claims(env)
+        authenticate(claims) if claims
       end
 
       def configure_policy(options)
@@ -81,6 +101,8 @@ module Boto
       end
 
       def load_secrets
+        return unless @bearer
+
         jwks_uri = @jwks_uri || discovered_jwks_uri
         @key_set = Boto::Oidc::KeySet.new(http: @http, jwks_uri: jwks_uri, refresh_interval: @refresh_interval)
         @key_set.refresh!
