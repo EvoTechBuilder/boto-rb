@@ -9,5 +9,7 @@ module Boto
     class ResponseTooLarge < Error; end
     class Timeout < Error; end
     class InvalidBody < Error; end
+    class TokenError < Error; end
+    class LoginError < Error; end
   end
 end
