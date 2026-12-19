@@ -1,7 +1,7 @@
 # Plano: conformidade com o OpenID Connect Core 1.0
 
 Proposta: [0077](../proposals/0077-oidc-core-conformance.md) (aprovada).
-Status: aprovado (2026-12-19), em execução. Entra no Unreleased da 3.0, junto da 0073.
+Status: concluído (2026-12-19), no Unreleased da 3.0, junto da 0073. Suíte completa verde com YJIT ligado e desligado; benchmark `db_auth`: 64 alocações por request antes e depois (allocations.rb). Pendentes: rodar o OpenID Conformance Suite pelo `docs/oidc-conformance.md` (precisa de contêiner e rede) e os testes novos do Keycloak (`prompt=none`), que pulam sem `BOTO_TEST_KEYCLOAK_URL`; o step-up com `max_age` no Keycloak da task 12 não foi escrito (coberto contra o `FakeProvider`).
 
 ## Objetivo
 

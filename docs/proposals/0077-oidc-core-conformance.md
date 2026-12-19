@@ -1,6 +1,6 @@
 # 0077: Conformidade com o OpenID Connect Core 1.0
 
-Status: aprovada (2026-12-19). Plano: [2026-12-19-oidc-core-conformance](../plans/2026-12-19-oidc-core-conformance.md). Emenda a [0073](0073-oidc.md) (`boto-rb-oidc` e
+Status: implementada (2026-12-19). Plano: [2026-12-19-oidc-core-conformance](../plans/2026-12-19-oidc-core-conformance.md). Emenda a [0073](0073-oidc.md) (`boto-rb-oidc` e
 `boto-rb-oauth2`), implementada em 2026-12-18 e no Unreleased da 3.0, ainda
 sem versão publicada. Revisada contra o código da `main` em `679e24c4`.
 
