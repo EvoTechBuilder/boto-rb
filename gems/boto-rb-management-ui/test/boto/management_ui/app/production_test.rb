@@ -99,7 +99,30 @@ module Boto
         assert_equal 202, response.status
       end
 
+      def test_a_client_with_too_many_wrong_passwords_is_refused_before_the_password_check
+        app = build_app
+        LoginThrottle::LIMIT.times { assert_equal 401, get(app, basic(USER, "errada")).status }
+
+        response = get(app, basic(USER, PASSWORD))
+        assert_equal 429, response.status
+        assert_operator response.headers["retry-after"].to_i, :positive?
+        assert_equal 200, get(app, basic(USER, PASSWORD), addr: "203.0.113.8").status
+      end
+
+      def test_requests_without_credentials_do_not_count_as_failures
+        app = build_app
+        (LoginThrottle::LIMIT + 1).times { assert_equal 401, get(app, nil).status }
+
+        assert_equal 200, get(app, basic(USER, PASSWORD)).status
+      end
+
       private
+
+      def get(app, authorization, addr: "203.0.113.7")
+        headers = { "REMOTE_ADDR" => addr }
+        headers["HTTP_AUTHORIZATION"] = authorization if authorization
+        Rack::MockRequest.new(app).get("/", headers)
+      end
 
       def mock = Rack::MockRequest.new(build_app)
 

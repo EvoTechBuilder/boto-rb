@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `boto-rb-web`: an `href` or `src` that hides `javascript:` behind a control character (`"\u0001javascript:..."`) is left out, on the server and in the browser render; before, only spaces were dropped and the browser ran the link.
 - `boto-rb-security`: `:csrf` reads the `authenticity_token` field under Boto's limits (1 MiB urlencoded, `app.uploads max_size:` multipart, `413` above them, `400` for a malformed multipart body); before, Rack's parser wrote up to 10 GiB of tempfiles for a request without a token before its `403`. `Boto::App#upload_max_size` is new.
+- `boto-rb-management-ui`: in production, a client with 10 wrong passwords in a minute gets `429` with `Retry-After` before the scrypt check (`Boto::ManagementUi::LoginThrottle`); before, every Basic auth attempt ran scrypt, so a stream of bad credentials blocked the panel with no limit on guessing.
 - Lockfiles: `protocol-rack` 0.23.1 (GHSA-rqf6-ghmm-r36j, connections left open after a failed `rack.input` read).
 
 ## [2.6.0] - 2026-12-11

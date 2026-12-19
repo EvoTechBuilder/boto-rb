@@ -115,7 +115,7 @@ São opcionais:
 - `BOTO_MONITOR_RETENTION`: dias guardados para métricas e traces, como `metrics,traces`. Padrão: `7,3`. Veja [Retenção](#retenção).
 - `BOTO_MONITOR_PUBLIC_INGEST=1`: aceita lotes repassados por um proxy público. Sem ela, o ingest os recusa (veja os status abaixo).
 
-Em production, tudo fica atrás do Basic auth com os usuários de `BOTO_MANAGEMENT_USERS`, exceto `/ingest`, que usa o token do monitor.
+Em production, tudo fica atrás do Basic auth com os usuários de `BOTO_MANAGEMENT_USERS`, exceto `/ingest`, que usa o token do monitor. Depois de 10 senhas erradas num minuto, um cliente recebe `429` com `Retry-After` até o minuto acabar, antes de a senha ser conferida de novo. O cliente é o IP da requisição, ou o salto do `X-Forwarded-For` quando ela chega por uma rede privada (o ingress). A contagem fica em cada processo.
 
 Cada serviço envia os lotes ao management UI com `BOTO_MONITOR_URL` (o endereço do management UI) e o mesmo `BOTO_MONITOR_TOKEN`. A recomendação é manter o management UI na rede interna: os serviços alcançam o ingest, e só quem usa o monitor alcança o painel. Não publique `/ingest` num ingress público. A telemetria do navegador de um spa nunca vai para lá diretamente: o navegador envia ao próprio servidor do spa (`<base>_boto/rum`), que agrega e repassa ao ingest com o token (veja {{ '/guide/spa/' | relative_url }}).
 

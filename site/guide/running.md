@@ -115,7 +115,7 @@ These are optional:
 - `BOTO_MONITOR_RETENTION`: days kept for metrics and traces, as `metrics,traces`. Default: `7,3`. See [Retention](#retention).
 - `BOTO_MONITOR_PUBLIC_INGEST=1`: accepts batches forwarded by a public proxy. Without it, the ingest refuses them (see the statuses below).
 
-In production, everything sits behind Basic auth with the users of `BOTO_MANAGEMENT_USERS`, except `/ingest`, which uses the monitor token.
+In production, everything sits behind Basic auth with the users of `BOTO_MANAGEMENT_USERS`, except `/ingest`, which uses the monitor token. After 10 wrong passwords in a minute, a client gets `429` with `Retry-After` until the minute ends, before the password check runs again. The client is the IP of the request, or the `X-Forwarded-For` hop when the request comes through a private network (the ingress). The count is kept per process.
 
 Each service sends its batches to the management UI with `BOTO_MONITOR_URL` (the management UI's address) and the same `BOTO_MONITOR_TOKEN`. The recommendation is to keep the management UI on the internal network: the services reach the ingest, and only whoever uses the monitor reaches the panel. Do not publish `/ingest` on a public ingress. A spa's browser telemetry never goes there directly: the browser sends it to the spa's own server (`<base>_boto/rum`), which aggregates it and forwards it to the ingest with the token (see {{ '/guide/spa/' | relative_url }}).
 

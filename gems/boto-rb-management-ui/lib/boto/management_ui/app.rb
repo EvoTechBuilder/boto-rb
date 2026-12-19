@@ -11,13 +11,15 @@ module Boto
       INGEST_PATH = "/ingest"
       TEXT_TYPE = "text/plain; charset=utf-8"
       UNAUTHORIZED_BODY = "Unauthorized"
+      THROTTLED_BODY = "Too Many Requests"
 
       # context: the run (its apps are the spas and the panel's services); setup: the environment, read at boot.
-      def initialize(context, setup: Setup.new(env_name: context.env_name))
+      def initialize(context, setup: Setup.new(env_name: context.env_name), throttle: LoginThrottle.new)
         setup.check!
         @setup = setup
         @lock = ::Monitor.new
         @auth = PasswordAuth.new(users: setup.users) if setup.production?
+        @throttle = throttle
         @retention_days = setup.retention_days
         @spas = Spas.new(apps: context.apps.merge(context.frontends))
         @panel = Panel.new(context: context, env_name: context.env_name, base: "", retention: @retention_days,
@@ -26,9 +28,9 @@ module Boto
 
       def call(env)
         return ingest.call(env) if env["PATH_INFO"] == INGEST_PATH
-        return unauthorized unless authorized?(env)
+        return authenticate(env) unless @auth.nil?
 
-        @spas.call(env) || @panel.call(env)
+        serve(env)
       end
 
       # The store is opened on first use, so a run that serves no request never touches the database.
@@ -46,7 +48,21 @@ module Boto
 
       private
 
-      def authorized?(env) = @auth.nil? || !@auth.call(env).nil?
+      def serve(env) = @spas.call(env) || @panel.call(env)
+
+      # A client with too many failures is refused before the scrypt check runs again.
+      def authenticate(env)
+        retry_after = @throttle.retry_after(env)
+        return throttled(retry_after) if retry_after
+        return serve(env) unless @auth.call(env).nil?
+
+        @throttle.failed(env) if env.key?(Authentication::AUTHORIZATION)
+        unauthorized
+      end
+
+      def throttled(retry_after)
+        [429, { "content-type" => TEXT_TYPE, "retry-after" => retry_after.to_s }, [THROTTLED_BODY]]
+      end
 
       def unauthorized
         [401, { "content-type" => TEXT_TYPE, "www-authenticate" => @auth.challenge }, [UNAUTHORIZED_BODY]]
