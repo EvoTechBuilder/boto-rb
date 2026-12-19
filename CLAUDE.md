@@ -192,7 +192,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   ambientes e as gems no Gemfile do projeto)
   (`oidc-login <projeto> <provedor>`: `Sessions::Start`, `Callback` e
   `Destroy` com testes que usam um dublê do helper `oidc`; recusa projeto sem
-  `boto-rb-oidc` no Gemfile, sem `:sessions` ou sem `:oidc`; proposta 0073)
+  `boto-rb-oidc` no Gemfile, sem `:sessions` ou sem `:oidc`; o callback tem
+  `code` e `error` opcionais e volta ao login interativo num
+  `Boto::Oidc::InteractionRequired`; propostas 0073 e 0077)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -259,7 +261,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   servido e `input` depreciado, lista os kits de UI ativos e falha com
   `asset_path` de um nome não servido no layout (`missing_asset`) e com
   erro do registro (seletor repetido, view sem template), um arquivo por aviso em `warnings/`;
-  avisa sobre cada `weakened_options` dos provedores do `:oidc` (monta o
+  avisa sobre cada `weakened_options` dos provedores do `:oidc`, inclusive
+  `HS*` em `algorithms` (monta o
   plugin sem `start`) e sobre `<form>` cuja action é a rota de login
   (`/login...`, barrado pelo `form-action 'self'`);
   avisa sobre `config/master.key` que o git não ignora e credentials que a
@@ -816,8 +819,10 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - **Esquema no app:** `Boto::Authentication#attach(app)` roda no boot
     (rotas já existem) e `#unauthorized(env)` monta a recusa (padrão: o 401
     de sempre).
-- **OIDC e OAuth 2.0 (proposta 0073, gems `boto-rb-oidc` e
-  `boto-rb-oauth2`):** guia em `site/guide/oidc.md`.
+- **OIDC e OAuth 2.0 (propostas 0073 e 0077, gems `boto-rb-oidc` e
+  `boto-rb-oauth2`):** guia em `site/guide/oidc.md`. A 0077 segue o
+  OpenID Connect Core 1.0 como Relying Party (code flow só; sem implicit,
+  hybrid, request objects nem JWE).
   - **Login:** `plugin.use :oidc, providers: { nome: { issuer:,
     client_id:, client_secret:, redirect_uri: } }` (exige `:sessions`;
     `redirect_uri` obrigatório; provedor só OAuth 2.0 com `oauth2:` e um
@@ -826,10 +831,23 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `weakened_options` (aviso no boot e no `boto check`). Discovery e JWKS
     no `start`; provedor fora do ar não para o boot (nova tentativa a cada
     30 s, health `oidc` em 503). Helper `oidc` no endpoint:
-    `authorization_url(provider, return_to:)`, `complete(provider,
-    **params)` -> `Boto::OAuth2::Identity`, `sign_in(**dados)`,
-    `sign_out(provider:, return_to:)`, `refresh(provider)`. Falha é
-    `Boto::OAuth2::LoginError` (401 sem detalhe). O login fica em
+    `authorization_url(provider, return_to:, **pedido)` (`scopes`, com o
+    `openid` sempre; `prompt`, `max_age`, `login_hint`, `acr_values`,
+    `id_token_hint` (`:session` usa o guardado), `ui_locales`,
+    `claims_locales`, `display`, `claims`; `Boto::OAuth2::AuthorizationRequest`;
+    `offline_access` acrescenta `prompt=consent`), `complete(provider,
+    **params)` -> `Boto::OAuth2::Identity` (com `acr`, `amr`,
+    `auth_time`), `sign_in(**dados)`, `sign_out(provider:, return_to:)`,
+    `refresh(provider)` (confere o `id_token` do refresh, Core 12.2). Falha
+    é `Boto::OAuth2::LoginError` (401 sem detalhe); erro do provedor é
+    `Boto::OAuth2::ProviderError` (`code`, `return_to`), e os do
+    `prompt=none` viram `Boto::Oidc::InteractionRequired`. O `IdToken`
+    segue a 3.1.3.7 na ordem (`trusted_audiences`, `sub` ASCII até 255,
+    `acr` e `auth_time` pedidos, `at_hash`; `HS*` só com o `client_secret`
+    de 32/48/64+ bytes, nunca do JWKS); `claims_request` no provedor
+    (`Boto::Oidc::ClaimsRequest`); `token_auth: :client_secret_jwt`;
+    UserInfo em `application/jwt` verificado; `token_type` tem de ser
+    `Bearer`. O login fica em
     `boto.oidc` e o fluxo pendente em `boto.oidc.flow.<provedor>`.
     `keep_tokens: true` põe os tokens no cookie (limite de 4096 bytes).
   - **Quem está logado:** `:auth, strategy: :oidc, login_path:` lê a
@@ -838,13 +856,15 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `X-Boto-Login`, que o runtime da `boto-rb-web` segue.
   - **Bearer:** `issuer:` (ou `issuer_template:` + `tenants:`) e
     `audience:` validam access tokens sem HTTP por request (só a renovação
-    do JWKS por `kid` novo); OpenAPI `openIdConnect`.
+    do JWKS por `kid` novo; token sem `kid` só com uma chave no JWKS,
+    `KeySet#single_key`); OpenAPI `openIdConnect`.
   - **Client credentials:** `plugin.use :oauth2_clients` e
     `oauth2_token(:nome)` em endpoint, operation e middleware.
   - Todo HTTP pelo `Boto::OAuth2::HttpClient` (hosts permitidos, `https`
     fora de localhost em development/test). Testes com
     `Boto::Oidc::Testing::FakeProvider`; integração com Keycloak na CI
-    (`BOTO_TEST_KEYCLOAK_URL`).
+    (`BOTO_TEST_KEYCLOAK_URL`); roteiro do OpenID Conformance Suite em
+    `docs/oidc-conformance.md` (ainda não executado).
 - **Nunca escrever primitivas de criptografia próprias:** usar OpenSSL,
   `Rack::Utils.secure_compare` e, onde fizer sentido, reaproveitar código
   auditado como o `rack-protection`.
@@ -906,7 +926,9 @@ planos em `docs/plans/`.
   (proposta 0072, plano concluído) e o builder completo com escrita em lote
   (proposta 0075, plano concluído) e os prepared statements no PostgreSQL
   (proposta 0076, plano concluído) e o OIDC e OAuth 2.0 (proposta 0073,
-  plano concluído: `boto-rb-oauth2` e `boto-rb-oidc`).
+  plano concluído: `boto-rb-oauth2` e `boto-rb-oidc`) com a conformidade
+  com o OpenID Connect Core (proposta 0077, plano concluído; falta rodar o
+  conformance suite).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
