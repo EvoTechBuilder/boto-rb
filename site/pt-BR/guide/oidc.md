@@ -68,33 +68,120 @@ end
 ```
 {: data-file="apps/painel/src/endpoints/sessions/start.rb" }
 
-E o callback:
+E o callback. Quando o login falha, o provedor manda `error` no lugar de `code`, então os dois são opcionais aqui:
 
 ```ruby
 class Painel::Sessions::Callback < Boto::Endpoint
   get "/login/:provider/callback"
   skip :auth
   param :provider, String
-  param :code, String
+  param :code, String, required: false
   param :state, String
   param :iss, String, required: false
+  param :error, String, required: false
   redirects
 
-  def call(provider:, code:, state:, iss: nil)
-    identity = oidc.complete(provider, code:, state:, iss:)
+  def call(provider:, state:, code: nil, iss: nil, error: nil)
+    identity = oidc.complete(provider, code:, state:, iss:, error:)
     # Link the account by identity.issuer and identity.subject: an e-mail can change or be unverified.
     oidc.sign_in(email: identity.email, name: identity.name)
     redirect_to identity.return_to
+  rescue Boto::Oidc::InteractionRequired => e
+    # The silent login (prompt=none) failed: the interactive one takes over.
+    redirect_to oidc.authorization_url(provider, return_to: e.return_to)
   end
 end
 ```
 {: data-file="apps/painel/src/endpoints/sessions/callback.rb" }
 
 - `oidc.authorization_url` monta a URL do provedor com o desafio do PKCE, o `state` e o `nonce`. Ele guarda o login pendente na sessão, numa chave própria de cada provedor.
-- `oidc.complete` confere o callback: o `state` (uso único), a troca do código e o `id_token` (assinatura, emissor, audiência, validade, nonce). Devolve um `Boto::OAuth2::Identity`, com `provider`, `issuer`, `subject`, `email`, `email_verified`, `name`, `roles`, `claims` e `return_to`. Os `tokens` só vêm preenchidos com `keep_tokens`.
+- `oidc.complete` confere o callback: o `state` (uso único), depois o `error` do provedor, a troca do código e o `id_token` (a lista de conferências está em "O que o Boto confere no id_token", abaixo). Devolve um `Boto::OAuth2::Identity`, com `provider`, `issuer`, `subject`, `email`, `email_verified`, `name`, `roles`, `claims`, `return_to` e o contexto da autenticação: `acr`, `amr` (um Array) e `auth_time` (um `Time` em UTC), `nil` quando o provedor não manda. Os `tokens` só vêm preenchidos com `keep_tokens`.
 - O `oidc.sign_in` roda depois do `complete`, na mesma requisição, e grava o login. A sessão ganha um id novo a cada login (`rotate_session: true`, o padrão).
 - Um `return_to` que não é caminho deste site vira `/`.
 - O link para começar um login é um `<a href="/login/corp">` simples, que é também a forma que a [boto-rb-web](#com-a-boto-rb-web) precisa.
+
+## Parâmetros por pedido
+
+`oidc.authorization_url` recebe os parâmetros de um pedido depois do `return_to:`. Eles vão na URL do provedor e vencem o `params:` do provedor:
+
+```ruby
+class Painel::Sessions::Start < Boto::Endpoint
+  get "/login/:provider"
+  skip :auth
+  param :provider, String
+  param :return_to, String, required: false
+  param :login_hint, String, required: false
+  redirects
+
+  def call(provider:, return_to: "/", login_hint: nil)
+    redirect_to oidc.authorization_url(provider, return_to:, login_hint:, prompt: "select_account")
+  end
+end
+```
+{: data-file="apps/painel/src/endpoints/sessions/start.rb" }
+
+- `scopes:` substitui os `scopes` do provedor neste pedido. O `openid` é sempre pedido.
+- `prompt:` aceita `none`, `login`, `consent` ou `select_account`, como String ou Array. `none` não pode vir com outro valor.
+- `max_age:` (em segundos), `login_hint:`, `acr_values:`, `ui_locales:`, `claims_locales:` e `display:` (`page`, `popup`, `touch` ou `wap`) vão para a URL com os nomes do OpenID Connect. As listas (`acr_values:`, `ui_locales:`, `claims_locales:`) recebem um Array, unido com espaços.
+- `id_token_hint:` recebe o `id_token` como String, ou `:session` para o `id_token` guardado na sessão. `:session` exige `keep_tokens: true`; sem ele, a chamada levanta `ArgumentError`.
+- `claims:` envia o parâmetro `claims` só neste pedido; veja a seção O parâmetro claims, abaixo.
+- Uma chave que o método não conhece, e um `prompt` que quebra as regras acima, levantam `ArgumentError`.
+- `offline_access` em `scopes`, do provedor ou do pedido, acrescenta `prompt=consent` quando o pedido não tem `prompt` (OpenID Connect Core 11).
+
+O que o pedido exige fica no estado do login, ao lado do `state` e do `nonce`, e o callback confere: `max_age` exige um `auth_time`, e `acr_values` exige um `acr` entre os valores pedidos.
+
+## Step-up com acr e max_age
+
+Uma ação sensível pode pedir um login novo, com um segundo fator. `max_age:` diz quão velho o login pode ser, em segundos, e `acr_values:` nomeia o contexto de autenticação que o provedor precisa ter usado:
+
+```ruby
+redirect_to oidc.authorization_url(:corp, return_to: "/pagamentos", max_age: 300,
+                                          acr_values: %w[urn:loja:mfa], prompt: "login")
+```
+{: data-file="apps/painel/src/endpoints/payments/confirm.rb" }
+
+- O callback recusa o login quando `max_age` foi pedido e o `id_token` não tem `auth_time`, ou quando o login é mais velho que `max_age`. Também recusa quando `acr_values` foi pedido e o `acr` falta ou não está entre os valores. Cada recusa é um `LoginError`, que responde `401`.
+- O `max_age` do pedido substitui o `max_age` do provedor nessa conferência.
+- O `acr`, o `amr` e o `auth_time` do login ficam em `Boto::OAuth2::Identity`. O projeto guarda o que precisa com `oidc.sign_in` e confere onde a ação roda, por exemplo num bloco `authorize`.
+
+## Login silencioso com prompt=none
+
+`prompt: "none"` pede ao provedor que faça o login sem mostrar nenhuma tela. Quando o usuário precisa interagir, o provedor não mostra a página de login: ele manda ao callback um `error`, com o código `login_required`, `interaction_required`, `consent_required` ou `account_selection_required`. O login silencioso é o mesmo pedido, só com `prompt`:
+
+```ruby
+redirect_to oidc.authorization_url(provider, return_to: "/", prompt: "none")
+```
+
+O callback de "Fazer login" trata a falha. O `rescue` dele manda o usuário ao login interativo, que não tem `prompt=none`, então o callback não entra em laço.
+
+- O `state` segue conferido antes do `error`: um `state` que não bate é um `LoginError` ("state does not match"), não o erro do provedor.
+- `Boto::Oidc::InteractionRequired` é levantado para esses quatro códigos. Ele é um `Boto::OAuth2::ProviderError`, que é um `LoginError`, e leva o `code` e o `return_to` do fluxo, já conferido (um caminho deste site).
+- Sem o `rescue`, ele responde `401` como qualquer `LoginError`.
+- Um callback gerado antes desta versão declara `code` obrigatório, então um erro do provedor responde `422` antes do `oidc.complete`. Troque o `code` por `required: false`, acrescente `param :error, String, required: false` e o `rescue` acima.
+
+## O parâmetro claims
+
+O parâmetro `claims` do OpenID Connect (Core 5.5) pede ao provedor claims além dos escopos. A opção `claims_request:` do provedor o envia em todo pedido. `claims:` num pedido substitui essa opção só naquele pedido, e `claims: nil` a desliga ali:
+
+```ruby
+plugin.use :oidc, providers: {
+  corp: {
+    issuer: "https://sso.loja.com/realms/corp",
+    claims_request: {
+      id_token: { acr: { essential: true, values: %w[urn:loja:mfa] }, auth_time: { essential: true } },
+      userinfo: { email: { essential: true }, phone_number: nil }
+    },
+    # ...
+  }
+}
+
+oidc.authorization_url(:corp, return_to:, claims: { id_token: { acr: { essential: true, value: "urn:loja:mfa" } } })
+```
+{: data-file="apps/painel/config/plugins.rb" }
+
+- A opção tem nome próprio porque a opção `claims` do provedor já mapeia os campos do `Identity`.
+- O boot confere o formato: só `id_token` e `userinfo`, e cada claim é `nil` ou um Hash com `essential`, `value` ou `values`.
+- O callback confere só o que a Core pede que um Relying Party confira: um `acr` essencial (com o `value` ou os `values`) e um `auth_time` essencial. As outras claims podem faltar, porque o provedor decide o que manda (5.5.1).
 
 ## Quem está logado
 
@@ -223,6 +310,10 @@ As opções mais importantes estão abaixo. A lista completa, com as regras e os
 | `claims` | as claims do OIDC | a claim (ou o caminho de claims) de `email`, `name`, `email_verified`, `subject` e `roles` |
 | `require_claims` | `{}` | valores que o `id_token` tem de trazer, um valor ou uma lista |
 | `keep_tokens` | `false` | guarda os tokens na sessão (veja o aviso abaixo) |
+| `claims_request` | `nil` | o parâmetro `claims` que vai em todo pedido (veja O parâmetro claims) |
+| `trusted_audiences` | `[]` | audiências extras que o `id_token` pode ter, além do `client_id` |
+| `token_auth` | do discovery | como o cliente se autentica no endpoint de token; `:client_secret_jwt` também é aceito |
+| `algorithms` | do discovery, só assimétricos | os algoritmos do `id_token`; `HS256`, `HS384` e `HS512` só com um `client_secret` do tamanho certo |
 
 `roles` não tem claim padrão, então fica sem mapear até o projeto indicar uma.
 
@@ -361,9 +452,111 @@ end
 
 O boot avisa sobre `response_mode: :form_post`, porque o `state` é a única conferência desse callback.
 
+## Audiências confiáveis
+
+O `aud` de um `id_token` pode nomear mais de uma audiência. O Boto aceita o `client_id` e as audiências extras listadas em `trusted_audiences` (vazio por padrão). Um `id_token` com qualquer outra audiência extra é recusado:
+
+```ruby
+corp: {
+  issuer: "https://sso.loja.com/realms/corp",
+  trusted_audiences: %w[pedidos-api],
+  # ...
+}
+```
+
+- A OpenID Connect Core (3.1.3.7, passo 3) pede ao Relying Party que recuse uma audiência em que ele não confia. Então um `id_token` emitido para várias APIs precisa de cada uma delas em `trusted_audiences`.
+- Com mais de uma audiência, o `azp` tem de estar presente e ser igual ao `client_id`.
+
+## HS256 com o client_secret
+
+Alguns provedores assinam o `id_token` com HMAC, usando o `client_secret` como chave. Declare o algoritmo em `algorithms`, ao lado do segredo:
+
+```ruby
+corp: {
+  issuer: "https://sso.loja.com/realms/corp",
+  algorithms: %w[HS256],
+  client_secret: -> { plugin.credentials.fetch(:corp, :client_secret) },
+  # ...
+}
+```
+{: data-file="apps/painel/config/plugins.rb" }
+
+- `HS*` só é aceito quando `algorithms` o lista. O discovery nunca liga sozinho: o padrão são só algoritmos assimétricos.
+- A chave é o `client_secret`, em bytes UTF-8. Uma chave `kid` ou `oct` do JWKS nunca é a chave, então uma chave pública não pode ser usada como chave HMAC.
+- O boot recusa `HS*` sem `client_secret`, e com um segredo menor do que o hash exige: 32 bytes para `HS256`, 48 para `HS384` e 64 para `HS512`.
+- O boot avisa, e o `boto check` lista o provedor. Quem tem o `client_secret` (o provedor e o próprio projeto) pode forjar um `id_token`, então use `HS*` só quando o provedor assina com o segredo.
+- A estratégia `:oidc` de um Resource Server continua recusando `HS*`: ela confere os bearer tokens do provedor só com as chaves públicas.
+
+## client_secret_jwt
+
+Alguns provedores pedem que o cliente se autentique no endpoint de token com um JWT assinado pelo `client_secret`, em vez de mandar o segredo (OpenID Connect Core 9). Configure com `token_auth:`:
+
+```ruby
+corp: {
+  issuer: "https://sso.loja.com/realms/corp",
+  token_auth: :client_secret_jwt,
+  client_secret: -> { plugin.credentials.fetch(:corp, :client_secret) },
+  # ...
+}
+```
+
+- A asserção é assinada com HS256 e o `client_secret`. Ela tem um `jti` aleatório, vale 60 segundos e o `aud` é o endpoint de token.
+- O `client_secret` precisa de pelo menos 32 bytes; um menor é recusado.
+- A mesma opção funciona em `:oauth2_clients`.
+
+## UserInfo em JWT
+
+Alguns provedores respondem o pedido de UserInfo com um JWT assinado (`application/jwt`), em vez de JSON. A gem confere como um JWS, com as chaves do provedor (ou `HS*` com o `client_secret`, quando `algorithms` o lista), e confere:
+
+- `iss` igual ao emissor, quando o JWT tem `iss`;
+- `aud` com o `client_id`, quando o JWT tem `aud`;
+- `sub` igual ao `sub` do `id_token`, como já acontece com JSON.
+
+Um JWT cifrado é recusado, porque a gem não decifra. As claims do `id_token` continuam vencendo as do UserInfo no merge.
+
+## Refresh
+
+`oidc.refresh(provider)` obtém um `id_token` novo com o refresh token. A gem confere esse token com o do login antes de substituir o que está guardado na sessão:
+
+- a assinatura, `exp` e `iat`, como em um login;
+- `iss`, `sub`, `aud` e `azp` iguais aos do login;
+- `auth_time` igual, quando o login tinha;
+- `nonce` igual ao do login, quando o `id_token` novo tem.
+
+Quando uma conferência falha, a gem levanta `Boto::Oidc::RefreshError` e a sessão não muda. Um `id_token` de outro usuário (outro `sub`) é recusado do mesmo jeito.
+
+## O que o Boto confere no id_token
+
+As conferências seguem a ordem da lista da OpenID Connect Core 3.1.3.7. Cada passo é um método próprio, com um teste na gem.
+
+| Passo (Core 3.1.3.7) | O que o Boto confere |
+|---|---|
+| 1 | O token não é cifrado: um JWE, com cinco partes, é recusado. |
+| 2 | `iss` igual ao emissor, ou ao `issuer_template` preenchido com `tid`. |
+| 3 | `aud` contém o `client_id`, e cada outra audiência está em `trusted_audiences`. |
+| 4 e 5 | `azp` está presente com mais de uma audiência, e é igual ao `client_id` quando presente. |
+| 6 e 7 | `alg` está em `algorithms`, ou anunciado pelo discovery; `none` é recusado. |
+| 8 | `HS*`: a chave é o `client_secret`, nunca uma chave do JWKS. |
+| 9 | `exp` está no futuro, com o `leeway`. |
+| 10 | `iat` está presente e não está no futuro. |
+| 11 | `nonce` é igual ao enviado. |
+| 12 | `acr` está presente e é um dos `acr_values`, quando o pedido os pede, ou quando o `claims` pede um `acr` essencial. |
+| 13 | `auth_time` está presente quando `max_age` (do provedor ou do pedido) ou um `auth_time` essencial o pede, e o login não é mais velho que `max_age`. |
+
+As conferências fora da lista:
+
+| Onde | O que o Boto confere |
+|---|---|
+| Core 2 | `sub` é uma String de 1 a 255 caracteres ASCII. |
+| Core 3.1.3.8 | `at_hash`, quando presente, é a metade esquerda do hash do access token, comparada em tempo constante. |
+| Core 10.1 | Um token sem `kid` só é aceito quando o JWKS tem exatamente uma chave de assinatura; senão é recusado. A mesma regra vale para os bearer tokens da estratégia `:oidc`. |
+| Core 3.1.3.3 | O `token_type` da resposta é `Bearer`, em qualquer caixa. |
+
 ## Logins que falham
 
 O `oidc.complete` levanta `Boto::OAuth2::LoginError` quando o callback não passa nas conferências, inclusive um código que o provedor recusa (reusado, expirado). Ele responde `401` sem detalhe: o motivo fica na mensagem do erro, para o log, e nunca chega à resposta. O callback não precisa de `rescue`.
+
+Um erro que o provedor manda no callback (`error`) levanta `Boto::OAuth2::ProviderError`, também um `LoginError`, com o `code` do provedor. O `Boto::Oidc::InteractionRequired`, do login silencioso, é um `ProviderError` também.
 
 ## Segurança
 
@@ -373,8 +566,9 @@ O boot recusa, citando o nome da opção na mensagem:
 - um provedor sem `client_id` ou sem `redirect_uri`;
 - `issuer_template` sem URL de `discovery:`, e `discovery: false` sem os endpoints;
 - um endpoint que não é `https`, a menos que o `allow_http` permita (veja abaixo);
-- `algorithms` com `none` ou com um algoritmo HS*;
-- `client_secret_basic` ou `client_secret_post` sem `client_secret`, e `private_key_jwt` sem `private_key`;
+- `algorithms` com `none`, ou com um algoritmo HS* sem um `client_secret` do tamanho que o hash exige;
+- `client_secret_basic`, `client_secret_post` ou `client_secret_jwt` sem `client_secret` (o último com pelo menos 32 bytes), e `private_key_jwt` sem `private_key`;
+- um `claims_request` que não bate com o formato do parâmetro `claims`;
 - `:oidc` sem `:sessions` declarado antes, e um `login_path:` que não é uma rota com `skip :auth`.
 
 Algumas escolhas funcionam, mas enfraquecem o login. O boot avisa sobre cada uma, e o `boto check` as lista, para que uma configuração mais fraca nunca passe em silêncio:
@@ -386,6 +580,7 @@ Algumas escolhas funcionam, mas enfraquecem o login. O boot avisa sobre cada uma
 - `keep_tokens: true`;
 - `leeway` acima de 300 s, ou `state_ttl` acima de 3600 s;
 - `issuer_template` sem `tenants:`;
+- `algorithms` com um algoritmo HS*, já que quem tem o `client_secret` pode forjar um `id_token`;
 - `rotate_session: false`, que mantém a sessão e permite o fixation de sessão.
 
 O `allow_http` vem `nil` por padrão. Em development e test, `http` é aceito só para `localhost` e `127.0.0.1`. Em qualquer outro lugar, as URLs têm de ser `https`.

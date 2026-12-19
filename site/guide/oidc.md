@@ -68,33 +68,120 @@ end
 ```
 {: data-file="apps/painel/src/endpoints/sessions/start.rb" }
 
-And the callback:
+And the callback. When the login fails, the provider sends `error` instead of `code`, so both are optional here:
 
 ```ruby
 class Painel::Sessions::Callback < Boto::Endpoint
   get "/login/:provider/callback"
   skip :auth
   param :provider, String
-  param :code, String
+  param :code, String, required: false
   param :state, String
   param :iss, String, required: false
+  param :error, String, required: false
   redirects
 
-  def call(provider:, code:, state:, iss: nil)
-    identity = oidc.complete(provider, code:, state:, iss:)
+  def call(provider:, state:, code: nil, iss: nil, error: nil)
+    identity = oidc.complete(provider, code:, state:, iss:, error:)
     # Link the account by identity.issuer and identity.subject: an e-mail can change or be unverified.
     oidc.sign_in(email: identity.email, name: identity.name)
     redirect_to identity.return_to
+  rescue Boto::Oidc::InteractionRequired => e
+    # The silent login (prompt=none) failed: the interactive one takes over.
+    redirect_to oidc.authorization_url(provider, return_to: e.return_to)
   end
 end
 ```
 {: data-file="apps/painel/src/endpoints/sessions/callback.rb" }
 
 - `oidc.authorization_url` builds the provider's URL with the PKCE challenge, the `state` and the `nonce`. It keeps the pending login in the session, under a key of its own for each provider.
-- `oidc.complete` checks the callback: the `state` (single use), the code exchange and the `id_token` (signature, issuer, audience, expiry, nonce). It returns a `Boto::OAuth2::Identity`, with `provider`, `issuer`, `subject`, `email`, `email_verified`, `name`, `roles`, `claims` and `return_to`. Its `tokens` are filled only with `keep_tokens`.
+- `oidc.complete` checks the callback: the `state` (single use), then the provider's `error`, the code exchange and the `id_token` (the list of checks is in "What the Boto checks in the id_token", below). It returns a `Boto::OAuth2::Identity`, with `provider`, `issuer`, `subject`, `email`, `email_verified`, `name`, `roles`, `claims`, `return_to` and the authentication context: `acr`, `amr` (an Array) and `auth_time` (a UTC `Time`), `nil` when the provider does not send them. Its `tokens` are filled only with `keep_tokens`.
 - `oidc.sign_in` runs after `complete`, in the same request, and writes the login. The session gets a new id on each sign-in (`rotate_session: true`, the default).
 - A `return_to` that is not a path of this site is replaced by `/`.
 - The link to start a login is a plain `<a href="/login/corp">`, which is also the form that [boto-rb-web](#with-boto-rb-web) needs.
+
+## Parameters per request
+
+`oidc.authorization_url` takes the parameters of one request after `return_to:`. They go in the provider's URL, and they win over the provider's `params:`:
+
+```ruby
+class Painel::Sessions::Start < Boto::Endpoint
+  get "/login/:provider"
+  skip :auth
+  param :provider, String
+  param :return_to, String, required: false
+  param :login_hint, String, required: false
+  redirects
+
+  def call(provider:, return_to: "/", login_hint: nil)
+    redirect_to oidc.authorization_url(provider, return_to:, login_hint:, prompt: "select_account")
+  end
+end
+```
+{: data-file="apps/painel/src/endpoints/sessions/start.rb" }
+
+- `scopes:` replaces the provider's `scopes` for this request. `openid` is always requested.
+- `prompt:` takes `none`, `login`, `consent` or `select_account`, as a String or an Array. `none` cannot come with another value.
+- `max_age:` (in seconds), `login_hint:`, `acr_values:`, `ui_locales:`, `claims_locales:` and `display:` (`page`, `popup`, `touch` or `wap`) go to the URL under the names of OpenID Connect. The lists (`acr_values:`, `ui_locales:`, `claims_locales:`) take an Array, joined with spaces.
+- `id_token_hint:` takes the `id_token` as a String, or `:session` for the `id_token` kept in the session. `:session` needs `keep_tokens: true`; without it the call raises `ArgumentError`.
+- `claims:` sends the `claims` parameter for this request only, as in [the claims section](#the-claims-parameter).
+- A key that the method does not know, and a `prompt` that breaks the rules above, raise `ArgumentError`.
+- `offline_access` in `scopes`, from the provider or from the request, adds `prompt=consent` when the request has no `prompt` (OpenID Connect Core 11).
+
+What the request asks for stays in the login state, next to `state` and `nonce`, and the callback checks it: `max_age` needs an `auth_time`, and `acr_values` needs an `acr` among the values asked.
+
+## Step-up with acr and max_age
+
+A sensitive action can ask for a new login with a second factor. `max_age:` says how old the login may be, in seconds, and `acr_values:` names the authentication context that the provider must have used:
+
+```ruby
+redirect_to oidc.authorization_url(:corp, return_to: "/pagamentos", max_age: 300,
+                                          acr_values: %w[urn:loja:mfa], prompt: "login")
+```
+{: data-file="apps/painel/src/endpoints/payments/confirm.rb" }
+
+- The callback refuses the login when `max_age` is asked and the `id_token` has no `auth_time`, or when the login is older than `max_age`. It also refuses when `acr_values` is asked and the `acr` is missing or is not one of the values. Each refusal is a `LoginError`, which answers `401`.
+- The `max_age` of the request replaces the provider's `max_age` for this check.
+- `acr`, `amr` and `auth_time` of the login are in `Boto::OAuth2::Identity`. The project keeps what it needs with `oidc.sign_in` and checks it where the action runs, for example in an `authorize` block.
+
+## Silent login with prompt=none
+
+`prompt: "none"` asks the provider to log the user in without showing any screen. When the user must interact, the provider does not show its login page: it sends the callback an `error` instead, with the code `login_required`, `interaction_required`, `consent_required` or `account_selection_required`. The silent login is the same request, with `prompt` alone:
+
+```ruby
+redirect_to oidc.authorization_url(provider, return_to: "/", prompt: "none")
+```
+
+The callback in [Log users in](#log-users-in) handles the failure. Its `rescue` sends the user to the interactive login, which has no `prompt=none`, so the callback cannot loop.
+
+- The `state` is still checked before the `error`: a `state` that does not match is a `LoginError` ("state does not match"), not the provider's error.
+- `Boto::Oidc::InteractionRequired` is raised for those four codes. It is a `Boto::OAuth2::ProviderError`, which is a `LoginError`, and it carries the `code` and the `return_to` of the flow, already checked (a path of this site).
+- Without the `rescue`, it answers `401` like any `LoginError`.
+- A callback generated before this version declares `code` as required, so a provider's error answers `422` before `oidc.complete`. Change its `code` to `required: false`, add `param :error, String, required: false` and the `rescue` above.
+
+## The claims parameter
+
+The `claims` parameter of OpenID Connect (Core 5.5) asks the provider for claims beyond the scopes. The provider's `claims_request:` option sends it with every request. `claims:` on a request replaces it for that request, and `claims: nil` turns it off there:
+
+```ruby
+plugin.use :oidc, providers: {
+  corp: {
+    issuer: "https://sso.loja.com/realms/corp",
+    claims_request: {
+      id_token: { acr: { essential: true, values: %w[urn:loja:mfa] }, auth_time: { essential: true } },
+      userinfo: { email: { essential: true }, phone_number: nil }
+    },
+    # ...
+  }
+}
+
+oidc.authorization_url(:corp, return_to:, claims: { id_token: { acr: { essential: true, value: "urn:loja:mfa" } } })
+```
+{: data-file="apps/painel/config/plugins.rb" }
+
+- The option has its own name because the provider's `claims` option already maps the fields of `Identity`.
+- The boot checks the format: only `id_token` and `userinfo`, and each claim is `nil` or a Hash with `essential`, `value` or `values`.
+- The callback checks only what the Core asks a Relying Party to check: an essential `acr` (with its `value` or `values`) and an essential `auth_time`. The other claims may be missing, because the provider decides what it sends (5.5.1).
 
 ## Who is logged in
 
@@ -223,6 +310,10 @@ The options that matter most are below. The full list, with the rules and defaul
 | `claims` | the OIDC claims | the claim (or path of claims) of `email`, `name`, `email_verified`, `subject` and `roles` |
 | `require_claims` | `{}` | values the `id_token` must carry, one value or a list |
 | `keep_tokens` | `false` | keeps the tokens in the session (see the warning below) |
+| `claims_request` | `nil` | the `claims` parameter that goes with every request (see [the claims section](#the-claims-parameter)) |
+| `trusted_audiences` | `[]` | extra audiences that the `id_token` may have, besides the `client_id` |
+| `token_auth` | from the discovery | how the client authenticates at the token endpoint; `:client_secret_jwt` is also accepted |
+| `algorithms` | from the discovery, asymmetric only | the algorithms of the `id_token`; `HS256`, `HS384` and `HS512` only with a `client_secret` of enough size |
 
 `roles` has no standard claim, so it stays unmapped until the project names one.
 
@@ -361,9 +452,111 @@ end
 
 The boot warns about `response_mode: :form_post`, because the state is the only check on that callback.
 
+## Trusted audiences
+
+The `aud` of an `id_token` can name more than one audience. The Boto accepts the `client_id` and the extra audiences listed in `trusted_audiences` (empty by default). An `id_token` with any other extra audience is refused:
+
+```ruby
+corp: {
+  issuer: "https://sso.loja.com/realms/corp",
+  trusted_audiences: %w[pedidos-api],
+  # ...
+}
+```
+
+- OpenID Connect Core (3.1.3.7, step 3) asks the Relying Party to refuse an audience it does not trust. So an `id_token` issued for several APIs needs each of them in `trusted_audiences`.
+- With more than one audience, `azp` must be present and equal to the `client_id`.
+
+## HS256 with the client_secret
+
+Some providers sign the `id_token` with HMAC, using the `client_secret` as the key. Declare the algorithm in `algorithms`, next to the secret:
+
+```ruby
+corp: {
+  issuer: "https://sso.loja.com/realms/corp",
+  algorithms: %w[HS256],
+  client_secret: -> { plugin.credentials.fetch(:corp, :client_secret) },
+  # ...
+}
+```
+{: data-file="apps/painel/config/plugins.rb" }
+
+- `HS*` is accepted only when `algorithms` lists it. The discovery never turns it on by itself: the default is asymmetric algorithms only.
+- The key is the `client_secret`, as UTF-8 bytes. A `kid` or an `oct` key of the JWKS is never the key, so a public key cannot be used as an HMAC key.
+- The boot refuses `HS*` without a `client_secret`, and with one shorter than the hash needs: 32 bytes for `HS256`, 48 for `HS384` and 64 for `HS512`.
+- The boot warns, and `boto check` lists the provider. Whoever holds the `client_secret` (the provider and the project itself) can forge an `id_token`, so use `HS*` only when the provider signs with the secret.
+- The `:oidc` strategy of a Resource Server still refuses `HS*`: it checks the provider's bearer tokens with the public keys only.
+
+## client_secret_jwt
+
+Some providers ask the client to authenticate at the token endpoint with a JWT signed by the `client_secret`, instead of sending the secret (OpenID Connect Core 9). Set it with `token_auth:`:
+
+```ruby
+corp: {
+  issuer: "https://sso.loja.com/realms/corp",
+  token_auth: :client_secret_jwt,
+  client_secret: -> { plugin.credentials.fetch(:corp, :client_secret) },
+  # ...
+}
+```
+
+- The assertion is signed with HS256 and the `client_secret`. It has a random `jti`, it lives 60 seconds and its `aud` is the token endpoint.
+- The `client_secret` needs at least 32 bytes; a shorter one is refused.
+- The same option works in `:oauth2_clients`.
+
+## UserInfo as a JWT
+
+Some providers answer the UserInfo request with a signed JWT (`application/jwt`) instead of JSON. The gem verifies it as a JWS, with the provider's keys (or `HS*` with the `client_secret`, when `algorithms` lists it), and checks:
+
+- `iss` equals the issuer, when the JWT has one;
+- `aud` contains the `client_id`, when the JWT has one;
+- `sub` equals the `sub` of the `id_token`, as it does with JSON.
+
+An encrypted JWT is refused, because the gem does not decrypt it. The claims of the `id_token` still win over the UserInfo's in the merge.
+
+## Refresh
+
+`oidc.refresh(provider)` gets a new `id_token` with the refresh token. The gem checks it against the login's before it replaces the one kept in the session:
+
+- the signature, `exp` and `iat`, as in a login;
+- `iss`, `sub`, `aud` and `azp` equal to the login's;
+- `auth_time` equal, when the login had one;
+- `nonce` equal to the login's, when the new `id_token` has one.
+
+When a check fails, the gem raises `Boto::Oidc::RefreshError` and the session does not change. An `id_token` of another user (another `sub`) is refused the same way.
+
+## What the Boto checks in the id_token
+
+The checks follow the order of the list in OpenID Connect Core 3.1.3.7. Each step is a method of its own, with a test in the gem.
+
+| Step (Core 3.1.3.7) | What the Boto checks |
+|---|---|
+| 1 | The token is not encrypted: a JWE, with five parts, is refused. |
+| 2 | `iss` equals the issuer, or the `issuer_template` filled from `tid`. |
+| 3 | `aud` contains the `client_id`, and each other audience is in `trusted_audiences`. |
+| 4 and 5 | `azp` is present with more than one audience, and equals the `client_id` when present. |
+| 6 and 7 | `alg` is in `algorithms`, or announced by the discovery; `none` is refused. |
+| 8 | `HS*`: the key is the `client_secret`, never a key of the JWKS. |
+| 9 | `exp` is in the future, with `leeway`. |
+| 10 | `iat` is present and not in the future. |
+| 11 | `nonce` equals the one sent. |
+| 12 | `acr` is present and is one of `acr_values` when the request asks for them, or when the `claims` asks for an essential `acr`. |
+| 13 | `auth_time` is present when `max_age` (of the provider or of the request) or an essential `auth_time` asks for it, and the login is no older than `max_age`. |
+
+The checks outside the list:
+
+| Where | What the Boto checks |
+|---|---|
+| Core 2 | `sub` is a String of 1 to 255 ASCII characters. |
+| Core 3.1.3.8 | `at_hash`, when present, is the left half of the hash of the access token, compared in constant time. |
+| Core 10.1 | A token with no `kid` is accepted only when the JWKS has exactly one signing key; otherwise it is refused. The same rule applies to the bearer tokens of the `:oidc` strategy. |
+| Core 3.1.3.3 | The token response's `token_type` is `Bearer`, in any case. |
+
 ## Failed logins
 
 `oidc.complete` raises `Boto::OAuth2::LoginError` when the callback fails the checks, including a code the provider refuses (reused, expired). It answers `401` with no detail: the reason stays in the error's message, for the log, and never reaches the response. The callback needs no `rescue`.
+
+An error that the provider sends in the callback (`error`) raises `Boto::OAuth2::ProviderError`, also a `LoginError`, with the provider's `code`. `Boto::Oidc::InteractionRequired`, of the silent login, is a `ProviderError` too.
 
 ## Security
 
@@ -373,8 +566,9 @@ The boot refuses, with the option's name in the message:
 - a provider without `client_id` or `redirect_uri`;
 - `issuer_template` without a `discovery:` URL, and `discovery: false` without the endpoints;
 - an endpoint that is not `https`, unless `allow_http` allows it (see below);
-- `algorithms` with `none` or an HS* algorithm;
-- `client_secret_basic` or `client_secret_post` without a `client_secret`, and `private_key_jwt` without a `private_key`;
+- `algorithms` with `none`, or an HS* algorithm without a `client_secret` of the size its hash needs;
+- `client_secret_basic`, `client_secret_post` or `client_secret_jwt` without a `client_secret` (the last one with at least 32 bytes), and `private_key_jwt` without a `private_key`;
+- a `claims_request` that does not match the format of the `claims` parameter;
 - `:oidc` without `:sessions` declared before it, and a `login_path:` that is not a route with `skip :auth`.
 
 Some choices work but weaken the login. The boot warns about each one, and `boto check` lists them, so a weaker setting is never silent:
@@ -386,6 +580,7 @@ Some choices work but weaken the login. The boot warns about each one, and `boto
 - `keep_tokens: true`;
 - `leeway` above 300 s, or `state_ttl` above 3600 s;
 - `issuer_template` without `tenants:`;
+- `algorithms` with an HS* algorithm, since whoever holds the `client_secret` can forge an `id_token`;
 - `rotate_session: false`, which keeps the session and so allows session fixation.
 
 `allow_http` is `nil` by default. In development and test, `http` is allowed only for `localhost` and `127.0.0.1`. Everywhere else the URLs must be `https`.
