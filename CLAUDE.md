@@ -856,15 +856,16 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `X-Boto-Login`, que o runtime da `boto-rb-web` segue.
   - **Bearer:** `issuer:` (ou `issuer_template:` + `tenants:`) e
     `audience:` validam access tokens sem HTTP por request (só a renovação
-    do JWKS por `kid` novo; token sem `kid` só com uma chave no JWKS,
-    `KeySet#single_key`); OpenAPI `openIdConnect`.
+    do JWKS por `kid` novo, uma por intervalo; a leitura da carga não
+    conta; token sem `kid` só com uma chave do `alg` dele no JWKS,
+    `KeySet#single_key(alg)`, sem HTTP); OpenAPI `openIdConnect`.
   - **Client credentials:** `plugin.use :oauth2_clients` e
     `oauth2_token(:nome)` em endpoint, operation e middleware.
   - Todo HTTP pelo `Boto::OAuth2::HttpClient` (hosts permitidos, `https`
     fora de localhost em development/test). Testes com
     `Boto::Oidc::Testing::FakeProvider`; integração com Keycloak na CI
     (`BOTO_TEST_KEYCLOAK_URL`); roteiro do OpenID Conformance Suite em
-    `docs/oidc-conformance.md` (ainda não executado).
+    `docs/oidc-conformance.md`, rodado em 2026-12-19 (Basic, Config e Form Post RP passam).
 - **Nunca escrever primitivas de criptografia próprias:** usar OpenSSL,
   `Rack::Utils.secure_compare` e, onde fizer sentido, reaproveitar código
   auditado como o `rack-protection`.
@@ -927,8 +928,8 @@ planos em `docs/plans/`.
   (proposta 0075, plano concluído) e os prepared statements no PostgreSQL
   (proposta 0076, plano concluído) e o OIDC e OAuth 2.0 (proposta 0073,
   plano concluído: `boto-rb-oauth2` e `boto-rb-oidc`) com a conformidade
-  com o OpenID Connect Core (proposta 0077, plano concluído; falta rodar o
-  conformance suite).
+  com o OpenID Connect Core (proposta 0077, plano concluído; conformance
+  suite local verde nos planos Basic, Config e Form Post RP).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

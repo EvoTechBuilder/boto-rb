@@ -1,8 +1,16 @@
 # Roteiro: OpenID Conformance Suite contra o Boto
 
-Status: **roteiro ainda não executado.** Nenhum relatório existe em
-`docs/oidc-conformance/`. Ele faz parte da proposta 0077 e fica fora da CI,
-como o benchmark do ORM: a suíte precisa de um contêiner e de rede.
+Status: **executado em 2026-12-19** com a suíte 5.3.5: Basic RP, Config RP
+e Form Post RP passam. O relatório
+[`docs/oidc-conformance/2026-12-19.md`](oidc-conformance/2026-12-19.md)
+traz o resultado por módulo, os defeitos achados e o driver usado, que
+dispensa o app `web` abaixo (o caminho deste roteiro, pelo app, ainda não
+foi feito). O roteiro faz parte da proposta 0077 e fica fora da CI, como o
+benchmark do ORM: a suíte precisa de um contêiner e de rede.
+
+A imagem pronta da suíte sobe com o `docker-compose-prebuilt.yml` do
+repositório dela, em `https://localhost.emobix.co.uk:8443` (o nome resolve
+para `127.0.0.1`).
 
 ## O que se testa
 
