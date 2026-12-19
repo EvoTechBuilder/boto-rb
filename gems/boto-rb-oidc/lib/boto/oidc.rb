@@ -2,6 +2,7 @@
 
 require "boto"
 require "boto/oauth2"
+require "boto/security" # defines the Boto::Authentication class before this loader sees lib/boto/authentication
 require "zeitwerk"
 require_relative "oidc/errors"
 

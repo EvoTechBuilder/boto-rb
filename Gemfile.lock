@@ -42,6 +42,7 @@ PATH
     boto-rb-oidc (2.6.0)
       boto-rb (= 2.6.0)
       boto-rb-oauth2 (= 2.6.0)
+      boto-rb-security (= 2.6.0)
       jwt (~> 3.0)
       zeitwerk (~> 2.7)
 

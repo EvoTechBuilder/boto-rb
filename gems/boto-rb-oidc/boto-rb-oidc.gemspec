@@ -19,6 +19,7 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "boto-rb", "= #{Boto::Oidc::VERSION}"
   spec.add_dependency "boto-rb-oauth2", "= #{Boto::Oidc::VERSION}"
+  spec.add_dependency "boto-rb-security", "= #{Boto::Oidc::VERSION}"
   spec.add_dependency "jwt", "~> 3.0"
   spec.add_dependency "zeitwerk", "~> 2.7"
 end
