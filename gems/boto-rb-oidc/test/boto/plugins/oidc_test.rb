@@ -42,6 +42,13 @@ class OidcPluginTest < Minitest::Test
     assert_raises(ArgumentError) { build_plugin(rotate_session: "yes") }
   end
 
+  def test_slots_lists_each_provider_with_its_weakened_options_before_start
+    plugin = build_plugin(providers: { corp: oidc_options(pkce: :plain) })
+
+    assert_equal [:corp], plugin.slots.map(&:name)
+    assert_equal [:pkce], plugin.slots.first.weakened_options.map(&:option)
+  end
+
   def test_start_warns_each_weakened_option_without_its_value
     plugin = build_plugin(providers: { corp: oidc_options(pkce: :plain) })
 

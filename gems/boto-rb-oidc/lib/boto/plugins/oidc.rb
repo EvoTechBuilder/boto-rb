@@ -36,6 +36,9 @@ module Boto
 
       def slot(name) = @slots[name.to_sym]
 
+      # Every provider of the plugin, so the boto check reads their weakened options without starting them.
+      def slots = @slots.values
+
       def health_checks = { HEALTH_CHECK => -> { @slots.each_value.all?(&:ready?) } }
 
       def inspect = "#<#{self.class} providers=#{@slots.keys.inspect}>"

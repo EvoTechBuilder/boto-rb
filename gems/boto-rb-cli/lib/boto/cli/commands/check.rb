@@ -14,6 +14,7 @@ module Boto
         # The columns are read from the development database, the one `boto db` migrates by default.
         SCHEMA_ENV_NAME = "development"
         DATABASE_CONFIG = File.join("config", "database.yml")
+        OIDC_PLUGIN = :oidc
 
         # document_for: the OpenAPI source of the spa client check; nil uses the real boot (tests inject one).
         def initialize(argv, document_for: nil, **)
@@ -37,6 +38,8 @@ module Boto
           warn_time_zone(plan, names)
           warn_nullable_required(plan, names)
           warn_credentials_key(plan, names)
+          warn_oidc(plan, names)
+          warn_oidc_login_forms(plan, names)
           web_failures = warn_web(plan, names)
           storage_failures = warn_storage(plan, names)
           problems = problems(plan, names) + web_failures + storage_failures
@@ -209,6 +212,40 @@ module Boto
 
         def credentials_key_warnings(project)
           Warnings::CredentialsKey.new(project: project, root: cwd, env: env).warnings
+        end
+
+        # Only a project that declares :oidc boots for it: the providers are built at configure, with no HTTP yet.
+        def warn_oidc(plan, names)
+          selected_projects(plan, names).flat_map { oidc_warnings(plan, it) }.each { err.puts it }
+        end
+
+        def oidc_warnings(plan, project)
+          Warnings::OidcOptions.new(project: project.name, plugin: oidc_plugin(plan, project)).warnings
+        end
+
+        # The boot runs in production, where the weakening rules are read; a project that does not boot has no plugin here.
+        def oidc_plugin(plan, project)
+          return unless configuration_for(plan, project.name)&.declared?(OIDC_PLUGIN)
+
+          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
+          boot.app(project.name, start: false, env_name: Gemfiles::GemCheck::PRODUCTION)
+              .plugins.find { it.class.plugin_name == OIDC_PLUGIN }
+        rescue StandardError
+          nil # the boot itself reports a project that does not load
+        ensure
+          boot&.shutdown
+        end
+
+        def warn_oidc_login_forms(plan, names)
+          selected_projects(plan, names).select { Boto::Templates.web?(it.template) }
+                                        .flat_map { oidc_login_form_warnings(plan, it) }
+                                        .each { err.puts it }
+        end
+
+        def oidc_login_form_warnings(plan, project)
+          source = Warnings::ViewSource.new(project_layout(project), dir: File.join(cwd, project.path))
+          Warnings::OidcLoginForm.new(project: project.name, source: source,
+                                      configuration: configuration_for(plan, project.name)).warnings
         end
 
         # Prints the storage warnings and returns the storage failures (the config/storage.yml rules of the proposal).
