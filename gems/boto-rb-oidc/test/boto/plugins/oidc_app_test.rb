@@ -135,6 +135,31 @@ class OidcAppTest < Minitest::Test
     assert_kind_of Integer, after["expires_at"]
   end
 
+  def test_refresh_replaces_the_kept_id_token_with_the_one_the_refresh_answers
+    app = start_app(providers: { corp: oidc_options(keep_tokens: true) })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+    before = me(app, cookie).fetch("tokens")
+    @oidc_provider.next_id_token(**refreshed_claims(before["id_token"]))
+
+    response = get(app, "/refresh/corp", cookie:)
+    after = me(app, cookie_of(response)).fetch("tokens")
+
+    assert_equal({ "renewed" => true }, JSON.parse(response.body))
+    refute_equal before["id_token"], after["id_token"]
+  end
+
+  def test_refresh_with_another_subject_keeps_the_session_as_it_was
+    app = start_app(providers: { corp: oidc_options(keep_tokens: true) })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+    before = me(app, cookie)
+    @oidc_provider.next_id_token(**refreshed_claims(before["tokens"]["id_token"]), sub: "bia")
+
+    response = get(app, "/refresh/corp", cookie:)
+
+    refute_equal 200, response.status
+    assert_equal before, me(app, cookie)
+  end
+
   def test_a_provider_down_at_boot_answers_503_until_it_is_back
     @switch.down = true
     app = start_app(providers: { corp: oidc_options })
@@ -184,6 +209,13 @@ class OidcAppTest < Minitest::Test
   def me(app, cookie)
     body = get(app, "/me", cookie:).body
     JSON.parse(body) unless body.empty?
+  end
+
+  # The claims a refresh keeps from the login's id_token (auth_time), with a new iat and exp, so the token differs.
+  def refreshed_claims(id_token)
+    claims = JWT.decode(id_token, nil, false).first
+
+    { auth_time: claims["auth_time"], iat: claims["iat"] + 1, exp: claims["exp"] + 1 }
   end
 
   # The browser's part of a login: the start redirects to the provider, the provider approves, and the callback gets

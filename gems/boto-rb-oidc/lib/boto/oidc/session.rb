@@ -58,7 +58,8 @@ module Boto
 
         login = signed_in(provider)
         fresh = loaded.token_request.refresh(refresh_token: refresh_token_of(login, provider))
-        @session[@plugin.session_key] = login.merge("tokens" => renewed_tokens(login["tokens"], fresh))
+        id_token = refreshed_id_token(loaded, login, fresh)
+        @session[@plugin.session_key] = login.merge("tokens" => renewed_tokens(login["tokens"], fresh, id_token))
         fresh
       end
 
@@ -112,9 +113,21 @@ module Boto
         login.dig("tokens", "refresh_token") or raise(RefreshError, format(NO_REFRESH_TOKEN, provider:))
       end
 
-      # An id_token that a refresh answers is not checked here, so only the access token and its expiry are renewed.
-      def renewed_tokens(old, fresh)
-        (old || {}).merge(stored_tokens(fresh.to_h.slice(*RENEWED_FIELDS)))
+      # The id_token a refresh answers is checked against the login's, and replaces it only when it passes. A refresh
+      # that answers none, or an OAuth 2.0 provider (no id_token in its Loaded), keeps the one signed in.
+      def refreshed_id_token(loaded, login, fresh)
+        return unless fresh.id_token && loaded.respond_to?(:id_token)
+
+        IdToken::RefreshCheck.new(loaded.id_token).verify(fresh.id_token, login.dig("tokens", "id_token"))
+        fresh.id_token
+      rescue Boto::OAuth2::LoginError => e
+        raise RefreshError, e.message
+      end
+
+      def renewed_tokens(old, fresh, id_token)
+        renewed = fresh.to_h.slice(*RENEWED_FIELDS)
+        renewed[:id_token] = id_token if id_token
+        (old || {}).merge(stored_tokens(renewed))
       end
 
       # The session holds JSON values only, so the expiry instant is kept as epoch seconds.

@@ -56,7 +56,8 @@ module Boto
       end
 
       # nonce: nil skips the nonce check; the login always passes the one it sent.
-      # max_age: the request's own limit, which wins over the one given to the constructor.
+      # max_age: the request's own limit, which wins over the one given to the constructor; false skips the age check
+      # (a refreshed id_token keeps the original auth_time, OIDC Core 12.2).
       # acr_values: nil accepts any acr (or none); [] requires an acr; otherwise the acr must be one of them.
       # access_token: when given, an at_hash in the token is checked against it.
       def verify(token, nonce:, auth_time_required: false, max_age: nil, acr_values: nil, access_token: nil)
@@ -158,6 +159,8 @@ module Boto
       end
 
       def request_max_age(max_age)
+        return nil if max_age == false
+
         max_age.nil? ? @max_age : validate_seconds(max_age, :max_age)
       end
 
