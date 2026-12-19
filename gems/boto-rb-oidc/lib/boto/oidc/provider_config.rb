@@ -52,7 +52,8 @@ module Boto
 
       # What Login reads from the configuration; the issuer is the fixed one that the callback's iss must match.
       def login_options
-        @options.slice(:nonce, :max_age, :userinfo, :keep_tokens).merge(issuer: @options[:issuer]).freeze
+        @options.slice(:nonce, :max_age, :userinfo, :keep_tokens)
+                .merge(issuer: @options[:issuer], claims_request: @claims_request).freeze
       end
 
       # The client that reads the userinfo endpoint of a Loaded, or nil when the discovery announces none.

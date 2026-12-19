@@ -113,6 +113,39 @@ class OidcPluginTest < Minitest::Test
     assert_raises(Boto::Error::NotFound) { session.authorization_url(:nope) }
   end
 
+  def test_id_token_hint_session_sends_the_id_token_kept_for_the_signed_in_login
+    plugin = build_plugin(providers: { corp: oidc_options(keep_tokens: true) })
+    plugin.start
+    session = { "boto.oidc" => { "provider" => "corp", "tokens" => { "id_token" => "eyJ.hint.sig" } } }
+
+    url = Boto::Oidc::Session.new(plugin:, session:).authorization_url(:corp, id_token_hint: :session)
+
+    assert_equal "eyJ.hint.sig", Rack::Utils.parse_query(URI(url.to_s).query).fetch("id_token_hint")
+  end
+
+  def test_id_token_hint_session_needs_keep_tokens
+    plugin = build_plugin
+    plugin.start
+    session = { "boto.oidc" => { "provider" => "corp", "tokens" => { "id_token" => "eyJ.hint.sig" } } }
+
+    error = assert_raises(ArgumentError) do
+      Boto::Oidc::Session.new(plugin:, session:).authorization_url(:corp, id_token_hint: :session)
+    end
+
+    assert_match(/keep_tokens/, error.message)
+  end
+
+  def test_id_token_hint_session_needs_the_id_token_of_the_signed_in_login
+    plugin = build_plugin(providers: { corp: oidc_options(keep_tokens: true) })
+    plugin.start
+
+    error = assert_raises(ArgumentError) do
+      Boto::Oidc::Session.new(plugin:, session: {}).authorization_url(:corp, id_token_hint: :session)
+    end
+
+    assert_match(/id_token/, error.message)
+  end
+
   private
 
   def build_plugin(providers: { corp: oidc_options }, **)

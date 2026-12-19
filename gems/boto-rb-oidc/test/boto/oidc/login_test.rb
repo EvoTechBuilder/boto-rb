@@ -9,6 +9,8 @@ class LoginTest < Minitest::Test
   FAKE = Boto::Oidc::Testing::FakeProvider
   SESSION_KEY = "boto.oauth2"
   LOGIN_ERROR = Boto::OAuth2::LoginError
+  REQUEST_PARAMS = %w[prompt login_hint acr_values max_age ui_locales].freeze
+  ESSENTIAL_ACR = { "id_token" => { "acr" => { "essential" => true, "value" => "urn:mfa" } } }.freeze
 
   def setup
     @provider = ProviderFlow.new_provider
@@ -126,7 +128,146 @@ class LoginTest < Minitest::Test
     assert_raises(ArgumentError) { oidc_login(@provider, options: { nonce_size: 16 }) }
   end
 
+  def test_the_request_parameters_reach_the_provider
+    login = oidc_login(@provider)
+    send_to_provider(login.authorization_url(@session, prompt: "login", login_hint: "ana@loja.com",
+                                                       acr_values: %w[urn:mfa], max_age: 300, ui_locales: %w[pt-BR]))
+
+    assert_equal({ "prompt" => "login", "login_hint" => "ana@loja.com", "acr_values" => "urn:mfa", "max_age" => "300",
+                   "ui_locales" => "pt-BR" }, @provider.last_authorization_params.slice(*REQUEST_PARAMS))
+  end
+
+  def test_request_scopes_keep_openid
+    send_to_provider(oidc_login(@provider).authorization_url(@session, scopes: %w[email offline_access]))
+
+    assert_equal "openid email offline_access", @provider.last_authorization_params["scope"]
+  end
+
+  def test_an_unknown_request_parameter_is_refused
+    error = assert_raises(ArgumentError) { oidc_login(@provider).authorization_url(@session, nope: "x") }
+
+    assert_includes error.message, "nope"
+  end
+
+  def test_the_claims_request_of_the_provider_goes_in_the_redirect_as_json
+    login = oidc_login(@provider, config: { claims_request: ESSENTIAL_ACR })
+    send_to_provider(login.authorization_url(@session))
+
+    assert_equal ESSENTIAL_ACR, JSON.parse(@provider.last_authorization_params.fetch("claims"))
+  end
+
+  def test_the_claims_of_the_request_replace_the_claims_request_of_the_provider
+    login = oidc_login(@provider, config: { claims_request: ESSENTIAL_ACR })
+    other = { "id_token" => { "email" => nil } }
+    send_to_provider(login.authorization_url(@session, claims: other))
+
+    assert_equal other, JSON.parse(@provider.last_authorization_params.fetch("claims"))
+  end
+
+  def test_a_max_age_of_the_request_needs_a_recent_auth_time
+    login = oidc_login(@provider)
+    identity = log_in_with(login, max_age: 300)
+
+    assert_equal FAKE::SUBJECT, identity.subject
+
+    @provider.next_id_token(auth_time: nil)
+    assert_raises(LOGIN_ERROR) { log_in_with(login, max_age: 300) }
+  end
+
+  def test_an_acr_values_request_accepts_the_acr_asked_and_refuses_another
+    login = oidc_login(@provider)
+    @provider.next_id_token(acr: "urn:mfa")
+    assert_equal FAKE::SUBJECT, log_in_with(login, acr_values: %w[urn:mfa]).subject
+
+    @provider.next_id_token(acr: "urn:basic")
+    assert_raises(LOGIN_ERROR) { log_in_with(login, acr_values: %w[urn:mfa]) }
+  end
+
+  def test_an_essential_acr_claim_is_checked_against_its_value
+    login = oidc_login(@provider)
+    @provider.next_id_token(acr: "urn:basic")
+    assert_raises(LOGIN_ERROR) { log_in_with(login, claims: ESSENTIAL_ACR) }
+
+    @provider.next_id_token(acr: "urn:mfa")
+    assert_equal FAKE::SUBJECT, log_in_with(login, claims: ESSENTIAL_ACR).subject
+  end
+
+  def test_an_essential_acr_without_value_requires_an_acr
+    login = oidc_login(@provider)
+    claims = { "id_token" => { "acr" => { "essential" => true } } }
+    @provider.next_id_token(acr: nil)
+    assert_raises(LOGIN_ERROR) { log_in_with(login, claims:) }
+
+    @provider.next_id_token(acr: "urn:mfa")
+    assert_equal FAKE::SUBJECT, log_in_with(login, claims:).subject
+  end
+
+  def test_an_id_token_with_a_wrong_at_hash_is_refused
+    login = oidc_login(@provider)
+    @provider.next_id_token_at_hash(correct: false)
+
+    assert_raises(LOGIN_ERROR) { log_in(login, @session, @provider) }
+  end
+
+  def test_an_id_token_with_the_right_at_hash_is_accepted
+    login = oidc_login(@provider)
+    @provider.next_id_token_at_hash(correct: true)
+
+    assert_equal FAKE::SUBJECT, log_in(login, @session, @provider).subject
+  end
+
+  def test_prompt_none_with_login_required_raises_interaction_required_with_the_return_path
+    login = oidc_login(@provider)
+    @provider.fail_next(:authorize, "login_required")
+    params = redirected_params(login.authorization_url(@session, return_to: "/pedidos", prompt: "none"))
+
+    error = assert_raises(Boto::Oidc::InteractionRequired) { login.complete(@session, params) }
+
+    assert_equal ["login_required", "/pedidos"], [error.code, error.return_to]
+    assert_kind_of LOGIN_ERROR, error
+  end
+
+  def test_an_access_denied_is_a_plain_provider_error
+    login = oidc_login(@provider)
+    @provider.fail_next(:authorize, "access_denied")
+    params = redirected_params(login.authorization_url(@session))
+
+    error = assert_raises(LOGIN_ERROR) { login.complete(@session, params) }
+
+    refute_kind_of Boto::Oidc::InteractionRequired, error
+    assert_equal "access_denied", error.code
+  end
+
+  def test_the_identity_carries_the_acr_amr_and_auth_time_of_the_id_token
+    login = oidc_login(@provider)
+    @provider.next_id_token(acr: "urn:mfa", amr: %w[pwd otp], auth_time: 1_700_000_000)
+    identity = log_in(login, @session, @provider)
+
+    assert_equal ["urn:mfa", %w[pwd otp], Time.at(1_700_000_000).utc], [identity.acr, identity.amr, identity.auth_time]
+  end
+
+  def test_the_identity_has_no_authentication_context_when_the_id_token_has_none
+    @provider.next_id_token(auth_time: nil)
+    identity = log_in(oidc_login(@provider), @session, @provider)
+
+    assert_equal [nil, [], nil], [identity.acr, identity.amr, identity.auth_time]
+  end
+
   private
 
   def nonce_in(url) = Rack::Utils.parse_query(URI(url.to_s).query).fetch("nonce")
+
+  def send_to_provider(url)
+    Rack::MockRequest.new(@provider).get(URI(url.to_s).request_uri)
+  end
+
+  # The callback's params after the provider answers the redirect (the approval, or the error when it has one).
+  def redirected_params(url)
+    location = Rack::MockRequest.new(@provider).get(URI(url.to_s).request_uri).headers["location"]
+    Rack::Utils.parse_query(URI(location).query)
+  end
+
+  def log_in_with(login, **request)
+    login.complete(@session, redirected_params(login.authorization_url(@session, **request)))
+  end
 end

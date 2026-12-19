@@ -14,6 +14,9 @@ module Boto
       NO_KEEP_TOKENS = "refresh needs keep_tokens: true for provider %<provider>s"
       NO_LOGIN = "no login of provider %<provider>s is signed in"
       NO_REFRESH_TOKEN = "the signed-in login of provider %<provider>s has no refresh_token"
+      NO_HINT_TOKENS = "id_token_hint: :session needs keep_tokens: true for provider %<provider>s"
+      NO_HINT_ID_TOKEN = "id_token_hint: :session needs the id_token of the login signed in for provider %<provider>s"
+      SESSION_HINT = :session
 
       def initialize(plugin:, session:, script_name: "")
         @plugin = plugin
@@ -22,8 +25,10 @@ module Boto
         @identity = nil
       end
 
-      def authorization_url(provider, return_to: nil)
-        login_for(provider).authorization_url(@session, return_to:)
+      # request takes the per-request parameters (prompt, login_hint, acr_values, claims...). id_token_hint: :session
+      # sends the id_token kept for the login signed in with this provider.
+      def authorization_url(provider, return_to: nil, **request)
+        login_for(provider).authorization_url(@session, return_to:, **hint_for(provider, request))
       end
 
       def complete(provider, **params)
@@ -73,6 +78,18 @@ module Boto
       end
 
       def session_login = @plugin.session_login
+
+      def hint_for(provider, request)
+        return request unless request[:id_token_hint] == SESSION_HINT
+
+        request.merge(id_token_hint: kept_id_token(provider))
+      end
+
+      def kept_id_token(provider)
+        raise ArgumentError, format(NO_HINT_TOKENS, provider:) unless slot_for(provider).keeps_tokens?
+
+        current_login(provider)&.dig("tokens", "id_token") or raise(ArgumentError, format(NO_HINT_ID_TOKEN, provider:))
+      end
 
       def signed_in(provider)
         current_login(provider) or raise(RefreshError, format(NO_LOGIN, provider:))

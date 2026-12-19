@@ -30,6 +30,21 @@ module Boto
         assert_equal [[], {}, {}], [identity.roles, identity.claims, identity.tokens]
       end
 
+      def test_acr_amr_and_auth_time_default_to_none_and_empty
+        identity = build
+
+        assert_equal [nil, [], nil], [identity.acr, identity.amr, identity.auth_time]
+        assert_predicate identity.amr, :frozen?
+      end
+
+      def test_acr_amr_and_auth_time_are_kept_as_given
+        auth_time = Time.at(1_700_000_000).utc
+        identity = build(acr: "urn:mfa", amr: %w[pwd otp], auth_time: auth_time)
+
+        assert_equal ["urn:mfa", %w[pwd otp], auth_time], [identity.acr, identity.amr, identity.auth_time]
+        assert_predicate identity.amr, :frozen?
+      end
+
       def test_a_required_attribute_is_missing_raises
         assert_raises(ArgumentError) { Identity.new(provider: :github) }
       end

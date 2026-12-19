@@ -12,7 +12,9 @@ module Boto
           @profile = loaded.profile
         end
 
-        def authorization_url(session, return_to: nil) = @authorization.start(session, return_to:)
+        def authorization_url(session, return_to: nil, **request)
+          @authorization.start(session, return_to:, request: authorization_request(request))
+        end
 
         def complete(session, params)
           completion = @authorization.complete(session, params)

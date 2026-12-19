@@ -9,8 +9,11 @@ module Boto
     # callback's params as a Hash: the query string, or the body of the POST when response_mode is :form_post.
     class Login
       # The login options come from the provider config, which the caller reads: issuer is the fixed issuer that the
-      # callback's iss must match (nil for issuer_template, which is checked after the id_token).
-      DEFAULT_OPTIONS = { nonce: true, max_age: nil, userinfo: false, keep_tokens: false, issuer: nil }.freeze
+      # callback's iss must match (nil for issuer_template, which is checked after the id_token). claims_request is the
+      # ClaimsRequest of the provider, asked in every redirect unless the request brings its own claims.
+      DEFAULT_OPTIONS = {
+        nonce: true, max_age: nil, userinfo: false, keep_tokens: false, issuer: nil, claims_request: nil
+      }.freeze
 
       # http is the client for the userinfo endpoint, needed only with userinfo: true.
       def initialize(provider:, loaded:, options: {}, http: nil, random: SecureRandom)
@@ -18,7 +21,10 @@ module Boto
         @flow = build_flow(provider.to_s, loaded, http, random)
       end
 
-      def authorization_url(session, return_to: nil) = @flow.authorization_url(session, return_to:)
+      # request holds the per-request parameters of the redirect (prompt, login_hint...): see AuthorizationRequest.
+      def authorization_url(session, return_to: nil, **request)
+        @flow.authorization_url(session, return_to:, **request)
+      end
 
       def complete(session, params) = @flow.complete(session, params)
 

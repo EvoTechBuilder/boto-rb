@@ -44,6 +44,15 @@ class LoginProfileFlowTest < Minitest::Test
     assert_empty @session["boto.oauth2"]["extra_state"]
   end
 
+  def test_the_request_parameters_reach_the_oauth2_provider
+    login = github_login(@server)
+    url = login.authorization_url(@session, prompt: "select_account", login_hint: "ana@loja.com").to_s
+    Rack::MockRequest.new(@server).get(URI(url).request_uri)
+
+    assert_equal ["select_account", "ana@loja.com"],
+                 @server.last_authorization_params.values_at("prompt", "login_hint")
+  end
+
   def test_keep_tokens_keeps_the_access_token_and_no_id_token
     identity = log_in(github_login(@server, keep_tokens: true), @session, @server)
 

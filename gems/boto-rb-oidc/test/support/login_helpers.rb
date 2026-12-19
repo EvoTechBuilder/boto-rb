@@ -63,10 +63,10 @@ module LoginHelpers
   end
 
   def oidc_login(app, config: {}, options: {}, http: nil)
-    loaded = Boto::Oidc::ProviderConfig.build(provider: PROVIDER, options: OIDC_OPTIONS.merge(config),
-                                              env_name: "production")
-                                       .load!(client_factory: FormClient.for(app))
-    Boto::Oidc::Login.new(provider: PROVIDER, loaded:, options:, http:)
+    provider_config = Boto::Oidc::ProviderConfig.build(provider: PROVIDER, options: OIDC_OPTIONS.merge(config),
+                                                       env_name: "production")
+    loaded = provider_config.load!(client_factory: FormClient.for(app))
+    Boto::Oidc::Login.new(provider: PROVIDER, loaded:, options: provider_config.login_options.merge(options), http:)
   end
 
   def userinfo_http(app)
