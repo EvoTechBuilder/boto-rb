@@ -2,12 +2,22 @@
 // opened, a promise of the moment the server takes the messages; without it, the runtime takes the stream as open.
 // Swapping the transport (WebSocket, later) changes nothing else in the runtime.
 
-import { parseResponse } from "./protocol.js";
+import { ProtocolError, parseResponse } from "./protocol.js";
 import { openEventStream } from "./sse_stream.js";
 
 const CSRF_SELECTOR = 'meta[name="csrf-token"]';
 
 const defaultReadCsrf = () => globalThis.document?.querySelector(CSRF_SELECTOR)?.content;
+// The 401 of an expired login names the login page: the browser goes there with return_to, this page's path and query
+// without the app's mount prefix (the server adds it back). Only a path of this site is followed.
+function leaveForLogin(response, base, location = globalThis.location) {
+  const header = response.status === 401 ? response.headers.get("X-Boto-Login") : null;
+  const target = header?.startsWith("/") && new URL(header, location.href);
+  if (target?.origin !== location.origin) return false;
+  target.searchParams.set("return_to", location.pathname.replace(base, "") + location.search);
+  location.assign(target);
+  return true;
+}
 
 export class HttpTransport {
   #base;
@@ -30,6 +40,8 @@ export class HttpTransport {
       headers: { "content-type": "application/json", accept: "application/json", ...this.#csrfHeader() },
       body: JSON.stringify(envelope),
     });
+    // The page is leaving for the login: the answer is not parsed, the caller gets a ProtocolError as for any refusal.
+    if (leaveForLogin(response, this.#base)) throw new ProtocolError({ status: 401, reason: "login" });
     return parseResponse(await response.json());
   }
 
@@ -44,6 +56,7 @@ export class HttpTransport {
       timers: this.#timers,
       onEvent: (name, data) => toChannelEvent(name, data, handler),
       onOpen: markOpen,
+      onRefused: (response) => leaveForLogin(response, this.#base),
     });
     this.#streams.add(stream);
     // A stream stopped before it opened settles opened too, so whoever waits for it does not wait forever.

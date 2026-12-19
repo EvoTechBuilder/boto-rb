@@ -13,7 +13,7 @@ const retryAfterMs = (response) => {
 };
 
 // onOpen runs on each connection the server accepted: from then on, a message published reaches it.
-export function openEventStream({ url, fetch, timers = globalThis, onEvent, onOpen = () => {} }) {
+export function openEventStream({ url, fetch, timers = globalThis, onEvent, onOpen = () => {}, onRefused = () => {} }) {
   const controller = new AbortController();
   let lastEventId;
   let retryMs = BASE_DELAY_MS;
@@ -39,6 +39,7 @@ export function openEventStream({ url, fetch, timers = globalThis, onEvent, onOp
   // A 4xx stops the stream, except the ones that may pass later; those wait Retry-After when it comes.
   function refused(response) {
     const { status } = response;
+    onRefused(response);
     if (isClientError(status) && !RETRY_STATUSES.includes(status)) return stop();
     reconnect(RETRY_STATUSES.includes(status) ? retryAfterMs(response) : undefined);
   }

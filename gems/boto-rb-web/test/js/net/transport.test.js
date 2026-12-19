@@ -220,3 +220,69 @@ test("subscribe's opened settles when the stream stops before it opens", async (
   unsubscribe();
   await unsubscribe.opened;
 });
+
+// The page the browser is on: a navigation is recorded, not made.
+function onPage(href, run) {
+  const url = new URL(href);
+  const navigations = [];
+  const previous = globalThis.location;
+  globalThis.location = {
+    href,
+    origin: url.origin,
+    pathname: url.pathname,
+    search: url.search,
+    assign: (to) => navigations.push(String(to)),
+  };
+  return run(navigations).finally(() => {
+    globalThis.location = previous;
+  });
+}
+
+const unauthorized = (login) =>
+  new Response(null, { status: 401, headers: login === undefined ? {} : { "X-Boto-Login": login } });
+
+test("a 401 with X-Boto-Login goes to the login with the page as return_to, without the mount prefix", () =>
+  onPage("https://app.test/app/cart?coupon=BLACK10", async (navigations) => {
+    const transport = new HttpTransport({ base: "/app", fetch: async () => unauthorized("/app/login/google") });
+
+    await assert.rejects(transport.send(envelope), (error) => error instanceof ProtocolError && error.reason === "login");
+
+    assert.deepEqual(navigations, [
+      "https://app.test/app/login/google?return_to=%2Fcart%3Fcoupon%3DBLACK10",
+    ]);
+  }));
+
+test("a 401 without X-Boto-Login keeps today's behavior and does not navigate", () =>
+  onPage("https://app.test/cart", async (navigations) => {
+    const transport = new HttpTransport({ fetch: async () => unauthorized() });
+
+    await assert.rejects(transport.send(envelope));
+
+    assert.deepEqual(navigations, []);
+  }));
+
+for (const login of ["//evil.test/login", "/\\evil.test/login", "https://evil.test/login", "login"]) {
+  test(`a 401 with the login ${login} is not followed`, () =>
+    onPage("https://app.test/cart", async (navigations) => {
+      const transport = new HttpTransport({ fetch: async () => unauthorized(login) });
+
+      await assert.rejects(transport.send(envelope));
+
+      assert.deepEqual(navigations, []);
+    }));
+}
+
+test("a 401 on the stream goes to the login too", () =>
+  onPage("https://app.test/app/cart", async (navigations) => {
+    const transport = new HttpTransport({
+      base: "/app",
+      fetch: async () => unauthorized("/app/login"),
+      timers: fakeClock(),
+    });
+    const unsubscribe = transport.subscribe("v1", () => {});
+
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.deepEqual(navigations, ["https://app.test/app/login?return_to=%2Fcart"]);
+    unsubscribe();
+  }));
