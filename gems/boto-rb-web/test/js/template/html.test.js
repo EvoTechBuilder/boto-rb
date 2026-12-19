@@ -20,6 +20,8 @@ test("attr omits nil and false, writes true, and escapes the value", () => {
 test("attr leaves out javascript: links, whatever the case and the spaces", () => {
   assert.equal(attr("href", "javascript:alert(1)"), "");
   assert.equal(attr("src", "  JaVa Script:x"), "");
+  assert.equal(attr("href", "\u0001javascript:alert(1)"), "");
+  assert.equal(attr("href", "\u0000java\tscript:alert(1)"), "");
   assert.equal(attr("href", "https://loja.test"), ' href="https://loja.test"');
   assert.equal(attr("data-link", "javascript:ok"), ' data-link="javascript:ok"');
 });

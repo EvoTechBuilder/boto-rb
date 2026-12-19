@@ -11,6 +11,13 @@ class HtmlTest < Minitest::Test
     assert_equal ' value="0"', Html.attr("value", 0)
   end
 
+  def test_attr_leaves_out_a_javascript_url_behind_control_characters
+    ["\u0001javascript:alert(1)", "\u0000java\tscript:x", " JaVaScript:x"].each do |url|
+      assert_equal "", Html.attr("href", url)
+    end
+    assert_equal %( href="/orders?q=1"), Html.attr("href", "/orders?q=1")
+  end
+
   def test_bool_attr_is_a_presence
     assert_equal " disabled", Html.bool_attr("disabled", true)
     assert_equal "", Html.bool_attr("disabled", nil)

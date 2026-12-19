@@ -12,8 +12,8 @@ export const str = (x) => R.str(x);
 
 export const esc = (x) => str(x).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-// Ruby's \s is ASCII only, so the JavaScript one (which takes Unicode spaces too) is not used.
-const unsafeUrl = (value) => /^javascript:/i.test(str(value).replace(/[ \t\r\n\f\v]/g, ""));
+// The browser drops control characters and spaces before reading the scheme ("\u0001javascript:" runs).
+const unsafeUrl = (value) => /^javascript:/i.test(str(value).replace(/[\x00-\x20]/g, ""));
 
 export function attr(name, value) {
   if (isNil(value) || value === false) return "";

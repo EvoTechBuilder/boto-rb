@@ -52,7 +52,8 @@ module Boto
         %( data-locals='#{json.gsub(/['&<>]/, LOCALS_ENTITIES)}')
       end
 
-      def unsafe_url?(value) = value.to_s.gsub(/\s/, "").match?(/\Ajavascript:/i)
+      # The browser drops control characters and spaces before reading the scheme ("\u0001javascript:" runs).
+      def unsafe_url?(value) = value.to_s.gsub(/[\x00-\x20]/, "").match?(/\Ajavascript:/i)
 
       def plain(value)
         case value

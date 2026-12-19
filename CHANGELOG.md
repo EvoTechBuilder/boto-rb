@@ -67,6 +67,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-data`: the pool hands a connection to the waiters in arrival order, and a fiber that gives one back no longer takes it again ahead of the waiters, which caused `PoolTimeout` under load (proposal 0075).
 - `boto-rb`: an optional `Boto::LocalTime` field that is `nil` no longer breaks the model check.
 
+### Security
+
+- `boto-rb-web`: an `href` or `src` that hides `javascript:` behind a control character (`"\u0001javascript:..."`) is left out, on the server and in the browser render; before, only spaces were dropped and the browser ran the link.
+- Lockfiles: `protocol-rack` 0.23.1 (GHSA-rqf6-ghmm-r36j, connections left open after a failed `rack.input` read).
+
 ## [2.6.0] - 2026-12-11
 
 ### Added
