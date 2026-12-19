@@ -20,5 +20,17 @@ module Boto
 
       def message = @reason || super
     end
+
+    # The provider answered the login with an error. code is its error (nil when it is not a plain code) and
+    # return_to is where the login started, both from the state already checked.
+    class ProviderError < LoginError
+      attr_reader :code, :return_to
+
+      def initialize(reason = nil, code: nil, return_to: nil)
+        super(reason)
+        @code = code
+        @return_to = return_to
+      end
+    end
   end
 end

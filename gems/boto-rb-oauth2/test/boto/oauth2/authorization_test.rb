@@ -67,6 +67,21 @@ module Boto
         assert_equal "openid,email", query["scope"]
       end
 
+      def test_offline_access_asks_for_consent_without_a_prompt
+        from_provider = query_of(authorization(scopes: %w[openid offline_access]).start(@session).to_s)
+        from_request = query_of(authorization.start(@session, request: AuthorizationRequest.new(
+          scopes: %w[openid offline_access]
+        )).to_s)
+
+        assert_equal %w[consent consent], [from_provider["prompt"], from_request["prompt"]]
+      end
+
+      def test_offline_access_keeps_the_given_prompt
+        request = AuthorizationRequest.new(scopes: %w[openid offline_access], prompt: "login")
+
+        assert_equal "login", query_of(authorization.start(@session, request:).to_s)["prompt"]
+      end
+
       def test_response_mode_and_params_reach_the_url
         auth = authorization(response_mode: "form_post", params: { "prompt" => "login" })
         query = query_of(auth.start(@session).to_s)
@@ -207,6 +222,69 @@ module Boto
         assert_includes error.message, "invalid_grant"
         assert_equal 401, error.status
         refute_includes error.to_response[2].join, "invalid_grant"
+      end
+
+      def test_request_parameters_reach_the_url_and_win_over_the_provider_params
+        auth = authorization(params: { "prompt" => "none", "login_hint" => "provider" })
+        request = AuthorizationRequest.new(prompt: "login", login_hint: "ana")
+        query = query_of(auth.start(@session, request: request).to_s)
+
+        assert_equal %w[login ana], query.values_at("prompt", "login_hint")
+      end
+
+      def test_request_scopes_replace_the_provider_scopes
+        auth = authorization(scopes: %w[openid])
+
+        request = AuthorizationRequest.new(scopes: %w[openid email])
+
+        assert_equal "openid email", query_of(auth.start(@session, request: request).to_s)["scope"]
+        assert_equal "openid", query_of(auth.start(@session).to_s)["scope"]
+      end
+
+      def test_protocol_parameters_are_not_replaced_by_the_request
+        request = AuthorizationRequest.new(prompt: "login", scopes: %w[openid])
+        query = query_of(authorization.start(@session, request: request).to_s)
+
+        assert_equal [CLIENT_ID, pending["state"]], query.values_at("client_id", "state")
+        assert_equal s256(pending["code_verifier"]), query["code_challenge"]
+      end
+
+      def test_requirements_are_kept_in_the_state_and_returned_by_complete
+        request = AuthorizationRequest.new(max_age: 300, acr_values: %w[urn:loja:mfa])
+        params = login(request: request)
+
+        assert_equal({ "max_age" => 300, "acr_values" => %w[urn:loja:mfa] }, pending["requirements"])
+        assert_equal pending["requirements"], authorization.complete(@session, params).requirements
+      end
+
+      def test_completion_requirements_are_empty_without_a_request
+        assert_equal({}, authorization.complete(@session, login).requirements)
+      end
+
+      def test_provider_error_raises_provider_error_with_code_and_return_to
+        auth = authorization
+        url = auth.start(@session, return_to: "/painel").to_s
+        @fake.fail_next(:authorize, "access_denied")
+
+        error = assert_raises(ProviderError) { auth.complete(@session, approve(url)) }
+        assert_equal ["access_denied", "/painel"], [error.code, error.return_to]
+        assert_equal 401, error.status
+      end
+
+      def test_provider_error_with_an_unexpected_code_has_no_code
+        authorization.start(@session)
+
+        error = assert_raises(ProviderError) do
+          authorization.complete(@session, { "state" => pending["state"], "error" => "<b>x</b>" })
+        end
+        assert_nil error.code
+      end
+
+      def test_provider_error_with_a_wrong_state_stays_a_plain_login_error
+        params = login.merge("error" => "access_denied", "state" => "forged")
+
+        error = assert_raises(LoginError) { authorization.complete(@session, params) }
+        refute_kind_of ProviderError, error
       end
 
       private

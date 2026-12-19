@@ -10,9 +10,13 @@ module Boto
     # login (state, PKCE verifier, return path) in the session Hash under session_key; complete checks the callback
     # against it, once, and exchanges the code.
     class Authorization
-      Completion = Data.define(:tokens, :return_to, :extra_state)
+      Completion = Data.define(:tokens, :return_to, :extra_state, :requirements)
 
       RESPONSE_TYPE = "code"
+      PROMPT = "prompt"
+      PROMPT_CONSENT = "consent"
+      # OIDC Core 11: offline access is asked with prompt=consent.
+      OFFLINE_ACCESS = "offline_access"
       DEFAULT_SCOPE_SEPARATOR = " "
       DEFAULT_SESSION_KEY = "boto.oauth2"
       DEFAULT_STATE_TTL = 300
@@ -50,12 +54,14 @@ module Boto
         freeze
       end
 
-      def start(session, return_to: nil, extra_params: {}, extra_state: {})
+      def start(session, return_to: nil, extra_params: {}, extra_state: {}, request: nil)
         check_extra_params!(extra_params)
+        request ||= AuthorizationRequest.new
         pkce = @pkce.generate
         state = @random.urlsafe_base64(STATE_BYTES)
-        remember(session, state: state, pkce: pkce, return_to: return_to, extra_state: extra_state)
-        ExternalUrl.build(authorize_url(request_params(state, pkce, extra_params)))
+        remember(session, state: state, pkce: pkce, return_to: return_to, extra_state: extra_state,
+                          requirements: request.requirements)
+        ExternalUrl.build(authorize_url(request_params(state, pkce, extra_params, request)))
       end
 
       # Ends the pending login without the callback, for a check the caller runs before the exchange.
@@ -64,9 +70,10 @@ module Boto
       def complete(session, params)
         pending = session.delete(@session_key)
         check_pending!(pending, params["state"])
-        check_provider_error!(params)
+        check_provider_error!(params, pending)
         tokens = exchange(callback_code(params), pending["code_verifier"])
-        Completion.new(tokens: tokens, return_to: pending["return_to"], extra_state: pending["extra_state"])
+        Completion.new(tokens: tokens, return_to: pending["return_to"], extra_state: pending["extra_state"],
+                       requirements: pending.fetch("requirements", {}))
       end
 
       private
@@ -99,22 +106,27 @@ module Boto
         raise ArgumentError, "extra_params cannot set #{overlap.join(', ')}" unless overlap.empty?
       end
 
-      def remember(session, state:, pkce:, return_to:, extra_state:)
+      def remember(session, state:, pkce:, return_to:, extra_state:, requirements:)
         session[@session_key] = {
           "provider" => @provider, "state" => state, "code_verifier" => pkce&.verifier,
           "return_to" => safe_path?(return_to) ? return_to : @return_to_default,
-          "extra_state" => extra_state.to_h { |name, value| [name.to_s, value] }, "created_at" => @clock.now.to_i
+          "extra_state" => extra_state.to_h { |name, value| [name.to_s, value] }, "requirements" => requirements,
+          "created_at" => @clock.now.to_i
         }
       end
 
-      def request_params(state, pkce, extra_params)
-        @params.merge(extra_params.to_h { |name, value| [name.to_s, value] }).merge(generated_params(state, pkce))
+      # Provider params lose to the request's, and both lose to the protocol's (generated last).
+      def request_params(state, pkce, extra_params, request)
+        scopes = request.scopes || @scopes
+        params = @params.merge(extra_params.to_h { |name, value| [name.to_s, value] }).merge(request.query_params)
+        params[PROMPT] ||= PROMPT_CONSENT if scopes.include?(OFFLINE_ACCESS)
+        params.merge(generated_params(state, pkce, scopes))
       end
 
-      def generated_params(state, pkce)
+      def generated_params(state, pkce, scopes)
         generated = { "response_type" => RESPONSE_TYPE, "client_id" => @client_id, "redirect_uri" => @redirect_uri,
                       "state" => state }
-        generated["scope"] = @scopes.join(@scope_separator) if @scopes.any?
+        generated["scope"] = scopes.join(@scope_separator) if scopes.any?
         generated["response_mode"] = @response_mode if @response_mode
         generated.merge(pkce_params(pkce))
       end
@@ -140,13 +152,18 @@ module Boto
 
       def same_state?(given, expected) = Rack::Utils.secure_compare(given, expected)
 
-      # The provider's error code is the only part of the callback that reaches the message.
-      def check_provider_error!(params)
+      # The provider's error code is the only part of the callback that reaches the message. The state is already
+      # checked here, so the login's return_to goes with the error.
+      def check_provider_error!(params, pending)
         return unless params.key?("error")
 
-        code = params["error"]
-        reason = code.is_a?(String) && ERROR_CODE.match?(code) ? code : UNKNOWN_ERROR
-        raise LoginError, "provider refused the login: #{reason}"
+        code = provider_error_code(params["error"])
+        reason = "provider refused the login: #{code || UNKNOWN_ERROR}"
+        raise ProviderError.new(reason, code: code, return_to: pending["return_to"])
+      end
+
+      def provider_error_code(value)
+        value if value.is_a?(String) && ERROR_CODE.match?(value)
       end
 
       def callback_code(params)
