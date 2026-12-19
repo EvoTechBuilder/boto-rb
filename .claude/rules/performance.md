@@ -4,6 +4,7 @@ paths:
   - "gems/boto-rb-web/lib/**/*.rb"
   - "gems/boto-rb-data/lib/**/*.rb"
   - "gems/boto-rb-storage/lib/boto/plugins/storage.rb"
+  - "gems/boto-rb-oidc/lib/boto/authentication/**/*.rb"
 ---
 
 # Caminho quente do core

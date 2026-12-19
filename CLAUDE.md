@@ -190,6 +190,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `"campo:file{image/png,image/jpeg}"` no schema; `storage <projeto>
   [s3|r2]` escreve o `config/storage.yml`, as linhas `app.storage` dos
   ambientes e as gems no Gemfile do projeto)
+  (`oidc-login <projeto> <provedor>`: `Sessions::Start`, `Callback` e
+  `Destroy` com testes que usam um dublê do helper `oidc`; recusa projeto sem
+  `boto-rb-oidc` no Gemfile, sem `:sessions` ou sem `:oidc`; proposta 0073)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -256,6 +259,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   servido e `input` depreciado, lista os kits de UI ativos e falha com
   `asset_path` de um nome não servido no layout (`missing_asset`) e com
   erro do registro (seletor repetido, view sem template), um arquivo por aviso em `warnings/`;
+  avisa sobre cada `weakened_options` dos provedores do `:oidc` (monta o
+  plugin sem `start`) e sobre `<form>` cuja action é a rota de login
+  (`/login...`, barrado pelo `form-action 'self'`);
   avisa sobre `config/master.key` que o git não ignora e credentials que a
   chave local não abre; falha com `config/storage.yml` em library ou spa,
   estrutura ou `Mirror` inválidos, tipo de serviço sem a gem declarada e
@@ -410,6 +416,8 @@ boto/
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
 │   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
 │   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
+│   ├── boto-rb-oauth2/   # cliente OAuth 2.0: HttpClient (Async), autorização com PKCE, Profile, :oauth2_clients, FakeServer
+│   ├── boto-rb-oidc/     # plugin :oidc e helper oidc, estratégia :oidc do :auth, discovery, JWKS, id_token, FakeProvider
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra; orm/: boto-rb-data x Sequel x ActiveRecord (suíte própria, fora da CI)
 ├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
@@ -459,7 +467,10 @@ boto/
   `redirects`, levanta em development e test). O OpenAPI ganha o `303` com
   `x-boto-redirect`; `call_endpoint`/`Builder#invoke` recebem um
   `Boto::Endpoint::Redirect` sem seguir; o cliente TypeScript devolve
-  `{ redirect }` (`null` no navegador, que esconde o `Location`).
+  `{ redirect }` (`null` no navegador, que esconde o `Location`). Para fora
+  do site, só um objeto com `boto_redirect_location` (o
+  `Boto::OAuth2::ExternalUrl`), mandado sem o `SCRIPT_NAME`; uma String
+  externa segue recusada.
 - **Formulário HTML** (proposta 0066): `body Schema, form: true` aceita
   `application/x-www-form-urlencoded` além de JSON (`Boto::FormBody`, mesma
   coerção e 422, 400 malformado, 413 acima de 1 MiB), reaproveita o
@@ -741,7 +752,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - `rate_limit` -> `:rate_limit` (memória ou Redis).
   - `filter_parameters` -> o `:telemetry` mascara na query (log e trace)
     nomes com password, secret, token, authorization, api_key, cookie e
-    session (`filter:` acrescenta); corpo e headers nunca entram.
+    session, e exatamente `code` e `state` (`filter:` acrescenta); corpo e headers nunca entram.
   - `force_ssl` -> respeita `X-Forwarded-Proto` (TLS termina no ingress).
 - **Exemplo:**
   ```ruby
@@ -802,6 +813,38 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     hash), `app.plugin(:auth).issue_token(claims, expires_in:)` (assina com o
     `:jwt` do projeto), `Boto::Security::Token.issue`/`.random`.
     `app.plugin(name)` vem do `ProjectContext`.
+  - **Esquema no app:** `Boto::Authentication#attach(app)` roda no boot
+    (rotas já existem) e `#unauthorized(env)` monta a recusa (padrão: o 401
+    de sempre).
+- **OIDC e OAuth 2.0 (proposta 0073, gems `boto-rb-oidc` e
+  `boto-rb-oauth2`):** guia em `site/guide/oidc.md`.
+  - **Login:** `plugin.use :oidc, providers: { nome: { issuer:,
+    client_id:, client_secret:, redirect_uri: } }` (exige `:sessions`;
+    `redirect_uri` obrigatório; provedor só OAuth 2.0 com `oauth2:` e um
+    `Boto::OAuth2::Profile`). Opções validadas no boot (`ProviderConfig`,
+    erro cita a opção, nunca o valor); as que enfraquecem viram
+    `weakened_options` (aviso no boot e no `boto check`). Discovery e JWKS
+    no `start`; provedor fora do ar não para o boot (nova tentativa a cada
+    30 s, health `oidc` em 503). Helper `oidc` no endpoint:
+    `authorization_url(provider, return_to:)`, `complete(provider,
+    **params)` -> `Boto::OAuth2::Identity`, `sign_in(**dados)`,
+    `sign_out(provider:, return_to:)`, `refresh(provider)`. Falha é
+    `Boto::OAuth2::LoginError` (401 sem detalhe). O login fica em
+    `boto.oidc` e o fluxo pendente em `boto.oidc.flow.<provedor>`.
+    `keep_tokens: true` põe os tokens no cookie (limite de 4096 bytes).
+  - **Quem está logado:** `:auth, strategy: :oidc, login_path:` lê a
+    sessão (principal com chaves Symbol, sem os tokens); sem login, HTML
+    recebe 303 para `login_path?return_to=`, o resto 401 com
+    `X-Boto-Login`, que o runtime da `boto-rb-web` segue.
+  - **Bearer:** `issuer:` (ou `issuer_template:` + `tenants:`) e
+    `audience:` validam access tokens sem HTTP por request (só a renovação
+    do JWKS por `kid` novo); OpenAPI `openIdConnect`.
+  - **Client credentials:** `plugin.use :oauth2_clients` e
+    `oauth2_token(:nome)` em endpoint, operation e middleware.
+  - Todo HTTP pelo `Boto::OAuth2::HttpClient` (hosts permitidos, `https`
+    fora de localhost em development/test). Testes com
+    `Boto::Oidc::Testing::FakeProvider`; integração com Keycloak na CI
+    (`BOTO_TEST_KEYCLOAK_URL`).
 - **Nunca escrever primitivas de criptografia próprias:** usar OpenSSL,
   `Rack::Utils.secure_compare` e, onde fizer sentido, reaproveitar código
   auditado como o `rack-protection`.
@@ -862,8 +905,8 @@ planos em `docs/plans/`.
   `boto-rb-storage` e `boto-rb-storage-s3`) e o fuso horário da aplicação
   (proposta 0072, plano concluído) e o builder completo com escrita em lote
   (proposta 0075, plano concluído) e os prepared statements no PostgreSQL
-  (proposta 0076, plano concluído). Depois da 3.0, o OIDC
-  (proposta 0073, plano aprovado: `boto-rb-oauth2` e `boto-rb-oidc`).
+  (proposta 0076, plano concluído) e o OIDC e OAuth 2.0 (proposta 0073,
+  plano concluído: `boto-rb-oauth2` e `boto-rb-oidc`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

@@ -2,6 +2,8 @@
 paths:
   - "gems/boto-rb-security/lib/**/*.rb"
   - "gems/boto-rb-redis/lib/**/*.rb"
+  - "gems/boto-rb-oauth2/lib/**/*.rb"
+  - "gems/boto-rb-oidc/lib/**/*.rb"
   - "gems/boto-rb-web/lib/boto/web/snapshot.rb"
   - "gems/boto-rb-web/lib/boto/web/snapshot/**/*.rb"
   - "gems/boto-rb-web/lib/boto/web/secret_key.rb"
