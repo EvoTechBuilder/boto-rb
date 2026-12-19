@@ -150,8 +150,8 @@ class IdTokenTest < Minitest::Test
     refute_includes error.message, token.split(".").last
   end
 
-  def test_constructor_refuses_none_and_hmac_algorithms
-    %w[none NONE HS256 hs512].each do |algorithm|
+  def test_constructor_refuses_none_and_unknown_algorithms
+    %w[none NONE hs512].each do |algorithm|
       error = assert_raises(ArgumentError) { verifier(algorithms: ["RS256", algorithm]) }
       assert_match(/refused/, error.message)
     end

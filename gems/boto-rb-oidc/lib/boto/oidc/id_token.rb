@@ -10,8 +10,11 @@ module Boto
     class IdToken
       DEFAULT_ALGORITHMS = %w[RS256].freeze
       DEFAULT_TRUSTED_AUDIENCES = [].freeze
-      # Asymmetric only: "none" and HS* (a public key used as an HMAC secret) never pass this check.
+      # The algorithms the JWKS keys sign with. "none" is never accepted; HS* is apart, with the client_secret only.
       ASYMMETRIC_ALGORITHM = /\A(?:RS|PS|ES)(?:256|384|512)\z|\AEdDSA\z/
+      # OIDC Core 10.1: the MAC key is the client_secret, so a JWKS key can never be the HMAC secret.
+      HMAC_ALGORITHM = /\AHS(?:256|384|512)\z/
+      BITS_PER_BYTE = 8
       DEFAULT_LEEWAY = 30
       # OIDC Core 2: sub is a case-sensitive string of at most 255 ASCII characters.
       SUBJECT_FORMAT = /\A[\x20-\x7E]{1,255}\z/
@@ -21,15 +24,20 @@ module Boto
       # The Boto checks run below, with the injected clock; the gem's own time checks would read Time.now.
       GEM_TIME_CHECKS = { verify_expiration: false, verify_not_before: false }.freeze
 
+      # The client_secret is a key: the default inspect would print it.
+      def inspect = "#<#{self.class.name}>"
+
       # claim_map: its require_claims are checked too; check_azp: confirms azp when there is more than one audience.
       # trusted_audiences: the other audiences a token may carry besides the client's own.
+      # client_secret: the MAC key of HS256/HS384/HS512 id_tokens, never printed.
       def initialize(key_set:, issuer_check:, audience:, trusted_audiences: DEFAULT_TRUSTED_AUDIENCES,
                      algorithms: DEFAULT_ALGORITHMS, leeway: DEFAULT_LEEWAY, check_azp: true, max_age: nil,
-                     claim_map: nil, clock: Time)
+                     claim_map: nil, client_secret: nil, clock: Time)
         @key_set = key_set
         @issuer_check = issuer_check
         @audience = validate_audience(audience)
         @trusted_audiences = validate_trusted_audiences(trusted_audiences)
+        @client_secret = validate_client_secret(client_secret)
         @algorithms = validate_algorithms(algorithms)
         @leeway = validate_seconds(leeway, :leeway)
         @max_age = max_age.nil? ? nil : validate_seconds(max_age, :max_age)
@@ -64,7 +72,7 @@ module Boto
         algorithm = header["alg"]
         reject("algorithm is not accepted") unless @algorithms.include?(algorithm)
 
-        payload, = JWT.decode(token, signing_key(header["kid"]), true, algorithms: [algorithm], **GEM_TIME_CHECKS)
+        payload, = JWT.decode(token, verification_key(header), true, algorithms: [algorithm], **GEM_TIME_CHECKS)
         reject("payload is not an object") unless payload.is_a?(Hash)
         [payload, algorithm]
       rescue JWT::DecodeError
@@ -82,6 +90,13 @@ module Boto
         header
       rescue JWT::DecodeError
         reject("is malformed")
+      end
+
+      # HS* uses the client_secret alone: the KeySet is not consulted, so no JWKS key can be the HMAC secret.
+      def verification_key(header)
+        return @client_secret if HMAC_ALGORITHM.match?(header["alg"])
+
+        signing_key(header["kid"])
       end
 
       def signing_key(kid)
@@ -191,16 +206,39 @@ module Boto
         audiences.map { |audience| audience.dup.freeze }.freeze
       end
 
+      def validate_client_secret(secret)
+        raise ArgumentError, "client_secret must be a String" unless secret.nil? || secret.is_a?(String)
+
+        secret&.dup&.freeze
+      end
+
       def validate_algorithms(algorithms)
         unless algorithms.is_a?(Array) && !algorithms.empty? && algorithms.all?(String)
           raise ArgumentError, "algorithms must be a non-empty Array of Strings"
         end
 
-        refused = algorithms.grep_v(ASYMMETRIC_ALGORITHM)
-        raise ArgumentError, "id_token algorithm #{refused.first} is refused: use RS, PS, ES or EdDSA" if refused.any?
-
+        algorithms.each { |algorithm| check_algorithm(algorithm) }
         algorithms.map { |algorithm| algorithm.dup.freeze }.freeze
       end
+
+      def check_algorithm(algorithm)
+        return if ASYMMETRIC_ALGORITHM.match?(algorithm)
+        return check_hmac_algorithm(algorithm) if HMAC_ALGORITHM.match?(algorithm)
+
+        raise ArgumentError, "id_token algorithm #{algorithm} is refused: use RS, PS, ES or EdDSA"
+      end
+
+      # The secret must be at least as long as the hash: a shorter MAC key weakens the signature.
+      def check_hmac_algorithm(algorithm)
+        raise ArgumentError, "id_token algorithm #{algorithm} needs client_secret" unless @client_secret
+
+        minimum = hmac_minimum_bytes(algorithm)
+        return if @client_secret.bytesize >= minimum
+
+        raise ArgumentError, "id_token algorithm #{algorithm} needs a client_secret of at least #{minimum} bytes"
+      end
+
+      def hmac_minimum_bytes(algorithm) = algorithm.delete_prefix("HS").to_i / BITS_PER_BYTE
 
       def validate_seconds(value, option)
         raise ArgumentError, "#{option} must be an Integer >= 0" unless value.is_a?(Integer) && value >= 0
