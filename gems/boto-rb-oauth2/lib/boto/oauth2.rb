@@ -17,3 +17,5 @@ loader.inflector.inflect("oauth2" => "OAuth2")
 # Loaded by require_relative above, and version.rb defines VERSION rather than a constant named Version.
 loader.ignore("#{__dir__}/oauth2/errors.rb", "#{__dir__}/oauth2/version.rb")
 loader.setup
+
+[Boto::Operation, Boto::Endpoint, Boto::Middleware].each { it.include(Boto::OAuth2::Accessors) }
