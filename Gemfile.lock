@@ -33,6 +33,7 @@ PATH
     boto-rb-oauth2 (2.6.0)
       async-http (~> 0.105)
       boto-rb (= 2.6.0)
+      jwt (~> 3.0)
       zeitwerk (~> 2.7)
 
 PATH

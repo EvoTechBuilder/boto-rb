@@ -19,5 +19,6 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "async-http", "~> 0.105"
   spec.add_dependency "boto-rb", "= #{Boto::OAuth2::VERSION}"
+  spec.add_dependency "jwt", "~> 3.0"
   spec.add_dependency "zeitwerk", "~> 2.7"
 end
