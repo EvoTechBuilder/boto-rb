@@ -58,6 +58,24 @@ module Boto
           assert_equal 404, Rack::MockRequest.new(@fake).get("/nada").status
         end
 
+        def test_served_api_answers_a_bearer_token_the_server_issued
+          @fake.serve_api("/user", { "id" => 1 })
+          token = @fake.issue_access_token
+          response = @transport.get("https://api.example.com/user", headers: { "authorization" => "Bearer #{token}" })
+
+          assert_equal 200, response.status
+          assert_equal({ "id" => 1 }, response.body)
+        end
+
+        def test_served_api_refuses_a_missing_or_unknown_token
+          @fake.serve_api("/user", { "id" => 1 })
+
+          assert_equal 401, @transport.get("https://api.example.com/user").status
+          forged = { "authorization" => "Bearer nope" }
+
+          assert_equal 401, @transport.get("https://api.example.com/user", headers: forged).status
+        end
+
         private
 
         def authorize(state:)

@@ -12,7 +12,8 @@ module Boto
     module Testing
       # A provider in Rack, with no network. The authorization endpoint approves at once, or refuses once when
       # fail_next(:authorize, ...) is set; the token endpoint checks the client, the code (single use, redirect_uri)
-      # and the PKCE verifier, or answers an error once when fail_next(:token, ...) is set.
+      # and the PKCE verifier, or answers an error once when fail_next(:token, ...) is set. serve_api answers GET
+      # for a path, but only with a Bearer token the token endpoint issued.
       class FakeServer
         AUTHORIZE_URL = "https://provider.test/authorize"
         TOKEN_URL = "https://provider.test/token"
@@ -22,12 +23,15 @@ module Boto
         TOKEN_PATH = "/token"
         FOUND = 302
         BAD_REQUEST = 400
+        UNAUTHORIZED = 401
         NOT_FOUND = 404
+        OK = 200
         CODE_BYTES = 32
         ACCESS_TOKEN_BYTES = 32
         EXPIRES_IN = 3600
         JSON_TYPE = "application/json"
         BASIC_PREFIX = "Basic "
+        BEARER_PREFIX = "Bearer "
         AUTHORIZATION_ENV = "HTTP_AUTHORIZATION"
 
         def initialize(client_id:, client_secret:, redirect_uri:, random: SecureRandom)
@@ -37,6 +41,8 @@ module Boto
           @random = random
           @codes = {}
           @failures = {}
+          @api = {}
+          @access_tokens = {}
         end
 
         def call(env)
@@ -44,7 +50,7 @@ module Boto
           case [request.request_method, request.path_info]
           when [GET, AUTHORIZE_PATH] then authorize(request.GET)
           when [POST, TOKEN_PATH] then token(request)
-          else json(NOT_FOUND, "error" => "not_found")
+          else api(request)
           end
         end
 
@@ -52,9 +58,31 @@ module Boto
           @failures[endpoint] = error.to_s
         end
 
+        def serve_api(path, body)
+          @api[path] = body
+        end
+
+        # A token the API accepts, as the token endpoint would issue it.
+        def issue_access_token
+          @random.urlsafe_base64(ACCESS_TOKEN_BYTES).tap { |token| @access_tokens[token] = true }
+        end
+
         def transport = RackTransport.new(self)
 
         private
+
+        def api(request)
+          path = request.path_info
+          return json(NOT_FOUND, "error" => "not_found") unless request.request_method == GET && @api.key?(path)
+          return json(UNAUTHORIZED, "error" => "invalid_token") unless @access_tokens.key?(bearer(request))
+
+          json(OK, @api.fetch(path))
+        end
+
+        def bearer(request)
+          header = request.get_header(AUTHORIZATION_ENV).to_s
+          header.delete_prefix(BEARER_PREFIX) if header.start_with?(BEARER_PREFIX)
+        end
 
         def authorize(query)
           return json(BAD_REQUEST, "error" => "invalid_request") unless authorize_request_valid?(query)
@@ -85,7 +113,7 @@ module Boto
           grant = @codes.delete(form["code"])
           return json(BAD_REQUEST, "error" => "invalid_grant") unless grant_valid?(grant, form)
 
-          json(200, token_body)
+          json(OK, token_body)
         end
 
         def client_authenticated?(request, form)
@@ -116,7 +144,7 @@ module Boto
         end
 
         def token_body
-          { "access_token" => @random.urlsafe_base64(ACCESS_TOKEN_BYTES), "token_type" => "Bearer",
+          { "access_token" => issue_access_token, "token_type" => "Bearer",
             "expires_in" => EXPIRES_IN }
         end
 

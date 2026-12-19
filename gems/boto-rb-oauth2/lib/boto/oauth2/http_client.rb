@@ -43,6 +43,11 @@ module Boto
         perform(url, :post, headers.merge(CONTENT_TYPE => FORM_TYPE), URI.encode_www_form(form))
       end
 
+      # The rule check_destination! applies, asked at boot so a URL the client would refuse fails there.
+      def allows_scheme?(uri)
+        uri.scheme == HTTPS_SCHEME || insecure_allowed?(uri)
+      end
+
       private
 
       # The checks run before Sync, so a refused URL never opens a connection.
@@ -54,7 +59,7 @@ module Boto
 
       def check_destination!(uri)
         raise HostNotAllowed, "host #{uri.host} is not in the provider's hosts" unless @hosts.include?(uri.host)
-        raise InsecureUrl, "url must use https" unless uri.scheme == HTTPS_SCHEME || insecure_allowed?(uri)
+        raise InsecureUrl, "url must use https" unless allows_scheme?(uri)
       end
 
       def insecure_allowed?(uri)
