@@ -53,6 +53,7 @@ module Boto
     REDIRECT_DEFAULT_STATUS = 303
     REDIRECT_STATUS_MESSAGE = "redirect status must be 302, 303, 307 or 308, not %<value>s"
     REDIRECT_LOCATION_MESSAGE = "redirect location %<value>s must be a path of this site (no //, /\\, control chars)"
+    REDIRECT_EXTERNAL_MESSAGE = "redirect location %<value>s from an object must be a String without control chars"
     REDIRECT_UNSAFE_PREFIXES = ["//", "/\\"].freeze
     REDIRECT_CONTROL_PATTERN = /[[:cntrl:]]/
     RateLimitRule = Data.define(:limit, :period, :key)

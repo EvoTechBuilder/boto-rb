@@ -53,6 +53,26 @@ module RedirectShop
       redirect_to "/board"
     end
   end
+
+  Target = Data.define(:boto_redirect_location)
+
+  class Outside < Boto::Endpoint
+    get "/outside"
+    redirects
+
+    def call = redirect_to(RedirectShop::Target.new(boto_redirect_location: "https://idp.example/login"))
+  end
+
+  class Leave < Boto::Endpoint
+    post "/leave"
+    redirects
+    sets_cookie :session_token
+
+    def call
+      set_cookie :session_token, "abc"
+      redirect_to RedirectShop::Target.new(boto_redirect_location: "https://idp.example/logout")
+    end
+  end
 end
 
 module Boto
@@ -145,6 +165,54 @@ module Boto
 
       assert_equal 303, response.status
       assert_equal "/after", response.headers["location"]
+    end
+
+    def test_object_location_goes_out_as_it_is
+      response = Rack::MockRequest.new(app_for("production")).get("/outside", "SCRIPT_NAME" => "/kitchen")
+
+      assert_equal 303, response.status
+      assert_equal "https://idp.example/login", response.headers["location"]
+    end
+
+    def test_object_location_keeps_the_set_cookie_of_the_endpoint
+      response = Rack::MockRequest.new(app_for("production")).post("/leave")
+
+      assert_equal "https://idp.example/logout", response.headers["location"]
+      assert_includes Array(response.headers["set-cookie"]).first, "session_token=abc"
+    end
+
+    def test_invoke_hands_the_external_redirect_to_the_caller
+      builder = nil
+      app_for("production", extensions: [->(kept) { builder = kept }])
+
+      redirect = builder.invoke(RedirectShop::Outside, env_for("/outside"))
+
+      assert_instance_of Boto::Endpoint::Redirect, redirect
+      assert_equal "https://idp.example/login", redirect.location
+      assert_equal 303, redirect.status
+    end
+
+    def test_object_without_the_method_raises
+      bind("production")
+
+      assert_raises(ArgumentError) { Boto::Endpoint::Redirect.new(location: Object.new, status: 303) }
+    end
+
+    def test_object_location_with_control_chars_raises
+      bind("production")
+      target = RedirectShop::Target.new(boto_redirect_location: "https://idp.example/\r\nSet-Cookie: x=1")
+
+      assert_raises(ArgumentError) { Boto::Endpoint::Redirect.new(location: target, status: 303) }
+    end
+
+    def test_object_location_is_marked_external
+      bind("production")
+
+      redirect = Boto::Endpoint::Redirect.new(location: RedirectShop::Target.new(boto_redirect_location: "https://idp.example"),
+                                              status: 303)
+
+      assert redirect.external
+      assert_equal "https://idp.example", redirect.location
     end
 
     private

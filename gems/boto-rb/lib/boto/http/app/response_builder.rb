@@ -18,8 +18,15 @@ module Boto
       end
 
       # The Location carries the SCRIPT_NAME the request came in under: a gateway mounts the project under /<name>.
+      # An external location is sent as it is, since it does not live under the project.
       def redirect_response(redirect, env)
-        [redirect.status, { LOCATION_HEADER => env[SCRIPT_NAME_KEY].to_s + redirect.location }, []]
+        [redirect.status, { LOCATION_HEADER => redirect_location(redirect, env) }, []]
+      end
+
+      def redirect_location(redirect, env)
+        return redirect.location if redirect.external
+
+        env[SCRIPT_NAME_KEY].to_s + redirect.location
       end
 
       # The payload the endpoint's returns declares (a Hash or an Array); without returns, the value as it is.
