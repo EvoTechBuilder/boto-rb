@@ -23,6 +23,7 @@ module Boto
       TOKEN_DETAIL = "invalid CSRF token"
       ORIGIN_DETAIL = "cross-site request"
       MISSING_SESSION = "csrf: declare plugin.use :sessions before :csrf in config/plugins.rb"
+      RACK_INPUT = "rack.input"
 
       class << self
         # The masked token for a page. The session's token is created the first time a page asks for it.
@@ -84,12 +85,18 @@ module Boto
         app.call(env)
       end
 
+      # The multipart field is read under the project's `app.uploads max_size:`, as the endpoint would read it.
+      def attach(app)
+        @upload_max_size = app.upload_max_size
+      end
+
       private
 
       def configure(origin_check: true)
         raise ArgumentError, "csrf: origin_check must be true or false" unless [true, false].include?(origin_check)
 
         @origin_check = origin_check
+        @upload_max_size = Boto::Configuration::DEFAULT_UPLOAD_MAX_SIZE
       end
 
       def forbidden(detail) = Boto::Error::Forbidden.new(detail).to_response
@@ -100,7 +107,26 @@ module Boto
 
       # The header wins; the form field serves plain HTML forms (urlencoded or multipart).
       def presented_token(env)
-        env[HEADER] || Rack::Request.new(env).POST[FIELD]
+        env[HEADER] || form_token(env)
+      end
+
+      # Each form goes through Boto's own size limit, never Rack's (10 GiB of tempfiles for multipart), so a
+      # request without a token cannot fill the disk before its 403.
+      def form_token(env)
+        content_type = env["CONTENT_TYPE"]
+        return Boto::FormBody.parse(env)[FIELD] if Boto::FormBody.form_content_type?(content_type)
+        return unless multipart?(content_type)
+
+        raise Boto::Error::PayloadTooLarge if env["CONTENT_LENGTH"].to_i > @upload_max_size
+
+        env[RACK_INPUT] = Boto::MultipartBody::LimitedInput.new(env[RACK_INPUT], @upload_max_size)
+        Rack::Request.new(env).POST[FIELD]
+      rescue Rack::BadRequest, EOFError
+        raise Boto::Error::BadRequest, Boto::MultipartBody::BAD_BODY_MESSAGE
+      end
+
+      def multipart?(content_type)
+        content_type.to_s.partition(";").first.strip.downcase == Boto::MultipartBody::MEDIA_TYPE
       end
 
       # The Origin header is checked first; the Referer only when the browser sent no Origin.

@@ -12,6 +12,7 @@ class Boto::Plugins::CsrfTest < Minitest::Test
   FORM = "application/x-www-form-urlencoded"
   BOUNDARY = "BotoBoundary"
   TOKEN_HEADER = "HTTP_X_CSRF_TOKEN"
+  SMALL_LIMIT = 1024
 
   def test_scope_and_plugin_name
     assert_equal :endpoint, CSRF.scope
@@ -60,6 +61,30 @@ class Boto::Plugins::CsrfTest < Minitest::Test
     headers = { "CONTENT_TYPE" => "multipart/form-data; boundary=#{BOUNDARY}" }
 
     assert_equal 200, status_of(env_for(session: session, input: input, headers: headers))
+  end
+
+  def test_a_multipart_body_declared_above_the_upload_limit_is_refused_unread
+    input = Object.new.tap { |io| io.define_singleton_method(:read) { |*| flunk "the body was read" } }
+    env = env_for(headers: { "CONTENT_TYPE" => "multipart/form-data; boundary=#{BOUNDARY}" })
+    env["rack.input"] = input
+    env["CONTENT_LENGTH"] = (SMALL_LIMIT + 1).to_s
+
+    assert_raises(Boto::Error::PayloadTooLarge) { status_of(env, small_plugin) }
+  end
+
+  def test_a_multipart_body_without_length_stops_at_the_upload_limit
+    input = ["--#{BOUNDARY}", %(Content-Disposition: form-data; name="file"; filename="a.bin"), "",
+             "x" * (SMALL_LIMIT * 4), "--#{BOUNDARY}--", ""].join("\r\n")
+    env = env_for(input: input, headers: { "CONTENT_TYPE" => "multipart/form-data; boundary=#{BOUNDARY}" })
+    env.delete("CONTENT_LENGTH")
+
+    assert_raises(Boto::Error::PayloadTooLarge) { status_of(env, small_plugin) }
+  end
+
+  def test_an_urlencoded_body_above_the_form_limit_is_refused
+    input = "title=#{'x' * Boto::RequestBody::DEFAULT_LIMIT}"
+
+    assert_raises(Boto::Error::PayloadTooLarge) { status_of(env_for(input: input, headers: { "CONTENT_TYPE" => FORM })) }
   end
 
   def test_safe_methods_pass_without_token
@@ -140,6 +165,8 @@ class Boto::Plugins::CsrfTest < Minitest::Test
   private
 
   def build(**) = CSRF.new(env_name: "test", **)
+
+  def small_plugin = build.tap { it.attach(Struct.new(:upload_max_size).new(SMALL_LIMIT)) }
 
   def status_of(env, plugin = build) = plugin.call(env, PASS_APP).first
 

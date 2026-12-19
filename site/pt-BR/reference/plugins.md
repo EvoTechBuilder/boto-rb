@@ -324,7 +324,7 @@ O cookie é `HttpOnly` e `Path=/`, e leva os atributos `SameSite` e `Secure`. Um
 
 **Gem:** `boto-rb-security`. **Escopo:** endpoint. Roda depois do roteamento e aceita `skip :csrf` no endpoint. Precisa de `:sessions` declarado antes dele em `config/plugins.rb`; sem ele, a requisição levanta um erro.
 
-Bloqueia as requisições que alteram estado (`POST`, `PUT`, `PATCH` e `DELETE`) sem o token da sessão. O token fica na sessão, e cada página mostra uma cópia mascarada dele (`Boto::Plugins::Csrf.token(env)`). A requisição leva o token no header `X-CSRF-Token`, ou no campo `authenticity_token` de um formulário. Sem um token válido, responde `403` com o detalhe `invalid CSRF token`.
+Bloqueia as requisições que alteram estado (`POST`, `PUT`, `PATCH` e `DELETE`) sem o token da sessão. O token fica na sessão, e cada página mostra uma cópia mascarada dele (`Boto::Plugins::Csrf.token(env)`). A requisição leva o token no header `X-CSRF-Token`, ou no campo `authenticity_token` de um formulário. Sem um token válido, responde `403` com o detalhe `invalid CSRF token`. O formulário é lido com os mesmos limites do endpoint: um corpo urlencoded acima de 1 MiB ou multipart acima do `app.uploads max_size:` recebe `413`, e um multipart malformado recebe `400`, antes da conferência do token.
 
 ```ruby
 plugin.use :csrf

@@ -53,7 +53,7 @@ module Boto
     VERSION_MISSING_MESSAGE = "api_version :%<name>s has no endpoints (found: %<found>s)"
     VERSION_PREFIX_MESSAGE = "route %<path>s already starts with %<prefix>s; the folder adds it, declare %<rest>s"
 
-    attr_reader :title, :services, :frontends, :port, :env
+    attr_reader :title, :services, :frontends, :port, :env, :upload_max_size
 
     def_delegator :@stream_response, :observer, :stream_observer
     def_delegator :@stream_response, :observer=, :stream_observer=
@@ -84,6 +84,7 @@ module Boto
       @services = services.dup.freeze
       @frontends = frontends.dup.freeze
       @title = namespace.name.freeze
+      @upload_max_size = upload_max_size
       @on_error = method(:error_response)
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @plugin_wrapper = plugins.find { |plugin| plugin.respond_to?(:wrap_plugin) }

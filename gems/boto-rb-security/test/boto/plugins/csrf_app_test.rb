@@ -48,13 +48,27 @@ class Boto::Plugins::CsrfAppTest < Minitest::Test
     assert_equal 200, post(app, "/orders", cookie_of(page), TOKEN_HEADER => page.body).status
   end
 
+  def test_a_large_multipart_body_without_a_token_is_too_large_under_the_app_upload_limit
+    app = build_app(upload_max_size: 1024).tap(&:start) # start hands the app (and its limit) to the plugins
+    input = ["--B", %(Content-Disposition: form-data; name="file"; filename="a.bin"), "", "x" * 4096, "--B--", ""]
+    headers = { "CONTENT_TYPE" => "multipart/form-data; boundary=B", input: input.join("\r\n") }
+
+    assert_equal 413, post(app, "/orders", session_of(app), headers).status
+  end
+
+  def test_a_malformed_multipart_body_without_a_token_is_a_bad_request
+    headers = { "CONTENT_TYPE" => "multipart/form-data; boundary=B", input: "not multipart" }
+
+    assert_equal 400, post(build_app, "/orders", session_of(build_app), headers).status
+  end
+
   private
 
-  def build_app
+  def build_app(**)
     sessions = Boto::Plugins::Sessions.new(env_name: "test", env: { "BOTO_SECRET_KEY" => SECRET }, secure: false)
     csrf = Boto::Plugins::Csrf.new(env_name: "test")
     Boto::App.new(namespace: CsrfAppTestRoutes, plugins: [sessions, csrf], middlewares: [[CsrfAppTestRoutes::Page, {}]],
-                  env_name: "test", error_output: StringIO.new)
+                  env_name: "test", error_output: StringIO.new, **)
   end
 
   def session_of(app) = cookie_of(Rack::MockRequest.new(app).get("/page"))
