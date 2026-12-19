@@ -4,6 +4,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-19
+
+### Fixed
+
+- The gems of 3.0.0 were not published: its tag ran the CI on a commit with two failing tests (the Keycloak `prompt=none` integration test passed an `ExternalUrl` to `Net::HTTP`, and the allocation ceiling of `values` had no room for a CI cell). 3.0.1 has the code of 3.0.0 with those tests fixed, and is the first 3.0 release on RubyGems.
+
 ## [3.0.0] - 2026-12-19
 
 ### Added
