@@ -36,6 +36,13 @@ module Boto
         assert_equal s256(pending["code_verifier"]), query["code_challenge"]
       end
 
+      def test_discard_ends_the_pending_login
+        authorization.start(@session)
+        authorization.discard(@session)
+
+        assert_empty @session
+      end
+
       def test_start_returns_an_external_url_for_redirect_to
         assert_kind_of ExternalUrl, authorization.start(@session)
       end

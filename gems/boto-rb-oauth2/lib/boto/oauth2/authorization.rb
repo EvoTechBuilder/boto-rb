@@ -58,6 +58,9 @@ module Boto
         ExternalUrl.build(authorize_url(request_params(state, pkce, extra_params)))
       end
 
+      # Ends the pending login without the callback, for a check the caller runs before the exchange.
+      def discard(session) = session.delete(@session_key)
+
       def complete(session, params)
         pending = session.delete(@session_key)
         check_pending!(pending, params["state"])
