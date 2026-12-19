@@ -21,6 +21,15 @@ class Boto::CLI::Warnings::SecretStateTest < Minitest::Test
     assert_includes warnings.first, "declares the state :api_key"
   end
 
+  def test_states_named_with_a_token_are_pointed_out
+    %i[access_token refresh_token id_token].each do |name|
+      warnings = warnings_for("components/auth.rb" => "class Auth < Boto::Component\n  state :#{name}, String\nend\n")
+
+      assert_equal 1, warnings.size, "expected #{name} to be pointed out"
+      assert_includes warnings.first, "declares the state :#{name}"
+    end
+  end
+
   def test_an_ordinary_state_is_not_pointed_out
     assert_empty warnings_for("components/cart.rb" => "class Cart < Boto::Component\n  state :count, Integer\nend\n")
   end

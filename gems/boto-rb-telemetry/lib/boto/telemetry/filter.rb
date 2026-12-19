@@ -9,6 +9,8 @@ module Boto
       FILTERED = "[FILTERED]"
       DEFAULT_TERMS = %w[password passwd secret token authorization api_key apikey cookie session
                          x-amz-signature x-amz-credential].freeze
+      # Whole names only: "code" inside the defaults would also mask zipcode and encode.
+      EXACT_TERMS = %w[code state].freeze
       PARAM_SEPARATOR = "&"
       VALUE_SEPARATOR = "="
 
@@ -17,7 +19,8 @@ module Boto
       end
 
       def filtered?(name)
-        @pattern.match?(normalize(decode(name)))
+        normalized = normalize(decode(name))
+        EXACT_TERMS.include?(normalized) || @pattern.match?(normalized)
       end
 
       def query(string)

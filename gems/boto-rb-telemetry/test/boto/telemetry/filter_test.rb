@@ -69,4 +69,29 @@ class FilterTest < Minitest::Test
   def test_keeps_a_trailing_separator
     assert_equal "a=1&", @filter.query("a=1&")
   end
+
+  def test_masks_code_and_state_by_exact_name
+    assert_equal "code=[FILTERED]&state=[FILTERED]", @filter.query("code=abc&state=xyz")
+    assert @filter.filtered?("CODE")
+    assert @filter.filtered?("State")
+  end
+
+  def test_exact_terms_do_not_match_inside_other_names
+    %w[zipcode encode estate codec states].each do |name|
+      refute @filter.filtered?(name), "expected #{name} to stay"
+    end
+    assert_equal "zipcode=1&estate=2", @filter.query("zipcode=1&estate=2")
+  end
+
+  def test_default_terms_still_match_inside_names
+    assert @filter.filtered?("api_token_x")
+    assert_equal "api_token_x=[FILTERED]", @filter.query("api_token_x=abc")
+  end
+
+  def test_extra_terms_do_not_make_exact_terms_match_inside_names
+    filter = Boto::Telemetry::Filter.new(extra: %w[cpf])
+
+    refute filter.filtered?("zipcode")
+    assert filter.filtered?("code")
+  end
 end
