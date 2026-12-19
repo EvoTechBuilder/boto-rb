@@ -15,9 +15,10 @@ module Boto
       NO_LOGIN = "no login of provider %<provider>s is signed in"
       NO_REFRESH_TOKEN = "the signed-in login of provider %<provider>s has no refresh_token"
 
-      def initialize(plugin:, session:)
+      def initialize(plugin:, session:, script_name: "")
         @plugin = plugin
         @session = session
+        @script_name = script_name
         @identity = nil
       end
 
@@ -36,8 +37,13 @@ module Boto
         session_login.sign_in(@session, **fields)
       end
 
-      def sign_out(return_to: nil)
-        session_login.sign_out(@session, return_to:) || @plugin.return_to_default
+      # With provider, the URL of its end session when the discovery announces one, else the local path. The id_token
+      # is read before the session is cleared.
+      def sign_out(provider: nil, return_to: nil)
+        logout = provider && logout_for(provider)
+        id_token = logout && current_login(provider)&.dig("tokens", "id_token")
+        path = session_login.sign_out(@session, return_to:) || @plugin.return_to_default
+        logout ? logout.url(return_to: path, id_token:) : path
       end
 
       # Renews the access token kept in the session. The refresh_token stays when the provider sends none back.
@@ -69,10 +75,20 @@ module Boto
       def session_login = @plugin.session_login
 
       def signed_in(provider)
-        login = session_login.current(@session)
-        return login if login && login["provider"] == provider.to_s
+        current_login(provider) or raise(RefreshError, format(NO_LOGIN, provider:))
+      end
 
-        raise RefreshError, format(NO_LOGIN, provider:)
+      def current_login(provider)
+        login = session_login.current(@session)
+        login if login && login["provider"] == provider.to_s
+      end
+
+      # A provider that is not loaded yet, or an OAuth 2.0 one (no discovery), has no end session: the logout is local.
+      def logout_for(provider)
+        slot = slot_for(provider)
+        loaded = slot.loaded
+        endpoint = loaded.document.end_session_endpoint if loaded.respond_to?(:document)
+        endpoint && Logout.new(config: slot.config, endpoint:, script_name: @script_name)
       end
 
       def refresh_token_of(login, provider)

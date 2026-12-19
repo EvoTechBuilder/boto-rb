@@ -12,7 +12,7 @@ module Boto
       private
 
       def oidc
-        @oidc ||= Session.new(plugin: oidc_plugin, session: oidc_session)
+        @oidc ||= Session.new(plugin: oidc_plugin, session: oidc_session, script_name: env["SCRIPT_NAME"].to_s)
       end
 
       def oidc_plugin

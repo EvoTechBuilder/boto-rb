@@ -62,6 +62,66 @@ class OidcAppTest < Minitest::Test
     assert_equal "/home", response.headers["location"]
   end
 
+  def test_logout_at_the_provider_goes_to_its_end_session_with_the_id_token_hint
+    app = start_app(providers: { corp: oidc_options(keep_tokens: true) })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+    id_token = me(app, cookie).dig("tokens", "id_token")
+
+    response = post(app, "/logout/corp", cookie:, return_to: "/bye")
+
+    assert location_of(response).start_with?("#{Boto::Oidc::Testing::FakeProvider::ISSUER}/logout?")
+    assert_equal({ "client_id" => OIDC_CLIENT_ID, "post_logout_redirect_uri" => "https://app.test/bye",
+                   "id_token_hint" => id_token }, query_of(response))
+    assert_nil me(app, cookie_of(response))
+  end
+
+  def test_logout_at_the_provider_leaves_out_the_id_token_hint_when_it_was_not_kept
+    app = start_app(providers: { corp: oidc_options })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+
+    response = post(app, "/logout/corp", cookie:, return_to: "/bye")
+
+    assert_equal %w[client_id post_logout_redirect_uri], query_of(response).keys
+  end
+
+  def test_logout_at_the_provider_uses_the_post_logout_redirect_uri_option
+    app = start_app(providers: { corp: oidc_options(post_logout_redirect_uri: "https://app.test/goodbye") })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+
+    response = post(app, "/logout/corp", cookie:, return_to: "/bye")
+
+    assert_equal "https://app.test/goodbye", query_of(response)["post_logout_redirect_uri"]
+  end
+
+  def test_logout_at_the_provider_with_a_return_path_that_leaves_the_site_goes_to_the_default
+    app = start_app(providers: { corp: oidc_options })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+
+    response = post(app, "/logout/corp", cookie:, return_to: "//evil.test")
+
+    assert_equal "https://app.test/", query_of(response)["post_logout_redirect_uri"]
+  end
+
+  def test_a_provider_without_end_session_endpoint_only_clears_the_session
+    app = start_app(providers: { corp: oidc_options_without_end_session })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+
+    response = post(app, "/logout/corp", cookie:, return_to: "/bye")
+
+    assert_equal "/bye", response.headers["location"]
+    assert_nil me(app, cookie_of(response))
+  end
+
+  def test_an_oauth2_provider_only_clears_the_session
+    app = start_app(providers: { github: oauth2_options })
+    cookie = log_in_cookie(app, "/login/github", @oauth2_server)
+
+    response = post(app, "/logout/github", cookie:, return_to: "/bye")
+
+    assert_equal "/bye", response.headers["location"]
+    assert_nil me(app, cookie_of(response))
+  end
+
   def test_refresh_renews_the_access_token_kept_in_the_session
     app = start_app(providers: { corp: oidc_options(keep_tokens: true) })
     cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
@@ -135,6 +195,10 @@ class OidcAppTest < Minitest::Test
     callback = get(app, "#{path}/callback?#{URI.encode_www_form(params)}", cookie: cookie_of(start))
     cookie_of(callback)
   end
+
+  def location_of(response) = response.headers["location"]
+
+  def query_of(response) = Rack::Utils.parse_query(URI(location_of(response)).query)
 
   def get(app, path, cookie: nil)
     Rack::MockRequest.new(app).get(path, cookie ? { "HTTP_COOKIE" => cookie } : {})

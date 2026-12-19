@@ -52,6 +52,14 @@ module OidcAppFixtures
       client_secret: OIDC_CLIENT_SECRET, redirect_uri: OIDC_REDIRECT }.merge(changes)
   end
 
+  # Discovery off with the endpoints listed by hand: the provider announces no end_session_endpoint.
+  def oidc_options_without_end_session
+    issuer = Boto::Oidc::Testing::FakeProvider::ISSUER
+    path = Boto::Oidc::Testing::FakeProvider
+    oidc_options(discovery: false, authorization_endpoint: "#{issuer}#{path::AUTHORIZE_PATH}",
+                 token_endpoint: "#{issuer}#{path::TOKEN_PATH}", jwks_uri: "#{issuer}#{path::JWKS_PATH}")
+  end
+
   def oauth2_options
     { client_id: OAUTH2_CLIENT_ID, client_secret: OAUTH2_CLIENT_SECRET, redirect_uri: OAUTH2_REDIRECT,
       oauth2: { authorize_url: "https://#{OAUTH2_HOST}/authorize", token_url: "https://#{OAUTH2_HOST}/token",
@@ -113,6 +121,15 @@ module OidcLogin
     redirects
 
     def call(return_to: nil) = redirect_to oidc.sign_out(return_to:)
+  end
+
+  class ProviderLogout < Boto::Endpoint
+    post "/logout/:provider"
+    param :provider, String
+    param :return_to, String, required: false
+    redirects
+
+    def call(provider:, return_to: nil) = redirect_to oidc.sign_out(provider:, return_to:)
   end
 
   class Refresh < Boto::Endpoint
