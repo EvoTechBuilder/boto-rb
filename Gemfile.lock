@@ -1,100 +1,100 @@
 PATH
   remote: gems/boto-rb-cli
   specs:
-    boto-rb-cli (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-cli (3.0.0)
+      boto-rb (= 3.0.0)
       falcon (~> 0.57)
 
 PATH
   remote: gems/boto-rb-data
   specs:
-    boto-rb-data (2.6.0)
+    boto-rb-data (3.0.0)
       bigdecimal (>= 3.1)
-      boto-rb (= 2.6.0)
+      boto-rb (= 3.0.0)
       zeitwerk (~> 2.7)
 
 PATH
   remote: gems/boto-rb-gateway
   specs:
-    boto-rb-gateway (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-gateway (3.0.0)
+      boto-rb (= 3.0.0)
 
 PATH
   remote: gems/boto-rb-management-ui
   specs:
-    boto-rb-management-ui (2.6.0)
-      boto-rb (= 2.6.0)
-      boto-rb-data (= 2.6.0)
-      boto-rb-security (= 2.6.0)
+    boto-rb-management-ui (3.0.0)
+      boto-rb (= 3.0.0)
+      boto-rb-data (= 3.0.0)
+      boto-rb-security (= 3.0.0)
 
 PATH
   remote: gems/boto-rb-oauth2
   specs:
-    boto-rb-oauth2 (2.6.0)
+    boto-rb-oauth2 (3.0.0)
       async-http (~> 0.105)
-      boto-rb (= 2.6.0)
+      boto-rb (= 3.0.0)
       jwt (~> 3.0)
       zeitwerk (~> 2.7)
 
 PATH
   remote: gems/boto-rb-oidc
   specs:
-    boto-rb-oidc (2.6.0)
-      boto-rb (= 2.6.0)
-      boto-rb-oauth2 (= 2.6.0)
-      boto-rb-security (= 2.6.0)
+    boto-rb-oidc (3.0.0)
+      boto-rb (= 3.0.0)
+      boto-rb-oauth2 (= 3.0.0)
+      boto-rb-security (= 3.0.0)
       jwt (~> 3.0)
       zeitwerk (~> 2.7)
 
 PATH
   remote: gems/boto-rb-redis
   specs:
-    boto-rb-redis (2.6.0)
-      boto-rb-security (= 2.6.0)
+    boto-rb-redis (3.0.0)
+      boto-rb-security (= 3.0.0)
       connection_pool (~> 3.0)
       redis-client (~> 0.31)
 
 PATH
   remote: gems/boto-rb-scalar
   specs:
-    boto-rb-scalar (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-scalar (3.0.0)
+      boto-rb (= 3.0.0)
 
 PATH
   remote: gems/boto-rb-security
   specs:
-    boto-rb-security (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-security (3.0.0)
+      boto-rb (= 3.0.0)
       jwt (~> 3.0)
 
 PATH
   remote: gems/boto-rb-storage-s3
   specs:
-    boto-rb-storage-s3 (2.6.0)
+    boto-rb-storage-s3 (3.0.0)
       aws-sdk-s3 (~> 1.0)
-      boto-rb-storage (= 2.6.0)
+      boto-rb-storage (= 3.0.0)
       zeitwerk (~> 2.7)
 
 PATH
   remote: gems/boto-rb-storage
   specs:
-    boto-rb-storage (2.6.0)
-      boto-rb (= 2.6.0)
-      boto-rb-security (= 2.6.0)
+    boto-rb-storage (3.0.0)
+      boto-rb (= 3.0.0)
+      boto-rb-security (= 3.0.0)
       marcel (~> 2.1)
       zeitwerk (~> 2.7)
 
 PATH
   remote: gems/boto-rb-swaggerui
   specs:
-    boto-rb-swaggerui (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-swaggerui (3.0.0)
+      boto-rb (= 3.0.0)
 
 PATH
   remote: gems/boto-rb-telemetry
   specs:
-    boto-rb-telemetry (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-telemetry (3.0.0)
+      boto-rb (= 3.0.0)
 
 PATH
   remote: gems/boto-rb-web/test/support/kits/boto-ui-testkit
@@ -104,15 +104,15 @@ PATH
 PATH
   remote: gems/boto-rb-web
   specs:
-    boto-rb-web (2.6.0)
+    boto-rb-web (3.0.0)
       bigdecimal (>= 3.1)
-      boto-rb (= 2.6.0)
-      boto-rb-security (= 2.6.0)
+      boto-rb (= 3.0.0)
+      boto-rb-security (= 3.0.0)
 
 PATH
   remote: gems/boto-rb
   specs:
-    boto-rb (2.6.0)
+    boto-rb (3.0.0)
       bigdecimal (>= 3.1)
       marcel (~> 2.1)
       rack (~> 3.1)
@@ -329,7 +329,7 @@ DEPENDENCIES
   boto-rb-storage!
   boto-rb-storage-s3!
   boto-rb-swaggerui!
-  boto-rb-telemetry (>= 0, = 2.6.0)!
+  boto-rb-telemetry (>= 0, = 3.0.0)!
   boto-rb-web!
   boto-ui-testkit!
   minitest (~> 6.0)
@@ -358,21 +358,21 @@ CHECKSUMS
   bake (0.25.0) sha256=a47bdc6a26addc048827debc36fe27bb4d5d71ac2958ad910b5386e9baf49869
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
-  boto-rb (2.6.0)
-  boto-rb-cli (2.6.0)
-  boto-rb-data (2.6.0)
-  boto-rb-gateway (2.6.0)
-  boto-rb-management-ui (2.6.0)
-  boto-rb-oauth2 (2.6.0)
-  boto-rb-oidc (2.6.0)
-  boto-rb-redis (2.6.0)
-  boto-rb-scalar (2.6.0)
-  boto-rb-security (2.6.0)
-  boto-rb-storage (2.6.0)
-  boto-rb-storage-s3 (2.6.0)
-  boto-rb-swaggerui (2.6.0)
-  boto-rb-telemetry (2.6.0)
-  boto-rb-web (2.6.0)
+  boto-rb (3.0.0)
+  boto-rb-cli (3.0.0)
+  boto-rb-data (3.0.0)
+  boto-rb-gateway (3.0.0)
+  boto-rb-management-ui (3.0.0)
+  boto-rb-oauth2 (3.0.0)
+  boto-rb-oidc (3.0.0)
+  boto-rb-redis (3.0.0)
+  boto-rb-scalar (3.0.0)
+  boto-rb-security (3.0.0)
+  boto-rb-storage (3.0.0)
+  boto-rb-storage-s3 (3.0.0)
+  boto-rb-swaggerui (3.0.0)
+  boto-rb-telemetry (3.0.0)
+  boto-rb-web (3.0.0)
   boto-ui-testkit (0.0.0)
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1

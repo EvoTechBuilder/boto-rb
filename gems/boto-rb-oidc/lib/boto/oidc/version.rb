@@ -2,6 +2,6 @@
 
 module Boto
   module Oidc
-    VERSION = "2.6.0"
+    VERSION = "3.0.0"
   end
 end

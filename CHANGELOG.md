@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-19
+
 ### Added
 
 - `boto-rb-data`: Boto's own database layer in place of Sequel, `Boto::Orm` (proposal 0071): a connection pool per project, SQLite and PostgreSQL adapters, an immutable query builder (`pool.query(:table)`, with `where`, `order`, `limit`, `offset`, column expressions and the finals `all`, `first`, `count`, `exists?`, `delete` and `update`), DDL and schema reading for migrations, and `pool.instrument` for the SQL of each statement. Against the Sequel baseline, the `db_repository` benchmark went from 21021 to 34495 req/s (+64%) and from 83 to 20 allocations per request, and `find` in the repository from 128 to 10 allocations (`benchmarks/results/2026-12-11-orm.md`).
