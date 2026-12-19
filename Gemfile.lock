@@ -28,6 +28,14 @@ PATH
       boto-rb-security (= 2.6.0)
 
 PATH
+  remote: gems/boto-rb-oauth2
+  specs:
+    boto-rb-oauth2 (2.6.0)
+      async-http (~> 0.105)
+      boto-rb (= 2.6.0)
+      zeitwerk (~> 2.7)
+
+PATH
   remote: gems/boto-rb-redis
   specs:
     boto-rb-redis (2.6.0)
@@ -302,6 +310,7 @@ DEPENDENCIES
   boto-rb-data!
   boto-rb-gateway!
   boto-rb-management-ui!
+  boto-rb-oauth2!
   boto-rb-redis!
   boto-rb-scalar!
   boto-rb-security!
@@ -342,6 +351,7 @@ CHECKSUMS
   boto-rb-data (2.6.0)
   boto-rb-gateway (2.6.0)
   boto-rb-management-ui (2.6.0)
+  boto-rb-oauth2 (2.6.0)
   boto-rb-redis (2.6.0)
   boto-rb-scalar (2.6.0)
   boto-rb-security (2.6.0)
