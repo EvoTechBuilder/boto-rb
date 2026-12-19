@@ -38,9 +38,14 @@ module Boto
         signer.issue(claims, expires_in: expires_in)
       end
 
+      # Every scheme, the named ones too: they share the instances that for_strategy copies.
+      def attach(app)
+        [strategy, *@strategies.values].each { |scheme| scheme.attach(app) }
+      end
+
       def call(env, app)
         principal = strategy.call(env)
-        return Boto::Error::Unauthorized.new(strategy.challenge).to_response unless principal
+        return strategy.unauthorized(env) unless principal
 
         env[PRINCIPAL_KEY] = principal
         app.call(env)

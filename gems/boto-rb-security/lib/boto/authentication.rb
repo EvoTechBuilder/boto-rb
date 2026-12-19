@@ -32,6 +32,12 @@ module Boto
       raise NotImplementedError, "#{self.class} must implement #authenticate"
     end
 
+    # The answer to a request without a principal. A scheme with a login page overrides it to redirect there.
+    def unauthorized(_env) = Boto::Error::Unauthorized.new(challenge).to_response
+
+    # Runs once at boot, when the app and its routes exist, for a scheme that checks them.
+    def attach(_app) = nil
+
     private
 
     def configure = nil

@@ -82,6 +82,31 @@ class Boto::Plugins::AuthTest < Minitest::Test
     assert_equal({ "type" => "about:blank", "title" => "Unauthorized", "status" => 401 }, JSON.parse(body.join))
   end
 
+  def test_a_scheme_answers_its_own_response_when_there_is_no_principal
+    redirecting = Class.new(Boto::Authentication) do
+      def authenticate(_env) = nil
+      def unauthorized(_env) = [302, { "location" => "/login" }, []]
+    end
+    status, headers, = build(strategy: redirecting).call(env_with(nil), FORBIDDEN_APP)
+
+    assert_equal 302, status
+    assert_equal "/login", headers["location"]
+  end
+
+  def test_attach_reaches_the_default_scheme_and_the_named_ones
+    recording = Class.new(Boto::Authentication) do
+      attr_reader :attached_to
+
+      def authenticate(_env) = nil
+      def attach(app) = @attached_to = app
+    end
+    plugin = build(strategy: recording, strategies: { admin: { strategy: recording } })
+    plugin.attach(:app)
+
+    assert_equal :app, plugin.strategy.attached_to
+    assert_equal :app, plugin.for_strategy(:admin).strategy.attached_to
+  end
+
   def test_jwt_subclass_return_value_becomes_the_principal
     strategy = Class.new(Boto::Authentication::Jwt) { def authenticate(claims) = { user: claims["sub"] } }
     status, _headers, body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
