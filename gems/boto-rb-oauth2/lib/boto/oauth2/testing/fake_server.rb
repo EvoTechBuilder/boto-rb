@@ -34,6 +34,10 @@ module Boto
         BASIC_PREFIX = "Basic "
         BEARER_PREFIX = "Bearer "
         AUTHORIZATION_ENV = "HTTP_AUTHORIZATION"
+        DEFAULT_TOKEN_TYPE = "Bearer"
+
+        # The query of the last authorization request, as received (before any check), for the tests to read.
+        attr_reader :last_authorization_params
 
         def initialize(client_id:, client_secret:, redirect_uri:, random: SecureRandom)
           @client_id = client_id
@@ -45,6 +49,8 @@ module Boto
           @api = {}
           @access_tokens = {}
           @refresh_tokens = {}
+          @token_type = DEFAULT_TOKEN_TYPE
+          @last_authorization_params = {}
         end
 
         def call(env)
@@ -62,6 +68,12 @@ module Boto
 
         def serve_api(path, body)
           @api[path] = body
+        end
+
+        # The token_type of every token reply from now on; nil leaves the member out of the reply.
+        def answer_token_type(value)
+          @token_type = value
+          nil
         end
 
         # A token the API accepts, as the token endpoint would issue it.
@@ -87,6 +99,7 @@ module Boto
         end
 
         def authorize(query)
+          @last_authorization_params = query
           return json(BAD_REQUEST, "error" => "invalid_request") unless authorize_request_valid?(query)
 
           failure = take(:authorize)
@@ -153,8 +166,8 @@ module Boto
         end
 
         def token_body
-          { "access_token" => issue_access_token, "token_type" => "Bearer", "expires_in" => EXPIRES_IN,
-            "refresh_token" => issue_refresh_token }
+          { "access_token" => issue_access_token, "token_type" => @token_type, "expires_in" => EXPIRES_IN,
+            "refresh_token" => issue_refresh_token }.compact
         end
 
         def issue_refresh_token

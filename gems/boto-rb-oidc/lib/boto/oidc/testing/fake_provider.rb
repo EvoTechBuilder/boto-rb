@@ -26,12 +26,20 @@ module Boto
         OK = 200
         UNAUTHORIZED = 401
         JSON_TYPE = "application/json"
+        USERINFO_JWT_TYPE = "application/jwt"
         AUTHORIZATION_ENV = "HTTP_AUTHORIZATION"
         BEARER_PREFIX = "Bearer "
         ID_TOKEN_ALG = "RS256"
+        HMAC_ALG = "HS256"
         ID_TOKEN_LIFETIME = 300
         SUBJECT = "ana"
         KEY_BITS = 2048
+        AT_HASH_ALG = "SHA256"
+        AT_HASH_BYTES = 16
+        WRONG_ACCESS_TOKEN = "outro-access-token"
+        JWE_SEGMENT = "ZW5jcnlwdGVk"
+        JWE_PARTS = 5
+        COMPACT_JWE = Array.new(JWE_PARTS, JWE_SEGMENT).join(".")
 
         attr_reader :signing_key, :signing_kid
 
@@ -39,6 +47,7 @@ module Boto
         def initialize(client_id:, client_secret:, redirect_uri:, clock: Time, random: SecureRandom,
                        key: OpenSSL::PKey::RSA.new(KEY_BITS))
           @client_id = client_id
+          @client_secret = client_secret
           @clock = clock
           @server = Boto::OAuth2::Testing::FakeServer.new(client_id: client_id, client_secret: client_secret,
                                                           redirect_uri: redirect_uri, random: random)
@@ -46,6 +55,8 @@ module Boto
           @nonces = {}
           @kid_count = 0
           @next_id_token = nil
+          @publish_kids = true
+          @userinfo_claims = nil
           publish_key(key)
         end
 
@@ -57,8 +68,47 @@ module Boto
 
         # The next id_token has these claims (nil removes one), and is signed with alg, key and kid as given.
         def next_id_token(alg: ID_TOKEN_ALG, key: @signing_key, kid: @signing_kid, **claims)
-          @next_id_token = { claims: claims.transform_keys(&:to_s), alg: alg, key: key, kid: kid }
+          @next_id_token = default_id_token_spec.merge(claims: claims.transform_keys(&:to_s), alg: alg, key: key,
+                                                       kid: kid)
           nil
+        end
+
+        # The next id_token is signed with the client_secret (HS256, HS384 or HS512) and has no kid.
+        def next_id_token_hmac(alg: HMAC_ALG)
+          next_id_token(alg: alg, key: @client_secret, kid: nil)
+        end
+
+        # The next id_token has an at_hash of the access token of its reply (correct), or of another token.
+        def next_id_token_at_hash(correct: true)
+          spec = @next_id_token ||= default_id_token_spec
+          spec[:at_hash] = correct
+          nil
+        end
+
+        # The next id_token is only the five-part compact shape of an encrypted token; nothing in it decodes.
+        def next_id_token_encrypted
+          @next_id_token = { raw: COMPACT_JWE }
+          nil
+        end
+
+        # The JWKS publishes the keys without kid from now on.
+        def omit_kids!
+          @publish_kids = false
+          nil
+        end
+
+        # The /userinfo answers application/jwt, signed by the signing key, with these claims over iss, aud and sub.
+        def userinfo_as_jwt!(**claims)
+          @userinfo_claims = claims.transform_keys(&:to_s)
+          nil
+        end
+
+        # The query of the last authorization request, as the provider received it.
+        def last_authorization_params = @server.last_authorization_params
+
+        # Same as the FakeServer's: the next authorization (or token call) answers the error, with the state, no code.
+        def fail_next(endpoint, error)
+          @server.fail_next(endpoint, error)
         end
 
         def call(env)
@@ -82,6 +132,10 @@ module Boto
           @keys[@signing_kid] = key
         end
 
+        def default_id_token_spec
+          { claims: {}, alg: ID_TOKEN_ALG, key: @signing_key, kid: @signing_kid, at_hash: nil }
+        end
+
         def discovery
           { "issuer" => ISSUER, "authorization_endpoint" => url(AUTHORIZE_PATH), "token_endpoint" => url(TOKEN_PATH),
             "userinfo_endpoint" => url(USERINFO_PATH), "jwks_uri" => url(JWKS_PATH),
@@ -91,7 +145,12 @@ module Boto
         def url(path) = "#{ISSUER}#{path}"
 
         def jwks
-          { "keys" => @keys.map { |kid, key| JWT::JWK.new(key.public_key, kid: kid).export.transform_keys(&:to_s) } }
+          { "keys" => @keys.map { |kid, key| jwk(kid, key) } }
+        end
+
+        def jwk(kid, key)
+          exported = JWT::JWK.new(key.public_key, kid: kid).export.transform_keys(&:to_s)
+          @publish_kids ? exported : exported.except("kid")
         end
 
         # The nonce of the authorization is kept by its code, as the provider does, to put it in the id_token.
@@ -112,14 +171,33 @@ module Boto
           status, headers, body = @server.call(env)
           return [status, headers, body] unless status == OK
 
-          json(OK, JSON.parse(body.join).merge("id_token" => id_token(nonce)))
+          reply = JSON.parse(body.join)
+          json(OK, reply.merge("id_token" => id_token(nonce, reply["access_token"])))
         end
 
-        def id_token(nonce)
-          spec = @next_id_token || { claims: {}, alg: ID_TOKEN_ALG, key: @signing_key, kid: @signing_kid }
+        def id_token(nonce, access_token)
+          spec = @next_id_token || default_id_token_spec
           @next_id_token = nil
-          payload = claims_for(nonce).merge(spec[:claims]).compact
-          JWT.encode(payload, spec[:key], spec[:alg], spec[:kid] ? { "kid" => spec[:kid] } : {})
+          return spec[:raw] if spec[:raw]
+
+          payload = claims_for(nonce).merge(at_hash_claim(spec, access_token), spec[:claims]).compact
+          sign(payload, **spec.slice(:alg, :key, :kid))
+        end
+
+        def at_hash_claim(spec, access_token)
+          return {} if spec[:at_hash].nil?
+
+          { "at_hash" => at_hash(spec[:at_hash] ? access_token : WRONG_ACCESS_TOKEN) }
+        end
+
+        # The left half of the digest, in base64url without padding, as RFC 7515 puts it in at_hash.
+        def at_hash(access_token)
+          half = OpenSSL::Digest.digest(AT_HASH_ALG, access_token)[0, AT_HASH_BYTES]
+          [half].pack("m0").tr("+/", "-_").delete("=")
+        end
+
+        def sign(payload, alg:, key:, kid:)
+          JWT.encode(payload, key, alg, kid ? { "kid" => kid } : {})
         end
 
         def claims_for(nonce)
@@ -131,8 +209,15 @@ module Boto
         # Any Bearer token is accepted here: the fake issues no access tokens to check.
         def userinfo(request)
           return json(UNAUTHORIZED, "error" => "invalid_token") unless bearer?(request)
+          return userinfo_jwt if @userinfo_claims
 
           json(OK, "sub" => SUBJECT)
+        end
+
+        def userinfo_jwt
+          payload = { "iss" => ISSUER, "aud" => @client_id, "sub" => SUBJECT }.merge(@userinfo_claims).compact
+          signed = sign(payload, alg: ID_TOKEN_ALG, key: @signing_key, kid: @signing_kid)
+          [OK, { "content-type" => USERINFO_JWT_TYPE }, [signed]]
         end
 
         def bearer?(request)

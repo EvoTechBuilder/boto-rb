@@ -54,6 +54,33 @@ module Boto
           assert_equal 200, exchange(authorize(state: "s").fetch("code")).status
         end
 
+        def test_authorize_records_the_query_it_received
+          authorize(state: "s-2")
+
+          assert_equal CLIENT_ID, @fake.last_authorization_params["client_id"]
+          assert_equal "s-2", @fake.last_authorization_params["state"]
+        end
+
+        def test_failed_authorization_redirects_with_the_error_and_state_and_no_code
+          @fake.fail_next(:authorize, "login_required")
+          params = authorize(state: "s-3")
+
+          assert_equal %w[login_required s-3], [params["error"], params["state"]]
+          refute params.key?("code")
+        end
+
+        def test_token_reply_carries_the_token_type_it_was_set_to
+          @fake.answer_token_type("DPoP")
+
+          assert_equal "DPoP", JSON.parse(exchange(authorize_code).body)["token_type"]
+        end
+
+        def test_token_reply_leaves_out_a_token_type_set_to_nil
+          @fake.answer_token_type(nil)
+
+          refute JSON.parse(exchange(authorize_code).body).key?("token_type")
+        end
+
         def test_unknown_path_is_not_found
           assert_equal 404, Rack::MockRequest.new(@fake).get("/nada").status
         end
@@ -87,6 +114,8 @@ module Boto
           URI.encode_www_form("response_type" => "code", "client_id" => CLIENT_ID, "redirect_uri" => redirect_uri,
                               "state" => state)
         end
+
+        def authorize_code = authorize(state: "s").fetch("code")
 
         def exchange(code)
           @transport.post(FakeServer::TOKEN_URL, form: token_form(code))
