@@ -101,7 +101,7 @@ module Boto
 
       def test_a_client_with_too_many_wrong_passwords_is_refused_before_the_password_check
         app = build_app
-        LoginThrottle::LIMIT.times { assert_equal 401, get(app, basic(USER, "errada")).status }
+        Boto::Security::LoginThrottle::LIMIT.times { assert_equal 401, get(app, basic(USER, "errada")).status }
 
         response = get(app, basic(USER, PASSWORD))
         assert_equal 429, response.status
@@ -111,7 +111,7 @@ module Boto
 
       def test_requests_without_credentials_do_not_count_as_failures
         app = build_app
-        (LoginThrottle::LIMIT + 1).times { assert_equal 401, get(app, nil).status }
+        (Boto::Security::LoginThrottle::LIMIT + 1).times { assert_equal 401, get(app, nil).status }
 
         assert_equal 200, get(app, basic(USER, PASSWORD)).status
       end

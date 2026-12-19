@@ -104,6 +104,9 @@ As demais opções são repassadas à estratégia. Segredos aceitam um valor ou 
 |---|---|---|
 | `credentials:` | obrigatório, a não ser que a subclasse sobrescreva `authenticate` | Hash `usuário => senha`, ou callable que devolve um, não vazio. |
 | `realm:` | `"Boto"` | Realm do header `WWW-Authenticate`. |
+| `max_failures:` | `10` | Senhas erradas que um cliente pode mandar num minuto. Passado o limite, o cliente recebe `429` com `Retry-After` até o minuto acabar, antes de o `authenticate` rodar (protege uma conferência cara, como `Boto::Security::Password.verify`). O cliente é o IP, ou o salto do `X-Forwarded-For` atrás de uma rede privada; a contagem fica em cada processo. `false` desliga. |
+
+Uma subclasse que sobrescreve `configure` mantém o limite chamando `@throttle = build_throttle(max_failures)`.
 
 ### Estratégia `:bearer`
 

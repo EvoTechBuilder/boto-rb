@@ -104,6 +104,9 @@ The other options are passed to the strategy. Secrets accept a value or a callab
 |---|---|---|
 | `credentials:` | required, unless the subclass overrides `authenticate` | Hash `user => password`, or a callable that returns one, not empty. |
 | `realm:` | `"Boto"` | Realm of the `WWW-Authenticate` header. |
+| `max_failures:` | `10` | Wrong passwords a client may send in a minute. Past it, the client gets `429` with `Retry-After` until the minute ends, before `authenticate` runs (it protects a costly check, such as `Boto::Security::Password.verify`). The client is the IP, or the `X-Forwarded-For` hop behind a private network; the count is kept per process. `false` turns it off. |
+
+A subclass that overrides `configure` keeps the limit by calling `@throttle = build_throttle(max_failures)`.
 
 ### `:bearer` strategy
 

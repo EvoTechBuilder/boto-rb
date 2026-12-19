@@ -3,7 +3,7 @@
 require "test_helper"
 
 module Boto
-  module ManagementUi
+  module Security
     class LoginThrottleTest < Minitest::Test
       CLIENT = { "REMOTE_ADDR" => "203.0.113.7" }.freeze
       OTHER = { "REMOTE_ADDR" => "203.0.113.8" }.freeze

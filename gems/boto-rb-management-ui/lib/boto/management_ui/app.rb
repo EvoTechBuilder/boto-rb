@@ -14,12 +14,11 @@ module Boto
       THROTTLED_BODY = "Too Many Requests"
 
       # context: the run (its apps are the spas and the panel's services); setup: the environment, read at boot.
-      def initialize(context, setup: Setup.new(env_name: context.env_name), throttle: LoginThrottle.new)
+      def initialize(context, setup: Setup.new(env_name: context.env_name))
         setup.check!
         @setup = setup
         @lock = ::Monitor.new
         @auth = PasswordAuth.new(users: setup.users) if setup.production?
-        @throttle = throttle
         @retention_days = setup.retention_days
         @spas = Spas.new(apps: context.apps.merge(context.frontends))
         @panel = Panel.new(context: context, env_name: context.env_name, base: "", retention: @retention_days,
@@ -50,14 +49,11 @@ module Boto
 
       def serve(env) = @spas.call(env) || @panel.call(env)
 
-      # A client with too many failures is refused before the scrypt check runs again.
+      # PasswordAuth refuses a client with too many wrong passwords before the scrypt check runs again.
       def authenticate(env)
-        retry_after = @throttle.retry_after(env)
-        return throttled(retry_after) if retry_after
-        return serve(env) unless @auth.call(env).nil?
-
-        @throttle.failed(env) if env.key?(Authentication::AUTHORIZATION)
-        unauthorized
+        @auth.call(env).nil? ? unauthorized : serve(env)
+      rescue Boto::Error::TooManyRequests => e
+        throttled(e.retry_after)
       end
 
       def throttled(retry_after)

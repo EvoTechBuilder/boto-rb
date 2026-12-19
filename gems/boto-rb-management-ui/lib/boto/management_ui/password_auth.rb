@@ -16,8 +16,9 @@ module Boto
 
       private
 
-      def configure(users:, realm: DEFAULT_REALM)
+      def configure(users:, realm: DEFAULT_REALM, max_failures: Boto::Security::LoginThrottle::LIMIT)
         @users = users.dup.freeze
+        @throttle = build_throttle(max_failures)
         @challenge = %(Basic realm="#{realm}").freeze
         @security_scheme = SECURITY_SCHEME
       end

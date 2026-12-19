@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
 module Boto
-  module ManagementUi
-    # Counts the failed Basic auth attempts per client IP in fixed windows. Once a client reaches the limit, its
-    # requests are refused before the scrypt check, which costs tens of milliseconds of CPU and blocks the reactor.
-    # Counts live in this process only and are lost on restart.
+  module Security
+    # Counts the failed password attempts per client IP in fixed windows. Once a client reaches the limit, its
+    # requests are refused before the password check, which with scrypt costs tens of milliseconds of CPU and blocks
+    # the reactor. Counts live in this process only and are lost on restart.
     class LoginThrottle
       LIMIT = 10
       PERIOD = 60
       MAX_CLIENTS = 10_000
       MONOTONIC = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
 
-      # The panel usually sits behind an ingress on the private network, so those hops count as proxies.
+      # An app usually sits behind an ingress on the private network, so those hops count as proxies.
       def initialize(limit: LIMIT, period: PERIOD, clock: MONOTONIC,
                      client_ip: Boto::ClientIp.new(trusted_proxies: Boto::ClientIp::PRIVATE_NETWORKS))
         @limit = limit

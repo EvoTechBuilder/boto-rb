@@ -45,6 +45,37 @@ class Boto::Authentication::BasicTest < Minitest::Test
     assert_nil strategy.call(env("Bearer s3cret"))
   end
 
+  def test_a_client_with_too_many_wrong_passwords_is_refused_before_authenticate
+    strategy = BASIC.new(credentials: CREDENTIALS, max_failures: 2)
+    2.times { assert_nil strategy.call(env(basic_header("admin", "wrong"))) }
+
+    error = assert_raises(Boto::Error::TooManyRequests) { strategy.call(env(basic_header("admin", "s3cret"))) }
+    assert_operator error.retry_after, :positive?
+    assert_equal [429], strategy.error_statuses
+  end
+
+  def test_requests_without_credentials_and_right_passwords_do_not_count
+    strategy = BASIC.new(credentials: CREDENTIALS, max_failures: 1)
+    3.times { assert_nil strategy.call({}) }
+    3.times { refute_nil strategy.call(env(basic_header("admin", "s3cret"))) }
+
+    assert_nil strategy.call(env(basic_header("admin", "wrong")))
+    assert_raises(Boto::Error::TooManyRequests) { strategy.call(env(basic_header("admin", "s3cret"))) }
+  end
+
+  def test_max_failures_false_turns_the_limit_off
+    strategy = BASIC.new(credentials: CREDENTIALS, max_failures: false)
+    20.times { assert_nil strategy.call(env(basic_header("admin", "wrong"))) }
+
+    assert_empty strategy.error_statuses
+  end
+
+  def test_max_failures_must_be_a_positive_integer_or_false
+    [0, -1, "10", nil, true].each do |bad|
+      assert_raises(ArgumentError, bad.inspect) { BASIC.new(credentials: CREDENTIALS, max_failures: bad) }
+    end
+  end
+
   def test_credentials_can_be_a_lambda
     strategy = BASIC.new(credentials: -> { CREDENTIALS })
 

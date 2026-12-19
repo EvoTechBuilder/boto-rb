@@ -3,6 +3,8 @@
 module Boto
   class Authentication
     # Checks HTTP Basic credentials against a Hash of user => password, unless a subclass overrides #authenticate.
+    # A client with max_failures wrong passwords in a minute gets 429 before #authenticate runs (a scrypt check there
+    # costs tens of milliseconds of CPU); false turns the limit off.
     class Basic < Authentication
       DEFAULT_REALM = "Boto"
       PREFIX = "Basic "
@@ -13,8 +15,13 @@ module Boto
       def call(env)
         load!
         user, password = decode(env[AUTHORIZATION])
-        authenticate(user, password) if password
+        return unless password
+
+        refuse_throttled!(env)
+        authenticate(user, password).tap { @throttle&.failed(env) if it.nil? }
       end
+
+      def error_statuses = @throttle ? [Boto::Error::TooManyRequests::STATUS] : []
 
       def authenticate(user, password)
         matched = secure_compare(password, @credentials.fetch(user, DUMMY_PASSWORD))
@@ -23,10 +30,25 @@ module Boto
 
       private
 
-      def configure(credentials: nil, realm: DEFAULT_REALM)
+      def configure(credentials: nil, realm: DEFAULT_REALM, max_failures: Boto::Security::LoginThrottle::LIMIT)
         @credentials_source = credentials
+        @throttle = build_throttle(max_failures)
         @challenge = %(Basic realm="#{realm}").freeze
         @security_scheme = SECURITY_SCHEME
+      end
+
+      def build_throttle(max_failures)
+        return if max_failures == false
+        unless max_failures.is_a?(Integer) && max_failures.positive?
+          raise ArgumentError, "basic: max_failures must be a positive Integer or false, got #{max_failures.inspect}"
+        end
+
+        Boto::Security::LoginThrottle.new(limit: max_failures)
+      end
+
+      def refuse_throttled!(env)
+        retry_after = @throttle&.retry_after(env)
+        raise Boto::Error::TooManyRequests, retry_after if retry_after
       end
 
       def load_secrets
