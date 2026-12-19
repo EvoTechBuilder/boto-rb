@@ -13,7 +13,6 @@ module Boto
         OPENID = "openid"
         MAX_AGE = "max_age"
         ISSUER_PARAM = "iss"
-        SUBJECT = "sub"
         ACR = "acr"
         AMR = "amr"
         AUTH_TIME = "auth_time"
@@ -79,7 +78,7 @@ module Boto
           url = loaded.document.userinfo_endpoint
           raise ArgumentError, USERINFO_NEEDS if url.nil? || http.nil?
 
-          Userinfo.new(http:, url:)
+          Userinfo.new(http:, url:, verifier: loaded.id_token)
         end
 
         def extra_params(nonce) = { NONCE => nonce, MAX_AGE => @max_age }.compact
@@ -121,7 +120,7 @@ module Boto
         def with_userinfo(claims, tokens)
           return claims unless @userinfo
 
-          @userinfo.claims_for(tokens.access_token, claims[SUBJECT]).merge(claims)
+          @userinfo.claims_for(tokens.access_token, claims).merge(claims)
         end
 
         # With no expected issuer (issuer_template) the check only needs the param to be there; the equality with the

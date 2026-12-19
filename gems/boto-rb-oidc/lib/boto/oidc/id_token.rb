@@ -12,8 +12,7 @@ module Boto
       DEFAULT_TRUSTED_AUDIENCES = [].freeze
       # The algorithms the JWKS keys sign with. "none" is never accepted; HS* is apart, with the client_secret only.
       ASYMMETRIC_ALGORITHM = /\A(?:RS|PS|ES)(?:256|384|512)\z|\AEdDSA\z/
-      # OIDC Core 10.1: the MAC key is the client_secret, so a JWKS key can never be the HMAC secret.
-      HMAC_ALGORITHM = /\AHS(?:256|384|512)\z/
+      HMAC_ALGORITHM = SigningKey::HMAC_ALGORITHM
       BITS_PER_BYTE = 8
       DEFAULT_LEEWAY = 30
       # OIDC Core 2: sub is a case-sensitive string of at most 255 ASCII characters.
@@ -27,6 +26,14 @@ module Boto
       # The client_secret is a key: the default inspect would print it.
       def inspect = "#<#{self.class.name}>"
 
+      # Checked before any decode: a JWE has its own payload, which this code does not read.
+      def self.encrypted?(token)
+        token.is_a?(String) && token.count(COMPACT_SEPARATOR) == JWE_PARTS - 1
+      end
+
+      # The audience the token must carry: the client_id. The userinfo JWT is checked against it too.
+      attr_reader :audience
+
       # claim_map: its require_claims are checked too; check_azp: confirms azp when there is more than one audience.
       # trusted_audiences: the other audiences a token may carry besides the client's own.
       # client_secret: the MAC key of HS256/HS384/HS512 id_tokens, never printed.
@@ -38,6 +45,7 @@ module Boto
         @audience = validate_audience(audience)
         @trusted_audiences = validate_trusted_audiences(trusted_audiences)
         @client_secret = validate_client_secret(client_secret)
+        @signing_key = SigningKey.new(key_set:, client_secret: @client_secret)
         @algorithms = validate_algorithms(algorithms)
         @leeway = validate_seconds(leeway, :leeway)
         @max_age = max_age.nil? ? nil : validate_seconds(max_age, :max_age)
@@ -63,11 +71,14 @@ module Boto
         claims
       end
 
+      # The payload of a token signed with these keys and algorithms, with no claim checks: the userinfo JWT uses it.
+      def verify_signature(token) = verified_claims(token).first
+
       private
 
       # Returns the claims and the alg from the header, the one the signature was checked with.
       def verified_claims(token)
-        reject("encrypted id_token is not supported") if encrypted?(token)
+        reject("encrypted id_token is not supported") if self.class.encrypted?(token)
         header = token_header(token)
         algorithm = header["alg"]
         reject("algorithm is not accepted") unless @algorithms.include?(algorithm)
@@ -79,11 +90,6 @@ module Boto
         reject("signature is invalid")
       end
 
-      # Checked before any decode: a JWE has its own payload, which this code does not read.
-      def encrypted?(token)
-        token.is_a?(String) && token.count(COMPACT_SEPARATOR) == JWE_PARTS - 1
-      end
-
       # Read before the signature check only to pick the key and the algorithm; the allow list still decides.
       def token_header(token)
         _payload, header = JWT.decode(token, nil, false)
@@ -92,17 +98,7 @@ module Boto
         reject("is malformed")
       end
 
-      # HS* uses the client_secret alone: the KeySet is not consulted, so no JWKS key can be the HMAC secret.
-      def verification_key(header)
-        return @client_secret if HMAC_ALGORITHM.match?(header["alg"])
-
-        signing_key(header["kid"])
-      end
-
-      def signing_key(kid)
-        key = kid.is_a?(String) ? @key_set.key(kid) : @key_set.single_key
-        key || reject("signing key is unknown")
-      end
+      def verification_key(header) = @signing_key.key_for(header) || reject("signing key is unknown")
 
       def check_identity(claims)
         check_issuer(claims)

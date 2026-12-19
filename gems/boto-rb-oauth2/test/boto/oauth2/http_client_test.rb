@@ -85,6 +85,20 @@ module Boto
         end
       end
 
+      # A signed JWT is kept as the String it is: the caller verifies it, the client does not parse it.
+      def test_jwt_body_is_kept_as_a_string
+        jwt = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhbmEifQ.c2ln"
+        headers = { "content-type" => "application/jwt" }
+        app = ->(_request) { Protocol::HTTP::Response[200, headers, [jwt]] }
+
+        with_server(app) do |base|
+          response = HttpClient.new(hosts: [HOST], env_name: "test").get("#{base}/userinfo")
+
+          assert_equal jwt, response.body
+          assert_instance_of String, response.body
+        end
+      end
+
       def test_form_body_is_encoded_on_post_and_decoded_on_response
         headers = { "content-type" => "application/x-www-form-urlencoded" }
         echo = ->(request) { Protocol::HTTP::Response[200, headers, [request.body.join]] }
