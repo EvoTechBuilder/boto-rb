@@ -126,12 +126,12 @@ module Boto
         nil
       end
 
-      # Without kid the token may only use the single signing key of the JWKS (Core 10.1).
+      # Without kid the token may only use the single signing key of the JWKS for its algorithm (Core 10.1).
       def signing_key(header)
         kid = header["kid"]
         return @key_set&.key(kid) if kid.is_a?(String)
 
-        @key_set&.single_key
+        @key_set&.single_key(header["alg"])
       end
 
       def accepted?(payload)

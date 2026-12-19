@@ -255,7 +255,7 @@ end
 {: data-file="apps/pedidos/src/endpoints/orders/index.rb" }
 
 - `issuer:` (or `issuer_template:` with `discovery:`) and `audience:` are required. A token issued for another API does not get in.
-- The keys come from the discovery document's JWKS, chosen by the token's `kid`. A request makes no HTTP call, except one JWKS refresh for an unknown `kid`, at most once per `jwks_refresh_interval` (60 s).
+- The keys come from the discovery document's JWKS, read when the provider loads and chosen by the token's `kid`. A request makes no HTTP call, except one JWKS refresh for an unknown `kid`, at most once per `jwks_refresh_interval` (60 s). The read at load does not count, so a key the provider rotates right after the boot is found at once.
 - `algorithms` accepts only asymmetric algorithms: RS, PS, ES and EdDSA. The default is `RS256`. `none` and the HS* algorithms are refused.
 - `scopes:` lists the scopes the token must carry, in `scope` or `scp`. A token without them gets `401`.
 - The principal is the verified claims, with symbol keys. A subclass of the strategy can change it with `authenticate`.
@@ -549,7 +549,7 @@ The checks outside the list:
 |---|---|
 | Core 2 | `sub` is a String of 1 to 255 ASCII characters. |
 | Core 3.1.3.8 | `at_hash`, when present, is the left half of the hash of the access token, compared in constant time. |
-| Core 10.1 | A token with no `kid` is accepted only when the JWKS has exactly one signing key; otherwise it is refused. The same rule applies to the bearer tokens of the `:oidc` strategy. |
+| Core 10.1 | A token with no `kid` is accepted only when the JWKS has exactly one signing key for its `alg` (one RSA key for `RS*` and `PS*`, one key of the curve for `ES*`); otherwise it is refused, and it never makes the app read the JWKS. The same rule applies to the bearer tokens of the `:oidc` strategy. |
 | Core 3.1.3.3 | The token response's `token_type` is `Bearer`, in any case. |
 
 ## Failed logins

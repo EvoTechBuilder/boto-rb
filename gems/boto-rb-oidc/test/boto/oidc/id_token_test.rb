@@ -123,7 +123,14 @@ class IdTokenTest < Minitest::Test
     assert_refused(issue(kid: "ghost"), /signing key/)
   end
 
-  def test_key_rotated_at_the_provider_is_accepted_after_the_refresh
+  def test_key_rotated_at_the_provider_is_accepted_at_once
+    @provider.rotate_keys!(key: OpenSSL::PKey::RSA.new(2048))
+
+    assert check(issue)
+  end
+
+  def test_a_second_rotation_inside_the_interval_waits_for_it
+    assert_refused(issue(kid: "ghost"), /signing key/)
     @provider.rotate_keys!(key: OpenSSL::PKey::RSA.new(2048))
     token = issue
     assert_refused(token, /signing key/)

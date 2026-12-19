@@ -52,6 +52,16 @@ class ProviderConfigBuildAndLoadTest < Minitest::Test
     assert_kind_of Boto::Oidc::IssuerCheck, loaded.issuer_check
   end
 
+  # The conformance suite's kid-absent-single-jwks: the first login of a process has a token without kid, which
+  # never refreshes the keys, so the load must have read them already.
+  def test_load_reads_the_jwks_so_a_token_without_kid_finds_its_key
+    provider.omit_kids!
+    loaded = build_config(issuer: FAKE::ISSUER, client_id: "pedidos")
+             .load!(client_factory: RackClientFactory.for(provider))
+
+    assert_kind_of OpenSSL::PKey::RSA, loaded.key_set.single_key("RS256")
+  end
+
   def test_the_authorization_url_is_the_discovered_one_with_openid
     loaded = build_config(issuer: FAKE::ISSUER, client_id: "pedidos")
              .load!(client_factory: RackClientFactory.for(provider))

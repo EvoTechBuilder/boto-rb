@@ -211,8 +211,13 @@ E fora da lista numerada, mas na Core:
   (o hash do `alg` do `id_token`), em base64url, comparada em tempo
   constante (3.1.3.8).
 - **Token sem `kid`:** aceito só quando o JWKS tem exatamente uma chave de
-  assinatura; com mais de uma, recusa (10.1). Vale também para o bearer da
-  estratégia `:oidc`.
+  assinatura para o `alg` do token (uma RSA para `RS*`/`PS*`, uma da curva
+  para `ES*`); com mais de uma, recusa (10.1). Vale também para o bearer da
+  estratégia `:oidc`. *Ajuste de 2026-12-19, depois do conformance suite:*
+  a `kid-absent-single-jwks` publica uma chave por família e espera o
+  aceite; e o JWKS passa a ser lido na carga do provedor, sem contar para o
+  intervalo de renovação, que só limita as leituras causadas por `kid`
+  desconhecido (a suíte troca a chave menos de 1 s depois da carga).
 
 ## Resposta do token, UserInfo e refresh
 

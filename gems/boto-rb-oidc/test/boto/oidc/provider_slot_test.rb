@@ -6,8 +6,10 @@ require_relative "../../support/oidc_app_fixtures"
 class ProviderSlotTest < Minitest::Test
   RETRY = 30
 
-  # Fails the first times it is called, then loads the provider like the real client would.
+  # Fails the first loads, then loads the provider like the real client would. calls counts the loads: the discovery
+  # requests, not the JWKS one that follows each of them.
   class FlakyFactory
+    DISCOVERY = "/.well-known/"
     attr_reader :calls
 
     def initialize(failures)
@@ -15,8 +17,8 @@ class ProviderSlotTest < Minitest::Test
       @calls = 0
     end
 
-    def call(_uri)
-      @calls += 1
+    def call(uri)
+      @calls += 1 if uri.to_s.include?(DISCOVERY)
       raise Boto::OAuth2::Error, "provider is down" if @calls <= @failures
 
       LoginHelpers::FormClient.new(OidcAppFixtures.oidc_provider)

@@ -255,7 +255,7 @@ end
 {: data-file="apps/pedidos/src/endpoints/orders/index.rb" }
 
 - `issuer:` (ou `issuer_template:` com `discovery:`) e `audience:` são obrigatórios. Um token emitido para outra API não entra.
-- As chaves vêm do JWKS do documento de discovery, escolhidas pelo `kid` do token. Uma requisição não faz chamada HTTP, exceto uma renovação do JWKS para um `kid` desconhecido, no máximo uma por `jwks_refresh_interval` (60 s).
+- As chaves vêm do JWKS do documento de discovery, lido quando o provedor carrega, e são escolhidas pelo `kid` do token. Uma requisição não faz chamada HTTP, exceto uma renovação do JWKS para um `kid` desconhecido, no máximo uma por `jwks_refresh_interval` (60 s). A leitura da carga não conta, então uma chave que o provedor troca logo depois do boot é achada na hora.
 - `algorithms` aceita só algoritmos assimétricos: RS, PS, ES e EdDSA. O padrão é `RS256`. `none` e os HS* são recusados.
 - `scopes:` lista os escopos que o token tem de trazer, em `scope` ou `scp`. Um token sem eles recebe `401`.
 - O principal são as claims verificadas, com chaves Symbol. Uma subclasse da estratégia pode mudá-lo com `authenticate`.
@@ -549,7 +549,7 @@ As conferências fora da lista:
 |---|---|
 | Core 2 | `sub` é uma String de 1 a 255 caracteres ASCII. |
 | Core 3.1.3.8 | `at_hash`, quando presente, é a metade esquerda do hash do access token, comparada em tempo constante. |
-| Core 10.1 | Um token sem `kid` só é aceito quando o JWKS tem exatamente uma chave de assinatura; senão é recusado. A mesma regra vale para os bearer tokens da estratégia `:oidc`. |
+| Core 10.1 | Um token sem `kid` só é aceito quando o JWKS tem exatamente uma chave de assinatura para o `alg` dele (uma chave RSA para `RS*` e `PS*`, uma chave da curva para `ES*`); senão é recusado, e ele nunca faz o app ler o JWKS. A mesma regra vale para os bearer tokens da estratégia `:oidc`. |
 | Core 3.1.3.3 | O `token_type` da resposta é `Bearer`, em qualquer caixa. |
 
 ## Logins que falham

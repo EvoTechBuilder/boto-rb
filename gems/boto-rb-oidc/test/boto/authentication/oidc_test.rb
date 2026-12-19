@@ -121,14 +121,21 @@ class Boto::Authentication::OidcTest < Minitest::Test
     assert_equal 2, @http.calls.count(JWKS_URL)
   end
 
-  def test_unknown_kid_inside_the_refresh_interval_does_not_ask_the_provider_again
+  def test_a_key_rotated_right_after_the_load_is_accepted
     verifier = loaded
     publish_rotated_key
-    rotated = sign(access_claims, key: ROTATED_KEY, kid: ROTATED_KID)
 
-    assert_nil verifier.call(bearer_env(rotated))
-    assert_nil verifier.call(bearer_env(rotated))
-    assert_equal 1, @http.calls.count(JWKS_URL)
+    assert verifier.call(bearer_env(sign(access_claims, key: ROTATED_KEY, kid: ROTATED_KID)))
+    assert_equal 2, @http.calls.count(JWKS_URL)
+  end
+
+  def test_unknown_kids_inside_the_refresh_interval_ask_the_provider_once
+    verifier = loaded
+    ghost = sign(access_claims, key: ROTATED_KEY, kid: "ghost")
+
+    assert_nil verifier.call(bearer_env(ghost))
+    assert_nil verifier.call(bearer_env(sign(access_claims, key: ROTATED_KEY, kid: "other-ghost")))
+    assert_equal 2, @http.calls.count(JWKS_URL)
   end
 
   def test_requests_make_no_http_once_the_keys_are_loaded

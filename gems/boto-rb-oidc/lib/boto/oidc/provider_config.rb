@@ -72,6 +72,8 @@ module Boto
         token_request = build_token_request(document, token_auth, client_factory, client_secret)
         key_set = KeySet.new(http: http_for(document.jwks_uri, client_factory), jwks_uri: document.jwks_uri,
                              refresh_interval: @options[:jwks_refresh_interval])
+        # A token without kid never refreshes the keys (single_key is HTTP free), so they are read here, at load.
+        key_set.refresh!
         Loaded.new(authorization: build_authorization(document, token_request), token_request:, key_set:,
                    id_token: build_id_token(key_set, algorithms, client_secret), claim_map: @claim_map,
                    issuer_check: @issuer_check, document:, token_auth:, algorithms:,
