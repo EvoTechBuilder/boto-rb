@@ -51,8 +51,9 @@ class AllocationTest < Minitest::Test
   MODEL_WIDE_CEILING = 510
   # The update of a model checks and writes the names given only: 34 objects before that, 22 measured after it.
   MODEL_UPDATE_CEILING = 24
-  # SQLite builds an Array per row in the driver; the column is not copied again (133 when each row was, 128 now).
-  VALUES_ONE_COLUMN_CEILING = 128
+  # SQLite builds an Array per row in the driver; the column is not copied again (133 when each row was, 128 now on
+  # Ruby 4.0, 130 on a CI cell of the matrix): the ceiling keeps a little room under the 133 of the copy.
+  VALUES_ONE_COLUMN_CEILING = 132
   # insert_many: the objects each row adds, from the difference between 100 and 10 rows (8.02 measured).
   BULK_ROW_CEILING = 9
 

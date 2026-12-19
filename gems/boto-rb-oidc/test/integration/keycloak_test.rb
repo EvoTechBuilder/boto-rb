@@ -136,7 +136,7 @@ class KeycloakTest < Minitest::Test
                                .slot(:corp).login
     session = {}
 
-    returned = @browser.open(login.authorization_url(session, return_to: "/pedidos", prompt: "none"))
+    returned = @browser.open(login.authorization_url(session, return_to: "/pedidos", prompt: "none").to_s)
     error = assert_raises(Boto::Oidc::InteractionRequired) do
       login.complete(session, Rack::Utils.parse_query(URI(returned).query))
     end
