@@ -9,7 +9,7 @@ class Storefront::Components::BuyButton < Boto::Component
   action def buy
     order = call_endpoint(Storefront::Orders::Create, body: { product_id:, quantity: 1 })
     self.message = "Order #{order[:id]} placed"
-  rescue Boto::View::EndpointError => error
-    self.message = error.messages.first
+  rescue Boto::View::EndpointError => e
+    self.message = e.messages.first
   end
 end

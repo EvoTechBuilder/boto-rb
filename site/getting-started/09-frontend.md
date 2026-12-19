@@ -72,8 +72,8 @@ bin/boto bundle
 
 ```text
 Gemfile.projects is up to date
-Fetching gem metadata from https://rubygems.org/.......
-Bundle complete! 7 Gemfile dependencies, 43 gems now installed.
+Fetching gem metadata from https://rubygems.org/.........
+Bundle complete! 10 Gemfile dependencies, 59 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 ```
 
@@ -350,8 +350,8 @@ class Storefront::Components::BuyButton < Boto::Component
   action def buy
     order = call_endpoint(Storefront::Orders::Create, body: { product_id:, quantity: 1 })
     self.message = "Order #{order[:id]} placed"
-  rescue Boto::View::EndpointError => error
-    self.message = error.messages.first
+  rescue Boto::View::EndpointError => e
+    self.message = e.messages.first
   end
 end
 ```
@@ -450,10 +450,10 @@ require "test_helper"
 
 class Storefront::Products::IndexTest < Minitest::Test
   def test_get_products
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
-      names = Storefront::Products::Index.new.call.map { _1[:name] }
+      names = Storefront::Products::Index.new.call.map { it[:name] }
 
       assert_includes names, "Caneca"
     end
@@ -475,7 +475,7 @@ require "test_helper"
 
 class Storefront::Orders::CreateTest < Minitest::Test
   def test_create_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       body = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 1)
 

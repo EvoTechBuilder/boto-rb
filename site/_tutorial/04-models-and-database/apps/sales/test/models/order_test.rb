@@ -6,7 +6,7 @@ class Sales::OrderTest < Minitest::Test
   def valid_attributes
     {
       product_id: 1,
-      quantity: 1,
+      quantity: 1
     }
   end
 
@@ -25,6 +25,6 @@ class Sales::OrderTest < Minitest::Test
   end
 
   def test_quantity_rejects_a_string
-    assert_raises(Boto::Model::Invalid) { Sales::Order.new(**valid_attributes.merge(quantity: "1")) }
+    assert_raises(Boto::Model::Invalid) { Sales::Order.new(**valid_attributes, quantity: "1") }
   end
 end

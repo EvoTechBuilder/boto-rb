@@ -44,7 +44,7 @@ Run options: --seed 22051
 
 Finished in 0.007064s, 3963.7599 runs/s, 5662.5142 assertions/s.
 
-28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+28 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 ```
 
@@ -61,7 +61,7 @@ require "test_helper"
 
 class Sales::Products::ShowCallTest < Minitest::Test
   def test_call_returns_the_product
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::Products::Show.new.call(id: product.id).name
@@ -96,7 +96,7 @@ Run options: --seed 42699
 
 Finished in 0.013789s, 2175.6473 runs/s, 3045.9062 assertions/s.
 
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 ```
 
@@ -126,7 +126,7 @@ Run options: --seed 42428
 
 Finished in 0.013440s, 2232.1429 runs/s, 3125.0000 assertions/s.
 
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 ```
 
@@ -140,7 +140,7 @@ RUBY_YJIT_ENABLE=1 bin/boto test
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
 ...
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 ```
 
@@ -154,7 +154,7 @@ env -u RUBY_YJIT_ENABLE bin/boto test
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
 ...
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 ```
 

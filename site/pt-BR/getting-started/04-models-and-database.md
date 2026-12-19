@@ -73,7 +73,7 @@ bin/boto bundle
 
 ```text
 Gemfile.projects is up to date
-Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
+Bundle complete! 9 Gemfile dependencies, 58 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 ```
 
@@ -107,7 +107,7 @@ bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,
 ```
 
 ```text
-create apps/sales/db/migrations/20261204063002_create_products.rb
+create apps/sales/db/migrations/20261219055033_create_products.rb
 ```
 
 O nome do arquivo tem a data e a hora da geração. A sua vai ter outro número, mas o nome segue o mesmo padrão.
@@ -122,7 +122,7 @@ Boto::Migration.define do
   end
 end
 ```
-{: data-file="apps/sales/db/migrations/20261204063002_create_products.rb" }
+{: data-file="apps/sales/db/migrations/20261219055033_create_products.rb" }
 
 Antes de rodar, confira o estado das migrations:
 
@@ -131,7 +131,7 @@ bin/boto db status
 ```
 
 ```text
-sales  down  20261204063002_create_products.rb
+sales  down  20261219055033_create_products.rb
 ```
 
 ```bash
@@ -139,7 +139,7 @@ bin/boto db migrate
 ```
 
 ```text
-sales: migrated 20261204063002_create_products.rb
+sales: migrated 20261219055033_create_products.rb
 ```
 
 ```bash
@@ -147,7 +147,7 @@ bin/boto db status
 ```
 
 ```text
-sales  up    20261204063002_create_products.rb
+sales  up    20261219055033_create_products.rb
 ```
 
 ## Passo 6: criar o model de pedido
@@ -163,7 +163,7 @@ create apps/sales/src/models/order.rb
 create apps/sales/test/models/order_test.rb
 create apps/sales/src/repositories/order_repository.rb
 create apps/sales/test/repositories/order_repository_test.rb
-create apps/sales/db/migrations/20261204063003_create_orders.rb
+create apps/sales/db/migrations/20261219055035_create_orders.rb
 model Sales::Order  table orders  id: integer  belongs_to: product
 ```
 
@@ -189,14 +189,14 @@ Boto::Migration.define do
   end
 end
 ```
-{: data-file="apps/sales/db/migrations/20261204063003_create_orders.rb" }
+{: data-file="apps/sales/db/migrations/20261219055035_create_orders.rb" }
 
 ```bash
 bin/boto db migrate
 ```
 
 ```text
-sales: migrated 20261204063003_create_orders.rb
+sales: migrated 20261219055035_create_orders.rb
 ```
 
 ```bash
@@ -204,8 +204,8 @@ bin/boto db status
 ```
 
 ```text
-sales  up    20261204063002_create_products.rb
-sales  up    20261204063003_create_orders.rb
+sales  up    20261219055033_create_products.rb
+sales  up    20261219055035_create_orders.rb
 ```
 
 ## Passo 7: checar o isolamento
@@ -225,8 +225,8 @@ bin/boto test sales
 ```
 
 ```text
-sales: migrated 20261204063002_create_products.rb
-sales: migrated 20261204063003_create_orders.rb
+sales: migrated 20261219055033_create_products.rb
+sales: migrated 20261219055035_create_orders.rb
 == sales
 Run options: --seed 33762
 
@@ -238,7 +238,7 @@ Finished in 0.002598s, 3464.2032 runs/s, 3849.1147 assertions/s.
 
   1) Failure:
 Sales::ProductRepositoryTest#test_create_and_find [test/repositories/product_repository_test.rb:7]:
-inside Sales::ProductRepository.transaction(rollback: :always) { ... }, create a record and assert it is found
+inside Sales::ProductRepository.test_transaction { ... }, create a record and assert it is found
 
   2) Failure:
 ...
@@ -259,7 +259,7 @@ require "test_helper"
 
 class Sales::ProductRepositoryTest < Minitest::Test
   def test_create_and_find
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::ProductRepository.find!(product.id).name
@@ -278,7 +278,7 @@ require "test_helper"
 
 class Sales::OrderRepositoryTest < Minitest::Test
   def test_create_and_find
-    Sales::OrderRepository.transaction(rollback: :always) do
+    Sales::OrderRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       order = Sales::OrderRepository.create(product_id: product.id, quantity: 2)
 
@@ -289,7 +289,7 @@ end
 ```
 {: data-file="apps/sales/test/repositories/order_repository_test.rb" }
 
-`transaction(rollback: :always)` desfaz os dados no fim de cada teste, então eles não se acumulam no banco.
+`test_transaction` desfaz os dados no fim de cada teste, então eles não se acumulam no banco.
 
 ```bash
 bin/boto test sales

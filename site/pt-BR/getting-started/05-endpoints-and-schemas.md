@@ -17,9 +17,9 @@ bin/boto help generate
 ```
 
 ```text
-Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component> <project> <name> [args] [--skip-tests] [--force]
+Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component|storage|oidc-login> <project> <name> [args] [--skip-tests] [--force]
 
-Generate a schema, model, endpoint, operation, repository or migration with its test
+Generate a schema, model, endpoint, operation, repository, migration, view, component or oidc-login with its test
 
 Options:
   --skip-tests            Do not generate the test file
@@ -217,12 +217,13 @@ Mostrar um produto, com `find` e `not_found` quando ele não existe:
 # frozen_string_literal: true
 
 class Sales::Products::Show < Boto::Endpoint
+  repository :product_repository
   get "/products/:id"
   param :id, Integer
   returns Sales::ProductSchema
 
   def call(id:)
-    Sales::ProductRepository.find(id) or not_found
+    product_repository.find(id) or not_found
   end
 end
 ```
@@ -234,12 +235,13 @@ Criar um produto, com o `body` já validado pelo schema de entrada:
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
+  repository :product_repository
   post "/products"
   body Sales::ProductInputSchema
   returns Sales::ProductSchema
 
   def call(body:)
-    Sales::ProductRepository.create(**body.to_h)
+    product_repository.create(**body.to_h)
   end
 end
 ```
@@ -251,15 +253,18 @@ Listar os produtos:
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 ```
 {: data-file="apps/sales/src/endpoints/products/index.rb" }
+
+`repository :product_repository` dá ao endpoint um método privado `product_repository`, que acha o `Sales::ProductRepository` pelo nome. Um nome que não casa com nenhum repository para o boot.
 
 O `call` recebe os params como keyword args: `id:` no `show`, `body:` no `create`. Quem valida a entrada é o Boto, antes do `call`: um `id` que não é inteiro ou um `body` sem `name` nunca chega à sua lógica.
 
@@ -272,18 +277,24 @@ require "test_helper"
 
 class Sales::Products::CreateTest < Minitest::Test
   def test_post_products
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       input = %({"name":"Camiseta","price":"49.90"})
 
-      response = Rack::MockRequest.new(APP).post("/products", input:, "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+      response = Rack::MockRequest.new(APP).post("/products",
+                                                 input:,
+                                                 "CONTENT_TYPE" => "application/json",
+                                                 "HTTP_AUTHORIZATION" => "Bearer test-token")
 
       assert_equal 200, response.status
       assert_equal "Camiseta", JSON.parse(response.body)["name"]
     end
   end
 
-  def test_post_invalid_product_is_422
-    response = Rack::MockRequest.new(APP).post("/products", input: %({"price":"abc"}), "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+  def test_post_invalid_product_is422
+    response = Rack::MockRequest.new(APP).post("/products",
+                                               input: %({"price":"abc"}),
+                                               "CONTENT_TYPE" => "application/json",
+                                               "HTTP_AUTHORIZATION" => "Bearer test-token")
 
     assert_equal 422, response.status
   end

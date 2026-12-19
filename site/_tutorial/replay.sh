@@ -78,7 +78,7 @@ require "test_helper"
 
 class Sales::ProductRepositoryTest < Minitest::Test
   def test_create_and_find
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::ProductRepository.find!(product.id).name
@@ -93,7 +93,7 @@ require "test_helper"
 
 class Sales::OrderRepositoryTest < Minitest::Test
   def test_create_and_find
-    Sales::OrderRepository.transaction(rollback: :always) do
+    Sales::OrderRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       order = Sales::OrderRepository.create(product_id: product.id, quantity: 2)
 
@@ -138,11 +138,12 @@ cat > apps/sales/src/endpoints/products/index.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 EOF
@@ -150,12 +151,13 @@ cat > apps/sales/src/endpoints/products/show.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Show < Boto::Endpoint
+  repository :product_repository
   get "/products/:id"
   param :id, Integer
   returns Sales::ProductSchema
 
   def call(id:)
-    Sales::ProductRepository.find(id) or not_found
+    product_repository.find(id) or not_found
   end
 end
 EOF
@@ -163,12 +165,13 @@ cat > apps/sales/src/endpoints/products/create.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
+  repository :product_repository
   post "/products"
   body Sales::ProductInputSchema
   returns Sales::ProductSchema
 
   def call(body:)
-    Sales::ProductRepository.create(**body.to_h)
+    product_repository.create(**body.to_h)
   end
 end
 EOF
@@ -200,13 +203,13 @@ require "test_helper"
 
 class Sales::Products::IndexTest < Minitest::Test
   def test_get_products
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = Rack::MockRequest.new(APP).get("/products", "HTTP_AUTHORIZATION" => "Bearer test-token")
 
       assert_equal 200, response.status
-      assert_includes JSON.parse(response.body).map { _1["name"] }, "Caneca"
+      assert_includes JSON.parse(response.body).map { it["name"] }, "Caneca"
     end
   end
 end
@@ -218,7 +221,7 @@ require "test_helper"
 
 class Sales::Products::ShowTest < Minitest::Test
   def test_get_products_id
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = Rack::MockRequest.new(APP).get("/products/#{product.id}", "HTTP_AUTHORIZATION" => "Bearer test-token")
@@ -228,7 +231,7 @@ class Sales::Products::ShowTest < Minitest::Test
     end
   end
 
-  def test_get_missing_product_is_404
+  def test_get_missing_product_is404
     response = Rack::MockRequest.new(APP).get("/products/999999", "HTTP_AUTHORIZATION" => "Bearer test-token")
 
     assert_equal 404, response.status
@@ -242,18 +245,24 @@ require "test_helper"
 
 class Sales::Products::CreateTest < Minitest::Test
   def test_post_products
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       input = %({"name":"Camiseta","price":"49.90"})
 
-      response = Rack::MockRequest.new(APP).post("/products", input:, "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+      response = Rack::MockRequest.new(APP).post("/products",
+                                                 input:,
+                                                 "CONTENT_TYPE" => "application/json",
+                                                 "HTTP_AUTHORIZATION" => "Bearer test-token")
 
       assert_equal 200, response.status
       assert_equal "Camiseta", JSON.parse(response.body)["name"]
     end
   end
 
-  def test_post_invalid_product_is_422
-    response = Rack::MockRequest.new(APP).post("/products", input: %({"price":"abc"}), "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+  def test_post_invalid_product_is422
+    response = Rack::MockRequest.new(APP).post("/products",
+                                               input: %({"price":"abc"}),
+                                               "CONTENT_TYPE" => "application/json",
+                                               "HTTP_AUTHORIZATION" => "Bearer test-token")
 
     assert_equal 422, response.status
   end
@@ -315,11 +324,16 @@ cat > apps/sales/src/operations/place_order.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::PlaceOrder < Boto::Operation
+  repositories :product_repository, :order_repository
+
   def call
-    return failure(:product_not_found, "product #{input.product_id} does not exist") unless Sales::ProductRepository.find(input.product_id)
+    unless product_repository.find(input.product_id)
+      return failure(:product_not_found,
+                     "product #{input.product_id} does not exist")
+    end
     return failure(:invalid_quantity, "quantity must be at least 1") unless input.quantity.positive?
 
-    Sales::OrderRepository.create(product_id: input.product_id, quantity: input.quantity)
+    order_repository.create(product_id: input.product_id, quantity: input.quantity)
   end
 end
 EOF
@@ -334,6 +348,7 @@ class Sales::Orders::Create < Boto::Endpoint
   def call(body:)
     result = Sales::PlaceOrder.call(body)
     return result.value if result.success?
+
     not_found(result.failure.message) if result.failure.code == :product_not_found
 
     unprocessable([{ param: "quantity", message: result.failure.message }])
@@ -347,13 +362,13 @@ require "test_helper"
 
 class Sales::PlaceOrderTest < Minitest::Test
   def test_call
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       input = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 2)
 
       result = Sales::PlaceOrder.call(input)
 
-      assert result.success?
+      assert_predicate result, :success?
       assert_equal 2, result.value.quantity
     end
   end
@@ -363,12 +378,12 @@ class Sales::PlaceOrderTest < Minitest::Test
 
     result = Sales::PlaceOrder.call(input)
 
-    assert result.failure?
+    assert_predicate result, :failure?
     assert_equal :product_not_found, result.failure.code
   end
 
   def test_fails_when_the_quantity_is_not_positive
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       input = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 0)
 
@@ -386,11 +401,12 @@ require "test_helper"
 
 class Sales::Orders::CreateTest < Minitest::Test
   def post_order(input)
-    Rack::MockRequest.new(APP).post("/orders", input:, "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+    Rack::MockRequest.new(APP).post("/orders", input:, "CONTENT_TYPE" => "application/json",
+                                               "HTTP_AUTHORIZATION" => "Bearer test-token")
   end
 
   def test_post_orders
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = post_order(%({"product_id":#{product.id},"quantity":2}))
@@ -400,14 +416,14 @@ class Sales::Orders::CreateTest < Minitest::Test
     end
   end
 
-  def test_post_orders_for_a_missing_product_is_404
+  def test_post_orders_for_a_missing_product_is404
     response = post_order(%({"product_id":999999,"quantity":1}))
 
     assert_equal 404, response.status
   end
 
-  def test_post_orders_with_zero_quantity_is_422
-    Sales::ProductRepository.transaction(rollback: :always) do
+  def test_post_orders_with_zero_quantity_is422
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = post_order(%({"product_id":#{product.id},"quantity":0}))
@@ -484,7 +500,7 @@ require "test_helper"
 
 class Sales::Products::ShowCallTest < Minitest::Test
   def test_call_returns_the_product
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::Products::Show.new.call(id: product.id).name
@@ -524,12 +540,13 @@ cat > apps/sales/src/endpoints/products/index.rb <<'EOF'
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   skip :auth
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 EOF
@@ -572,8 +589,9 @@ cat > apps/sales/test/endpoints/orders/create_auth_test.rb <<'EOF'
 require "test_helper"
 
 class Sales::Orders::CreateAuthTest < Minitest::Test
-  def test_post_orders_without_token_is_401
-    response = Rack::MockRequest.new(APP).post("/orders", input: %({"product_id":1,"quantity":1}), "CONTENT_TYPE" => "application/json")
+  def test_post_orders_without_token_is401
+    response = Rack::MockRequest.new(APP).post("/orders", input: %({"product_id":1,"quantity":1}),
+                                                          "CONTENT_TYPE" => "application/json")
 
     assert_equal 401, response.status
   end
@@ -662,8 +680,8 @@ class Storefront::Components::BuyButton < Boto::Component
   action def buy
     order = call_endpoint(Storefront::Orders::Create, body: { product_id:, quantity: 1 })
     self.message = "Order #{order[:id]} placed"
-  rescue Boto::View::EndpointError => error
-    self.message = error.messages.first
+  rescue Boto::View::EndpointError => e
+    self.message = e.messages.first
   end
 end
 EOF2
@@ -682,10 +700,10 @@ require "test_helper"
 
 class Storefront::Products::IndexTest < Minitest::Test
   def test_get_products
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
-      names = Storefront::Products::Index.new.call.map { _1[:name] }
+      names = Storefront::Products::Index.new.call.map { it[:name] }
 
       assert_includes names, "Caneca"
     end
@@ -699,7 +717,7 @@ require "test_helper"
 
 class Storefront::Orders::CreateTest < Minitest::Test
   def test_create_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       body = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 1)
 

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
+  repository :product_repository
   post "/products"
   body Sales::ProductInputSchema
   returns Sales::ProductSchema
 
   def call(body:)
-    Sales::ProductRepository.create(**body.to_h)
+    product_repository.create(**body.to_h)
   end
 end

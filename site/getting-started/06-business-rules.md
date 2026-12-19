@@ -106,15 +106,22 @@ The operation validates the product and the quantity, and creates the order only
 # frozen_string_literal: true
 
 class Sales::PlaceOrder < Boto::Operation
+  repositories :product_repository, :order_repository
+
   def call
-    return failure(:product_not_found, "product #{input.product_id} does not exist") unless Sales::ProductRepository.find(input.product_id)
+    unless product_repository.find(input.product_id)
+      return failure(:product_not_found,
+                     "product #{input.product_id} does not exist")
+    end
     return failure(:invalid_quantity, "quantity must be at least 1") unless input.quantity.positive?
 
-    Sales::OrderRepository.create(product_id: input.product_id, quantity: input.quantity)
+    order_repository.create(product_id: input.product_id, quantity: input.quantity)
   end
 end
 ```
 {: data-file="apps/sales/src/operations/place_order.rb" }
+
+`repositories` declares several repositories in one line, as `repository` does for one in the endpoints.
 
 An operation returns a `Result`: `success` with the value, or `failure` with a code and a message. It knows nothing about HTTP. The endpoint decides the status, in the next step.
 
@@ -133,6 +140,7 @@ class Sales::Orders::Create < Boto::Endpoint
   def call(body:)
     result = Sales::PlaceOrder.call(body)
     return result.value if result.success?
+
     not_found(result.failure.message) if result.failure.code == :product_not_found
 
     unprocessable([{ param: "quantity", message: result.failure.message }])
@@ -154,13 +162,13 @@ require "test_helper"
 
 class Sales::PlaceOrderTest < Minitest::Test
   def test_call
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       input = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 2)
 
       result = Sales::PlaceOrder.call(input)
 
-      assert result.success?
+      assert_predicate result, :success?
       assert_equal 2, result.value.quantity
     end
   end
@@ -170,12 +178,12 @@ class Sales::PlaceOrderTest < Minitest::Test
 
     result = Sales::PlaceOrder.call(input)
 
-    assert result.failure?
+    assert_predicate result, :failure?
     assert_equal :product_not_found, result.failure.code
   end
 
   def test_fails_when_the_quantity_is_not_positive
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       input = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 0)
 
@@ -197,11 +205,12 @@ require "test_helper"
 
 class Sales::Orders::CreateTest < Minitest::Test
   def post_order(input)
-    Rack::MockRequest.new(APP).post("/orders", input:, "CONTENT_TYPE" => "application/json", "HTTP_AUTHORIZATION" => "Bearer test-token")
+    Rack::MockRequest.new(APP).post("/orders", input:, "CONTENT_TYPE" => "application/json",
+                                               "HTTP_AUTHORIZATION" => "Bearer test-token")
   end
 
   def test_post_orders
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = post_order(%({"product_id":#{product.id},"quantity":2}))
@@ -211,14 +220,14 @@ class Sales::Orders::CreateTest < Minitest::Test
     end
   end
 
-  def test_post_orders_for_a_missing_product_is_404
+  def test_post_orders_for_a_missing_product_is404
     response = post_order(%({"product_id":999999,"quantity":1}))
 
     assert_equal 404, response.status
   end
 
-  def test_post_orders_with_zero_quantity_is_422
-    Sales::ProductRepository.transaction(rollback: :always) do
+  def test_post_orders_with_zero_quantity_is422
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       response = post_order(%({"product_id":#{product.id},"quantity":0}))
@@ -246,7 +255,7 @@ Run options: --seed 36836
 
 Finished in 0.007133s, 3925.4171 runs/s, 5607.7387 assertions/s.
 
-28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+28 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 ```
 
@@ -319,7 +328,7 @@ Run options: --seed 36836
 
 ............................
 
-28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+28 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 ```
 
@@ -343,7 +352,7 @@ RUBY_YJIT_ENABLE=1 bin/boto test
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
 ...
-28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+28 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 ```
 
@@ -357,7 +366,7 @@ env -u RUBY_YJIT_ENABLE bin/boto test
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
 ...
-28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+28 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 ```
 

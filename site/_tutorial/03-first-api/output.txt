@@ -34,12 +34,14 @@ Run boto bundle to install the project's gems.
 # exit 0
 
 $ bin/boto bundle
-Fetching gem metadata from https://rubygems.org/........
+Fetching gem metadata from https://rubygems.org/.........
 Resolving dependencies...
-Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
+Fetching sqlite3 2.10.2 (arm64-darwin)
+Installing sqlite3 2.10.2 (arm64-darwin)
+Bundle complete! 9 Gemfile dependencies, 58 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 Gemfile.projects is up to date
-Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
+Bundle complete! 9 Gemfile dependencies, 58 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
 
@@ -126,7 +128,7 @@ content-length: 55
 {"type":"about:blank","title":"Not Found","status":404}
 # exit 0
 
-$ kill 30513   # encerra o bin/dev
+$ kill 33567   # encerra o bin/dev
 # saida do bin/dev (stdout e stderr):
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000

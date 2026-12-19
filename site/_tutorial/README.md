@@ -143,7 +143,7 @@ Capítulos 7 a 11:
 
 - **07 Testing:** `bin/boto test sales` passa com 28 runs; com o `show_call_test.rb`
   (dois testes que chamam `Sales::Products::Show.new.call` direto, um para
-  produto existente e um que levanta `Boto::Error::NotFound`), 30 runs, 42
+  produto existente e um que levanta `Boto::Error::NotFound`), 30 runs, 44
   assertions, 0 falhas. `bin/boto test` (catalog 5 runs, sales 30 runs) passa
   com e sem YJIT.
 - **08 Authentication:** sem token, `GET /products/1` responde 401

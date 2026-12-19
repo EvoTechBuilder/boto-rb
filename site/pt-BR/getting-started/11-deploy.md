@@ -176,13 +176,13 @@ docker build --progress=plain -f apps/sales/Dockerfile -t store-sales-tutorial .
 #0 building with "orbstack" instance using docker driver
 
 #1 [internal] load build definition from Dockerfile
-#1 transferring dockerfile: 1.01kB done
-#1 DONE 0.0s
+#1 transferring dockerfile: 1.01kB 0.0s done
+#1 DONE 0.1s
 ...
 #15 naming to docker.io/library/store-sales-tutorial:latest done
 #15 unpacking to docker.io/library/store-sales-tutorial:latest
-#15 unpacking to docker.io/library/store-sales-tutorial:latest 0.2s done
-#15 DONE 1.0s
+#15 unpacking to docker.io/library/store-sales-tutorial:latest 1.7s done
+#15 DONE 2.5s
 ```
 
 O build mostra todas as etapas; o trecho do meio foi omitido com `...`. A primeira linha mostra o builder do Docker da sua máquina, que pode ser outro.

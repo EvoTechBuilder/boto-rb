@@ -54,7 +54,7 @@ bin/boto bundle
 ```text
 Fetching gem metadata from https://rubygems.org/........
 Resolving dependencies...
-Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
+Bundle complete! 9 Gemfile dependencies, 58 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 Gemfile.projects is up to date
 ```

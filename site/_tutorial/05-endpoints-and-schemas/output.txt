@@ -1,7 +1,7 @@
 $ bin/boto help generate
-Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component> <project> <name> [args] [--skip-tests] [--force]
+Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component|storage|oidc-login> <project> <name> [args] [--skip-tests] [--force]
 
-Generate a schema, model, endpoint, operation, repository or migration with its test
+Generate a schema, model, endpoint, operation, repository, migration, view, component or oidc-login with its test
 
 Options:
   --skip-tests            Do not generate the test file
@@ -16,6 +16,7 @@ Options:
   --skip-migration        Do not generate the migration (model)
   --no-id                 Table without id: the references become its primary key (model)
   --no-timestamps         Table without created_at and updated_at (model)
+  --source ENDPOINT       Endpoint of this project the component mounts from, e.g. me/show (component)
 
 Endpoint actions (the last part of the name; verb and path follow from it):
   index   GET     /products
@@ -28,6 +29,9 @@ Endpoint actions (the last part of the name; verb and path follow from it):
 Examples:
   boto g endpoint catalogo products/show
   boto g endpoint catalogo products/publish post /products/:id/publish
+  boto g view painel orders/show   (endpoint, schema, view and tests; the view mounts the endpoint's value)
+  boto g component painel cart --source orders/show
+  boto g oidc-login painel corp   (sessions/start, callback and destroy; the provider is declared with :oidc)
 # exit 0
 
 $ bin/boto g endpoint sales products index
@@ -82,125 +86,31 @@ end
 
 $ bin/boto test sales
 == sales
-NotImplementedError: Sales::Products::Index#call
-$WORK/store/apps/sales/src/endpoints/products/index.rb:7:in 'Sales::Products::Index#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:68:in 'Boto::App::EndpointRunner#invoke'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:33:in 'Boto::App::EndpointRunner#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/entry_builder.rb:101:in 'block in Boto::App::EntryBuilder#endpoint_handler'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/rate_limit.rb:23:in 'Boto::Plugins::RateLimit#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/auth.rb:60:in 'Boto::Plugins::Auth#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:43:in 'Boto::App::EndpointRunner#run_matched'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:18:in 'Boto::App::EndpointRunner#respond'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:236:in 'Boto::App#dispatch'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'Method#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/cors.rb:33:in 'Boto::Plugins::Cors#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugins/health.rb:41:in 'Boto::Plugins::Health#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:200:in 'Boto::App#handle'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:118:in 'Boto::App#call'
-$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:76:in 'Rack::MockRequest#request'
-$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:49:in 'Rack::MockRequest#get'
-$WORK/store/apps/sales/test/endpoints/products/index_test.rb:7:in 'Sales::Products::IndexTest#test_get_products'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:149:in 'block (2 levels) in Minitest::Test#run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:245:in 'Minitest::Test#capture_exceptions'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:144:in 'block in Minitest::Test#run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:417:in 'Minitest::Runnable#time_it'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:143:in 'Minitest::Test#run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:506:in 'Minitest::Runnable.run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:493:in 'block (2 levels) in Minitest::Runnable.run_suite'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'Array#each'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'block in Minitest::Runnable.run_suite'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:531:in 'Minitest::Runnable.on_signal'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:518:in 'Minitest::Runnable.with_info_handler'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:488:in 'Minitest::Runnable.run_suite'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'block in Minitest.run_all_suites'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
-Run options: --seed 2571
-
-# Running:
-
-F.....NotImplementedError: Sales::Products::Show#call
-$WORK/store/apps/sales/src/endpoints/products/show.rb:8:in 'Sales::Products::Show#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:68:in 'Boto::App::EndpointRunner#invoke'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:33:in 'Boto::App::EndpointRunner#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/entry_builder.rb:101:in 'block in Boto::App::EntryBuilder#endpoint_handler'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/rate_limit.rb:23:in 'Boto::Plugins::RateLimit#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/auth.rb:60:in 'Boto::Plugins::Auth#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:43:in 'Boto::App::EndpointRunner#run_matched'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:18:in 'Boto::App::EndpointRunner#respond'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:236:in 'Boto::App#dispatch'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'Method#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/cors.rb:33:in 'Boto::Plugins::Cors#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugins/health.rb:41:in 'Boto::Plugins::Health#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:200:in 'Boto::App#handle'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:118:in 'Boto::App#call'
-$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:76:in 'Rack::MockRequest#request'
-$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:49:in 'Rack::MockRequest#get'
-$WORK/store/apps/sales/test/endpoints/products/show_test.rb:7:in 'Sales::Products::ShowTest#test_get_products_id'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:149:in 'block (2 levels) in Minitest::Test#run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:245:in 'Minitest::Test#capture_exceptions'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:144:in 'block in Minitest::Test#run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:417:in 'Minitest::Runnable#time_it'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:143:in 'Minitest::Test#run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:506:in 'Minitest::Runnable.run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:493:in 'block (2 levels) in Minitest::Runnable.run_suite'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'Array#each'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'block in Minitest::Runnable.run_suite'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:531:in 'Minitest::Runnable.on_signal'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:518:in 'Minitest::Runnable.with_info_handler'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:488:in 'Minitest::Runnable.run_suite'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'block in Minitest.run_all_suites'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
-$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
-F.NotImplementedError: Sales::Products::Create#call
+NotImplementedError: Sales::Products::Create#call
 $WORK/store/apps/sales/src/endpoints/products/create.rb:7:in 'Sales::Products::Create#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:68:in 'Boto::App::EndpointRunner#invoke'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:33:in 'Boto::App::EndpointRunner#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/entry_builder.rb:101:in 'block in Boto::App::EntryBuilder#endpoint_handler'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:74:in 'Boto::App::EndpointRunner#invoke'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:37:in 'Boto::App::EndpointRunner#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/entry_builder.rb:103:in 'block in Boto::App::EntryBuilder#endpoint_handler'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
 $WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/rate_limit.rb:23:in 'Boto::Plugins::RateLimit#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/auth.rb:60:in 'Boto::Plugins::Auth#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/auth.rb:51:in 'Boto::Plugins::Auth#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:43:in 'Boto::App::EndpointRunner#run_matched'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:18:in 'Boto::App::EndpointRunner#respond'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:236:in 'Boto::App#dispatch'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:47:in 'Boto::App::EndpointRunner#run_matched'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:22:in 'Boto::App::EndpointRunner#respond'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:261:in 'Boto::App#dispatch'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'Method#call'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
 $WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/cors.rb:33:in 'Boto::Plugins::Cors#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugins/health.rb:41:in 'Boto::Plugins::Health#call'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:24:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
 $WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:200:in 'Boto::App#handle'
-$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:118:in 'Boto::App#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:225:in 'Boto::App#handle'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:132:in 'Boto::App#call'
 $WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:76:in 'Rack::MockRequest#request'
 $WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:51:in 'Rack::MockRequest#post'
 $WORK/store/apps/sales/test/endpoints/products/create_test.rb:7:in 'Sales::Products::CreateTest#test_post_products'
@@ -221,21 +131,115 @@ $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
 $WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
-F...
+Run options: --seed 29908
 
-Finished in 0.006215s, 1930.8125 runs/s, 2091.7136 assertions/s.
+# Running:
+
+F.....NotImplementedError: Sales::Products::Index#call
+$WORK/store/apps/sales/src/endpoints/products/index.rb:7:in 'Sales::Products::Index#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:74:in 'Boto::App::EndpointRunner#invoke'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:37:in 'Boto::App::EndpointRunner#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/entry_builder.rb:103:in 'block in Boto::App::EntryBuilder#endpoint_handler'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/rate_limit.rb:23:in 'Boto::Plugins::RateLimit#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/auth.rb:51:in 'Boto::Plugins::Auth#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:47:in 'Boto::App::EndpointRunner#run_matched'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:22:in 'Boto::App::EndpointRunner#respond'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:261:in 'Boto::App#dispatch'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'Method#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/cors.rb:33:in 'Boto::Plugins::Cors#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugins/health.rb:41:in 'Boto::Plugins::Health#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:225:in 'Boto::App#handle'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:132:in 'Boto::App#call'
+$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:76:in 'Rack::MockRequest#request'
+$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:49:in 'Rack::MockRequest#get'
+$WORK/store/apps/sales/test/endpoints/products/index_test.rb:7:in 'Sales::Products::IndexTest#test_get_products'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:149:in 'block (2 levels) in Minitest::Test#run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:245:in 'Minitest::Test#capture_exceptions'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:144:in 'block in Minitest::Test#run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:417:in 'Minitest::Runnable#time_it'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:143:in 'Minitest::Test#run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:506:in 'Minitest::Runnable.run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:493:in 'block (2 levels) in Minitest::Runnable.run_suite'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'Array#each'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'block in Minitest::Runnable.run_suite'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:531:in 'Minitest::Runnable.on_signal'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:518:in 'Minitest::Runnable.with_info_handler'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:488:in 'Minitest::Runnable.run_suite'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'block in Minitest.run_all_suites'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
+F...NotImplementedError: Sales::Products::Show#call
+$WORK/store/apps/sales/src/endpoints/products/show.rb:8:in 'Sales::Products::Show#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:74:in 'Boto::App::EndpointRunner#invoke'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:37:in 'Boto::App::EndpointRunner#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/entry_builder.rb:103:in 'block in Boto::App::EntryBuilder#endpoint_handler'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/rate_limit.rb:23:in 'Boto::Plugins::RateLimit#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/auth.rb:51:in 'Boto::Plugins::Auth#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:47:in 'Boto::App::EndpointRunner#run_matched'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app/endpoint_runner.rb:22:in 'Boto::App::EndpointRunner#respond'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:261:in 'Boto::App#dispatch'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'Method#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-security-3.0.1/lib/boto/plugins/cors.rb:33:in 'Boto::Plugins::Cors#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugins/health.rb:41:in 'Boto::Plugins::Health#call'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/plugin/stack.rb:26:in 'block in Boto::Plugin::Stack.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/error_boundary.rb:13:in 'block in Boto::ErrorBoundary.wrap'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:225:in 'Boto::App#handle'
+$WORK/gemhome/gems/boto-rb-3.0.1/lib/boto/http/app.rb:132:in 'Boto::App#call'
+$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:76:in 'Rack::MockRequest#request'
+$WORK/gemhome/gems/rack-3.2.9/lib/rack/mock_request.rb:49:in 'Rack::MockRequest#get'
+$WORK/store/apps/sales/test/endpoints/products/show_test.rb:7:in 'Sales::Products::ShowTest#test_get_products_id'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:149:in 'block (2 levels) in Minitest::Test#run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:245:in 'Minitest::Test#capture_exceptions'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:144:in 'block in Minitest::Test#run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:417:in 'Minitest::Runnable#time_it'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest/test.rb:143:in 'Minitest::Test#run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:506:in 'Minitest::Runnable.run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:493:in 'block (2 levels) in Minitest::Runnable.run_suite'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'Array#each'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:489:in 'block in Minitest::Runnable.run_suite'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:531:in 'Minitest::Runnable.on_signal'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:518:in 'Minitest::Runnable.with_info_handler'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:488:in 'Minitest::Runnable.run_suite'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'block in Minitest.run_all_suites'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Array#map'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:381:in 'Minitest.run_all_suites'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:336:in 'Minitest.run'
+$WORK/gemhome/gems/minitest-6.1.0/lib/minitest.rb:87:in 'block in Minitest.autorun'
+F.
+
+Finished in 0.004309s, 2784.8689 runs/s, 3016.9413 assertions/s.
 
   1) Failure:
-Sales::Products::IndexTest#test_get_products [test/endpoints/products/index_test.rb:8]:
-assert the response of GET /products (status 500)
+Sales::Products::CreateTest#test_post_products [test/endpoints/products/create_test.rb:12]:
+assert the response of POST /products (status 500)
 
   2) Failure:
-Sales::Products::ShowTest#test_get_products_id [test/endpoints/products/show_test.rb:8]:
-assert the response of GET /products/:id (status 500)
+Sales::Products::IndexTest#test_get_products [test/endpoints/products/index_test.rb:11]:
+assert the response of GET /products (status 500)
 
   3) Failure:
-Sales::Products::CreateTest#test_post_products [test/endpoints/products/create_test.rb:8]:
-assert the response of POST /products (status 500)
+Sales::Products::ShowTest#test_get_products_id [test/endpoints/products/show_test.rb:11]:
+assert the response of GET /products/:id (status 500)
 
 12 runs, 13 assertions, 3 failures, 0 errors, 0 skips
 1 project tested, 1 failed
@@ -309,12 +313,13 @@ $ cat apps/sales/src/endpoints/products/show.rb
 # frozen_string_literal: true
 
 class Sales::Products::Show < Boto::Endpoint
+  repository :product_repository
   get "/products/:id"
   param :id, Integer
   returns Sales::ProductSchema
 
   def call(id:)
-    Sales::ProductRepository.find(id) or not_found
+    product_repository.find(id) or not_found
   end
 end
 # exit 0
@@ -323,12 +328,13 @@ $ cat apps/sales/src/endpoints/products/create.rb
 # frozen_string_literal: true
 
 class Sales::Products::Create < Boto::Endpoint
+  repository :product_repository
   post "/products"
   body Sales::ProductInputSchema
   returns Sales::ProductSchema
 
   def call(body:)
-    Sales::ProductRepository.create(**body.to_h)
+    product_repository.create(**body.to_h)
   end
 end
 # exit 0
@@ -337,11 +343,12 @@ $ cat apps/sales/src/endpoints/products/index.rb
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 # exit 0
@@ -363,7 +370,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 2
 
@@ -375,7 +382,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 39
 
@@ -387,7 +394,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 297
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 41
 
@@ -399,7 +406,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 296
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 83
 
@@ -411,7 +418,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 295
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 39
 
@@ -423,7 +430,7 @@ HTTP/1.1 404 Not Found
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 294
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 55
 
@@ -435,7 +442,7 @@ HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 293
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 167
 
@@ -447,14 +454,14 @@ HTTP/1.1 422 Unprocessable Content
 content-type: application/problem+json
 ratelimit-limit: 300
 ratelimit-remaining: 292
-ratelimit-reset: 18
+ratelimit-reset: 23
 vary: accept-encoding
 content-length: 124
 
 {"type":"about:blank","title":"Unprocessable Content","status":422,"errors":[{"param":"id","message":"must be an Integer"}]}
 # exit 0
 
-$ kill 31193   # encerra o bin/dev
+$ kill 34199   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
@@ -470,13 +477,13 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 # passo manual: os testes de schema gerados tambem tem flunk
 $ bin/boto test sales
 == sales
-Run options: --seed 12236
+Run options: --seed 21374
 
 # Running:
 
 ..................
 
-Finished in 0.006018s, 2991.0269 runs/s, 4154.2040 assertions/s.
+Finished in 0.005693s, 3161.7776 runs/s, 4391.3578 assertions/s.
 
 18 runs, 25 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -484,13 +491,13 @@ Finished in 0.006018s, 2991.0269 runs/s, 4154.2040 assertions/s.
 
 $ bin/boto test catalog
 == catalog
-Run options: --seed 37470
+Run options: --seed 54707
 
 # Running:
 
 .....
 
-Finished in 0.001428s, 3501.4006 runs/s, 3501.4006 assertions/s.
+Finished in 0.001445s, 3460.2075 runs/s, 3460.2075 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed

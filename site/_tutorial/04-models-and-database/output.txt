@@ -23,7 +23,7 @@ sales -> catalog
 
 $ bin/boto bundle
 Gemfile.projects is up to date
-Bundle complete! 6 Gemfile dependencies, 42 gems now installed.
+Bundle complete! 9 Gemfile dependencies, 58 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
 
@@ -33,19 +33,19 @@ create apps/sales/test/repositories/product_repository_test.rb
 # exit 0
 
 $ bin/boto g migration sales create_products "name:string{120}" "price:decimal{10,2}"
-create apps/sales/db/migrations/20261205051739_create_products.rb
+create apps/sales/db/migrations/20261219055033_create_products.rb
 # exit 0
 
 $ bin/boto db status
-sales  down  20261205051739_create_products.rb
+sales  down  20261219055033_create_products.rb
 # exit 0
 
 $ bin/boto db migrate
-sales: migrated 20261205051739_create_products.rb
+sales: migrated 20261219055033_create_products.rb
 # exit 0
 
 $ bin/boto db status
-sales  up    20261205051739_create_products.rb
+sales  up    20261219055033_create_products.rb
 # exit 0
 
 $ cat libs/catalog/src/models/product.rb
@@ -82,7 +82,7 @@ create apps/sales/src/models/order.rb
 create apps/sales/test/models/order_test.rb
 create apps/sales/src/repositories/order_repository.rb
 create apps/sales/test/repositories/order_repository_test.rb
-create apps/sales/db/migrations/20261205051741_create_orders.rb
+create apps/sales/db/migrations/20261219055035_create_orders.rb
 model Sales::Order  table orders  id: integer  belongs_to: product
 # exit 0
 
@@ -107,12 +107,12 @@ end
 # exit 0
 
 $ bin/boto db migrate
-sales: migrated 20261205051741_create_orders.rb
+sales: migrated 20261219055035_create_orders.rb
 # exit 0
 
 $ bin/boto db status
-sales  up    20261205051739_create_products.rb
-sales  up    20261205051741_create_orders.rb
+sales  up    20261219055033_create_products.rb
+sales  up    20261219055035_create_orders.rb
 # exit 0
 
 $ bin/boto check
@@ -120,24 +120,24 @@ No isolation violations in 2 projects
 # exit 0
 
 $ bin/boto test sales
-sales: migrated 20261205051739_create_products.rb
-sales: migrated 20261205051741_create_orders.rb
+sales: migrated 20261219055033_create_products.rb
+sales: migrated 20261219055035_create_orders.rb
 == sales
-Run options: --seed 963
+Run options: --seed 50911
 
 # Running:
 
-F..F.....
+.......FF
 
-Finished in 0.003418s, 2633.1188 runs/s, 2925.6875 assertions/s.
+Finished in 0.002695s, 3339.5176 runs/s, 3710.5751 assertions/s.
 
   1) Failure:
-Sales::OrderRepositoryTest#test_create_and_find [test/repositories/order_repository_test.rb:7]:
-inside Sales::OrderRepository.transaction(rollback: :always) { ... }, create a record and assert it is found
+Sales::ProductRepositoryTest#test_create_and_find [test/repositories/product_repository_test.rb:7]:
+inside Sales::ProductRepository.test_transaction { ... }, create a record and assert it is found
 
   2) Failure:
-Sales::ProductRepositoryTest#test_create_and_find [test/repositories/product_repository_test.rb:7]:
-inside Sales::ProductRepository.transaction(rollback: :always) { ... }, create a record and assert it is found
+Sales::OrderRepositoryTest#test_create_and_find [test/repositories/order_repository_test.rb:7]:
+inside Sales::OrderRepository.test_transaction { ... }, create a record and assert it is found
 
 9 runs, 10 assertions, 2 failures, 0 errors, 0 skips
 1 project tested, 1 failed
@@ -153,7 +153,7 @@ require "test_helper"
 
 class Sales::ProductRepositoryTest < Minitest::Test
   def test_create_and_find
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::ProductRepository.find!(product.id).name
@@ -169,7 +169,7 @@ require "test_helper"
 
 class Sales::OrderRepositoryTest < Minitest::Test
   def test_create_and_find
-    Sales::OrderRepository.transaction(rollback: :always) do
+    Sales::OrderRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       order = Sales::OrderRepository.create(product_id: product.id, quantity: 2)
 
@@ -181,13 +181,13 @@ end
 
 $ bin/boto test sales
 == sales
-Run options: --seed 8372
+Run options: --seed 53348
 
 # Running:
 
 .........
 
-Finished in 0.006619s, 1359.7220 runs/s, 1510.8022 assertions/s.
+Finished in 0.003930s, 2290.0764 runs/s, 2544.5293 assertions/s.
 
 9 runs, 10 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -195,13 +195,13 @@ Finished in 0.006619s, 1359.7220 runs/s, 1510.8022 assertions/s.
 
 $ bin/boto test catalog
 == catalog
-Run options: --seed 36427
+Run options: --seed 26533
 
 # Running:
 
 .....
 
-Finished in 0.002225s, 2247.1910 runs/s, 2247.1910 assertions/s.
+Finished in 0.001512s, 3306.8781 runs/s, 3306.8781 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -211,13 +211,13 @@ Finished in 0.002225s, 2247.1910 runs/s, 2247.1910 assertions/s.
 # o boto roda de qualquer pasta da solution: dentro de apps/sales, o projeto padrao e o sales
 $ cd apps/sales && boto test
 == sales
-Run options: --seed 41081
+Run options: --seed 8737
 
 # Running:
 
 .........
 
-Finished in 0.005635s, 1597.1606 runs/s, 1774.6229 assertions/s.
+Finished in 0.003172s, 2837.3267 runs/s, 3152.5852 assertions/s.
 
 9 runs, 10 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed

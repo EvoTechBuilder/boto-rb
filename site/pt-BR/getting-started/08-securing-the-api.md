@@ -125,12 +125,13 @@ Antes da mudança, a listagem também pede token. Agora edite `apps/sales/src/en
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   skip :auth
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 ```
@@ -259,8 +260,9 @@ E outro confere que a criação de pedido exige token:
 require "test_helper"
 
 class Sales::Orders::CreateAuthTest < Minitest::Test
-  def test_post_orders_without_token_is_401
-    response = Rack::MockRequest.new(APP).post("/orders", input: %({"product_id":1,"quantity":1}), "CONTENT_TYPE" => "application/json")
+  def test_post_orders_without_token_is401
+    response = Rack::MockRequest.new(APP).post("/orders", input: %({"product_id":1,"quantity":1}),
+                                                          "CONTENT_TYPE" => "application/json")
 
     assert_equal 401, response.status
   end
@@ -284,7 +286,7 @@ Run options: --seed 28935
 
 Finished in 0.013279s, 2409.8200 runs/s, 3313.5025 assertions/s.
 
-32 runs, 44 assertions, 0 failures, 0 errors, 0 skips
+32 runs, 46 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 ```
 

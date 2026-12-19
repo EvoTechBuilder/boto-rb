@@ -16,22 +16,23 @@ Boto 3.0.1 - Ruby framework for APIs and microservices organized as solutions
 Usage: boto <command> [options]
 
 Commands:
-  new         Create a new solution
-  add         Add a project to the solution
-  ref         Add a reference between projects
-  generate    Generate a schema, model, endpoint, operation, repository or migration with its test
-  graph       Show the dependency graph of the solution
-  check       Check that projects only use the projects they reference
-  run         Run the solution's services in one process
-  test        Run the tests of the solution's projects
-  openapi     Print or write the OpenAPI document of a project
-  db          Apply, undo or list the migrations of the projects with :database
-  templates   List template gems and add one to the Gemfile
-  plugin      Create a gem that extends Boto (plugin, template or both)
-  bundle      Merge the projects' Gemfiles and run bundle
-  deploy      Prepare and run a service for production
-  console     Open an IRB session with the solution's code loaded
-  client      Write the typed API client of frontend projects into src/api/
+  new           Create a new solution
+  add           Add a project to the solution
+  ref           Add a reference between projects
+  generate      Generate a schema, model, endpoint, operation, repository, migration, view, component or oidc-login with its test
+  graph         Show the dependency graph of the solution
+  check         Check that projects only use the projects they reference
+  run           Run the solution's services in one process
+  test          Run the tests of the solution's projects
+  openapi       Print or write the OpenAPI document of a project
+  db            Apply, undo or list the migrations of the projects with :database
+  templates     List template gems and add one to the Gemfile
+  plugin        Create a gem that extends Boto (plugin, template, UI kit or a mix)
+  bundle        Merge the projects' Gemfiles and run bundle
+  deploy        Prepare and run a service for production
+  console       Open an IRB session with the solution's code loaded
+  client        Write the typed API client of frontend projects into src/api/
+  credentials   Edit or show the encrypted credentials of a project
 
 Options:
   -h, --help      Show this help

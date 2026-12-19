@@ -20,8 +20,8 @@ Then: boto templates list
 
 $ bin/boto bundle
 Gemfile.projects is up to date
-Fetching gem metadata from https://rubygems.org/.......
-Bundle complete! 8 Gemfile dependencies, 44 gems now installed.
+Fetching gem metadata from https://rubygems.org/.........
+Bundle complete! 11 Gemfile dependencies, 60 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
 
@@ -48,13 +48,15 @@ Run boto bundle to install the project's gems.
 # exit 0
 
 $ cat apps/gateway/Gemfile
+# frozen_string_literal: true
+
 # Gems this project uses. Run `boto bundle` after changing this file.
 source "https://rubygems.org"
 # exit 0
 
 $ bin/boto bundle
 Gemfile.projects is up to date
-Bundle complete! 8 Gemfile dependencies, 44 gems now installed.
+Bundle complete! 11 Gemfile dependencies, 60 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
 
@@ -92,10 +94,19 @@ end
 
 # passo manual: o painel e o monitor vem da gem boto-rb-management-ui; adiciono ao Gemfile da raiz e rodo o boto bundle
 $ cat Gemfile
+# frozen_string_literal: true
+
 source "https://rubygems.org"
 
 gem "boto-rb", "~> 3.0.1", require: "boto"
 gem "boto-rb-cli", "~> 3.0.1", require: "boto/cli"
+
+# Style for the whole solution (.rubocop.yml): bundle exec rubocop
+group :development, :test do
+  gem "rubocop", "~> 1.93", require: false
+  gem "rubocop-minitest", "~> 0.41", require: false
+  gem "rubocop-performance", "~> 1.27", require: false
+end
 
 # Project tests run on Minitest, a bundled gem: Bundler only loads it when the Gemfile lists it.
 group :test do
@@ -111,8 +122,8 @@ gem "boto-rb-gateway"
 
 $ bin/boto bundle
 Gemfile.projects is up to date
-Fetching gem metadata from https://rubygems.org/.......
-Bundle complete! 9 Gemfile dependencies, 45 gems now installed.
+Fetching gem metadata from https://rubygems.org/.........
+Bundle complete! 12 Gemfile dependencies, 61 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
 
@@ -152,7 +163,9 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 6
+ratelimit-reset: 46
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
 vary: accept-encoding
 content-length: 83
 
@@ -164,7 +177,9 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 298
-ratelimit-reset: 6
+ratelimit-reset: 46
+etag: W/"5410d7ebde2f49526d4e22d26af56224"
+cache-control: max-age=0, private, must-revalidate
 vary: accept-encoding
 content-length: 39
 
@@ -222,15 +237,15 @@ $ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' 127.0.0.1:3900/
 # exit 0
 
 $ curl -s 127.0.0.1:3900/services.json
-{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":50547,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create","kind":"endpoint"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create","kind":"endpoint"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index","kind":"endpoint"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show","kind":"endpoint"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"50547","source":"boto run","masked":false}],"tabs":[]},{"name":"storefront","prefix":"/storefront","kind":"service","port":50548,"health":{"status":"ready","detail":null},"routes":[{"method":"GET","path":"/","endpoint":"Storefront::Home::Index","kind":"endpoint"},{"method":"POST","path":"/orders","endpoint":"Storefront::Orders::Create","kind":"endpoint"},{"method":"GET","path":"/products","endpoint":"Storefront::Products::Index","kind":"endpoint"}],"openapi":"http://127.0.0.1:3000/storefront/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"50548","source":"boto run","masked":false},{"name":"BOTO_SECRET_KEY","value":"••••••••","source":"apps/storefront/.env.development.local","masked":true}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
+{"gateway":"gateway","env":"development","solution_env":[],"services":[{"name":"sales","prefix":"/sales","kind":"service","port":49304,"health":{"status":"ready","detail":null},"routes":[{"method":"POST","path":"/orders","endpoint":"Sales::Orders::Create","kind":"endpoint"},{"method":"POST","path":"/products","endpoint":"Sales::Products::Create","kind":"endpoint"},{"method":"GET","path":"/products","endpoint":"Sales::Products::Index","kind":"endpoint"},{"method":"GET","path":"/products/:id","endpoint":"Sales::Products::Show","kind":"endpoint"}],"openapi":"http://127.0.0.1:3000/sales/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"49304","source":"boto run","masked":false}],"tabs":[]},{"name":"storefront","prefix":"/storefront","kind":"service","port":49305,"health":{"status":"ready","detail":null},"routes":[{"method":"GET","path":"/","endpoint":"Storefront::Home::Index","kind":"endpoint"},{"method":"POST","path":"/orders","endpoint":"Storefront::Orders::Create","kind":"endpoint"},{"method":"GET","path":"/products","endpoint":"Storefront::Products::Index","kind":"endpoint"}],"openapi":"http://127.0.0.1:3000/storefront/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"49305","source":"boto run","masked":false},{"name":"BOTO_SECRET_KEY","value":"••••••••","source":"apps/storefront/.env.development.local","masked":true}],"tabs":[]},{"name":"gateway","prefix":"","kind":"service","port":3000,"health":{"status":"ready","detail":null},"routes":[],"openapi":"http://127.0.0.1:3000/openapi.json","swagger":null,"scalar":null,"env":[{"name":"PORT","value":"3000","source":"boto run","masked":false}],"tabs":[]}]}
 # exit 0
 
-$ kill 70507   # encerra o bin/dev (o pai; os servicos e o management UI sao filhos dele)
+$ kill 35706   # encerra o bin/dev (o pai; os servicos e o management UI sao filhos dele)
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
 Gateway gateway on http://127.0.0.1:3000
-  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:50547 (random)
-  storefront     http://127.0.0.1:3000/storefront   http://127.0.0.1:50548 (random)
+  sales          http://127.0.0.1:3000/sales        http://127.0.0.1:49304 (random)
+  storefront     http://127.0.0.1:3000/storefront   http://127.0.0.1:49305 (random)
   management-ui  http://127.0.0.1:3900
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
 Stopping (draining up to 25 s)
@@ -239,5 +254,5 @@ $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta do gateway depois de encerrar
 # exit 1 (1 = porta livre)
 
 $ lsof -nP -iTCP -sTCP:LISTEN | grep -E "ruby|node"   # processos ruby/node ainda escutando (vazio = nenhum)
-node      13670 user   30u  IPv6 0x11fd55fe330a8b2b      0t0  TCP [::1]:4321 (LISTEN)
+node      96092 user   31u  IPv6 0x701d326f9f33bc85      0t0  TCP [::1]:4321 (LISTEN)
 

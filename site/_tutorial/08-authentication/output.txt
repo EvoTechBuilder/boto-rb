@@ -36,11 +36,12 @@ $ cat apps/sales/src/endpoints/products/index.rb
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 # exit 0
@@ -72,7 +73,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 3
+ratelimit-reset: 6
 vary: accept-encoding
 content-length: 39
 
@@ -115,12 +116,13 @@ $ cat apps/sales/src/endpoints/products/index.rb
 # frozen_string_literal: true
 
 class Sales::Products::Index < Boto::Endpoint
+  repository :product_repository
   get "/products"
   skip :auth
   returns [Sales::ProductSchema]
 
   def call
-    Sales::ProductRepository.all
+    product_repository.all
   end
 end
 # exit 0
@@ -130,7 +132,7 @@ HTTP/1.1 200 OK
 content-type: application/json
 ratelimit-limit: 300
 ratelimit-remaining: 299
-ratelimit-reset: 1
+ratelimit-reset: 4
 vary: accept-encoding
 content-length: 83
 
@@ -147,30 +149,80 @@ content-length: 58
 {"type":"about:blank","title":"Unauthorized","status":401}
 # exit 0
 
-$ kill 31971   # encerra o bin/dev
+$ kill 34886   # encerra o bin/dev
 # saida do bin/dev:
 Boto running (Ctrl-C to stop, reload on)
   sales  http://127.0.0.1:3000
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
-Reloaded in 20 ms (1 file changed)
+Reloaded in 27 ms (1 file changed)
 Stopping (draining up to 25 s)
 
 $ lsof -nP -iTCP:3000 -sTCP:LISTEN   # porta depois de encerrar
 # exit 1 (1 = porta livre)
 
 
+# passo manual: Rack::ConditionalGet e Rack::ETag com plugin.rack, logo depois do :health
+$ cat apps/sales/config/plugins.rb
+# frozen_string_literal: true
+
+# Plugins of sales, in the order they run. Plugins of the endpoint (auth, rate_limit) always run after the
+# routing, and the others run in the order of these lines. config/environments/<env>/plugins.rb changes their
+# options or removes them. Secrets come from plugin.env (process, .env files) at boot.
+Boto::Plugin.configure do |plugin|
+  # Probes: GET /health/live (always 200) and GET /health/ready (503 while a check fails). No token needed.
+  plugin.use :health
+  # Answers 304 Not Modified when the client already has the response (If-None-Match with the ETag).
+  plugin.rack Rack::ConditionalGet
+  plugin.rack Rack::ETag
+  # The cors plugin takes the origins Array itself (no lambda), so it is read once here at boot.
+  plugin.use :cors, origins: plugin.env.fetch("CORS_ORIGINS", "").split(",")
+  plugin.use :auth, strategy: :bearer, tokens: -> { plugin.env.fetch("API_TOKENS").split(",") }
+  plugin.use :rate_limit, limit: 300, period: 60
+end
+# exit 0
+
+
+$ bin/dev &
+$ curl -s -i --retry 30 --retry-connrefused --retry-delay 1 127.0.0.1:3000/products
+HTTP/1.1 200 OK
+content-type: application/json
+ratelimit-limit: 300
+ratelimit-remaining: 299
+ratelimit-reset: 1
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
+vary: accept-encoding
+content-length: 83
+
+[{"id":1,"name":"Caneca","price":"19.9"},{"id":2,"name":"Camiseta","price":"49.9"}]
+# exit 0
+
+$ curl -s -i -H 'If-None-Match: W/"b66069e294f29cab61f0a371677f5d12"' 127.0.0.1:3000/products
+HTTP/1.1 304 Not Modified
+ratelimit-limit: 300
+ratelimit-remaining: 297
+ratelimit-reset: 1
+etag: W/"b66069e294f29cab61f0a371677f5d12"
+cache-control: max-age=0, private, must-revalidate
+content-length: 0
+
+
+# exit 0
+
+$ kill 35014   # encerra o bin/dev
+
 # passo manual: testes do 401 sem token e da listagem publica
 $ bin/boto test sales
 == sales
-Run options: --seed 37969
+Run options: --seed 16218
 
 # Running:
 
 ................................
 
-Finished in 0.011083s, 2887.3049 runs/s, 3970.0442 assertions/s.
+Finished in 0.006764s, 4730.9284 runs/s, 6800.7096 assertions/s.
 
-32 runs, 44 assertions, 0 failures, 0 errors, 0 skips
+32 runs, 46 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 # exit 0
 
@@ -178,26 +230,3 @@ $ bin/boto check
 No isolation violations in 2 projects
 # exit 0
 
-
-# passo 4 (plugin.rack), gravado a parte com as gems locais da 2.6.0 antes da release, no sales com os dois produtos;
-# o replay.sh grava este passo entre o kill do bin/dev e os testes
-$ curl -s -i 127.0.0.1:3000/products
-HTTP/1.1 200 OK
-content-type: application/json
-ratelimit-limit: 300
-ratelimit-remaining: 297
-ratelimit-reset: 12
-etag: W/"b66069e294f29cab61f0a371677f5d12"
-cache-control: max-age=0, private, must-revalidate
-vary: accept-encoding
-content-length: 83
-
-[{"id":1,"name":"Caneca","price":"19.9"},{"id":2,"name":"Camiseta","price":"49.9"}]
-$ curl -s -i -H 'If-None-Match: W/"b66069e294f29cab61f0a371677f5d12"' 127.0.0.1:3000/products
-HTTP/1.1 304 Not Modified
-ratelimit-limit: 300
-ratelimit-remaining: 295
-ratelimit-reset: 12
-etag: W/"b66069e294f29cab61f0a371677f5d12"
-cache-control: max-age=0, private, must-revalidate
-content-length: 0

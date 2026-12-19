@@ -10,15 +10,15 @@ Options:
 
 $ bin/boto test sales
 == sales
-Run options: --seed 34197
+Run options: --seed 10857
 
 # Running:
 
 ............................
 
-Finished in 0.007147s, 3917.7277 runs/s, 5596.7539 assertions/s.
+Finished in 0.007408s, 3779.6977 runs/s, 5669.5466 assertions/s.
 
-28 runs, 40 assertions, 0 failures, 0 errors, 0 skips
+28 runs, 42 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 # exit 0
 
@@ -31,7 +31,7 @@ require "test_helper"
 
 class Sales::Products::ShowCallTest < Minitest::Test
   def test_call_returns_the_product
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
       assert_equal "Caneca", Sales::Products::Show.new.call(id: product.id).name
@@ -46,39 +46,39 @@ end
 
 $ bin/boto test sales
 == sales
-Run options: --seed 24677
+Run options: --seed 13271
 
 # Running:
 
 ..............................
 
-Finished in 0.011003s, 2726.5291 runs/s, 3817.1408 assertions/s.
+Finished in 0.006136s, 4889.1785 runs/s, 7170.7951 assertions/s.
 
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
 # exit 0
 
 $ bin/boto test
 == catalog
-Run options: --seed 21725
+Run options: --seed 16399
 
 # Running:
 
 .....
 
-Finished in 0.001404s, 3561.2536 runs/s, 3561.2536 assertions/s.
+Finished in 0.001354s, 3692.7626 runs/s, 3692.7626 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 1794
+Run options: --seed 18925
 
 # Running:
 
 ..............................
 
-Finished in 0.011061s, 2712.2322 runs/s, 3797.1250 assertions/s.
+Finished in 0.006308s, 4755.8655 runs/s, 6975.2694 assertions/s.
 
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 # exit 0
 
@@ -86,49 +86,49 @@ Finished in 0.011061s, 2712.2322 runs/s, 3797.1250 assertions/s.
 # testes com e sem YJIT
 $ RUBY_YJIT_ENABLE=1 bin/boto test
 == catalog
-Run options: --seed 35157
+Run options: --seed 53781
 
 # Running:
 
 .....
 
-Finished in 0.001523s, 3282.9941 runs/s, 3282.9941 assertions/s.
+Finished in 0.001434s, 3486.7504 runs/s, 3486.7504 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 26296
+Run options: --seed 59573
 
 # Running:
 
 ..............................
 
-Finished in 0.067123s, 446.9407 runs/s, 625.7170 assertions/s.
+Finished in 0.055750s, 538.1166 runs/s, 789.2377 assertions/s.
 
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 # exit 0
 
 $ env -u RUBY_YJIT_ENABLE bin/boto test
 == catalog
-Run options: --seed 28998
+Run options: --seed 20150
 
 # Running:
 
 .....
 
-Finished in 0.001365s, 3663.0037 runs/s, 3663.0037 assertions/s.
+Finished in 0.001542s, 3242.5419 runs/s, 3242.5419 assertions/s.
 
 5 runs, 5 assertions, 0 failures, 0 errors, 0 skips
 == sales
-Run options: --seed 14731
+Run options: --seed 11121
 
 # Running:
 
 ..............................
 
-Finished in 0.007806s, 3843.1976 runs/s, 5380.4766 assertions/s.
+Finished in 0.009556s, 3139.3889 runs/s, 4604.4371 assertions/s.
 
-30 runs, 42 assertions, 0 failures, 0 errors, 0 skips
+30 runs, 44 assertions, 0 failures, 0 errors, 0 skips
 2 projects tested, 0 failed
 # exit 0
 

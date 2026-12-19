@@ -37,8 +37,8 @@ Run boto bundle to install the project's gems.
 
 $ bin/boto bundle
 Gemfile.projects is up to date
-Fetching gem metadata from https://rubygems.org/.......
-Bundle complete! 7 Gemfile dependencies, 43 gems now installed.
+Fetching gem metadata from https://rubygems.org/.........
+Bundle complete! 10 Gemfile dependencies, 59 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 # exit 0
 
@@ -221,8 +221,8 @@ class Storefront::Components::BuyButton < Boto::Component
   action def buy
     order = call_endpoint(Storefront::Orders::Create, body: { product_id:, quantity: 1 })
     self.message = "Order #{order[:id]} placed"
-  rescue Boto::View::EndpointError => error
-    self.message = error.messages.first
+  rescue Boto::View::EndpointError => e
+    self.message = e.messages.first
   end
 end
 # exit 0
@@ -255,10 +255,10 @@ require "test_helper"
 
 class Storefront::Products::IndexTest < Minitest::Test
   def test_get_products
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
 
-      names = Storefront::Products::Index.new.call.map { _1[:name] }
+      names = Storefront::Products::Index.new.call.map { it[:name] }
 
       assert_includes names, "Caneca"
     end
@@ -273,7 +273,7 @@ require "test_helper"
 
 class Storefront::Orders::CreateTest < Minitest::Test
   def test_create_places_an_order
-    Sales::ProductRepository.transaction(rollback: :always) do
+    Sales::ProductRepository.test_transaction do
       product = Sales::ProductRepository.create(name: "Caneca", price: BigDecimal("19.90"))
       body = Sales::OrderInputSchema.coerce("product_id" => product.id, "quantity" => 1)
 
@@ -389,13 +389,13 @@ $ cat apps/storefront/src/views/_layouts/application.html.erb
 
 $ bin/boto test storefront
 == storefront
-Run options: --seed 10458
+Run options: --seed 42592
 
 # Running:
 
 ........
 
-Finished in 0.005219s, 1532.8607 runs/s, 2682.5062 assertions/s.
+Finished in 0.006439s, 1242.4290 runs/s, 2174.2507 assertions/s.
 
 8 runs, 14 assertions, 0 failures, 0 errors, 0 skips
 1 project tested, 0 failed
@@ -498,7 +498,7 @@ content-length: 565
 
 # exit 0
 
-$ kill 70174   # encerra o bin/dev
+$ kill 35370   # encerra o bin/dev
 # saida do bin/dev (stdout e stderr):
 <internal:io>:63: warning: IO::Buffer is experimental and both the Ruby and C interface may change in the future!
 boto run: BOTO_SECRET_KEY written to $WORK/store/apps/storefront/.env.development.local

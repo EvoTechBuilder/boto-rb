@@ -10,3 +10,5 @@
 apps/*/db/*.sqlite3
 libs/*/db/*.sqlite3
 workers/*/db/*.sqlite3
+apps/*/storage/
+apps/*/tmp/

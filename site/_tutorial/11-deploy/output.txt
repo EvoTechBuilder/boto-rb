@@ -12,90 +12,92 @@ Options:
 # exit 0
 
 $ rm -rf "$WORK/deploy/sales" && bin/boto deploy prepare sales --out "$WORK/deploy/sales"
-Fetching gem metadata from https://rubygems.org/.......
-Fetching json 3.2.0
-Fetching async-container 0.38.0
-Fetching async 2.46.0
+Fetching gem metadata from https://rubygems.org/.........
+Fetching fiber-storage 1.0.1
+Fetching json 3.3.1
 Fetching fiber-local 1.1.0
+Fetching async 2.46.0
+Fetching async-container 0.38.0
+Fetching fiber-annotation 0.2.0
 Fetching console 1.38.0
 Fetching io-event 1.22.3
-Fetching fiber-annotation 0.2.0
-Fetching fiber-storage 1.0.1
 Fetching async-pool 0.12.0
-Installing fiber-local 1.1.0
-Fetching openssl 4.0.2
-Installing fiber-annotation 0.2.0
-Fetching io-endpoint 0.19.0
 Installing fiber-storage 1.0.1
+Fetching openssl 4.1.0
+Installing fiber-local 1.1.0
+Fetching io-endpoint 0.19.0
 Fetching io-stream 0.14.0
-Installing async 2.46.0
-Fetching protocol-http 0.72.1
 Installing async-container 0.38.0
-Fetching protocol-http1 0.41.1
 Installing console 1.38.0
+Fetching protocol-http 0.72.1
+Installing fiber-annotation 0.2.0
+Fetching protocol-http1 0.41.1
+Installing async 2.46.0
 Fetching protocol-hpack 1.5.1
-Installing async-pool 0.12.0
-Fetching protocol-http2 0.29.2
-Installing io-endpoint 0.19.0
-Fetching protocol-url 0.19.0
 Installing io-stream 0.14.0
+Fetching protocol-http2 0.29.2
+Installing async-pool 0.12.0
+Fetching protocol-url 0.19.0
+Installing io-endpoint 0.19.0
 Fetching async-http 0.105.0
-Fetching async-http-cache 0.4.6
 Installing io-event 1.22.3 with native extensions
-Installing json 3.2.0 with native extensions
+Fetching async-http-cache 0.4.6
 Fetching string-format 0.2.0
 Installing protocol-http1 0.41.1
+Installing json 3.3.1 with native extensions
 Fetching async-service 0.25.0
-Installing protocol-http2 0.29.2
-Fetching async-utilization 0.5.0
-Installing protocol-hpack 1.5.1
-Fetching bigdecimal 4.1.3
 Installing protocol-http 0.72.1
+Fetching bigdecimal 4.1.4
+Fetching async-utilization 0.5.0
 Fetching samovar 2.5.1
+Installing protocol-url 0.19.0
+Installing protocol-hpack 1.5.1
 Installing string-format 0.2.0
 Fetching bake 0.25.0
-Installing protocol-url 0.19.0
-Fetching base64 0.3.0
 Installing async-http-cache 0.4.6
-Fetching marcel 2.2.0
-Installing async-utilization 0.5.0
+Fetching base64 0.3.0
+Installing protocol-http2 0.29.2
+Fetching marcel 2.1.0
+Installing async-http 0.105.0
 Fetching rack 3.2.9
+Installing samovar 2.5.1
+Fetching concurrent-ruby 1.3.8
+Fetching tzinfo 2.0.6
 Installing async-service 0.25.0
+Installing async-utilization 0.5.0
 Fetching zeitwerk 2.8.3
 Installing base64 0.3.0
 Fetching boto-rb 3.0.1
-Installing async-http 0.105.0
+Installing openssl 4.1.0 with native extensions
 Fetching localhost 1.8.0
-Installing bake 0.25.0
-Fetching protocol-rack 0.23.0
-Installing samovar 2.5.1
+Installing marcel 2.1.0
+Fetching protocol-rack 0.23.1
+Installing bigdecimal 4.1.4 with native extensions
 Fetching falcon 0.57.0
-Installing openssl 4.0.2 with native extensions
-Fetching boto-rb-cli 3.0.1
-Installing marcel 2.2.0
-Fetching sequel 5.111.1
 Installing zeitwerk 2.8.3
-Fetching boto-rb-data 3.0.1
+Fetching boto-rb-cli 3.0.1
 Installing localhost 1.8.0
+Fetching boto-rb-data 3.0.1
+Installing tzinfo 2.0.6
 Fetching boto-rb-gateway 3.0.1
+Installing protocol-rack 0.23.1
 Fetching jwt 3.4.0
-Installing protocol-rack 0.23.0
-Installing bigdecimal 4.1.3 with native extensions
 Fetching boto-rb-security 3.0.1
 Installing rack 3.2.9
-Fetching boto-rb-management-ui 3.0.1
 Installing boto-rb 3.0.1
-Fetching sqlite3 2.10.2 (arm64-darwin)
+Fetching boto-rb-management-ui 3.0.1
 Installing falcon 0.57.0
-Installing boto-rb-data 3.0.1
+Fetching sqlite3 2.10.2 (arm64-darwin)
 Installing boto-rb-gateway 3.0.1
+Installing bake 0.25.0
+Installing boto-rb-data 3.0.1
 Installing boto-rb-security 3.0.1
-Installing jwt 3.4.0
 Installing boto-rb-cli 3.0.1
+Installing jwt 3.4.0
+Installing concurrent-ruby 1.3.8
 Installing boto-rb-management-ui 3.0.1
-Installing sequel 5.111.1
 Installing sqlite3 2.10.2 (arm64-darwin)
-Bundle complete! 9 Gemfile dependencies, 41 gems now installed.
+Bundle complete! 12 Gemfile dependencies, 42 gems now installed.
 Gems in the groups 'development', 'test', 'boto_project_storefront' and 'boto_project_gateway' were not installed.
 Bundled gems are installed into `./vendor/bundle`
 Preparing sales in $WORK/deploy/sales
@@ -106,13 +108,13 @@ Ready: run `boto deploy` in $WORK/deploy/sales
 
 $ ls -l "$WORK/deploy/sales"
 total 48
--rw-r--r--@ 1 user  wheel   222 Dec  9 15:50 Botofile
--rw-r--r--@ 1 user  wheel   455 Dec  9 15:49 Gemfile
--rw-r--r--@ 1 user  wheel  9468 Dec  9 15:49 Gemfile.lock
--rw-r--r--@ 1 user  wheel   480 Dec  9 15:49 Gemfile.projects
-drwxr-xr-x@ 3 user  wheel    96 Dec  9 15:50 apps
-drwxr-xr-x@ 3 user  wheel    96 Dec  9 15:50 libs
-drwxr-xr-x@ 3 user  wheel    96 Dec  9 15:50 vendor
+-rw-r--r--@ 1 user  wheel    222 Dec 19 01:51 Botofile
+-rw-r--r--@ 1 user  wheel    737 Dec 19 01:51 Gemfile
+-rw-r--r--@ 1 user  wheel  12272 Dec 19 01:51 Gemfile.lock
+-rw-r--r--@ 1 user  wheel    480 Dec 19 01:51 Gemfile.projects
+drwxr-xr-x@ 3 user  wheel     96 Dec 19 01:51 apps
+drwxr-xr-x@ 3 user  wheel     96 Dec 19 01:51 libs
+drwxr-xr-x@ 3 user  wheel     96 Dec 19 01:51 vendor
 # exit 0
 
 $ find "$WORK/deploy/sales" -path "*/vendor" -prune -o -type f -print | sort
@@ -130,8 +132,8 @@ $WORK/deploy/sales/apps/sales/config/environments/development/plugins.rb
 $WORK/deploy/sales/apps/sales/config/environments/production/plugins.rb
 $WORK/deploy/sales/apps/sales/config/environments/test/plugins.rb
 $WORK/deploy/sales/apps/sales/config/plugins.rb
-$WORK/deploy/sales/apps/sales/db/migrations/20261209194918_create_products.rb
-$WORK/deploy/sales/apps/sales/db/migrations/20261209194920_create_orders.rb
+$WORK/deploy/sales/apps/sales/db/migrations/20261219055033_create_products.rb
+$WORK/deploy/sales/apps/sales/db/migrations/20261219055035_create_orders.rb
 $WORK/deploy/sales/apps/sales/src/endpoints/.keep
 $WORK/deploy/sales/apps/sales/src/endpoints/orders/create.rb
 $WORK/deploy/sales/apps/sales/src/endpoints/products/create.rb
@@ -192,254 +194,673 @@ $ timeout 900 docker build --progress=plain -f apps/sales/Dockerfile -t store-sa
 #0 building with "orbstack" instance using docker driver
 
 #1 [internal] load build definition from Dockerfile
-#1 transferring dockerfile: 1.01kB done
-#1 DONE 0.0s
+#1 transferring dockerfile: 1.01kB 0.0s done
+#1 DONE 0.1s
 
 #2 resolve image config for docker-image://docker.io/docker/dockerfile:1
-#2 DONE 1.1s
+#2 DONE 1.5s
 
 #3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 #3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
 #3 CACHED
 
 #4 [internal] load metadata for docker.io/library/ruby:4.0.10-slim
-#4 DONE 0.7s
+#4 DONE 2.2s
 
 #5 [internal] load .dockerignore
-#5 transferring context: 126B done
+#5 transferring context: 146B done
 #5 DONE 0.0s
 
-#6 [build 1/5] FROM docker.io/library/ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df
-#6 resolve docker.io/library/ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df 0.0s done
+#6 [internal] load build context
 #6 DONE 0.0s
 
-#7 [internal] load build context
-#7 transferring context: 190.34kB 0.0s done
+#7 [build 1/5] FROM docker.io/library/ruby:4.0.10-slim@sha256:d5be3d60f384e85386eca8609acf683e55d5aced7f992fa8d4125c8161147d19
+#7 resolve docker.io/library/ruby:4.0.10-slim@sha256:d5be3d60f384e85386eca8609acf683e55d5aced7f992fa8d4125c8161147d19 0.0s done
 #7 DONE 0.0s
 
-#8 [build 2/5] RUN apt-get update && apt-get install -y --no-install-recommends build-essential libssl-dev     && rm -rf /var/lib/apt/lists/*
-#8 CACHED
+#6 [internal] load build context
+#6 transferring context: 195.51kB 0.0s done
+#6 DONE 0.1s
 
-#9 [build 3/5] WORKDIR /src
-#9 CACHED
+#7 [build 1/5] FROM docker.io/library/ruby:4.0.10-slim@sha256:d5be3d60f384e85386eca8609acf683e55d5aced7f992fa8d4125c8161147d19
+#7 DONE 0.2s
 
-#10 [build 4/5] COPY . .
+#7 [build 1/5] FROM docker.io/library/ruby:4.0.10-slim@sha256:d5be3d60f384e85386eca8609acf683e55d5aced7f992fa8d4125c8161147d19
+#7 sha256:993a07661412d919220aa4de568151b8cdfa68ef799ecc550625052be1c8b819 0B / 143B 0.2s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 0B / 49.58MB 0.2s
+#7 sha256:993a07661412d919220aa4de568151b8cdfa68ef799ecc550625052be1c8b819 143B / 143B 0.3s done
+#7 sha256:3aeba1e5b44f78d10dbef35ddc95fd22258e0898c324d5624dc8ad5bd92022b6 0B / 190B 0.2s
+#7 sha256:41cf749dc494103c8d086ab991f8deb75f0229ebe5cf76fc7f5935469efb937d 0B / 1.22MB 0.2s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 0B / 30.28MB 0.2s
+#7 sha256:3aeba1e5b44f78d10dbef35ddc95fd22258e0898c324d5624dc8ad5bd92022b6 190B / 190B 0.8s done
+#7 sha256:41cf749dc494103c8d086ab991f8deb75f0229ebe5cf76fc7f5935469efb937d 1.22MB / 1.22MB 1.2s done
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 2.10MB / 30.28MB 1.1s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 5.24MB / 49.58MB 1.4s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 6.29MB / 30.28MB 1.4s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 8.39MB / 30.28MB 1.5s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 12.58MB / 49.58MB 1.8s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 12.58MB / 30.28MB 1.7s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 14.68MB / 30.28MB 1.8s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 16.78MB / 49.58MB 2.1s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 17.83MB / 30.28MB 2.0s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 20.97MB / 49.58MB 2.4s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 24.12MB / 30.28MB 2.3s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 26.21MB / 30.28MB 2.4s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 25.17MB / 49.58MB 2.7s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 29.36MB / 30.28MB 2.6s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 32.51MB / 49.58MB 3.0s
+#7 sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 30.28MB / 30.28MB 2.6s done
+#7 extracting sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 35.65MB / 49.58MB 3.2s
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 38.80MB / 49.58MB 3.3s
+#7 extracting sha256:9ecb652be573c707bd41b8b97f2597c2edd52a5ca421b966f5c8fc8a118ba6ed 0.5s done
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 46.14MB / 49.58MB 3.6s
+#7 extracting sha256:41cf749dc494103c8d086ab991f8deb75f0229ebe5cf76fc7f5935469efb937d 0.1s done
+#7 extracting sha256:3aeba1e5b44f78d10dbef35ddc95fd22258e0898c324d5624dc8ad5bd92022b6 0.0s done
+#7 sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 49.58MB / 49.58MB 3.8s done
+#7 extracting sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a
+#7 extracting sha256:180768c6a2138a9808f45f4074aa0f03e0b72ad734afe9396971c3851ea0477a 0.6s done
+#7 DONE 4.5s
+
+#7 [build 1/5] FROM docker.io/library/ruby:4.0.10-slim@sha256:d5be3d60f384e85386eca8609acf683e55d5aced7f992fa8d4125c8161147d19
+#7 extracting sha256:993a07661412d919220aa4de568151b8cdfa68ef799ecc550625052be1c8b819 0.0s done
+#7 DONE 4.5s
+
+#8 [stage-1 2/4] RUN useradd --create-home --uid 1000 boto
+#8 DONE 0.8s
+
+#9 [build 2/5] RUN apt-get update && apt-get install -y --no-install-recommends build-essential libssl-dev     && rm -rf /var/lib/apt/lists/*
+#9 0.405 Hit:1 http://deb.debian.org/debian trixie InRelease
+#9 0.469 Hit:2 http://deb.debian.org/debian trixie-updates InRelease
+#9 0.498 Hit:3 http://deb.debian.org/debian-security trixie-security InRelease
+#9 0.609 Get:4 http://deb.debian.org/debian trixie/main arm64 Packages [9615 kB]
+#9 ...
+
+#10 [stage-1 3/4] WORKDIR /app
 #10 DONE 0.1s
 
-#11 [build 5/5] RUN --mount=type=secret,id=bundle_config,target=/root/.bundle/config     bundle install && bundle exec boto deploy prepare sales --out /app
-#11 0.288 Bundler 4.0.20 is running, but your lockfile was generated with 4.1.1. Installing Bundler 4.1.1 and restarting using that version.
-#11 8.475 Fetching gem metadata from https://rubygems.org/.
-#11 8.568 Fetching bundler 4.1.1
-#11 8.993 Installing bundler 4.1.1
-#11 9.826 Fetching gem metadata from https://rubygems.org/.......
-#11 12.55 Fetching fiber-annotation 0.2.0
-#11 12.55 Fetching fiber-storage 1.0.1
-#11 12.55 Fetching console 1.38.0
-#11 12.55 Fetching async 2.46.0
-#11 12.55 Fetching fiber-local 1.1.0
-#11 12.55 Fetching json 3.2.0
-#11 12.55 Fetching io-event 1.22.3
-#11 12.55 Fetching async-container 0.38.0
-#11 12.76 Fetching async-pool 0.12.0
-#11 12.78 Installing console 1.38.0
-#11 12.78 Fetching openssl 4.0.2
-#11 12.78 Installing fiber-annotation 0.2.0
-#11 12.79 Fetching io-endpoint 0.19.0
-#11 12.79 Fetching io-stream 0.14.0
-#11 12.79 Installing fiber-local 1.1.0
-#11 12.79 Installing fiber-storage 1.0.1
-#11 12.80 Fetching protocol-http 0.72.1
-#11 12.80 Installing async-container 0.38.0
-#11 12.83 Fetching protocol-http1 0.41.1
-#11 12.84 Installing async-pool 0.12.0
-#11 12.85 Fetching protocol-hpack 1.5.1
-#11 12.85 Installing async 2.46.0
-#11 12.86 Fetching protocol-http2 0.29.2
-#11 12.86 Fetching protocol-url 0.19.0
-#11 12.86 Installing io-stream 0.14.0
-#11 12.86 Fetching async-http 0.105.0
-#11 12.87 Installing io-event 1.22.3 with native extensions
-#11 12.87 Fetching async-http-cache 0.4.6
-#11 12.87 Fetching string-format 0.2.0
-#11 12.87 Installing io-endpoint 0.19.0
-#11 12.88 Installing protocol-http 0.72.1
-#11 12.89 Installing json 3.2.0 with native extensions
-#11 12.92 Fetching async-service 0.25.0
-#11 12.92 Installing protocol-http1 0.41.1
-#11 12.93 Fetching async-utilization 0.5.0
-#11 12.93 Installing string-format 0.2.0
-#11 12.95 Fetching bigdecimal 4.1.3
-#11 12.95 Fetching samovar 2.5.1
-#11 12.95 Installing protocol-url 0.19.0
-#11 12.95 Installing async-http-cache 0.4.6
-#11 12.96 Fetching bake 0.25.0
-#11 12.96 Installing protocol-http2 0.29.2
-#11 12.96 Fetching marcel 2.2.0
-#11 12.96 Installing protocol-hpack 1.5.1
-#11 12.96 Installing async-http 0.105.0
-#11 12.97 Fetching rack 3.2.9
-#11 12.98 Fetching zeitwerk 2.8.3
-#11 12.98 Installing openssl 4.0.2 with native extensions
-#11 12.99 Fetching boto-rb 3.0.1
-#11 12.99 Installing async-utilization 0.5.0
-#11 13.00 Fetching localhost 1.8.0
-#11 13.00 Installing async-service 0.25.0
-#11 13.01 Fetching protocol-rack 0.23.0
-#11 13.02 Installing samovar 2.5.1
-#11 13.02 Installing bake 0.25.0
-#11 13.02 Fetching falcon 0.57.0
-#11 13.05 Fetching boto-rb-cli 3.0.1
-#11 13.05 Fetching sequel 5.111.1
-#11 13.05 Installing marcel 2.2.0
-#11 13.05 Installing zeitwerk 2.8.3
-#11 13.06 Fetching boto-rb-data 3.0.1
-#11 13.06 Installing bigdecimal 4.1.3 with native extensions
-#11 13.06 Fetching boto-rb-gateway 3.0.1
-#11 13.07 Fetching jwt 3.4.0
-#11 13.07 Installing localhost 1.8.0
-#11 13.07 Installing protocol-rack 0.23.0
-#11 13.07 Fetching boto-rb-security 3.0.1
-#11 13.08 Installing rack 3.2.9
-#11 13.10 Fetching boto-rb-management-ui 3.0.1
-#11 13.10 Installing falcon 0.57.0
-#11 13.14 Fetching boto-rb-web 3.0.1
-#11 13.15 Fetching drb 2.3.0
-#11 13.15 Fetching prism 2.2.0 (aarch64-linux-gnu)
-#11 13.15 Fetching minitest 6.1.0
-#11 13.15 Installing boto-rb-cli 3.0.1
-#11 13.15 Installing boto-rb-gateway 3.0.1
-#11 13.15 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 13.15 Installing boto-rb-security 3.0.1
-#11 13.17 Installing boto-rb-data 3.0.1
-#11 13.18 Installing boto-rb 3.0.1
-#11 13.31 Installing drb 2.3.0
-#11 13.36 Installing boto-rb-management-ui 3.0.1
-#11 13.38 Installing boto-rb-web 3.0.1
-#11 13.40 Installing jwt 3.4.0
-#11 13.42 Installing minitest 6.1.0
-#11 13.71 Installing sequel 5.111.1
-#11 14.03 Installing prism 2.2.0 (aarch64-linux-gnu)
-#11 14.42 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 22.21 Bundle complete! 9 Gemfile dependencies, 45 gems now installed.
-#11 22.21 Use `bundle info [gemname]` to see where a bundled gem is installed.
-#11 22.70 Don't run Bundler as root. Installing your bundle as root will break this
-#11 22.70 application for all non-root users on this machine.
-#11 23.21 Fetching gem metadata from https://rubygems.org/.......
-#11 23.43 Fetching fiber-annotation 0.2.0
-#11 23.44 Fetching fiber-storage 1.0.1
-#11 23.44 Fetching console 1.38.0
-#11 23.44 Fetching io-event 1.22.3
-#11 23.44 Fetching async 2.46.0
-#11 23.44 Fetching fiber-local 1.1.0
-#11 23.45 Fetching async-container 0.38.0
-#11 23.45 Fetching json 3.2.0
-#11 23.66 Fetching async-pool 0.12.0
-#11 23.66 Installing fiber-annotation 0.2.0
-#11 23.67 Fetching openssl 4.0.2
-#11 23.67 Fetching io-endpoint 0.19.0
-#11 23.67 Fetching io-stream 0.14.0
-#11 23.67 Installing fiber-storage 1.0.1
-#11 23.67 Installing fiber-local 1.1.0
-#11 23.67 Installing async-container 0.38.0
-#11 23.67 Fetching protocol-http 0.72.1
-#11 23.67 Installing console 1.38.0
-#11 23.69 Fetching protocol-http1 0.41.1
-#11 23.69 Installing async 2.46.0
-#11 23.69 Fetching protocol-hpack 1.5.1
-#11 23.69 Installing io-event 1.22.3 with native extensions
-#11 23.74 Fetching protocol-http2 0.29.2
-#11 23.74 Installing async-pool 0.12.0
-#11 23.76 Fetching protocol-url 0.19.0
-#11 23.76 Fetching async-http 0.105.0
-#11 23.76 Installing io-stream 0.14.0
-#11 23.76 Installing json 3.2.0 with native extensions
-#11 23.77 Fetching async-http-cache 0.4.6
-#11 23.77 Fetching string-format 0.2.0
-#11 23.77 Installing protocol-http1 0.41.1
-#11 23.77 Installing io-endpoint 0.19.0
-#11 23.77 Fetching async-service 0.25.0
-#11 23.77 Installing protocol-hpack 1.5.1
-#11 23.80 Fetching async-utilization 0.5.0
-#11 23.80 Installing protocol-http 0.72.1
-#11 23.81 Fetching bigdecimal 4.1.3
-#11 23.81 Installing string-format 0.2.0
-#11 23.81 Fetching samovar 2.5.1
-#11 23.82 Fetching bake 0.25.0
-#11 23.82 Installing async-http-cache 0.4.6
-#11 23.82 Installing protocol-url 0.19.0
-#11 23.83 Fetching base64 0.3.0
-#11 23.84 Fetching marcel 2.2.0
-#11 23.84 Installing async-service 0.25.0
-#11 23.84 Fetching rack 3.2.9
-#11 23.84 Installing protocol-http2 0.29.2
-#11 23.85 Installing async-http 0.105.0
-#11 23.86 Fetching zeitwerk 2.8.3
-#11 23.87 Installing async-utilization 0.5.0
-#11 23.88 Fetching boto-rb 3.0.1
-#11 23.88 Fetching localhost 1.8.0
-#11 23.88 Installing base64 0.3.0
-#11 23.89 Fetching protocol-rack 0.23.0
-#11 23.89 Installing bake 0.25.0
-#11 23.89 Fetching falcon 0.57.0
-#11 23.89 Installing openssl 4.0.2 with native extensions
-#11 23.90 Installing samovar 2.5.1
-#11 23.90 Fetching boto-rb-cli 3.0.1
-#11 23.90 Installing marcel 2.2.0
-#11 23.93 Fetching sequel 5.111.1
-#11 23.94 Installing bigdecimal 4.1.3 with native extensions
-#11 23.95 Fetching boto-rb-data 3.0.1
-#11 23.95 Installing zeitwerk 2.8.3
-#11 23.97 Fetching boto-rb-gateway 3.0.1
-#11 23.98 Fetching jwt 3.4.0
-#11 23.98 Fetching boto-rb-security 3.0.1
-#11 23.98 Installing rack 3.2.9
-#11 23.99 Fetching boto-rb-management-ui 3.0.1
-#11 23.99 Installing localhost 1.8.0
-#11 23.99 Installing protocol-rack 0.23.0
-#11 23.99 Installing falcon 0.57.0
-#11 24.01 Installing boto-rb 3.0.1
-#11 24.01 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 24.02 Installing boto-rb-cli 3.0.1
-#11 24.04 Installing boto-rb-data 3.0.1
-#11 24.06 Installing boto-rb-gateway 3.0.1
-#11 24.08 Installing boto-rb-security 3.0.1
-#11 24.08 Installing jwt 3.4.0
-#11 24.10 Installing boto-rb-management-ui 3.0.1
-#11 24.22 Installing sequel 5.111.1
-#11 24.60 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
-#11 32.76 Bundle complete! 9 Gemfile dependencies, 41 gems now installed.
-#11 32.76 Gems in the groups 'development', 'test', 'boto_project_storefront' and 'boto_project_gateway' were not installed.
-#11 32.76 Bundled gems are installed into `./vendor/bundle`
-#11 32.83 Preparing sales in /app
-#11 32.83   projects  sales, catalog
-#11 32.83   skipped   storefront, gateway
-#11 32.83 Ready: run `boto deploy` in /app
-#11 DONE 32.9s
+#9 [build 2/5] RUN apt-get update && apt-get install -y --no-install-recommends build-essential libssl-dev     && rm -rf /var/lib/apt/lists/*
+#9 1.106 Get:5 http://deb.debian.org/debian trixie-updates/main arm64 Packages [1108 B]
+#9 1.147 Get:6 http://deb.debian.org/debian-security trixie-security/main arm64 Packages [333 kB]
+#9 1.789 Fetched 9949 kB in 2s (6392 kB/s)
+#9 1.789 Reading package lists...
+#9 2.116 Reading package lists...
+#9 2.410 Building dependency tree...
+#9 2.486 Reading state information...
+#9 2.594 The following additional packages will be installed:
+#9 2.594   binutils binutils-aarch64-linux-gnu binutils-common bzip2 cpp cpp-14
+#9 2.594   cpp-14-aarch64-linux-gnu cpp-aarch64-linux-gnu dpkg-dev g++ g++-14
+#9 2.594   g++-14-aarch64-linux-gnu g++-aarch64-linux-gnu gcc gcc-14
+#9 2.594   gcc-14-aarch64-linux-gnu gcc-aarch64-linux-gnu libasan8 libatomic1
+#9 2.594   libbinutils libc-dev-bin libc6-dev libcc1-0 libcrypt-dev libctf-nobfd0
+#9 2.594   libctf0 libdpkg-perl libgcc-14-dev libgdbm-compat4t64 libgdbm6t64 libgomp1
+#9 2.594   libgprofng0 libhwasan0 libisl23 libitm1 libjansson4 liblsan0 libmpc3
+#9 2.594   libmpfr6 libperl5.40 libsframe1 libstdc++-14-dev libtsan2 libubsan1
+#9 2.594   linux-libc-dev make patch perl perl-modules-5.40 rpcsvc-proto xz-utils
+#9 2.595 Suggested packages:
+#9 2.595   binutils-doc gprofng-gui binutils-gold bzip2-doc cpp-doc gcc-14-locales
+#9 2.595   cpp-14-doc debian-keyring debian-tag2upload-keyring gcc-14-doc gcc-multilib
+#9 2.595   manpages-dev autoconf automake libtool flex bison gdb gcc-doc
+#9 2.595   gdb-aarch64-linux-gnu libc-devtools glibc-doc sq | sqop | rsop | gosop
+#9 2.595   | pgpainless-cli | gpg-sq | gnupg sensible-utils git bzr gdbm-l10n
+#9 2.595   libssl-doc libstdc++-14-doc make-doc ed diffutils-doc perl-doc
+#9 2.595   libterm-readline-gnu-perl | libterm-readline-perl-perl
+#9 2.595   libtap-harness-archive-perl
+#9 2.595 Recommended packages:
+#9 2.595   fakeroot sq | sqop | rsop | gosop | pgpainless-cli | gpg-sq | gnupg
+#9 2.595   libalgorithm-merge-perl manpages manpages-dev libfile-fcntllock-perl
+#9 2.595   liblocale-gettext-perl netbase
+#9 2.725 The following NEW packages will be installed:
+#9 2.725   binutils binutils-aarch64-linux-gnu binutils-common build-essential bzip2
+#9 2.725   cpp cpp-14 cpp-14-aarch64-linux-gnu cpp-aarch64-linux-gnu dpkg-dev g++
+#9 2.725   g++-14 g++-14-aarch64-linux-gnu g++-aarch64-linux-gnu gcc gcc-14
+#9 2.725   gcc-14-aarch64-linux-gnu gcc-aarch64-linux-gnu libasan8 libatomic1
+#9 2.725   libbinutils libc-dev-bin libc6-dev libcc1-0 libcrypt-dev libctf-nobfd0
+#9 2.725   libctf0 libdpkg-perl libgcc-14-dev libgdbm-compat4t64 libgdbm6t64 libgomp1
+#9 2.725   libgprofng0 libhwasan0 libisl23 libitm1 libjansson4 liblsan0 libmpc3
+#9 2.725   libmpfr6 libperl5.40 libsframe1 libssl-dev libstdc++-14-dev libtsan2
+#9 2.726   libubsan1 linux-libc-dev make patch perl perl-modules-5.40 rpcsvc-proto
+#9 2.726   xz-utils
+#9 2.816 0 upgraded, 53 newly installed, 0 to remove and 0 not upgraded.
+#9 2.816 Need to get 76.8 MB of archives.
+#9 2.816 After this operation, 340 MB of additional disk space will be used.
+#9 2.816 Get:1 http://deb.debian.org/debian trixie/main arm64 bzip2 arm64 1.0.8-6 [39.5 kB]
+#9 2.874 Get:2 http://deb.debian.org/debian trixie/main arm64 perl-modules-5.40 all 5.40.1-6+deb13u1 [3014 kB]
+#9 3.100 Get:3 http://deb.debian.org/debian trixie/main arm64 libgdbm6t64 arm64 1.24-2 [74.0 kB]
+#9 3.106 Get:4 http://deb.debian.org/debian trixie/main arm64 libgdbm-compat4t64 arm64 1.24-2 [50.3 kB]
+#9 3.108 Get:5 http://deb.debian.org/debian trixie/main arm64 libperl5.40 arm64 5.40.1-6+deb13u1 [4138 kB]
+#9 3.296 Get:6 http://deb.debian.org/debian trixie/main arm64 perl arm64 5.40.1-6+deb13u1 [268 kB]
+#9 3.348 Get:7 http://deb.debian.org/debian trixie/main arm64 xz-utils arm64 5.8.1-1+deb13u2 [658 kB]
+#9 3.377 Get:8 http://deb.debian.org/debian trixie/main arm64 libsframe1 arm64 2.44-3 [77.8 kB]
+#9 3.381 Get:9 http://deb.debian.org/debian trixie/main arm64 binutils-common arm64 2.44-3 [2509 kB]
+#9 3.532 Get:10 http://deb.debian.org/debian trixie/main arm64 libbinutils arm64 2.44-3 [660 kB]
+#9 3.635 Get:11 http://deb.debian.org/debian trixie/main arm64 libgprofng0 arm64 2.44-3 [668 kB]
+#9 3.692 Get:12 http://deb.debian.org/debian trixie/main arm64 libctf-nobfd0 arm64 2.44-3 [152 kB]
+#9 3.697 Get:13 http://deb.debian.org/debian trixie/main arm64 libctf0 arm64 2.44-3 [84.2 kB]
+#9 3.701 Get:14 http://deb.debian.org/debian trixie/main arm64 libjansson4 arm64 2.14-2+b3 [39.2 kB]
+#9 3.704 Get:15 http://deb.debian.org/debian trixie/main arm64 binutils-aarch64-linux-gnu arm64 2.44-3 [820 kB]
+#9 3.781 Get:16 http://deb.debian.org/debian trixie/main arm64 binutils arm64 2.44-3 [262 kB]
+#9 3.789 Get:17 http://deb.debian.org/debian-security trixie-security/main arm64 libc-dev-bin arm64 2.41-12+deb13u6 [60.2 kB]
+#9 3.794 Get:18 http://deb.debian.org/debian-security trixie-security/main arm64 linux-libc-dev all 6.12.122-1 [3187 kB]
+#9 3.976 Get:19 http://deb.debian.org/debian trixie/main arm64 libcrypt-dev arm64 1:4.4.38-1 [123 kB]
+#9 3.979 Get:20 http://deb.debian.org/debian trixie/main arm64 rpcsvc-proto arm64 1.4.3-1+b1 [60.5 kB]
+#9 3.981 Get:21 http://deb.debian.org/debian-security trixie-security/main arm64 libc6-dev arm64 2.41-12+deb13u6 [1627 kB]
+#9 4.096 Get:22 http://deb.debian.org/debian trixie/main arm64 libisl23 arm64 0.27-1 [601 kB]
+#9 4.157 Get:23 http://deb.debian.org/debian trixie/main arm64 libmpfr6 arm64 4.2.2-1 [685 kB]
+#9 4.185 Get:24 http://deb.debian.org/debian trixie/main arm64 libmpc3 arm64 1.3.1-1+b3 [50.5 kB]
+#9 4.219 Get:25 http://deb.debian.org/debian trixie/main arm64 cpp-14-aarch64-linux-gnu arm64 14.2.0-19 [9169 kB]
+#9 4.566 Get:26 http://deb.debian.org/debian trixie/main arm64 cpp-14 arm64 14.2.0-19 [1276 B]
+#9 4.566 Get:27 http://deb.debian.org/debian trixie/main arm64 cpp-aarch64-linux-gnu arm64 4:14.2.0-1 [4832 B]
+#9 4.566 Get:28 http://deb.debian.org/debian trixie/main arm64 cpp arm64 4:14.2.0-1 [1568 B]
+#9 4.566 Get:29 http://deb.debian.org/debian trixie/main arm64 libcc1-0 arm64 14.2.0-19 [42.2 kB]
+#9 4.568 Get:30 http://deb.debian.org/debian trixie/main arm64 libgomp1 arm64 14.2.0-19 [124 kB]
+#9 4.572 Get:31 http://deb.debian.org/debian trixie/main arm64 libitm1 arm64 14.2.0-19 [24.2 kB]
+#9 4.572 Get:32 http://deb.debian.org/debian trixie/main arm64 libatomic1 arm64 14.2.0-19 [10.1 kB]
+#9 4.612 Get:33 http://deb.debian.org/debian trixie/main arm64 libasan8 arm64 14.2.0-19 [2578 kB]
+#9 4.741 Get:34 http://deb.debian.org/debian trixie/main arm64 liblsan0 arm64 14.2.0-19 [1161 kB]
+#9 4.823 Get:35 http://deb.debian.org/debian trixie/main arm64 libtsan2 arm64 14.2.0-19 [2383 kB]
+#9 4.972 Get:36 http://deb.debian.org/debian trixie/main arm64 libubsan1 arm64 14.2.0-19 [1039 kB]
+#9 5.048 Get:37 http://deb.debian.org/debian trixie/main arm64 libhwasan0 arm64 14.2.0-19 [1442 kB]
+#9 5.144 Get:38 http://deb.debian.org/debian trixie/main arm64 libgcc-14-dev arm64 14.2.0-19 [2359 kB]
+#9 5.281 Get:39 http://deb.debian.org/debian trixie/main arm64 gcc-14-aarch64-linux-gnu arm64 14.2.0-19 [17.7 MB]
+#9 5.881 Get:40 http://deb.debian.org/debian trixie/main arm64 gcc-14 arm64 14.2.0-19 [529 kB]
+#9 5.903 Get:41 http://deb.debian.org/debian trixie/main arm64 gcc-aarch64-linux-gnu arm64 4:14.2.0-1 [1440 B]
+#9 5.903 Get:42 http://deb.debian.org/debian trixie/main arm64 gcc arm64 4:14.2.0-1 [5136 B]
+#9 5.903 Get:43 http://deb.debian.org/debian trixie/main arm64 libstdc++-14-dev arm64 14.2.0-19 [2295 kB]
+#9 6.037 Get:44 http://deb.debian.org/debian trixie/main arm64 g++-14-aarch64-linux-gnu arm64 14.2.0-19 [10.1 MB]
+#9 6.402 Get:45 http://deb.debian.org/debian trixie/main arm64 g++-14 arm64 14.2.0-19 [22.5 kB]
+#9 6.402 Get:46 http://deb.debian.org/debian trixie/main arm64 g++-aarch64-linux-gnu arm64 4:14.2.0-1 [1200 B]
+#9 6.402 Get:47 http://deb.debian.org/debian trixie/main arm64 g++ arm64 4:14.2.0-1 [1332 B]
+#9 6.402 Get:48 http://deb.debian.org/debian trixie/main arm64 make arm64 4.4.1-2 [452 kB]
+#9 6.446 Get:49 http://deb.debian.org/debian trixie/main arm64 libdpkg-perl all 1.22.22 [651 kB]
+#9 6.505 Get:50 http://deb.debian.org/debian trixie/main arm64 patch arm64 2.8-2+deb13u1 [128 kB]
+#9 6.546 Get:51 http://deb.debian.org/debian trixie/main arm64 dpkg-dev all 1.22.22 [1337 kB]
+#9 6.602 Get:52 http://deb.debian.org/debian trixie/main arm64 build-essential arm64 12.12 [4624 B]
+#9 6.602 Get:53 http://deb.debian.org/debian-security trixie-security/main arm64 libssl-dev arm64 3.5.10-1~deb13u1 [3412 kB]
+#9 6.863 debconf: unable to initialize frontend: Dialog
+#9 6.863 debconf: (TERM is not set, so the dialog frontend is not usable.)
+#9 6.863 debconf: falling back to frontend: Readline
+#9 6.863 debconf: unable to initialize frontend: Readline
+#9 6.863 debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/aarch64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 53.)
+#9 6.863 debconf: falling back to frontend: Teletype
+#9 6.865 debconf: unable to initialize frontend: Teletype
+#9 6.865 debconf: (This frontend requires a controlling tty.)
+#9 6.865 debconf: falling back to frontend: Noninteractive
+#9 7.462 Fetched 76.8 MB in 4s (19.2 MB/s)
+#9 7.477 Selecting previously unselected package bzip2.
+#9 7.477 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5519 files and directories currently installed.)
+#9 7.483 Preparing to unpack .../00-bzip2_1.0.8-6_arm64.deb ...
+#9 7.489 Unpacking bzip2 (1.0.8-6) ...
+#9 7.518 Selecting previously unselected package perl-modules-5.40.
+#9 7.519 Preparing to unpack .../01-perl-modules-5.40_5.40.1-6+deb13u1_all.deb ...
+#9 7.522 Unpacking perl-modules-5.40 (5.40.1-6+deb13u1) ...
+#9 7.738 Selecting previously unselected package libgdbm6t64:arm64.
+#9 7.739 Preparing to unpack .../02-libgdbm6t64_1.24-2_arm64.deb ...
+#9 7.745 Unpacking libgdbm6t64:arm64 (1.24-2) ...
+#9 7.770 Selecting previously unselected package libgdbm-compat4t64:arm64.
+#9 7.770 Preparing to unpack .../03-libgdbm-compat4t64_1.24-2_arm64.deb ...
+#9 7.772 Unpacking libgdbm-compat4t64:arm64 (1.24-2) ...
+#9 7.793 Selecting previously unselected package libperl5.40:arm64.
+#9 7.793 Preparing to unpack .../04-libperl5.40_5.40.1-6+deb13u1_arm64.deb ...
+#9 7.795 Unpacking libperl5.40:arm64 (5.40.1-6+deb13u1) ...
+#9 8.024 Selecting previously unselected package perl.
+#9 8.025 Preparing to unpack .../05-perl_5.40.1-6+deb13u1_arm64.deb ...
+#9 8.027 Unpacking perl (5.40.1-6+deb13u1) ...
+#9 8.060 Selecting previously unselected package xz-utils.
+#9 8.061 Preparing to unpack .../06-xz-utils_5.8.1-1+deb13u2_arm64.deb ...
+#9 8.065 Unpacking xz-utils (5.8.1-1+deb13u2) ...
+#9 8.110 Selecting previously unselected package libsframe1:arm64.
+#9 8.111 Preparing to unpack .../07-libsframe1_2.44-3_arm64.deb ...
+#9 8.113 Unpacking libsframe1:arm64 (2.44-3) ...
+#9 8.140 Selecting previously unselected package binutils-common:arm64.
+#9 8.141 Preparing to unpack .../08-binutils-common_2.44-3_arm64.deb ...
+#9 8.143 Unpacking binutils-common:arm64 (2.44-3) ...
+#9 8.292 Selecting previously unselected package libbinutils:arm64.
+#9 8.293 Preparing to unpack .../09-libbinutils_2.44-3_arm64.deb ...
+#9 8.295 Unpacking libbinutils:arm64 (2.44-3) ...
+#9 8.349 Selecting previously unselected package libgprofng0:arm64.
+#9 8.350 Preparing to unpack .../10-libgprofng0_2.44-3_arm64.deb ...
+#9 8.352 Unpacking libgprofng0:arm64 (2.44-3) ...
+#9 8.407 Selecting previously unselected package libctf-nobfd0:arm64.
+#9 8.407 Preparing to unpack .../11-libctf-nobfd0_2.44-3_arm64.deb ...
+#9 8.410 Unpacking libctf-nobfd0:arm64 (2.44-3) ...
+#9 8.437 Selecting previously unselected package libctf0:arm64.
+#9 8.438 Preparing to unpack .../12-libctf0_2.44-3_arm64.deb ...
+#9 8.440 Unpacking libctf0:arm64 (2.44-3) ...
+#9 8.463 Selecting previously unselected package libjansson4:arm64.
+#9 8.464 Preparing to unpack .../13-libjansson4_2.14-2+b3_arm64.deb ...
+#9 8.466 Unpacking libjansson4:arm64 (2.14-2+b3) ...
+#9 8.487 Selecting previously unselected package binutils-aarch64-linux-gnu.
+#9 8.488 Preparing to unpack .../14-binutils-aarch64-linux-gnu_2.44-3_arm64.deb ...
+#9 8.490 Unpacking binutils-aarch64-linux-gnu (2.44-3) ...
+#9 8.584 Selecting previously unselected package binutils.
+#9 8.585 Preparing to unpack .../15-binutils_2.44-3_arm64.deb ...
+#9 8.588 Unpacking binutils (2.44-3) ...
+#9 8.620 Selecting previously unselected package libc-dev-bin.
+#9 8.621 Preparing to unpack .../16-libc-dev-bin_2.41-12+deb13u6_arm64.deb ...
+#9 8.623 Unpacking libc-dev-bin (2.41-12+deb13u6) ...
+#9 8.647 Selecting previously unselected package linux-libc-dev.
+#9 8.647 Preparing to unpack .../17-linux-libc-dev_6.12.122-1_all.deb ...
+#9 8.650 Unpacking linux-libc-dev (6.12.122-1) ...
+#9 8.873 Selecting previously unselected package libcrypt-dev:arm64.
+#9 8.874 Preparing to unpack .../18-libcrypt-dev_1%3a4.4.38-1_arm64.deb ...
+#9 8.878 Unpacking libcrypt-dev:arm64 (1:4.4.38-1) ...
+#9 8.902 Selecting previously unselected package rpcsvc-proto.
+#9 8.903 Preparing to unpack .../19-rpcsvc-proto_1.4.3-1+b1_arm64.deb ...
+#9 8.905 Unpacking rpcsvc-proto (1.4.3-1+b1) ...
+#9 8.927 Selecting previously unselected package libc6-dev:arm64.
+#9 8.928 Preparing to unpack .../20-libc6-dev_2.41-12+deb13u6_arm64.deb ...
+#9 8.931 Unpacking libc6-dev:arm64 (2.41-12+deb13u6) ...
+#9 9.042 Selecting previously unselected package libisl23:arm64.
+#9 9.044 Preparing to unpack .../21-libisl23_0.27-1_arm64.deb ...
+#9 9.047 Unpacking libisl23:arm64 (0.27-1) ...
+#9 9.097 Selecting previously unselected package libmpfr6:arm64.
+#9 9.098 Preparing to unpack .../22-libmpfr6_4.2.2-1_arm64.deb ...
+#9 9.101 Unpacking libmpfr6:arm64 (4.2.2-1) ...
+#9 9.135 Selecting previously unselected package libmpc3:arm64.
+#9 9.136 Preparing to unpack .../23-libmpc3_1.3.1-1+b3_arm64.deb ...
+#9 9.138 Unpacking libmpc3:arm64 (1.3.1-1+b3) ...
+#9 9.153 Selecting previously unselected package cpp-14-aarch64-linux-gnu.
+#9 9.154 Preparing to unpack .../24-cpp-14-aarch64-linux-gnu_14.2.0-19_arm64.deb ...
+#9 9.156 Unpacking cpp-14-aarch64-linux-gnu (14.2.0-19) ...
+#9 9.668 Selecting previously unselected package cpp-14.
+#9 9.670 Preparing to unpack .../25-cpp-14_14.2.0-19_arm64.deb ...
+#9 9.672 Unpacking cpp-14 (14.2.0-19) ...
+#9 9.690 Selecting previously unselected package cpp-aarch64-linux-gnu.
+#9 9.691 Preparing to unpack .../26-cpp-aarch64-linux-gnu_4%3a14.2.0-1_arm64.deb ...
+#9 9.693 Unpacking cpp-aarch64-linux-gnu (4:14.2.0-1) ...
+#9 9.714 Selecting previously unselected package cpp.
+#9 9.715 Preparing to unpack .../27-cpp_4%3a14.2.0-1_arm64.deb ...
+#9 9.720 Unpacking cpp (4:14.2.0-1) ...
+#9 9.735 Selecting previously unselected package libcc1-0:arm64.
+#9 9.736 Preparing to unpack .../28-libcc1-0_14.2.0-19_arm64.deb ...
+#9 9.738 Unpacking libcc1-0:arm64 (14.2.0-19) ...
+#9 9.759 Selecting previously unselected package libgomp1:arm64.
+#9 9.759 Preparing to unpack .../29-libgomp1_14.2.0-19_arm64.deb ...
+#9 9.761 Unpacking libgomp1:arm64 (14.2.0-19) ...
+#9 9.782 Selecting previously unselected package libitm1:arm64.
+#9 9.783 Preparing to unpack .../30-libitm1_14.2.0-19_arm64.deb ...
+#9 9.786 Unpacking libitm1:arm64 (14.2.0-19) ...
+#9 9.804 Selecting previously unselected package libatomic1:arm64.
+#9 9.805 Preparing to unpack .../31-libatomic1_14.2.0-19_arm64.deb ...
+#9 9.807 Unpacking libatomic1:arm64 (14.2.0-19) ...
+#9 9.825 Selecting previously unselected package libasan8:arm64.
+#9 9.825 Preparing to unpack .../32-libasan8_14.2.0-19_arm64.deb ...
+#9 9.827 Unpacking libasan8:arm64 (14.2.0-19) ...
+#9 9.970 Selecting previously unselected package liblsan0:arm64.
+#9 9.971 Preparing to unpack .../33-liblsan0_14.2.0-19_arm64.deb ...
+#9 9.973 Unpacking liblsan0:arm64 (14.2.0-19) ...
+#9 10.05 Selecting previously unselected package libtsan2:arm64.
+#9 10.05 Preparing to unpack .../34-libtsan2_14.2.0-19_arm64.deb ...
+#9 10.06 Unpacking libtsan2:arm64 (14.2.0-19) ...
+#9 10.18 Selecting previously unselected package libubsan1:arm64.
+#9 10.19 Preparing to unpack .../35-libubsan1_14.2.0-19_arm64.deb ...
+#9 10.19 Unpacking libubsan1:arm64 (14.2.0-19) ...
+#9 10.27 Selecting previously unselected package libhwasan0:arm64.
+#9 10.28 Preparing to unpack .../36-libhwasan0_14.2.0-19_arm64.deb ...
+#9 10.28 Unpacking libhwasan0:arm64 (14.2.0-19) ...
+#9 10.36 Selecting previously unselected package libgcc-14-dev:arm64.
+#9 10.36 Preparing to unpack .../37-libgcc-14-dev_14.2.0-19_arm64.deb ...
+#9 10.37 Unpacking libgcc-14-dev:arm64 (14.2.0-19) ...
+#9 10.49 Selecting previously unselected package gcc-14-aarch64-linux-gnu.
+#9 10.49 Preparing to unpack .../38-gcc-14-aarch64-linux-gnu_14.2.0-19_arm64.deb ...
+#9 10.50 Unpacking gcc-14-aarch64-linux-gnu (14.2.0-19) ...
+#9 10.95 Selecting previously unselected package gcc-14.
+#9 10.95 Preparing to unpack .../39-gcc-14_14.2.0-19_arm64.deb ...
+#9 10.96 Unpacking gcc-14 (14.2.0-19) ...
+#9 10.98 Selecting previously unselected package gcc-aarch64-linux-gnu.
+#9 10.98 Preparing to unpack .../40-gcc-aarch64-linux-gnu_4%3a14.2.0-1_arm64.deb ...
+#9 10.99 Unpacking gcc-aarch64-linux-gnu (4:14.2.0-1) ...
+#9 11.01 Selecting previously unselected package gcc.
+#9 11.01 Preparing to unpack .../41-gcc_4%3a14.2.0-1_arm64.deb ...
+#9 11.01 Unpacking gcc (4:14.2.0-1) ...
+#9 11.03 Selecting previously unselected package libstdc++-14-dev:arm64.
+#9 11.03 Preparing to unpack .../42-libstdc++-14-dev_14.2.0-19_arm64.deb ...
+#9 11.03 Unpacking libstdc++-14-dev:arm64 (14.2.0-19) ...
+#9 11.17 Selecting previously unselected package g++-14-aarch64-linux-gnu.
+#9 11.17 Preparing to unpack .../43-g++-14-aarch64-linux-gnu_14.2.0-19_arm64.deb ...
+#9 11.18 Unpacking g++-14-aarch64-linux-gnu (14.2.0-19) ...
+#9 11.56 Selecting previously unselected package g++-14.
+#9 11.56 Preparing to unpack .../44-g++-14_14.2.0-19_arm64.deb ...
+#9 11.56 Unpacking g++-14 (14.2.0-19) ...
+#9 11.58 Selecting previously unselected package g++-aarch64-linux-gnu.
+#9 11.58 Preparing to unpack .../45-g++-aarch64-linux-gnu_4%3a14.2.0-1_arm64.deb ...
+#9 11.58 Unpacking g++-aarch64-linux-gnu (4:14.2.0-1) ...
+#9 11.60 Selecting previously unselected package g++.
+#9 11.60 Preparing to unpack .../46-g++_4%3a14.2.0-1_arm64.deb ...
+#9 11.61 Unpacking g++ (4:14.2.0-1) ...
+#9 11.62 Selecting previously unselected package make.
+#9 11.62 Preparing to unpack .../47-make_4.4.1-2_arm64.deb ...
+#9 11.62 Unpacking make (4.4.1-2) ...
+#9 11.65 Selecting previously unselected package libdpkg-perl.
+#9 11.65 Preparing to unpack .../48-libdpkg-perl_1.22.22_all.deb ...
+#9 11.66 Unpacking libdpkg-perl (1.22.22) ...
+#9 11.69 Selecting previously unselected package patch.
+#9 11.70 Preparing to unpack .../49-patch_2.8-2+deb13u1_arm64.deb ...
+#9 11.70 Unpacking patch (2.8-2+deb13u1) ...
+#9 11.72 Selecting previously unselected package dpkg-dev.
+#9 11.72 Preparing to unpack .../50-dpkg-dev_1.22.22_all.deb ...
+#9 11.72 Unpacking dpkg-dev (1.22.22) ...
+#9 11.79 Selecting previously unselected package build-essential.
+#9 11.79 Preparing to unpack .../51-build-essential_12.12_arm64.deb ...
+#9 11.80 Unpacking build-essential (12.12) ...
+#9 11.82 Selecting previously unselected package libssl-dev:arm64.
+#9 11.82 Preparing to unpack .../52-libssl-dev_3.5.10-1~deb13u1_arm64.deb ...
+#9 11.82 Unpacking libssl-dev:arm64 (3.5.10-1~deb13u1) ...
+#9 11.97 Setting up libgdbm6t64:arm64 (1.24-2) ...
+#9 11.98 Setting up libgdbm-compat4t64:arm64 (1.24-2) ...
+#9 11.99 Setting up binutils-common:arm64 (2.44-3) ...
+#9 11.99 Setting up linux-libc-dev (6.12.122-1) ...
+#9 12.00 Setting up libctf-nobfd0:arm64 (2.44-3) ...
+#9 12.00 Setting up libgomp1:arm64 (14.2.0-19) ...
+#9 12.01 Setting up bzip2 (1.0.8-6) ...
+#9 12.01 Setting up libsframe1:arm64 (2.44-3) ...
+#9 12.01 Setting up libjansson4:arm64 (2.14-2+b3) ...
+#9 12.02 Setting up rpcsvc-proto (1.4.3-1+b1) ...
+#9 12.02 Setting up make (4.4.1-2) ...
+#9 12.03 Setting up libmpfr6:arm64 (4.2.2-1) ...
+#9 12.03 Setting up xz-utils (5.8.1-1+deb13u2) ...
+#9 12.04 update-alternatives: using /usr/bin/xz to provide /usr/bin/lzma (lzma) in auto mode
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzma.1.gz because associated file /usr/share/man/man1/xz.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/unlzma.1.gz because associated file /usr/share/man/man1/unxz.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzcat.1.gz because associated file /usr/share/man/man1/xzcat.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzmore.1.gz because associated file /usr/share/man/man1/xzmore.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzless.1.gz because associated file /usr/share/man/man1/xzless.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzdiff.1.gz because associated file /usr/share/man/man1/xzdiff.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzcmp.1.gz because associated file /usr/share/man/man1/xzcmp.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzgrep.1.gz because associated file /usr/share/man/man1/xzgrep.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzegrep.1.gz because associated file /usr/share/man/man1/xzegrep.1.gz (of link group lzma) doesn't exist
+#9 12.04 update-alternatives: warning: skip creation of /usr/share/man/man1/lzfgrep.1.gz because associated file /usr/share/man/man1/xzfgrep.1.gz (of link group lzma) doesn't exist
+#9 12.05 Setting up libssl-dev:arm64 (3.5.10-1~deb13u1) ...
+#9 12.05 Setting up libmpc3:arm64 (1.3.1-1+b3) ...
+#9 12.06 Setting up libatomic1:arm64 (14.2.0-19) ...
+#9 12.07 Setting up patch (2.8-2+deb13u1) ...
+#9 12.07 Setting up libubsan1:arm64 (14.2.0-19) ...
+#9 12.08 Setting up perl-modules-5.40 (5.40.1-6+deb13u1) ...
+#9 12.09 Setting up libhwasan0:arm64 (14.2.0-19) ...
+#9 12.09 Setting up libcrypt-dev:arm64 (1:4.4.38-1) ...
+#9 12.10 Setting up libasan8:arm64 (14.2.0-19) ...
+#9 12.11 Setting up libtsan2:arm64 (14.2.0-19) ...
+#9 12.12 Setting up libbinutils:arm64 (2.44-3) ...
+#9 12.14 Setting up libisl23:arm64 (0.27-1) ...
+#9 12.15 Setting up libc-dev-bin (2.41-12+deb13u6) ...
+#9 12.17 Setting up libcc1-0:arm64 (14.2.0-19) ...
+#9 12.18 Setting up liblsan0:arm64 (14.2.0-19) ...
+#9 12.20 Setting up libitm1:arm64 (14.2.0-19) ...
+#9 12.22 Setting up libctf0:arm64 (2.44-3) ...
+#9 12.22 Setting up binutils-aarch64-linux-gnu (2.44-3) ...
+#9 12.23 Setting up libperl5.40:arm64 (5.40.1-6+deb13u1) ...
+#9 12.24 Setting up perl (5.40.1-6+deb13u1) ...
+#9 12.25 Setting up libgprofng0:arm64 (2.44-3) ...
+#9 12.26 Setting up libdpkg-perl (1.22.22) ...
+#9 12.26 Setting up cpp-14-aarch64-linux-gnu (14.2.0-19) ...
+#9 12.26 Setting up libc6-dev:arm64 (2.41-12+deb13u6) ...
+#9 12.27 Setting up libgcc-14-dev:arm64 (14.2.0-19) ...
+#9 12.27 Setting up libstdc++-14-dev:arm64 (14.2.0-19) ...
+#9 12.28 Setting up binutils (2.44-3) ...
+#9 12.28 Setting up dpkg-dev (1.22.22) ...
+#9 12.29 Setting up cpp-aarch64-linux-gnu (4:14.2.0-1) ...
+#9 12.29 Setting up cpp-14 (14.2.0-19) ...
+#9 12.30 Setting up cpp (4:14.2.0-1) ...
+#9 12.32 Setting up gcc-14-aarch64-linux-gnu (14.2.0-19) ...
+#9 12.32 Setting up gcc-aarch64-linux-gnu (4:14.2.0-1) ...
+#9 12.33 Setting up g++-14-aarch64-linux-gnu (14.2.0-19) ...
+#9 12.33 Setting up gcc-14 (14.2.0-19) ...
+#9 12.34 Setting up g++-aarch64-linux-gnu (4:14.2.0-1) ...
+#9 12.34 Setting up g++-14 (14.2.0-19) ...
+#9 12.34 Setting up gcc (4:14.2.0-1) ...
+#9 12.35 Setting up g++ (4:14.2.0-1) ...
+#9 12.35 update-alternatives: using /usr/bin/g++ to provide /usr/bin/c++ (c++) in auto mode
+#9 12.36 Setting up build-essential (12.12) ...
+#9 12.36 Processing triggers for libc-bin (2.41-12+deb13u6) ...
+#9 DONE 12.5s
 
-#12 [stage-1 2/4] RUN useradd --create-home --uid 1000 boto
-#12 CACHED
+#11 [build 3/5] WORKDIR /src
+#11 DONE 0.1s
 
-#13 [stage-1 3/4] WORKDIR /app
-#13 CACHED
+#12 [build 4/5] COPY . .
+#12 DONE 0.1s
+
+#13 [build 5/5] RUN --mount=type=secret,id=bundle_config,target=/root/.bundle/config     bundle install && bundle exec boto deploy prepare sales --out /app
+#13 0.224 Bundler 4.0.20 is running, but your lockfile was generated with 4.1.1. Installing Bundler 4.1.1 and restarting using that version.
+#13 1.750 Fetching gem metadata from https://rubygems.org/.
+#13 1.824 Fetching bundler 4.1.1
+#13 2.158 Installing bundler 4.1.1
+#13 2.736 Fetching gem metadata from https://rubygems.org/.........
+#13 5.981 Fetching ast 2.4.3
+#13 5.987 Fetching fiber-annotation 0.2.0
+#13 5.987 Fetching json 3.3.1
+#13 5.987 Fetching console 1.38.0
+#13 5.987 Fetching io-event 1.22.3
+#13 5.987 Fetching fiber-local 1.1.0
+#13 5.992 Fetching fiber-storage 1.0.1
+#13 6.005 Fetching async 2.46.0
+#13 6.152 Fetching async-container 0.38.0
+#13 6.153 Fetching async-pool 0.12.0
+#13 6.174 Fetching openssl 4.1.0
+#13 6.174 Installing ast 2.4.3
+#13 6.176 Installing fiber-storage 1.0.1
+#13 6.176 Installing console 1.38.0
+#13 6.178 Fetching io-endpoint 0.19.0
+#13 6.179 Fetching io-stream 0.14.0
+#13 6.179 Installing fiber-annotation 0.2.0
+#13 6.179 Installing fiber-local 1.1.0
+#13 6.196 Fetching protocol-http 0.72.1
+#13 6.197 Installing async 2.46.0
+#13 6.198 Fetching protocol-http1 0.41.1
+#13 6.202 Installing io-event 1.22.3 with native extensions
+#13 6.206 Fetching protocol-hpack 1.5.1
+#13 6.207 Fetching protocol-http2 0.29.2
+#13 6.208 Installing async-container 0.38.0
+#13 6.215 Installing json 3.3.1 with native extensions
+#13 6.221 Fetching protocol-url 0.19.0
+#13 6.227 Installing async-pool 0.12.0
+#13 6.239 Fetching async-http 0.105.0
+#13 6.240 Installing io-endpoint 0.19.0
+#13 6.242 Fetching async-http-cache 0.4.6
+#13 6.248 Fetching string-format 0.2.0
+#13 6.248 Installing io-stream 0.14.0
+#13 6.248 Installing protocol-http1 0.41.1
+#13 6.254 Fetching async-service 0.25.0
+#13 6.258 Fetching async-utilization 0.5.0
+#13 6.259 Installing protocol-hpack 1.5.1
+#13 6.259 Fetching bigdecimal 4.1.4
+#13 6.259 Installing protocol-http2 0.29.2
+#13 6.266 Installing protocol-http 0.72.1
+#13 6.283 Fetching samovar 2.5.1
+#13 6.283 Installing protocol-url 0.19.0
+#13 6.296 Fetching bake 0.25.0
+#13 6.296 Installing string-format 0.2.0
+#13 6.302 Fetching marcel 2.1.0
+#13 6.302 Fetching rack 3.2.9
+#13 6.304 Fetching concurrent-ruby 1.3.8
+#13 6.304 Installing async-http 0.105.0
+#13 6.308 Installing async-service 0.25.0
+#13 6.310 Installing async-utilization 0.5.0
+#13 6.315 Fetching tzinfo 2.0.6
+#13 6.323 Fetching zeitwerk 2.8.3
+#13 6.327 Installing async-http-cache 0.4.6
+#13 6.328 Installing openssl 4.1.0 with native extensions
+#13 6.336 Fetching boto-rb 3.0.1
+#13 6.337 Fetching localhost 1.8.0
+#13 6.338 Installing samovar 2.5.1
+#13 6.343 Installing bigdecimal 4.1.4 with native extensions
+#13 6.350 Fetching protocol-rack 0.23.1
+#13 6.352 Installing bake 0.25.0
+#13 6.357 Fetching falcon 0.57.0
+#13 6.362 Installing marcel 2.1.0
+#13 6.379 Fetching boto-rb-cli 3.0.1
+#13 6.387 Installing zeitwerk 2.8.3
+#13 6.393 Fetching boto-rb-data 3.0.1
+#13 6.395 Installing localhost 1.8.0
+#13 6.399 Fetching boto-rb-gateway 3.0.1
+#13 6.399 Fetching jwt 3.4.0
+#13 6.402 Installing tzinfo 2.0.6
+#13 6.402 Installing boto-rb 3.0.1
+#13 6.408 Fetching boto-rb-security 3.0.1
+#13 6.446 Installing protocol-rack 0.23.1
+#13 6.465 Fetching boto-rb-management-ui 3.0.1
+#13 6.466 Fetching boto-rb-web 3.0.1
+#13 6.467 Fetching drb 2.3.0
+#13 6.469 Fetching language_server-protocol 3.17.0.6
+#13 6.477 Installing rack 3.2.9
+#13 6.483 Installing concurrent-ruby 1.3.8
+#13 6.483 Fetching lint_roller 1.1.0
+#13 6.483 Fetching prism 2.3.0 (aarch64-linux-gnu)
+#13 6.483 Fetching minitest 6.1.0
+#13 6.486 Fetching parallel 2.3.0
+#13 6.511 Installing boto-rb-cli 3.0.1
+#13 6.520 Fetching parser 3.3.14.0
+#13 6.530 Fetching rainbow 3.1.1
+#13 6.544 Installing boto-rb-gateway 3.0.1
+#13 6.549 Fetching regexp_parser 2.13.4
+#13 6.560 Fetching rubocop-ast 1.54.0
+#13 6.564 Installing falcon 0.57.0
+#13 6.565 Fetching ruby-progressbar 1.13.0
+#13 6.565 Fetching unicode-emoji 4.3.0
+#13 6.567 Fetching unicode-display_width 3.3.0
+#13 6.570 Installing boto-rb-data 3.0.1
+#13 6.583 Fetching rubocop 1.93.0
+#13 6.601 Installing jwt 3.4.0
+#13 6.609 Installing boto-rb-security 3.0.1
+#13 6.620 Fetching rubocop-minitest 0.41.0
+#13 6.621 Fetching rubocop-performance 1.27.0
+#13 6.623 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
+#13 6.643 Installing boto-rb-management-ui 3.0.1
+#13 6.669 Installing drb 2.3.0
+#13 6.674 Installing parallel 2.3.0
+#13 6.683 Installing language_server-protocol 3.17.0.6
+#13 6.695 Installing boto-rb-web 3.0.1
+#13 6.696 Installing lint_roller 1.1.0
+#13 6.706 Installing minitest 6.1.0
+#13 6.710 Installing rainbow 3.1.1
+#13 6.716 Installing regexp_parser 2.13.4
+#13 6.731 Installing ruby-progressbar 1.13.0
+#13 6.756 Installing unicode-display_width 3.3.0
+#13 6.761 Installing rubocop-ast 1.54.0
+#13 6.805 Installing rubocop-minitest 0.41.0
+#13 6.816 Installing unicode-emoji 4.3.0
+#13 6.913 Installing rubocop-performance 1.27.0
+#13 6.933 Installing parser 3.3.14.0
+#13 6.961 Installing rubocop 1.93.0
+#13 6.994 Installing prism 2.3.0 (aarch64-linux-gnu)
+#13 7.252 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
+#13 14.24 Bundle complete! 12 Gemfile dependencies, 61 gems now installed.
+#13 14.24 Use `bundle info [gemname]` to see where a bundled gem is installed.
+#13 14.80 Don't run Bundler as root. Installing your bundle as root will break this
+#13 14.80 application for all non-root users on this machine.
+#13 15.35 Fetching gem metadata from https://rubygems.org/.........
+#13 15.70 Fetching fiber-annotation 0.2.0
+#13 15.70 Fetching json 3.3.1
+#13 15.70 Fetching io-event 1.22.3
+#13 15.70 Fetching async 2.46.0
+#13 15.70 Fetching fiber-storage 1.0.1
+#13 15.70 Fetching fiber-local 1.1.0
+#13 15.70 Fetching console 1.38.0
+#13 15.70 Fetching async-container 0.38.0
+#13 15.95 Fetching async-pool 0.12.0
+#13 15.95 Fetching openssl 4.1.0
+#13 15.95 Installing fiber-annotation 0.2.0
+#13 15.95 Installing fiber-local 1.1.0
+#13 15.95 Fetching io-endpoint 0.19.0
+#13 15.95 Fetching protocol-http 0.72.1
+#13 15.95 Fetching io-stream 0.14.0
+#13 15.95 Installing fiber-storage 1.0.1
+#13 15.96 Installing console 1.38.0
+#13 15.96 Installing async-container 0.38.0
+#13 15.99 Fetching protocol-http1 0.41.1
+#13 15.99 Fetching protocol-hpack 1.5.1
+#13 15.99 Installing async 2.46.0
+#13 16.00 Installing io-event 1.22.3 with native extensions
+#13 16.00 Fetching protocol-http2 0.29.2
+#13 16.01 Installing json 3.3.1 with native extensions
+#13 16.01 Installing async-pool 0.12.0
+#13 16.01 Fetching protocol-url 0.19.0
+#13 16.02 Fetching async-http 0.105.0
+#13 16.02 Fetching async-http-cache 0.4.6
+#13 16.03 Installing io-endpoint 0.19.0
+#13 16.04 Installing io-stream 0.14.0
+#13 16.04 Fetching string-format 0.2.0
+#13 16.04 Installing protocol-http1 0.41.1
+#13 16.04 Fetching async-service 0.25.0
+#13 16.05 Fetching async-utilization 0.5.0
+#13 16.05 Installing protocol-http 0.72.1
+#13 16.05 Installing protocol-hpack 1.5.1
+#13 16.05 Fetching bigdecimal 4.1.4
+#13 16.05 Installing protocol-http2 0.29.2
+#13 16.07 Fetching samovar 2.5.1
+#13 16.07 Installing protocol-url 0.19.0
+#13 16.07 Fetching bake 0.25.0
+#13 16.07 Installing async-http-cache 0.4.6
+#13 16.08 Installing async-http 0.105.0
+#13 16.08 Fetching base64 0.3.0
+#13 16.09 Fetching marcel 2.1.0
+#13 16.09 Installing string-format 0.2.0
+#13 16.10 Fetching rack 3.2.9
+#13 16.10 Fetching concurrent-ruby 1.3.8
+#13 16.10 Installing async-service 0.25.0
+#13 16.10 Installing async-utilization 0.5.0
+#13 16.11 Fetching tzinfo 2.0.6
+#13 16.11 Fetching zeitwerk 2.8.3
+#13 16.12 Installing openssl 4.1.0 with native extensions
+#13 16.13 Fetching boto-rb 3.0.1
+#13 16.13 Fetching localhost 1.8.0
+#13 16.13 Installing base64 0.3.0
+#13 16.13 Fetching protocol-rack 0.23.1
+#13 16.13 Installing samovar 2.5.1
+#13 16.13 Installing bake 0.25.0
+#13 16.14 Installing bigdecimal 4.1.4 with native extensions
+#13 16.15 Fetching falcon 0.57.0
+#13 16.15 Installing marcel 2.1.0
+#13 16.16 Fetching boto-rb-cli 3.0.1
+#13 16.17 Installing tzinfo 2.0.6
+#13 16.18 Fetching boto-rb-data 3.0.1
+#13 16.18 Fetching boto-rb-gateway 3.0.1
+#13 16.18 Installing localhost 1.8.0
+#13 16.18 Installing zeitwerk 2.8.3
+#13 16.19 Fetching jwt 3.4.0
+#13 16.19 Fetching boto-rb-security 3.0.1
+#13 16.20 Installing protocol-rack 0.23.1
+#13 16.20 Installing rack 3.2.9
+#13 16.21 Installing falcon 0.57.0
+#13 16.21 Fetching boto-rb-management-ui 3.0.1
+#13 16.22 Fetching sqlite3 2.10.2 (aarch64-linux-gnu)
+#13 16.24 Installing boto-rb 3.0.1
+#13 16.26 Installing boto-rb-gateway 3.0.1
+#13 16.26 Installing jwt 3.4.0
+#13 16.30 Installing boto-rb-security 3.0.1
+#13 16.34 Installing boto-rb-cli 3.0.1
+#13 16.36 Installing boto-rb-data 3.0.1
+#13 16.37 Installing concurrent-ruby 1.3.8
+#13 16.42 Installing boto-rb-management-ui 3.0.1
+#13 16.51 Installing sqlite3 2.10.2 (aarch64-linux-gnu)
+#13 26.47 Bundle complete! 12 Gemfile dependencies, 42 gems now installed.
+#13 26.47 Gems in the groups 'development', 'test', 'boto_project_storefront' and 'boto_project_gateway' were not installed.
+#13 26.47 Bundled gems are installed into `./vendor/bundle`
+#13 26.55 Preparing sales in /app
+#13 26.55   projects  sales, catalog
+#13 26.55   skipped   storefront, gateway
+#13 26.55 Ready: run `boto deploy` in /app
+#13 DONE 26.7s
 
 #14 [stage-1 4/4] COPY --from=build --chown=boto:boto /app /app
 #14 DONE 0.2s
 
 #15 exporting to image
 #15 exporting layers
-#15 exporting layers 0.8s done
-#15 exporting manifest sha256:4e415454fa054617e6388038c1315e6fdd76e4449915115232af7e31d82a1c61 0.0s done
-#15 exporting config sha256:266c4c9a13bafa9ac23d155071ad07de9c2d9c009aba3b049f6cb0d11662e046 0.0s done
-#15 exporting attestation manifest sha256:af4156ee4f1b2c3a454c1ff9e72b589ed34133dc654184893cb3b6b7323927cb 0.0s done
-#15 exporting manifest list sha256:99cb5940f26ec0e64c9a063cbbb17ef6e358da96da68a2c686e291492450a8e9 done
+#15 exporting layers 0.7s done
+#15 exporting manifest sha256:4e60c868b047cdcb9d575f22c71ede373be8fc7619e864f51bef6b3c4d86766e 0.0s done
+#15 exporting config sha256:144f883a7b95b4377e16de0d53e8493ac0d2f12cdb8802aad23dff7da4d5d634 done
+#15 exporting attestation manifest sha256:2534a6d9e95cc22842475bdeac8a1f7505a6ce09937f44d56a30860e36d3283a 0.0s done
+#15 exporting manifest list sha256:1a101a01f34bc3ddab1e9a514f0608c9ec19f8645882426f51b04240f1d73b79 0.0s done
 #15 naming to docker.io/library/store-sales-tutorial:latest done
 #15 unpacking to docker.io/library/store-sales-tutorial:latest
-#15 unpacking to docker.io/library/store-sales-tutorial:latest 0.2s done
-#15 DONE 1.1s
+#15 unpacking to docker.io/library/store-sales-tutorial:latest 1.7s done
+#15 DONE 2.5s
 # exit 0
 
 $ timeout 30 docker image ls store-sales-tutorial
 IMAGE                         ID             DISK USAGE   CONTENT SIZE   EXTRA
-store-sales-tutorial:latest   99cb5940f26e        344MB         96.3MB        
+store-sales-tutorial:latest   1a101a01f34b        343MB         96.1MB        
 # exit 0
 

@@ -48,7 +48,7 @@ bin/boto bundle
 Gemfile.projects is up to date
 Fetching gem metadata from https://rubygems.org/.......
 Resolving dependencies...
-Bundle complete! 8 Gemfile dependencies, 44 gems now installed.
+Bundle complete! 11 Gemfile dependencies, 60 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 ```
 
@@ -94,6 +94,12 @@ O gateway referencia o `sales` e o `storefront`, e é o único projeto que preci
 O gateway só roteia: não tem banco nem gems próprias, então o Gemfile dele nasce vazio:
 
 ```ruby
+# frozen_string_literal: true
+
+# frozen_string_literal: true
+
+# frozen_string_literal: true
+
 # Gems this project uses. Run `boto bundle` after changing this file.
 source "https://rubygems.org"
 ```
@@ -105,7 +111,7 @@ bin/boto bundle
 
 ```text
 Gemfile.projects is up to date
-Bundle complete! 8 Gemfile dependencies, 44 gems now installed.
+Bundle complete! 11 Gemfile dependencies, 60 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 ```
 
@@ -161,10 +167,19 @@ O plugin `:gateway` faz o trabalho: monta cada serviço referenciado no próprio
 O painel dos serviços e o monitor vêm da gem `boto-rb-management-ui`. Adicione-a ao Gemfile da raiz da solution, antes do `eval_gemfile`:
 
 ```ruby
+# frozen_string_literal: true
+
 source "https://rubygems.org"
 
 gem "boto-rb", "~> 3.0.1", require: "boto"
 gem "boto-rb-cli", "~> 3.0.1", require: "boto/cli"
+
+# Style for the whole solution (.rubocop.yml): bundle exec rubocop
+group :development, :test do
+  gem "rubocop", "~> 1.93", require: false
+  gem "rubocop-minitest", "~> 0.41", require: false
+  gem "rubocop-performance", "~> 1.27", require: false
+end
 
 # Project tests run on Minitest, a bundled gem: Bundler only loads it when the Gemfile lists it.
 group :test do
@@ -189,7 +204,7 @@ bin/boto bundle
 Gemfile.projects is up to date
 Fetching gem metadata from https://rubygems.org/.......
 Resolving dependencies...
-Bundle complete! 9 Gemfile dependencies, 45 gems now installed.
+Bundle complete! 12 Gemfile dependencies, 61 gems now installed.
 Use `bundle info [gemname]` to see where a bundled gem is installed.
 ```
 

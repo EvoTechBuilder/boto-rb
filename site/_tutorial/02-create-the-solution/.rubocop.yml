@@ -1,0 +1,6 @@
+# RuboCop for the whole solution: bundle exec rubocop
+# Boto's style and the exclusions of the solution layout come from boto-rb-cli and follow its version.
+inherit_gem:
+  boto-rb-cli: config/rubocop.yml
+
+# Your rules below.
