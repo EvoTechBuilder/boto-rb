@@ -64,15 +64,50 @@ class ProviderConfigChecksTest < Minitest::Test
     assert_refused("token_params cannot set code_verifier", token_params: { "code_verifier" => "x" })
   end
 
-  def test_algorithms_refuse_none_and_hmac
+  def test_algorithms_refuse_none
     error = assert_refused("algorithms refuses 1 value(s)", algorithms: %w[none])
     refute_includes error.message, "none"
-
-    assert_refused("algorithms refuses 1 value(s)", algorithms: %w[HS256])
   end
 
   def test_asymmetric_algorithms_are_accepted
     assert_equal %w[PS256 EdDSA], build_config(algorithms: %w[PS256 EdDSA]).option(:algorithms)
+  end
+
+  def test_hmac_algorithms_need_a_client_secret
+    assert_refused("algorithms HS256 needs client_secret", algorithms: %w[HS256], client_secret: nil)
+  end
+
+  def test_a_short_literal_client_secret_is_refused_without_its_value
+    error = assert_refused("algorithms HS256 needs a client_secret of at least 32 bytes", algorithms: %w[HS256])
+    refute_includes error.message, "client-secret-value"
+    assert_refused("algorithms HS512 needs a client_secret of at least 64 bytes",
+                   algorithms: %w[HS512], client_secret: "s" * 48)
+  end
+
+  def test_a_long_literal_client_secret_accepts_hmac_algorithms
+    config = build_config(algorithms: %w[HS256 RS256], client_secret: "s" * 32)
+
+    assert_equal %w[HS256 RS256], config.option(:algorithms)
+  end
+
+  # The length of a lambda secret is only known at load, so the boot accepts it and IdToken checks it then.
+  def test_a_lambda_client_secret_is_not_measured_at_boot
+    assert_kind_of Boto::Oidc::ProviderConfig, build_config(algorithms: %w[HS256], client_secret: -> { "short" })
+  end
+
+  def test_client_secret_jwt_needs_a_client_secret
+    assert_refused("client_secret_jwt needs client_secret", client_secret: nil, token_auth: :client_secret_jwt)
+  end
+
+  def test_trusted_audiences_must_be_a_list_of_strings
+    assert_refused("trusted_audiences has an invalid value", trusted_audiences: "api.example.com")
+    assert_refused("trusted_audiences has an invalid value", trusted_audiences: [1])
+  end
+
+  def test_claims_request_is_validated_when_built
+    assert_refused("claims_request has an invalid value", claims_request: "acr")
+    assert_refused("claims_request other: unknown member", claims_request: { other: {} })
+    assert_refused("claims_request id_token: must be a Hash", claims_request: { id_token: nil })
   end
 
   def test_pkce_must_be_s256_plain_or_false

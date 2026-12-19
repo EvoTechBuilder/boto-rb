@@ -31,7 +31,10 @@ module Boto
           [:state_ttl, ->(options, _development) { options[:state_ttl] > MAX_STATE_TTL },
            "the login state stays valid for more than an hour"],
           [:tenants, ->(options, _development) { options[:issuer_template] && options[:tenants].nil? },
-           "every tenant of the issuer template is accepted"]
+           "every tenant of the issuer template is accepted"],
+          [:algorithms,
+           ->(options, _development) { Array(options[:algorithms]).any? { IdToken::HMAC_ALGORITHM.match?(it) } },
+           "an HS* id_token can be forged by anyone who holds the client_secret"]
         ].freeze
 
         def self.list(options, development:)

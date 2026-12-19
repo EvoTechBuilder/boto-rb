@@ -36,11 +36,13 @@ module Boto
         check_options!(raw)
         @issuer_check = build_issuer_check
         @claim_map = build_claim_map
+        @claims_request = build_claims_request
         @weakened_options = Weakening.list(@options, development: development?)
         freeze
       end
 
-      attr_reader :weakened_options
+      # The claims parameter of the login request as a ClaimsRequest, or nil when the configuration leaves it out.
+      attr_reader :weakened_options, :claims_request
 
       # The option as configured, or its default; a secret is still the lambda or the string the author gave.
       def option(name) = @options.fetch(name)
@@ -65,12 +67,14 @@ module Boto
         document = discovery_document(client_factory)
         token_auth = token_auth_for(document)
         algorithms = algorithms_for(document)
-        token_request = build_token_request(document, token_auth, client_factory)
+        client_secret = resolve(:client_secret)
+        token_request = build_token_request(document, token_auth, client_factory, client_secret)
         key_set = KeySet.new(http: http_for(document.jwks_uri, client_factory), jwks_uri: document.jwks_uri,
                              refresh_interval: @options[:jwks_refresh_interval])
         Loaded.new(authorization: build_authorization(document, token_request), token_request:, key_set:,
-                   id_token: build_id_token(key_set, algorithms), claim_map: @claim_map, issuer_check: @issuer_check,
-                   document:, token_auth:, algorithms:, require_iss_param: require_iss_param_for(document))
+                   id_token: build_id_token(key_set, algorithms, client_secret), claim_map: @claim_map,
+                   issuer_check: @issuer_check, document:, token_auth:, algorithms:,
+                   require_iss_param: require_iss_param_for(document))
       end
 
       def inspect = "#<#{self.class} #{@provider}>"
@@ -92,11 +96,11 @@ module Boto
                       scheme_allowed: http.method(:allows_scheme?)).document
       end
 
-      def build_token_request(document, token_auth, client_factory)
+      def build_token_request(document, token_auth, client_factory, client_secret)
         OAuth2::TokenRequest.new(
           client_id: @options[:client_id], token_url: document.token_endpoint,
           http: http_for(document.token_endpoint, client_factory),
-          client_secret: resolve(:client_secret), private_key: resolve(:private_key),
+          client_secret:, private_key: resolve(:private_key),
           private_key_id: @options[:private_key_id], token_auth:, token_params: @options[:token_params]
         )
       end
@@ -113,10 +117,11 @@ module Boto
       # :query is the provider's default, so only form_post goes into the request.
       def authorization_response_mode = @options[:response_mode] == :form_post ? :form_post : nil
 
-      def build_id_token(key_set, algorithms)
-        IdToken.new(key_set:, issuer_check: @issuer_check, audience: @options[:client_id], algorithms:,
-                    leeway: @options[:leeway], check_azp: @options[:check_azp], max_age: @options[:max_age],
-                    claim_map: @claim_map)
+      def build_id_token(key_set, algorithms, client_secret)
+        IdToken.new(key_set:, issuer_check: @issuer_check, audience: @options[:client_id],
+                    trusted_audiences: @options[:trusted_audiences], algorithms:, leeway: @options[:leeway],
+                    check_azp: @options[:check_azp], max_age: @options[:max_age], claim_map: @claim_map,
+                    client_secret:)
       end
 
       def http_for(url, client_factory)

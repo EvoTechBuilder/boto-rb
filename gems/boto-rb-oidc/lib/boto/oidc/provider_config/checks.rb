@@ -6,7 +6,7 @@ module Boto
       # The boot checks of a provider's options. Each raises ArgumentError through fail!, names the option and never
       # the value, so a secret that was mistyped does not end up in the boot log.
       module Checks
-        TOKEN_AUTH_SECRET = %i[client_secret_basic client_secret_post].freeze
+        TOKEN_AUTH_SECRET = %i[client_secret_basic client_secret_post client_secret_jwt].freeze
         PROTOCOL_TOKEN_PARAMS = OAuth2::TokenRequest::PROTOCOL_PARAMS
 
         private
@@ -78,10 +78,28 @@ module Boto
           fail!("private_key_jwt needs private_key") if auth == :private_key_jwt && @options[:private_key].nil?
         end
 
-        # Only the asymmetric algorithms pass: none and HS* would let a public key stand in for an HMAC secret.
+        # none is never accepted. HS* is the MAC of the client_secret, so it needs one; its length is checked here only
+        # for a literal secret, and a lambda is read at load, where IdToken checks it.
         def check_algorithms!
-          refused = Array(@options[:algorithms]).grep_v(IdToken::ASYMMETRIC_ALGORITHM)
-          fail!("algorithms refuses #{refused.size} value(s): only RS, PS, ES and EdDSA are accepted") if refused.any?
+          algorithms = Array(@options[:algorithms])
+          refused = algorithms.reject { |algorithm| accepted_algorithm?(algorithm) }
+          fail!("algorithms refuses #{refused.size} value(s): accepted are RS, PS, ES, EdDSA and HS") if refused.any?
+          algorithms.grep(IdToken::HMAC_ALGORITHM).each { |algorithm| check_hmac_secret!(algorithm) }
+        end
+
+        def accepted_algorithm?(algorithm)
+          IdToken::ASYMMETRIC_ALGORITHM.match?(algorithm) || IdToken::HMAC_ALGORITHM.match?(algorithm)
+        end
+
+        def check_hmac_secret!(algorithm)
+          secret = @options[:client_secret]
+          fail!("algorithms #{algorithm} needs client_secret") if secret.nil?
+          return unless secret.is_a?(String)
+
+          minimum = algorithm.delete_prefix("HS").to_i / IdToken::BITS_PER_BYTE
+          return if secret.bytesize >= minimum
+
+          fail!("algorithms #{algorithm} needs a client_secret of at least #{minimum} bytes")
         end
 
         def build_issuer_check
@@ -93,6 +111,13 @@ module Boto
 
         def build_claim_map
           ClaimMap.new(claims: @options[:claims], require_claims: @options[:require_claims])
+        rescue ArgumentError => e
+          fail!(e.message)
+        end
+
+        def build_claims_request
+          request = @options[:claims_request]
+          request && ClaimsRequest.new(request)
         rescue ArgumentError => e
           fail!(e.message)
         end

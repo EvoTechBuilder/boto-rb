@@ -35,6 +35,8 @@ class ProviderConfigOptionsTest < Minitest::Test
     require_iss_param: [nil, true],
     require_claims: [{}, { hd: "loja.com" }],
     claims: [{}, { email: "preferred_username" }],
+    claims_request: [nil, { id_token: { auth_time: { essential: true } } }],
+    trusted_audiences: [[], ["https://api.example.com"]],
     userinfo: [false, true],
     keep_tokens: [false, true],
     jwks_refresh_interval: [60, 120],
@@ -52,6 +54,19 @@ class ProviderConfigOptionsTest < Minitest::Test
 
   def assert_option(expected, actual)
     expected.nil? ? assert_nil(actual) : assert_equal(expected, actual)
+  end
+
+  def test_claims_request_is_exposed_as_a_claims_request_or_nil
+    assert_nil build_config.claims_request
+
+    config = build_config(claims_request: { id_token: { auth_time: { essential: true } } })
+
+    assert_kind_of Boto::Oidc::ClaimsRequest, config.claims_request
+    assert_predicate config.claims_request, :auth_time_required?
+  end
+
+  def test_client_secret_jwt_is_a_token_auth_method
+    assert_equal :client_secret_jwt, build_config(token_auth: :client_secret_jwt).option(:token_auth)
   end
 
   def test_issuer_and_client_id_are_kept_as_given

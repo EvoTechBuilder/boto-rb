@@ -25,7 +25,8 @@ module Boto
           scopes: DEFAULT_SCOPES, response_mode: :query, redirect_uri: nil, post_logout_redirect_uri: nil,
           pkce: :s256, nonce: true, state_ttl: DEFAULT_STATE_TTL, params: {}, token_params: {},
           algorithms: nil, leeway: IdToken::DEFAULT_LEEWAY, max_age: nil, check_azp: true,
-          require_iss_param: nil, require_claims: {}, claims: {}, userinfo: false, keep_tokens: false,
+          require_iss_param: nil, require_claims: {}, claims: {}, claims_request: nil,
+          trusted_audiences: [].freeze, userinfo: false, keep_tokens: false,
           jwks_refresh_interval: KeySet::DEFAULT_REFRESH_INTERVAL, timeout: OAuth2::HttpClient::DEFAULT_TIMEOUT,
           max_response_size: OAuth2::HttpClient::DEFAULT_MAX_RESPONSE_SIZE, allow_http: nil
         }.freeze
@@ -41,6 +42,8 @@ module Boto
         DISCOVERY = ->(value) { value.nil? || value == false || OPTIONAL_STRING.call(value) }
         TOKEN_AUTH = ->(value) { value.nil? || OAuth2::TokenRequest::TOKEN_AUTHS.include?(value) }
         TENANTS = ->(value) { value.nil? || value == :any || value.is_a?(Array) }
+        STRING_LIST = ->(value) { value.is_a?(Array) && value.all?(String) }
+        OPTIONAL_HASH = ->(value) { value.nil? || value.is_a?(Hash) }
 
         RULES = {
           issuer: OPTIONAL_STRING, issuer_template: OPTIONAL_STRING, tenants: TENANTS, discovery: DISCOVERY,
@@ -56,7 +59,8 @@ module Boto
           token_params: OAuth2::OptionRules::HASH, algorithms: ALGORITHM_LIST,
           leeway: NON_NEGATIVE_INTEGER, max_age: OPTIONAL_NON_NEGATIVE_INTEGER, check_azp: BOOLEAN,
           require_iss_param: OPTIONAL_BOOLEAN, require_claims: OAuth2::OptionRules::HASH,
-          claims: OAuth2::OptionRules::HASH, userinfo: BOOLEAN, keep_tokens: BOOLEAN,
+          claims: OAuth2::OptionRules::HASH, claims_request: OPTIONAL_HASH, trusted_audiences: STRING_LIST,
+          userinfo: BOOLEAN, keep_tokens: BOOLEAN,
           jwks_refresh_interval: OAuth2::OptionRules::POSITIVE_NUMBER, timeout: OAuth2::OptionRules::POSITIVE_NUMBER,
           max_response_size: OAuth2::OptionRules::POSITIVE_INTEGER, allow_http: OPTIONAL_BOOLEAN
         }.freeze

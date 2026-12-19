@@ -56,6 +56,19 @@ class ProviderConfigAnnouncedTest < Minitest::Test
     assert_equal :none, load_with({ client_secret: nil }, announced).token_auth
   end
 
+  def test_token_auth_takes_client_secret_jwt_when_it_is_the_only_one_announced
+    announced = { token_endpoint_auth_methods_supported: %w[client_secret_jwt] }
+
+    assert_equal :client_secret_jwt, load_with({ client_secret: "s" * 32 }, announced).token_auth
+  end
+
+  # client_secret_jwt comes last, so a provider that also announces the basic or post method keeps that choice.
+  def test_token_auth_prefers_client_secret_post_over_client_secret_jwt
+    announced = { token_endpoint_auth_methods_supported: %w[client_secret_jwt client_secret_post] }
+
+    assert_equal :client_secret_post, load_with({ client_secret: "s" * 32 }, announced).token_auth
+  end
+
   def test_token_auth_with_no_usable_announced_method_fails_at_start
     announced = { token_endpoint_auth_methods_supported: %w[client_secret_basic] }
 

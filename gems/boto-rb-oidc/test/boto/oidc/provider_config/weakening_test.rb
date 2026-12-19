@@ -51,6 +51,14 @@ class ProviderConfigWeakeningTest < Minitest::Test
     refute_includes weakened(options.merge(tenants: %w[0c9e])), :tenants
   end
 
+  def test_hmac_algorithms_are_listed_as_weakened
+    assert_includes weakened(algorithms: %w[HS256], client_secret: "s" * 32), :algorithms
+  end
+
+  def test_asymmetric_algorithms_are_not_weakened
+    refute_includes weakened(algorithms: %w[RS256 ES256]), :algorithms
+  end
+
   def test_each_weakening_says_why
     entry = build_config(nonce: false).weakened_options.first
 

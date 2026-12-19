@@ -60,4 +60,47 @@ class ProviderConfigBuildAndLoadTest < Minitest::Test
     assert url.start_with?("#{FAKE::ISSUER}#{FAKE::AUTHORIZE_PATH}")
     assert_includes url, "openid"
   end
+
+  HMAC_SECRET = "h" * 32
+
+  def hmac_token(claims = {}, secret: HMAC_SECRET)
+    now = Time.now.to_i
+    payload = { "iss" => FAKE::ISSUER, "aud" => "pedidos", "sub" => "ana", "iat" => now, "exp" => now + 300 }
+    JWT.encode(payload.merge(claims), secret, "HS256")
+  end
+
+  def loaded_hmac(**)
+    build_config(issuer: FAKE::ISSUER, client_id: "pedidos", client_secret: HMAC_SECRET, algorithms: %w[HS256],
+                 **).load!(client_factory: RackClientFactory.for(provider))
+  end
+
+  def test_an_hs256_id_token_verifies_with_a_long_client_secret
+    claims = loaded_hmac.id_token.verify(hmac_token, nonce: nil)
+
+    assert_equal "ana", claims["sub"]
+  end
+
+  def test_an_hs256_id_token_signed_with_another_secret_is_refused
+    token = hmac_token({}, secret: "x" * 32)
+
+    assert_raises(Boto::OAuth2::LoginError) { loaded_hmac.id_token.verify(token, nonce: nil) }
+  end
+
+  def test_trusted_audiences_reach_the_id_token
+    token = hmac_token({ "aud" => %w[pedidos api-externa], "azp" => "pedidos" })
+
+    assert_raises(Boto::OAuth2::LoginError) { loaded_hmac.id_token.verify(token, nonce: nil) }
+    claims = loaded_hmac(trusted_audiences: %w[api-externa]).id_token.verify(token, nonce: nil)
+    assert_equal "ana", claims["sub"]
+  end
+
+  # The boot cannot measure a lambda secret; the load does, and its error names the length but never the secret.
+  def test_a_short_lambda_client_secret_fails_the_load_without_its_value
+    config = build_config(issuer: FAKE::ISSUER, client_id: "pedidos", client_secret: -> { "short-value" },
+                          algorithms: %w[HS256])
+    error = assert_raises(ArgumentError) { config.load!(client_factory: RackClientFactory.for(provider)) }
+
+    assert_includes error.message, "needs a client_secret of at least 32 bytes"
+    refute_includes error.message, "short-value"
+  end
 end

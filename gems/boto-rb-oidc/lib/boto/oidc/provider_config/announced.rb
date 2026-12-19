@@ -29,6 +29,9 @@ module Boto
           order << :private_key_jwt if @options[:private_key]
           order.push(:client_secret_basic, :client_secret_post) if @options[:client_secret]
           order << :none
+          # Last on purpose: a provider that announces none or a client_secret method keeps the choice it always got.
+          order << :client_secret_jwt if @options[:client_secret]
+          order
         end
 
         def static_token_auth
