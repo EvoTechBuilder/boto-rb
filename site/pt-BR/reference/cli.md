@@ -87,6 +87,8 @@ Em um projeto `web`, falha com saída `1` quando uma view ou um componente alcan
 
 Em um projeto `web`, lista também os kits de UI que o Gemfile do projeto declara, numa linha informativa (`ui kits: acme (boto-ui-acme, prefix ui)`). Falha com saída `1` quando o registro do projeto recusa o que o boot também recusa: uma view sem template, um componente sem seletor, ou um seletor que se repete entre o projeto e um kit, ou entre dois kits.
 
+Em um projeto com `:oidc`, avisa, sem falhar, sobre cada opção de um provedor que funciona mas enfraquece o login (`pkce: false`, um `leeway` acima de 5 minutos, `allow_http: true` fora de development...), com o nome do provedor e o motivo. O boot imprime as mesmas linhas. Em um projeto `web`, avisa também sobre um `<form>` cuja action é a rota de login (`/login/...`): o `form-action 'self'` bloqueia o redirect para o provedor, então o login começa por um link. Veja [OpenID Connect]({{ '/guide/oidc/' | relative_url }}).
+
 Não tem opções.
 
 ## `boto client`
@@ -170,6 +172,8 @@ Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas e
 Sinopse: `boto generate <tipo> <projeto> <nome> [args] [opções]`, com o atalho `boto g`.
 
 Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. `attachment` (num `model` ou numa `migration`) é um arquivo guardado, `Boto::Attachment`, e `file{image/png,image/jpeg}` (num `schema`) é um upload, `Boto::FormFile` com esses tipos; os dois vão entre aspas por causa das chaves. `local_time` (num `model`, `schema` ou `migration`) é um campo `Boto::LocalTime`, no fuso da aplicação, com uma coluna `time`. `storage` não recebe nome: `boto g storage <projeto> [s3|r2]` escreve o `config/storage.yml` do projeto, as linhas `app.storage` dos ambientes e, com `s3` ou `r2`, a gem de storage no Gemfile (depois rode `boto bundle`). O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`. `boto g view <projeto> <feature>/<ação> [get <rota>]` gera a view em `views/`, com o template ao lado dela e o teste. Se o projeto não tem um endpoint com esse nome, gera também o endpoint em `endpoints/`, com o schema e o teste dele. Uma view é uma página, então só aceita rotas `get`; sem rota, ela sai da ação, como no endpoint. `boto g component <projeto> <nome> [--source <endpoint>]` gera um componente em `components/`, com o template em `views/_components/` e o teste; `--source` nomeia um endpoint do projeto do qual o componente monta os dados.
+
+`oidc-login` (`boto g oidc-login <projeto> <provedor>`) gera o login de um provedor declarado com `:oidc` no projeto: `Sessions::Start` (`GET /login/:provider`), `Sessions::Callback` (`GET /login/:provider/callback`) e `Sessions::Destroy` (`DELETE /logout`), no namespace do projeto, cada um com o teste. Recusa um projeto cujo Gemfile não declara `boto-rb-oidc`, que não tem o plugin `:sessions` ou não tem o plugin `:oidc`, e um nome de provedor que não são palavras minúsculas, como `corp`. Exemplo: `boto g oidc-login painel corp`.
 
 | Flag | Padrão | Descrição |
 |---|---|---|

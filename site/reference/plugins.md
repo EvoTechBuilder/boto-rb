@@ -83,7 +83,7 @@ plugin.use :scalar
 
 **Gem:** `boto-rb-security`. **Scope:** endpoint. Runs after routing and accepts `skip :auth` in the endpoint. An `authenticate` in the endpoint takes this plugin's position.
 
-Authenticates each request with a strategy and stores the `principal` in the env. Without a principal, responds `401`. The strategy is chosen in `strategy:`: `:basic`, `:bearer`, `:api_key`, `:jwt` and `:signature`, or a subclass of `Boto::Authentication` from the project itself, which overrides `authenticate`.
+Authenticates each request with a strategy and stores the `principal` in the env. Without a principal, responds `401`. The strategy is chosen in `strategy:`: `:basic`, `:bearer`, `:api_key`, `:jwt`, `:oidc` and `:signature`, or a subclass of `Boto::Authentication` from the project itself, which overrides `authenticate`.
 
 ```ruby
 plugin.use :auth, strategy: :bearer, tokens: -> { plugin.env.fetch("API_TOKENS").split(",") }
@@ -93,7 +93,7 @@ plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env
 
 | Option | Default | Description |
 |---|---|---|
-| `strategy:` | required | `:basic`, `:bearer`, `:api_key`, `:jwt`, `:signature`, or a subclass of `Boto::Authentication`. |
+| `strategy:` | required | `:basic`, `:bearer`, `:api_key`, `:jwt`, `:oidc`, `:signature`, or a subclass of `Boto::Authentication`. |
 | `strategies:` | `{}` | Strategies by name, `{ admin: { strategy: :jwt, ... } }`, used by an endpoint with `authenticate :admin`. A built-in scheme name is refused. |
 
 The other options are passed to the strategy. Secrets accept a value or a callable, read at boot.
@@ -149,6 +149,36 @@ For webhooks: checks the HMAC signature of the raw request body. Can respond `41
 | `timestamp_header:` | `"X-Timestamp"` | Header with the timestamp, used when `tolerance:` is set. |
 | `tolerance:` | `nil` | Maximum difference, in seconds, between the timestamp and now. `nil` does not check the timestamp. Positive integer. |
 | `clock:` | `-> { Time.now.to_i }` | Clock, in seconds (internal use). |
+
+### `:oidc` strategy
+
+**Gem:** `boto-rb-oidc`. It reads the login of a browser and the bearer access tokens of an OpenID Connect provider, from one source or both. `login_path:` reads the session that the [`:oidc` plugin]({{ '/reference/plugins/' | relative_url }}#oidc) signs in. `issuer:` or `issuer_template:` checks the signature of the bearer token with the keys of the provider, read at start from its JWKS. The strategy only verifies: `issue` raises, because the provider issues the tokens.
+
+Without a session and without a bearer token, a browser (`Accept: text/html`) is redirected to `login_path:`, with the page in `return_to`; other clients get `401`, with `X-Boto-Login` carrying the login route. The challenge `Bearer` is sent only when bearer tokens are accepted too. The login itself is in the [OpenID Connect guide]({{ '/guide/oidc/' | relative_url }}).
+
+```ruby
+plugin.use :auth, strategy: :oidc, issuer: "https://login.corp.example", audience: "pedidos-api"
+plugin.use :auth, strategy: :oidc, login_path: "/login/corp"
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `issuer:` | `nil` | Issuer of the tokens. Enables bearer tokens. Cannot combine with `issuer_template:`. |
+| `issuer_template:` | `nil` | Issuer with `{tenantid}` once, for multi-tenant providers. Needs `jwks_uri:` and a `discovery:` URL. |
+| `tenants:` | `nil` | Only with `issuer_template:`: `:any` or a non-empty list of tenant ids. `nil` accepts any tenant. |
+| `audience:` | required with `issuer:` or `issuer_template:` | String or list of Strings: the identifier of this API, checked against `aud`. |
+| `login_path:` | `nil` | Path of this site with the login route (`"/login/corp"`), a GET route of an endpoint with `skip :auth`. Enables the session, and needs the `:oidc` plugin declared before `:auth`. |
+| `discovery:` | `nil` | Discovery URL (https). `nil` uses `/.well-known/openid-configuration` of the issuer. `false` skips discovery and needs `jwks_uri:`. |
+| `jwks_uri:` | `nil` | URL of the keys (https), used in place of the one discovery announces. |
+| `algorithms:` | `%w[RS256]` | Non-empty list of asymmetric algorithms (RS, PS, ES or EdDSA). `none` and HS* are refused. |
+| `leeway:` | `30` | Seconds of clock tolerance on the token. Integer greater than or equal to zero. |
+| `require_claims:` | `{}` | Claims the token must carry: name => value, or a list of accepted values. |
+| `scopes:` | `[]` | Scopes the token must grant, in `scope` or `scp`. |
+| `realm:` | `"Boto"` | Realm of the `WWW-Authenticate` header. |
+| `jwks_refresh_interval:` | `60` | Seconds between refreshes of the keys, for a token whose `kid` is unknown. |
+| `timeout:` | `5` | Seconds per HTTP call to the provider. |
+| `allow_http:` | `nil` | `true` accepts `http` URLs. `nil` accepts only `https`, in every environment (unlike the `:oidc` plugin). |
+| `http:` | — | HTTP client used by the discovery and the keys (internal use). |
 
 ## `:cors`
 
@@ -361,3 +391,120 @@ plugin.use :secure_headers, csp: { "img-src" => ["'self'", "https://cdn.loja.com
 | `hsts:` | `{ max_age: 63_072_000, include_subdomains: true, preload: false }` | `false` leaves out the header. Otherwise a Hash with `max_age:` (non-negative Integer), `include_subdomains:` and `preload:` (`true` or `false`). Other keys fail at boot. |
 | `frame_options:` | `"DENY"` | Value of `X-Frame-Options`. String, or `false` to leave it out. |
 | `referrer_policy:` | `"strict-origin-when-cross-origin"` | Value of `Referrer-Policy`. String, or `false` to leave it out. |
+
+## `:oidc`
+
+**Gem:** `boto-rb-oidc`. **Scope:** none in the request stack. It has no `call`: it prepares each provider at start, and the endpoints reach it through the `oidc` helper. Needs `plugin.use :sessions` declared before it. In `/health/ready`, it appears as the `oidc` check, ready when every provider has loaded. A provider that fails at boot does not stop the boot: the next login or health check retries it, at most once every 30 seconds.
+
+The login, the logout and the bearer tokens are in the [OpenID Connect guide]({{ '/guide/oidc/' | relative_url }}).
+
+```ruby
+plugin.use :sessions
+plugin.use :oidc, providers: {
+  corp: {
+    issuer: "https://login.corp.example", client_id: "pedidos",
+    client_secret: -> { plugin.env.fetch("CORP_SECRET") },
+    redirect_uri: "https://pedidos.loja.com/login/corp/callback"
+  }
+}
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `providers:` | `{}` | Hash of name => provider options, below. The name is the `:provider` of the login routes and of the `oidc` helper. |
+| `session_key:` | `"boto.oidc"` | Session key of the signed-in login. Non-empty String. The pending login of each provider waits under its own key below it. |
+| `return_to_default:` | `"/"` | Where a login goes when it has no `return_to`. A path of this site. |
+| `rotate_session:` | `true` | `true` renews the session when a login signs in, against session fixation. `false` is warned at boot. Must be a boolean. |
+| `retry_interval:` | `30` | Seconds between the retries of a provider that failed to load (internal use). |
+| `client_factory:`, `clock:`, `log:` | HTTP client, `Time`, `$stderr` | Factory of the HTTP clients, clock and output of the boot warnings (internal use). |
+
+### Provider options (`issuer` or `issuer_template`)
+
+The options of each OIDC provider. A `nil` means the default. A secret is a String or a lambda, read at start. The options marked "warned" are accepted, but the boot prints a line for each one, and `boto check` lists them with the reason.
+
+| Option | Default | Description |
+|---|---|---|
+| `issuer:` | `nil` | Issuer; the `iss` of the id_token must be this value. Required unless `issuer_template:`, and it cannot combine with it. |
+| `issuer_template:` | `nil` | Issuer with `{tenantid}` once, for multi-tenant providers. Needs a `discovery:` URL. |
+| `tenants:` | `nil` | Only with `issuer_template:`: `:any` or a non-empty list of tenant ids. `nil` is the same as `:any` and is warned. |
+| `discovery:` | `nil` | Discovery URL (https). `nil` uses the issuer's `/.well-known/openid-configuration`. `false` skips discovery, and then `authorization_endpoint`, `token_endpoint` and `jwks_uri` are required. |
+| `discovery_ttl:` | `nil` | Seconds the discovery document is kept, a positive integer. `nil` uses the `max-age` of the response, within 5 minutes to 1 day; an integer is used as it is. |
+| `authorization_endpoint:`, `token_endpoint:`, `userinfo_endpoint:`, `jwks_uri:`, `end_session_endpoint:`, `revocation_endpoint:` | `nil` | URL (https) used in place of the one discovery announces. |
+| `client_id:` | required | Client id of the application at the provider. |
+| `client_secret:` | `nil` | Client secret. |
+| `private_key:` | `nil` | Key of the `private_key_jwt` client authentication: an `OpenSSL::PKey` or a lambda that returns one. |
+| `private_key_id:` | `nil` | `kid` sent with the `private_key_jwt` assertion. |
+| `token_auth:` | `nil` | `:client_secret_basic`, `:client_secret_post`, `:private_key_jwt` or `:none`. `nil` uses the one the discovery announces. `client_secret_*` need `client_secret:`; `private_key_jwt` needs `private_key:`. |
+| `redirect_uri:` | required | Callback URL registered at the provider, for example `https://pedidos.loja.com/login/corp/callback`. |
+| `post_logout_redirect_uri:` | `nil` | Where the provider sends the browser after the logout. |
+| `scopes:` | `%w[openid email profile]` | Scopes requested. `openid` is always requested. |
+| `response_mode:` | `:query` | `:query` or `:form_post`. `:form_post` is warned: the callback is a POST, and the state is the only check on it. |
+| `pkce:` | `:s256` | `:s256`, `:plain` or `false`. Anything but `:s256` is warned. |
+| `nonce:` | `true` | Sends and checks the nonce of the id_token. `false` is warned. |
+| `state_ttl:` | `600` | Seconds the login state stays valid. Positive integer. Above 3600 is warned. |
+| `params:` | `{}` | Extra parameters of the authorization request. The protocol's own names are refused. |
+| `token_params:` | `{}` | Extra parameters of the token request. The protocol's own names are refused. |
+| `algorithms:` | `nil` | Algorithms of the id_token: a non-empty list of asymmetric ones (RS, PS, ES or EdDSA). `nil` uses the one the discovery announces. `none` and HS* are refused. |
+| `leeway:` | `30` | Seconds of clock tolerance on the id_token. Integer greater than or equal to zero. Above 300 is warned. |
+| `max_age:` | `nil` | Non-negative integer, sent as `max_age`: the provider asks for a new login after that many seconds. |
+| `check_azp:` | `true` | Checks `azp` when the id_token has more than one audience. `false` is warned. |
+| `require_iss_param:` | `nil` | Requires the `iss` in the callback (RFC 9207). `nil` uses the one the discovery announces. `false` is warned. |
+| `require_claims:` | `{}` | Claims the id_token must carry: name => value, or a list of accepted values. |
+| `claims:` | `{}` | Identity fields (`subject`, `email`, `email_verified`, `name`, `roles`) mapped to a claim name, or to a path of names in nested objects, such as `%w[realm_access roles]`. |
+| `userinfo:` | `false` | `true` also reads the userinfo endpoint. |
+| `keep_tokens:` | `false` | Keeps the provider's tokens in the session, for `oidc.refresh` and the logout. `true` is warned. |
+| `jwks_refresh_interval:` | `60` | Seconds between refreshes of the keys, for an id_token whose `kid` is unknown. |
+| `timeout:` | `5` | Seconds per HTTP call to the provider. |
+| `max_response_size:` | `1_048_576` | Bytes accepted in a response of the provider. |
+| `allow_http:` | `nil` | `true` accepts `http` URLs, and is warned outside `development` and `test`. `nil` accepts `http` only to `localhost`, in `development` and `test`. |
+
+`keep_tokens: true` puts the `access_token`, the `refresh_token` and the `id_token` in the session cookie, which is limited to 4096 bytes. The tokens of a large provider, such as a default Keycloak, overflow it. Turn it on only when you need the tokens, and check the size of the cookie.
+{: .warning }
+
+### OAuth 2.0 provider (`oauth2:`)
+
+A provider with an `oauth2:` key is an OAuth 2.0 login without OIDC: no id_token, no discovery and no userinfo. Its options at the top are the same as the OIDC ones above, with these defaults: `scopes: []`, `pkce: :s256`, `response_mode: :query`, `token_auth: :client_secret_basic`, `params: {}`, `token_params: {}`, `state_ttl: 600`, `timeout: 5`, `max_response_size: 1_048_576`, `allow_http: nil`. Required: `client_id:`, `redirect_uri:`, and inside `oauth2:`, `authorize_url:`, `token_url:` and `profile:`.
+
+| Option (inside `oauth2:`) | Default | Description |
+|---|---|---|
+| `authorize_url:` | required | Authorization URL (https). |
+| `token_url:` | required | Token URL (https). |
+| `profile:` | required | Subclass of `Boto::OAuth2::Profile` that reads who signed in, through the provider's API. |
+| `revocation_url:` | `nil` | Revocation URL (https), used at the logout. |
+| `scope_separator:` | `" "` | Separator of the scopes in the authorization request. |
+| `token_response:` | `:json` | `:json` or `:form`, the format of the token response. |
+| `token_headers:` | `{ "Accept" => "application/json" }` | Headers of the token request. |
+
+## `:oauth2_clients`
+
+**Gem:** `boto-rb-oauth2`. **Scope:** none in the request stack. It has no `call`: it builds each client at start, in each worker, so its secret is read there. `oauth2_token(name)` gives the token of a client, renewed before it expires. With `issuer:`, it needs the `boto-rb-oidc` gem, which reads the token endpoint from the discovery.
+
+```ruby
+plugin.use :oauth2_clients, clients: {
+  billing: {
+    token_url: "https://auth.billing.example/oauth/token", client_id: "pedidos",
+    client_secret: -> { plugin.env.fetch("BILLING_SECRET") }, scopes: %w[invoices.read]
+  },
+  crm: { issuer: "https://login.crm.example", client_id: "pedidos", client_secret: -> { plugin.env.fetch("CRM_SECRET") } }
+}
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `clients:` | `{}` | Hash of name => client options, below. |
+
+Each client takes one of `issuer:` (the token endpoint comes from its discovery) or `token_url:` (used as given, with no discovery), not both, and these options:
+
+| Option | Default | Description |
+|---|---|---|
+| `client_id:` | required | Client id. |
+| `client_secret:` | `nil` | Client secret: a String or a lambda, read at start. |
+| `private_key:` | `nil` | Key of the `private_key_jwt` client authentication: an `OpenSSL::PKey` or a lambda that returns one. |
+| `private_key_id:` | `nil` | `kid` sent with the assertion. |
+| `token_auth:` | `:client_secret_basic` | `:client_secret_basic`, `:client_secret_post`, `:private_key_jwt` or `:none`. |
+| `scopes:` | `[]` | Scopes requested. |
+| `params:` | `{}` | Extra parameters of the token request. |
+| `refresh_before:` | `60` | Seconds before the expiry at which the token is renewed. |
+| `timeout:` | `5` | Seconds per HTTP call to the token endpoint. |
+| `max_response_size:` | `1_048_576` | Bytes accepted in the token response. |
+| `allow_http:` | `nil` | As in the `:oidc` provider. |

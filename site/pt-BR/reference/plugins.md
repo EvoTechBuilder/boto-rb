@@ -83,7 +83,7 @@ plugin.use :scalar
 
 **Gem:** `boto-rb-security`. **Escopo:** endpoint. Roda depois do roteamento e aceita `skip :auth` no endpoint. Um `authenticate` no endpoint entra na posição deste plugin.
 
-Autentica cada requisição com uma estratégia e guarda o `principal` no env. Sem principal, responde `401`. A estratégia é escolhida em `strategy:`: `:basic`, `:bearer`, `:api_key`, `:jwt` e `:signature`, ou uma subclasse de `Boto::Authentication` do próprio projeto, que sobrescreve `authenticate`.
+Autentica cada requisição com uma estratégia e guarda o `principal` no env. Sem principal, responde `401`. A estratégia é escolhida em `strategy:`: `:basic`, `:bearer`, `:api_key`, `:jwt`, `:oidc` e `:signature`, ou uma subclasse de `Boto::Authentication` do próprio projeto, que sobrescreve `authenticate`.
 
 ```ruby
 plugin.use :auth, strategy: :bearer, tokens: -> { plugin.env.fetch("API_TOKENS").split(",") }
@@ -93,7 +93,7 @@ plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: -> { plugin.env
 
 | Opção | Padrão | Descrição |
 |---|---|---|
-| `strategy:` | obrigatório | `:basic`, `:bearer`, `:api_key`, `:jwt`, `:signature` ou uma subclasse de `Boto::Authentication`. |
+| `strategy:` | obrigatório | `:basic`, `:bearer`, `:api_key`, `:jwt`, `:oidc`, `:signature` ou uma subclasse de `Boto::Authentication`. |
 | `strategies:` | `{}` | Estratégias com nome, `{ admin: { strategy: :jwt, ... } }`, usadas por um endpoint com `authenticate :admin`. Um nome de esquema embutido é recusado. |
 
 As demais opções são repassadas à estratégia. Segredos aceitam um valor ou um callable, lido no boot.
@@ -149,6 +149,36 @@ Para webhooks: confere a assinatura HMAC do corpo cru da requisição. Pode resp
 | `timestamp_header:` | `"X-Timestamp"` | Header com o timestamp, usado quando `tolerance:` está definido. |
 | `tolerance:` | `nil` | Diferença máxima, em segundos, entre o timestamp e agora. `nil` não checa o timestamp. Inteiro positivo. |
 | `clock:` | `-> { Time.now.to_i }` | Relógio, em segundos (uso interno). |
+
+### Estratégia `:oidc`
+
+**Gem:** `boto-rb-oidc`. Lê o login de um navegador e os access tokens bearer de um provedor OpenID Connect, de uma fonte ou das duas. `login_path:` lê a sessão que o plugin [`:oidc`]({{ '/reference/plugins/' | relative_url }}#oidc) assina. `issuer:` ou `issuer_template:` confere a assinatura do token bearer com as chaves do provedor, lidas no start do JWKS. A estratégia só verifica: `issue` levanta erro, porque quem emite os tokens é o provedor.
+
+Sem sessão e sem token bearer, um navegador (`Accept: text/html`) é redirecionado para `login_path:`, com a página em `return_to`; os outros clientes recebem `401`, com `X-Boto-Login` levando a rota de login. O challenge `Bearer` só vai quando os tokens bearer também são aceitos. O login em si está no [guia de OpenID Connect]({{ '/guide/oidc/' | relative_url }}).
+
+```ruby
+plugin.use :auth, strategy: :oidc, issuer: "https://login.corp.example", audience: "pedidos-api"
+plugin.use :auth, strategy: :oidc, login_path: "/login/corp"
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `issuer:` | `nil` | Emissor dos tokens. Liga os tokens bearer. Não combina com `issuer_template:`. |
+| `issuer_template:` | `nil` | Emissor com `{tenantid}` uma vez, para provedores multi-tenant. Precisa de `jwks_uri:` e de uma URL em `discovery:`. |
+| `tenants:` | `nil` | Só com `issuer_template:`: `:any` ou uma lista não vazia de ids de tenant. `nil` aceita qualquer tenant. |
+| `audience:` | obrigatória com `issuer:` ou `issuer_template:` | String ou lista de Strings: o identificador desta API, conferido em `aud`. |
+| `login_path:` | `nil` | Caminho deste site com a rota de login (`"/login/corp"`), uma rota GET de um endpoint com `skip :auth`. Liga a sessão, e precisa do plugin `:oidc` declarado antes do `:auth`. |
+| `discovery:` | `nil` | URL de discovery (https). `nil` usa `/.well-known/openid-configuration` do emissor. `false` pula o discovery e precisa de `jwks_uri:`. |
+| `jwks_uri:` | `nil` | URL das chaves (https), usada no lugar da que o discovery anuncia. |
+| `algorithms:` | `%w[RS256]` | Lista não vazia de algoritmos assimétricos (RS, PS, ES ou EdDSA). `none` e HS* são recusados. |
+| `leeway:` | `30` | Tolerância de relógio, em segundos, no token. Inteiro maior ou igual a zero. |
+| `require_claims:` | `{}` | Claims que o token precisa ter: nome => valor, ou uma lista de valores aceitos. |
+| `scopes:` | `[]` | Scopes que o token precisa conceder, em `scope` ou `scp`. |
+| `realm:` | `"Boto"` | Realm do header `WWW-Authenticate`. |
+| `jwks_refresh_interval:` | `60` | Segundos entre as renovações das chaves, para um token cujo `kid` é desconhecido. |
+| `timeout:` | `5` | Segundos por chamada HTTP ao provedor. |
+| `allow_http:` | `nil` | `true` aceita URLs `http`. `nil` aceita só `https`, em qualquer ambiente (ao contrário do plugin `:oidc`). |
+| `http:` | — | Cliente HTTP usado pelo discovery e pelas chaves (uso interno). |
 
 ## `:cors`
 
@@ -364,3 +394,120 @@ plugin.use :secure_headers, csp: { "img-src" => ["'self'", "https://cdn.loja.com
 | `hsts:` | `{ max_age: 63_072_000, include_subdomains: true, preload: false }` | `false` deixa o header de fora. Senão, um Hash com `max_age:` (Inteiro não negativo), `include_subdomains:` e `preload:` (`true` ou `false`). Outras chaves falham no boot. |
 | `frame_options:` | `"DENY"` | Valor de `X-Frame-Options`. String, ou `false` para deixar de fora. |
 | `referrer_policy:` | `"strict-origin-when-cross-origin"` | Valor de `Referrer-Policy`. String, ou `false` para deixar de fora. |
+
+## `:oidc`
+
+**Gem:** `boto-rb-oidc`. **Escopo:** nenhum no caminho da requisição. Não tem `call`: prepara cada provedor no start, e os endpoints chegam a ele pelo helper `oidc`. Precisa de `plugin.use :sessions` declarado antes. Em `/health/ready`, aparece como o check `oidc`, pronto quando todos os provedores carregaram. Um provedor que falha no boot não para o boot: o próximo login ou health check tenta de novo, no máximo a cada 30 segundos.
+
+O login, o logout e os tokens bearer estão no [guia de OpenID Connect]({{ '/guide/oidc/' | relative_url }}).
+
+```ruby
+plugin.use :sessions
+plugin.use :oidc, providers: {
+  corp: {
+    issuer: "https://login.corp.example", client_id: "pedidos",
+    client_secret: -> { plugin.env.fetch("CORP_SECRET") },
+    redirect_uri: "https://pedidos.loja.com/login/corp/callback"
+  }
+}
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `providers:` | `{}` | Hash de nome => opções do provedor, abaixo. O nome é o `:provider` das rotas de login e do helper `oidc`. |
+| `session_key:` | `"boto.oidc"` | Chave da sessão do login assinado. String não vazia. O login pendente de cada provedor espera numa chave própria, abaixo dela. |
+| `return_to_default:` | `"/"` | Para onde um login vai quando não tem `return_to`. Um caminho deste site. |
+| `rotate_session:` | `true` | `true` renova a sessão quando um login entra, contra session fixation. `false` é avisado no boot. Precisa ser booleano. |
+| `retry_interval:` | `30` | Segundos entre as tentativas de um provedor que falhou ao carregar (uso interno). |
+| `client_factory:`, `clock:`, `log:` | cliente HTTP, `Time`, `$stderr` | Fábrica dos clientes HTTP, relógio e saída dos avisos do boot (uso interno). |
+
+### Opções do provedor (`issuer` ou `issuer_template`)
+
+As opções de cada provedor OIDC. Um `nil` significa o padrão. Um segredo é uma String ou um lambda, lido no start. As opções marcadas como "avisado" são aceitas, mas o boot imprime uma linha para cada uma, e o `boto check` as lista com o motivo.
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `issuer:` | `nil` | Emissor; o `iss` do id_token precisa ser este valor. Obrigatório sem `issuer_template:`, e não combina com ele. |
+| `issuer_template:` | `nil` | Emissor com `{tenantid}` uma vez, para provedores multi-tenant. Precisa de uma URL em `discovery:`. |
+| `tenants:` | `nil` | Só com `issuer_template:`: `:any` ou uma lista não vazia de ids de tenant. `nil` é o mesmo que `:any` e é avisado. |
+| `discovery:` | `nil` | URL de discovery (https). `nil` usa `/.well-known/openid-configuration` do emissor. `false` pula o discovery, e então `authorization_endpoint`, `token_endpoint` e `jwks_uri` são obrigatórios. |
+| `discovery_ttl:` | `nil` | Segundos que o documento de discovery fica guardado, inteiro positivo. `nil` usa o `max-age` da resposta, entre 5 minutos e 1 dia; um inteiro vale como está. |
+| `authorization_endpoint:`, `token_endpoint:`, `userinfo_endpoint:`, `jwks_uri:`, `end_session_endpoint:`, `revocation_endpoint:` | `nil` | URL (https) usada no lugar da que o discovery anuncia. |
+| `client_id:` | obrigatória | Id do cliente da aplicação no provedor. |
+| `client_secret:` | `nil` | Segredo do cliente. |
+| `private_key:` | `nil` | Chave da autenticação de cliente `private_key_jwt`: um `OpenSSL::PKey` ou um lambda que devolve um. |
+| `private_key_id:` | `nil` | `kid` enviado com a assertion `private_key_jwt`. |
+| `token_auth:` | `nil` | `:client_secret_basic`, `:client_secret_post`, `:private_key_jwt` ou `:none`. `nil` usa o que o discovery anuncia. `client_secret_*` precisam de `client_secret:`; `private_key_jwt` precisa de `private_key:`. |
+| `redirect_uri:` | obrigatória | URL de callback cadastrada no provedor, por exemplo `https://pedidos.loja.com/login/corp/callback`. |
+| `post_logout_redirect_uri:` | `nil` | Para onde o provedor manda o navegador depois do logout. |
+| `scopes:` | `%w[openid email profile]` | Scopes pedidos. `openid` é sempre pedido. |
+| `response_mode:` | `:query` | `:query` ou `:form_post`. `:form_post` é avisado: o callback é um POST, e o state é a única conferência nele. |
+| `pkce:` | `:s256` | `:s256`, `:plain` ou `false`. Qualquer valor que não seja `:s256` é avisado. |
+| `nonce:` | `true` | Envia e confere o nonce do id_token. `false` é avisado. |
+| `state_ttl:` | `600` | Segundos em que o state do login vale. Inteiro positivo. Acima de 3600 é avisado. |
+| `params:` | `{}` | Parâmetros extras da requisição de autorização. Os nomes do próprio protocolo são recusados. |
+| `token_params:` | `{}` | Parâmetros extras da requisição de token. Os nomes do próprio protocolo são recusados. |
+| `algorithms:` | `nil` | Algoritmos do id_token: uma lista não vazia de assimétricos (RS, PS, ES ou EdDSA). `nil` usa o que o discovery anuncia. `none` e HS* são recusados. |
+| `leeway:` | `30` | Segundos de tolerância de relógio no id_token. Inteiro maior ou igual a zero. Acima de 300 é avisado. |
+| `max_age:` | `nil` | Inteiro não negativo, enviado como `max_age`: o provedor pede um novo login depois de tantos segundos. |
+| `check_azp:` | `true` | Confere `azp` quando o id_token tem mais de um audience. `false` é avisado. |
+| `require_iss_param:` | `nil` | Exige o `iss` no callback (RFC 9207). `nil` usa o que o discovery anuncia. `false` é avisado. |
+| `require_claims:` | `{}` | Claims que o id_token precisa ter: nome => valor, ou uma lista de valores aceitos. |
+| `claims:` | `{}` | Campos do Identity (`subject`, `email`, `email_verified`, `name`, `roles`) ligados a um nome de claim, ou a um caminho de nomes em objetos aninhados, como `%w[realm_access roles]`. |
+| `userinfo:` | `false` | `true` também lê o endpoint de userinfo. |
+| `keep_tokens:` | `false` | Guarda os tokens do provedor na sessão, para `oidc.refresh` e o logout. `true` é avisado. |
+| `jwks_refresh_interval:` | `60` | Segundos entre as renovações das chaves, para um id_token cujo `kid` é desconhecido. |
+| `timeout:` | `5` | Segundos por chamada HTTP ao provedor. |
+| `max_response_size:` | `1_048_576` | Bytes aceitos em uma resposta do provedor. |
+| `allow_http:` | `nil` | `true` aceita URLs `http`, e é avisado fora de `development` e `test`. `nil` aceita `http` só para `localhost`, em `development` e `test`. |
+
+`keep_tokens: true` põe o `access_token`, o `refresh_token` e o `id_token` no cookie de sessão, que é limitado a 4096 bytes. Os tokens de um provedor grande, como um Keycloak padrão, estouram o limite. Ligue só quando precisar dos tokens, e confira o tamanho do cookie.
+{: .warning }
+
+### Provedor OAuth 2.0 (`oauth2:`)
+
+Um provedor com a chave `oauth2:` é um login OAuth 2.0 sem OIDC: sem id_token, sem discovery e sem userinfo. As opções do topo são as mesmas do OIDC acima, com estes padrões: `scopes: []`, `pkce: :s256`, `response_mode: :query`, `token_auth: :client_secret_basic`, `params: {}`, `token_params: {}`, `state_ttl: 600`, `timeout: 5`, `max_response_size: 1_048_576`, `allow_http: nil`. Obrigatórias: `client_id:`, `redirect_uri:` e, dentro de `oauth2:`, `authorize_url:`, `token_url:` e `profile:`.
+
+| Opção (dentro de `oauth2:`) | Padrão | Descrição |
+|---|---|---|
+| `authorize_url:` | obrigatória | URL de autorização (https). |
+| `token_url:` | obrigatória | URL de token (https). |
+| `profile:` | obrigatória | Subclasse de `Boto::OAuth2::Profile` que lê quem entrou, pela API do provedor. |
+| `revocation_url:` | `nil` | URL de revogação (https), usada no logout. |
+| `scope_separator:` | `" "` | Separador dos scopes na requisição de autorização. |
+| `token_response:` | `:json` | `:json` ou `:form`, o formato da resposta de token. |
+| `token_headers:` | `{ "Accept" => "application/json" }` | Headers da requisição de token. |
+
+## `:oauth2_clients`
+
+**Gem:** `boto-rb-oauth2`. **Escopo:** nenhum no caminho da requisição. Não tem `call`: monta cada cliente no start, em cada worker, então o segredo é lido ali. `oauth2_token(name)` devolve o token de um cliente, renovado antes de expirar. Com `issuer:`, precisa da gem `boto-rb-oidc`, que lê o token endpoint do discovery.
+
+```ruby
+plugin.use :oauth2_clients, clients: {
+  billing: {
+    token_url: "https://auth.billing.example/oauth/token", client_id: "pedidos",
+    client_secret: -> { plugin.env.fetch("BILLING_SECRET") }, scopes: %w[invoices.read]
+  },
+  crm: { issuer: "https://login.crm.example", client_id: "pedidos", client_secret: -> { plugin.env.fetch("CRM_SECRET") } }
+}
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `clients:` | `{}` | Hash de nome => opções do cliente, abaixo. |
+
+Cada cliente recebe um entre `issuer:` (o token endpoint vem do discovery dele) ou `token_url:` (usada como está, sem discovery), não os dois, e estas opções:
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `client_id:` | obrigatória | Id do cliente. |
+| `client_secret:` | `nil` | Segredo do cliente: uma String ou um lambda, lido no start. |
+| `private_key:` | `nil` | Chave da autenticação de cliente `private_key_jwt`: um `OpenSSL::PKey` ou um lambda que devolve um. |
+| `private_key_id:` | `nil` | `kid` enviado com a assertion. |
+| `token_auth:` | `:client_secret_basic` | `:client_secret_basic`, `:client_secret_post`, `:private_key_jwt` ou `:none`. |
+| `scopes:` | `[]` | Scopes pedidos. |
+| `params:` | `{}` | Parâmetros extras da requisição de token. |
+| `refresh_before:` | `60` | Segundos antes da expiração em que o token é renovado. |
+| `timeout:` | `5` | Segundos por chamada HTTP ao token endpoint. |
+| `max_response_size:` | `1_048_576` | Bytes aceitos na resposta de token. |
+| `allow_http:` | `nil` | Como no provedor `:oidc`. |

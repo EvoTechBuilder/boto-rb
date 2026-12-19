@@ -36,6 +36,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-data`: `insert_many`, `update_many`, `delete_many`, `upsert` and `upsert_many` in repositories, in batches within the bind limit of the dialect and in one transaction when there are several. `upsert` takes `unique_by:` (checked against the table's indexes, which raise `Boto::Repository::UnknownUniqueIndex`) and `update:` (proposal 0075).
 - `boto-rb-data`: `after_commit` and `after_rollback` in repositories and pools: the hooks run after the outer transaction commits or rolls back, so a `publish` after the commit works (proposal 0075).
 - `boto-rb-cli`: `boto check` warns, without failing, about a required field whose column accepts `NULL` in a project with `:database` (proposal 0075).
+- `boto-rb-oauth2`: new gem with OAuth 2.0: the authorization code flow with PKCE, the client credentials grant with the token renewed before it expires, token and revocation requests, and `Boto::OAuth2::Profile`, which reads who signed in. Its `Boto::OAuth2::ExternalUrl` is the object that a redirect to a provider is built with (proposal 0073).
+- `boto-rb-oauth2`: `:oauth2_clients` plugin (`plugin.use :oauth2_clients, clients:`), with a token endpoint given as `token_url:` or found by `issuer:`, and `oauth2_token(name)` for the token of a client (proposal 0073).
+- `boto-rb-oidc`: new gem with OpenID Connect over `boto-rb-oauth2`: discovery, the checks of the id_token, the login and the logout at the provider, and the `:oidc` plugin (`plugin.use :oidc, providers:`) with the `oidc` helper in endpoints. A provider takes OIDC options or an `oauth2:` block for a plain OAuth 2.0 login (proposal 0073).
+- `boto-rb-oidc`: the `:oidc` strategy of `:auth`, with bearer tokens of a provider (`issuer:` or `issuer_template:`, with `audience:`), the session of a browser signed in by the `:oidc` plugin (`login_path:`), and a redirect to the login page for a browser without a session (proposal 0073).
+- `boto-rb-oidc`: depends on `boto-rb-security`, for the `:auth` strategy (proposal 0073).
+- `boto-rb-security`: `Boto::Authentication#attach(app)`, run at boot, and `#unauthorized(env)`, which shapes the `401` of a strategy. The strategies that come with the gem keep the same responses (proposal 0073).
+- `boto-rb`: `redirect_to` takes an object that answers `boto_redirect_location` (such as `Boto::OAuth2::ExternalUrl`) and sends its location as it is; a plain external String stays refused (proposal 0073).
+- `boto-rb-cli`: `boto g oidc-login <project> <provider>` generates the login of a provider declared with `:oidc`: `Sessions::Start`, `Sessions::Callback` and `Sessions::Destroy`, with their tests. It refuses a project without `boto-rb-oidc`, `:sessions` or `:oidc` (proposal 0073).
+- `boto-rb-cli`: `boto check` warns, without failing, about each option of an `:oidc` provider that weakens the login, and, in a `web` project, about a `<form>` that points to the login route (proposal 0073).
 
 ### Changed
 
@@ -54,6 +63,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-data`: `update` validates and writes only the columns it was given, plus `updated_at`, so a trigger or an audit log sees only those; on PostgreSQL it is one `UPDATE ... RETURNING`, and it returns the entity as the database wrote it. A row that is already invalid in the database no longer blocks an update of other columns (proposal 0075).
 - `boto-rb`: `Boto::Model.input_names` returns a frozen Set in place of an Array (proposal 0075).
 - **BREAKING** `boto-rb`: a model that redefines `initialize` raises `Boto::Model::Invalid` when it is compiled, at boot, because `restore` skips that code. Move the checks to the model DSL (`field` options, `belongs_to`, `has_many`); see the guide "Upgrading to 3.0" (proposal 0075).
+- `boto-rb-telemetry`: the `code` and `state` parameters of the query are masked in the logs and traces, by exact name, with the other defaults (proposal 0073).
+- `boto-rb-web`: a `401` to an action makes the runtime navigate to the login page that the response names in `X-Boto-Login`, so an expired session goes to the login instead of showing an error (proposal 0073).
 
 ### Removed
 

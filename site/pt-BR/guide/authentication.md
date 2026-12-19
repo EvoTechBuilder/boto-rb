@@ -138,3 +138,5 @@ end
 - `rate_limit` do endpoint usa o store do `:rate_limit` do projeto (memória ou
   Redis), conta antes do `authorize` e grava a chave como digest, sem o email
   em texto. O limite por IP do projeto continua valendo antes.
+
+Para login com um provedor (Google, Microsoft Entra ID, Keycloak) e tokens bearer de um provedor OpenID Connect, veja [OpenID Connect e OAuth 2.0]({{ '/guide/oidc/' | relative_url }}).

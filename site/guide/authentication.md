@@ -138,4 +138,5 @@ end
 - The endpoint's `rate_limit` uses the project's `:rate_limit` store (memory or
   Redis), counts before `authorize` and stores the key as a digest, without the email
   in plain text. The project's per-IP limit still applies before it.
-</content>
+
+For login with a provider (Google, Microsoft Entra ID, Keycloak) and bearer tokens of an OpenID Connect provider, see [OpenID Connect and OAuth 2.0]({{ '/guide/oidc/' | relative_url }}).
