@@ -10,6 +10,15 @@ module Boto
     class Timeout < Error; end
     class InvalidBody < Error; end
     class TokenError < Error; end
-    class LoginError < Error; end
+
+    # A failed login answers 401 with no detail: the reason stays in the message, for the log, never in the response.
+    class LoginError < Boto::Error::Unauthorized
+      def initialize(reason = nil)
+        super()
+        @reason = reason
+      end
+
+      def message = @reason || super
+    end
   end
 end

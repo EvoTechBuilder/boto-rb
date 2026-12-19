@@ -25,7 +25,7 @@ module Boto
           scopes: DEFAULT_SCOPES, response_mode: :query, redirect_uri: nil, post_logout_redirect_uri: nil,
           pkce: :s256, nonce: true, state_ttl: DEFAULT_STATE_TTL, params: {}, token_params: {},
           algorithms: nil, leeway: IdToken::DEFAULT_LEEWAY, max_age: nil, check_azp: true,
-          require_iss_param: nil, require_claims: {}, claims: {}, userinfo: false, keep_tokens: false, refresh: false,
+          require_iss_param: nil, require_claims: {}, claims: {}, userinfo: false, keep_tokens: false,
           jwks_refresh_interval: KeySet::DEFAULT_REFRESH_INTERVAL, timeout: OAuth2::HttpClient::DEFAULT_TIMEOUT,
           max_response_size: OAuth2::HttpClient::DEFAULT_MAX_RESPONSE_SIZE, allow_http: nil
         }.freeze
@@ -56,7 +56,7 @@ module Boto
           token_params: OAuth2::OptionRules::HASH, algorithms: ALGORITHM_LIST,
           leeway: NON_NEGATIVE_INTEGER, max_age: OPTIONAL_NON_NEGATIVE_INTEGER, check_azp: BOOLEAN,
           require_iss_param: OPTIONAL_BOOLEAN, require_claims: OAuth2::OptionRules::HASH,
-          claims: OAuth2::OptionRules::HASH, userinfo: BOOLEAN, keep_tokens: BOOLEAN, refresh: BOOLEAN,
+          claims: OAuth2::OptionRules::HASH, userinfo: BOOLEAN, keep_tokens: BOOLEAN,
           jwks_refresh_interval: OAuth2::OptionRules::POSITIVE_NUMBER, timeout: OAuth2::OptionRules::POSITIVE_NUMBER,
           max_response_size: OAuth2::OptionRules::POSITIVE_INTEGER, allow_http: OPTIONAL_BOOLEAN
         }.freeze

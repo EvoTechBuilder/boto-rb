@@ -196,14 +196,17 @@ module Boto
         params = login
         pending["code_verifier"] = "wrong-verifier-wrong-verifier-wrong-verifier"
 
-        assert_raises(TokenError) { authorization.complete(@session, params) }
+        assert_raises(LoginError) { authorization.complete(@session, params) }
       end
 
-      def test_provider_token_error_is_raised
+      def test_provider_token_error_is_a_login_error_that_answers_401_without_detail
         params = login
         @fake.fail_next(:token, "invalid_grant")
 
-        assert_raises(TokenError) { authorization.complete(@session, params) }
+        error = assert_raises(LoginError) { authorization.complete(@session, params) }
+        assert_includes error.message, "invalid_grant"
+        assert_equal 401, error.status
+        refute_includes error.to_response[2].join, "invalid_grant"
       end
 
       private

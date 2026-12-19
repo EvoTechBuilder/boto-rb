@@ -65,12 +65,18 @@ module Boto
         pending = session.delete(@session_key)
         check_pending!(pending, params["state"])
         check_provider_error!(params)
-        tokens = @token_request.authorization_code(code: callback_code(params), redirect_uri: @redirect_uri,
-                                                   code_verifier: pending["code_verifier"])
+        tokens = exchange(callback_code(params), pending["code_verifier"])
         Completion.new(tokens: tokens, return_to: pending["return_to"], extra_state: pending["extra_state"])
       end
 
       private
+
+      # The provider refusing the code (reused, expired, wrong verifier) is a failed login for the browser.
+      def exchange(code, code_verifier)
+        @token_request.authorization_code(code:, redirect_uri: @redirect_uri, code_verifier:)
+      rescue TokenError => e
+        raise LoginError, e.message
+      end
 
       def configured_params(params)
         names = params.to_h { |name, value| [name.to_s, value] }

@@ -37,7 +37,6 @@ class ProviderConfigOptionsTest < Minitest::Test
     claims: [{}, { email: "preferred_username" }],
     userinfo: [false, true],
     keep_tokens: [false, true],
-    refresh: [false, true],
     jwks_refresh_interval: [60, 120],
     timeout: [5, 10],
     max_response_size: [1_048_576, 2_048],
