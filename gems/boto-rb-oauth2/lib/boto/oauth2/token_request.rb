@@ -17,7 +17,7 @@ module Boto
         alias_method :to_s, :inspect
       end
 
-      TOKEN_AUTHS = %i[client_secret_basic client_secret_post private_key_jwt none].freeze
+      TOKEN_AUTHS = %i[client_secret_basic client_secret_post client_secret_jwt private_key_jwt none].freeze
       TOKEN_RESPONSES = %i[json form].freeze
       DEFAULT_TOKEN_AUTH = :client_secret_basic
       DEFAULT_TOKEN_HEADERS = { "Accept" => "application/json" }.freeze
@@ -30,6 +30,9 @@ module Boto
       ASSERTION_TTL = 60
       ASSERTION_ID_BYTES = 16
       JWT_ALGORITHMS = { OpenSSL::PKey::RSA => "RS256", OpenSSL::PKey::EC => "ES256" }.freeze
+      # HMAC key length of the hash (RFC 7518, 3.2): a shorter client_secret is refused.
+      SECRET_ALGORITHM = "HS256"
+      MIN_SECRET_BYTES = 32
       SUCCESS_STATUSES = (200..299)
       ERROR_KEY = "error"
       # Provider error codes are lowercase words; anything else is left out of the message.
@@ -39,6 +42,9 @@ module Boto
       AUTHORIZATION = "authorization"
       BASIC_PREFIX = "Basic "
       TOKEN_BODY_MESSAGE = "provider sent a token response without an access_token"
+      TOKEN_TYPE_KEY = "token_type"
+      BEARER = "bearer"
+      TOKEN_TYPE_MESSAGE = "provider sent a token response without a bearer token_type"
 
       def initialize(client_id:, token_url:, http:, client_secret: nil, private_key: nil, private_key_id: nil,
                      token_auth: DEFAULT_TOKEN_AUTH, token_params: {}, token_headers: DEFAULT_TOKEN_HEADERS,
@@ -94,9 +100,18 @@ module Boto
         case @token_auth
         when :client_secret_basic, :client_secret_post
           raise ArgumentError, "#{@token_auth} needs client_secret" if @client_secret.nil?
+        when :client_secret_jwt
+          check_jwt_secret!
         when :private_key_jwt
           check_private_key!
         end
+      end
+
+      def check_jwt_secret!
+        raise ArgumentError, "client_secret_jwt needs client_secret" if @client_secret.nil?
+        return if @client_secret.bytesize >= MIN_SECRET_BYTES
+
+        raise ArgumentError, "client_secret_jwt needs a client_secret of at least #{MIN_SECRET_BYTES} bytes"
       end
 
       def check_private_key!
@@ -130,7 +145,7 @@ module Boto
         case @token_auth
         when :client_secret_post then { "client_id" => @client_id, "client_secret" => @client_secret }
         when :none then { "client_id" => @client_id }
-        when :private_key_jwt
+        when :private_key_jwt, :client_secret_jwt
           { "client_id" => @client_id, "client_assertion_type" => JWT_BEARER_TYPE,
             "client_assertion" => client_assertion }
         else {}
@@ -153,7 +168,15 @@ module Boto
         now = @clock.now.to_i
         claims = { iss: @client_id, sub: @client_id, aud: @token_url,
                    jti: SecureRandom.urlsafe_base64(ASSERTION_ID_BYTES), iat: now, exp: now + ASSERTION_TTL }
-        JWT.encode(claims, @private_key, JWT_ALGORITHMS.fetch(@private_key.class), assertion_headers)
+        JWT.encode(claims, assertion_key, assertion_algorithm, assertion_headers)
+      end
+
+      def assertion_key = @token_auth == :client_secret_jwt ? @client_secret : @private_key
+
+      def assertion_algorithm
+        return SECRET_ALGORITHM if @token_auth == :client_secret_jwt
+
+        JWT_ALGORITHMS.fetch(@private_key.class)
       end
 
       def assertion_headers
@@ -191,14 +214,20 @@ module Boto
 
       def build_tokens(payload)
         raise InvalidBody, TOKEN_BODY_MESSAGE unless valid_token_payload?(payload)
+        raise InvalidBody, TOKEN_TYPE_MESSAGE unless bearer?(payload[TOKEN_TYPE_KEY])
 
-        Tokens.new(access_token: payload[ACCESS_TOKEN_KEY], token_type: payload["token_type"],
+        Tokens.new(access_token: payload[ACCESS_TOKEN_KEY], token_type: payload[TOKEN_TYPE_KEY],
                    refresh_token: payload["refresh_token"], id_token: payload["id_token"], scope: payload["scope"],
                    expires_at: expires_at(payload[EXPIRES_IN_KEY]))
       end
 
       def valid_token_payload?(payload)
         payload.is_a?(Hash) && payload[ACCESS_TOKEN_KEY].is_a?(String)
+      end
+
+      # RFC 6750 and OpenID Connect Core 3.1.3.3: the scheme name is compared without case.
+      def bearer?(token_type)
+        token_type.is_a?(String) && token_type.casecmp?(BEARER)
       end
 
       # A form body carries expires_in as a string, so it goes through Integer.

@@ -9,6 +9,7 @@ module Boto
       REDIRECT_URI = "https://app.example.com/callback"
       CLIENT_ID = "app"
       SECRET = "s3cr3t-value"
+      LONG_SECRET = "0123456789abcdef0123456789abcdef"
       CODE = "auth-code-123"
       TOKENS = { "access_token" => "at-1", "token_type" => "Bearer", "expires_in" => 3600 }.freeze
       FixedClock = Data.define(:now)
@@ -71,6 +72,50 @@ module Boto
         assert_equal [CLIENT_ID, CLIENT_ID, TOKEN_URL], [claims["iss"], claims["sub"], claims["aud"]]
         assert_equal 60, claims["exp"] - claims["iat"]
         refute form.key?("client_secret")
+      end
+
+      def test_client_secret_jwt_signs_an_assertion_with_the_secret
+        http = FakeHttp.new
+        authorize(http, token_auth: :client_secret_jwt, client_secret: LONG_SECRET, clock: FixedClock.new(now: epoch))
+
+        form = http.calls.first.form
+        claims, header = JWT.decode(form["client_assertion"], LONG_SECRET, true, algorithm: "HS256")
+        assert_equal "urn:ietf:params:oauth:client-assertion-type:jwt-bearer", form["client_assertion_type"]
+        assert_equal "HS256", header["alg"]
+        assert_equal [CLIENT_ID, CLIENT_ID, TOKEN_URL], [claims["iss"], claims["sub"], claims["aud"]]
+        assert_equal [epoch.to_i, epoch.to_i + 60], [claims["iat"], claims["exp"]]
+        refute_empty claims["jti"]
+        refute form.key?("client_secret")
+        refute http.calls.first.headers.key?("authorization")
+      end
+
+      def test_client_secret_jwt_refuses_a_secret_under_32_bytes
+        error = assert_raises(ArgumentError) do
+          request(FakeHttp.new, token_auth: :client_secret_jwt, client_secret: "short-secret")
+        end
+
+        assert_includes error.message, "32 bytes"
+        refute_includes error.message, "short-secret"
+      end
+
+      def test_client_secret_jwt_needs_a_secret
+        assert_raises(ArgumentError) { request(FakeHttp.new, token_auth: :client_secret_jwt, client_secret: nil) }
+      end
+
+      def test_bearer_token_type_is_accepted_in_any_case
+        %w[Bearer bearer BEARER].each do |token_type|
+          tokens = authorize(FakeHttp.new(body: TOKENS.merge("token_type" => token_type)))
+
+          assert_equal token_type, tokens.token_type
+        end
+      end
+
+      def test_other_or_missing_token_type_is_an_invalid_body
+        [TOKENS.merge("token_type" => "mac"), TOKENS.except("token_type")].each do |body|
+          error = assert_raises(InvalidBody) { authorize(FakeHttp.new(body:)) }
+
+          assert_equal TokenRequest::TOKEN_TYPE_MESSAGE, error.message
+        end
       end
 
       def test_client_credentials_sends_the_joined_scopes
@@ -152,7 +197,8 @@ module Boto
       end
 
       def test_missing_expires_in_leaves_expires_at_nil
-        tokens = authorize(FakeHttp.new(body: { "access_token" => "at-1" }), clock: FixedClock.new(now: epoch))
+        body = { "access_token" => "at-1", "token_type" => "Bearer" }
+        tokens = authorize(FakeHttp.new(body:), clock: FixedClock.new(now: epoch))
 
         assert_nil tokens.expires_at
       end

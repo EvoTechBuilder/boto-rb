@@ -63,6 +63,14 @@ module Boto
         assert_kind_of Boto::OAuth2::Client, plugin.client(:estoque)
       end
 
+      def test_client_secret_jwt_is_accepted_as_token_auth
+        secret = "x" * 32
+        plugin = build(clients: { estoque: CLIENT.merge(token_auth: :client_secret_jwt, client_secret: secret) })
+        plugin.start
+
+        assert_kind_of Boto::OAuth2::Client, plugin.client(:estoque)
+      end
+
       def test_plugin_is_not_in_the_request_stack
         refute_predicate build, :handles_requests?
       end

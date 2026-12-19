@@ -27,7 +27,7 @@ module Boto
       PKCE_KINDS = [:s256, :plain, false].freeze
       RESPONSE_MODES = [nil, :query, :form_post].freeze
       FORM_POST = :form_post
-      TOKEN_AUTH_SECRET = %i[client_secret_basic client_secret_post].freeze
+      TOKEN_AUTH_SECRET = %i[client_secret_basic client_secret_post client_secret_jwt].freeze
       VALUE_RULES = {
         client_id: OptionRules::STRING, client_secret: OptionRules::SECRET,
         private_key: OptionRules::PRIVATE_KEY,
