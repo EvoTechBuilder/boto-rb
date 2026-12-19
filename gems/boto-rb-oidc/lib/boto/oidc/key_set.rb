@@ -21,9 +21,13 @@ module Boto
         @refresh_interval = refresh_interval
         @clock = clock
         @keys = EMPTY_KEYS
+        @single_key = nil
         @last_attempt = nil
         @pending = nil
       end
+
+      # The only key a token without kid may use; nil when the JWKS has zero or several signing keys.
+      attr_reader :single_key
 
       # The hit path is a plain Hash lookup: no allocation, no HTTP.
       def key(kid)
@@ -64,25 +68,32 @@ module Boto
       # A failed or malformed JWKS keeps the keys in use. The attempt time is already recorded, so no retry at once.
       def load_keys
         response = @http.get(@jwks_uri, headers: JWKS_HEADERS)
-        @keys = build(response.body) if response.status == HTTP_OK
+        return unless response.status == HTTP_OK
+
+        @keys, @single_key = build(response.body)
       rescue StandardError
         nil
       end
 
+      # Core 10.1: kid may be absent only when there is a single signing key, so that key is kept apart too.
       def build(body)
-        Array(body.fetch("keys")).each_with_object({}) { |jwk, table| add_key(table, jwk) }.freeze
+        entries = Array(body.fetch("keys")).filter_map { |jwk| signing_entry(jwk) }
+        [table(entries), (entries.first.last if entries.one?)]
       end
 
-      def add_key(table, jwk)
+      def table(entries)
+        entries.each_with_object({}) { |(kid, key), hash| hash[kid] = key if kid.is_a?(String) }.freeze
+      end
+
+      def signing_entry(jwk)
         return unless signing_key?(jwk)
 
         key = public_key(jwk)
-        table[jwk["kid"]] = key if key
+        [jwk["kid"], key] if key
       end
 
       def signing_key?(jwk)
-        jwk.is_a?(Hash) && jwk["kid"].is_a?(String) && [nil, SIGNATURE_USE].include?(jwk["use"]) &&
-          SIGNING_KEY_TYPES.include?(jwk["kty"])
+        jwk.is_a?(Hash) && [nil, SIGNATURE_USE].include?(jwk["use"]) && SIGNING_KEY_TYPES.include?(jwk["kty"])
       end
 
       def public_key(jwk)

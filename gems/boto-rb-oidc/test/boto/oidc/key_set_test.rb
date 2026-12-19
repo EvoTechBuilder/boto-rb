@@ -94,4 +94,34 @@ class KeySetTest < Minitest::Test
     assert_nil @keys.key("enc-key")
     assert_kind_of OpenSSL::PKey::RSA, @keys.key("sig-key")
   end
+
+  def test_single_signing_key_is_the_single_key_with_or_without_kid
+    assert_kind_of OpenSSL::PKey::RSA, @keys.single_key
+
+    @http.reply = jwks_reply(jwk(EC_KEY, NEW_KID).except("kid"))
+    @keys.refresh!
+
+    assert_kind_of OpenSSL::PKey::EC, @keys.single_key
+  end
+
+  def test_reading_the_single_key_makes_no_request
+    calls = @http.calls
+    @keys.single_key
+
+    assert_equal calls, @http.calls
+  end
+
+  def test_several_signing_keys_have_no_single_key
+    @http.reply = jwks_reply(jwk(RSA_KEY, KID), jwk(EC_KEY, NEW_KID).except("kid"))
+    @keys.refresh!
+
+    assert_nil @keys.single_key
+  end
+
+  def test_keys_that_do_not_sign_do_not_count_for_the_single_key
+    @http.reply = jwks_reply(jwk(EC_KEY, "enc-key", use: "enc"), jwk(RSA_KEY, "sig-key").except("kid"))
+    @keys.refresh!
+
+    assert_kind_of OpenSSL::PKey::RSA, @keys.single_key
+  end
 end

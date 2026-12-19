@@ -66,7 +66,7 @@ module Boto
       end
 
       def signing_key(kid)
-        key = @key_set.key(kid) if kid.is_a?(String)
+        key = kid.is_a?(String) ? @key_set.key(kid) : @key_set.single_key
         key || reject("signing key is unknown")
       end
 

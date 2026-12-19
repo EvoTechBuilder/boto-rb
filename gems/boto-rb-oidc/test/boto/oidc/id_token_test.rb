@@ -113,10 +113,6 @@ class IdTokenTest < Minitest::Test
     assert_refused(issue(alg: "none", key: nil), /algorithm/)
   end
 
-  def test_token_without_kid_is_refused
-    assert_refused(issue(kid: nil), /signing key/)
-  end
-
   def test_unknown_kid_is_refused_while_the_refresh_interval_runs
     assert_refused(issue(kid: "ghost"), /signing key/)
   end
@@ -163,7 +159,41 @@ class IdTokenTest < Minitest::Test
     assert_raises(ArgumentError) { verifier(algorithms: []) }
   end
 
+  def test_token_without_kid_is_accepted_with_a_single_signing_key_without_kid
+    @key_set = key_set(jwk(RSA_KEY, "only").except("kid"))
+
+    assert check(issue(kid: nil))
+  end
+
+  def test_token_without_kid_is_accepted_with_a_single_signing_key_with_kid
+    @key_set = key_set(jwk(RSA_KEY, "only"))
+
+    assert check(issue(kid: nil))
+  end
+
+  def test_token_without_kid_is_refused_with_several_signing_keys
+    @key_set = key_set(jwk(RSA_KEY, "a"), jwk(RSA_KEY, "b"))
+
+    assert_refused(issue(kid: nil), /signing key/)
+  end
+
+  def test_token_without_kid_does_not_ask_the_provider_again
+    http = JwksFixtures::FakeHttp.new(jwks_reply(jwk(RSA_KEY, "a"), jwk(RSA_KEY, "b")))
+    @key_set = key_set_over(http)
+    @clock.now += INTERVAL + 1
+
+    assert_refused(issue(kid: nil), /signing key/)
+    assert_equal 1, http.calls
+  end
+
   private
+
+  def key_set(*keys) = key_set_over(JwksFixtures::FakeHttp.new(jwks_reply(*keys)))
+
+  def key_set_over(http)
+    Boto::Oidc::KeySet.new(http: http, jwks_uri: "#{ISSUER}/jwks", clock: @clock, refresh_interval: INTERVAL)
+                      .tap(&:refresh!)
+  end
 
   def issue(nonce: NONCE, **wrong)
     @provider.next_id_token(**wrong)

@@ -88,9 +88,17 @@ class Boto::Authentication::OidcTest < Minitest::Test
     assert_nil loaded.call(bearer_env(token))
   end
 
-  def test_token_without_kid_is_rejected_without_http
+  def test_token_without_kid_uses_the_single_signing_key_of_the_jwks
+    @http.publish(JWKS_URL, jwks_reply(JwksFixtures.jwk(JwksFixtures::RSA_KEY, KID).except("kid")))
     token = JWT.encode(access_claims, JwksFixtures::RSA_KEY, "RS256")
-    verifier = loaded
+
+    assert_equal "ana", loaded.call(bearer_env(token))[:sub]
+  end
+
+  def test_token_without_kid_is_rejected_with_several_signing_keys_without_http
+    @http = routed_http(jwks: [JwksFixtures::RSA_KEY, ROTATED_KEY])
+    token = JWT.encode(access_claims, JwksFixtures::RSA_KEY, "RS256")
+    verifier = loaded(jwks_refresh_interval: 0)
     calls = @http.calls.size
 
     assert_nil verifier.call(bearer_env(token))
