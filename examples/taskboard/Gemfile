@@ -2,8 +2,8 @@
 
 source "https://rubygems.org"
 
-gem "boto-rb", "~> 2.6.0", require: "boto"
-gem "boto-rb-cli", "~> 2.6.0", require: "boto/cli"
+gem "boto-rb", "~> 3.0.1", require: "boto"
+gem "boto-rb-cli", "~> 3.0.1", require: "boto/cli"
 
 # Style for the whole solution (.rubocop.yml): bundle exec rubocop
 group :development, :test do

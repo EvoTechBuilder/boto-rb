@@ -32,33 +32,37 @@ GEM
       samovar (~> 2.1)
     base64 (0.3.0)
     bigdecimal (4.1.3)
-    boto-rb (2.6.0)
+    boto-rb (3.0.1)
+      bigdecimal (>= 3.1)
       marcel (~> 2.1)
       rack (~> 3.1)
+      tzinfo (~> 2.0)
       zeitwerk (~> 2.7)
-    boto-rb-cli (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-cli (3.0.1)
+      boto-rb (= 3.0.1)
       falcon (~> 0.57)
-    boto-rb-data (2.6.0)
+    boto-rb-data (3.0.1)
       bigdecimal (>= 3.1)
-      boto-rb (= 2.6.0)
+      boto-rb (= 3.0.1)
       zeitwerk (~> 2.7)
-    boto-rb-management-ui (2.6.0)
-      boto-rb (= 2.6.0)
-      boto-rb-data (= 2.6.0)
-      boto-rb-security (= 2.6.0)
-    boto-rb-redis (2.6.0)
-      boto-rb-security (= 2.6.0)
+    boto-rb-management-ui (3.0.1)
+      boto-rb (= 3.0.1)
+      boto-rb-data (= 3.0.1)
+      boto-rb-security (= 3.0.1)
+    boto-rb-redis (3.0.1)
+      boto-rb-security (= 3.0.1)
       connection_pool (~> 3.0)
       redis-client (~> 0.31)
-    boto-rb-security (2.6.0)
-      boto-rb (= 2.6.0)
+    boto-rb-security (3.0.1)
+      boto-rb (= 3.0.1)
       jwt (~> 3.0)
-    boto-rb-telemetry (2.6.0)
-      boto-rb (= 2.6.0)
-    boto-rb-web (2.6.0)
-      boto-rb (= 2.6.0)
-      boto-rb-security (= 2.6.0)
+    boto-rb-telemetry (3.0.1)
+      boto-rb (= 3.0.1)
+    boto-rb-web (3.0.1)
+      bigdecimal (>= 3.1)
+      boto-rb (= 3.0.1)
+      boto-rb-security (= 3.0.1)
+    concurrent-ruby (1.3.8)
     connection_pool (3.0.3)
     console (1.38.0)
       fiber-annotation
@@ -179,6 +183,8 @@ GEM
     tailwindcss-ruby (4.3.5-x86_64-darwin)
     tailwindcss-ruby (4.3.5-x86_64-linux-gnu)
     tailwindcss-ruby (4.3.5-x86_64-linux-musl)
+    tzinfo (2.0.6)
+      concurrent-ruby (~> 1.0)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
@@ -198,14 +204,14 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  boto-rb (~> 2.6.0)
-  boto-rb-cli (~> 2.6.0)
-  boto-rb-data (~> 2.6.0)
-  boto-rb-management-ui (~> 2.6.0)
-  boto-rb-redis (~> 2.6.0)
-  boto-rb-security (~> 2.6.0)
-  boto-rb-telemetry (~> 2.6.0)
-  boto-rb-web (~> 2.6.0)
+  boto-rb (~> 3.0.1)
+  boto-rb-cli (~> 3.0.1)
+  boto-rb-data (~> 3.0.1)
+  boto-rb-management-ui (~> 3.0.1)
+  boto-rb-redis (~> 3.0.1)
+  boto-rb-security (~> 3.0.1)
+  boto-rb-telemetry (~> 3.0.1)
+  boto-rb-web (~> 3.0.1)
   minitest (~> 6.0)
   rubocop (~> 1.93)
   rubocop-minitest (~> 0.41)
@@ -225,14 +231,15 @@ CHECKSUMS
   bake (0.25.0) sha256=a47bdc6a26addc048827debc36fe27bb4d5d71ac2958ad910b5386e9baf49869
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
-  boto-rb (2.6.0) sha256=d3000b25fc44a2b3ffcb9a1c20e89ac4ada1d41082e298486e6106dd9970f5cd
-  boto-rb-cli (2.6.0) sha256=63d53b4aeeb7848726ba621eeee325c429457ef27709fea30f9559294e4cef4e
-  boto-rb-data (2.6.0) sha256=8e6b3b0c98da363b271f129e3bd479e2d8ff4b9d53017fd008814d08ed026e7c
-  boto-rb-management-ui (2.6.0) sha256=8d6123614e94cd7bbfbcf695d2ab53dd241a55aefae04b1b068250b3c7826628
-  boto-rb-redis (2.6.0) sha256=f6978965ba6c5eca9befa302fec0814ab27902637b05bc54e29f72d082f5bf80
-  boto-rb-security (2.6.0) sha256=92e2268de12a63e6bc98b8bb76af314d95ec896dca453f2506ed86bba3db7cbb
-  boto-rb-telemetry (2.6.0) sha256=d80accd1a4bf92e8cdef7d08e655a07debdb86948ce72875b37c44b96a1dcf92
-  boto-rb-web (2.6.0) sha256=17aec714ef8c26b90035a0ec1896ba4ae276fd70a5e8ab9a37ab1d273bff47ac
+  boto-rb (3.0.1) sha256=6ab22e1cf784f2c1da3c8ce18c87a3742482bd4dc825b055cc7689d70d281ef4
+  boto-rb-cli (3.0.1) sha256=db33b5c946099b474db54277fd41ef92b56c761a084bd12f8cbdd669712e0988
+  boto-rb-data (3.0.1) sha256=dacae142451ea66b574729ef2df4c8e13c48cc1f0aaec1a61a96911d64e2a709
+  boto-rb-management-ui (3.0.1) sha256=5b1f0c8ef7b3d423ab07599c5ceb8b6b0f145be5c346c21003ca13f696380315
+  boto-rb-redis (3.0.1) sha256=e35c24f328ed20adac18bf214ce71334afb910c8cbbc1332069eb2b8410f9d4f
+  boto-rb-security (3.0.1) sha256=0047e06c3e81111a0ebdaf6e0da307f876e041c1d0a38e065ed391153af670d5
+  boto-rb-telemetry (3.0.1) sha256=ef8099e99ad6a506d9b6f1d1d30a9821932974612cf84966ea9f9043bae0956b
+  boto-rb-web (3.0.1) sha256=ec76317467b6463764a8ab893f5a204a799b2d0b34f60a38d570647919dbce4b
+  concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   console (1.38.0) sha256=35b82f59130e95e9be6b832d9e539c8b3988fc192e4a8e9a86ab4922f44ad5de
   drb (2.3.0) sha256=f9565086a6f73af41499c3ccc051dc5211a8e085816eaae61802105cb42e6118
@@ -299,6 +306,7 @@ CHECKSUMS
   tailwindcss-ruby (4.3.5-x86_64-darwin) sha256=38e2cdf42b952410999ded1aabbb438b8b233397823392f399084f35200f62bb
   tailwindcss-ruby (4.3.5-x86_64-linux-gnu) sha256=500cd9659df2b4bdeaee30db317c913295eab23ef0d2d85e80f963814a5b6f5a
   tailwindcss-ruby (4.3.5-x86_64-linux-musl) sha256=6d74bafed0b716b3a18fe3b6c559040dee96c106f2900d5a30a7bd9d839bcfee
+  tzinfo (2.0.6) sha256=8daf828cc77bcf7d63b0e3bdb6caa47e2272dcfaf4fbfe46f8c3a9df087a829b
   unicode-display_width (3.3.0) sha256=4b7aa66a4b11db50f6f7e98411215cd0dd10eaecb665d36eec5bcacb3fa0b613
   unicode-emoji (4.3.0) sha256=11c02fa73290378c066bb0562cd4c87d8e1b706fbbe0059ca12746a4244de8ce
   zeitwerk (2.8.3) sha256=2c85125a8467ce069e20123d1e709a08955c9d29c118c25b46b7b7fafdbb92e5
