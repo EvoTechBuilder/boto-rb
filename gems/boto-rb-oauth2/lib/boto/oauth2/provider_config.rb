@@ -28,23 +28,18 @@ module Boto
       RESPONSE_MODES = [nil, :query, :form_post].freeze
       FORM_POST = :form_post
       TOKEN_AUTH_SECRET = %i[client_secret_basic client_secret_post].freeze
-      STRING = ->(value) { value.is_a?(String) && !value.empty? }
-      HASH = ->(value) { value.is_a?(Hash) }
-      POSITIVE_INTEGER = ->(value) { value.is_a?(Integer) && value.positive? }
-      POSITIVE_NUMBER = ->(value) { value.is_a?(Numeric) && value.positive? }
-      SECRET = ->(value) { value.nil? || value.is_a?(String) || value.respond_to?(:call) }
-      PRIVATE_KEY = ->(value) { value.nil? || value.respond_to?(:call) || value.is_a?(OpenSSL::PKey::PKey) }
-      SCOPE_NAME = ->(value) { value.is_a?(String) || value.is_a?(Symbol) }
       VALUE_RULES = {
-        client_id: STRING, client_secret: SECRET, private_key: PRIVATE_KEY,
+        client_id: OptionRules::STRING, client_secret: OptionRules::SECRET,
+        private_key: OptionRules::PRIVATE_KEY,
         private_key_id: ->(value) { value.nil? || value.is_a?(String) },
-        scopes: ->(value) { value.is_a?(Array) && value.all?(&SCOPE_NAME) },
+        scopes: ->(value) { value.is_a?(Array) && value.all?(&OptionRules::SCOPE_NAME) },
         scope_separator: ->(value) { value.is_a?(String) }, pkce: ->(value) { PKCE_KINDS.include?(value) },
-        params: HASH, token_params: HASH, token_headers: HASH,
+        params: OptionRules::HASH, token_params: OptionRules::HASH, token_headers: OptionRules::HASH,
         response_mode: ->(value) { RESPONSE_MODES.include?(value) },
         token_auth: ->(value) { TokenRequest::TOKEN_AUTHS.include?(value) },
         token_response: ->(value) { TokenRequest::TOKEN_RESPONSES.include?(value) },
-        state_ttl: POSITIVE_INTEGER, max_response_size: POSITIVE_INTEGER, timeout: POSITIVE_NUMBER,
+        state_ttl: OptionRules::POSITIVE_INTEGER, max_response_size: OptionRules::POSITIVE_INTEGER,
+        timeout: OptionRules::POSITIVE_NUMBER,
         allow_http: ->(value) { [nil, true, false].include?(value) },
         profile: ->(value) { value.is_a?(Class) && value < Profile }
       }.freeze
@@ -115,7 +110,7 @@ module Boto
 
       def check_profile!
         profile = @options.fetch(:profile)
-        fail!("profile must declare issuer") unless STRING.call(profile.issuer)
+        fail!("profile must declare issuer") unless OptionRules::STRING.call(profile.issuer)
         fail!("profile must declare hosts") if profile.hosts.empty?
       end
 
