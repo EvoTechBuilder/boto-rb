@@ -168,6 +168,30 @@ module Boto
         assert_predicate build, :frozen?
       end
 
+      def test_the_pending_login_waits_under_the_given_session_key
+        session = {}
+        config = ProviderConfig.new(provider: PROVIDER,
+                                    options: { client_id: CLIENT_ID, client_secret: CLIENT_SECRET, oauth2: OAUTH2 },
+                                    default_redirect_uri: REDIRECT_URI, env_name: ENV_NAME,
+                                    session_key: "boto.oidc.flow.idp")
+
+        config.load!.authorization.start(session)
+
+        assert_equal ["boto.oidc.flow.idp"], session.keys
+      end
+
+      def test_return_to_default_is_the_one_a_start_without_return_to_keeps
+        session = {}
+        config = ProviderConfig.new(provider: PROVIDER,
+                                    options: { client_id: CLIENT_ID, client_secret: CLIENT_SECRET, oauth2: OAUTH2 },
+                                    default_redirect_uri: REDIRECT_URI, env_name: ENV_NAME,
+                                    return_to_default: "/home")
+
+        config.load!.authorization.start(session)
+
+        assert_equal "/home", session.fetch(Authorization::DEFAULT_SESSION_KEY)["return_to"]
+      end
+
       private
 
       def build(env_name: ENV_NAME, **changes)

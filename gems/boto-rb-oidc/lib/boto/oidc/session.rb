@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+module Boto
+  module Oidc
+    # What an endpoint does with oidc: the login of a provider (authorization_url, complete, refresh) and the
+    # session of the signed-in user (sign_in, sign_out). It reads the request's session Hash and the plugin's
+    # providers; it is built once per request, so the identity completed by complete is the one sign_in stores.
+    class Session
+      TOKEN_FIELDS = %i[access_token refresh_token id_token expires_at].freeze
+      RENEWED_FIELDS = %i[access_token refresh_token expires_at].freeze
+      UNKNOWN_PROVIDER = "unknown OpenID provider %<provider>s"
+      NOT_READY = "OpenID provider %<provider>s is not loaded yet; try again later"
+      NO_IDENTITY = "sign_in needs a login completed in this request: call oidc.complete first"
+      NO_KEEP_TOKENS = "refresh needs keep_tokens: true for provider %<provider>s"
+      NO_LOGIN = "no login of provider %<provider>s is signed in"
+      NO_REFRESH_TOKEN = "the signed-in login of provider %<provider>s has no refresh_token"
+
+      def initialize(plugin:, session:)
+        @plugin = plugin
+        @session = session
+        @identity = nil
+      end
+
+      def authorization_url(provider, return_to: nil)
+        login_for(provider).authorization_url(@session, return_to:)
+      end
+
+      def complete(provider, **params)
+        @identity = login_for(provider).complete(@session, params.transform_keys(&:to_s).compact)
+      end
+
+      def sign_in(**data)
+        identity = @identity or raise(ArgumentError, NO_IDENTITY)
+        fields = data.merge(provider: identity.provider, issuer: identity.issuer, subject: identity.subject)
+        fields[:tokens] = stored_tokens(identity.tokens) if identity.tokens&.any?
+        session_login.sign_in(@session, **fields)
+      end
+
+      def sign_out(return_to: nil)
+        session_login.sign_out(@session, return_to:) || @plugin.return_to_default
+      end
+
+      # Renews the access token kept in the session. The refresh_token stays when the provider sends none back.
+      def refresh(provider)
+        loaded = loaded_for(provider)
+        raise RefreshError, format(NO_KEEP_TOKENS, provider:) unless slot_for(provider).keeps_tokens?
+
+        login = signed_in(provider)
+        fresh = loaded.token_request.refresh(refresh_token: refresh_token_of(login, provider))
+        @session[@plugin.session_key] = login.merge("tokens" => renewed_tokens(login["tokens"], fresh))
+        fresh
+      end
+
+      private
+
+      # A provider that is not loaded yet answers 503: the slot retries its load first when one is due.
+      def login_for(provider)
+        slot_for(provider).login or raise(Boto::Error::ServiceUnavailable, format(NOT_READY, provider:))
+      end
+
+      def loaded_for(provider)
+        slot_for(provider).loaded or raise(Boto::Error::ServiceUnavailable, format(NOT_READY, provider:))
+      end
+
+      def slot_for(provider)
+        @plugin.slot(provider) or raise(Boto::Error::NotFound, format(UNKNOWN_PROVIDER, provider:))
+      end
+
+      def session_login = @plugin.session_login
+
+      def signed_in(provider)
+        login = session_login.current(@session)
+        return login if login && login["provider"] == provider.to_s
+
+        raise RefreshError, format(NO_LOGIN, provider:)
+      end
+
+      def refresh_token_of(login, provider)
+        login.dig("tokens", "refresh_token") or raise(RefreshError, format(NO_REFRESH_TOKEN, provider:))
+      end
+
+      # An id_token that a refresh answers is not checked here, so only the access token and its expiry are renewed.
+      def renewed_tokens(old, fresh)
+        (old || {}).merge(stored_tokens(fresh.to_h.slice(*RENEWED_FIELDS)))
+      end
+
+      # The session holds JSON values only, so the expiry instant is kept as epoch seconds.
+      def stored_tokens(tokens)
+        tokens.to_h.slice(*TOKEN_FIELDS).compact.to_h do |name, value|
+          [name.to_s, value.is_a?(Time) ? value.to_i : value]
+        end
+      end
+    end
+  end
+end

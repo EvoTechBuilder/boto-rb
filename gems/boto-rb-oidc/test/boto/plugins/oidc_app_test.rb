@@ -1,0 +1,146 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "json"
+require "rack/mock_request"
+require "rack/utils"
+require "uri"
+require_relative "../../support/oidc_app_fixtures"
+
+# The :oidc plugin in a real App, with endpoints written with `oidc`: logins through both providers, the logout, the
+# refresh, and a provider that is down at boot.
+class OidcAppTest < Minitest::Test
+  include OidcAppFixtures
+
+  def setup
+    @switch = Switch.new(false)
+    @clock = Clock.new(Time.at(0))
+    @oidc_provider = oidc_provider
+    @oauth2_server = oauth2_server
+  end
+
+  def test_both_providers_log_in_through_the_endpoints
+    app = start_app(providers: { corp: oidc_options, github: oauth2_options })
+
+    corp = me(app, log_in_cookie(app, "/login/corp", @oidc_provider))
+    github = me(app, log_in_cookie(app, "/login/github", @oauth2_server))
+
+    assert_equal %w[corp ana], corp.values_at("provider", "subject")
+    assert_equal ["github", OAUTH2_SUBJECT], github.values_at("provider", "subject")
+  end
+
+  def test_the_login_is_kept_under_the_session_key_boto_oidc
+    app = start_app(providers: { corp: oidc_options })
+
+    login = me(app, log_in_cookie(app, "/login/corp", @oidc_provider))
+
+    assert_equal "corp", login["provider"]
+  end
+
+  def test_an_unknown_provider_is_not_found
+    app = start_app(providers: { corp: oidc_options })
+
+    assert_equal 404, get(app, "/login/nope").status
+  end
+
+  def test_logout_clears_the_login_and_goes_to_the_return_path
+    app = start_app(providers: { corp: oidc_options })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+
+    response = post(app, "/logout", cookie:, return_to: "/bye")
+
+    assert_equal "/bye", response.headers["location"]
+    assert_nil me(app, cookie_of(response))
+  end
+
+  def test_logout_with_a_return_path_that_leaves_the_site_goes_to_the_default
+    app = start_app(providers: { corp: oidc_options }, plugin: { return_to_default: "/home" })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+
+    response = post(app, "/logout", cookie:, return_to: "//evil.test")
+
+    assert_equal "/home", response.headers["location"]
+  end
+
+  def test_refresh_renews_the_access_token_kept_in_the_session
+    app = start_app(providers: { corp: oidc_options(keep_tokens: true) })
+    cookie = log_in_cookie(app, "/login/corp", @oidc_provider)
+    before = me(app, cookie).fetch("tokens")
+
+    response = get(app, "/refresh/corp", cookie:)
+    after = me(app, cookie_of(response)).fetch("tokens")
+
+    assert_equal({ "renewed" => true }, JSON.parse(response.body))
+    refute_equal before["access_token"], after["access_token"]
+    assert_kind_of Integer, after["expires_at"]
+  end
+
+  def test_a_provider_down_at_boot_answers_503_until_it_is_back
+    @switch.down = true
+    app = start_app(providers: { corp: oidc_options })
+
+    assert_equal 503, get(app, "/login/corp").status
+
+    @switch.down = false
+    @clock.now = Time.at(31)
+
+    response = get(app, "/login/corp")
+
+    refute_equal 503, response.status
+    assert_match(%r{\Ahttps://provider\.test/authorize}, response.headers["location"])
+  end
+
+  def test_the_health_check_is_503_while_a_provider_is_down
+    @switch.down = true
+    app = start_app(providers: { corp: oidc_options })
+
+    refute oidc_health(app)
+
+    @switch.down = false
+    @clock.now = Time.at(31)
+
+    assert oidc_health(app)
+  end
+
+  def test_the_boot_stops_without_the_sessions_plugin
+    error = assert_raises(ArgumentError) { start_app(providers: { corp: oidc_options }, sessions: false) }
+
+    assert_match(/plugin.use :sessions/, error.message)
+  end
+
+  private
+
+  def start_app(providers:, plugin: {}, sessions: true)
+    routes = { OIDC_HOST => @oidc_provider, OAUTH2_HOST => @oauth2_server }
+    start_oidc_app(providers:, sessions:,
+                   plugin: { client_factory: client_factory(routes, switch: @switch), clock: @clock, **plugin })
+  end
+
+  def oidc_health(app)
+    app.plugins.find { |plugin| plugin.class.plugin_name == :oidc }.health_checks[:oidc].call
+  end
+
+  # An endpoint that returns nil answers an empty body, which is how a request without a login reads.
+  def me(app, cookie)
+    body = get(app, "/me", cookie:).body
+    JSON.parse(body) unless body.empty?
+  end
+
+  # The browser's part of a login: the start redirects to the provider, the provider approves, and the callback gets
+  # the params the provider sent back. Returns the session cookie the callback leaves.
+  def log_in_cookie(app, path, provider)
+    start = get(app, path)
+    approved = Rack::MockRequest.new(provider).get(URI(start.headers["location"]).request_uri)
+    params = Rack::Utils.parse_query(URI(approved.headers["location"]).query)
+    callback = get(app, "#{path}/callback?#{URI.encode_www_form(params)}", cookie: cookie_of(start))
+    cookie_of(callback)
+  end
+
+  def get(app, path, cookie: nil)
+    Rack::MockRequest.new(app).get(path, cookie ? { "HTTP_COOKIE" => cookie } : {})
+  end
+
+  def post(app, path, cookie:, return_to:)
+    Rack::MockRequest.new(app).post("#{path}?#{URI.encode_www_form(return_to:)}", "HTTP_COOKIE" => cookie)
+  end
+end

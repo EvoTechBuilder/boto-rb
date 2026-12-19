@@ -29,6 +29,7 @@ module Boto
         CODE_BYTES = 32
         ACCESS_TOKEN_BYTES = 32
         EXPIRES_IN = 3600
+        REFRESH_GRANT = "refresh_token"
         JSON_TYPE = "application/json"
         BASIC_PREFIX = "Basic "
         BEARER_PREFIX = "Bearer "
@@ -43,6 +44,7 @@ module Boto
           @failures = {}
           @api = {}
           @access_tokens = {}
+          @refresh_tokens = {}
         end
 
         def call(env)
@@ -109,6 +111,7 @@ module Boto
           failure = take(:token)
           return json(BAD_REQUEST, "error" => failure) if failure
           return json(BAD_REQUEST, "error" => "invalid_client") unless client_authenticated?(request, form)
+          return refreshed(form) if form["grant_type"] == REFRESH_GRANT
 
           grant = @codes.delete(form["code"])
           return json(BAD_REQUEST, "error" => "invalid_grant") unless grant_valid?(grant, form)
@@ -143,9 +146,19 @@ module Boto
           [OpenSSL::Digest.digest("SHA256", verifier)].pack("m0").tr("+/", "-_").delete("=")
         end
 
+        def refreshed(form)
+          return json(BAD_REQUEST, "error" => "invalid_grant") unless @refresh_tokens.key?(form["refresh_token"])
+
+          json(OK, token_body)
+        end
+
         def token_body
-          { "access_token" => issue_access_token, "token_type" => "Bearer",
-            "expires_in" => EXPIRES_IN }
+          { "access_token" => issue_access_token, "token_type" => "Bearer", "expires_in" => EXPIRES_IN,
+            "refresh_token" => issue_refresh_token }
+        end
+
+        def issue_refresh_token
+          @random.urlsafe_base64(ACCESS_TOKEN_BYTES).tap { |token| @refresh_tokens[token] = true }
         end
 
         def take(endpoint) = @failures.delete(endpoint)

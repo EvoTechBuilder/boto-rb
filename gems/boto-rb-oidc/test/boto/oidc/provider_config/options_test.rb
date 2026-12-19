@@ -41,7 +41,7 @@ class ProviderConfigOptionsTest < Minitest::Test
     jwks_refresh_interval: [60, 120],
     timeout: [5, 10],
     max_response_size: [1_048_576, 2_048],
-    allow_http: [false, true]
+    allow_http: [nil, true]
   }.freeze
 
   ROWS.each do |name, (default, changed)|
@@ -62,10 +62,10 @@ class ProviderConfigOptionsTest < Minitest::Test
     assert_equal "pedidos", config.option(:client_id)
   end
 
-  def test_allow_http_defaults_to_true_only_in_development_and_test
-    assert build_config({ allow_http: nil }, "development").option(:allow_http)
-    assert build_config({ allow_http: nil }, "test").option(:allow_http)
-    refute build_config({ allow_http: nil }, "production").option(:allow_http)
+  # Left to the HTTP client's rule (localhost only in development and test), so the boot never decides it twice.
+  def test_allow_http_is_left_to_the_http_client_by_default
+    assert_nil build_config({ allow_http: nil }, "development").option(:allow_http)
+    assert_nil build_config({ allow_http: nil }, "production").option(:allow_http)
   end
 
   def test_scopes_always_request_openid_first

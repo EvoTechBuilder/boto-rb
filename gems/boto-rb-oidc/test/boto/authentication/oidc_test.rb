@@ -170,27 +170,10 @@ class Boto::Authentication::OidcTest < Minitest::Test
     assert_equal 'Bearer realm="orders"', strategy(realm: "orders").challenge
   end
 
-  def test_provider_option_resolves_through_the_lookup_and_explicit_options_win
-    lookup = ->(name) { { issuer: ISSUER, audience: AUDIENCE, jwks_uri: JWKS_URL } if name == :corp }
-    verifier = Boto::Authentication::Oidc.new(provider: :corp, provider_lookup: lookup, http: @http,
-                                              audience: "billing-api")
-    verifier.load!
+  def test_provider_option_is_refused_as_unknown
+    error = assert_raises(ArgumentError) { strategy(provider: :corp) }
 
-    assert_nil principal_of(verifier)
-    assert principal_of(verifier, access_claims(aud: "billing-api"))
-  end
-
-  def test_provider_name_without_lookup_fails_at_boot
-    assert_raises(ArgumentError) { Boto::Authentication::Oidc.new(provider: :corp, audience: AUDIENCE) }
-  end
-
-  def test_unknown_provider_name_fails_at_boot
-    lookup = ->(_name) {}
-
-    error = assert_raises(ArgumentError) do
-      Boto::Authentication::Oidc.new(provider: :nope, provider_lookup: lookup, audience: AUDIENCE)
-    end
-    assert_match(/unknown OIDC provider/, error.message)
+    assert_match(/unknown :oidc option/, error.message)
   end
 
   def test_audience_is_required_and_must_not_be_empty

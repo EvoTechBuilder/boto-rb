@@ -14,18 +14,25 @@ module Boto
       Loaded = Data.define(:authorization, :token_request, :key_set, :id_token, :claim_map, :issuer_check, :document,
                            :token_auth, :algorithms, :require_iss_param)
 
-      def self.build(provider:, options:, default_redirect_uri: nil, env_name: nil)
+      # session_key is the session key where the pending login (state, PKCE verifier) of this provider waits for its
+      # callback; the plugin gives each provider its own, so a login in progress leaves the signed-in one alone.
+      def self.build(provider:, options:, default_redirect_uri: nil, env_name: nil,
+                     session_key: OAuth2::Authorization::DEFAULT_SESSION_KEY,
+                     return_to_default: OAuth2::Authorization::DEFAULT_RETURN_TO)
         raw = options.to_h.transform_keys(&:to_sym)
         klass = raw.key?(:oauth2) ? OAuth2::ProviderConfig : self
-        klass.new(provider:, options: raw, default_redirect_uri:, env_name:)
+        klass.new(provider:, options: raw, default_redirect_uri:, env_name:, session_key:, return_to_default:)
       end
 
-      def initialize(provider:, options:, default_redirect_uri: nil, env_name: nil)
+      def initialize(provider:, options:, default_redirect_uri: nil, env_name: nil,
+                     session_key: OAuth2::Authorization::DEFAULT_SESSION_KEY,
+                     return_to_default: OAuth2::Authorization::DEFAULT_RETURN_TO)
         @provider = provider.to_s.freeze
         @env_name = env_name&.to_s
+        @session_key = session_key.to_s.freeze
+        @return_to_default = return_to_default
         raw = options.to_h.transform_keys(&:to_sym)
-        @options = Options::DEFAULTS.merge(allow_http: development?, redirect_uri: default_redirect_uri)
-                                    .merge(raw.compact).freeze
+        @options = Options::DEFAULTS.merge(redirect_uri: default_redirect_uri).merge(raw.compact).freeze
         check_options!(raw)
         @issuer_check = build_issuer_check
         @claim_map = build_claim_map
@@ -40,6 +47,17 @@ module Boto
 
       # openid is always requested, whatever the configuration lists.
       def scopes = ["openid", *@options[:scopes].map(&:to_s)].uniq.freeze
+
+      # What Login reads from the configuration; the issuer is the fixed one that the callback's iss must match.
+      def login_options
+        @options.slice(:nonce, :max_age, :userinfo, :keep_tokens).merge(issuer: @options[:issuer]).freeze
+      end
+
+      # The client that reads the userinfo endpoint of a Loaded, or nil when the discovery announces none.
+      def userinfo_http(loaded, client_factory: OAuth2::HttpClient::DEFAULT_CLIENT_FACTORY)
+        url = loaded.document.userinfo_endpoint
+        url && http_for(url, client_factory)
+      end
 
       # Resolves the secrets, reads the discovery document and builds the objects that check each login. The document
       # is read once, here, so the endpoints are the ones the boot saw; client_factory is the HTTP client source.
@@ -68,10 +86,10 @@ module Boto
       def discovery_source = @options[:discovery] || @options[:issuer]
 
       def discovery_document(client_factory)
-        Discovery.new(issuer: @options[:issuer] || @options[:issuer_template],
-                      http: http_for(discovery_source, client_factory), discovery: @options[:discovery],
+        http = http_for(discovery_source, client_factory)
+        Discovery.new(issuer: @options[:issuer] || @options[:issuer_template], http:, discovery: @options[:discovery],
                       overrides: endpoint_overrides, ttl: @options[:discovery_ttl],
-                      allow_http: @options[:allow_http]).document
+                      scheme_allowed: http.method(:allows_scheme?)).document
       end
 
       def build_token_request(document, token_auth, client_factory)
@@ -87,7 +105,8 @@ module Boto
         OAuth2::Authorization.new(
           provider: @provider, authorize_url: document.authorization_endpoint, client_id: @options[:client_id],
           redirect_uri: @options[:redirect_uri], token_request:, scopes:, pkce: @options[:pkce],
-          params: @options[:params], response_mode: authorization_response_mode, state_ttl: @options[:state_ttl]
+          params: @options[:params], response_mode: authorization_response_mode, state_ttl: @options[:state_ttl],
+          session_key: @session_key, return_to_default: @return_to_default
         )
       end
 

@@ -17,3 +17,5 @@ loader = Zeitwerk::Loader.for_gem_extension(Boto)
 # Loaded by require_relative above, and version.rb defines VERSION rather than a constant named Version.
 loader.ignore("#{__dir__}/oidc/errors.rb", "#{__dir__}/oidc/version.rb")
 loader.setup
+
+Boto::Endpoint.include(Boto::Oidc::EndpointHelpers)

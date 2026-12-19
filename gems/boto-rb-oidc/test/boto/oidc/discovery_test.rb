@@ -73,10 +73,10 @@ class DiscoveryTest < Minitest::Test
     assert_raises(Boto::Oidc::DiscoveryError) { discovery(http).document }
   end
 
-  def test_http_endpoint_is_accepted_when_allow_http_is_set
+  def test_http_endpoint_is_accepted_when_the_client_allows_the_scheme
     http = FakeHttp.new(reply(metadata("token_endpoint" => "http://login.example.com/token")))
 
-    document = discovery(http, allow_http: true).document
+    document = discovery(http, scheme_allowed: ->(uri) { %w[http https].include?(uri.scheme) }).document
 
     assert_equal "http://login.example.com/token", document.token_endpoint
   end

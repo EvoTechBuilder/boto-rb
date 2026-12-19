@@ -88,8 +88,7 @@ class LoginTest < Minitest::Test
 
     refute_nil identity.tokens[:access_token]
     refute_nil identity.tokens[:id_token]
-    assert_includes identity.tokens, :refresh_token
-    assert_nil identity.tokens[:refresh_token]
+    refute_nil identity.tokens[:refresh_token]
   end
 
   def test_a_provider_that_sends_no_id_token_is_refused

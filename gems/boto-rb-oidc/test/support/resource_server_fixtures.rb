@@ -29,6 +29,8 @@ module ResourceServerFixtures
       @replies.fetch(url)
     end
 
+    def allows_scheme?(uri) = uri.scheme == "https"
+
     def publish(url, reply)
       @replies[url] = reply
       nil

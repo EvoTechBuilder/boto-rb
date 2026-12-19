@@ -5,5 +5,6 @@ module Boto
     # Messages never carry the provider's response body or any secret.
     class Error < StandardError; end
     class DiscoveryError < Error; end
+    class RefreshError < Error; end
   end
 end

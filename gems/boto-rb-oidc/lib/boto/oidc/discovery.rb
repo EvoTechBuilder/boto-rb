@@ -16,7 +16,7 @@ module Boto
       DEFAULT_TTL = MIN_TTL
       HTTP_OK = 200
       HTTPS_SCHEME = "https"
-      HTTP_SCHEME = "http"
+      HTTPS_ONLY = ->(uri) { uri.scheme.to_s.downcase == HTTPS_SCHEME }
       CACHE_CONTROL = "cache-control"
       MAX_AGE = /\bmax-age=(\d+)/
       JSON_HEADERS = { "accept" => "application/json" }.freeze
@@ -31,10 +31,11 @@ module Boto
 
       # discovery: nil uses <issuer>/.well-known/openid-configuration, a String is the URL, false turns it off.
       # ttl: nil takes the Cache-Control max-age, within MIN_TTL and MAX_TTL; an Integer is used as is.
-      def initialize(issuer:, http:, discovery: nil, overrides: {}, ttl: nil, allow_http: false, clock: Time)
+      # scheme_allowed is the HTTP client's own rule (HttpClient#allows_scheme?), so a scheme is judged the same way.
+      def initialize(issuer:, http:, discovery: nil, overrides: {}, ttl: nil, scheme_allowed: HTTPS_ONLY, clock: Time)
         @issuer = issuer
         @http = http
-        @allow_http = allow_http
+        @scheme_allowed = scheme_allowed
         @clock = clock
         @ttl = ttl
         @overrides = overrides.compact.freeze
@@ -124,8 +125,7 @@ module Boto
       def secure?(url)
         return false unless url.is_a?(String)
 
-        scheme = URI.parse(url).scheme.to_s.downcase
-        scheme == HTTPS_SCHEME || (scheme == HTTP_SCHEME && @allow_http)
+        @scheme_allowed.call(URI.parse(url))
       rescue URI::InvalidURIError
         false
       end

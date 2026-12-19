@@ -58,7 +58,7 @@ module Boto
           require_iss_param: OPTIONAL_BOOLEAN, require_claims: OAuth2::OptionRules::HASH,
           claims: OAuth2::OptionRules::HASH, userinfo: BOOLEAN, keep_tokens: BOOLEAN, refresh: BOOLEAN,
           jwks_refresh_interval: OAuth2::OptionRules::POSITIVE_NUMBER, timeout: OAuth2::OptionRules::POSITIVE_NUMBER,
-          max_response_size: OAuth2::OptionRules::POSITIVE_INTEGER, allow_http: BOOLEAN
+          max_response_size: OAuth2::OptionRules::POSITIVE_INTEGER, allow_http: OPTIONAL_BOOLEAN
         }.freeze
       end
     end

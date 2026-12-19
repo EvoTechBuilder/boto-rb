@@ -44,9 +44,13 @@ module Boto
         profile: ->(value) { value.is_a?(Class) && value < Profile }
       }.freeze
 
-      def initialize(provider:, options:, default_redirect_uri: nil, env_name: nil)
+      def initialize(provider:, options:, default_redirect_uri: nil, env_name: nil,
+                     session_key: Authorization::DEFAULT_SESSION_KEY,
+                     return_to_default: Authorization::DEFAULT_RETURN_TO)
         @provider = provider.to_s.freeze
         @env_name = env_name&.to_s
+        @session_key = session_key.to_s.freeze
+        @return_to_default = return_to_default
         @options = merged(options.to_h.transform_keys(&:to_sym), default_redirect_uri).freeze
         check_options!
         freeze
@@ -55,10 +59,18 @@ module Boto
       def revocation_url = @options[:revocation_url]
 
       # Resolves the secrets and builds the token request, the authorization and the profile.
-      def load!
-        token_request = build_token_request
-        Loaded.new(authorization: build_authorization(token_request), token_request:, profile: build_profile)
+      def load!(client_factory: HttpClient::DEFAULT_CLIENT_FACTORY)
+        token_request = build_token_request(client_factory)
+        Loaded.new(authorization: build_authorization(token_request), token_request:,
+                   profile: build_profile(client_factory))
       end
+
+      # An OAuth 2.0 provider has no OIDC login options, no userinfo and no weakening rule of its own.
+      def login_options = {}
+
+      def userinfo_http(_loaded, **) = nil
+
+      def weakened_options = []
 
       private
 
@@ -131,15 +143,17 @@ module Boto
         fail!("private_key_jwt needs private_key") if auth == :private_key_jwt && @options[:private_key].nil?
       end
 
-      def http_client(hosts)
+      def http_client(hosts, client_factory: HttpClient::DEFAULT_CLIENT_FACTORY)
         HttpClient.new(hosts:, env_name: @env_name, timeout: @options[:timeout],
-                       max_response_size: @options[:max_response_size], allow_http: @options[:allow_http])
+                       max_response_size: @options[:max_response_size], allow_http: @options[:allow_http],
+                       client_factory:)
       end
 
-      def build_token_request
+      def build_token_request(client_factory)
         token_url = @options.fetch(:token_url)
         TokenRequest.new(
-          client_id: @options.fetch(:client_id), token_url:, http: http_client([URI(token_url).host]),
+          client_id: @options.fetch(:client_id), token_url:,
+          http: http_client([URI(token_url).host], client_factory:),
           client_secret: resolve(:client_secret), private_key: resolve(:private_key),
           private_key_id: @options[:private_key_id], token_auth: @options[:token_auth],
           token_params: @options[:token_params], token_headers: @options[:token_headers],
@@ -152,16 +166,17 @@ module Boto
           provider: @provider, authorize_url: @options.fetch(:authorize_url), client_id: @options.fetch(:client_id),
           redirect_uri: @options.fetch(:redirect_uri), token_request:, scopes: @options[:scopes],
           scope_separator: @options[:scope_separator], pkce: @options[:pkce], params: @options[:params],
-          response_mode: authorization_response_mode, state_ttl: @options[:state_ttl]
+          response_mode: authorization_response_mode, state_ttl: @options[:state_ttl], session_key: @session_key,
+          return_to_default: @return_to_default
         )
       end
 
       # :query is the provider's default, so it is left out of the request.
       def authorization_response_mode = @options[:response_mode] == FORM_POST ? FORM_POST : nil
 
-      def build_profile
+      def build_profile(client_factory)
         profile = @options.fetch(:profile)
-        profile.new(http: http_client(profile.hosts))
+        profile.new(http: http_client(profile.hosts, client_factory:))
       end
 
       # A secret given as a lambda is read here, so it is never held as a plain value in the configuration.

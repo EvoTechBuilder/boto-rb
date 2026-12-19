@@ -24,7 +24,7 @@ module Boto
       RESERVED_HEADERS = %w[authorization content-type].freeze
       # Set by the gem itself, so token_params cannot override them.
       PROTOCOL_PARAMS = %w[grant_type code redirect_uri code_verifier scope client_id client_secret client_assertion
-                           client_assertion_type].freeze
+                           client_assertion_type refresh_token].freeze
       JWT_BEARER_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
       # Short on purpose: the assertion is used once, right after it is built.
       ASSERTION_TTL = 60
@@ -67,6 +67,11 @@ module Boto
         protocol = { "grant_type" => "client_credentials" }
         protocol["scope"] = scopes.join(" ") if scopes.any?
         exchange(protocol)
+      end
+
+      # The provider may answer without a new refresh_token; the caller keeps the one it had then.
+      def refresh(refresh_token:)
+        exchange("grant_type" => "refresh_token", "refresh_token" => refresh_token)
       end
 
       private

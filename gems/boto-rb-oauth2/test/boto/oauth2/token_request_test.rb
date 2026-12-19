@@ -178,6 +178,32 @@ module Boto
         assert_equal TOKEN_URL, http.calls.first.url
       end
 
+      def test_refresh_sends_the_refresh_token_grant_and_reads_the_new_tokens
+        http = FakeHttp.new(body: TOKENS.merge("refresh_token" => "rt-2"))
+
+        tokens = request(http).refresh(refresh_token: "rt-1")
+
+        form = http.calls.first.form
+        assert_equal({ "grant_type" => "refresh_token", "refresh_token" => "rt-1" },
+                     form.slice("grant_type", "refresh_token"))
+        assert_equal "at-1", tokens.access_token
+        assert_equal "rt-2", tokens.refresh_token
+      end
+
+      def test_refresh_without_a_new_refresh_token_leaves_it_nil
+        tokens = request(FakeHttp.new).refresh(refresh_token: "rt-1")
+
+        assert_nil tokens.refresh_token
+      end
+
+      def test_token_params_cannot_set_the_refresh_token
+        error = assert_raises(ArgumentError) do
+          request(FakeHttp.new, token_params: { refresh_token: "other" })
+        end
+
+        assert_match(/refresh_token/, error.message)
+      end
+
       private
 
       def epoch = Time.at(1_800_000_000).utc

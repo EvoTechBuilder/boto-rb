@@ -72,8 +72,8 @@ module Boto
         return options.fetch(:token_url) unless options.key?(:issuer)
 
         issuer = options.fetch(:issuer)
-        Boto::Oidc::Discovery.new(issuer:, http: discovery_http(issuer, options),
-                                  allow_http: options[:allow_http] == true).document.token_endpoint
+        http = discovery_http(issuer, options)
+        Boto::Oidc::Discovery.new(issuer:, http:, scheme_allowed: http.method(:allows_scheme?)).document.token_endpoint
       end
 
       def discovery_http(issuer, options)

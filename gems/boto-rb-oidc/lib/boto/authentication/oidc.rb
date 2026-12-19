@@ -45,8 +45,7 @@ module Boto
 
       private
 
-      def configure(provider: nil, provider_lookup: nil, **options)
-        options = provider_settings(provider, provider_lookup).merge(options) if provider
+      def configure(**options)
         check_unknown!(options)
         @allow_http = options[:allow_http]
         configure_policy(options)
@@ -89,7 +88,7 @@ module Boto
 
       def discovered_jwks_uri
         discovery = Boto::Oidc::Discovery.new(issuer: @issuer, http: @http, discovery: @discovery,
-                                              allow_http: @allow_http == true)
+                                              scheme_allowed: @http.method(:allows_scheme?))
         discovery.document.jwks_uri
       end
 
@@ -142,12 +141,6 @@ module Boto
           algorithms: @algorithms, leeway: @leeway, aud: @audience, verify_aud: true,
           verify_iat: { leeway: @leeway }, required_claims: REQUIRED_CLAIMS
         }.freeze
-      end
-
-      def provider_settings(provider, lookup)
-        raise ArgumentError, "provider: needs provider_lookup:, the lookup of the :oidc plugin" unless lookup
-
-        lookup.call(provider) || raise(ArgumentError, "unknown OIDC provider #{provider.inspect}")
       end
 
       def check_unknown!(options)
