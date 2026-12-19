@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "boto/oidc"
+require "stringio"
 
 class Boto::CLI::Warnings::OidcOptionsTest < Minitest::Test
   # Only what the warning reads: the slots of the :oidc plugin, each with its name and weakened options.
@@ -30,6 +32,16 @@ class Boto::CLI::Warnings::OidcOptionsTest < Minitest::Test
 
   def test_no_plugin_does_not_warn
     assert_empty warnings_for(nil)
+  end
+
+  # The real :oidc plugin: the HS* rule of boto-rb-oidc is what the warning shows.
+  def test_an_hs_algorithm_warns_with_the_client_secret_reason
+    provider = { issuer: "https://issuer.test", client_id: "app", client_secret: "s" * 32,
+                 redirect_uri: "https://app.test/login/corp/callback", algorithms: %w[HS256] }
+    plugin = Boto::Plugins::Oidc.new(env_name: "test", providers: { corp: provider }, log: StringIO.new)
+    reason = "an HS* id_token can be forged by anyone who holds the client_secret"
+
+    assert_equal ["painel: oidc corp: algorithms: #{reason}"], warnings_for(plugin)
   end
 
   private

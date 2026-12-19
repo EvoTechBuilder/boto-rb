@@ -51,10 +51,29 @@ class Boto::CLI::GenerateOidcLoginTest < Minitest::Test
     source = read(CALLBACK_PATH)
     assert_includes source, %(  get "/login/:provider/callback"\n)
     assert_includes source, "  skip :auth\n"
-    assert_includes source, "identity = oidc.complete(provider, code:, state:, iss:)"
+    assert_includes source, "identity = oidc.complete(provider, code:, state:, iss:, error:)"
     assert_includes source, "identity.issuer and identity.subject"
     assert_includes source, "oidc.sign_in(email: identity.email, name: identity.name)"
     assert_includes source, "redirect_to identity.return_to"
+  end
+
+  def test_callback_accepts_a_provider_error_without_a_code
+    declare_oidc
+    generate(%w[oidc-login painel corp --skip-tests])
+
+    source = read(CALLBACK_PATH)
+    assert_includes source, "  param :code, String, required: false\n"
+    assert_includes source, "  param :error, String, required: false\n"
+    assert_includes source, "def call(provider:, state:, code: nil, iss: nil, error: nil)"
+  end
+
+  def test_callback_sends_a_failed_silent_login_to_the_interactive_one
+    declare_oidc
+    generate(%w[oidc-login painel corp --skip-tests])
+
+    source = read(CALLBACK_PATH)
+    assert_includes source, "  rescue Boto::Oidc::InteractionRequired => e\n"
+    assert_includes source, "redirect_to oidc.authorization_url(provider, return_to: e.return_to)"
   end
 
   def test_destroy_signs_out_the_principal_provider_and_returns_home

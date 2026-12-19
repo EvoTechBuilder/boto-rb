@@ -4,15 +4,19 @@ class <%= namespace %>::Sessions::Callback < Boto::Endpoint
   get "/login/:provider/callback"
   skip :auth
   param :provider, String
-  param :code, String
+  param :code, String, required: false
   param :state, String
   param :iss, String, required: false
+  param :error, String, required: false
   redirects
 
-  def call(provider:, code:, state:, iss: nil)
-    identity = oidc.complete(provider, code:, state:, iss:)
+  def call(provider:, state:, code: nil, iss: nil, error: nil)
+    identity = oidc.complete(provider, code:, state:, iss:, error:)
     # Link the account by identity.issuer and identity.subject: an e-mail can change or be unverified.
     oidc.sign_in(email: identity.email, name: identity.name)
     redirect_to identity.return_to
+  rescue Boto::Oidc::InteractionRequired => e
+    # The silent login (prompt=none) failed: the interactive one takes over.
+    redirect_to oidc.authorization_url(provider, return_to: e.return_to)
   end
 end

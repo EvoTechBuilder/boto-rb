@@ -1,24 +1,34 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "boto/oidc"
 
 class <%= namespace %>::Sessions::CallbackTest < Minitest::Test
   # The provider is the one declared with plugin.use :oidc in config/plugins.rb.
   PROVIDER = "<%= provider %>"
+  AUTHORIZE_PATH = "/authorize?client_id=test"
   Identity = Struct.new(:provider, :issuer, :subject, :email, :name, :return_to, keyword_init: true)
 
-  # Stands in for the oidc of a request: complete answers the identity, and every call is recorded.
+  # Stands in for the oidc of a request: complete answers the identity or raises the error; calls are recorded.
   class FakeOidc
     attr_reader :calls
 
-    def initialize(identity)
+    def initialize(identity, error: nil)
       @identity = identity
+      @error = error
       @calls = []
     end
 
     def complete(provider, **params)
       @calls << [:complete, provider, params]
+      raise @error if @error
+
       @identity
+    end
+
+    def authorization_url(provider, return_to:)
+      @calls << [:authorization_url, provider, { return_to: }]
+      AUTHORIZE_PATH
     end
 
     def sign_in(**data)
@@ -35,8 +45,21 @@ class <%= namespace %>::Sessions::CallbackTest < Minitest::Test
 
     redirect = endpoint.call(provider: PROVIDER, code: "code-1", state: "state-1")
 
-    assert_equal [[:complete, PROVIDER, { code: "code-1", state: "state-1", iss: nil }],
+    assert_equal [[:complete, PROVIDER, { code: "code-1", state: "state-1", iss: nil, error: nil }],
                   [:sign_in, { email: "ana@example.test", name: "Ana" }]], oidc.calls
     assert_equal "/orders", redirect.location
+  end
+
+  def test_a_failed_silent_login_goes_to_the_interactive_login_with_the_return_path
+    error = Boto::Oidc::InteractionRequired.new("login required", code: "login_required", return_to: "/pedidos")
+    oidc = FakeOidc.new(nil, error:)
+    endpoint = <%= namespace %>::Sessions::Callback.new
+    endpoint.define_singleton_method(:oidc) { oidc }
+
+    redirect = endpoint.call(provider: PROVIDER, state: "state-1", error: "login_required")
+
+    assert_equal [[:complete, PROVIDER, { code: nil, state: "state-1", iss: nil, error: "login_required" }],
+                  [:authorization_url, PROVIDER, { return_to: "/pedidos" }]], oidc.calls
+    assert_equal AUTHORIZE_PATH, redirect.location
   end
 end

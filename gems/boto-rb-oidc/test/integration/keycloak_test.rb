@@ -129,6 +129,21 @@ class KeycloakTest < Minitest::Test
     assert_nil me(app, cookie_of(response))
   end
 
+  # A silent login (prompt=none) with no Keycloak session comes back as login_required: the login raises
+  # InteractionRequired with the return path, and the callback sends the user on to the interactive login.
+  def test_prompt_none_without_a_keycloak_session_raises_interaction_required
+    login = Boto::Plugins::Oidc.new(env_name: "test", providers: { corp: corp_options }, log: StringIO.new)
+                               .slot(:corp).login
+    session = {}
+
+    returned = @browser.open(login.authorization_url(session, return_to: "/pedidos", prompt: "none"))
+    error = assert_raises(Boto::Oidc::InteractionRequired) do
+      login.complete(session, Rack::Utils.parse_query(URI(returned).query))
+    end
+
+    assert_equal ["login_required", "/pedidos"], [error.code, error.return_to]
+  end
+
   private
 
   def issuer = "#{KEYCLOAK_URL}/realms/#{REALM}"
