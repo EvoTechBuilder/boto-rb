@@ -11,6 +11,9 @@ class IdTokenTest < Minitest::Test
   INTERVAL = 60
   ISSUER = Boto::Oidc::Testing::FakeProvider::ISSUER
   NOW = 1_000_000
+  ACCESS_TOKEN = "SlAV32hkKG"
+  # The at_hash of ACCESS_TOKEN under SHA-512, computed with openssl outside this code.
+  AT_HASH_SHA512 = "z0cYnONBc9TdhgRUdlJ3DO6ArL2M-v_70iPj9lnAlnQ"
 
   def setup
     @clock = Clock.new(NOW)
@@ -36,16 +39,19 @@ class IdTokenTest < Minitest::Test
   end
 
   def test_several_audiences_need_azp_to_be_the_client
-    assert_refused(issue(aud: [ProviderFlow::CLIENT_ID, "other-app"]), /azp/)
-    assert_refused(issue(aud: [ProviderFlow::CLIENT_ID, "other-app"], azp: "other-app"), /azp/)
+    trusted = ["other-app"]
+    assert_refused(issue(aud: [ProviderFlow::CLIENT_ID, "other-app"]), /azp/, trusted_audiences: trusted)
+    assert_refused(issue(aud: [ProviderFlow::CLIENT_ID, "other-app"], azp: "other-app"), /azp/,
+                   trusted_audiences: trusted)
     assert_equal [ProviderFlow::CLIENT_ID, "other-app"], check(issue(aud: [ProviderFlow::CLIENT_ID, "other-app"],
-                                                                     azp: ProviderFlow::CLIENT_ID))["aud"]
+                                                                     azp: ProviderFlow::CLIENT_ID),
+                                                               trusted_audiences: trusted)["aud"]
   end
 
   def test_several_audiences_without_azp_pass_when_check_azp_is_off
     token = issue(aud: [ProviderFlow::CLIENT_ID, "other-app"])
 
-    assert check(token, check_azp: false)
+    assert check(token, check_azp: false, trusted_audiences: ["other-app"])
   end
 
   def test_azp_of_another_client_is_refused_even_with_one_audience
@@ -186,6 +192,101 @@ class IdTokenTest < Minitest::Test
     assert_equal 1, http.calls
   end
 
+  def test_encrypted_token_is_refused_before_it_is_decoded
+    @provider.next_id_token_encrypted
+    token = ProviderFlow.issue_id_token(@provider, nonce: NONCE)
+
+    assert_refused(token, /encrypted/)
+    assert_refused("a.b.c.d.e", /encrypted/)
+  end
+
+  def test_extra_audience_must_be_in_trusted_audiences
+    token = issue(aud: [ProviderFlow::CLIENT_ID, "other-app"], azp: ProviderFlow::CLIENT_ID)
+
+    assert_refused(token, /untrusted/)
+    assert check(token, trusted_audiences: ["other-app"])
+  end
+
+  def test_trusted_audiences_must_be_an_array_of_strings
+    assert_raises(ArgumentError) { verifier(trusted_audiences: "other-app") }
+    assert_raises(ArgumentError) { verifier(trusted_audiences: [:other]) }
+  end
+
+  def test_sub_is_a_printable_ascii_string_of_at_most_255_characters
+    assert check(issue(sub: "a" * 255))
+    assert_refused(issue(sub: "a" * 256), /sub/)
+    assert_refused(issue(sub: "ana-é"), /sub/)
+    assert_refused(issue(sub: ""), /sub/)
+  end
+
+  def test_sub_is_required
+    assert_refused(issue(sub: nil), /sub/)
+  end
+
+  def test_acr_must_be_one_of_the_requested_values
+    token = issue(acr: "urn:loa:1")
+
+    assert check(token, acr_values: ["urn:loa:1", "urn:loa:2"])
+    assert_refused(token, /acr/, acr_values: ["urn:loa:2"])
+  end
+
+  def test_requested_acr_is_required
+    assert_refused(issue, /acr/, acr_values: ["urn:loa:2"])
+  end
+
+  def test_empty_acr_values_require_an_acr_of_any_value
+    assert check(issue(acr: "anything"), acr_values: [])
+    assert_refused(issue, /acr/, acr_values: [])
+  end
+
+  def test_acr_is_not_checked_without_acr_values
+    assert check(issue)
+  end
+
+  def test_request_max_age_wins_over_the_constructor
+    token = issue(auth_time: NOW - 120)
+
+    assert verifier(max_age: 60).verify(token, nonce: NONCE, max_age: 600)
+    assert_raises(Boto::OAuth2::LoginError) { verifier(max_age: 600).verify(token, nonce: NONCE, max_age: 60) }
+  end
+
+  def test_constructor_max_age_applies_without_a_request_max_age
+    assert_raises(Boto::OAuth2::LoginError) { verifier(max_age: 60).verify(issue(auth_time: NOW - 120), nonce: NONCE) }
+  end
+
+  def test_request_max_age_must_be_a_non_negative_integer
+    assert_raises(ArgumentError) { verifier.verify(issue, nonce: NONCE, max_age: "60") }
+  end
+
+  def test_at_hash_must_match_the_access_token
+    token, access_token = issue_with_at_hash
+
+    assert check(token, access_token: access_token)
+    assert_refused(token, /at_hash/, access_token: "outro-access-token")
+  end
+
+  def test_wrong_at_hash_is_refused
+    token, access_token = issue_with_at_hash(correct: false)
+
+    assert_refused(token, /at_hash/, access_token: access_token)
+  end
+
+  def test_at_hash_is_not_checked_without_an_access_token
+    token, _access_token = issue_with_at_hash(correct: false)
+
+    assert check(token)
+  end
+
+  def test_missing_at_hash_passes
+    assert check(issue, access_token: "any-access-token")
+  end
+
+  def test_ps512_at_hash_uses_sha512
+    token = signed_token("PS512", "at_hash" => AT_HASH_SHA512)
+
+    assert verifier(algorithms: %w[PS512]).verify(token, nonce: NONCE, access_token: ACCESS_TOKEN)
+  end
+
   private
 
   def key_set(*keys) = key_set_over(JwksFixtures::FakeHttp.new(jwks_reply(*keys)))
@@ -205,8 +306,23 @@ class IdTokenTest < Minitest::Test
                             audience: ProviderFlow::CLIENT_ID, clock: @clock, **)
   end
 
-  def check(token, nonce: NONCE, auth_time_required: false, **)
-    verifier(**).verify(token, nonce: nonce, auth_time_required: auth_time_required)
+  def check(token, nonce: NONCE, auth_time_required: false, max_age: nil, acr_values: nil, access_token: nil, **)
+    verifier(**).verify(token, nonce: nonce, auth_time_required: auth_time_required, max_age: max_age,
+                               acr_values: acr_values, access_token: access_token)
+  end
+
+  # The id_token of a login with an access token, and that access token; correct: false puts another token's hash.
+  def issue_with_at_hash(correct: true)
+    @provider.next_id_token_at_hash(correct: correct)
+    reply = JSON.parse(ProviderFlow.token_reply(@provider, ProviderFlow.authorization_code(@provider, NONCE)).body)
+    [reply.fetch("id_token"), reply.fetch("access_token")]
+  end
+
+  # A token the provider did not issue: it lets a test choose the alg the provider does not sign with.
+  def signed_token(alg, **claims)
+    payload = { "iss" => ISSUER, "aud" => ProviderFlow::CLIENT_ID, "sub" => "ana", "nonce" => NONCE,
+                "iat" => NOW, "exp" => NOW + 300, "auth_time" => NOW }.merge(claims)
+    JWT.encode(payload, @provider.signing_key, alg, "kid" => @provider.signing_kid)
   end
 
   def assert_refused(token, pattern, **)
