@@ -35,6 +35,34 @@ class Boto::Plugins::CsrfTest < Minitest::Test
     assert_equal 403, status_of(env_for(session: {}, headers: { TOKEN_HEADER => other }))
   end
 
+  def test_empty_session_refusal_tells_the_browser_to_reload
+    status, headers, body = build.call(env_for(session: {}, headers: { TOKEN_HEADER => "x" }), PASS_APP)
+
+    assert_equal 403, status
+    assert_equal "session", headers["x-boto-csrf"]
+    assert_equal Boto::Problem.response(403, detail: "invalid CSRF token")[2], body
+  end
+
+  def test_post_without_token_in_a_session_without_token_reloads
+    assert_equal "session", refusal_headers(env_for)["x-boto-csrf"]
+  end
+
+  def test_wrong_token_in_a_session_with_a_token_has_no_reload_header
+    session = {}
+    CSRF.token(env_for(method: "GET", session: session))
+    other = CSRF.token(env_for(method: "GET", session: {}))
+
+    refute refusal_headers(env_for(session: session, headers: { TOKEN_HEADER => other })).key?("x-boto-csrf")
+  end
+
+  def test_foreign_origin_with_a_valid_token_has_no_reload_header
+    session = {}
+    token = CSRF.token(env_for(method: "GET", session: session))
+    env = env_for(session: session, headers: { TOKEN_HEADER => token, "HTTP_ORIGIN" => "https://evil.example" })
+
+    refute refusal_headers(env).key?("x-boto-csrf")
+  end
+
   def test_two_masks_of_the_same_session_are_different_and_both_pass
     session = {}
     first = CSRF.token(env_for(method: "GET", session: session))
@@ -169,6 +197,8 @@ class Boto::Plugins::CsrfTest < Minitest::Test
   def small_plugin = build.tap { it.attach(Struct.new(:upload_max_size).new(SMALL_LIMIT)) }
 
   def status_of(env, plugin = build) = plugin.call(env, PASS_APP).first
+
+  def refusal_headers(env) = build.call(env, PASS_APP)[1]
 
   def env_for(method: "POST", session: {}, input: "", headers: {})
     env = Rack::MockRequest.env_for("/orders", { method: method, input: input }.merge(headers))

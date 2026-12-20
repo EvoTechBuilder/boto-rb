@@ -13,6 +13,8 @@ module Boto
       scope :endpoint
 
       SESSION_KEY = "_csrf_token"
+      SESSION_REASON_HEADER = "x-boto-csrf"
+      SESSION_REASON = "session"
       TOKEN_BYTES = 32
       MASKED_BYTES = TOKEN_BYTES * 2
       HEADER = "HTTP_X_CSRF_TOKEN"
@@ -40,15 +42,18 @@ module Boto
           !expected.nil? && !actual.nil? && Rack::Utils.secure_compare(actual, expected)
         end
 
-        private
+        # Whether the session holds a token: false when it is new, expired or was cleared.
+        def session_token?(env) = !session_of(env)[SESSION_KEY].nil?
 
-        def session_of(env)
-          env[Sessions::SESSION_ENV] || raise(MISSING_SESSION)
-        end
+        private
 
         def session_token(env)
           encoded = session_of(env)[SESSION_KEY]
           encoded && decode(encoded)
+        end
+
+        def session_of(env)
+          env[Sessions::SESSION_ENV] || raise(MISSING_SESSION)
         end
 
         # The one-time pad goes first, then the token XOR the pad: the same scheme as Rack::Protection.
@@ -79,7 +84,7 @@ module Boto
 
       def call(env, app)
         return app.call(env) unless UNSAFE_METHODS.include?(env[Rack::REQUEST_METHOD])
-        return forbidden(TOKEN_DETAIL) unless token_valid?(env)
+        return token_refused(env) unless token_valid?(env)
         return forbidden(ORIGIN_DETAIL) if @origin_check && cross_site?(env)
 
         app.call(env)
@@ -100,6 +105,13 @@ module Boto
       end
 
       def forbidden(detail) = Boto::Error::Forbidden.new(detail).to_response
+
+      # A session with no token (expired or new) gets a header so the browser reloads the page through the login.
+      def token_refused(env)
+        response = forbidden(TOKEN_DETAIL)
+        response[1][SESSION_REASON_HEADER] = SESSION_REASON unless self.class.session_token?(env)
+        response
+      end
 
       def token_valid?(env)
         self.class.valid?(env, presented_token(env))
