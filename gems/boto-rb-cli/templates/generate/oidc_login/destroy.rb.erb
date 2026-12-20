@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class <%= namespace %>::Sessions::Destroy < Boto::Endpoint
-  delete "/logout"
+  # POST because an HTML form sends POST, not DELETE; the :csrf plugin checks it.
+  post "/logout"
   redirects
 
   # Without a login the principal is nil: the session is cleared and nothing goes to the provider.

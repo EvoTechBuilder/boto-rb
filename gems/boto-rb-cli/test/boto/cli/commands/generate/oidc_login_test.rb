@@ -81,7 +81,8 @@ class Boto::CLI::GenerateOidcLoginTest < Minitest::Test
     generate(%w[oidc-login painel corp --skip-tests])
 
     source = read(DESTROY_PATH)
-    assert_includes source, %(  delete "/logout"\n)
+    assert_includes source, %(  post "/logout"\n)
+    refute_includes source, %(delete "/logout")
     assert_includes source, %(oidc.sign_out(provider: principal&.fetch(:provider, nil), return_to: "/"))
   end
 
