@@ -7,6 +7,7 @@ class Boto::Authentication::BasicTest < Minitest::Test
   CREDENTIALS = { "admin" => "s3cret" }.freeze
   PRINCIPAL_KEY = Boto::Plugins::Auth::PRINCIPAL_KEY
   OK_APP = ->(_env) { [200, {}, ["ok"]] }
+  AppWithClientIp = Struct.new(:client_ip)
   FORBIDDEN_APP = ->(_env) { raise "app must not run when auth fails" }
 
   def test_accepts_matching_credentials
@@ -61,6 +62,27 @@ class Boto::Authentication::BasicTest < Minitest::Test
 
     assert_nil strategy.call(env(basic_header("admin", "wrong")))
     assert_raises(Boto::Error::TooManyRequests) { strategy.call(env(basic_header("admin", "s3cret"))) }
+  end
+
+  def test_throttle_counts_the_client_by_the_app_rule_after_attach
+    strategy = BASIC.new(credentials: CREDENTIALS, max_failures: 1)
+    strategy.attach(AppWithClientIp.new(Boto::ClientIp.new(trusted_proxies: [])))
+    assert_nil strategy.call(env(basic_header("admin", "wrong"), "REMOTE_ADDR" => "10.0.0.5",
+                                                                 "HTTP_X_FORWARDED_FOR" => "198.51.100.1"))
+
+    assert_raises(Boto::Error::TooManyRequests) do
+      strategy.call(env(basic_header("admin", "s3cret"), "REMOTE_ADDR" => "10.0.0.5",
+                                                         "HTTP_X_FORWARDED_FOR" => "198.51.100.2"))
+    end
+  end
+
+  def test_throttle_trusts_the_private_networks_before_attach
+    strategy = BASIC.new(credentials: CREDENTIALS, max_failures: 1)
+    assert_nil strategy.call(env(basic_header("admin", "wrong"), "REMOTE_ADDR" => "10.0.0.5",
+                                                                 "HTTP_X_FORWARDED_FOR" => "198.51.100.1"))
+
+    refute_nil strategy.call(env(basic_header("admin", "s3cret"), "REMOTE_ADDR" => "10.0.0.5",
+                                                                  "HTTP_X_FORWARDED_FOR" => "198.51.100.2"))
   end
 
   def test_max_failures_false_turns_the_limit_off
@@ -228,8 +250,8 @@ class Boto::Authentication::BasicTest < Minitest::Test
     Boto::Plugins::Auth.new(env_name: "production", strategy: scheme, credentials: CREDENTIALS)
   end
 
-  def env(header)
-    { "HTTP_AUTHORIZATION" => header }
+  def env(header, extra = {})
+    { "HTTP_AUTHORIZATION" => header, **extra }
   end
 
   def basic_header(user, password)

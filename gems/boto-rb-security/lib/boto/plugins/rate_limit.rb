@@ -50,8 +50,13 @@ module Boto
         )
       end
 
-      # The client IP rule of this project (its trusted_proxies), shared with other limits such as :telemetry's.
-      attr_reader :client_ip
+      # The trusted_proxies given to this plugin, or nil: the project's rule (app.trusted_proxies) applies then.
+      def client_ip = @explicit_client_ip
+
+      # Runs at boot, when the app exists: takes the rule the app resolved (this plugin's own, else the project's).
+      def attach(app)
+        @client_ip = app.client_ip if app.respond_to?(:client_ip) && app.client_ip
+      end
 
       private
 
@@ -65,11 +70,13 @@ module Boto
         @store.respond_to?(:error_statuses) ? @store.error_statuses : []
       end
 
-      def configure(limit:, period:, key: nil, trusted_proxies: [], store: nil, clock: nil, max_keys: nil)
+      # Until attach, the private networks are trusted, the same default the project's rule has.
+      def configure(limit:, period:, key: nil, trusted_proxies: nil, store: nil, clock: nil, max_keys: nil)
         @limit = positive_integer!(limit, :limit)
         @period = positive_integer!(period, :period)
         @key = callable_key!(key)
-        @client_ip = Boto::ClientIp.new(trusted_proxies: trusted_proxies)
+        @explicit_client_ip = trusted_proxies && Boto::ClientIp.new(trusted_proxies: trusted_proxies)
+        @client_ip = @explicit_client_ip || Boto::ClientIp.new(trusted_proxies: Boto::ClientIp::PRIVATE_NETWORKS)
         @store = build_store(store, clock, max_keys)
       end
 

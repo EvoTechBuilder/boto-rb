@@ -420,16 +420,27 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal [FakeRateLimit::KEY], rate_limit.checked
   end
 
-  def test_the_rum_limit_keys_by_the_client_ip_rule_of_the_rate_limit_plugin
+  def test_the_rum_limit_keys_by_the_client_ip_rule_of_the_app
     rate_limit = FakeRateLimit::RateLimit.new(env_name: "production")
-    rate_limit.client_ip = Boto::ClientIp.new(trusted_proxies: [FakeRateLimit::KEY])
+    rule = Boto::ClientIp.new(trusted_proxies: [FakeRateLimit::KEY])
     telemetry = plugin(browser: {}, transport: ->(batch) { batches << batch })
-    telemetry.attach(PluginsApp.new([], "Pedidos", [rate_limit]))
+    telemetry.attach(PluginsApp.new([], "Pedidos", [rate_limit], rule))
     telemetry.start
 
     telemetry.call(rum_env.merge("HTTP_X_FORWARDED_FOR" => "203.0.113.7"), answering(200))
 
     assert_equal ["203.0.113.7"], rate_limit.checked
+  end
+
+  def test_the_rum_limit_does_not_trust_forwarded_for_when_the_app_trusts_no_proxy
+    rate_limit = FakeRateLimit::RateLimit.new(env_name: "production")
+    telemetry = plugin(browser: {}, transport: ->(batch) { batches << batch })
+    telemetry.attach(PluginsApp.new([], "Pedidos", [rate_limit], Boto::ClientIp.new(trusted_proxies: [])))
+    telemetry.start
+
+    telemetry.call(rum_env.merge("HTTP_X_FORWARDED_FOR" => "203.0.113.7"), answering(200))
+
+    assert_equal [FakeRateLimit::KEY], rate_limit.checked
   end
 
   def test_without_rate_limit_the_rum_limit_keys_by_the_visitor_behind_a_private_proxy
@@ -443,14 +454,13 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal [204], statuses.uniq
   end
 
-  # Stands in for the :rate_limit plugin: the telemetry uses its endpoint_limiter and its client IP rule.
+  # Stands in for the :rate_limit plugin: the telemetry uses its endpoint_limiter.
   module FakeRateLimit
     LIMITS = { limit: 60, period: 60, scope: "rum" }.freeze
     KEY = "127.0.0.1"
 
     class RateLimit < Boto::Plugin
       attr_reader :requested, :checked
-      attr_accessor :client_ip
 
       def initialize(env_name:)
         super
@@ -471,7 +481,7 @@ class TelemetryPluginTest < Minitest::Test
     end
   end
 
-  PluginsApp = Struct.new(:route_labels, :title, :plugins)
+  PluginsApp = Struct.new(:route_labels, :title, :plugins, :client_ip)
 
   def built_with_project(dir, **)
     Boto::Plugins::Telemetry.new(env_name: "production", project_dir: dir, env: Boto::Env.new({}),

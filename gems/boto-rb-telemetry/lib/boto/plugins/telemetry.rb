@@ -33,6 +33,7 @@ module Boto
         @routes = app.route_labels.map { |label| [label.verb, label.route, label.operation] }
         @title = app.title
         @rate_limit = rate_limit_of(app)
+        @client_ip = app.client_ip if app.respond_to?(:client_ip)
         attach_stream_observer(app)
       end
 
@@ -152,12 +153,12 @@ module Boto
         )
       end
 
-      # The IP rule of the project's :rate_limit, so X-Forwarded-For counts only from its trusted proxies. Without
-      # one, the private networks are trusted: an ingress inside the network forwards the visitor, and a visitor that
-      # reaches the server straight from outside cannot pick its IP.
+      # The app's client IP rule (the :rate_limit's own trusted_proxies, else app.trusted_proxies), so X-Forwarded-For
+      # counts only from the proxies the project trusts. Without an app, the private networks are trusted: an ingress
+      # inside the network forwards the visitor, and a visitor that reaches the server straight from outside cannot
+      # pick its IP.
       def rum_client_ip
-        rule = @rate_limit.client_ip if @rate_limit.respond_to?(:client_ip)
-        rule || Boto::ClientIp.new(trusted_proxies: Boto::ClientIp::PRIVATE_NETWORKS)
+        @client_ip || Boto::ClientIp.new(trusted_proxies: Boto::ClientIp::PRIVATE_NETWORKS)
       end
 
       # The store of the project's :rate_limit when there is one, so the counts sit with the others; else in memory.

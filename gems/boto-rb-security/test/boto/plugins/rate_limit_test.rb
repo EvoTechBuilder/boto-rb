@@ -89,10 +89,36 @@ class Boto::Plugins::RateLimitTest < Minitest::Test
   end
 
   def test_ignores_forwarded_for_without_trusted_proxies
-    plugin = build_plugin
+    plugin = build_plugin(trusted_proxies: [])
     2.times { get(plugin, "REMOTE_ADDR" => "10.1.2.3", "HTTP_X_FORWARDED_FOR" => "198.51.100.1") }
 
     assert_equal 429, get(plugin, "REMOTE_ADDR" => "10.1.2.3", "HTTP_X_FORWARDED_FOR" => "198.51.100.2").status
+  end
+
+  def test_default_rule_trusts_the_private_networks
+    plugin = build_plugin
+    forwarded = { "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.1" }
+    2.times { get(plugin, forwarded) }
+
+    assert_equal 429, get(plugin, "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.1").status
+    assert_equal 200, get(plugin, "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.2").status
+  end
+
+  def test_uses_the_app_rule_after_attach
+    plugin = build_plugin
+    plugin.attach(AppWithClientIp.new(Boto::ClientIp.new(trusted_proxies: [])))
+    forwarded = { "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.1" }
+    2.times { get(plugin, forwarded) }
+
+    assert_equal 429, get(plugin, "REMOTE_ADDR" => "10.0.0.5", "HTTP_X_FORWARDED_FOR" => "198.51.100.2").status
+  end
+
+  def test_client_ip_is_nil_without_its_own_trusted_proxies
+    assert_nil build_plugin.client_ip
+  end
+
+  def test_client_ip_is_its_own_rule_when_trusted_proxies_is_given
+    assert_kind_of Boto::ClientIp, build_plugin(trusted_proxies: ["10.0.0.0/8"]).client_ip
   end
 
   def test_ignores_forwarded_for_when_remote_address_is_not_trusted
@@ -230,6 +256,8 @@ class Boto::Plugins::RateLimitTest < Minitest::Test
     def increment(_key, _period) = [1, PERIOD]
     def error_statuses = [503]
   end
+
+  AppWithClientIp = Struct.new(:client_ip)
 
   class HealthStore
     attr_writer :answer
