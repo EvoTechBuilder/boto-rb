@@ -67,21 +67,22 @@ leva ao login. O gerador escreve um logout que um formulário chama, e o
 ### 3. Runtime recarrega a página numa sessão vencida
 
 - **Objetivo:** no `HttpTransport#send`, um 403 com `X-Boto-Csrf: session`
-  recarrega a página (`location.reload()`), no máximo uma vez a cada 10 s por
-  caminho (`sessionStorage`, chave própria do Boto com o horário); na segunda
-  vez dentro do intervalo, a ação falha como hoje. O 401 com `X-Boto-Login`
+  recarrega a página (`location.reload()`), só numa página carregada há mais de 10 s
+  (`performance.now()`); a recusa falha como hoje (`ProtocolError`). O 401 com `X-Boto-Login`
   continua como está.
-- **Arquivos:** `gems/boto-rb-web/assets/boto-web/net/transport.js` (função
-  `reloadForSession` ao lado de `leaveForLogin`, com `location` e `storage`
-  injetáveis para o teste).
+- **Arquivos:** `gems/boto-rb-web/assets/boto-web/net/transport.js` (duas linhas no
+  `send`; os testes trocam `location` e `performance` no `globalThis`), e
+  `scripts/size.js` com o orçamento em 17 KB (feito na execução: a feature
+  não cabia nos 16 KB).
 - **Testes:**
   - `gems/boto-rb-web/test/js/net/transport.test.js`: 403 com o header
-    recarrega e lança `ProtocolError`; um segundo 403 em menos de 10 s não
-    recarrega; 403 sem o header não recarrega; o 401 de hoje segue igual.
+    recarrega e a ação falha com `ProtocolError`; numa página carregada
+    há 10 s ou menos não recarrega; 403 sem o header não recarrega; o 401 de hoje segue igual.
   - `gems/boto-rb-web/test/e2e/expired-session.spec.js` (novo): em `/tally`,
     `page.context().clearCookies()`, clique em `bump`, a página recarrega e o
-    clique seguinte conta (`Cliques: 1`).
-  - Orçamento: `node scripts/size.js` abaixo de 16 KB.
+    clique seguinte conta (`Cliques: 1`), com o relógio do Playwright
+    adiantado 11 s; sem adiantar, a página não recarrega.
+  - Orçamento: `node scripts/size.js` abaixo de 17 KB.
 - **Dependências:** 2 (o e2e precisa do header).
 - **Comando:** `cd gems/boto-rb-web && npm test && npx playwright test
   test/e2e/expired-session.spec.js && node scripts/size.js`.

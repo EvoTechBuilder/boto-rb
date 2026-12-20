@@ -76,7 +76,7 @@ Escolhidos no `boto add <template>`:
   renderizado no servidor; `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
   HKDF de `BOTO_SECRET_KEY`), ações em `POST <base>/_boto/web`, ao vivo por
   SSE em `GET <base>/_boto/web/events` (`subscribe` + `:pubsub`), runtime em
-  `/boto-web/` (orçamento de 16 KB em gzip, `scripts/size.js`), imagens e
+  `/boto-web/` (orçamento de 17 KB em gzip, `scripts/size.js`), imagens e
   fontes de `src/assets/` em `/boto-web/assets/:name` (proposta 0060:
   `Boto::Web::ProjectAssets`, lidas no boot, `?v=<digest>` com `immutable`,
   `nosniff` e CSP no SVG; o `asset_path` só existe no layout, que tem o

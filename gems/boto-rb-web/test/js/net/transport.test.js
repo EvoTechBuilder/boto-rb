@@ -109,7 +109,7 @@ test("HttpTransport sends the JSON envelope to /_boto/web", async () => {
   const calls = [];
   const fakeFetch = async (url, options) => {
     calls.push({ url, options });
-    return { json: async () => ({ v: 1, kind: "result", states: {} }) };
+    return Response.json({ v: 1, kind: "result", states: {} });
   };
   const transport = new HttpTransport({ base: "/app", fetch: fakeFetch });
 
@@ -183,7 +183,7 @@ test("send carries the CSRF token of the meta tag when there is one", async () =
   const calls = [];
   const fakeFetch = async (url, options) => {
     calls.push(options);
-    return { json: async () => ({ v: 1, kind: "result", states: {} }) };
+    return Response.json({ v: 1, kind: "result", states: {} });
   };
   const transport = new HttpTransport({ fetch: fakeFetch, readCsrf: () => "token-123" });
 
@@ -196,7 +196,7 @@ test("send has no CSRF header without the meta tag", async () => {
   const calls = [];
   const fakeFetch = async (url, options) => {
     calls.push(options);
-    return { json: async () => ({ v: 1, kind: "result", states: {} }) };
+    return Response.json({ v: 1, kind: "result", states: {} });
   };
   const transport = new HttpTransport({ fetch: fakeFetch, readCsrf: () => undefined });
 
@@ -285,4 +285,49 @@ test("a 401 on the stream goes to the login too", () =>
 
     assert.deepEqual(navigations, ["https://app.test/app/login?return_to=%2Fcart"]);
     unsubscribe();
+  }));
+
+// A refusal of the server: the body is the error envelope, the headers are the ones the test gives.
+const refusal = (headers = {}) => () =>
+  new Response(JSON.stringify({ v: 1, kind: "error", status: 403, reason: "csrf" }), { status: 403, headers });
+
+const SESSION = { "X-Boto-Csrf": "session" };
+
+// The page that answers the refusal: reloads are counted, and the clock says how long ago the page was loaded.
+async function onLoadedPage(sinceLoad, run) {
+  const page = { reloads: 0 };
+  const previous = { location: globalThis.location, performance: globalThis.performance };
+  globalThis.location = {
+    href: "https://app.test/tally",
+    origin: "https://app.test",
+    pathname: "/tally",
+    reload: () => (page.reloads += 1),
+  };
+  Object.defineProperty(globalThis, "performance", { configurable: true, value: { now: () => sinceLoad } });
+  try {
+    await run(page);
+  } finally {
+    globalThis.location = previous.location;
+    Object.defineProperty(globalThis, "performance", { configurable: true, value: previous.performance });
+  }
+}
+
+const refusingTransport = (respond) => new HttpTransport({ base: "/app", fetch: async () => respond(), timers: fakeClock() });
+
+test("a 403 with X-Boto-Csrf session reloads the page and the action fails as any refusal", () =>
+  onLoadedPage(60_000, async (page) => {
+    await assert.rejects(refusingTransport(refusal(SESSION)).send(envelope), ProtocolError);
+    assert.equal(page.reloads, 1);
+  }));
+
+test("a page loaded 10 s ago or less does not reload, so a session that keeps no cookie cannot loop", () =>
+  onLoadedPage(10_000, async (page) => {
+    await assert.rejects(refusingTransport(refusal(SESSION)).send(envelope), ProtocolError);
+    assert.equal(page.reloads, 0);
+  }));
+
+test("a 403 without the X-Boto-Csrf session header does not reload", () =>
+  onLoadedPage(60_000, async (page) => {
+    await assert.rejects(refusingTransport(refusal({ "X-Boto-Csrf": "other" })).send(envelope), ProtocolError);
+    assert.equal(page.reloads, 0);
   }));

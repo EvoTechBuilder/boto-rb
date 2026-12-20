@@ -7,6 +7,9 @@ import { openEventStream } from "./sse_stream.js";
 
 const CSRF_SELECTOR = 'meta[name="csrf-token"]';
 
+// A page younger than this got its token at load: losing it right away means cookies are blocked, not an expired session.
+const SESSION_RELOAD_AFTER_MS = 10_000;
+
 const defaultReadCsrf = () => globalThis.document?.querySelector(CSRF_SELECTOR)?.content;
 // The 401 of an expired login names the login page: the browser goes there with return_to, this page's path and query
 // without the app's mount prefix (the server adds it back). Only a path of this site is followed.
@@ -42,6 +45,11 @@ export class HttpTransport {
     });
     // The page is leaving for the login: the answer is not parsed, the caller gets a ProtocolError as for any refusal.
     if (leaveForLogin(response, this.#base)) throw new ProtocolError({ status: 401, reason: "login" });
+    // A session with no CSRF token (expired, or cleared in another tab): the reload goes through the login or brings a
+    // new token. The refusal itself fails as any other: the page is already leaving.
+    if (response.headers.get("X-Boto-Csrf") === "session" && performance.now() > SESSION_RELOAD_AFTER_MS) {
+      location.reload();
+    }
     return parseResponse(await response.json());
   }
 

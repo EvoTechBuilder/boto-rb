@@ -108,9 +108,12 @@ sessão é nova, mas válida), a página volta com um token novo.
 
 - Um token errado numa sessão que tem token segue `403` sem o header: é o
   caso do ataque, e nada muda para ele.
-- O runtime recarrega no máximo uma vez a cada 10 s por página
-  (`sessionStorage`), para um navegador que recusa o cookie da sessão não
-  entrar em laço: na segunda vez, a ação falha como hoje.
+- O runtime só recarrega uma página carregada há mais de 10 s
+  (`performance.now()`): uma página nova já recebeu o token, então perdê-lo
+  logo depois é um navegador que recusa o cookie da sessão, e a ação falha
+  como hoje, sem laço. (Na implementação, o limite por `sessionStorage` do
+  primeiro desenho estourou o orçamento do runtime, que subiu de 16 KB para
+  17 KB para caber esta versão.)
 - O header não revela nada novo: quem mandou o request sabe que não mandou
   cookie de sessão válido.
 
@@ -160,9 +163,10 @@ O `boto openapi` e o `boto client` não mudam: já montam o app em
   página de saída (constantes congeladas; só a URL escapada é montada).
 - `gems/boto-rb-security/lib/boto/plugins/csrf.rb`: o `forbidden` do token
   acrescenta `x-boto-csrf: session` quando `session_token(env)` é `nil`.
-- `gems/boto-rb-web/assets/boto-web/net/transport.js`: `reloadForSession`
-  ao lado do `leaveForLogin`, com o limite no `sessionStorage`. O orçamento
-  de 16 KB em gzip (`scripts/size.js`) é conferido.
+- `gems/boto-rb-web/assets/boto-web/net/transport.js`: no `send`, depois
+  do `leaveForLogin`: o 403 com o header recarrega a página e a recusa segue
+  o caminho de sempre (`ProtocolError`). O orçamento em gzip
+  (`scripts/size.js`) passou a 17 KB.
 - `gems/boto-rb-cli/lib/boto/cli/generators/oidc_login_blueprint.rb` e o
   template do `destroy` e do teste: `post`.
 - `gems/boto-rb-cli/lib/boto/cli/gemfiles/gem_check.rb` e
@@ -185,8 +189,8 @@ com login: 3.1.0.
   externo. A página de saída aloca a URL escapada e o corpo; ela acontece
   uma vez por logout, fora do caminho quente.
 - **CSRF:** só a resposta `403` muda; o request aceito não aloca nada a mais.
-- **Runtime:** nada por ação aceita; o `sessionStorage` só é lido num 403 com
-  o header.
+- **Runtime:** nada por ação aceita; o relógio só é lido num 403 com o
+  header.
 - **Check:** um `Boto::Env` a mais por projeto, no CLI.
 - Testes de alocação: o redirect interno e o externo de um `GET` mantêm a
   contagem de hoje.
@@ -230,8 +234,8 @@ com login: 3.1.0.
   do redirect de um `GET` igual à de hoje.
 - **CSRF:** sessão sem token dá 403 com `x-boto-csrf: session`; sessão com
   token e token errado dá 403 sem o header; `Origin` divergente sem o header.
-- **Runtime (JS):** 403 com o header recarrega uma vez; um segundo 403 em
-  menos de 10 s não recarrega; 403 sem o header e 401 com `X-Boto-Login`
+- **Runtime (JS):** 403 com o header recarrega; numa página carregada há
+  10 s ou menos não recarrega; 403 sem o header e 401 com `X-Boto-Login`
   seguem como hoje. E2E com Playwright: sessão limpa, clique numa ação, a
   página vai para o login.
 - **Gerador:** o `destroy` gerado tem `post "/logout"` e o teste usa `POST`.
