@@ -4,6 +4,11 @@ module Boto
   class App
     # Per request: reads the query and the body of a request and turns them into the keyword args of an endpoint call.
     module RequestInput
+      QUERY_MESSAGE = "invalid query string"
+      QUERY_ERRORS = [
+        Rack::QueryParser::QueryLimitError, Rack::QueryParser::ParamsTooDeepError, Rack::Utils::InvalidParameterError
+      ].freeze
+
       module_function
 
       def plain_args(entry, path_params, env)
@@ -33,6 +38,8 @@ module Boto
 
       def query_hash(env)
         Rack::Utils.parse_query(env["QUERY_STRING"].to_s)
+      rescue *QUERY_ERRORS
+        raise Boto::Error::BadRequest.new(QUERY_MESSAGE)
       end
 
       def coerce_body(schema, input)
