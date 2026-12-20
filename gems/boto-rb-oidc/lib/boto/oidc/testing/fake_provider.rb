@@ -21,6 +21,7 @@ module Boto
         TOKEN_PATH = "/token"
         USERINFO_PATH = "/userinfo"
         LOGOUT_PATH = "/logout"
+        REVOCATION_PATH = "/revoke"
         GET = "GET"
         POST = "POST"
         OK = 200
@@ -41,7 +42,7 @@ module Boto
         JWE_PARTS = 5
         COMPACT_JWE = Array.new(JWE_PARTS, JWE_SEGMENT).join(".")
 
-        attr_reader :signing_key, :signing_kid
+        attr_reader :signing_key, :signing_kid, :revoked_tokens
 
         # clock answers now; key is the RSA key that signs the tokens, generated when left out.
         def initialize(client_id:, client_secret:, redirect_uri:, clock: Time, random: SecureRandom,
@@ -57,6 +58,8 @@ module Boto
           @next_id_token = nil
           @publish_kids = true
           @userinfo_claims = nil
+          @revoked_tokens = []
+          @revocation_status = OK
           publish_key(key)
         end
 
@@ -103,6 +106,12 @@ module Boto
           nil
         end
 
+        # The revocation endpoint answers this status from now on; only the tokens revoked with 200 are kept.
+        def answer_revocations_with!(status)
+          @revocation_status = status
+          nil
+        end
+
         # The query of the last authorization request, as the provider received it.
         def last_authorization_params = @server.last_authorization_params
 
@@ -119,6 +128,7 @@ module Boto
           when [GET, USERINFO_PATH] then userinfo(request)
           when [GET, AUTHORIZE_PATH] then authorize(env, request)
           when [POST, TOKEN_PATH] then token(env, request)
+          when [POST, REVOCATION_PATH] then revoke(request)
           else @server.call(env)
           end
         end
@@ -139,7 +149,8 @@ module Boto
         def discovery
           { "issuer" => ISSUER, "authorization_endpoint" => url(AUTHORIZE_PATH), "token_endpoint" => url(TOKEN_PATH),
             "userinfo_endpoint" => url(USERINFO_PATH), "jwks_uri" => url(JWKS_PATH),
-            "end_session_endpoint" => url(LOGOUT_PATH), "id_token_signing_alg_values_supported" => [ID_TOKEN_ALG] }
+            "end_session_endpoint" => url(LOGOUT_PATH), "revocation_endpoint" => url(REVOCATION_PATH),
+            "id_token_signing_alg_values_supported" => [ID_TOKEN_ALG] }
         end
 
         def url(path) = "#{ISSUER}#{path}"
@@ -173,6 +184,12 @@ module Boto
 
           reply = JSON.parse(body.join)
           json(OK, reply.merge("id_token" => id_token(nonce, reply["access_token"])))
+        end
+
+        # RFC 7009: the answer is the same for any token, so the token is kept only when the answer is a success.
+        def revoke(request)
+          @revoked_tokens << request.POST["token"] if @revocation_status == OK
+          json(@revocation_status, {})
         end
 
         def id_token(nonce, access_token)

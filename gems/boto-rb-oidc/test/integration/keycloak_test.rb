@@ -146,6 +146,26 @@ class KeycloakTest < Minitest::Test
     assert_nil me(app, cookie_of(response))
   end
 
+  # The sign out revokes the refresh_token at Keycloak's revocation_endpoint: Keycloak then refuses it to the refresh.
+  def test_sign_out_revokes_the_refresh_token_at_keycloak
+    plugin = Boto::Plugins::Oidc.new(env_name: "test", providers: { corp: corp_options.merge(keep_tokens: true) },
+                                     log: StringIO.new)
+    plugin.start
+    session = {}
+    oidc = Boto::Oidc::Session.new(plugin:, session:)
+    authorization_url = oidc.authorization_url(:corp, return_to: APP_HOME).to_s
+    returned = @browser.sign_in(authorization_url, username: ANA, password: ANA_PASSWORD)
+    oidc.complete(:corp, **Rack::Utils.parse_query(URI(returned).query).transform_keys(&:to_sym))
+    oidc.sign_in
+    refresh_token = session.dig("boto.oidc", "tokens", "refresh_token")
+
+    oidc.sign_out(provider: :corp)
+
+    assert_raises(Boto::OAuth2::TokenError) do
+      plugin.slot(:corp).loaded.token_request.refresh(refresh_token:)
+    end
+  end
+
   # A silent login (prompt=none) with no Keycloak session comes back as login_required: the login raises
   # InteractionRequired with the return path, and the callback sends the user on to the interactive login.
   def test_prompt_none_without_a_keycloak_session_raises_interaction_required

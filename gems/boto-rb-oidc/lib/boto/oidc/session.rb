@@ -16,6 +16,7 @@ module Boto
       NO_REFRESH_TOKEN = "the signed-in login of provider %<provider>s has no refresh_token"
       NO_HINT_TOKENS = "id_token_hint: :session needs keep_tokens: true for provider %<provider>s"
       NO_HINT_ID_TOKEN = "id_token_hint: :session needs the id_token of the login signed in for provider %<provider>s"
+      REVOKE_FAILED = "oidc %<provider>s: the refresh_token was not revoked (%<error>s); the logout goes on"
       SESSION_HINT = :session
 
       def initialize(plugin:, session:, script_name: "")
@@ -46,7 +47,9 @@ module Boto
       # is read before the session is cleared.
       def sign_out(provider: nil, return_to: nil)
         logout = provider && logout_for(provider)
-        id_token = logout && current_login(provider)&.dig("tokens", "id_token")
+        login = provider && current_login(provider)
+        revoke_refresh_token(provider, login) if login
+        id_token = logout && login&.dig("tokens", "id_token")
         path = session_login.sign_out(@session, return_to:) || @plugin.return_to_default
         logout ? logout.url(return_to: path, id_token:) : path
       end
@@ -107,6 +110,23 @@ module Boto
         loaded = slot.loaded
         endpoint = loaded.document.end_session_endpoint if loaded.respond_to?(:document)
         endpoint && Logout.new(config: slot.config, endpoint:, script_name: @script_name)
+      end
+
+      # Runs before the session is cleared, so the refresh_token is still there. A failure is logged by its class only:
+      # the message of a refused revocation must not carry the token, and the logout goes on either way.
+      def revoke_refresh_token(provider, login)
+        token = login.dig("tokens", "refresh_token")
+        revocation = revocation_for(provider)
+        revocation.revoke(token) if token && revocation
+      rescue StandardError => e
+        @plugin.log.puts(format(REVOKE_FAILED, provider:, error: e.class))
+      end
+
+      def revocation_for(provider)
+        slot = slot_for(provider)
+        return unless slot.keeps_tokens? && slot.loaded.respond_to?(:revocation)
+
+        slot.loaded.revocation
       end
 
       def refresh_token_of(login, provider)

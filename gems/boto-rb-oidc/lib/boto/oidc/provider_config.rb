@@ -11,8 +11,8 @@ module Boto
       include Checks
       include Announced
 
-      Loaded = Data.define(:authorization, :token_request, :key_set, :id_token, :claim_map, :issuer_check, :document,
-                           :token_auth, :algorithms, :require_iss_param)
+      Loaded = Data.define(:authorization, :token_request, :revocation, :key_set, :id_token, :claim_map, :issuer_check,
+                           :document, :token_auth, :algorithms, :require_iss_param)
 
       # session_key is the session key where the pending login (state, PKCE verifier) of this provider waits for its
       # callback; the plugin gives each provider its own, so a login in progress leaves the signed-in one alone.
@@ -70,11 +70,12 @@ module Boto
         algorithms = algorithms_for(document)
         client_secret = resolve(:client_secret)
         token_request = build_token_request(document, token_auth, client_factory, client_secret)
+        revocation = build_revocation(document, token_auth, client_factory, client_secret)
         key_set = KeySet.new(http: http_for(document.jwks_uri, client_factory), jwks_uri: document.jwks_uri,
                              refresh_interval: @options[:jwks_refresh_interval])
         # A token without kid never refreshes the keys (single_key is HTTP free), so they are read here, at load.
         key_set.refresh!
-        Loaded.new(authorization: build_authorization(document, token_request), token_request:, key_set:,
+        Loaded.new(authorization: build_authorization(document, token_request), token_request:, revocation:, key_set:,
                    id_token: build_id_token(key_set, algorithms, client_secret), claim_map: @claim_map,
                    issuer_check: @issuer_check, document:, token_auth:, algorithms:,
                    require_iss_param: require_iss_param_for(document))
@@ -100,12 +101,19 @@ module Boto
       end
 
       def build_token_request(document, token_auth, client_factory, client_secret)
-        OAuth2::TokenRequest.new(
-          client_id: @options[:client_id], token_url: document.token_endpoint,
-          http: http_for(document.token_endpoint, client_factory),
-          client_secret:, private_key: resolve(:private_key),
-          private_key_id: @options[:private_key_id], token_auth:, token_params: @options[:token_params]
-        )
+        token_request_for(OAuth2::TokenRequest, document.token_endpoint, token_auth, client_factory, client_secret)
+      end
+
+      # nil when the discovery announces no revocation_endpoint: sign_out then only clears the session.
+      def build_revocation(document, token_auth, client_factory, client_secret)
+        url = document.revocation_endpoint
+        url && token_request_for(Revocation, url, token_auth, client_factory, client_secret)
+      end
+
+      def token_request_for(klass, url, token_auth, client_factory, client_secret)
+        klass.new(client_id: @options[:client_id], token_url: url, http: http_for(url, client_factory),
+                  client_secret:, private_key: resolve(:private_key),
+                  private_key_id: @options[:private_key_id], token_auth:, token_params: @options[:token_params])
       end
 
       def build_authorization(document, token_request)

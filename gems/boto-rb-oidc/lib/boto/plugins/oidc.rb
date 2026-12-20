@@ -32,7 +32,7 @@ module Boto
         warn_boot
       end
 
-      attr_reader :session_key, :return_to_default, :session_login
+      attr_reader :session_key, :return_to_default, :session_login, :log
 
       def slot(name) = @slots[name.to_sym]
 
