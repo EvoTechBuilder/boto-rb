@@ -4,6 +4,10 @@ require "test_helper"
 
 class Boto::Plugins::RateLimit::MemoryStoreTest < Minitest::Test
   PERIOD = 10
+  HOUR = 3600
+  MINUTE = 60
+  SHORT_RUN = 1_000
+  LONG_RUN = 10_000
 
   def setup
     @now = 1.0
@@ -84,13 +88,68 @@ class Boto::Plugins::RateLimit::MemoryStoreTest < Minitest::Test
     end
   end
 
-  def test_max_keys_applies_per_window
+  def test_a_new_window_frees_its_keys_for_the_limit
     store = build_store(max_keys: 3)
     %w[a b c].each { |key| store.increment(key, PERIOD) }
 
     @now = 10.0
     assert_equal [1, 10], store.increment("a", PERIOD)
     assert_equal 1, store.size
+  end
+
+  def test_periods_with_different_lengths_count_apart
+    (1..10).each do |count|
+      assert_equal [count, HOUR - 1], @store.increment("login:alice", HOUR)
+      assert_equal [count, MINUTE - 1], @store.increment("ip:1.2.3.4", MINUTE)
+    end
+  end
+
+  def test_drops_only_the_expired_window_of_its_own_period
+    @store.increment("login:alice", HOUR)
+    @store.increment("ip:1.2.3.4", MINUTE)
+
+    @now = 60.0
+    assert_equal [1, MINUTE], @store.increment("ip:1.2.3.4", MINUTE)
+    assert_equal [2, HOUR - 60], @store.increment("login:alice", HOUR)
+  end
+
+  def test_size_sums_the_live_windows_of_every_period
+    @store.increment("login:alice", HOUR)
+    @store.increment("ip:1.2.3.4", MINUTE)
+    @store.increment("ip:5.6.7.8", MINUTE)
+
+    assert_equal 3, @store.size
+  end
+
+  def test_max_keys_limits_the_whole_store_across_periods
+    store = build_store(max_keys: 3)
+    store.increment("login:alice", HOUR)
+    store.increment("login:bob", HOUR)
+    store.increment("ip:1.2.3.4", MINUTE)
+    store.increment("ip:5.6.7.8", MINUTE)
+
+    assert_equal 3, store.size
+    assert_equal [1, MINUTE - 1], store.increment("ip:1.2.3.4", MINUTE)
+  end
+
+  def test_evicts_from_another_period_when_the_current_window_is_empty
+    store = build_store(max_keys: 2)
+    store.increment("login:alice", HOUR)
+    store.increment("login:bob", HOUR)
+    store.increment("ip:1.2.3.4", MINUTE)
+
+    assert_equal 2, store.size
+    assert_equal [1, HOUR - 1], store.increment("login:alice", HOUR)
+  end
+
+  def test_increment_allocates_at_most_one_result_per_call_on_an_existing_key
+    @store.increment("a", PERIOD)
+    short = allocations_of { SHORT_RUN.times { @store.increment("a", PERIOD) } }
+    long = allocations_of { LONG_RUN.times { @store.increment("a", PERIOD) } }
+
+    # The fixed cost of measuring cancels out in the difference; left is the per-call cost,
+    # one [count, reset_in] pair.
+    assert_operator (long - short) / (LONG_RUN - SHORT_RUN), :<=, 1
   end
 
   def test_size_never_exceeds_max_keys_under_a_flood_of_keys
@@ -109,5 +168,11 @@ class Boto::Plugins::RateLimit::MemoryStoreTest < Minitest::Test
 
   def build_store(max_keys:)
     Boto::Plugins::RateLimit::MemoryStore.new(clock: -> { @now }, max_keys: max_keys)
+  end
+
+  def allocations_of
+    before = GC.stat(:total_allocated_objects)
+    yield
+    GC.stat(:total_allocated_objects) - before
   end
 end
