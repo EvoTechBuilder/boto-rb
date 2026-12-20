@@ -191,7 +191,7 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   [s3|r2]` escreve o `config/storage.yml`, as linhas `app.storage` dos
   ambientes e as gems no Gemfile do projeto)
   (`oidc-login <projeto> <provedor>`: `Sessions::Start`, `Callback` e
-  `Destroy` com testes que usam um dublê do helper `oidc`; recusa projeto sem
+  `Destroy` (`POST /logout`, que um formulário manda) com testes que usam um dublê do helper `oidc`; recusa projeto sem
   `boto-rb-oidc` no Gemfile, sem `:sessions` ou sem `:oidc`; o callback tem
   `code` e `error` opcionais e volta ao login interativo num
   `Boto::Oidc::InteractionRequired`; propostas 0073 e 0077)
@@ -264,7 +264,10 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   avisa sobre cada `weakened_options` dos provedores do `:oidc`, inclusive
   `HS*` em `algorithms` (monta o
   plugin sem `start`) e sobre `<form>` cuja action é a rota de login
-  (`/login...`, barrado pelo `form-action 'self'`);
+  (`/login...`, barrado pelo `form-action 'self'`); a configuração de
+  produção é avaliada pela `Workspace::ProductionConfig`, que completa uma
+  chave do `plugin.env.fetch` ausente com os `.env` de development do
+  projeto e da raiz e avisa quais chaves vieram deles (proposta 0078);
   avisa sobre `config/master.key` que o git não ignora e credentials que a
   chave local não abre; falha com `config/storage.yml` em library ou spa,
   estrutura ou `Mirror` inválidos, tipo de serviço sem a gem declarada e
@@ -473,7 +476,10 @@ boto/
   `{ redirect }` (`null` no navegador, que esconde o `Location`). Para fora
   do site, só um objeto com `boto_redirect_location` (o
   `Boto::OAuth2::ExternalUrl`), mandado sem o `SCRIPT_NAME`; uma String
-  externa segue recusada.
+  externa segue recusada. Num `POST`/`PUT`/`PATCH`/`DELETE` que prefere
+  HTML, o redirect para fora vira a página de saída (`Boto::App::ExitPage`:
+  200 com `meta refresh` e link, `no-store`), porque o `form-action 'self'`
+  também confere o redirect de um formulário (proposta 0078).
 - **Formulário HTML** (proposta 0066): `body Schema, form: true` aceita
   `application/x-www-form-urlencoded` além de JSON (`Boto::FormBody`, mesma
   coerção e 422, 400 malformado, 413 acima de 1 MiB), reaproveita o
@@ -726,7 +732,10 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   - `protect_from_forgery` -> `:csrf`: plugin de endpoint (como o `:auth`),
     exige o `:sessions` antes; token por sessão, mascarado, no header
     `X-CSRF-Token` ou no campo `authenticity_token`, validado em todo método
-    que altera estado, mais checagem do header `Origin`. As ações em
+    que altera estado, mais checagem do header `Origin`. Sessão sem token
+    (nova, expirada, limpa) recebe o 403 com `x-boto-csrf: session`, e o
+    runtime da `boto-rb-web` recarrega a página (só se ela tem mais de 10 s;
+    proposta 0078). As ações em
     `/_boto/web` passam pela pilha da view, então valem para elas.
   - `http_basic_authenticate_with` -> `:auth, strategy: :basic`;
     `authenticate_with_http_token` -> `strategy: :bearer`. Também `:jwt`,
@@ -929,7 +938,10 @@ planos em `docs/plans/`.
   (proposta 0076, plano concluído) e o OIDC e OAuth 2.0 (proposta 0073,
   plano concluído: `boto-rb-oauth2` e `boto-rb-oidc`) com a conformidade
   com o OpenID Connect Core (proposta 0077, plano concluído; conformance
-  suite local verde nos planos Basic, Config e Form Post RP).
+  suite local verde nos planos Basic, Config e Form Post RP) e o logout e a
+  sessão expirada num projeto web com OIDC (proposta 0078, plano concluído:
+  página de saída, `x-boto-csrf`, logout em `POST`, chaves de development
+  no `boto check`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

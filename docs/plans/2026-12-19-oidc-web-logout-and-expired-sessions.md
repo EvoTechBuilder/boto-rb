@@ -1,6 +1,6 @@
 # Plano: logout e sessão expirada no projeto web com OIDC
 
-Status: aprovado para execução. Proposta:
+Status: concluído (2026-12-20). Suíte completa verde com YJIT ligado e desligado; o teste de alocação do redirect externo por GET ficou em 15 antes e depois, e o caminho do request aceito não mudou (sem benchmark). Desvio: o recarregamento do runtime ficou em duas linhas no `send`, com a página carregada há mais de 10 s no lugar do `sessionStorage`, e o orçamento subiu para 17 KB (decisão do usuário). Spike refeito sem o contorno do `form-action`: logout e recarregamento conferidos no navegador. Proposta:
 [0078](../proposals/0078-oidc-web-logout-and-expired-sessions.md).
 
 ## Objetivo
