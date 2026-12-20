@@ -63,6 +63,13 @@ module RedirectShop
     def call = redirect_to(RedirectShop::Target.new(boto_redirect_location: "https://idp.example/login"))
   end
 
+  class Quit < Boto::Endpoint
+    post "/quit"
+    redirects
+
+    def call = redirect_to(RedirectShop::Target.new(boto_redirect_location: "https://idp.example/logout"))
+  end
+
   class Leave < Boto::Endpoint
     post "/leave"
     redirects
@@ -77,6 +84,10 @@ end
 
 module Boto
   class EndpointRedirectTest < Minitest::Test
+    EXTERNAL_REDIRECT_ALLOCATIONS = 15
+    WARMUP_RUNS = 50
+    ALLOCATION_WINDOWS = 2
+
     def test_redirect_to_answers_303_with_location_by_default
       response = Rack::MockRequest.new(app_for("production")).get("/board")
 
@@ -215,7 +226,76 @@ module Boto
       assert_equal "https://idp.example", redirect.location
     end
 
+    def test_form_post_html_to_outside_answers_an_exit_page
+      response = Rack::MockRequest.new(app_for("production")).post("/quit", "HTTP_ACCEPT" => "text/html")
+
+      assert_equal 200, response.status
+      assert_nil response.headers["location"]
+      assert_includes response.body, %(<meta http-equiv="refresh" content="0; url=https://idp.example/logout">)
+    end
+
+    def test_get_html_to_outside_keeps_the_redirect
+      response = Rack::MockRequest.new(app_for("production")).get("/outside", "HTTP_ACCEPT" => "text/html")
+
+      assert_equal 303, response.status
+      assert_equal "https://idp.example/login", response.headers["location"]
+    end
+
+    def test_form_post_json_to_outside_keeps_the_redirect
+      response = Rack::MockRequest.new(app_for("production")).post("/quit", "HTTP_ACCEPT" => "application/json")
+
+      assert_equal 303, response.status
+      assert_equal "https://idp.example/logout", response.headers["location"]
+    end
+
+    def test_form_post_html_to_the_site_keeps_the_redirect
+      response = Rack::MockRequest.new(app_for("production")).post("/login", "HTTP_ACCEPT" => "text/html")
+
+      assert_equal 303, response.status
+      assert_equal "/board", response.headers["location"]
+    end
+
+    def test_form_post_html_to_outside_keeps_the_set_cookie_on_the_exit_page
+      response = Rack::MockRequest.new(app_for("production")).post("/leave", "HTTP_ACCEPT" => "text/html")
+
+      assert_equal 200, response.status
+      assert_includes response.body, "https://idp.example/logout"
+      assert_includes Array(response.headers["set-cookie"]).first, "session_token=abc"
+    end
+
+    def test_every_unsafe_method_answers_an_exit_page
+      redirect = Boto::Endpoint::Redirect.new(location: RedirectShop::Target.new(boto_redirect_location: "https://idp.example"),
+                                              status: 303)
+
+      %w[POST PUT PATCH DELETE].each do |method|
+        env = { "REQUEST_METHOD" => method, "HTTP_ACCEPT" => "text/html" }
+        status, headers, = Boto::App::ResponseBuilder.redirect_response(redirect, env)
+
+        assert_equal 200, status, method
+        assert_nil headers["location"], method
+      end
+    end
+
+    def test_external_get_redirect_allocates_the_same_objects_per_request
+      application = app_for("production")
+      env = Rack::MockRequest.env_for("/outside")
+
+      assert_equal EXTERNAL_REDIRECT_ALLOCATIONS, measure_allocations { application.call(env) }
+    end
+
     private
+
+    def allocations
+      before = GC.stat(:total_allocated_objects)
+      yield
+      GC.stat(:total_allocated_objects) - before
+    end
+
+    # The first run of a measured line allocates a harness object, so the window is repeated and the last run is kept.
+    def measure_allocations(&)
+      WARMUP_RUNS.times(&)
+      Array.new(ALLOCATION_WINDOWS) { allocations(&) }.last
+    end
 
     def bind(env_name)
       RedirectShop.bind_app(Boto::ProjectContext.new(name: "redirect", env_name: env_name, env: nil))

@@ -6,6 +6,8 @@ module Boto
     module ResponseBuilder
       LOCATION_HEADER = "location"
       SCRIPT_NAME_KEY = "SCRIPT_NAME"
+      REQUEST_METHOD_KEY = "REQUEST_METHOD"
+      UNSAFE_METHODS = %w[POST PUT PATCH DELETE].freeze
 
       module_function
 
@@ -20,7 +22,15 @@ module Boto
       # The Location carries the SCRIPT_NAME the request came in under: a gateway mounts the project under /<name>.
       # An external location is sent as it is, since it does not live under the project.
       def redirect_response(redirect, env)
+        return ExitPage.response(redirect.location) if exit_page?(redirect, env)
+
         [redirect.status, { LOCATION_HEADER => redirect_location(redirect, env) }, []]
+      end
+
+      # A redirect of a form submit to another origin is blocked by form-action 'self', so an HTML request gets a page.
+      def exit_page?(redirect, env)
+        redirect.external && UNSAFE_METHODS.include?(env[REQUEST_METHOD_KEY]) &&
+          HtmlPreference.html?(env[HtmlPreference::ACCEPT_KEY])
       end
 
       def redirect_location(redirect, env)
