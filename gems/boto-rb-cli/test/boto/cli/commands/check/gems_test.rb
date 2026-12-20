@@ -69,6 +69,25 @@ class Boto::CLI::CheckGemsTest < Minitest::Test
     end
   end
 
+  def test_missing_key_in_every_file_gets_a_hint
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => EMPTY_GEMFILE })
+      write(cwd, "apps/orders/config/plugins.rb", <<~RUBY)
+        Boto::Plugin.configure do |plugin|
+          plugin.use :cors, origins: [plugin.env.fetch("BOTO_CHECK_TEST_HINT_KEY")]
+        end
+      RUBY
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 1, status
+      assert_includes err, "apps/orders/config could not be evaluated: key not found: \"BOTO_CHECK_TEST_HINT_KEY\""
+      assert_includes err, "Set it, or read it in a lambda (-> { plugin.env.fetch(\"BOTO_CHECK_TEST_HINT_KEY\") })"
+    end
+  end
+
   def test_gem_checks_do_not_run_without_project_or_root_gemfiles
     Dir.mktmpdir do |cwd|
       write_solution(cwd)

@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "stringio"
-
 module Boto
   module CLI
     module Gemfiles
@@ -16,6 +14,7 @@ module Boto
         INDENT = "  "
         OUT_OF_DATE_MESSAGE = "Gemfile.projects is out of date with the projects' Gemfiles (run `boto bundle`):"
         EVALUATION_MESSAGE = "%<path>s could not be evaluated: %<message>s"
+        KEY_HINT = "Set it, or read it in a lambda (-> { plugin.env.fetch(\"%<key>s\") }) where the option accepts one."
         UNDECLARED_MESSAGE = "%<path>s uses :%<plugin>s from \"%<gem>s\", which %<gemfile>s does not declare " \
                              "(nor its refs).\nAdd `gem \"%<gem>s\"` to %<gemfile>s and run `boto bundle`."
 
@@ -64,11 +63,17 @@ module Boto
         end
 
         def configuration(name)
-          # The boot's own warnings would repeat the ones boto check prints.
-          Boto::Boot.new(@plan, root: @root, warn_output: StringIO.new).configuration(name, env_name: PRODUCTION)
+          Workspace::ProductionConfig.new(@plan, root: @root).configuration(name).config
         rescue StandardError => e
-          raise EvaluationFailed, format(EVALUATION_MESSAGE, path: File.join(@plan.project(name).path, CONFIG_DIR),
-                                                             message: e.message)
+          raise EvaluationFailed, evaluation_message(name, e)
+        end
+
+        def evaluation_message(name, error)
+          message = format(EVALUATION_MESSAGE, path: File.join(@plan.project(name).path, CONFIG_DIR),
+                                               message: error.message)
+          return message unless error.is_a?(KeyError)
+
+          "#{message}\n#{format(KEY_HINT, key: error.key)}"
         end
 
         def undeclared_plugins(name, config)
