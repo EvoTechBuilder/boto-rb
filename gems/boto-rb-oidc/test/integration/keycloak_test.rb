@@ -158,6 +158,8 @@ class KeycloakTest < Minitest::Test
     oidc.complete(:corp, **Rack::Utils.parse_query(URI(returned).query).transform_keys(&:to_sym))
     oidc.sign_in
     refresh_token = session.dig("boto.oidc", "tokens", "refresh_token")
+    # The same refresh works before the sign out, so the refusal below comes from the revocation.
+    assert plugin.slot(:corp).loaded.token_request.refresh(refresh_token:)
 
     oidc.sign_out(provider: :corp)
 
