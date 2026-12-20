@@ -23,6 +23,11 @@ module Boto
       LIVE_BODY = '{"status":"ok"}'
       DRAINING_BODY = '{"status":"fail"}'
       DEFAULT_TIMEOUT = 1
+      DEFAULT_CACHE = 1
+      MONOTONIC_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
+
+      # Raised inside a check fiber that outlived the deadline; the fiber's ensure blocks still run.
+      class CheckStopped < Exception; end # rubocop:disable Lint/InheritException
 
       def attach(app)
         @app = app
@@ -45,11 +50,16 @@ module Boto
 
       private
 
-      def configure(checks: {}, timeout: DEFAULT_TIMEOUT, error_output: $stderr)
+      def configure(checks: {}, timeout: DEFAULT_TIMEOUT, cache: DEFAULT_CACHE, clock: MONOTONIC_CLOCK,
+                    error_output: $stderr)
         @checks = validate_checks(checks)
         @timeout = validate_timeout(timeout)
+        @cache = validate_cache(cache)
+        @clock = clock
         @error_output = error_output
         @draining = false
+        @cache_until = nil
+        @cached_checks = nil
       end
 
       def probe?(env)
@@ -63,9 +73,18 @@ module Boto
       def ready_response
         return json_response(HTTP_UNAVAILABLE, DRAINING_BODY) if @draining
 
-        checks = run_checks
+        checks = cached_checks
         healthy = !checks.value?(STATUS_FAIL)
         json_response(healthy ? HTTP_OK : HTTP_UNAVAILABLE, ready_body(healthy, checks))
+      end
+
+      # Within the cache window, the last run's results are reused; the window opens when a run starts.
+      def cached_checks
+        # A request that arrives while the first run is still going has nothing cached yet, so it runs its own.
+        return @cached_checks if @cached_checks && now < @cache_until
+
+        @cache_until = now + @cache
+        @cached_checks = run_checks
       end
 
       def ready_body(healthy, checks)
@@ -91,9 +110,22 @@ module Boto
       def run_checks_on_fibers
         deadline = now + @timeout
         results = Thread::Queue.new
-        @checks.each { |name, check| Fiber.schedule { results << [name, check_status(name, check)] } }
+        # Fiber.schedule gives nil for a fiber that already finished, so only the live ones are kept.
+        fibers = @checks.filter_map { |name, check| Fiber.schedule { run_check_fiber(results, name, check) } }
         statuses = collect_statuses(results, deadline)
+        stop_unfinished(fibers)
         @checks.to_h { |name, _check| [name, statuses.fetch(name) { timeout_status(name) }] }
+      end
+
+      def run_check_fiber(results, name, check)
+        results << [name, check_status(name, check)]
+      rescue CheckStopped
+        nil
+      end
+
+      # Fiber#raise hangs on a fiber parked by the scheduler; the scheduler's raise is what Async::Task#cancel uses.
+      def stop_unfinished(fibers)
+        fibers.each { |fiber| Fiber.scheduler.raise(fiber, CheckStopped) if fiber.alive? }
       end
 
       def collect_statuses(results, deadline)
@@ -136,7 +168,7 @@ module Boto
       end
 
       def now
-        Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        @clock.call
       end
 
       def validate_checks(checks)
@@ -160,6 +192,12 @@ module Boto
         return timeout if timeout.is_a?(Numeric) && timeout.positive?
 
         raise ArgumentError, "health: timeout must be a positive number, got #{timeout.inspect}"
+      end
+
+      def validate_cache(cache)
+        return cache if cache.is_a?(Numeric) && !cache.negative?
+
+        raise ArgumentError, "health: cache must be a number of seconds >= 0, got #{cache.inspect}"
       end
     end
   end

@@ -36,8 +36,9 @@ module Boto
         @error_output = StringIO.new
       end
 
-      def health(checks: {}, timeout: 1)
-        Boto::Plugins::Health.new(env_name: "production", checks: checks, timeout: timeout, error_output: @error_output)
+      def health(checks: {}, timeout: 1, **)
+        Boto::Plugins::Health.new(env_name: "production", checks: checks, timeout: timeout,
+                                  error_output: @error_output, **)
       end
 
       def app(plugins: [health], namespace: HealthFakes::Shop, env_name: "production")
@@ -180,6 +181,64 @@ module Boto
         assert_equal 200, res.status
         assert_equal({ "db" => "ok", "redis" => "ok" }, json(res.body)["checks"])
         assert_operator elapsed, :<, 0.18
+      end
+
+      def test_results_are_reused_within_the_cache_window
+        runs = 0
+        time = [0.0]
+        application = app(plugins: [health(cache: 1, clock: -> { time[0] },
+                                           checks: { db: -> { runs += 1 } })])
+        assert_equal 200, get(application, "/health/ready").status
+        assert_equal 200, get(application, "/health/ready").status
+        assert_equal 1, runs
+      end
+
+      def test_checks_run_again_after_the_cache_window
+        runs = 0
+        time = [0.0]
+        application = app(plugins: [health(cache: 1, clock: -> { time[0] },
+                                           checks: { db: -> { runs += 1 } })])
+        get(application, "/health/ready")
+        time[0] = 1.5
+        get(application, "/health/ready")
+        assert_equal 2, runs
+      end
+
+      def test_request_during_the_first_run_runs_its_own_checks
+        application = app(plugins: [health(checks: { db: -> { sleep 0.05 } })])
+        statuses = Sync do
+          requests = Array.new(2) { Async { get(application, "/health/ready").status } }
+          requests.map(&:wait)
+        end
+        assert_equal [200, 200], statuses
+      end
+
+      def test_cache_zero_runs_the_checks_on_every_request
+        runs = 0
+        application = app(plugins: [health(cache: 0, clock: -> { 0.0 }, checks: { db: -> { runs += 1 } })])
+        3.times { get(application, "/health/ready") }
+        assert_equal 3, runs
+      end
+
+      def test_cache_must_be_a_number_of_seconds_not_negative
+        assert_raises(ArgumentError) { health(cache: -1) }
+        assert_raises(ArgumentError) { health(cache: "1") }
+      end
+
+      def test_check_still_running_past_the_deadline_is_stopped_before_the_response
+        ensured = []
+        slow = lambda do
+          sleep 1
+        ensure
+          ensured << :slow
+        end
+        application = app(plugins: [health(timeout: 0.1, checks: { slow: slow })])
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        res = Sync { get(application, "/health/ready") }
+        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+        assert_equal 503, res.status
+        assert_equal [:slow], ensured
+        assert_operator elapsed, :<, 0.5
       end
 
       def test_slow_check_times_out_under_a_fiber_scheduler
