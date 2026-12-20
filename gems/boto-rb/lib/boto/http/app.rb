@@ -53,7 +53,8 @@ module Boto
     VERSION_MISSING_MESSAGE = "api_version :%<name>s has no endpoints (found: %<found>s)"
     VERSION_PREFIX_MESSAGE = "route %<path>s already starts with %<prefix>s; the folder adds it, declare %<rest>s"
 
-    attr_reader :title, :services, :frontends, :port, :env, :upload_max_size
+    # client_ip: the Boto::ClientIp of the app, the :rate_limit's rule when it has its own, else the project's.
+    attr_reader :title, :services, :frontends, :port, :env, :upload_max_size, :client_ip
 
     def_delegator :@stream_response, :observer, :stream_observer
     def_delegator :@stream_response, :observer=, :stream_observer=
@@ -65,6 +66,7 @@ module Boto
     # api_versions: the options of each `app.api_version` declaration, by version name.
     # upload_max_size: the largest multipart body accepted. file_types: the TypeRegistry that resolves file types.
     # fallback: a Rack app that answers the paths no route claims (a spa's static files); nil keeps the 404.
+    # client_ip_rule: the Boto::ClientIp of the project (app.trusted_proxies), unless the :rate_limit has its own.
     # streams: the SSE settings of the project (heartbeat, limits); the open streams are App#streams.
     # extensions: objects that add routes at boot (see Builder); extension_options: their raw settings, by name.
     # project_layout: the ProjectLayout of the project, for the extensions' folders (nil without a project).
@@ -75,6 +77,7 @@ module Boto
                    services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT,
                    fallback: nil, streams: Configuration::Streams::DEFAULTS,
+                   client_ip_rule: ClientIp.new(trusted_proxies: ClientIp::PRIVATE_NETWORKS),
                    extensions: NO_EXTENSIONS, extension_options: EMPTY, project_layout: nil, view_layers: EMPTY,
                    credentials: Credentials.empty(project: nil))
       @env_name = env_name
@@ -88,8 +91,9 @@ module Boto
       @on_error = method(:error_response)
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @plugin_wrapper = plugins.find { |plugin| plugin.respond_to?(:wrap_plugin) }
+      @client_ip = resolve_client_ip(plugins, client_ip_rule)
       @stream_response = StreamResponse.new(settings: streams, error_output: error_output,
-                                            client_ip: stream_client_ip(plugins))
+                                            client_ip: @client_ip)
       @endpoint_runner = EndpointRunner.new(upload_max_size: upload_max_size, file_types: file_types,
                                             stream_response: @stream_response, env_name: env_name)
       @entry_builder = EntryBuilder.new(
@@ -199,11 +203,10 @@ module Boto
 
     private
 
-    # The IP rule of the project's :rate_limit; without it the private networks count as proxies, so the visitors
-    # behind an ingress keep one limit each instead of sharing the ingress address.
-    def stream_client_ip(plugins)
+    # The :rate_limit's rule when it was given its own trusted_proxies; otherwise the project's (app.trusted_proxies).
+    def resolve_client_ip(plugins, configured)
       rate_limit = plugins.find { |plugin| plugin.respond_to?(:client_ip) }
-      rate_limit&.client_ip || ClientIp.new(trusted_proxies: ClientIp::PRIVATE_NETWORKS)
+      rate_limit&.client_ip || configured
     end
 
     def plugin_named?(plugins, name)

@@ -127,7 +127,7 @@ module Boto
                                                                                        namespace: namespace, plugins: config.plugins, middlewares: config.middlewares,
                                                                                        port: @ports[name], env: config.env, api_versions: config.api_versions,
                                                                                        upload_max_size: config.upload_max_size, file_types: config.file_type_registry,
-                                                                                       streams: config.streams, extensions: AppExtensions.all, extension_options: { web: config.web },
+                                                                                       streams: config.streams, client_ip_rule: config.client_ip_rule, extensions: AppExtensions.all, extension_options: { web: config.web },
                                                                                        project_layout: Boto::ProjectLayout.new(project, dir: project_dir(name)),
                                                                                        view_layers: ViewLayer.owners(project, solution: @solution, root: @root),
                                                                                        credentials: config.credentials)

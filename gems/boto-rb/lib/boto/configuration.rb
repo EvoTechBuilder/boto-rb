@@ -3,6 +3,7 @@
 # rack itself (not only its parts) declares the autoloads of Rack::Deflater and Rack::ETag, used by plugin.rack in config files.
 require "rack"
 require "rack/multipart"
+require "ipaddr"
 
 module Boto
   # Plugins declared by the config files of a project (config/plugins.rb and the environment files). Declarations
@@ -40,11 +41,15 @@ module Boto
     RACK_DUPLICATE_MESSAGE = "plugin.rack %<klass>s already declared (%<location>s)"
     RACK_NOT_DECLARED_MESSAGE = "plugin.rack %<klass>s is not declared"
     STORAGE_NAME_MESSAGE = "app.storage expects the name of a service in config/storage.yml, got %<value>s"
+    TRUSTED_PROXIES_LIST_MESSAGE = "trusted_proxies expects an Array of IP addresses or CIDR ranges"
+    TRUSTED_PROXY_MESSAGE = "trusted_proxies: %<value>s is not an IP address or CIDR range"
     # Tells "no argument" (a read) apart from an explicit nil, which is an invalid name.
     NOT_GIVEN = Object.new.freeze
     private_constant :NOT_GIVEN
 
     attr_reader :env_name, :env, :project_dir, :credentials
+    # The Boto::ClientIp of app.trusted_proxies (the private networks when the app does not declare any).
+    attr_reader :client_ip_rule
 
     # paths lists the config files in PHASES order; missing files are skipped.
     def self.load(paths, env_name:, env: nil, project_dir: nil, plugin_defaults: NO_PLUGIN_DEFAULTS,
@@ -91,6 +96,7 @@ module Boto
       @streams = Streams.new
       @web_options = {}.freeze
       @storage = nil
+      @client_ip_rule = ClientIp.new(trusted_proxies: ClientIp::PRIVATE_NETWORKS)
       @middlewares = MiddlewareList.new
       # nil outside a config file: the auto plugins are declared there, in the app phase.
       @phase = nil
@@ -178,6 +184,13 @@ module Boto
 
       ensure_not_built!
       @storage = validate_storage_name(name)
+      self
+    end
+
+    # app.trusted_proxies lists the proxies whose X-Forwarded-For counts, for the client IP of the whole project.
+    def trusted_proxies(list)
+      ensure_not_built!
+      @client_ip_rule = ClientIp.new(trusted_proxies: validate_trusted_proxies(list))
       self
     end
 
@@ -278,6 +291,23 @@ module Boto
       raise ArgumentError, format(STORAGE_NAME_MESSAGE, value: name.inspect) unless valid
 
       name.to_sym
+    end
+
+    # Each entry becomes an IPAddr (CIDR or single address); anything else is an error naming the entry.
+    def validate_trusted_proxies(list)
+      raise ArgumentError, TRUSTED_PROXIES_LIST_MESSAGE unless list.is_a?(Array)
+
+      list.map do |entry|
+        trusted_proxy_range(entry) || raise(ArgumentError, format(TRUSTED_PROXY_MESSAGE, value: entry.inspect))
+      end
+    end
+
+    def trusted_proxy_range(entry)
+      return entry if entry.is_a?(IPAddr)
+
+      IPAddr.new(entry) if entry.is_a?(String)
+    rescue IPAddr::Error
+      nil
     end
 
     def build_plugins
