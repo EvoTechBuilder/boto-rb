@@ -21,6 +21,7 @@ class KeycloakTest < Minitest::Test
   APP_HOME = "https://app.test/bye"
   ANA = "ana"
   ANA_PASSWORD = "ana-test-password"
+  EXIT_PAGE_REFRESH = /<meta http-equiv="refresh" content="0; url=([^"]+)">/
 
   # The user's browser at Keycloak: it keeps the cookies Keycloak sets and follows the redirects that stay there.
   class Browser
@@ -125,6 +126,22 @@ class KeycloakTest < Minitest::Test
     end_session = location_of(response)
     assert end_session.start_with?("#{issuer}/protocol/openid-connect/logout")
     assert_equal APP_HOME, query_of(response)["post_logout_redirect_uri"]
+    assert_equal APP_HOME, @browser.open(end_session)
+    assert_nil me(app, cookie_of(response))
+  end
+
+  # The browser's form submit gets the exit page: its meta refresh is the end_session URL, which form-action does not
+  # check, and following it ends the Keycloak session as the redirect does.
+  def test_logout_from_an_html_form_goes_to_keycloak_through_the_exit_page
+    app = start_oidc_app(providers: { corp: corp_options })
+    cookie = sign_in_cookie(app, get(app, "/login/corp"))
+
+    response = Rack::MockRequest.new(app).post("/logout/corp?#{URI.encode_www_form(return_to: '/bye')}",
+                                               "HTTP_COOKIE" => cookie, "HTTP_ACCEPT" => "text/html")
+
+    assert_equal 200, response.status
+    end_session = CGI.unescapeHTML(response.body[EXIT_PAGE_REFRESH, 1].to_s)
+    assert end_session.start_with?("#{issuer}/protocol/openid-connect/logout")
     assert_equal APP_HOME, @browser.open(end_session)
     assert_nil me(app, cookie_of(response))
   end
