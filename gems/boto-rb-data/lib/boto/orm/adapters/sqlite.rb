@@ -118,6 +118,10 @@ module Boto
           !@database.closed?
         end
 
+        def idle_transaction?
+          !@database.transaction_active?
+        end
+
         private
 
         def collect_rows(sql, binds, decoders)

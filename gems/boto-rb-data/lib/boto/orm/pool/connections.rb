@@ -33,7 +33,7 @@ module Boto
         end
 
         def checkin(adapter)
-          discard(adapter) unless @mutex.synchronize { keep?(adapter) }
+          discard(adapter) unless reusable?(adapter) && @mutex.synchronize { keep?(adapter) }
         end
 
         def close
@@ -49,6 +49,11 @@ module Boto
         end
 
         private
+
+        # A connection left inside a transaction is closed, not handed to the next checkout with the open work.
+        def reusable?(adapter)
+          adapter.alive? && adapter.idle_transaction?
+        end
 
         # Under the mutex. A closed pool keeps nothing; otherwise the oldest waiter gets it before the idle list.
         def keep?(adapter)

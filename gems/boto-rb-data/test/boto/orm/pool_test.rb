@@ -73,6 +73,23 @@ class SqlitePoolTest < Minitest::Test
     @pool.disconnect
     FileUtils.remove_entry(@dir)
   end
+
+  def test_connection_left_in_a_transaction_is_discarded
+    adapter = @pool.with_connection do |connection|
+      connection.execute("BEGIN")
+      connection
+    end
+
+    refute_predicate adapter, :alive?
+    assert_equal 0, @pool.stats[:in_use]
+    refute_same adapter, @pool.with_connection { _1 }
+  end
+
+  def test_idle_connection_is_kept_for_the_next_checkout
+    adapter = @pool.with_connection { _1 }
+
+    assert_same adapter, @pool.with_connection { _1 }
+  end
 end
 
 class PoolOptionsTest < Minitest::Test
@@ -166,5 +183,25 @@ class PostgresPoolTest < Minitest::Test
     cleanup = Boto::Orm.connect(postgres_url_or_skip, size: 1)
     cleanup.execute("DROP TABLE IF EXISTS pool_items")
     cleanup.disconnect
+  end
+end
+
+class PostgresIdleTransactionTest < Minitest::Test
+  def setup
+    @pool = Boto::Orm.connect(postgres_url_or_skip, size: 2)
+  end
+
+  def teardown
+    @pool&.disconnect
+  end
+
+  def test_connection_left_in_a_transaction_is_discarded
+    adapter = @pool.with_connection do |connection|
+      connection.execute("BEGIN")
+      connection
+    end
+
+    refute_predicate adapter, :alive?
+    refute_same adapter, @pool.with_connection { _1 }
   end
 end

@@ -26,6 +26,10 @@ class PoolFairnessTest < Minitest::Test
       @alive
     end
 
+    def idle_transaction?
+      true
+    end
+
     def close
       @closed = true
     end

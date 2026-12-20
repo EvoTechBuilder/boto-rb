@@ -70,6 +70,10 @@ module Boto
           !@connection.finished? && @connection.status == PG::CONNECTION_OK
         end
 
+        def idle_transaction?
+          @connection.transaction_status == PG::PQTRANS_IDLE
+        end
+
         private
 
         def collect_rows(sql, binds, decoders)
