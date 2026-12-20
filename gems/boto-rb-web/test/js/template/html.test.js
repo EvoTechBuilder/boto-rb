@@ -26,6 +26,22 @@ test("attr leaves out javascript: links, whatever the case and the spaces", () =
   assert.equal(attr("data-link", "javascript:ok"), ' data-link="javascript:ok"');
 });
 
+test("attr leaves out vbscript: and data: on every URL attribute", () => {
+  for (const name of ["href", "src", "action", "formaction", "poster", "xlink:href"]) {
+    assert.equal(attr(name, "vbscript:x"), "", name);
+    assert.equal(attr(name, " JaVa\u0001Script:x"), "", name);
+    assert.equal(attr(name, "data:text/html,x"), "", name);
+    assert.equal(attr(name, "https://loja.test"), ` ${name}="https://loja.test"`, name);
+  }
+});
+
+test("attr allows data:image/ only in src", () => {
+  assert.equal(attr("src", "data:image/png;base64,AA"), ' src="data:image/png;base64,AA"');
+  for (const name of ["href", "action", "formaction", "poster", "xlink:href"]) {
+    assert.equal(attr(name, "data:image/png;base64,AA"), "", name);
+  }
+});
+
 test("boolAttr follows Ruby truthiness: only nil and false leave the name out", () => {
   assert.equal(boolAttr("disabled", true), " disabled");
   assert.equal(boolAttr("disabled", 0), " disabled");

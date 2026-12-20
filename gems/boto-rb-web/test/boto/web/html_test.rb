@@ -18,6 +18,27 @@ class HtmlTest < Minitest::Test
     assert_equal %( href="/orders?q=1"), Html.attr("href", "/orders?q=1")
   end
 
+  def test_attr_leaves_out_a_url_scheme_that_runs_code_on_every_url_attribute
+    urls = ["javascript:x", "vbscript:x", "data:text/html,x", " JaVa\u0001Script:x"]
+    %w[href src action formaction poster xlink:href].each do |name|
+      urls.each do |url|
+        assert_equal "", Html.attr(name, url), "#{name} with #{url}"
+      end
+    end
+  end
+
+  def test_attr_allows_a_data_image_only_in_src
+    assert_equal %( src="data:image/png;base64,AA"), Html.attr("src", "data:image/png;base64,AA")
+    %w[href action formaction poster xlink:href].each do |name|
+      assert_equal "", Html.attr(name, "data:image/png;base64,AA"), name
+    end
+  end
+
+  def test_attr_keeps_urls_that_are_not_schemes_to_run_code
+    assert_equal %( action="/pedidos"), Html.attr("action", "/pedidos")
+    assert_equal %( data-link="javascript:ok"), Html.attr("data-link", "javascript:ok")
+  end
+
   def test_bool_attr_is_a_presence
     assert_equal " disabled", Html.bool_attr("disabled", true)
     assert_equal "", Html.bool_attr("disabled", nil)

@@ -4,7 +4,9 @@ import { R } from "./ruby.js";
 
 const ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const LOCALS_ESCAPES = { "'": "&#39;", "&": "&amp;", "<": "&lt;", ">": "&gt;" };
-const URL_ATTRIBUTES = ["href", "src"];
+const URL_ATTRIBUTES = ["href", "src", "action", "formaction", "poster", "xlink:href"];
+const UNSAFE_URL = /^(?:javascript|vbscript|data):/i;
+const IMAGE_DATA_URL = /^data:image\//i;
 
 const isNil = (x) => x === null || x === undefined;
 
@@ -13,11 +15,15 @@ export const str = (x) => R.str(x);
 export const esc = (x) => str(x).replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
 // The browser drops control characters and spaces before reading the scheme ("\u0001javascript:" runs).
-const unsafeUrl = (value) => /^javascript:/i.test(str(value).replace(/[\x00-\x20]/g, ""));
+// data:image/ is only allowed in src.
+const unsafeUrl = (name, value) => {
+  const url = str(value).replace(/[\x00-\x20]/g, "");
+  return UNSAFE_URL.test(url) && !(name === "src" && IMAGE_DATA_URL.test(url));
+};
 
 export function attr(name, value) {
   if (isNil(value) || value === false) return "";
-  if (URL_ATTRIBUTES.includes(name) && unsafeUrl(value)) return "";
+  if (URL_ATTRIBUTES.includes(name) && unsafeUrl(name, value)) return "";
 
   return ` ${name}="${esc(value)}"`;
 }

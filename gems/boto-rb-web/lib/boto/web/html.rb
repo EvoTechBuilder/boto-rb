@@ -8,7 +8,9 @@ module Boto
   module Web
     # The HTML the server writes. Each attribute helper returns the text with its leading space, or "" to omit it.
     module Html
-      URL_ATTRIBUTES = %w[href src].freeze
+      URL_ATTRIBUTES = %w[href src action formaction poster xlink:href].freeze
+      UNSAFE_URL = /\A(?:javascript|vbscript|data):/i
+      IMAGE_DATA_URL = %r{\Adata:image/}i
       LOCALS_ENTITIES = { "'" => "&#39;", "&" => "&amp;", "<" => "&lt;", ">" => "&gt;" }.freeze
 
       module_function
@@ -24,7 +26,7 @@ module Boto
 
       def attr(name, value)
         return "" if value.nil? || value == false
-        return "" if URL_ATTRIBUTES.include?(name) && unsafe_url?(value)
+        return "" if URL_ATTRIBUTES.include?(name) && unsafe_url?(name, value)
 
         %( #{name}="#{escape(value)}")
       end
@@ -53,7 +55,11 @@ module Boto
       end
 
       # The browser drops control characters and spaces before reading the scheme ("\u0001javascript:" runs).
-      def unsafe_url?(value) = value.to_s.gsub(/[\x00-\x20]/, "").match?(/\Ajavascript:/i)
+      # data:image/ is only allowed in src.
+      def unsafe_url?(name, value)
+        url = value.to_s.gsub(/[\x00-\x20]/, "")
+        url.match?(UNSAFE_URL) && !(name == "src" && url.match?(IMAGE_DATA_URL))
+      end
 
       def plain(value)
         case value
