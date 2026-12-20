@@ -6,7 +6,7 @@ require "jwt"
 
 class Boto::Plugins::AuthIssueTest < Minitest::Test
   AUTH = Boto::Plugins::Auth
-  SECRET = "s3cret"
+  SECRET = "s3cret-for-tests-padded-to-32-bytes"
   SUBJECT_APP = ->(env) { [200, {}, [env[AUTH::PRINCIPAL_KEY][:sub]]] }
   FORBIDDEN_APP = ->(_env) { raise "app must not run when auth fails" }
 

@@ -5,8 +5,8 @@ require "rack/mock"
 
 class Boto::Plugins::AuthStrategiesTest < Minitest::Test
   AUTH = Boto::Plugins::Auth
-  SECRET = "s3cret"
-  OTHER_SECRET = "other"
+  SECRET = "s3cret-for-tests-padded-to-32-bytes"
+  OTHER_SECRET = "other-secret-padded-to-32-bytes-ok"
   OK_APP = ->(_env) { [200, {}, []] }
   FORBIDDEN_APP = ->(_env) { raise "app must not run when auth fails" }
 

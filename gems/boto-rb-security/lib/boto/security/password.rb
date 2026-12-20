@@ -11,8 +11,8 @@ module Boto
       DEFAULT_COST = { n: 2**15, r: 8, p: 1 }.freeze
       # Caps for costs read from a stored hash, so a forged hash cannot stall or exhaust the process.
       MAX_COST = { n: 2**20, r: 32, p: 16 }.freeze
-      # scrypt allocates about 128 * N * r bytes; the default needs 32 MiB.
-      MAX_MEMORY_BYTES = 64 * 1024 * 1024
+      # scrypt allocates about 128 * N * r bytes; the default needs 32 MiB, and 256 MiB admits N=2^17 with r=8.
+      MAX_MEMORY_BYTES = 256 * 1024 * 1024
       SCRYPT_BLOCK_BYTES = 128
       NO_PASSWORD = Object.new.freeze
       SALT_BYTES = 16

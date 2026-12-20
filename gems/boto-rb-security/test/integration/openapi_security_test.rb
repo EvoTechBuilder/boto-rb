@@ -74,7 +74,7 @@ class OpenAPISecurityTest < Minitest::Test
 
   def app
     config = Boto::Configuration.new(env_name: "production")
-                                .declare_plugin(:auth, strategy: :jwt, secret: "x", algorithms: ["HS256"])
+                                .declare_plugin(:auth, strategy: :jwt, secret: "x" * 32, algorithms: ["HS256"])
                                 .declare_plugin(:rate_limit, limit: 10, period: 60)
     Boto::App.new(namespace: OpenAPISecurityShop, plugins: config.plugins, env_name: "production",
                   error_output: StringIO.new)

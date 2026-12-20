@@ -5,7 +5,7 @@ require "jwt"
 require "rack/mock"
 
 class Boto::Authentication::JwtTest < Minitest::Test
-  SECRET = "s3cret-for-tests"
+  SECRET = "s3cret-for-tests-padded-to-32-bytes"
   ISSUER = "boto-issuer"
   AUDIENCE = "boto-api"
 
@@ -314,5 +314,34 @@ class Boto::Authentication::JwtTest < Minitest::Test
     verifier = rejecting.new(algorithms: ["HS256"], secret: SECRET)
 
     assert_nil verifier.call(bearer(hs256(valid_claims)))
+  end
+
+  def test_hs256_accepts_a_32_byte_secret_and_refuses_thirty_one
+    assert_raises(ArgumentError) { strategy(secret: "a" * 31).load! }
+    assert_instance_of Boto::Authentication::Jwt, strategy(secret: "a" * 32).tap(&:load!)
+  end
+
+  def test_hs512_requires_a_64_byte_secret
+    assert_raises(ArgumentError) { strategy(algorithms: ["HS512"], secret: "a" * 63).load! }
+    assert_instance_of Boto::Authentication::Jwt, strategy(algorithms: ["HS512"], secret: "a" * 64).tap(&:load!)
+  end
+
+  def test_several_hmac_algorithms_use_the_strongest_minimum
+    assert_raises(ArgumentError) { strategy(algorithms: %w[HS256 HS512], secret: "a" * 32).load! }
+    assert_instance_of Boto::Authentication::Jwt,
+                       strategy(algorithms: %w[HS256 HS512], secret: "a" * 64).tap(&:load!)
+  end
+
+  def test_short_secret_error_names_the_size_but_not_the_value
+    error = assert_raises(ArgumentError) { strategy(secret: "segredo-curto").load! }
+
+    assert_includes error.message, "32 bytes"
+    refute_includes error.message, "segredo-curto"
+  end
+
+  def test_lambda_secret_is_checked_when_loaded
+    verifier = strategy(secret: -> { "curto" })
+
+    assert_raises(ArgumentError) { verifier.load! }
   end
 end

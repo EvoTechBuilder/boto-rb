@@ -81,6 +81,14 @@ class Boto::Security::PasswordTest < Minitest::Test
     refute Boto::Security::Password.verify(PASSWORD, forge(2**20, 32, 1, salt, key))
   end
 
+  def test_verify_accepts_a_hash_with_n_2_17_and_r_8
+    cost = { n: 2**17, r: 8, p: 1 }
+    hash = Boto::Security::Password.hash(PASSWORD, cost: cost)
+
+    assert hash.start_with?("$scrypt$v1$131072$8$1$")
+    assert Boto::Security::Password.verify(PASSWORD, hash)
+  end
+
   def test_module_without_arguments_keeps_object_hash
     assert_kind_of Integer, Boto::Security::Password.hash
     assert({ Boto::Security::Password => true }[Boto::Security::Password])

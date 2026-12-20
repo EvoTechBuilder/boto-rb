@@ -11,6 +11,8 @@ module Boto
       PUBLIC_KEY_ISSUE_ERROR = "this :jwt verifies with a public key and cannot issue tokens; " \
                                "pass private_key: to Boto::Security::Token.issue"
       REQUIRED_CLAIMS = ["exp"].freeze
+      # Minimum secret size per HMAC algorithm (RFC 7518 section 3.2: the key is as long as the hash output).
+      MIN_SECRET_BYTES = { "HS256" => 32, "HS384" => 48, "HS512" => 64 }.freeze
       DEFAULT_REALM = "Boto"
       SECURITY_SCHEME = { "type" => "http", "scheme" => "bearer", "bearerFormat" => "JWT" }.freeze
 
@@ -85,7 +87,22 @@ module Boto
         value = Boto::Security::Secrets.resolve(secret)
         raise ArgumentError, "secret deve ser uma String não vazia" unless value.is_a?(String) && !value.empty?
 
+        check_secret_size(value)
         Boto::Security::Secrets.frozen_copy(value)
+      end
+
+      # Names only the size: the secret itself never reaches the message.
+      def check_secret_size(value)
+        minimum = required_secret_bytes
+        return if value.bytesize >= minimum
+
+        raise ArgumentError, "secret de :jwt deve ter pelo menos #{minimum} bytes " \
+                             "para os algoritmos #{@algorithms.join(', ')}"
+      end
+
+      # The strongest HMAC in the list sets the bar; without an HMAC algorithm there is no minimum.
+      def required_secret_bytes
+        @algorithms.filter_map { MIN_SECRET_BYTES[it] }.max || 0
       end
 
       def parse_public_key(key)

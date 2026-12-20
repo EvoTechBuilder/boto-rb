@@ -7,6 +7,7 @@ require "jwt"
 
 class Boto::Plugins::AuthTest < Minitest::Test
   AUTH = Boto::Plugins::Auth
+  JWT_SECRET = "s3cret-for-tests-padded-to-32-bytes"
   PRINCIPAL_APP = ->(env) { [200, {}, [env[AUTH::PRINCIPAL_KEY].inspect]] }
   FORBIDDEN_APP = ->(_env) { raise "app must not run when auth fails" }
 
@@ -58,7 +59,7 @@ class Boto::Plugins::AuthTest < Minitest::Test
 
   def test_jwt_and_signature_resolve_by_name
     assert_instance_of Boto::Authentication::Jwt,
-                       build(strategy: :jwt, algorithms: ["HS256"], secret: "s3cret").strategy
+                       build(strategy: :jwt, algorithms: ["HS256"], secret: JWT_SECRET).strategy
     assert_instance_of Boto::Authentication::Signature, build(strategy: :signature, secret: "s3cret").strategy
   end
 
@@ -109,7 +110,7 @@ class Boto::Plugins::AuthTest < Minitest::Test
 
   def test_jwt_subclass_return_value_becomes_the_principal
     strategy = Class.new(Boto::Authentication::Jwt) { def authenticate(claims) = { user: claims["sub"] } }
-    status, _headers, body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
+    status, _headers, body = build(strategy: strategy, algorithms: ["HS256"], secret: JWT_SECRET).call(
       jwt_env(valid_claims), PRINCIPAL_APP
     )
 
@@ -119,7 +120,7 @@ class Boto::Plugins::AuthTest < Minitest::Test
 
   def test_jwt_subclass_returning_nil_answers_401
     strategy = Class.new(Boto::Authentication::Jwt) { def authenticate(_claims) = nil }
-    status, _headers, _body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
+    status, _headers, _body = build(strategy: strategy, algorithms: ["HS256"], secret: JWT_SECRET).call(
       jwt_env(valid_claims), FORBIDDEN_APP
     )
 
@@ -129,7 +130,7 @@ class Boto::Plugins::AuthTest < Minitest::Test
   def test_expired_jwt_answers_401_without_calling_the_subclass
     calls = []
     strategy = Class.new(Boto::Authentication::Jwt) { define_method(:authenticate) { |claims| calls << claims } }
-    status, _headers, _body = build(strategy: strategy, algorithms: ["HS256"], secret: "s3cret").call(
+    status, _headers, _body = build(strategy: strategy, algorithms: ["HS256"], secret: JWT_SECRET).call(
       jwt_env(valid_claims("exp" => Time.now.to_i - 10)), FORBIDDEN_APP
     )
 
@@ -198,7 +199,7 @@ class Boto::Plugins::AuthTest < Minitest::Test
     { "sub" => "user-1", "exp" => Time.now.to_i + 60 }.merge(extra.transform_keys(&:to_s))
   end
 
-  def jwt_env(claims, secret: "s3cret")
+  def jwt_env(claims, secret: JWT_SECRET)
     env_with("Bearer #{JWT.encode(claims, secret, 'HS256')}")
   end
 end
