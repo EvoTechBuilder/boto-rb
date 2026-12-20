@@ -122,7 +122,7 @@ class Boto::CLI::GenerateOidcLoginTest < Minitest::Test
     declare_oidc
     enable_oidc
     plugins = File.join(@dir, PLUGINS_PATH)
-    File.write(plugins, File.read(plugins).sub("  plugin.use :sessions\n", ""))
+    File.write(plugins, File.read(plugins).sub(/  plugin\.use :sessions.*\n/, ""))
     error = assert_raises(Boto::CLI::Error) { generate(%w[oidc-login painel corp]) }
 
     assert_includes error.message, "has no :sessions"

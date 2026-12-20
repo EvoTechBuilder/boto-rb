@@ -6,6 +6,7 @@ Boto::Plugin.configure do |plugin|
   plugin.use :health
   plugin.use :hosts, allow: plugin.env.fetch("ALLOWED_HOSTS", "").split(",").reject(&:empty?)
   plugin.use :secure_headers
-  plugin.use :sessions
+  # verify: (a lambda over the session and its issue time) revokes sessions early.
+  plugin.use :sessions, expire_after: 8 * 3600, max_age: 24 * 3600
   plugin.use :csrf
 end

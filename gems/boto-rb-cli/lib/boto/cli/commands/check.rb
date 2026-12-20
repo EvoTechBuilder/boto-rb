@@ -31,6 +31,7 @@ module Boto
           warn_gateway_root(plan, names)
           warn_booted_endpoints(plan, names)
           warn_memory_pub_sub(plan, names)
+          warn_sessions_lifetime(plan, names)
           http_projects(plan, names).flat_map { endpoint_cookie_warnings(plan, it) }.each { err.puts it }
           warn_database_outside_http(plan, names)
           warn_project_lockfile(plan, names)
@@ -125,6 +126,14 @@ module Boto
 
         def warn_memory_pub_sub(plan, names)
           http_projects(plan, names).flat_map { memory_pub_sub_warnings(plan, it) }.each { err.puts it }
+        end
+
+        def warn_sessions_lifetime(plan, names)
+          http_projects(plan, names).flat_map { sessions_lifetime_warnings(plan, it) }.each { err.puts it }
+        end
+
+        def sessions_lifetime_warnings(plan, project)
+          Warnings::SessionsLifetime.new(project: project.name, configuration: configuration_for(plan, project.name)).warnings
         end
 
         def warn_database_outside_http(plan, names)

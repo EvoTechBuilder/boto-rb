@@ -8,6 +8,16 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
   include CheckCommandHelpers
 
   REMOVED_APP_USE = "Boto.configure do |app|\n  app.use :cors\nend\n"
+  SESSIONS_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :sessions
+    end
+  RUBY
+  SESSIONS_LIFETIME_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :sessions, expire_after: 8 * 3600
+    end
+  RUBY
 
   def test_app_use_fails_the_check
     Dir.mktmpdir do |cwd|
@@ -183,6 +193,33 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
 
       assert_equal 0, status
       assert_includes err, "apps/orders/src/endpoints/order.rb:2: Boto::LocalTime without time_zone"
+    end
+  end
+
+  def test_sessions_without_lifetime_warns_in_production_without_failing_the_check
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => SECURITY_GEMFILE })
+      write(cwd, "apps/orders/config/plugins.rb", SESSIONS_PLUGINS)
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_includes err, format(Boto::CLI::Warnings::SessionsLifetime::MESSAGE, project: "orders")
+    end
+  end
+
+  def test_sessions_with_lifetime_does_not_warn
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => SECURITY_GEMFILE })
+      write(cwd, "apps/orders/config/plugins.rb", SESSIONS_LIFETIME_PLUGINS)
+      sync_projects_gemfile(cwd)
+
+      _status, _out, err = check_result(cwd)
+
+      refute_includes err, "expire_after: nor max_age:"
     end
   end
 end
