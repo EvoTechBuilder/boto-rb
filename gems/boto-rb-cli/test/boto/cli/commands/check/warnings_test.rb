@@ -18,6 +18,21 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
       plugin.use :sessions, expire_after: 8 * 3600
     end
   RUBY
+  RATE_LIMIT_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :rate_limit, limit: 10, period: 60
+    end
+  RUBY
+  SIGNATURE_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :auth, strategy: :signature, secret: "s" * 32
+    end
+  RUBY
+  JWT_PLUGINS = <<~RUBY
+    Boto::Plugin.configure do |plugin|
+      plugin.use :auth, strategy: :jwt, algorithms: %w[HS256], secret: "s" * 32
+    end
+  RUBY
 
   def test_app_use_fails_the_check
     Dir.mktmpdir do |cwd|
@@ -220,6 +235,50 @@ class Boto::CLI::CheckWarningsTest < Minitest::Test
       _status, _out, err = check_result(cwd)
 
       refute_includes err, "expire_after: nor max_age:"
+    end
+  end
+
+  def test_rate_limit_in_memory_in_production_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => SECURITY_GEMFILE })
+      write(cwd, "apps/orders/config/plugins.rb", RATE_LIMIT_PLUGINS)
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      assert_includes err, format(Boto::CLI::Warnings::MemoryRateLimit::MESSAGE, project: "orders")
+    end
+  end
+
+  def test_signature_without_tolerance_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => SECURITY_GEMFILE })
+      write(cwd, "apps/orders/config/plugins.rb", SIGNATURE_PLUGINS)
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      message = format(Boto::CLI::Warnings::SignatureTolerance::MESSAGE, project: "orders", name: ":signature")
+      assert_includes err, message
+    end
+  end
+
+  def test_jwt_without_issuer_warns_without_failing
+    Dir.mktmpdir do |cwd|
+      write_solution(cwd)
+      write_gemfiles(cwd, { "apps/orders" => SECURITY_GEMFILE })
+      write(cwd, "apps/orders/config/plugins.rb", JWT_PLUGINS)
+      sync_projects_gemfile(cwd)
+
+      status, _out, err = check_result(cwd)
+
+      assert_equal 0, status
+      message = format(Boto::CLI::Warnings::JwtClaims::MESSAGE, project: "orders", name: ":jwt", claim: "issuer")
+      assert_includes err, message
     end
   end
 end
