@@ -40,6 +40,7 @@ module Boto
         @secure = validate_secure(secure)
         raise ArgumentError, "sessions: same_site: :none needs secure: true" if @same_site == :none && !@secure
 
+        @clock = clock
         @cipher = Boto::Security::SessionCipher.new(key: session_key, name: @cookie_name, clock: clock,
                                                     expire_after: @expire_after)
       end
@@ -61,12 +62,16 @@ module Boto
       def load_session(env)
         token = Rack::Request.new(env).cookies[@cookie_name]
         env[COOKIE_NAME_ENV] = @cookie_name
-        session = (token && @cipher.unseal(token)) || {}
+        session, _issued_at = (token && @cipher.unseal(token)) || [{}]
         env[SESSION_ENV] = env[RACK_SESSION_ENV] = session
       end
 
       def with_session_cookie(headers, session)
-        cookie = session.empty? ? cookie_line("", EXPIRED_MAX_AGE) : cookie_line(@cipher.seal(session), @expire_after)
+        cookie = if session.empty?
+                   cookie_line("", EXPIRED_MAX_AGE)
+                 else
+                   cookie_line(@cipher.seal(session, issued_at: @clock.now.to_i), @expire_after)
+                 end
         headers.merge(SET_COOKIE => append_cookie(headers[SET_COOKIE], cookie))
       end
 

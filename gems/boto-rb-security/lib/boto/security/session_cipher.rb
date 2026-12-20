@@ -16,19 +16,20 @@ module Boto
       STANDARD_BASE64 = "+/"
       URLSAFE_BASE64 = "-_"
 
-      def initialize(key:, name:, clock: Time, expire_after: nil)
+      def initialize(key:, name:, clock: Time, expire_after: nil, max_age: nil)
         @key = key
         @name = name
         @clock = clock
         @expire_after = expire_after
+        @max_age = max_age
       end
 
-      def seal(data)
+      def seal(data, issued_at:)
         cipher = OpenSSL::Cipher.new(ALGORITHM).encrypt
         cipher.key = @key
         iv = cipher.random_iv
         cipher.auth_data = @name
-        body = cipher.update(JSON.generate("d" => data, "x" => expires_at)) + cipher.final
+        body = cipher.update(JSON.generate("d" => data, "x" => expires_at, "i" => issued_at)) + cipher.final
         token = encode(iv + cipher.auth_tag + body)
         if token.bytesize > MAX_BYTES
           raise TooLarge,
@@ -38,13 +39,17 @@ module Boto
         token
       end
 
-      # Returns the session Hash, or nil when the value is forged, from another key or expired.
+      # Returns [session Hash, issued_at], or nil when the value is forged, from another key, expired or past max_age.
+      # issued_at is nil for a value sealed before the "i" field existed.
       def unseal(token)
         payload = decrypt(token)
         return unless payload.is_a?(Hash) && payload["d"].is_a?(Hash)
         return if expired?(payload["x"])
 
-        payload["d"]
+        issued_at = payload["i"]
+        return if past_max_age?(issued_at)
+
+        [payload["d"], issued_at]
       end
 
       private
@@ -52,6 +57,8 @@ module Boto
       def expires_at = @expire_after && (@clock.now.to_i + @expire_after)
 
       def expired?(expires_at) = !expires_at.nil? && @clock.now.to_i > expires_at
+
+      def past_max_age?(issued_at) = !@max_age.nil? && !issued_at.nil? && issued_at + @max_age < @clock.now.to_i
 
       def encode(raw) = [raw].pack("m0").tr(STANDARD_BASE64, URLSAFE_BASE64)
 
