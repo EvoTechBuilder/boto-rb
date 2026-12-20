@@ -5,12 +5,21 @@ require "async"
 require "async/http/internet"
 require "socket"
 require "stringio"
+require "timeout"
 
 class Boto::CLI::ServerTest < Minitest::Test
   HOST = "127.0.0.1"
   OK = [200, { "content-type" => "text/plain" }, ["done"]].freeze
   SLOW_SECONDS = 0.3
   SETTLE = 0.05
+  IO_TIMEOUT = 1
+  # The cut comes IO_TIMEOUT after the last byte; the bounds leave room for the reactor and the sleeps of the test.
+  CUT_EARLIEST = IO_TIMEOUT * 0.5
+  CUT_LATEST = 3
+  CLIENT_LIMIT = 5
+  POLL = 0.05
+  MIDWAY_REQUEST = "GET / HTTP/1.1\r\nHost: #{HOST}\r\n".freeze
+  FULL_REQUEST = "#{MIDWAY_REQUEST}\r\n".freeze
 
   # Records whether the app was told to drain, as Boto::App does.
   class DrainAwareApp
@@ -119,6 +128,37 @@ class Boto::CLI::ServerTest < Minitest::Test
     server.drain(delay: 0, timeout: 0.1)
   end
 
+  def test_io_timeout_cuts_a_client_that_stops_mid_headers
+    port = free_port
+    server = server_for(port, ->(_env) { OK }, io_timeout: IO_TIMEOUT)
+
+    server.run do
+      client = start_client(port, MIDWAY_REQUEST)
+      wait_until_done(client)
+      @data, @elapsed = client.value
+    ensure
+      server.drain(delay: 0, timeout: 1)
+    end
+
+    assert_cut_by_io_timeout(@elapsed)
+  end
+
+  def test_io_timeout_cuts_an_idle_keep_alive_connection
+    port = free_port
+    server = server_for(port, ->(_env) { OK }, io_timeout: IO_TIMEOUT)
+
+    server.run do
+      client = start_client(port, FULL_REQUEST)
+      wait_until_done(client)
+      @data, @elapsed = client.value
+    ensure
+      server.drain(delay: 0, timeout: 1)
+    end
+
+    assert_includes @data, "done"
+    assert_cut_by_io_timeout(@elapsed)
+  end
+
   def test_bound_port_serves_requests_once_run
     port = free_port
     outcome = {}
@@ -145,8 +185,32 @@ class Boto::CLI::ServerTest < Minitest::Test
 
   private
 
-  def server_for(port, app)
-    Boto::CLI::Server.new({ port => app }, host: HOST)
+  def server_for(port, app, **)
+    Boto::CLI::Server.new({ port => app }, host: HOST, **)
+  end
+
+  # A plain thread (no reactor) sends the bytes, then reads until the server closes: the value is what it got and
+  # how long the close took. The read is bounded, so a server that never cuts fails the test instead of hanging it.
+  def start_client(port, bytes)
+    Thread.new do
+      socket = TCPSocket.new(HOST, port)
+      started = monotonic_now
+      socket.write(bytes)
+      data = Timeout.timeout(CLIENT_LIMIT) { socket.read }
+      [data, monotonic_now - started]
+    ensure
+      socket&.close
+    end
+  end
+
+  # The reactor runs the server, so the test yields to it while the client thread works.
+  def wait_until_done(client)
+    sleep POLL while client.alive?
+  end
+
+  def assert_cut_by_io_timeout(elapsed)
+    assert_operator elapsed, :>=, CUT_EARLIEST
+    assert_operator elapsed, :<, CUT_LATEST
   end
 
   def free_port

@@ -11,7 +11,7 @@ module Boto
         PREPARE = "prepare"
         DEPLOY_HOST = "0.0.0.0"
         PRODUCTION_ENV = "production"
-        SERVICE_OPTION_KEYS = %i[shutdown_timeout drain_delay processes].freeze
+        SERVICE_OPTION_KEYS = %i[shutdown_timeout drain_delay processes io_timeout].freeze
         DEFAULT_PROCESSES = "auto"
         OPTIONS = [
           Option.new(key: :out, flags: %w[--out], argument: "DIR",
@@ -167,7 +167,7 @@ module Boto
           shutdown = { shutdown_timeout: options.fetch(:shutdown_timeout, Run::DEFAULT_SHUTDOWN_TIMEOUT),
                        drain_delay: options.fetch(:drain_delay, Run::DEFAULT_DRAIN_DELAY) }
           Server::ServiceLoop.check_shutdown!(**shutdown)
-          server = server_factory.call(apps_by_port, host: DEPLOY_HOST)
+          server = server_factory.call(apps_by_port, host: DEPLOY_HOST, io_timeout: io_timeout(options))
           Server::ServiceLoop.new(server: server, out: out, err: err,
                                   worker_pool_factory: worker_pool_factory, **shutdown)
         end
@@ -205,7 +205,12 @@ module Boto
           [name, "--host", DEPLOY_HOST, "--no-reload",
            "--shutdown-timeout", options.fetch(:shutdown_timeout, Run::DEFAULT_SHUTDOWN_TIMEOUT).to_s,
            "--drain-delay", options.fetch(:drain_delay, Run::DEFAULT_DRAIN_DELAY).to_s,
+           "--io-timeout", io_timeout(options).to_s,
            "--processes", processes(options)]
+        end
+
+        def io_timeout(options)
+          Server.resolve_io_timeout(option: options[:io_timeout], env: env)
         end
 
         # Production uses every core unless --processes or BOTO_PROCESSES says otherwise.

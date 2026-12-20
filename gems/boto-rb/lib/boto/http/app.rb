@@ -55,6 +55,8 @@ module Boto
 
     # client_ip: the Boto::ClientIp of the app, the :rate_limit's rule when it has its own, else the project's.
     attr_reader :title, :services, :frontends, :port, :env, :upload_max_size, :client_ip
+    # Seconds between the comments that keep an idle SSE stream open; the server's IO timeout must be longer.
+    attr_reader :stream_heartbeat
 
     def_delegator :@stream_response, :observer, :stream_observer
     def_delegator :@stream_response, :observer=, :stream_observer=
@@ -92,6 +94,7 @@ module Boto
       @global_plugins, @endpoint_plugins = plugins.partition { |plugin| plugin.class.scope == GLOBAL_SCOPE }
       @plugin_wrapper = plugins.find { |plugin| plugin.respond_to?(:wrap_plugin) }
       @client_ip = resolve_client_ip(plugins, client_ip_rule)
+      @stream_heartbeat = streams.heartbeat
       @stream_response = StreamResponse.new(settings: streams, error_output: error_output,
                                             client_ip: @client_ip)
       @endpoint_runner = EndpointRunner.new(upload_max_size: upload_max_size, file_types: file_types,

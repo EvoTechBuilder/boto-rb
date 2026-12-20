@@ -29,6 +29,9 @@ module Boto
                      description: "Host to bind (default BOTO_HOST or #{Boto::CLI::Server::DEFAULT_HOST})"),
           Option.new(key: :shutdown_timeout, flags: %w[--shutdown-timeout], argument: "N", type: Float,
                      description: "Seconds to wait for requests in flight on shutdown (default #{DEFAULT_SHUTDOWN_TIMEOUT})"),
+          Option.new(key: :io_timeout, flags: %w[--io-timeout], argument: "N", type: Float,
+                     description: "Seconds a client may stay silent before it is cut " \
+                                  "(default BOTO_IO_TIMEOUT or #{Server::DEFAULT_IO_TIMEOUT})"),
           Option.new(key: :drain_delay, flags: %w[--drain-delay], argument: "N", type: Float,
                      description: "Seconds to keep serving after readiness turns 503 (default #{DEFAULT_DRAIN_DELAY})"),
           Option.new(key: :processes, flags: %w[--processes], argument: "N",
@@ -108,7 +111,8 @@ module Boto
           raise Error, USAGE if positional.size > 1
 
           validate_options(options)
-          options.merge(project: positional.first || default_project, project_explicit: !positional.empty?)
+          options.merge(project: positional.first || default_project, project_explicit: !positional.empty?,
+                        io_timeout: Server.resolve_io_timeout(option: options[:io_timeout], env: env))
         rescue OptionParser::ParseError => e
           raise Error, e.message
         end
@@ -171,7 +175,8 @@ module Boto
                                                            processes: options[:processes],
                                                            frontends: run_plan.frontend_names(plan, assignment.ports),
                                                            companions: served.ports)
-          server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name))
+          server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name),
+                                                     io_timeout: options[:io_timeout])
           service = service_loop(server, options)
           if options[:processes] > Server::ProcessCount::SINGLE
             return service.run_workers(count: options[:processes], apps: apps_by_port.values) { frontends.start }

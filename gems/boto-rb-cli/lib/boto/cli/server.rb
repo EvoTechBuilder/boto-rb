@@ -13,12 +13,36 @@ module Boto
       NEVER = -> { false }
       POLL_INTERVAL = 0.02
       CUT_MESSAGE = "Cut by shutdown"
+      DEFAULT_IO_TIMEOUT = 30
+      IO_TIMEOUT_VARIABLE = "BOTO_IO_TIMEOUT"
+      HEARTBEAT_MESSAGE = "streams heartbeat (%<heartbeat>s s) must be shorter than the IO timeout " \
+                          "(%<io_timeout>s s): set app.streams heartbeat: or --io-timeout"
 
-      attr_reader :apps_by_port, :host
+      attr_reader :apps_by_port, :host, :io_timeout
 
-      def initialize(apps_by_port, host: DEFAULT_HOST, clock: MONOTONIC_CLOCK, monitor: nil)
+      # Resolves --io-timeout, then BOTO_IO_TIMEOUT, then the default: seconds, a positive number.
+      def self.resolve_io_timeout(option:, env:)
+        return parse_io_timeout(option) if option
+
+        text = env[IO_TIMEOUT_VARIABLE]
+        text.nil? || text.empty? ? DEFAULT_IO_TIMEOUT : parse_io_timeout(text)
+      end
+
+      def self.parse_io_timeout(value)
+        seconds = Float(value, exception: false)
+        raise Error, %(invalid io timeout "#{value}" (a positive number of seconds)) unless seconds&.positive?
+
+        seconds
+      end
+      private_class_method :parse_io_timeout
+
+      # io_timeout: seconds a client may stay silent on a connection (headers, body, keep-alive) before it is cut.
+      def initialize(apps_by_port, host: DEFAULT_HOST, clock: MONOTONIC_CLOCK, monitor: nil,
+                     io_timeout: DEFAULT_IO_TIMEOUT)
         @apps_by_port = apps_by_port
         @host = host
+        @io_timeout = io_timeout
+        check_heartbeats!
         @clock = clock
         @monitor = monitor
         @tracker = RequestTracker.new
@@ -59,6 +83,16 @@ module Boto
 
       private
 
+      # An SSE stream writes only its heartbeat while idle, so a heartbeat as long as the IO timeout would cut it.
+      def check_heartbeats!
+        apps_by_port.each_value do |app|
+          heartbeat = app.respond_to?(:stream_heartbeat) && app.stream_heartbeat
+          next unless heartbeat && heartbeat >= io_timeout
+
+          raise Error, format(HEARTBEAT_MESSAGE, heartbeat:, io_timeout:)
+        end
+      end
+
       # Binding yields to the reactor (address resolution on Ruby 3.4), so a drain can run before the listener
       # or the server task is registered; each is closed here when that happened.
       def listen(app, port)
@@ -76,7 +110,7 @@ module Boto
 
       # Binding may yield to the reactor, so it runs inside Sync: it works with or without a running reactor.
       def open_listener(port)
-        endpoint = Async::HTTP::Endpoint.parse("http://#{host}:#{port}")
+        endpoint = Async::HTTP::Endpoint.parse("http://#{host}:#{port}", timeout: io_timeout)
         listener = Sync { endpoint.bound }
         @listeners << listener
         [endpoint, listener]

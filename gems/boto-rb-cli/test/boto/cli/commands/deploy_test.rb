@@ -347,6 +347,30 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
     end
   end
 
+  def test_deploy_io_timeout_comes_from_the_flag_or_the_env
+    Dir.mktmpdir do |base|
+      root = create_solution(base, [%w[webapi pedidos]])
+
+      assert_equal 0, serve(root)
+      assert_in_delta 30.0, @io_timeout
+      assert_equal 0, serve(root, ["--io-timeout", "4"], env: { "BOTO_IO_TIMEOUT" => "9" })
+      assert_in_delta 4.0, @io_timeout
+      assert_equal 0, serve(root, [], env: { "BOTO_IO_TIMEOUT" => "9" })
+      assert_in_delta 9.0, @io_timeout
+      error = assert_raises(Boto::CLI::Error) { serve(root, ["--io-timeout", "0"]) }
+      assert_equal %(invalid io timeout "0.0" (a positive number of seconds)), error.message
+    end
+  end
+
+  def test_deploy_passes_io_timeout_to_run
+    Dir.mktmpdir do |base|
+      assert_equal %w[--io-timeout 30], deploy([], base).send(:run_argv, "pedidos", {}).last(4).first(2)
+      assert_equal %w[--io-timeout 7.0], deploy([], base).send(:run_argv, "pedidos", io_timeout: 7.0).last(4).first(2)
+      from_env = deploy([], base, env: { "BOTO_IO_TIMEOUT" => "8" })
+      assert_equal %w[--io-timeout 8.0], from_env.send(:run_argv, "pedidos", {}).last(4).first(2)
+    end
+  end
+
   def test_deploy_validates_processes_through_run
     Dir.mktmpdir do |base|
       root = create_solution(base, [%w[webapi pedidos]])
@@ -431,6 +455,7 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
   def test_help_documents_the_deploy_options
     assert_includes Boto::CLI::Commands::Deploy.help, "--shutdown-timeout N"
     assert_includes Boto::CLI::Commands::Deploy.help, "--drain-delay N"
+    assert_includes Boto::CLI::Commands::Deploy.help, "--io-timeout N"
     assert_includes Boto::CLI::Commands::Deploy.help, "--processes N"
     assert_includes Boto::CLI::Commands::Deploy.help, "--out DIR"
   end
@@ -448,7 +473,10 @@ class Boto::CLI::DeployCommandTest < Minitest::Test
 
   # The generated webapi reads its tokens and its production database from the env when it boots.
   def serve(root, argv = [], env: {})
-    factory = ->(apps_by_port, host:, **) { @server = FakeServer.new(apps_by_port, host: host) }
+    factory = lambda do |apps_by_port, host:, io_timeout: nil, **|
+      @io_timeout = io_timeout
+      @server = FakeServer.new(apps_by_port, host: host)
+    end
     Boto::CLI::Commands::Deploy.new(argv, out: StringIO.new, err: StringIO.new, cwd: root,
                                           server_factory: factory, worker_pool_factory: InlineWorkerPool.factory,
                                           env: BOOT_ENV.merge(env)).call

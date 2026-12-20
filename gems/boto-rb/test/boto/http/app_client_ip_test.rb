@@ -56,4 +56,12 @@ class AppClientIpTest < Minitest::Test
 
     assert_same rule, app(plugins: [plugin], client_ip_rule: rule).client_ip
   end
+
+  def test_exposes_the_heartbeat_of_the_stream_settings
+    settings = Boto::Configuration::Streams::DEFAULTS.with(heartbeat: 5)
+    app = Boto::App.new(namespace: AppClientIpShop, env_name: "production", error_output: StringIO.new,
+                        streams: settings)
+
+    assert_equal 5, app.stream_heartbeat
+  end
 end

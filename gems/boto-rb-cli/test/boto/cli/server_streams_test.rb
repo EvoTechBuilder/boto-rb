@@ -48,6 +48,10 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
   SETTLE = 0.05
   DRAIN_DELAY = 0.3
   GENEROUS_TIMEOUT = 2
+  IO_TIMEOUT = 1
+  SHORT_HEARTBEAT = 0.5
+  # Past the io timeout: the stream is still open here, as the heartbeat writes keep it busy.
+  STAYS_OPEN_SECONDS = 1.5
 
   Entry = Struct.new(:route, :events)
 
@@ -55,9 +59,10 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
   class StreamApp
     attr_reader :streams
 
-    def initialize(block, subscriptions: [])
+    def initialize(block, subscriptions: [], heartbeat: HEARTBEAT_SECONDS)
       @block = block
       @subscriptions = subscriptions
+      @heartbeat = heartbeat
       @streams = Boto::Stream::Registry.new(max_connections: 10, max_per_client: 10)
     end
 
@@ -75,7 +80,7 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
     def stream_for(ticket)
       Boto::Stream.new(
         entry: Entry.new(ROUTE, {}), block: @block, subscriptions: @subscriptions, ticket:, registry: @streams,
-        writer_options: { heartbeat: HEARTBEAT_SECONDS, deadline: monotonic_now + STREAM_DEADLINE_SECONDS,
+        writer_options: { heartbeat: @heartbeat, deadline: monotonic_now + STREAM_DEADLINE_SECONDS,
                           error_output: StringIO.new }
       )
     end
@@ -125,6 +130,32 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
     assert_operator monotonic_now - started, :<, LONG_BLOCK_SECONDS
   end
 
+  def test_io_timeout_keeps_a_stream_with_a_short_heartbeat_open
+    port = free_port
+    outcome = {}
+    block = proc { |_events| sleep LONG_BLOCK_SECONDS }
+    server = server_for(port, StreamApp.new(block, heartbeat: SHORT_HEARTBEAT), io_timeout: IO_TIMEOUT)
+
+    run_server(server) do
+      client = Async::Task.current.async { read_stream(port, outcome, ROUTE) }
+      wait_for_status(outcome)
+      sleep STAYS_OPEN_SECONDS
+      outcome[:open_after_timeout] = !client.finished?
+      server.drain(delay: 0, timeout: SHORT_TIMEOUT)
+      client.wait
+    end
+
+    assert outcome[:open_after_timeout], "the io timeout must not cut a stream that writes its heartbeat"
+  end
+
+  def test_refuses_a_heartbeat_as_long_as_the_io_timeout
+    app = StreamApp.new(->(_events) {})
+    def app.stream_heartbeat = 30
+
+    error = assert_raises(Boto::CLI::Error) { server_for(free_port, app, io_timeout: 30) }
+    assert_match(/heartbeat \(30 s\).*IO timeout \(30 s\)/, error.message)
+  end
+
   def test_stream_opened_during_the_drain_is_refused_by_the_app
     bind_store
     port = free_port
@@ -160,8 +191,8 @@ class Boto::CLI::ServerStreamsTest < Minitest::Test
     Timeout.timeout(RUN_LIMIT_SECONDS) { server.run(&) }
   end
 
-  def server_for(port, app)
-    Boto::CLI::Server.new({ port => app }, host: HOST)
+  def server_for(port, app, **)
+    Boto::CLI::Server.new({ port => app }, host: HOST, **)
   end
 
   # The stream is attached to the registry before its headers go out, so a drain after this sees it open.
