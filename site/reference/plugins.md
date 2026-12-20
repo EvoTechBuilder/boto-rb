@@ -26,7 +26,8 @@ plugin.use :health, timeout: 2, checks: { cache: -> { Cache.ping } }
 | Option | Default | Description |
 |---|---|---|
 | `checks:` | `{}` | Hash of name => object that responds to `call`, run on `/health/ready`. A project check with the same name as a plugin check wins. |
-| `timeout:` | `1` | Limit, in seconds, for the `/health/ready` checks. Must be positive. |
+| `timeout:` | `1` | Limit, in seconds, for the `/health/ready` checks. Must be positive. A check still running at the limit is stopped and counts as `fail`. |
+| `cache:` | `1` | Seconds that a `/health/ready` result is reused, so frequent probes do not run the checks each time. `0` turns the cache off. Zero or a positive number. |
 | `error_output:` | `$stderr` | Where the messages of a failed or raising check go (internal use). |
 
 ## `:openapi`
@@ -129,10 +130,10 @@ Validates the signature, `exp`, and `iss` and `aud` when given. The `none` algor
 | Option | Default | Description |
 |---|---|---|
 | `algorithms:` | required | Non-empty array of Strings, for example `%w[HS256]`. |
-| `secret:` | — | HMAC secret. Use `secret:` or `public_key:`, exactly one. |
+| `secret:` | — | HMAC secret. Use `secret:` or `public_key:`, exactly one. At least 32 bytes for `HS256`, 48 for `HS384` and 64 for `HS512`: the strongest HMAC in `algorithms:` sets the size, and the boot refuses a shorter secret. |
 | `public_key:` | — | Public key used for verification. Does not issue tokens. |
-| `issuer:` | `nil` | If given, the token must have this `iss`. |
-| `audience:` | `nil` | If given, the token must have this `aud`. |
+| `issuer:` | `nil` | If given, the token must have this `iss`. Recommended: without it, `boto check` warns and the `iss` claim is not checked. |
+| `audience:` | `nil` | If given, the token must have this `aud`. Recommended: without it, `boto check` warns and the `aud` claim is not checked. |
 | `leeway:` | `0` | Tolerance, in seconds, on the token's validity. Integer greater than or equal to zero. |
 | `realm:` | `"Boto"` | Realm of the `WWW-Authenticate` header. |
 
@@ -216,7 +217,7 @@ plugin.use :hosts, allow: %w[api.loja.com .loja.com]
 
 **Gem:** `boto-rb-security`. **Scope:** endpoint. Responds `429` when the key goes over the limit, with the `ratelimit-*` headers.
 
-Fixed window per key, in memory by default. With a shared `store:`, such as the one from `boto-rb-redis`, the count applies across processes.
+Fixed window per key, in memory by default. Each period keeps its own windows: a `limit: 5, period: 3600` on a login counts apart from a global `period: 60`, even in the same process. With a shared `store:`, such as the one from `boto-rb-redis`, the count applies across processes.
 
 ```ruby
 plugin.use :rate_limit, limit: 300, period: 60
@@ -228,9 +229,9 @@ plugin.use :rate_limit, limit: 100, period: 60, key: ->(env) { env["boto.princip
 | `limit:` | required | Requests allowed in each window. Positive integer. |
 | `period:` | required | Window size, in seconds. Positive integer. |
 | `key:` | `nil` | Callable that receives the env and returns the key. `nil` uses the client's IP. |
-| `trusted_proxies:` | `[]` | IPs or CIDR networks of trusted proxies. `X-Forwarded-For` only counts when the direct peer is one of them. Empty, no proxy is trusted. |
+| `trusted_proxies:` | `nil` | IPs or CIDR networks of trusted proxies, for this plugin alone. `X-Forwarded-For` only counts when the direct peer is one of them. `nil` uses the project's rule, `app.trusted_proxies`, which defaults to the private networks (see [config/app.rb]({{ '/reference/configuration/' | relative_url }})). |
 | `store:` | `nil` | Object that responds to `increment(key, period)`. `nil` uses the in-memory store. |
-| `max_keys:` | `100_000` | Maximum number of keys in the in-memory store. Does not combine with `store:`. |
+| `max_keys:` | `100_000` | Maximum number of keys in the in-memory store, all periods together. Does not combine with `store:`. |
 | `clock:` | monotonic | Clock of the in-memory store (internal use). |
 
 ## `:database`
@@ -338,6 +339,7 @@ plugin.use :gateway, prefixes: { "users" => "/contas" }
 ```ruby
 plugin.use :sessions
 plugin.use :sessions, same_site: :strict, expire_after: 8 * 60 * 60
+plugin.use :sessions, expire_after: 2 * 3600, max_age: 12 * 3600
 ```
 
 The cookie is `HttpOnly` and `Path=/`, and it carries the `SameSite` and `Secure` attributes. A request with an empty session expires the cookie. Projects that share a host get different cookie names, because the default name comes from the project's folder (`apps/painel` gets `_painel_session`).
@@ -345,10 +347,32 @@ The cookie is `HttpOnly` and `Path=/`, and it carries the `SameSite` and `Secure
 | Option | Default | Description |
 |---|---|---|
 | `key:` | `_<folder>_session`, or `_boto_session` without a project folder | Cookie name. Must be a valid cookie name. |
-| `expire_after:` | `nil` | Lifetime of the cookie, in seconds. `nil` makes it a browser session cookie. Positive Integer. |
+| `expire_after:` | `nil` | Idle lifetime, in seconds: a session without a visit for that long expires. The cookie is rewritten once half of it has passed, even without a change, so an active user stays signed in. `nil` sets no idle expiry. Positive Integer. |
+| `max_age:` | `nil` | Maximum age, in seconds, counted from when the session was filled (the login), with or without visits. An older session reaches the app empty, and the response expires the cookie. Positive Integer. |
+| `verify:` | `nil` | Callable `(session, issued_at)` that runs once per request with a non-empty session, before the app. Returning `false` clears the session. `issued_at` is the Unix time, in seconds, when the session was issued. |
 | `same_site:` | `:lax` | `:lax`, `:strict` or `:none`. `:none` needs `secure: true`. |
 | `secure:` | `true` outside `development`, `false` in `development` | `true` or `false`. |
 | `clock:` | `Time` | Clock of the cookie's expiry. Internal use, for tests. |
+
+### Lifetime and revocation
+
+`max_age:` and `expire_after:` bound a session by time, but they cannot refuse a cookie copied before that time runs out. To refuse it after a logout, or after blocking a user, use `verify:` with a mark in the project's database. Each mark, `valid_after`, makes the sessions issued before it stop working:
+
+```ruby
+# apps/painel/config/plugins.rb
+plugin.use :sessions,
+           expire_after: 2 * 3600,
+           max_age: 12 * 3600,
+           verify: ->(session, issued_at) {
+             subject = session.dig("boto.oidc", "subject")
+             subject.nil? || Painel::Logins.valid_after(subject) <= issued_at
+           }
+```
+{: data-file="apps/painel/config/plugins.rb" }
+
+`Painel::Logins` is the project's own code: the Boto does not keep sessions on the server. In an endpoint that signs out everywhere, `Boto::Plugins::Sessions.issued_at(env)` returns the `issued_at` of the request's session (or `nil`), so the endpoint can write the `valid_after` without knowing the cookie's format.
+
+A cookie written before this version has no `issued_at`. It is accepted, takes the time of its first read as `issued_at`, and is rewritten in the same response, so with `max_age:` it gets one full period from then.
 
 ## `:csrf`
 
@@ -396,7 +420,7 @@ plugin.use :secure_headers, csp: { "img-src" => ["'self'", "https://cdn.loja.com
 
 **Gem:** `boto-rb-oidc`. **Scope:** none in the request stack. It has no `call`: it prepares each provider at start, and the endpoints reach it through the `oidc` helper. Needs `plugin.use :sessions` declared before it. In `/health/ready`, it appears as the `oidc` check, ready when every provider has loaded. A provider that fails at boot does not stop the boot: the next login or health check retries it, at most once every 30 seconds.
 
-The login, the logout and the bearer tokens are in the [OpenID Connect guide]({{ '/guide/oidc/' | relative_url }}).
+The login, the logout and the bearer tokens are in the [OpenID Connect guide]({{ '/guide/oidc/' | relative_url }}). With `keep_tokens: true`, `oidc.sign_out` also revokes the kept refresh token at the provider's `revocation_endpoint` (RFC 7009), when the discovery announces one, before it clears the session. A failed revocation is logged by its error class and the logout goes on.
 
 ```ruby
 plugin.use :sessions

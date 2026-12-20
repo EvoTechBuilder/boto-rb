@@ -4,14 +4,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- `:rate_limit`: the memory store counts each period in its own window. A limit of one hour on a login was reset by every request counted in the global limit of one minute, so it never refused (proposal 0079).
+- `boto-rb-data`: the pool discards a connection given back inside a transaction instead of handing it to the next checkout with the open work (proposal 0079).
+- A query string over the parser limits (more than 4096 params, too long or with a broken percent-encoding) answers `400`, not `500` (proposal 0079).
+- `boto-rb-web`: `action`, `formaction`, `poster` and `xlink:href` refuse `javascript:`, `vbscript:` and `data:` URLs like `href` and `src`; `data:image/` is allowed only in `src` (proposal 0079).
+
 ### Changed
 
+- **Breaking for weak secrets:** the `:jwt` strategy refuses at boot an `HS*` secret shorter than its hash (32 bytes for `HS256`, 48 for `HS384`, 64 for `HS512`; with several, the largest). The error names the size, never the value. Generate one with `openssl rand -hex 32` (proposal 0079).
+- `:sessions`: `expire_after` counts from the last visit, not the last write: the cookie is rewritten once half of it has passed, so an active session lasts and an idle one expires as before (proposal 0079).
+- `:rate_limit` without `trusted_proxies:` trusts the private networks (the rule of `app.trusted_proxies`), as the SSE limits, the `Basic` throttle and the browser telemetry; behind an ingress, the clients no longer share one bucket. `trusted_proxies: []` keeps the old behaviour (proposal 0079).
+- `boto run`/`boto deploy`: a connection silent for 30 s (headers, body or an idle keep-alive) is closed; `--io-timeout N` or `BOTO_IO_TIMEOUT` change it, and a `streams heartbeat:` that is not shorter is refused at boot (proposal 0079).
+- `--processes auto` (and the default of `boto deploy`) takes the CPU quota of the container (cgroup v2 `cpu.max`, v1 `cpu.cfs_quota_us`) when it is lower than the CPU count (proposal 0079).
+- `Boto::Security::Password` verifies hashes up to 256 MiB of scrypt memory (it was 64 MiB), so `N=2^17` works; the default cost is the same (proposal 0079).
+- The `web` template writes `plugin.use :sessions, expire_after: 8 * 3600, max_age: 24 * 3600` (proposal 0079).
 - A `POST`, `PUT`, `PATCH` or `DELETE` that prefers HTML and redirects to another site (an object with `boto_redirect_location`, such as the `Boto::OAuth2::ExternalUrl` of `oidc.sign_out`) answers `200` with an exit page (a `meta refresh` and a link, `cache-control: no-store`, the endpoint's `Set-Cookie`) instead of the redirect status: the CSP `form-action 'self'` also checks the redirect that answers a form, and it blocked the logout form of a `web` project on its way to the provider (proposal 0078). A `GET`, a JSON request and a redirect inside the site keep their status.
 - `boto g oidc-login` generates the logout as `post "/logout"`: an HTML form does not send `DELETE`, so the generated route answered `405` to the sign-out button. A project generated before keeps its `delete` route; change it to `post` to call it from a form.
 - `boto-rb-web`: the runtime budget is 17 KB gzip (it was 16 KB).
 
 ### Added
 
+- `:sessions`: `max_age:` caps the age of a session since it was issued, and `verify: ->(session, issued_at) { }` runs before the app on every request with a session, so the app can revoke the sessions issued before a date; `Boto::Plugins::Sessions.issued_at(env)` gives that date (proposal 0079).
+- `app.trusted_proxies` in `config/app.rb`, the proxies whose `X-Forwarded-For` counts for the client IP of the whole project (`App#client_ip`); the private networks by default (proposal 0079).
+- `:health`: `/health/ready` reuses its result for `cache:` seconds (1 by default, `0` turns it off) and stops the checks still running past the deadline (proposal 0079).
+- `boto-rb-oidc`: `oidc.sign_out(provider:)` revokes the kept refresh token at the provider's `revocation_endpoint` (RFC 7009); a failure is logged and the logout goes on (proposal 0079).
+- `boto check` warns about `:sessions` without `expire_after` nor `max_age`, a `:rate_limit` kept in memory, a `:signature` strategy without `tolerance:` and a `:jwt` one without `issuer:` or `audience:` (proposal 0079).
 - `:csrf`: the `403` of a session with no CSRF token (new, expired or cleared) carries `x-boto-csrf: session`. A wrong token in a session that has one and a cross-site `Origin` keep the plain `403`.
 - `boto-rb-web`: an action refused with `x-boto-csrf: session` reloads the page, so the `GET` goes through the login or brings a new token. A page loaded 10 s ago or less does not reload, so a browser that drops the session cookie does not loop.
 - `boto check`: a production config that reads a key production does not set here (`plugin.env.fetch("CORP_ISSUER")` with the value only in the developer's `.env.development.local`) is checked with the value of the development `.env` files of the project, then of the solution, with a warning that names the keys. A key found in none still fails, with a hint to set it or read it in a lambda.

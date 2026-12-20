@@ -125,6 +125,28 @@ Ajusta o server-sent events do projeto. Sem opções, devolve as configurações
 app.streams heartbeat: 15, max_duration: 3600, max_connections: 1_000, max_per_client: 20, queue_size: 100
 ```
 
+## `app.trusted_proxies`
+
+```ruby
+app.trusted_proxies(list)
+```
+
+Declara os proxies cujo `X-Forwarded-For` conta para o IP do cliente de todo o projeto. O header só é lido quando o peer direto está na lista. O `:rate_limit`, os streams de SSE, o `:telemetry` e o throttle do `Basic` usam essa regra, a não ser que um plugin dê o seu `trusted_proxies:`, que então vence.
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `list` | as redes de loopback, privadas e link-local (`Boto::ClientIp::PRIVATE_NETWORKS`) | Array de endereços IP ou faixas CIDR, como Strings ou `IPAddr`. Qualquer outra coisa é recusada. Um Array vazio não confia em proxy algum. |
+
+```ruby
+# apps/painel/config/app.rb
+Boto.configure do |app|
+  app.trusted_proxies Boto::ClientIp::PRIVATE_NETWORKS + %w[100.64.0.0/10]
+end
+```
+{: data-file="apps/painel/config/app.rb" }
+
+Coloque aqui o CIDR exato do ingress, quando ele for conhecido: um cliente na rede privada poderia, do contrário, escolher o IP que o rate limit conta.
+
 ## `app.web`
 
 ```ruby

@@ -226,6 +226,7 @@ end
 - `oidc.sign_out(return_to:)` limpa a sessão inteira e devolve o `return_to` local.
 - Com `provider:`, quando o discovery anuncia um `end_session_endpoint`, ele devolve essa URL com o `client_id`, um `post_logout_redirect_uri` e, quando o `id_token` foi guardado, um `id_token_hint`. O `post_logout_redirect_uri` é a origem do `redirect_uri` mais o `return_to`, a menos que você defina `post_logout_redirect_uri:`, e o provedor tem de aceitá-lo. Sem `end_session_endpoint`, o logout é local.
 - Um provedor OAuth 2.0 não tem fim de sessão, então o logout dele é local.
+- Com `keep_tokens: true` e um `revocation_endpoint` no discovery, o `oidc.sign_out` revoga antes o `refresh_token` guardado lá (RFC 7009), enquanto a sessão ainda o tem. Uma revogação que falha é logada pela classe do erro, e o logout segue.
 - O `redirect_to` aceita essa URL externa, então o navegador vai ao provedor e volta ao `return_to`.
 - O `form-action 'self'` da página também confere o redirect que responde a um formulário, então um `<form>` de logout que pede HTML recebe uma página de saída no lugar dele: um `200` com um `meta refresh` e um link para a URL do provedor, que a política não bloqueia (veja [Redirect]({{ '/guide/endpoints/' | relative_url }}#redirect)).
 

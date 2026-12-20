@@ -91,6 +91,8 @@ In a project with `:oidc`, it warns, without failing, about each provider's opti
 
 The configuration is checked as production, which does not read the developer's `.env` files. A `config/plugins.rb` that reads a key with `plugin.env.fetch("CORP_ISSUER")`, and has it only in `.env.development.local`, is checked with the value of the development `.env` files of the project, then of the solution, and a warning names the keys: production must set them. A key found in none fails, with a hint to set it or read it in a lambda (`-> { plugin.env.fetch("KEY") }`) where the option accepts one.
 
+It also warns, without failing, about four production settings that let a request live too long or count too little: a `:sessions` with neither `expire_after:` nor `max_age:` (the session never expires; see [Plugins and options]({{ '/reference/plugins/' | relative_url }}#sessions)); a `:rate_limit` with the memory store, which counts apart in each process; an `authenticate :signature` strategy without `tolerance:`, which accepts a captured request forever; and a `:jwt` strategy without `issuer:` or `audience:`, which leaves those claims unchecked. Each warning names the project, and the strategy when the warning is about one.
+
 Has no options.
 
 ## `boto client`
@@ -133,7 +135,7 @@ Applies, reverts or lists the migrations of the projects with `:database`. Needs
 
 ## `boto run`
 
-Synopsis: `boto run [project] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--no-reload]`
+Synopsis: `boto run [project] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--io-timeout N] [--no-reload]`
 
 Starts the services of the solution, or only the project and its refs, in one process. With a `gateway` project, everything answers on its port, under `/<project>`, and each service keeps its own port. A served spa gets Vite (`npm run dev`) with a proxy to the APIs. With the `boto-rb-management-ui` gem in the bundle, the management UI also starts beside the solution, on `BOTO_MANAGEMENT_PORT` (`3900` by default), and the telemetry of the services goes to it. Outside `development`, no reload. In `development`, each `web` project without `BOTO_SECRET_KEY` gets one, appended to its `.env.development.local` (outside git), so the pages keep working across restarts.
 
@@ -143,7 +145,8 @@ Starts the services of the solution, or only the project and its refs, in one pr
 | `--host H` | `BOTO_HOST`, or `127.0.0.1` | Bind address. Outside loopback in `development`, without `BOTO_MONITOR_TOKEN`, generates a token for each run, for the management UI's ingest. |
 | `--shutdown-timeout N` | `25` | Seconds to wait for requests in progress during shutdown. |
 | `--drain-delay N` | `0` | Seconds of service after readiness turns `503`. |
-| `--processes N\|auto` | `1` | Processes by fork: `N`, or `auto` for the number of cores. With reload in `development`, stays at 1. |
+| `--processes N\|auto` | `1` | Processes by fork: `N`, or `auto` for the number of cores, or the container's CPU quota when it is lower. With reload in `development`, stays at 1. |
+| `--io-timeout N` | `BOTO_IO_TIMEOUT`, or `30` | Seconds a client may stay silent on a connection (headers, body or an idle keep-alive) before it is cut. Positive number. An SSE `heartbeat` at or above it is refused at boot. |
 | `--no-reload` | reload on in `development` | Does not reload the code when it changes. |
 
 ## `boto test`
@@ -234,7 +237,7 @@ Has no flags.
 
 ## `boto deploy`
 
-Synopsis: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto]`
+Synopsis: `boto deploy [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--io-timeout N]`
 
 Starts in production the only HTTP or spa project of the reduced solution. In production, listens on `0.0.0.0`, on the port in the `PORT` variable, without reload. If `BOTO_ENV` is not set, the command sets `production`. A spa with `dist/` is served as static files. With `BOTO_PROJECT=management-ui`, starts the management UI instead: the panel and the monitor, with no project of its own, and it needs the `boto-rb-management-ui` gem in the bundle. A `web` project needs `BOTO_SECRET_KEY` in the environment, or `secret_key` in its credentials, outside `development`: without either, the command refuses to start (see [Environment variables]({{ '/reference/environment/' | relative_url }})).
 
@@ -242,7 +245,8 @@ Starts in production the only HTTP or spa project of the reduced solution. In pr
 |---|---|---|
 | `--shutdown-timeout N` | `25` | Seconds to wait for requests in progress during shutdown. |
 | `--drain-delay N` | `0` | Seconds of service after readiness turns `503`. |
-| `--processes N\|auto` | `BOTO_PROCESSES`, or `auto` | Processes by fork. `auto` uses one per core. The order is the option, then `BOTO_PROCESSES`, then the default. |
+| `--processes N\|auto` | `BOTO_PROCESSES`, or `auto` | Processes by fork. `auto` uses one per core, or the container's CPU quota when it is lower (`cpu.max` on cgroup v2, `cpu.cfs_quota_us` on cgroup v1). The order is the option, then `BOTO_PROCESSES`, then the default. |
+| `--io-timeout N` | `BOTO_IO_TIMEOUT`, or `30` | Seconds a client may stay silent on a connection before it is cut, as in `boto run`. The order is the option, then `BOTO_IO_TIMEOUT`, then the default. |
 
 ### `boto deploy prepare`
 

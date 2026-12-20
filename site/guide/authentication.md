@@ -33,6 +33,8 @@ plugin.use :auth, strategy: Pedidos::Middlewares::Auth::UserToken,
 ```
 {: data-file="apps/pedidos/config/plugins.rb" }
 
+The `:jwt` secret needs a minimum size: 32 bytes for `HS256`, 48 for `HS384` and 64 for `HS512`, and the boot refuses a shorter one. Set `issuer:` and `audience:` as well: without `audience:`, a token issued for another service, signed with the same key, passes, and `boto check` warns when either one is missing.
+
 A secret given as a lambda (`secret:`, `public_key:`, `tokens:`, `credentials:`, `keys:`) is read once, when the app starts: a missing variable stops the boot with `plugin :auth failed to start`. Commands that only read the API contract (`boto openapi`, `boto client`, `boto check`) do not start the plugins, so they run without the secret. A value given directly, without a lambda, is checked when the plugin is configured.
 
 | Scheme | `authenticate` receives | Without overriding |

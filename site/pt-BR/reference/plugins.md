@@ -26,7 +26,8 @@ plugin.use :health, timeout: 2, checks: { cache: -> { Cache.ping } }
 | Opção | Padrão | Descrição |
 |---|---|---|
 | `checks:` | `{}` | Hash de nome => objeto que responde a `call`, rodado no `/health/ready`. Um check do projeto com o mesmo nome de um check de plugin vence. |
-| `timeout:` | `1` | Limite, em segundos, para os checks do `/health/ready`. Precisa ser positivo. |
+| `timeout:` | `1` | Limite, em segundos, para os checks do `/health/ready`. Precisa ser positivo. Um check ainda rodando no limite é parado e conta como `fail`. |
+| `cache:` | `1` | Segundos em que o resultado do `/health/ready` é reaproveitado, para que sondagens frequentes não rodem os checks a cada vez. `0` desliga o cache. Zero ou um número positivo. |
 | `error_output:` | `$stderr` | Onde saem as mensagens de check que falhou ou levantou exceção (uso interno). |
 
 ## `:openapi`
@@ -129,10 +130,10 @@ Valida assinatura, `exp`, e `iss` e `aud` quando informados. O algoritmo `none` 
 | Opção | Padrão | Descrição |
 |---|---|---|
 | `algorithms:` | obrigatório | Array não vazio de Strings, por exemplo `%w[HS256]`. |
-| `secret:` | — | Segredo HMAC. Use `secret:` ou `public_key:`, exatamente um. |
+| `secret:` | — | Segredo HMAC. Use `secret:` ou `public_key:`, exatamente um. Com pelo menos 32 bytes para `HS256`, 48 para `HS384` e 64 para `HS512`: o HMAC mais forte em `algorithms:` define o tamanho, e o boot recusa um segredo menor. |
 | `public_key:` | — | Chave pública para verificar. Não emite token. |
-| `issuer:` | `nil` | Se informado, o token precisa ter este `iss`. |
-| `audience:` | `nil` | Se informado, o token precisa ter este `aud`. |
+| `issuer:` | `nil` | Se informado, o token precisa ter este `iss`. Recomendado: sem ele, o `boto check` avisa e a claim `iss` não é conferida. |
+| `audience:` | `nil` | Se informado, o token precisa ter este `aud`. Recomendado: sem ele, o `boto check` avisa e a claim `aud` não é conferida. |
 | `leeway:` | `0` | Tolerância, em segundos, na validade do token. Inteiro maior ou igual a zero. |
 | `realm:` | `"Boto"` | Realm do header `WWW-Authenticate`. |
 
@@ -216,7 +217,7 @@ plugin.use :hosts, allow: %w[api.loja.com .loja.com]
 
 **Gem:** `boto-rb-security`. **Escopo:** endpoint. Responde `429` quando a chave passa do limite, com os headers `ratelimit-*`.
 
-Janela fixa por chave, em memória por padrão. Com um `store:` compartilhado, como o do `boto-rb-redis`, a contagem vale entre processos.
+Janela fixa por chave, em memória por padrão. Cada período tem as suas janelas: um `limit: 5, period: 3600` num login conta à parte de um `period: 60` global, mesmo no mesmo processo. Com um `store:` compartilhado, como o do `boto-rb-redis`, a contagem vale entre processos.
 
 ```ruby
 plugin.use :rate_limit, limit: 300, period: 60
@@ -228,9 +229,9 @@ plugin.use :rate_limit, limit: 100, period: 60, key: ->(env) { env["boto.princip
 | `limit:` | obrigatório | Requisições permitidas em cada janela. Inteiro positivo. |
 | `period:` | obrigatório | Tamanho da janela, em segundos. Inteiro positivo. |
 | `key:` | `nil` | Callable que recebe o env e devolve a chave. `nil` usa o IP do cliente. |
-| `trusted_proxies:` | `[]` | IPs ou redes CIDR de proxies confiáveis. O `X-Forwarded-For` só conta quando o peer direto é um deles. Vazio, nenhum proxy é confiável. |
+| `trusted_proxies:` | `nil` | IPs ou redes CIDR de proxies confiáveis, só para este plugin. O `X-Forwarded-For` só conta quando o peer direto é um deles. `nil` usa a regra do projeto, `app.trusted_proxies`, que por padrão são as redes privadas (veja [config/app.rb]({{ '/reference/configuration/' | relative_url }})). |
 | `store:` | `nil` | Objeto que responde a `increment(key, period)`. `nil` usa o store em memória. |
-| `max_keys:` | `100_000` | Número máximo de chaves no store em memória. Não combina com `store:`. |
+| `max_keys:` | `100_000` | Número máximo de chaves no store em memória, somando todos os períodos. Não combina com `store:`. |
 | `clock:` | monotônico | Relógio do store em memória (uso interno). |
 
 ## `:database`
@@ -336,11 +337,12 @@ plugin.use :gateway, prefixes: { "users" => "/contas" }
 
 ## `:sessions`
 
-**Gem:** `boto-rb-security`. **Escopo:** global. Guarda um Hash de sessão num cookie assinado e criptografado com AES-256-GCM. O app lê e escreve com `request.session`, nos endpoints e nas views. A chave vem de `BOTO_SECRET_KEY` fora de `development` (veja {{ '/reference/environment/' | relative_url }}).
+**Gem:** `boto-rb-security`. **Escopo:** global. Guarda um Hash de sessão num cookie assinado e criptografado com AES-256-GCM. O app lê e escreve com `request.session`, nos endpoints e nas views. A chave vem de `BOTO_SECRET_KEY` fora de `development` (veja [Variáveis de ambiente]({{ '/reference/environment/' | relative_url }})).
 
 ```ruby
 plugin.use :sessions
 plugin.use :sessions, same_site: :strict, expire_after: 8 * 60 * 60
+plugin.use :sessions, expire_after: 2 * 3600, max_age: 12 * 3600
 ```
 
 O cookie é `HttpOnly` e `Path=/`, e leva os atributos `SameSite` e `Secure`. Uma requisição com a sessão vazia expira o cookie. Projetos que compartilham o host ganham nomes de cookie diferentes, porque o nome padrão vem da pasta do projeto (`apps/painel` ganha `_painel_session`).
@@ -348,10 +350,32 @@ O cookie é `HttpOnly` e `Path=/`, e leva os atributos `SameSite` e `Secure`. Um
 | Opção | Padrão | Descrição |
 |---|---|---|
 | `key:` | `_<pasta>_session`, ou `_boto_session` sem pasta de projeto | Nome do cookie. Precisa ser um nome de cookie válido. |
-| `expire_after:` | `nil` | Duração do cookie, em segundos. `nil` faz um cookie de sessão do navegador. Inteiro positivo. |
+| `expire_after:` | `nil` | Validade por inatividade, em segundos: uma sessão sem visita por esse tempo expira. O cookie é regravado quando passa metade do prazo, mesmo sem mudança, então quem está ativo continua logado. `nil` não põe validade por inatividade. Inteiro positivo. |
+| `max_age:` | `nil` | Idade máxima, em segundos, contada a partir do momento em que a sessão foi preenchida (o login), com ou sem visitas. Uma sessão mais velha chega ao app vazia, e a resposta expira o cookie. Inteiro positivo. |
+| `verify:` | `nil` | Callable `(session, issued_at)` que roda uma vez por requisição com uma sessão não vazia, antes do app. Devolver `false` limpa a sessão. `issued_at` é o instante, em segundos desde a época Unix, em que a sessão foi emitida. |
 | `same_site:` | `:lax` | `:lax`, `:strict` ou `:none`. `:none` exige `secure: true`. |
 | `secure:` | `true` fora de `development`, `false` em `development` | `true` ou `false`. |
 | `clock:` | `Time` | Relógio da expiração do cookie. Uso interno, para os testes. |
+
+### Validade e revogação
+
+`max_age:` e `expire_after:` limitam a sessão pelo tempo, mas não recusam um cookie copiado antes que esse tempo acabe. Para recusá-lo depois de um logout, ou depois de bloquear um usuário, use `verify:` com uma marca no banco do projeto. Cada marca, `valid_after`, faz deixarem de valer as sessões emitidas antes dela:
+
+```ruby
+# apps/painel/config/plugins.rb
+plugin.use :sessions,
+           expire_after: 2 * 3600,
+           max_age: 12 * 3600,
+           verify: ->(session, issued_at) {
+             subject = session.dig("boto.oidc", "subject")
+             subject.nil? || Painel::Logins.valid_after(subject) <= issued_at
+           }
+```
+{: data-file="apps/painel/config/plugins.rb" }
+
+`Painel::Logins` é código do próprio projeto: o Boto não guarda sessões no servidor. Num endpoint que sai de todos os dispositivos, `Boto::Plugins::Sessions.issued_at(env)` devolve o `issued_at` da sessão da requisição (ou `nil`), então o endpoint grava o `valid_after` sem conhecer o formato do cookie.
+
+Um cookie gravado antes desta versão não tem `issued_at`. Ele é aceito, ganha como `issued_at` o instante da primeira leitura e é regravado na mesma resposta, então com `max_age:` ganha um prazo cheio a partir daí.
 
 ## `:csrf`
 
@@ -399,7 +423,7 @@ plugin.use :secure_headers, csp: { "img-src" => ["'self'", "https://cdn.loja.com
 
 **Gem:** `boto-rb-oidc`. **Escopo:** nenhum no caminho da requisição. Não tem `call`: prepara cada provedor no start, e os endpoints chegam a ele pelo helper `oidc`. Precisa de `plugin.use :sessions` declarado antes. Em `/health/ready`, aparece como o check `oidc`, pronto quando todos os provedores carregaram. Um provedor que falha no boot não para o boot: o próximo login ou health check tenta de novo, no máximo a cada 30 segundos.
 
-O login, o logout e os tokens bearer estão no [guia de OpenID Connect]({{ '/guide/oidc/' | relative_url }}).
+O login, o logout e os tokens bearer estão no [guia de OpenID Connect]({{ '/guide/oidc/' | relative_url }}). Com `keep_tokens: true`, o `oidc.sign_out` também revoga o refresh token guardado no `revocation_endpoint` do provedor (RFC 7009), quando o discovery o anuncia, antes de limpar a sessão. Uma revogação que falha é logada pela classe do erro, e o logout segue.
 
 ```ruby
 plugin.use :sessions
