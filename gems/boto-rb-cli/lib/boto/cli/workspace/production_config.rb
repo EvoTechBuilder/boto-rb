@@ -20,17 +20,18 @@ module Boto
           @plan = plan
           @root = root
           @env = env
+          @configurations = {}
+          @fallbacks = {}
         end
 
-        # Returns the production Configuration and the keys that came from the development files.
+        # Returns the production Configuration and the keys that came from the development files. Memoized per project.
         def configuration(name)
-          config, extras = discover(name) { |found| boot_for(found).configuration(name, env_name: PRODUCTION) }
-          Result.new(config:, fallback_keys: extras.keys.freeze)
+          @configurations[name] ||= build_result(name)
         end
 
         # Yields the production app of the project; its boot is shut down after the block.
         def with_app(name)
-          (boot, app), _extras = discover(name) { |found| open_app(name, found) }
+          boot, app = discover(name) { |found| open_app(name, found) }
           yield app
         ensure
           boot&.shutdown
@@ -38,21 +39,28 @@ module Boto
 
         private
 
+        def build_result(name)
+          config = discover(name) { |found| boot_for(found).configuration(name, env_name: PRODUCTION) }
+          Result.new(config:, fallback_keys: fallbacks_of(name).keys.freeze)
+        end
+
         # Runs the block with the fallbacks found so far. A KeyError with a development value adds it and runs again.
+        # The fallbacks are kept per project, so a later read starts with the keys an earlier one found.
         def discover(name)
-          extras = {}
           attempts = 0
           begin
-            [yield(extras), extras]
+            yield fallbacks_of(name)
           rescue KeyError => e
             attempts += 1
             value = attempts <= MAX_FALLBACKS ? fallback_value(name, e.key) : nil
             raise unless value
 
-            extras = extras.merge(e.key => value)
+            @fallbacks[name] = fallbacks_of(name).merge(e.key => value)
             retry
           end
         end
+
+        def fallbacks_of(name) = @fallbacks.fetch(name, {})
 
         def open_app(name, extras)
           boot = boot_for(extras)

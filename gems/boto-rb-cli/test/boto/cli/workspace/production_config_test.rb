@@ -78,6 +78,13 @@ class Boto::CLI::ProductionConfigTest < Minitest::Test
     assert_includes names, :cors
   end
 
+  def test_configuration_is_read_once_per_project
+    write("apps/orders/.env.development.local", "#{KEY}=https://corp.example\n")
+    config = production_config
+
+    assert_same config.configuration("orders"), config.configuration("orders")
+  end
+
   private
 
   def production_config

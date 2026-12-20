@@ -14,6 +14,7 @@ module Boto
         # The columns are read from the development database, the one `boto db` migrates by default.
         SCHEMA_ENV_NAME = "development"
         DATABASE_CONFIG = File.join("config", "database.yml")
+        CONFIG_FOLDER = "config"
         OIDC_PLUGIN = :oidc
 
         # document_for: the OpenAPI source of the spa client check; nil uses the real boot (tests inject one).
@@ -38,6 +39,7 @@ module Boto
           warn_time_zone(plan, names)
           warn_nullable_required(plan, names)
           warn_credentials_key(plan, names)
+          warn_env_fallback(plan, names)
           warn_oidc(plan, names)
           warn_oidc_login_forms(plan, names)
           web_failures = warn_web(plan, names)
@@ -214,6 +216,18 @@ module Boto
           Warnings::CredentialsKey.new(project: project, root: cwd, env: env).warnings
         end
 
+        def warn_env_fallback(plan, names)
+          ruby_projects(plan, names).flat_map { env_fallback_warnings(plan, it) }.each { err.puts it }
+        end
+
+        # A project whose configuration does not evaluate is reported by GemCheck, so it has no warning here.
+        def env_fallback_warnings(plan, project)
+          keys = production_config(plan).configuration(project.name).fallback_keys
+          Warnings::EnvFallback.new(path: File.join(project.path, CONFIG_FOLDER), keys:).warnings
+        rescue StandardError
+          []
+        end
+
         # Only a project that declares :oidc boots for it: the providers are built at configure, with no HTTP yet.
         def warn_oidc(plan, names)
           selected_projects(plan, names).flat_map { oidc_warnings(plan, it) }.each { err.puts it }
@@ -227,13 +241,11 @@ module Boto
         def oidc_plugin(plan, project)
           return unless configuration_for(plan, project.name)&.declared?(OIDC_PLUGIN)
 
-          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
-          boot.app(project.name, start: false, env_name: Gemfiles::GemCheck::PRODUCTION)
-              .plugins.find { it.class.plugin_name == OIDC_PLUGIN }
+          production_config(plan).with_app(project.name) do |app|
+            app.plugins.find { it.class.plugin_name == OIDC_PLUGIN }
+          end
         rescue StandardError
           nil # the boot itself reports a project that does not load
-        ensure
-          boot&.shutdown
         end
 
         def warn_oidc_login_forms(plan, names)
@@ -361,10 +373,16 @@ module Boto
 
         # Boot's own warnings (skipped isolation, unloadable folders) go to a silent buffer: boto check prints its own.
         def configuration_for(plan, name, env_name: Gemfiles::GemCheck::PRODUCTION)
-          boot = Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new)
-          boot.configuration(name, env_name: env_name)
+          return production_config(plan).configuration(name).config if env_name == Gemfiles::GemCheck::PRODUCTION
+
+          Boto::Boot.new(plan, root: cwd, warn_output: StringIO.new).configuration(name, env_name: env_name)
         rescue StandardError
           nil # Gemfiles::GemCheck already reports a config that cannot be evaluated
+        end
+
+        # One per run: the production configuration of a project is read once, however many checks ask for it.
+        def production_config(plan)
+          @production_config ||= Workspace::ProductionConfig.new(plan, root: cwd, env: env)
         end
 
         def report_problems(problems)
