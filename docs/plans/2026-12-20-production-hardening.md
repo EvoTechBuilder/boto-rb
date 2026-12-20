@@ -1,6 +1,6 @@
 # Plano: endurecimento para produção
 
-Status: aprovado para execução. Proposta:
+Status: concluído (2026-12-20). Suíte completa verde com YJIT ligado e desligado; benchmarks sem alocação a mais por request e req/s dentro do ruído (±2,3%). Proposta:
 [0079](../proposals/0079-production-hardening.md). Origem:
 [auditoria de 2026-12-20](../audits/2026-12-20-production-readiness.md).
 
@@ -354,8 +354,9 @@ As tasks de um grupo não dividem arquivos e rodam em paralelo.
   - O erro é `Boto::Error::BadRequest`, ou o que o `FormBody` usa.
   - O caminho comum não aloca nada a mais.
 - **Arquivos:** `gems/boto-rb/lib/boto/http/app/request_input.rb`.
-- **Testes:** `Rack::MockRequest` com 5000 parâmetros dá 400 em JSON, e com
-  `a[b][c]...` profundo também.
+- **Testes:** `Rack::MockRequest` com 5000 parâmetros, encoding inválido e
+  query acima do tamanho dão 400 em JSON. Parâmetro profundo não se aplica:
+  o Boto lê a query sem aninhamento (`parse_query`), e `a[b][c]` é uma chave.
 - **Dependências:** nenhuma.
 - **Comando:** `cd gems/boto-rb && bundle exec rake test`.
 

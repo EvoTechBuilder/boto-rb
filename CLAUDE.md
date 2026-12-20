@@ -215,10 +215,15 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `0.0.0.0` e encaminha as portas 3000 a 3004); fora do loopback em
   development, sem `BOTO_MONITOR_TOKEN`, gera um token por execução para o
   ingest do management-ui não ficar aberto na rede.
-  Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`) faz fork de
+  Fora de development, `--processes N|auto` (ou `BOTO_PROCESSES`; o `auto`
+  fica no menor entre os núcleos e a cota de CPU do cgroup,
+  `Server::CgroupQuota`) faz fork de
   workers que dividem a porta (um worker que cai logo volta com espera
   crescente; 10 quedas seguidas param o pool); em development avisa quando o reactor fica
-  bloqueado e quando há `:telemetry` sem a gem do management-ui. Um spa servido
+  bloqueado e quando há `:telemetry` sem a gem do management-ui. Conexão
+  calada por `--io-timeout` (ou `BOTO_IO_TIMEOUT`, 30 s) é cortada, e um
+  `streams heartbeat:` que não é menor que ele para o boot (proposta 0079;
+  o resto dos limites fica no ingress). Um spa servido
   ganha um Vite (`npm run dev`, só em development com um processo), com
   `BOTO_BASE_PATH`, `BOTO_HMR_PORT` e `BOTO_PROXY` no env (com o
   management-ui, `<base>_boto` vai a `/spas/<nome>` dele); o cliente é escrito
@@ -268,6 +273,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   produção é avaliada pela `Workspace::ProductionConfig`, que completa uma
   chave do `plugin.env.fetch` ausente com os `.env` de development do
   projeto e da raiz e avisa quais chaves vieram deles (proposta 0078);
+  avisa sobre `:sessions` sem `expire_after` nem `max_age`, `:rate_limit`
+  em memória, `:signature` sem `tolerance:` e `:jwt` sem `issuer:` ou
+  `audience:` (proposta 0079);
   avisa sobre `config/master.key` que o git não ignora e credentials que a
   chave local não abre; falha com `config/storage.yml` em library ou spa,
   estrutura ou `Mirror` inválidos, tipo de serviço sem a gem declarada e
@@ -426,7 +434,7 @@ boto/
 │   ├── boto-rb-oidc/     # plugin :oidc e helper oidc, estratégia :oidc do :auth, discovery, JWKS, id_token, FakeProvider
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra; orm/: boto-rb-data x Sequel x ActiveRecord (suíte própria, fora da CI)
-├── docs/                # proposals/ (APIs revisadas) e plans/ (planos de execução)
+├── docs/                # proposals/ (APIs revisadas), plans/ (planos de execução) e audits/
 ├── examples/            # solutions completas (store, taskboard, clinic-api, kitchen, helpdesk), com smoke na CI (veja `.claude/rules/examples.md`)
 └── site/                # site de documentação (Jekyll, en na raiz e pt-BR/), publicado no GitHub Pages a cada push na `main` em `site/` e a cada tag `v*`
 ```
@@ -744,7 +752,11 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     endpoint, com tipo.
   - Cookies assinados e criptografados: `:sessions`, AES-256-GCM via OpenSSL
     (cookie `_<projeto>_session`), chave derivada da `BOTO_SECRET_KEY`
-    (`Boto::Security::SecretKey`, HKDF).
+    (`Boto::Security::SecretKey`, HKDF). O envelope guarda `issued_at`:
+    `expire_after` conta inatividade (regrava na metade do prazo),
+    `max_age` limita a idade desde a emissão e `verify: ->(sessão,
+    issued_at)` revoga antes do app (`Sessions.issued_at(env)`; proposta
+    0079). O template `web` usa `expire_after: 8 * 3600, max_age: 24 * 3600`.
   - Credentials criptografadas -> `boto credentials edit` (proposta 0055),
     por projeto: `config/credentials.yml.enc` (AES-256-GCM, `boto1:`), chave
     em `BOTO_MASTER_KEY` (vence) ou `config/master.key`. Chaves de topo com
@@ -761,11 +773,15 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `secret_key` das credentials substitui a `BOTO_SECRET_KEY` ausente.
   - Headers de segurança (CSP, HSTS, X-Frame-Options) -> `:secure_headers`.
   - Host authorization (DNS rebinding) -> `:hosts`.
-  - `rate_limit` -> `:rate_limit` (memória ou Redis).
+  - `rate_limit` -> `:rate_limit` (memória, com uma janela por período, ou
+    Redis). O IP do cliente segue `app.trusted_proxies` (`config/app.rb`,
+    redes privadas por padrão; `App#client_ip`), lido também pelo SSE, pelo
+    throttle do `Basic` e pela telemetria; `trusted_proxies:` no plugin vence.
   - `filter_parameters` -> o `:telemetry` mascara na query (log e trace)
     nomes com password, secret, token, authorization, api_key, cookie e
     session, e exatamente `code` e `state` (`filter:` acrescenta); corpo e headers nunca entram.
-  - `force_ssl` -> respeita `X-Forwarded-Proto` (TLS termina no ingress).
+  - `force_ssl` -> não existe no Boto: o redirect para https fica no
+    ingress; o HSTS do `:secure_headers` respeita `X-Forwarded-Proto`.
 - **Exemplo:**
   ```ruby
   # apps/admin/config/plugins.rb
@@ -823,7 +839,8 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     429) e `unauthorized`.
   - **Login:** `Boto::Security::Password` (scrypt do OpenSSL, custos no
     hash), `app.plugin(:auth).issue_token(claims, expires_in:)` (assina com o
-    `:jwt` do projeto), `Boto::Security::Token.issue`/`.random`.
+    `:jwt` do projeto, que recusa no boot segredo `HS*` menor que 32/48/64
+    bytes), `Boto::Security::Token.issue`/`.random`.
     `app.plugin(name)` vem do `ProjectContext`.
   - **Esquema no app:** `Boto::Authentication#attach(app)` roda no boot
     (rotas já existem) e `#unauthorized(env)` monta a recusa (padrão: o 401
@@ -847,7 +864,9 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
     `offline_access` acrescenta `prompt=consent`), `complete(provider,
     **params)` -> `Boto::OAuth2::Identity` (com `acr`, `amr`,
     `auth_time`), `sign_in(**dados)`, `sign_out(provider:, return_to:)`,
-    `refresh(provider)` (confere o `id_token` do refresh, Core 12.2). Falha
+    `refresh(provider)` (confere o `id_token` do refresh, Core 12.2); o
+    `sign_out` revoga o refresh token guardado no `revocation_endpoint`
+    (RFC 7009; falha só é logada). Falha
     é `Boto::OAuth2::LoginError` (401 sem detalhe); erro do provedor é
     `Boto::OAuth2::ProviderError` (`code`, `return_to`), e os do
     `prompt=none` viram `Boto::Oidc::InteractionRequired`. O `IdToken`
@@ -941,7 +960,11 @@ planos em `docs/plans/`.
   suite local verde nos planos Basic, Config e Form Post RP) e o logout e a
   sessão expirada num projeto web com OIDC (proposta 0078, plano concluído:
   página de saída, `x-boto-csrf`, logout em `POST`, chaves de development
-  no `boto check`).
+  no `boto check`) e o endurecimento para produção (proposta 0079, a partir
+  da auditoria `docs/audits/2026-12-20-production-readiness.md`, plano
+  concluído: rate limit por período, validade e revogação da sessão,
+  timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
+  `cache:`, avisos do `boto check`).
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template

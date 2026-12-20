@@ -47,3 +47,6 @@ paths:
 - Os testes cobrem os casos de ataque: sem token, token errado, token
   expirado, `skip` aplicado só ao endpoint certo, `Origin` divergente (csrf) e
   host não permitido (hosts).
+- IP do cliente: um plugin ou esquema que precisa dele lê `app.client_ip` no
+  `attach(app)` (a regra de `app.trusted_proxies`), nunca monta um
+  `Boto::ClientIp` próprio com outra lista.

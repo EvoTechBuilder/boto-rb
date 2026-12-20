@@ -17,6 +17,22 @@ Método:
 - Os scripts estão no scratchpad da sessão; os achados marcados
   **confirmado** foram reproduzidos.
 
+## Correções
+
+A [proposta 0079](../proposals/0079-production-hardening.md) corrigiu no
+framework:
+- os bloqueadores B1 a B5;
+- os médios M1, M2 (aviso no `boto check`), M3, M5, M6, M8 e M9;
+- o filtro de URL da `boto-rb-web` e o 400 da query.
+
+Ficaram de fora, com o motivo na proposta:
+- M4 (sessão acima de 4096 bytes);
+- M7 (reciclagem de worker);
+- a proteção contra replay do `:signature`, que continua a cargo da
+  idempotência do app.
+
+O que depende do ingress (B3) continua valendo.
+
 ## Veredito
 
 Não há caminho de execução remota, desserialização insegura, SQL injection,
