@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- A `POST`, `PUT`, `PATCH` or `DELETE` that prefers HTML and redirects to another site (an object with `boto_redirect_location`, such as the `Boto::OAuth2::ExternalUrl` of `oidc.sign_out`) answers `200` with an exit page (a `meta refresh` and a link, `cache-control: no-store`, the endpoint's `Set-Cookie`) instead of the redirect status: the CSP `form-action 'self'` also checks the redirect that answers a form, and it blocked the logout form of a `web` project on its way to the provider (proposal 0078). A `GET`, a JSON request and a redirect inside the site keep their status.
+- `boto g oidc-login` generates the logout as `post "/logout"`: an HTML form does not send `DELETE`, so the generated route answered `405` to the sign-out button. A project generated before keeps its `delete` route; change it to `post` to call it from a form.
+- `boto-rb-web`: the runtime budget is 17 KB gzip (it was 16 KB).
+
+### Added
+
+- `:csrf`: the `403` of a session with no CSRF token (new, expired or cleared) carries `x-boto-csrf: session`. A wrong token in a session that has one and a cross-site `Origin` keep the plain `403`.
+- `boto-rb-web`: an action refused with `x-boto-csrf: session` reloads the page, so the `GET` goes through the login or brings a new token. A page loaded 10 s ago or less does not reload, so a browser that drops the session cookie does not loop.
+- `boto check`: a production config that reads a key production does not set here (`plugin.env.fetch("CORP_ISSUER")` with the value only in the developer's `.env.development.local`) is checked with the value of the development `.env` files of the project, then of the solution, with a warning that names the keys. A key found in none still fails, with a hint to set it or read it in a lambda.
+
 ## [3.0.1] - 2026-12-19
 
 ### Fixed

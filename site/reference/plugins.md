@@ -354,7 +354,7 @@ The cookie is `HttpOnly` and `Path=/`, and it carries the `SameSite` and `Secure
 
 **Gem:** `boto-rb-security`. **Scope:** endpoint. Runs after routing and accepts `skip :csrf` in the endpoint. Needs `:sessions` declared before it in `config/plugins.rb`; without it, the request raises an error.
 
-Blocks the requests that change state (`POST`, `PUT`, `PATCH` and `DELETE`) without the session's token. The token is stored in the session, and each page shows a masked copy of it (`Boto::Plugins::Csrf.token(env)`). The request carries the token in the `X-CSRF-Token` header, or in the `authenticity_token` field of a form. Without a valid token, responds `403` with the detail `invalid CSRF token`. The form is read under the endpoint's own limits: a urlencoded body above 1 MiB or a multipart body above `app.uploads max_size:` gets `413`, and a malformed multipart body gets `400`, before the token is checked.
+Blocks the requests that change state (`POST`, `PUT`, `PATCH` and `DELETE`) without the session's token. The token is stored in the session, and each page shows a masked copy of it (`Boto::Plugins::Csrf.token(env)`). The request carries the token in the `X-CSRF-Token` header, or in the `authenticity_token` field of a form. Without a valid token, responds `403` with the detail `invalid CSRF token`; when the session has no token at all (new, expired or cleared), the `403` also carries `x-boto-csrf: session`, and the `boto-rb-web` runtime reloads the page. The form is read under the endpoint's own limits: a urlencoded body above 1 MiB or a multipart body above `app.uploads max_size:` gets `413`, and a malformed multipart body gets `400`, before the token is checked.
 
 ```ruby
 plugin.use :csrf

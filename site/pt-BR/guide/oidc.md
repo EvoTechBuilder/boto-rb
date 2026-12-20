@@ -209,11 +209,12 @@ end
 
 ## Logout
 
-O logout altera estado, então é um `DELETE` ou um `POST`, e o `:csrf` confere. Um `GET` deixaria qualquer link desconectar o usuário. O endpoint gerado é:
+O logout altera estado, então é um `POST`, e o `:csrf` confere. Um `GET` deixaria qualquer link desconectar o usuário, e um formulário HTML não manda `DELETE`. O endpoint gerado é:
 
 ```ruby
 class Painel::Sessions::Destroy < Boto::Endpoint
-  delete "/logout"
+  # POST because an HTML form sends POST, not DELETE; the :csrf plugin checks it.
+  post "/logout"
   redirects
 
   # Without a login the principal is nil: the session is cleared and nothing goes to the provider.
@@ -226,12 +227,14 @@ end
 - Com `provider:`, quando o discovery anuncia um `end_session_endpoint`, ele devolve essa URL com o `client_id`, um `post_logout_redirect_uri` e, quando o `id_token` foi guardado, um `id_token_hint`. O `post_logout_redirect_uri` é a origem do `redirect_uri` mais o `return_to`, a menos que você defina `post_logout_redirect_uri:`, e o provedor tem de aceitá-lo. Sem `end_session_endpoint`, o logout é local.
 - Um provedor OAuth 2.0 não tem fim de sessão, então o logout dele é local.
 - O `redirect_to` aceita essa URL externa, então o navegador vai ao provedor e volta ao `return_to`.
+- O `form-action 'self'` da página também confere o redirect que responde a um formulário, então um `<form>` de logout que pede HTML recebe uma página de saída no lugar dele: um `200` com um `meta refresh` e um link para a URL do provedor, que a política não bloqueia (veja [Redirect]({{ '/guide/endpoints/' | relative_url }}#redirect)).
 
 ## Com a boto-rb-web
 
 - O botão de entrar é um link, nunca um `<form>`: o `form-action 'self'` da página bloqueia o redirect ao provedor. O `boto check` avisa sobre um formulário que inicia um login.
 - A view não tem sessão nem `principal`. O endpoint da página põe no `returns` o que a página mostra. Um componente no layout lê o usuário com `source` de um endpoint que devolve `principal.slice(:name, :email)`.
 - As ações e o SSE passam pela pilha do endpoint espelhado, então o `:oidc` vale para eles. Uma sessão expirada numa ação responde `401` com `X-Boto-Login`, e o runtime da web navega ao login com o `return_to` da página.
+- Uma sessão que perdeu o token CSRF (expirou, ou o logout em outra aba a limpou) recusa a ação com `403` e `x-boto-csrf: session`. O runtime da web recarrega a página, então o `GET` passa pelo login; uma página carregada há 10 s ou menos não recarrega, porque recebeu um token ao carregar e um navegador que descarta o cookie da sessão entraria em laço.
 - **Nunca ponha tokens no `state` de uma view.** O snapshot é assinado, não cifrado, então o navegador consegue lê-lo. Nome e e-mail podem ir para um `state`. Os tokens do provedor (`keep_tokens`) nunca. O `boto check` avisa sobre um `state` com nome de `access_token`, `refresh_token` ou `id_token`.
 
 ## Resource Server
