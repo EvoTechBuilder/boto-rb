@@ -39,8 +39,8 @@ module Boto
         token
       end
 
-      # Returns [session Hash, issued_at], or nil when the value is forged, from another key, expired or past max_age.
-      # issued_at is nil for a value sealed before the "i" field existed.
+      # Returns [session Hash, issued_at, expires_at], or nil when the value is forged, from another key, expired or past max_age.
+      # issued_at is nil for a value sealed before the "i" field existed; expires_at is nil without expire_after.
       def unseal(token)
         payload = decrypt(token)
         return unless payload.is_a?(Hash) && payload["d"].is_a?(Hash)
@@ -49,7 +49,7 @@ module Boto
         issued_at = payload["i"]
         return if past_max_age?(issued_at)
 
-        [payload["d"], issued_at]
+        [payload["d"], issued_at, payload["x"]]
       end
 
       private

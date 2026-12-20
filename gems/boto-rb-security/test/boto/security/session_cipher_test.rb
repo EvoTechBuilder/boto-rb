@@ -17,14 +17,14 @@ class SecuritySessionCipherTest < Minitest::Test
   def test_round_trip_gives_the_same_session_and_issued_at
     token = cipher.seal(DATA, issued_at: NOW)
 
-    assert_equal [DATA, NOW], cipher.unseal(token)
+    assert_equal [DATA, NOW, nil], cipher.unseal(token)
   end
 
   def test_value_sealed_without_issued_at_field_gives_nil_issued_at
     legacy = Boto::Security::SessionCipher.new(key: KEY, name: NAME, clock: Time)
     token = legacy.seal(DATA, issued_at: nil)
 
-    assert_equal [DATA, nil], cipher.unseal(token)
+    assert_equal [DATA, nil, nil], cipher.unseal(token)
   end
 
   def test_each_seal_uses_a_new_iv
@@ -77,7 +77,7 @@ class SecuritySessionCipherTest < Minitest::Test
     token = cipher(clock: clock, expire_after: 10).seal(DATA, issued_at: NOW)
 
     clock.now = Time.at(NOW + 10)
-    assert_equal [DATA, NOW], cipher(clock: clock, expire_after: 10).unseal(token)
+    assert_equal [DATA, NOW, NOW + 10], cipher(clock: clock, expire_after: 10).unseal(token)
 
     clock.now = Time.at(NOW + 11)
     assert_nil cipher(clock: clock, expire_after: 10).unseal(token)
@@ -88,7 +88,7 @@ class SecuritySessionCipherTest < Minitest::Test
     token = cipher(clock: clock, max_age: 60).seal(DATA, issued_at: NOW)
 
     clock.now = Time.at(NOW + 60)
-    assert_equal [DATA, NOW], cipher(clock: clock, max_age: 60).unseal(token)
+    assert_equal [DATA, NOW, nil], cipher(clock: clock, max_age: 60).unseal(token)
 
     clock.now = Time.at(NOW + 61)
     assert_nil cipher(clock: clock, max_age: 60).unseal(token)
@@ -101,7 +101,7 @@ class SecuritySessionCipherTest < Minitest::Test
 
     clock.now = Time.at(NOW + 1_000_000)
 
-    assert_equal [DATA, nil], cipher(clock: clock, max_age: 60).unseal(token)
+    assert_equal [DATA, nil, nil], cipher(clock: clock, max_age: 60).unseal(token)
   end
 
   def test_value_without_lifetime_does_not_expire
@@ -110,7 +110,7 @@ class SecuritySessionCipherTest < Minitest::Test
 
     clock.now = Time.at(NOW + (10 * 365 * 24 * 3600))
 
-    assert_equal [DATA, NOW], cipher(clock: clock).unseal(token)
+    assert_equal [DATA, NOW, nil], cipher(clock: clock).unseal(token)
   end
 
   def test_value_above_the_cookie_limit_raises
