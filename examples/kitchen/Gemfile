@@ -2,9 +2,9 @@
 
 source "https://rubygems.org"
 
-gem "boto-rb", "~> 3.0.1", require: "boto"
-gem "boto-rb-cli", "~> 3.0.1", require: "boto/cli"
-gem "boto-rb-management-ui", "~> 3.0.1"
+gem "boto-rb", "~> 3.1.0", require: "boto"
+gem "boto-rb-cli", "~> 3.1.0", require: "boto/cli"
+gem "boto-rb-management-ui", "~> 3.1.0"
 
 # Style for the whole solution (.rubocop.yml): bundle exec rubocop
 group :development, :test do
