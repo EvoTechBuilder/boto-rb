@@ -120,15 +120,19 @@ module Boto
       assert_equal [{ param: "starts_at", message: INVALID_MESSAGE }], error.errors
     end
 
-    # The offset form costs at most one object over Time's own coercion.
-    def test_coercion_allocates_at_most_one_object_over_time
+    # The offset form costs no more than Time's own coercion plus the move to the zone's offset, whose objects Ruby
+    # allocates itself and change between Ruby versions.
+    def test_coercion_allocates_only_the_zone_conversion_over_time
       time_type = Types.build(Time)
       local_type = Types.build(LocalTime)
       input = "2026-12-12T13:00:00Z"
+      parsed = time_type.coerce(input)
       TimeZone.use(SAO_PAULO) do
-        3.times { time_type.coerce(input) && local_type.coerce(input) }
+        3.times { time_type.coerce(input) && local_type.coerce(input) && parsed.getlocal(SAO_PAULO_OFFSET) }
+        conversion = allocations { parsed.getlocal(SAO_PAULO_OFFSET) }
+        ceiling = allocations { time_type.coerce(input) } + conversion
 
-        assert_operator allocations { local_type.coerce(input) }, :<=, allocations { time_type.coerce(input) } + 1
+        assert_operator allocations { local_type.coerce(input) }, :<=, ceiling
       end
     end
 
