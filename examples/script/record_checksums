@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes the RubyGems checksums of the Boto gems of VERSION into the lockfiles of examples/ and site/_tutorial/.
-# The release changes the version in those lockfiles before the gems exist, so their boto-rb checksums are stale
-# until this runs, after the tag has published the gems. Usage: examples/script/record_checksums VERSION
+# The release moves those lockfiles to VERSION only after the tag has published the gems; their boto-rb checksums
+# stay the old ones until this runs. Usage: examples/script/record_checksums VERSION
 set -euo pipefail
 
 [ $# -eq 1 ] || { echo "usage: $0 VERSION" >&2; exit 1; }

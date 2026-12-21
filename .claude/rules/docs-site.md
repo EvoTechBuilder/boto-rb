@@ -33,8 +33,9 @@ O inglês é o idioma padrão, na raiz de `site/`; o português fica em
   capítulo de novo e atualize `_tutorial/` e as duas línguas.
 - **Publicação:** o `docs.yml` publica no push na `main` que mexe em `site/`
   (ou no próprio workflow) e no push de uma tag `v*`, só se ela for a maior. Pull request só roda a prova.
-  A versão escrita nas páginas e em `_tutorial/` é trocada pela skill
-  `release`, antes da tag.
+  A versão escrita nas páginas é trocada pela skill `release`, antes da
+  tag; a de `_tutorial/`, depois da publicação das gems, junto com os
+  exemplos (o smoke do `store` compara os dois).
 - **Referência:** todo comando do CLI tem um título `` `boto <comando>` `` em
   `reference/cli.md` e todo plugin um `` `:<nome>` `` em
   `reference/plugins.md`, nas duas línguas (`script/check_coverage.rb`
