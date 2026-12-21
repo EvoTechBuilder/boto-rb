@@ -98,6 +98,15 @@ module Boto
       end
 
       def local_time_from_string(value, zone)
+        parse_local_time(value, zone)
+      rescue Boto::TimeZone::InvalidTime
+        raise Invalid.single("must be a valid time in #{zone.name}")
+      rescue ArgumentError
+        nil
+      end
+
+      # Apart from the rescue above: on Ruby head, a return inside a method with a rescue allocates an object.
+      def parse_local_time(value, zone)
         return full_time(value, zone) if TIME_FORMAT.match?(value)
 
         match = LOCAL_TIME_FORMAT.match(value)
@@ -106,10 +115,6 @@ module Boto
 
         time = zoned_time(match)
         zone.at(time) if time
-      rescue Boto::TimeZone::InvalidTime
-        raise Invalid.single("must be a valid time in #{zone.name}")
-      rescue ArgumentError
-        nil
       end
 
       # Each part is read once: a MatchData lookup allocates the String.
