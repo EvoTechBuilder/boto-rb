@@ -51,7 +51,7 @@ Escolhidos no `boto add <template>`:
   A página é um `Boto::Endpoint` comum com `returns` mais uma `Boto::View`
   (proposta 0058) em `views/`, que só recebe o retorno serializado no
   `mount(value)`; `Boto::Component` (`state`, `prop` (o `input` está
-  depreciado: avisa no boot e no `boto check`, sai na 3.0), `model` (o pai
+  depreciado: avisa no boot e no `boto check`, sai na 4.0), `model` (o pai
   liga com `[(model)]="state"`), `<%= content %>` (o que o pai pôs na tag),
   `computed`, `arg` + `action def`, `selector`, `subscribe`, `emit`,
   `source Endpoint, **map`, `call_endpoint`); formulários na view (proposta
@@ -460,7 +460,7 @@ boto/
   dígitos a mais, sem arredondar; o OpenAPI ganha `pattern`,
   `x-boto-precision` e `x-boto-scale`. O `Boto::Model` confere as mesmas
   opções, além de moldar a coluna.
-- **Fuso horário** (proposta 0072, sai na 3.0; dependência `tzinfo`):
+- **Fuso horário** (proposta 0072; dependência `tzinfo`):
   `time_zone "America/Sao_Paulo", database: "UTC"` no Botofile (da
   solution, nunca do projeto; sem `database:` o banco grava no fuso da
   aplicação; sem a linha, UTC). O `Boot` define `Boto::TimeZone.application`
@@ -499,7 +499,7 @@ boto/
   conferido pelo tipo detectado nos bytes (gem `marcel`); `max:` em bytes;
   `app.uploads max_size:` (10 MiB), `app.file_type` e `app.file_types` no
   `config/app.rb`.
-- **Armazenamento** (proposta 0070, sai na 3.0; gem `boto-rb-storage`, S3 e
+- **Armazenamento** (proposta 0070; gem `boto-rb-storage`, S3 e
   R2 na `boto-rb-storage-s3`): `config/storage.yml` declara serviços com
   nome (`Disk`, `Memory`, `Mirror`, `S3`, `R2` ou outro que uma gem
   registra com `Boto::Storage::Service.register`; ERB do
@@ -533,7 +533,7 @@ boto/
     (proposta 0061) isola com rollback e marca a fiber com
     `Boto::Concurrency::TEST_TRANSACTION`, que o `publish` aceita e o
     `concurrently` recusa.
-- **Banco** (proposta 0071, sai na 3.0): a `boto-rb-data` traz a camada
+- **Banco** (proposta 0071): a `boto-rb-data` traz a camada
   `Boto::Orm` dentro dela (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
   no Botofile e no `boto new`). No Repository, `query` devolve um builder
   imutável (`Boto::Orm::Query`: `where`, `order`, `limit`, `query[:col]`,
@@ -942,13 +942,13 @@ planos em `docs/plans/`.
 - **2.0.0**: cookies no endpoint (proposta 0057) e a view que só renderiza
   o retorno do endpoint (proposta 0058: `Boto::View`, `source`,
   `call_endpoint`, objetos do navegador; `Boto::PageEndpoint` saiu).
-- **2.x (em andamento)**: os cinco exemplos em `examples/` (proposta 0056,
+- **2.x (concluída)**: os cinco exemplos em `examples/` (proposta 0056,
   concluída), que
   trouxeram o redirect no endpoint (0065), o corpo de formulário HTML
   (0066), os componentes no layout (0067) e o caminho do cookie com o
   prefixo (0068), os formulários na view, `content`/`model` e os kits de UI
-  (0069), o `plugin.rack` (0059), e o beta num serviço real da Evo.
-- **3.0 (em preparação)**: a camada `Boto::Orm`, dentro da `boto-rb-data`, no lugar do Sequel (proposta
+  (0069) e o `plugin.rack` (0059).
+- **3.0.0**: a camada `Boto::Orm`, dentro da `boto-rb-data`, no lugar do Sequel (proposta
   0071 e a emenda de 2026-12-14, plano concluído; guia "Upgrading to 3.0" no site) e o
   armazenamento de arquivos (proposta 0070, plano concluído:
   `boto-rb-storage` e `boto-rb-storage-s3`) e o fuso horário da aplicação
@@ -957,7 +957,8 @@ planos em `docs/plans/`.
   (proposta 0076, plano concluído) e o OIDC e OAuth 2.0 (proposta 0073,
   plano concluído: `boto-rb-oauth2` e `boto-rb-oidc`) com a conformidade
   com o OpenID Connect Core (proposta 0077, plano concluído; conformance
-  suite local verde nos planos Basic, Config e Form Post RP) e o logout e a
+  suite local verde nos planos Basic, Config e Form Post RP).
+- **3.1.0**: o logout e a
   sessão expirada num projeto web com OIDC (proposta 0078, plano concluído:
   página de saída, `x-boto-csrf`, logout em `POST`, chaves de development
   no `boto check`) e o endurecimento para produção (proposta 0079, a partir
@@ -965,6 +966,7 @@ planos em `docs/plans/`.
   concluído: rate limit por período, validade e revogação da sessão,
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
+- **Em andamento**: o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
   gem de integração com RabbitMQ e Kafka (nome a definir), base do template
