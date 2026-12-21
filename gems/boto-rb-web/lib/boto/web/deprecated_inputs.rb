@@ -2,11 +2,11 @@
 
 module Boto
   module Web
-    # Boot warning (development and test only): `input` is the old name of `prop` and works until 3.0. One line per
+    # Boot warning (development and test only): `input` is the old name of `prop` and works until 4.0. One line per
     # class, for its first declaration, so the author sees where to rename it.
     class DeprecatedInputs
       CHECKED_ENVIRONMENTS = %w[development test].freeze
-      MESSAGE = "%<file>s:%<line>s: input is deprecated, use prop :%<name>s (removed in 3.0)\n"
+      MESSAGE = "%<file>s:%<line>s: input is deprecated, use prop :%<name>s (removed in 4.0)\n"
 
       def self.checked?(env_name) = CHECKED_ENVIRONMENTS.include?(env_name)
 

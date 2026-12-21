@@ -246,7 +246,7 @@ A child can also appear in a row the browser rendered, such as an `each` that ge
 | `mount(value)` | yes, with the endpoint's return | yes, with the source's return (if any) | initial load on the server |
 | `subscribe { "channel" }` | yes | yes | live updates |
 
-`prop` was called `input` up to 2.4. `input` still works in 2.x as a deprecated alias: the boot warns once per class in development and test, `boto check` lists each declaration, and it goes away in 3.0.
+`prop` was called `input` up to 2.4. `input` still works as a deprecated alias: the boot warns once per class in development and test, `boto check` lists each declaration, and it goes away in 4.0.
 
 ### The four roles of a component
 

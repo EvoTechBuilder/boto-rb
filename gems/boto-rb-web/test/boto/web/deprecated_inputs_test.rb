@@ -11,7 +11,7 @@ class Boto::Web::DeprecatedInputsTest < Minitest::Test
       input :subtitle, String
     end
 
-    assert_equal ["#{__FILE__}:#{line}: input is deprecated, use prop :title (removed in 3.0)\n"],
+    assert_equal ["#{__FILE__}:#{line}: input is deprecated, use prop :title (removed in 4.0)\n"],
                  run_check([label])
   end
 

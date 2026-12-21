@@ -14,7 +14,7 @@ class Boto::CLI::Warnings::DeprecatedInputTest < Minitest::Test
 
     assert_equal 1, warnings.size
     assert_includes warnings.first,
-                    "painel: components/cart.rb:2: input is deprecated, use prop :count (removed in 3.0)"
+                    "painel: components/cart.rb:2: input is deprecated, use prop :count (removed in 4.0)"
   end
 
   def test_an_input_in_a_view_is_pointed_out_too

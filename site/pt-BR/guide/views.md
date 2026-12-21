@@ -246,7 +246,7 @@ Um filho também pode aparecer numa linha que o navegador renderizou, como um `e
 | `mount(value)` | sim, com o retorno do endpoint | sim, com o retorno do source (se tiver) | carga inicial no servidor |
 | `subscribe { "canal" }` | sim | sim | atualizações ao vivo |
 
-`prop` se chamava `input` até a 2.4. O `input` continua funcionando na 2.x como alias depreciado: o boot avisa uma vez por classe em development e test, o `boto check` lista cada declaração, e ele sai na 3.0.
+`prop` se chamava `input` até a 2.4. O `input` continua funcionando como alias depreciado: o boot avisa uma vez por classe em development e test, o `boto check` lista cada declaração, e ele sai na 4.0.
 
 ### Os quatro papéis de um componente
 

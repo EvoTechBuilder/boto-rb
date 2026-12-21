@@ -3,11 +3,11 @@
 module Boto
   module CLI
     module Warnings
-      # Warning for `boto check`: `input` is deprecated in components and views in favor of `prop` (removed in 3.0).
+      # Warning for `boto check`: `input` is deprecated in components and views in favor of `prop` (removed in 4.0).
       # Only warns; the check still passes.
       class DeprecatedInput
         INPUT_CALL = :input
-        MESSAGE = "%<project>s: %<file>s:%<line>d: input is deprecated, use prop :%<name>s (removed in 3.0)"
+        MESSAGE = "%<project>s: %<file>s:%<line>d: input is deprecated, use prop :%<name>s (removed in 4.0)"
 
         def initialize(project:, source:)
           @project = project

@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- `boto-rb-web`, `boto-rb-cli`: the deprecated `input` of a `Boto::Component` goes away in 4.0. The warnings of the boot and of `boto check` still said 3.0, where it was kept.
+
 ## [3.1.0] - 2026-12-20
 
 ### Fixed
