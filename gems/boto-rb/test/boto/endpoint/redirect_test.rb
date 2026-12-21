@@ -84,7 +84,8 @@ end
 
 module Boto
   class EndpointRedirectTest < Minitest::Test
-    EXTERNAL_REDIRECT_ALLOCATIONS = 15
+    # A ceiling: Ruby 3.4 allocates one object fewer than 4.0 on this path.
+    MAX_EXTERNAL_REDIRECT_ALLOCATIONS = 15
     WARMUP_RUNS = 50
     ALLOCATION_WINDOWS = 2
 
@@ -280,7 +281,7 @@ module Boto
       application = app_for("production")
       env = Rack::MockRequest.env_for("/outside")
 
-      assert_equal EXTERNAL_REDIRECT_ALLOCATIONS, measure_allocations { application.call(env) }
+      assert_operator measure_allocations { application.call(env) }, :<=, MAX_EXTERNAL_REDIRECT_ALLOCATIONS
     end
 
     private
