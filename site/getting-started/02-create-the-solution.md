@@ -82,8 +82,8 @@ The root `Gemfile` loads the framework and the test group, and at the end loads 
 
 source "https://rubygems.org"
 
-gem "boto-rb", "~> 3.0.1", require: "boto"
-gem "boto-rb-cli", "~> 3.0.1", require: "boto/cli"
+gem "boto-rb", "~> 3.1.0", require: "boto"
+gem "boto-rb-cli", "~> 3.1.0", require: "boto/cli"
 
 # Style for the whole solution (.rubocop.yml): bundle exec rubocop
 group :development, :test do

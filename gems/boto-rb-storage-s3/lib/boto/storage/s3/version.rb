@@ -3,7 +3,7 @@
 module Boto
   module Storage
     module S3
-      VERSION = "3.0.1"
+      VERSION = "3.1.0"
     end
   end
 end

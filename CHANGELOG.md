@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-20
+
 ### Fixed
 
 - `:rate_limit`: the memory store counts each period in its own window. A limit of one hour on a login was reset by every request counted in the global limit of one minute, so it never refused (proposal 0079).
