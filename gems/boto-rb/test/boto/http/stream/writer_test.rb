@@ -2,12 +2,7 @@
 
 require "test_helper"
 require "async"
-
-module Protocol
-  module HTTP
-    class RemoteError < StandardError; end
-  end
-end
+require "protocol/http/error"
 
 class StreamWriterTest < Minitest::Test
   ROUTE = "/events"
