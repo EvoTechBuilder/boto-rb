@@ -353,8 +353,10 @@ class StreamWriterTest < Minitest::Test
     sub = subscription
     assert_raises(Boto::Stream::Closed) do
       Sync do |task|
-        task.async do
-          sleep 0.1
+        task.async do |closer|
+          # Closes once the heartbeat is there; the limit only ends a broken run.
+          closer.with_timeout(5) { sleep 0.01 until io.text.include?(":\n\n") }
+        ensure
           sub.close(:closed)
         end
         writer.forward(sub)

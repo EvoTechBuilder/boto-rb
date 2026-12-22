@@ -6,8 +6,6 @@ require "async"
 module Boto
   class ConcurrencyTest < Minitest::Test
     SHORT = 0.05
-    LONG = 0.1
-    PARALLEL_LIMIT = 0.18
     TIMEOUT = 0.05
     OVER_TIMEOUT = 0.2
 
@@ -38,11 +36,17 @@ module Boto
     end
 
     def test_with_scheduler_callables_run_in_parallel
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      steps = []
+      callable = lambda do
+        steps << :started
+        sleep SHORT
+        steps << :finished
+      end
 
-      Sync { Concurrency.run([-> { sleep LONG }, -> { sleep LONG }]) }
+      Sync { Concurrency.run([callable, callable]) }
 
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, PARALLEL_LIMIT
+      # The order, not the elapsed time: a busy machine makes both slow, never sequential.
+      assert_equal %i[started started finished finished], steps
     end
 
     def test_first_error_by_order_wins_even_when_a_later_block_fails_first

@@ -174,13 +174,18 @@ module Boto
       end
 
       def test_checks_run_side_by_side_under_a_fiber_scheduler
-        application = app(plugins: [health(checks: { db: -> { sleep 0.1 }, redis: -> { sleep 0.1 } })])
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        steps = []
+        check = lambda do
+          steps << :started
+          sleep 0.05
+          steps << :finished
+        end
+        application = app(plugins: [health(checks: { db: check, redis: check })])
         res = Sync { get(application, "/health/ready") }
-        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
         assert_equal 200, res.status
         assert_equal({ "db" => "ok", "redis" => "ok" }, json(res.body)["checks"])
-        assert_operator elapsed, :<, 0.18
+        # The order, not the elapsed time: a busy machine makes both slow, never sequential.
+        assert_equal %i[started started finished finished], steps
       end
 
       def test_results_are_reused_within_the_cache_window
@@ -226,19 +231,17 @@ module Boto
       end
 
       def test_check_still_running_past_the_deadline_is_stopped_before_the_response
-        ensured = []
+        steps = []
         slow = lambda do
           sleep 1
+          steps << :finished
         ensure
-          ensured << :slow
+          steps << :ensured
         end
         application = app(plugins: [health(timeout: 0.1, checks: { slow: slow })])
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         res = Sync { get(application, "/health/ready") }
-        elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
         assert_equal 503, res.status
-        assert_equal [:slow], ensured
-        assert_operator elapsed, :<, 0.5
+        assert_equal [:ensured], steps
       end
 
       def test_slow_check_times_out_under_a_fiber_scheduler
