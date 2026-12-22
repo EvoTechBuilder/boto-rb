@@ -10,6 +10,7 @@ module Boto
         def body(schema, form: false)
           raise ArgumentError, "body already declared" if @body_schema
           raise ArgumentError, EVENTS_CONFLICT_MESSAGE if events?
+          raise ArgumentError, SOCKET_CONFLICT_MESSAGE if socket?
           raise ArgumentError, BODY_MESSAGE unless schema_class?(schema)
           raise ArgumentError, FORM_OPTION_MESSAGE unless [true, false].include?(form)
           raise ArgumentError, FORM_FILE_MESSAGE if form && schema.form_file?
