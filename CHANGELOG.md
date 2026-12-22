@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- WebSocket: an endpoint declares `socket receives:, sends:` and returns `connect { |socket| }`, with `socket.each`, `emit`, `relay` and `close`. Messages are JSON checked against the schemas, the `Origin` is always checked, and sockets share the limits, the slots and the drain of the SSE streams (`app.streams`). `app.sockets origins:, max_message_size:, messages_per_second:` sets the rest, the OpenAPI has the `101` and `x-boto-socket`, and `Boto::WebSocket::TestSocket` runs the block in a test. New dependency of `boto-rb`: `protocol-websocket` (proposal 0080).
+- `boto client`: an operation with `socket` gets a typed `connect`, over the new `src/api/boto/sockets.ts`, which every spa now has: run `boto client` after the upgrade, or `boto check` reports the client as outdated. A spa generated before also needs `ws: true` and `rewriteWsOrigin: true` in the proxy of its `vite.config.ts` (proposal 0080).
+- `boto-rb-management-ui`: the Streams tab also shows for an app that only has WebSockets (proposal 0080).
+
+### Fixed
+
+- `boto-rb-gateway`: a repeated response header of a spa's Vite is passed on as an Array. Joined by a newline, the two `Vary` of a navigation cut the response, and the spa opened blank behind the gateway.
+
 ### Changed
 
 - `boto-rb-web`, `boto-rb-cli`: the deprecated `input` of a `Boto::Component` goes away in 4.0. The warnings of the boot and of `boto check` still said 3.0, where it was kept.

@@ -1,6 +1,9 @@
 # Plano: WebSocket no endpoint
 
-Status: aprovado (2026-12-21), em execução. Proposta:
+Status: concluído (2026-12-21). Suíte completa verde com YJIT ligado e
+desligado; nenhuma alocação a mais por request comum e req/s dentro do ruído.
+O servidor real mostrou um defeito, corrigido: fechar com bytes por ler mandava
+um RST que apagava o código de fechamento. Proposta:
 [0080](../proposals/0080-websocket.md).
 
 ## Objetivo

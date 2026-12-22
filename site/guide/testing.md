@@ -31,6 +31,26 @@ end
 ```
 {: data-file="apps/pedidos/test/endpoints/users/show_test.rb" }
 
+## WebSocket endpoint
+
+`Boto::WebSocket::TestSocket` runs the `connect` block without a server. `receives:` are the messages of the client, in order; after the last one, the client leaves:
+
+```ruby
+class Chat::Rooms::LiveTest < Minitest::Test
+  def test_refuses_an_invalid_message
+    socket = Boto::WebSocket::TestSocket.new(Chat::Rooms::Live, receives: [[:message, { text: "x" * 30 }]])
+
+    socket.run(Chat::Rooms::Live.new.call(id: 7))
+
+    assert_empty socket.sent
+    assert_equal "message", socket.errors.first["event"]
+  end
+end
+```
+{: data-file="apps/chat/test/endpoints/rooms/live_test.rb" }
+
+`sent` has the events the socket sent (`[[:message, { "text" => "hi" }]]`), `errors` the refused messages and `reason` why the connection ended. An error raised in the block reaches the test. `relay` delivers only what the subscription already holds.
+
 ## Full stack
 
 To test the full stack (routing, params and plugins), the generated `test_helper.rb` exposes the project's app as `APP`, to use with `Rack::MockRequest`:

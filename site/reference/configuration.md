@@ -21,7 +21,7 @@ Boto.configure do |app|
 end
 ```
 
-The `config/environments/<env>/app.rb` loads afterwards and can change the options for that environment. A method that only accepts one declaration (`api_version`, `file_type`, `file_types`) refuses a second one with the same name. `uploads` and `streams` replace or merge what was already declared.
+The `config/environments/<env>/app.rb` loads afterwards and can change the options for that environment. A method that only accepts one declaration (`api_version`, `file_type`, `file_types`) refuses a second one with the same name. `uploads`, `streams` and `sockets` replace or merge what was already declared.
 
 ## `app.api_version`
 
@@ -111,7 +111,7 @@ app.file_types :gallery, app.env.fetch("GALLERY_TYPES", "image/png,image/jpeg").
 app.streams(**options)
 ```
 
-Adjusts the project's server-sent events. With no options, returns the current settings. With options, changes only the ones you name; the others keep the value they already had. A refused call changes nothing.
+Adjusts the project's server-sent events and the limits its WebSockets share. With no options, returns the current settings. With options, changes only the ones you name; the others keep the value they already had. A refused call changes nothing.
 
 | Option | Default | Description |
 |---|---|---|
@@ -123,6 +123,24 @@ Adjusts the project's server-sent events. With no options, returns the current s
 
 ```ruby
 app.streams heartbeat: 15, max_duration: 3600, max_connections: 1_000, max_per_client: 20, queue_size: 100
+```
+
+## `app.sockets`
+
+```ruby
+app.sockets(**options)
+```
+
+Adjusts the project's WebSockets. With no options, returns the current settings. With options, changes only the ones you name. The heartbeat, the durations and the connection limits come from `app.streams`, and both kinds share the slots.
+
+| Option | Default | Description |
+|---|---|---|
+| `origins:` | `[]` | Origins that may connect besides the API's own, as `scheme://host[:port]`. `"*"` is refused. |
+| `max_message_size:` | `65536` | Largest message of a client, in bytes. Positive integer. Above that, closes with `1009`. |
+| `messages_per_second:` | `50` | Messages a client may send per second. Positive integer. Above that, closes with `1008`. |
+
+```ruby
+app.sockets origins: %w[https://painel.loja.com], max_message_size: 64 * 1024, messages_per_second: 50
 ```
 
 ## `app.trusted_proxies`

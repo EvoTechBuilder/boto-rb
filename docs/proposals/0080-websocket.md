@@ -1,6 +1,6 @@
 # 0080: WebSocket no endpoint
 
-Status: aprovada (2026-12-21). Plano: [2026-12-21-websocket](../plans/2026-12-21-websocket.md).
+Status: implementada (2026-12-21). Plano: [2026-12-21-websocket](../plans/2026-12-21-websocket.md).
 Complementa a 0043 e a 0044 (SSE e pub/sub),
 que deixaram o WebSocket para depois.
 
