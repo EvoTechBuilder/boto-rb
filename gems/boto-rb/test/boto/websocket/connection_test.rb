@@ -10,6 +10,7 @@ require "stringio"
 class WebSocketConnectionTest < Minitest::Test
   ROUTE = "/chat"
   HEARTBEAT = 0.05
+  LINGER = 0.05
   MASK = "\x01\x02\x03\x04".b
   READ_LIMIT = 1 << 20
   # Fills the socket buffer of a client that never reads, so the next write blocks.
@@ -37,7 +38,8 @@ class WebSocketConnectionTest < Minitest::Test
 
   def subscription = Boto::PubSub::Subscription.new(channels: ["c"], queue_size: 10)
 
-  def rig(block, subscription: self.subscription, deadline: Float::INFINITY, registry: nil)
+  def rig(block, subscription: self.subscription, deadline: Float::INFINITY, registry: nil,
+          linger: LINGER)
     registry ||= Boto::Stream::Registry.new(max_connections: 10, max_per_client: 10)
     log = StringIO.new
     observer = RecordingObserver.new
@@ -45,7 +47,7 @@ class WebSocketConnectionTest < Minitest::Test
     connection = Boto::WebSocket::Connection.new(contract: CONTRACT, route: ROUTE, block:,
                                                  subscriptions: [subscription], ticket:, registry:,
                                                  limits: LIMITS, heartbeat: HEARTBEAT, deadline:,
-                                                 error_output: log, observer:)
+                                                 error_output: log, observer:, linger:)
     Rig.new(connection, registry, observer, log, subscription)
   end
 
@@ -85,6 +87,34 @@ class WebSocketConnectionTest < Minitest::Test
     assert_equal [:end], closed_reasons(test_rig)
     assert_equal 0, test_rig.registry.count
     assert_predicate test_rig.subscription, :closed?
+  end
+
+  def test_a_client_that_closes_after_the_close_frame_ends_the_connection_before_the_linger
+    server, client = pair
+    test_rig = rig(->(_socket) {}, linger: 5)
+    started = monotonic
+    Sync do |task|
+      task.async { test_rig.connection.call(server) }
+      client.write(client_text("late"))
+      assert_equal 1000, close_code(server_frames(client))
+      client.close
+    end
+
+    assert_operator monotonic - started, :<, 2
+    assert_equal 0, test_rig.registry.count
+  end
+
+  def test_a_client_that_never_stops_sending_is_cut_at_the_linger
+    server, client = pair
+    test_rig = rig(->(_socket) {})
+    Sync do |task|
+      sender = task.async { loop { client.write(BIG_STATUS) } }
+      task.with_timeout(2) { test_rig.connection.call(server) }
+      sender.stop
+    end
+
+    assert_predicate server, :closed?
+    assert_equal 0, test_rig.registry.count
   end
 
   def test_an_error_in_the_block_closes_with_1011_and_only_the_log_has_the_message

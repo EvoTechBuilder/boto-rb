@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "timeout"
+
 module Boto
   module WebSocket
     # The Rack body of an endpoint with `socket`. The server calls #call(io) and #close, never #each. #call runs the
@@ -10,9 +12,15 @@ module Boto
       # A write stuck on a client that does not read holds the Frames mutex, so the io is closed this long after a
       # drain began, without waiting for that mutex.
       CLOSE_GRACE = 1
+      # Closing a TCP socket with unread bytes sends a reset, which erases the close frame on its way to the client:
+      # it would see 1006 and reconnect forever instead of reading the code.
+      # shortcut: a client still sending after LINGER seconds may miss the code; raise it if slow uploads need it
+      LINGER = 1
+      LINGER_CHUNK = 16 * 1024
 
       def initialize(contract:, route:, block:, subscriptions:, ticket:, registry:, limits:, heartbeat:, deadline:,
-                     error_output:, observer: Boto::Stream::NullObserver, clock: Boto::Stream::Writer::DEFAULT_CLOCK)
+                     error_output:, observer: Boto::Stream::NullObserver, clock: Boto::Stream::Writer::DEFAULT_CLOCK,
+                     linger: LINGER)
         @contract = contract
         @route = route
         @block = block
@@ -25,6 +33,7 @@ module Boto
         @error_output = error_output
         @observer = observer
         @clock = clock
+        @linger = linger
         @started_at = @clock.call
         @socket = nil
         @heartbeat = nil
@@ -45,8 +54,9 @@ module Boto
         @heartbeat = Heartbeat.new(socket: @socket, every: @heartbeat_every, wake: method(:close_io)).start
         run_block
       ensure
-        @running = false
         @heartbeat&.stop
+        discard_input unless @socket.nil? || @socket.reason == :client
+        @running = false
         close(@socket&.reason || Boto::Stream::Writer::END_REASON)
         close_io
       end
@@ -82,6 +92,19 @@ module Boto
         @socket.shutdown!(INTERNAL_ERROR, :error)
       ensure
         log_error(@socket.failure) if @socket.failure
+      end
+
+      # Ends our side and discards what the client still sends, until it closes too. A drain closes the io meanwhile.
+      def discard_input
+        io = @io or return
+        buffer = +""
+        Timeout.timeout(@linger) do
+          io.close_write
+          loop { io.readpartial(LINGER_CHUNK, buffer) }
+        end
+      rescue StandardError
+        # The end of the stream, the timeout or a client that is already gone: the io is closed right after.
+        nil
       end
 
       # Called by the registry on drain, once per connection and in turn. It must not block: a stuck client would
