@@ -42,6 +42,7 @@ module Boto
       AUTHENTICATED = ->(_env) { [AUTHENTICATED_STATUS, {}.freeze, [].freeze] }
       CONTENT_TYPE = "content-type"
       EVENTS_MESSAGE = "%<name>s declares events, so it cannot be invoked in process"
+      SOCKET_MESSAGE = "%<name>s declares a socket, so it cannot be invoked in process"
       UNREGISTERED_MESSAGE = "%<endpoint>s is not an endpoint of this app (%<from>s -> %<to>s)"
       AUTHENTICATE_MESSAGE = "%<to>s is called by %<from>s, which already authenticated: declare the same authenticate"
       SKIP_MESSAGE = "%<from>s skips :auth and %<to>s does not: " \
@@ -89,6 +90,7 @@ module Boto
         entry = @catalog.entry_for(endpoint_class)
         raise ArgumentError, "#{endpoint_class.inspect} is not an endpoint of this app" unless entry
         raise ArgumentError, format(EVENTS_MESSAGE, name: endpoint_class.name) if entry.events
+        raise ArgumentError, format(SOCKET_MESSAGE, name: endpoint_class.name) if entry.socket
 
         entry
       end

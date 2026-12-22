@@ -14,7 +14,7 @@ module Boto
 
     Entry = Data.define(
       :endpoint, :status, :needs_input, :needs_query, :body_schema, :return_schema, :returns_list, :handler,
-      :deprecation, :form_files, :route, :guard, :events, :view, :form_body
+      :deprecation, :form_files, :route, :guard, :events, :view, :form_body, :socket
     )
 
     JSON_HEADERS_TYPE = "application/json"
@@ -70,6 +70,7 @@ module Boto
     # fallback: a Rack app that answers the paths no route claims (a spa's static files); nil keeps the 404.
     # client_ip_rule: the Boto::ClientIp of the project (app.trusted_proxies), unless the :rate_limit has its own.
     # streams: the SSE settings of the project (heartbeat, limits); the open streams are App#streams.
+    # sockets: the WebSocket settings of the project (origins, message limits); see Configuration::Sockets.
     # extensions: objects that add routes at boot (see Builder); extension_options: their raw settings, by name.
     # project_layout: the ProjectLayout of the project, for the extensions' folders (nil without a project).
     # view_layers: the ViewLayer::Owner of the project and its refs, the project first (empty without a project).
@@ -79,6 +80,7 @@ module Boto
                    services: EMPTY, frontends: EMPTY, port: nil, env: nil, api_versions: EMPTY,
                    upload_max_size: Configuration::DEFAULT_UPLOAD_MAX_SIZE, file_types: FormFile::TypeRegistry::DEFAULT,
                    fallback: nil, streams: Configuration::Streams::DEFAULTS,
+                   sockets: Configuration::Sockets::DEFAULTS,
                    client_ip_rule: ClientIp.new(trusted_proxies: ClientIp::PRIVATE_NETWORKS),
                    extensions: NO_EXTENSIONS, extension_options: EMPTY, project_layout: nil, view_layers: EMPTY,
                    credentials: Credentials.empty(project: nil))
@@ -97,11 +99,14 @@ module Boto
       @stream_heartbeat = streams.heartbeat
       @stream_response = StreamResponse.new(settings: streams, error_output: error_output,
                                             client_ip: @client_ip)
+      socket_response = SocketResponse.new(settings: streams, sockets: sockets, stream_response: @stream_response,
+                                           error_output: error_output)
       @endpoint_runner = EndpointRunner.new(upload_max_size: upload_max_size, file_types: file_types,
-                                            stream_response: @stream_response, env_name: env_name)
+                                            stream_response: @stream_response, socket_response: socket_response,
+                                            env_name: env_name)
       @entry_builder = EntryBuilder.new(
         endpoint_plugins: @endpoint_plugins, env_name: env_name, env: env, file_types: file_types,
-        plugin_wrapper: @plugin_wrapper, on_error: @on_error, runner: @endpoint_runner
+        plugin_wrapper: @plugin_wrapper, on_error: @on_error, runner: @endpoint_runner, sockets: sockets
       )
       @router = Router.new
       @catalog = EndpointCatalog.new(

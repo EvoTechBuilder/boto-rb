@@ -29,15 +29,22 @@ module Boto
                                          max_per_client: settings.max_per_client)
       end
 
+      # A WebSocket::Pending is a Stream::Pending too, so the class is compared exactly.
       def call(entry, pending, env)
-        unless pending.is_a?(Stream::Pending)
+        unless pending.instance_of?(Stream::Pending)
           raise Boto::Schema::OutputError, format(NOT_PENDING_MESSAGE, endpoint: entry.endpoint.name)
         end
 
-        ticket = @registry.reserve(entry.route, client_key(env))
-        return refuse(entry, pending, ticket) if ticket.is_a?(Symbol)
-
+        ticket = admit(entry, pending, env)
         [200, headers, stream_for(entry, pending, ticket, env)]
+      end
+
+      # Takes a slot for the stream or the socket and returns its ticket, or refuses the request (503 or 429).
+      def admit(entry, pending, env)
+        ticket = @registry.reserve(entry.route, client_key(env))
+        return ticket unless ticket.is_a?(Symbol)
+
+        refuse(entry, pending, ticket)
       end
 
       def drain! = @registry.drain!
