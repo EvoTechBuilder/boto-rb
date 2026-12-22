@@ -56,6 +56,8 @@ Feita na sessão principal, porque instala uma gem e decide o resto.
   entra no brief da task 5. Se algo derrubar uma decisão aprovada, o plano para
   e a proposta volta para revisão.
 - **Dependências:** nenhuma.
+- **Resultado (2026-12-21):** nenhuma decisão caiu. A `Connection` da gem não
+  serve; a task 5 ganhou o `Frames`, sobre o `Framer`.
 
 ### 2. `app.sockets`
 
@@ -120,22 +122,24 @@ Feita na sessão principal, porque instala uma gem e decide o resto.
 
 ### 5. `Socket`: o objeto do bloco
 
-- **Objetivo:** `each`, `emit`, `relay`, `close` e `closed?` sobre um objeto de
-  frames recebido por argumento (nos testes, um dublê).
+- **Objetivo:** `each`, `emit`, `relay`, `close` e `closed?` sobre um `Frames`
+  recebido por argumento (nos testes, um dublê).
+  - `Frames` usa o `Framer` da gem: exige máscara, soma os fragmentos, confere
+    UTF-8, responde ping e close, limita frames por segundo e escreve sob um
+    `Mutex`.
   - `each` faz o parse, confere o evento, coage pelo schema e entrega um
     `Boto::WebSocket::Message` (`event`, `data`, `id`). Evento não declarado ou
     dado inválido manda `boto.error` com os `errors` e segue.
-  - Fechamentos 1000, 1001, 1003, 1007, 1008, 1009, 1011 e 1013 da 0080, e os
+  - Fechamentos 1000, 1001, 1002, 1003, 1007, 1008, 1009, 1011 e 1013 da 0080, e os
     limites `max_message_size` (soma dos fragmentos) e `messages_per_second`,
     com relógio injetado.
-  - `emit` serializa pelo schema e escreve sob um `Mutex`, para duas fibers não
-    intercalarem frames. Dado fora do schema levanta erro.
+  - `emit` serializa pelo schema. Dado fora do schema levanta erro.
   - `relay(inscrição, after:)` roda num `Fiber.schedule` e volta na hora;
     ignora eventos não declarados e `id <= after`; fila cheia ou pub/sub fora
     fecha com 1013.
   - Cada escrita confere `max_duration`, como o `Writer`.
-- **Arquivos:** criar `websocket/{socket,message,codec}.rb`.
-- **Testes:** `gems/boto-rb/test/boto/websocket/{socket,codec}_test.rb`, mais
+- **Arquivos:** criar `websocket/{frames,socket,message}.rb`.
+- **Testes:** `gems/boto-rb/test/boto/websocket/{socket,frames}_test.rb`, mais
   `socket_allocation_test.rb` com o teto de objetos por mensagem medido na
   task 1.
 - **Dependências:** 1.

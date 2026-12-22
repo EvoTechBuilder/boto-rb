@@ -30,9 +30,19 @@ Prova fora do repositório, com o `Boto::CLI::Server` (Ruby 4.0.10, falcon
 | Cliente calado | O `--io-timeout` corta a leitura com `IO::TimeoutError`: é preciso ping antes dele. |
 | Shutdown | `Server#drain` devolve `true` com o socket aberto, o mesmo problema que o SSE tinha: a conexão precisa entrar no `Stream::Registry`. |
 
-**Não verificado:** o desempenho e a API da gem `protocol-websocket` (não
-instalada), a opção `rewriteWsOrigin` do Vite no proxy gerado e navegadores
-reais. São a primeira task do plano; se um deles falhar, a proposta volta aqui.
+Verificado depois, na task 1 do plano (`protocol-websocket` 0.21.3, Vite 8.4.1
+e o navegador do app):
+
+| Fato | Resultado |
+| --- | --- |
+| Limite de tamanho | O `Framer` confere o tamanho no cabeçalho, antes de ler o corpo. O erro é sempre `ProtocolError` com código 1002; o 1009 fica com o nosso código. |
+| O que a `Connection` da gem não faz | Não soma fragmentos, aceita frame sem máscara, manda a mensagem da exceção ao cliente e responde ao ping sem trava. Por isso o Boto usa só o `Framer` e os frames; a montagem da mensagem é do `Boto::WebSocket::Frames`. |
+| Custo (YJIT) | Ler, desmascarar e fazer o parse: 1,1 µs e 16 objetos com 100 bytes; 49 µs e 16 objetos com 64 KiB. |
+| Navegador | O `101` chega com o subprotocolo `boto.v1`; um handshake recusado vira 1006 sem status, e o `fetch` na mesma URL mostra o 403 ou o 426. Responder um subprotocolo que o cliente não ofereceu derruba a conexão. |
+| Vite | Com `changeOrigin` e `ws: true`, a origem chega diferente do host; com `rewriteWsOrigin: true`, chega igual. |
+
+Consequência: em development, atrás do proxy do Vite, a checagem de origem não
+vê a origem real. Vale só ali; em produção o spa não passa pelo Vite.
 
 ## API pública
 
@@ -95,6 +105,7 @@ o bloco não a vê.
 | --- | --- | --- |
 | 1000 | o bloco terminou ou `close` | não |
 | 1001 | shutdown ou `max_duration` | sim |
+| 1002 | frame inválido (sem máscara, reservado) | não |
 | 1003 | frame binário | não |
 | 1007 | JSON malformado ou UTF-8 inválido | não |
 | 1008 | mensagens demais por segundo | não |
@@ -183,6 +194,7 @@ dependência dela, a `protocol-http`.
 - `endpoint/endpoint/dsl/socket.rb`: a DSL; `endpoint.rb` ganha `connect`.
 - `websocket/pending.rb`, `websocket/handshake.rb` (426, versão, chave, accept),
   `websocket/origin_check.rb`, `websocket/subprotocol_token.rb`.
+- `websocket/frames.rb` (monta as mensagens sobre o `Framer` da gem).
 - `websocket/connection.rb` (o corpo Rack, par do `Stream`),
   `websocket/socket.rb` (o objeto do bloco), `websocket/message.rb`,
   `websocket/test_socket.rb`.
