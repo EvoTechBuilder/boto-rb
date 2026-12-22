@@ -233,7 +233,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `.js`
 - `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
   (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`,
-  o leitor de SSE `src/api/boto/events.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
+  o leitor de SSE `src/api/boto/events.ts`, o de WebSocket
+  `src/api/boto/sockets.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
   arquivos desatualizados. O Botofile recusa os projetos `boto` e
   `management-ui` (`RESERVED_PROJECTS`)
 - `boto test [projeto] [--affected] [--base REF]`
@@ -518,7 +519,7 @@ boto/
   `path`), com `nosniff`, CSP `sandbox` e `inline` só para tipos seguros;
   sem eles, o plugin fica fora da pilha. Nos testes,
   `Boto::Storage.for(:projeto)`.
-- **Server-sent events** (propostas 0043 e 0044; WebSocket fica para depois):
+- **Server-sent events** (propostas 0043 e 0044):
   - **No endpoint:** `events status: StatusSchema, item: ItemSchema` (recusa
     `returns`, `body` e `status`); `subscribe(*canais)` antes de ler o
     snapshot e `stream(subs) { |events| }` com `events.emit(:nome, dado, id:)`,
@@ -533,6 +534,31 @@ boto/
     (proposta 0061) isola com rollback e marca a fiber com
     `Boto::Concurrency::TEST_TRANSACTION`, que o `publish` aceita e o
     `concurrently` recusa.
+- **WebSocket** (proposta 0080; dependência `protocol-websocket`, só o `Framer`
+  e os frames; `Boto::WebSocket`):
+  - **No endpoint:** `socket receives: { nome: Schema }, sends: { ... }` num
+    `get` (recusa `returns`, `body`, `status` e `events`) e
+    `connect(*subs) { |socket| }` com `socket.each` (mensagens validadas; a
+    inválida vira `boto.error`), `emit`, `relay` (em segundo plano), `close`.
+    Texto JSON `{event, data, id}`. Um laço que emite sem esperar segura o
+    reactor.
+  - **Ordem:** origem (403, sempre, no core) -> token do subprotocolo
+    `boto.bearer.<base64url>` vira `Authorization` -> `:auth` -> params ->
+    `rate_limit`/`authorize` -> handshake (426) -> `call` -> vaga (503/429)
+    -> 101 pelo `rack.protocol` do Rack 3, sem hijack. Montada no boot
+    (`WebSocket::Entrance`), sem custo para os outros endpoints.
+  - **Limites:** `app.sockets origins:, max_message_size:,
+    messages_per_second:`; o resto vem do `app.streams`, e as vagas, o drain e
+    o observer da telemetria são os do SSE. Cada conexão tem a fiber do
+    heartbeat e uma por `relay` (~240 KiB parada).
+  - **Fechamento:** 1000, 1002, 1003, 1007, 1008 e 1009 param o cliente; 1001,
+    1011 e 1013 reconectam. A `Connection` descarta a entrada por até 1 s antes
+    de fechar o TCP: bytes por ler gerariam um RST que apaga o código.
+  - **OpenAPI, cliente e testes:** resposta `101` com `x-boto-socket`; o
+    cliente TypeScript ganha `operation.connect(params, handlers)` sobre o
+    `src/api/boto/sockets.ts` (o Vite do spa precisa de `ws: true` e
+    `rewriteWsOrigin: true`); `Boto::WebSocket::TestSocket` roda o bloco sem
+    servidor.
 - **Banco** (proposta 0071): a `boto-rb-data` traz a camada
   `Boto::Orm` dentro dela (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
   no Botofile e no `boto new`). No Repository, `query` devolve um builder
@@ -966,6 +992,8 @@ planos em `docs/plans/`.
   concluído: rate limit por período, validade e revogação da sessão,
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
+- **Sem versão ainda (CHANGELOG, Unreleased)**: WebSocket no endpoint
+  (proposta 0080, plano concluído).
 - **Em andamento**: o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
