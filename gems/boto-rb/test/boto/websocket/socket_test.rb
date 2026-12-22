@@ -22,13 +22,19 @@ class WebSocketSocketTest < Minitest::Test
 
   # Replays `reads` (Strings, Exceptions or nil for a gone client); records the writes and the close codes.
   class FakeFrames
-    attr_reader :written, :closes
+    attr_reader :written, :closes, :pings
 
     def initialize(reads, write_result: true)
       @reads = reads
       @written = []
       @closes = []
+      @pings = 0
       @write_result = write_result
+    end
+
+    def ping
+      @pings += 1
+      @write_result
     end
 
     def read
@@ -379,6 +385,40 @@ class WebSocketSocketTest < Minitest::Test
     assert_equal [1011], test_rig.frames.closes
     assert_equal :error, test_rig.socket.reason
     assert_kind_of Boto::Types::Invalid, test_rig.socket.failure
+  end
+
+  def test_heartbeat_pings_an_open_socket
+    test_rig = rig
+    test_rig.socket.heartbeat
+
+    assert_equal 1, test_rig.frames.pings
+    assert_nil test_rig.socket.reason
+  end
+
+  def test_heartbeat_after_the_deadline_closes_with_max_duration_and_no_ping
+    now = 5.0
+    test_rig = rig(clock: -> { now }, deadline: 5.0)
+    test_rig.socket.heartbeat
+
+    assert_equal [1001], test_rig.frames.closes
+    assert_equal :max_duration, test_rig.socket.reason
+    assert_equal 0, test_rig.frames.pings
+  end
+
+  def test_heartbeat_to_a_gone_client_closes_as_client
+    test_rig = rig(write_result: false)
+    test_rig.socket.heartbeat
+
+    assert_equal :client, test_rig.socket.reason
+    assert_includes test_rig.observer.calls, [:write_failed, ROUTE]
+  end
+
+  def test_heartbeat_on_a_closed_socket_does_nothing
+    test_rig = rig
+    test_rig.socket.close
+    test_rig.socket.heartbeat
+
+    assert_equal 0, test_rig.frames.pings
   end
 
   def test_relay_ends_quietly_when_the_socket_is_already_closed

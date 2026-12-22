@@ -67,6 +67,15 @@ module Boto
 
       def close = shutdown!(NORMAL, :end)
 
+      # Called by the connection's heartbeat: a silent client still ends at max_duration, a live one gets a ping.
+      def heartbeat
+        return if closed?
+        return shutdown!(GOING_AWAY, :max_duration) if expired?
+
+        deliver { @frames.ping }
+        nil
+      end
+
       def closed? = !@reason.nil?
 
       def shutdown!(code, reason)
@@ -117,9 +126,11 @@ module Boto
         raise
       end
 
+      def write_frame(text) = deliver { @frames.write(text) }
+
       # Returns false when the client is gone; the socket is then closed with :client.
-      def write_frame(text)
-        return true if @frames.write(text)
+      def deliver
+        return true if yield
 
         client_gone!
         false
