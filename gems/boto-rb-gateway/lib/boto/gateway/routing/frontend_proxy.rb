@@ -92,7 +92,9 @@ module Boto
           response.each_key.with_object({}) do |name, headers|
             next if HOP_BY_HOP.include?(name) || name == "content-length"
 
-            headers[name] = response.get_fields(name).join("\n")
+            # Rack 3 takes a repeated header as an Array: a newline in the value cuts the response in the server.
+            fields = response.get_fields(name)
+            headers[name] = fields.one? ? fields.first : fields
           end
         end
 
