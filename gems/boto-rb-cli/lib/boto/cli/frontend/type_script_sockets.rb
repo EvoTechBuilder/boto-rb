@@ -42,6 +42,10 @@ module Boto
             stop(): void;
             readonly done: Promise<void>;
           }
+          // The connection of a generated client: send takes only the events the operation receives, with their data.
+          export type TypedSocket<Receives extends Record<string, unknown>> = Omit<SocketConnection, "send"> & {
+            send<Event extends keyof Receives & string>(event: Event, data: Receives[Event]): boolean;
+          };
 
           export class SocketError extends Error {
             readonly status: number;
