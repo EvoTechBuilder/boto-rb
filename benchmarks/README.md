@@ -55,6 +55,34 @@ Referência (2026-12-03, Apple Silicon, Ruby 4.0, YJIT; vale só para comparar n
 O `max_connections` padrão (1 000) fica: são ~110 MiB por processo, e acima disso o p99 de entrega cresce rápido
 num canal grande.
 
+## Cenário `websocket`
+
+Também tem script próprio (WebSocket, RFC 6455, sem o modelo request/resposta):
+
+```sh
+RUBY_YJIT_ENABLE=1 bundle exec ruby websocket.rb
+```
+
+Sobe `apps/boto/websocket.ru` (um falcon, `:pubsub` em memória): `GET /live/:channel` abre um socket que ecoa o que
+o cliente manda e repassa o que `POST /publish/:channel` publica. Cada mensagem leva a hora do envio, então o cliente
+mede a latência. Mede a memória (RSS) com 1 000 sockets parados; os ecos por segundo e a latência de ida e volta
+(p50/p99) com 1, 100 e 1 000 clientes mandando em série (uma mensagem por vez cada); e a latência de entrega (p50/p99)
+de um publish com 1, 100 e 1 000 inscritos num canal. Os limites do `app.streams` e o `messages_per_second` do
+`app.sockets` sobem no app, para o benchmark medir o processo e não o limite padrão (50 mensagens por segundo).
+
+Referência (2026-12-21, Apple Silicon, Ruby 4.0, YJIT, mediana de 3 rodadas; vale só para comparar na mesma máquina):
+
+| Medida | Resultado |
+| --- | --- |
+| Memória por socket parado (1 000 sockets) | ~241 KiB (207 a 241) |
+| Ecos por segundo, 1 / 100 / 1 000 clientes em série | 975 / 14,7 mil / 4,3 mil |
+| Latência do eco (ida e volta), 1 / 100 / 1 000 clientes | p50 0,17 / 5,9 / 224 ms; p99 16 / 19 / 295 ms |
+| Latência de entrega, 1 / 100 / 1 000 inscritos | p50 0,5 / 3,2 / 11,4 ms; p99 16 / 11 / 47 ms |
+
+Um socket parado custa o dobro de um stream SSE: além da fiber do request, ele tem a do heartbeat e uma por `relay`.
+Com o `max_connections` padrão (1 000), são ~240 MiB por processo. O cliente do benchmark é um processo Ruby só, então
+os números com 1 000 clientes incluem o custo dele.
+
 ## Instalação
 
 ```sh
