@@ -262,10 +262,9 @@ Feita na sessão principal, porque instala uma gem e decide o resto.
 
 ### 13. Painel
 
-- **Objetivo:** um app que só tem `socket` também mostra a aba Streams, e a
-  rota ganha o selo `socket` (hoje só existe o `stream`).
-- **Arquivos:** `gems/boto-rb-management-ui/lib/boto/management_ui/app_traits.rb`
-  e o ponto que monta o selo `stream`.
+- **Objetivo:** um app que só tem `socket` também mostra a aba Streams. O selo
+  próprio saiu do escopo: o `stream` vem das conexões medidas, então já aparece.
+- **Arquivos:** `gems/boto-rb-management-ui/lib/boto/management_ui/app_traits.rb`.
 - **Testes:** os que já cobrem o `streams?` e o selo, com um app só de `socket`.
 - **Dependências:** 7.
 - **Comando:** `cd gems/boto-rb-management-ui && bundle exec rake test`.

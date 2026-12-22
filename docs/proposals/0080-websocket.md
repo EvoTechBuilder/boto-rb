@@ -206,7 +206,9 @@ Outras gems:
 - **`boto-rb-cli`:** `frontend/type_script_sockets.rb`, o `connect` em
   `type_script_operation.rb` e, no `vite.config.ts` do template,
   `ws: true` e `rewriteWsOrigin: true` no proxy.
-- **`boto-rb-management-ui`:** o selo `socket` na rota.
+- **`boto-rb-management-ui`:** a aba Streams também para um app só de
+  `socket`. A rota mostra o selo `stream` que já existe: ele vem das conexões
+  medidas no período, não da declaração, e um selo próprio pediria mudar o lote.
 - **Sem mudança:** `Server` (o drain já soma o registro), `boto-rb-gateway`
   (chama o app no mesmo processo), `:pubsub` e a store Redis. O `:telemetry`
   recebe abertos, recusas, fechamentos, duração e eventos enviados pelo

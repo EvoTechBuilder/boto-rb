@@ -42,7 +42,7 @@
   function routeRow(route) {
     var unmatched = route.route == null;
     var flag = route.n_plus_one ? el("span", { className: "badge badge--n1", title: "Consultas repetidas num request" }, "N+1") : null;
-    var streamFlag = route.streams ? el("span", { className: "badge badge--stream", title: "Conexões SSE no período" }, "stream") : null;
+    var streamFlag = route.streams ? el("span", { className: "badge badge--stream", title: "Conexões SSE ou WebSocket no período" }, "stream") : null;
     return row([
       cell(unmatched ? "—" : verbBadge(route.verb)),
       cell(unmatched ? "sem rota (404 e 405)" : [route.route, flag, streamFlag], "route-path"),

@@ -49,8 +49,15 @@ module Boto
         assert_equal [], Tabs.service(run_app(telemetry: false))
       end
 
-      def test_streams_come_only_with_an_endpoint_that_declares_events
+      def test_streams_come_with_an_endpoint_that_declares_events
         assert_includes Tabs.service(run_app(telemetry: true, namespace: PanelFakes::Streams)), "streams"
+      end
+
+      def test_streams_come_with_an_endpoint_that_declares_a_socket
+        assert_includes Tabs.service(run_app(telemetry: true, namespace: PanelFakes::Sockets)), "streams"
+      end
+
+      def test_streams_stay_out_without_events_or_sockets
         refute_includes Tabs.service(run_app(telemetry: true)), "streams"
       end
 

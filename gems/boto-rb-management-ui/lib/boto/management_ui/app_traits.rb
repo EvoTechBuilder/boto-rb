@@ -22,7 +22,8 @@ module Boto
 
       def gateway_plugin(app) = plugin(app, GATEWAY)
 
-      def streams?(app) = app.endpoints.any?(&:events?)
+      # SSE and WebSocket endpoints both report to the stream observer, so both get the Streams section.
+      def streams?(app) = app.endpoints.any? { |endpoint| endpoint.events? || endpoint.socket? }
 
       # A spa is an app whose telemetry takes the browser's beacons (telemetry browser: on); the meta is nil when off.
       def spa?(app)
