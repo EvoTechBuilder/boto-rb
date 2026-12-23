@@ -28,8 +28,8 @@ Percorra cada seção e ajuste só o que o plano mudou:
   novos ou removidos.
 - **Core do framework** e **Segurança**: DSL, ciclo do request, ordem dos
   plugins (grupos global e de endpoint; não há ordem fixa).
-- **Roadmap**: versão atual, o que saiu de "Faltam" e entrou em "feito",
-  fase em andamento.
+- **Roadmap**: versão atual, o que entrou em "Sem versão ainda" e o que mudou
+  em "Em andamento" e "Depois".
 - **Convenções** e **Como o Claude trabalha**: regras novas que o plano
   firmou.
 

@@ -10,7 +10,8 @@ paths:
 ## Nomes
 
 - Pastas, arquivos, classes, métodos, variáveis e chaves de config ficam em
-  inglês. Comentários e documentação podem ser em português.
+  inglês, e os comentários do código também. Propostas, planos e `.claude/`
+  são em português.
 - O nome diz a intenção (`resolve_route`, não `process`). Sem abreviações
   obscuras.
 

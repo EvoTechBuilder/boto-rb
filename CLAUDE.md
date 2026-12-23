@@ -835,10 +835,10 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   `plugin.use` de um ambiente mescla opções e mantém a posição; plugin só do
   ambiente entra no fim; `authenticate` no endpoint fica na posição do
   `:auth`. O template recomenda `:health` antes de `:hosts`.
-  - **Plugins globais** (health, hosts, cors, os de sessão/CSRF e os de
+  - **Plugins globais** (health, hosts, cors, secure_headers, sessions, telemetry e os de
     documentação: openapi, swagger_ui, scalar, e os `plugin.rack`) rodam antes do roteamento,
     então também valem para 404, 405 e preflight.
-  - **Plugins de endpoint** (auth, rate_limit) rodam depois do roteamento e
+  - **Plugins de endpoint** (auth, csrf, rate_limit) rodam depois do roteamento e
     podem ser pulados com `skip`.
   - **CORS antes do auth:** o preflight não leva credenciais; como o `cors` é
     global e o `auth` é de endpoint, isso vale em qualquer ordem de linhas.

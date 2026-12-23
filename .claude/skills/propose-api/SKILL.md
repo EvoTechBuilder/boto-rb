@@ -16,7 +16,8 @@ passos.
      escrever (Botofile, endpoint, `config/app.rb` ou comando do CLI).
      Exemplos primeiro, assinaturas depois.
    - **Estrutura**: os arquivos e classes que vão ser criados e em qual gem.
-   - **Fase do roadmap** em que a proposta entra.
+   - **Versão** em que a proposta entra (minor ou major) e o lugar dela no
+     Roadmap do CLAUDE.md.
    - **Performance**: o que acontece no boot e o que acontece por request.
    - **Segurança**: o que pode ser explorado e qual o default.
    - **Compatibilidade**: impacto em semver e o que entra no CHANGELOG.

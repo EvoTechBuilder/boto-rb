@@ -1,6 +1,7 @@
 ---
 paths:
   - "gems/boto-rb-cli/templates/**"
+  - "gems/*/lib/boto/templates/**"
   - "gems/boto-rb-cli/lib/boto/cli/generators/base.rb"
   - "gems/boto-rb-cli/lib/boto/cli/gemfiles/project_gemfile_setup.rb"
   - "gems/boto-rb-cli/lib/boto/cli/deployment/docker_*.rb"
@@ -25,7 +26,7 @@ usuários. Um erro aqui se espalha para toda solution nova.
   `#!/usr/bin/env ruby` e `# frozen_string_literal: true`, saem executáveis (o
   `Generators::Base` aplica `0755` em `bin/`) e delegam ao `bin/boto` em vez
   de repetir lógica do CLI.
-- **Código dos templates Ruby (webapi, library) em `src/`** (`src/endpoints/`,
+- **Código dos templates Ruby (webapi, web, library) em `src/`** (`src/endpoints/`,
   `src/models/`...); `config/`, `db/` e `test/` ficam na raiz do projeto.
 - **Dockerfile:**
   - build a partir da raiz da solution; `ARG` repetido dentro do estágio que
@@ -40,13 +41,14 @@ usuários. Um erro aqui se espalha para toda solution nova.
   `Boto::CLI::Gemfiles::ProjectGems` (como no webapi, e só em solution com `Gemfile.projects`),
   nunca de um arquivo do template; o grupo no `Gemfile.projects` depende de o
   `Gemfile` existir, para um spa antigo seguir sem grupo; versões npm fixas
-  (sem `^`) no `package.json`; o `src/api/` (cliente, `boto/telemetry.ts` e `boto/events.ts`) e
+  (sem `^`) no `package.json`; o `src/api/` (cliente, `boto/telemetry.ts`, `boto/events.ts` e `boto/sockets.ts`) e
   o `public/.boto/` só são escritos pelo `Frontend::ClientSync` (nunca por
   arquivo de template); o `Dockerfile` tem um estágio Node (`npm ci`, `npm run build`)
   e a imagem final roda `boto deploy`. Testes nunca rodam `npm install`; o
   que depende de `tsc` pula sem ele.
 - **Solutions antigas:** um template novo não pode quebrar uma solution
   criada antes dele. Detecte o formato (ex.: `Boto::CLI::Gemfiles::ProjectsGemfile.enabled?`) e
-  mantenha o comportamento anterior; a migração fica para a 1.0.
+  mantenha o comportamento anterior; quebrar esse formato, só numa major, com
+  o passo da migração no CHANGELOG e no site.
 - **Testes:** confira o conteúdo renderizado (e o modo dos executáveis) nos
   testes de `new`/`add`; scripts gerados passam por `ruby -c`.
