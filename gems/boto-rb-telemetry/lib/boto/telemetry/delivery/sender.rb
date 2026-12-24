@@ -13,7 +13,6 @@ module Boto
       # A failed batch is dropped, not retried: the next batch carries fresh data and a retry only grows the backlog.
       class Sender
         INGEST_PATH = "/ingest"
-        SUCCESS = 200..299
         DEFAULT_INTERVAL = 10
         DEFAULT_TIMEOUT = 2
         WARN_EVERY = 60
@@ -21,6 +20,7 @@ module Boto
         MONOTONIC = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
         # Waits up to `seconds`, or returns early when stop pushes to `wakeup`, so stop never waits a full interval.
         WAIT = ->(seconds, wakeup) { wakeup.pop(timeout: seconds) }
+        # Answers [status, reply body]; the body is nil unless the status is 2xx and the body fits Reply::MAX_BYTES.
         DEFAULT_HTTP = lambda do |uri, body, headers, timeout|
           http = Net::HTTP.new(uri.host, uri.port)
           http.use_ssl = uri.scheme == "https"
@@ -28,7 +28,15 @@ module Boto
           http.read_timeout = timeout
           request = Net::HTTP::Post.new(uri.request_uri, headers)
           request.body = body
-          http.request(request).code.to_i
+          status = reply = nil
+          # request returns the response, not the value of its block: the body is kept in a local.
+          http.request(request) do |response|
+            status = response.code.to_i
+            reply = Reply.read(response)
+          end
+          [status, reply]
+        rescue Reply::TooLarge
+          [status, nil]
         end
 
         attr_reader :failures, :interval, :thread
@@ -52,8 +60,9 @@ module Boto
           @thread = nil
         end
 
-        def start(&build_batch)
+        def start(on_actions: nil, &build_batch)
           @build_batch = build_batch
+          @on_actions = on_actions
           @thread = Thread.new { run }
           self
         end
@@ -84,8 +93,10 @@ module Boto
           batch = @build_batch.call
           return unless batch
 
-          status = @http.call(@uri, Zlib.gzip(JSON.generate(batch)), @headers, @timeout)
-          failed("HTTP #{status}") unless SUCCESS.cover?(status)
+          status, reply = @http.call(@uri, Zlib.gzip(JSON.generate(batch)), @headers, @timeout)
+          return failed("HTTP #{status}") unless Reply::SUCCESS.cover?(status)
+
+          Reply.hand_over(Reply.from_body(reply), on_actions: @on_actions, err: @logger)
         rescue StandardError => e
           failed("#{e.class}: #{e.message}")
         end

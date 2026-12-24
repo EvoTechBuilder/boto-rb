@@ -22,8 +22,9 @@ module Boto
           @thread = nil
         end
 
-        def start(&build_batch)
+        def start(on_actions: nil, &build_batch)
           @build_batch = build_batch
+          @on_actions = on_actions
           @thread = Thread.new { run }
           self
         end
@@ -39,16 +40,22 @@ module Boto
 
         # Builds and hands over one batch now, on the caller's thread.
         def flush
-          @lock.synchronize do
-            batch = @build_batch.call
-            @transport.call(batch) if batch
-          end
+          actions = @lock.synchronize { send_batch }
+          Reply.hand_over(actions, on_actions: @on_actions, err: @err)
         rescue StandardError => e
           # The loop must keep running; the next batch carries the data, so a failed one is not retried.
           report(e)
         end
 
         private
+
+        # The transport answers with the reply already parsed (a Hash), or nil.
+        def send_batch
+          batch = @build_batch.call
+          return unless batch
+
+          Reply.from_hash(@transport.call(batch))
+        end
 
         # A batch the receiver refuses (an invalid one, say) would otherwise vanish; each distinct failure is told once.
         def report(error)

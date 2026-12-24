@@ -24,6 +24,9 @@ module Boto
       # Whether the failed job went back to the queue; false when it is not failed (or does not exist).
       def retry_failed(id) = Requeue.new(pool, clock).call(id)
 
+      # Whether the failed job was deleted; false when it is not failed, is a batch, or does not exist.
+      def delete_failed(id, batch_jobs:) = DeleteFailed.new(pool).call(id, batch_jobs:)
+
       # The picked jobs, in the order they were picked. A new owner token per call: a second claim never takes them.
       def claim(queue:, limit:, jobs:)
         return [] if limit <= 0 || jobs.empty?

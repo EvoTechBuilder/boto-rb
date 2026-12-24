@@ -49,7 +49,7 @@ module Boto
         Instrumentation::OperationTracing.register(@service, self)
         Instrumentation::SqlSpans.retain
         Instrumentation::HttpSpans.install if @outbound
-        @delivery.start { build_batch }
+        @delivery.start(on_actions: method(:perform_actions)) { build_batch }
       end
 
       # Sends the last batch, then lets go of the process-wide hooks. The supervisor of --processes starts the app
@@ -91,6 +91,9 @@ module Boto
       private
 
       def jobs_pending? = @jobs ? @jobs.pending? : false
+
+      # The panel's actions (the "actions" list of a reply) go to the jobs; the telemetry does not read them.
+      def perform_actions(actions) = @jobs&.perform(actions)
 
       def build_batch
         return if @skip_last_batch

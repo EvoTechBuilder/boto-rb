@@ -58,7 +58,7 @@ module Boto
 
         @job_names = @registry.jobs.map(&:name)
         @heartbeat = start_heartbeat
-        @monitor.activate(slots: method(:slots))
+        @monitor.activate(slots: method(:slots), takes_actions: true)
         @pictures = Async::Task.current.async { @monitor.keep_fresh }
         until stopping?
           cycle
@@ -71,6 +71,7 @@ module Boto
 
       # A second call only shortens the wait of the first: an impatient second signal passes timeout: 0.
       def stop(timeout:)
+        @monitor.stop_taking_actions
         deadline = @clock.call + timeout
         @deadline = [@deadline, deadline].compact.min
         @wakeups.push(WAKE)

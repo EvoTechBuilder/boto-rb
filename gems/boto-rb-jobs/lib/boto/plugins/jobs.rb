@@ -59,7 +59,13 @@ module Boto
       # What the jobs say in the telemetry's `jobs` key, found by duck typing. Built on first use: the telemetry may
       # start before the database plugin, so the pool is looked up at each picture, not here.
       def job_monitor
-        @job_monitor ||= Boto::Jobs::Monitor.new(snapshot: snapshot_reader, panel_actions: panel_actions?)
+        @job_monitor ||= Boto::Jobs::Monitor.new(snapshot: snapshot_reader, panel_actions: panel_actions?,
+                                                 actions: panel_actions)
+      end
+
+      # The queue is read at each action, not here: the plugin drops it at stop.
+      def panel_actions
+        Boto::Jobs::PanelActions.new(queue: -> { queue }, batch_jobs: batch_job_names, enabled: panel_actions?)
       end
 
       private
@@ -77,9 +83,11 @@ module Boto
       def snapshot_reader
         Boto::Jobs::Monitor::Snapshot.new(
           pool: -> { Boto::Database::Connections.for(@namespace) }, queues: queues.keys.map(&:to_s), schedules:,
-          batch_names: registry.jobs.select(&:batch?).map(&:name)
+          batch_names: batch_job_names
         )
       end
+
+      def batch_job_names = registry.jobs.select(&:batch?).map(&:name)
 
       def scheduler(pool, output)
         return unless schedule? && !schedules.empty?
