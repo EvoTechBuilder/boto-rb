@@ -164,7 +164,13 @@ module Boto
         entries.each { cancel(it.task) }
         limit = @clock.call + INTERRUPT_WAIT
         wait_until(-> { limit }) { entries.all? { it.task.finished? } }
-        entries.each { release(it.record) if it.task.finished? }
+        entries.select { it.task.finished? }.each { give_back(it.record) }
+      end
+
+      def give_back(record)
+        return unless release(record)
+
+        @output.puts("[boto] job #{record.job} #{record.id} interrupted by the stop: back to the queue")
       end
 
       def cancel(task)
@@ -187,6 +193,7 @@ module Boto
         @queue.release(record)
       rescue StandardError => e
         @output.puts("[boto] jobs: release of #{record.id} failed: #{e.class}")
+        false
       end
     end
   end

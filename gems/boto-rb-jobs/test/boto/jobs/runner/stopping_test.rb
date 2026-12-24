@@ -35,6 +35,7 @@ module RunnerStoppingTests
 
     assert_equal "queued", row(id)["status"]
     assert_equal 0, row(id)["attempts"]
+    assert_includes @output.string, "#{id} interrupted by the stop: back to the queue"
   end
 
   def test_a_job_that_ignores_the_interruption_does_not_hold_the_stop
