@@ -239,6 +239,64 @@ class Boto::AppSocketEndpointTest < Minitest::Test
     body.close
   end
 
+  def test_subscription_opened_in_the_block_is_open_while_the_block_runs
+    body = build_app.call(socket_env("/lazy"))[2]
+    io = StreamAppSupport::CountingIO.new(@store)
+
+    body.call(io)
+
+    assert_includes io.counts, 1
+  end
+
+  def test_subscription_opened_in_the_block_is_closed_when_the_block_ends
+    body = build_app.call(socket_env("/lazy"))[2]
+
+    body.call(StreamAppSupport::FakeIO.new)
+
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_subscription_opened_in_the_block_is_closed_when_the_block_fails
+    body = build_app.call(socket_env("/lazy/crash"))[2]
+
+    body.call(StreamAppSupport::FakeIO.new)
+
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_drain_closes_a_subscription_opened_in_the_block
+    app = build_app
+    body = app.call(socket_env("/lazy/hold"))[2]
+
+    Sync do |task|
+      connection = task.async { body.call(StreamAppSupport::FakeIO.new) }
+      sleep 0.01
+      app.drain!
+      connection.wait
+    end
+
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_subscription_left_unadopted_is_closed_before_the_block_runs
+    body = build_app.call(socket_env("/orphan"))[2]
+    io = StreamAppSupport::CountingIO.new(@store)
+
+    body.call(io)
+
+    refute_includes io.counts, 1
+  end
+
+  def test_adopted_subscription_is_open_while_the_block_runs_and_closed_after
+    body = build_app.call(socket_env("/feed/1"))[2]
+    io = StreamAppSupport::CountingIO.new(@store)
+
+    body.call(io)
+
+    assert_includes io.counts, 1
+    assert_equal 0, @store.channel_count
+  end
+
   def test_call_endpoint_refuses_a_socket_endpoint
     builder = nil
     Boto::App.new(namespace: SocketAppShop, env_name: "production", error_output: @error_output,

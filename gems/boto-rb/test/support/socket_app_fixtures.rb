@@ -126,6 +126,54 @@ module SocketAppShop
     def call = stream { |events| events.emit :status, { state: "ready" } }
   end
 
+  # Subscribes inside the connect block, where nothing hands the subscription to the connection.
+  class LateSubscribe < Boto::Endpoint
+    get "/lazy"
+    socket receives: { ping: SocketAppSchemas::Ping }, sends: { status: SocketAppSchemas::Status }
+
+    def call
+      connect do |socket|
+        subscribe "orders"
+        socket.emit :status, { state: "late" }
+      end
+    end
+  end
+
+  class LateCrash < Boto::Endpoint
+    get "/lazy/crash"
+    socket receives: { ping: SocketAppSchemas::Ping }
+
+    def call
+      connect do
+        subscribe "orders"
+        raise "boom"
+      end
+    end
+  end
+
+  class LateHold < Boto::Endpoint
+    get "/lazy/hold"
+    socket receives: { ping: SocketAppSchemas::Ping }
+
+    def call
+      connect do
+        subscribe "orders"
+        sleep 0.05
+      end
+    end
+  end
+
+  # Subscribes in the call without adopting it: closed before the connect block runs.
+  class Orphan < Boto::Endpoint
+    get "/orphan"
+    socket receives: { ping: SocketAppSchemas::Ping }, sends: { status: SocketAppSchemas::Status }
+
+    def call
+      subscribe "orders"
+      connect { |socket| socket.emit :status, { state: "orphan" } }
+    end
+  end
+
   module V1
     class Live < Boto::Endpoint
       get "/live"

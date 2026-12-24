@@ -42,6 +42,22 @@ module StreamAppSupport
     def closed? = @closed
   end
 
+  # Records how many channels the store holds at each write, so a test sees what was open while the block ran.
+  class CountingIO < FakeIO
+    attr_reader :counts
+
+    def initialize(store)
+      super()
+      @store = store
+      @counts = []
+    end
+
+    def write(chunk)
+      @counts << @store.channel_count
+      super
+    end
+  end
+
   module Helpers
     def bind_store(store)
       plugin = Boto::Plugins::PubSub.new(env_name: "test", store: store, error_output: StringIO.new)
@@ -119,6 +135,65 @@ module StreamAppShop
     def call
       subscribe "orders"
       raise "boom"
+    end
+  end
+
+  # Subscribes inside the stream block, where nothing hands the subscription to the stream.
+  class LateSubscribe < Boto::Endpoint
+    get "/lazy"
+    events status: Status
+
+    def call
+      stream do |events|
+        subscribe "orders"
+        events.emit :status, { state: "late" }
+      end
+    end
+  end
+
+  class LateCrash < Boto::Endpoint
+    get "/lazy/crash"
+    events status: Status
+
+    def call
+      stream do
+        subscribe "orders"
+        raise "boom"
+      end
+    end
+  end
+
+  class LateHold < Boto::Endpoint
+    get "/lazy/hold"
+    events status: Status
+
+    def call
+      stream do
+        subscribe "orders"
+        sleep 0.05
+      end
+    end
+  end
+
+  # Subscribes in the call and adopts the subscription into the stream: it stays open while the block runs.
+  class Emitting < Boto::Endpoint
+    get "/emitting"
+    events status: Status
+
+    def call
+      updates = subscribe "orders"
+      stream(updates) { |events| events.emit :status, { state: "in" } }
+    end
+  end
+
+  # Subscribes in the call without adopting it: closed before the block runs.
+  class Orphan < Boto::Endpoint
+    get "/orphan"
+    events status: Status
+
+    def call
+      subscribe "orders"
+      stream { |events| events.emit :status, { state: "orphan" } }
     end
   end
 end

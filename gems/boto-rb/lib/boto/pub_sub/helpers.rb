@@ -60,7 +60,10 @@ module Boto
       def note_subscription(subscription)
         return unless respond_to?(:env)
 
-        (env[SUBSCRIPTIONS_KEY] ||= []) << subscription
+        open = (env[SUBSCRIPTIONS_KEY] ||= [])
+        # A long connection that moves between rooms would otherwise keep every subscription it ever opened.
+        open.reject!(&:closed?)
+        open << subscription
       end
 
       def channel_name(channel)

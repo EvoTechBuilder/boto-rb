@@ -25,7 +25,7 @@ module Boto
 
         check_handshake!(pending, env)
         ticket = @stream_response.admit(entry, pending, env)
-        [200, WebSocket::Handshake.headers(env), connection_for(entry, pending, ticket)]
+        [200, WebSocket::Handshake.headers(env), connection_for(entry, pending, ticket, env)]
       end
 
       private
@@ -38,9 +38,10 @@ module Boto
         raise
       end
 
-      def connection_for(entry, pending, ticket)
+      def connection_for(entry, pending, ticket, env)
         WebSocket::Connection.new(
-          contract: entry.socket, route: entry.route, block: pending.block, subscriptions: pending.subscriptions,
+          contract: entry.socket, route: entry.route, block: pending.block,
+          subscriptions: pending.live_subscriptions(env),
           ticket:, registry: @stream_response.registry, limits: @sockets, heartbeat: @settings.heartbeat,
           deadline: @clock.call + @settings.max_duration, error_output: @error_output,
           observer: @stream_response.observer, clock: @clock

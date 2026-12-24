@@ -88,10 +88,10 @@ module Boto
       rescue Boto::Stream::Closed
         nil
       rescue StandardError, NotImplementedError => e
-        log_error(e)
+        report_failure(e)
         @socket.shutdown!(INTERNAL_ERROR, :error)
       ensure
-        log_error(@socket.failure) if @socket.failure
+        report_failure(@socket.failure) if @socket.failure
       end
 
       # Ends our side and discards what the client still sends, until it closes too. A drain closes the io meanwhile.
@@ -130,9 +130,15 @@ module Boto
         @subscriptions.each { |subscription| subscription.close(reason) unless subscription.closed? }
       end
 
-      # The message stays out of the client's stream: only the log gets the class and text.
+      # The message stays out of the client's stream: only the log gets the class, text and backtrace.
       def log_error(error)
-        @error_output.puts("socket #{@route} failed: #{error.class}: #{error.message}")
+        @error_output.puts(["socket #{@route} failed: #{error.class}: #{error.message}", *error.backtrace])
+      end
+
+      # The observer hears of the failure too, as it does for an SSE stream.
+      def report_failure(error)
+        log_error(error)
+        @observer.failed(@route, error)
       end
 
       def close_io

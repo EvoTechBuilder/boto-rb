@@ -27,7 +27,7 @@ class WebSocketConnectionTest < Minitest::Test
 
     def initialize = @calls = []
 
-    %i[opened closed event_sent serialization_failed write_failed overflow].each do |hook|
+    %i[opened closed event_sent serialization_failed write_failed overflow failed].each do |hook|
       define_method(hook) { |*args| @calls << [hook, *args] }
     end
   end
@@ -38,14 +38,14 @@ class WebSocketConnectionTest < Minitest::Test
 
   def subscription = Boto::PubSub::Subscription.new(channels: ["c"], queue_size: 10)
 
-  def rig(block, subscription: self.subscription, deadline: Float::INFINITY, registry: nil,
-          linger: LINGER)
+  def rig(block, subscription: self.subscription, subscriptions: [subscription], deadline: Float::INFINITY,
+          registry: nil, linger: LINGER)
     registry ||= Boto::Stream::Registry.new(max_connections: 10, max_per_client: 10)
     log = StringIO.new
     observer = RecordingObserver.new
     ticket = registry.reserve(ROUTE, "client")
     connection = Boto::WebSocket::Connection.new(contract: CONTRACT, route: ROUTE, block:,
-                                                 subscriptions: [subscription], ticket:, registry:,
+                                                 subscriptions:, ticket:, registry:,
                                                  limits: LIMITS, heartbeat: HEARTBEAT, deadline:,
                                                  error_output: log, observer:, linger:)
     Rig.new(connection, registry, observer, log, subscription)
@@ -124,9 +124,80 @@ class WebSocketConnectionTest < Minitest::Test
 
     frames = server_frames(client)
     assert_equal 1011, close_code(frames)
-    assert_equal "socket #{ROUTE} failed: RuntimeError: secret detail\n", test_rig.log.string
+    assert_equal "socket #{ROUTE} failed: RuntimeError: secret detail\n", test_rig.log.string.lines.first
+    assert_operator test_rig.log.string.lines.size, :>, 1
     refute_includes frames.map { |frame| frame.unpack.to_s }.join, "secret detail"
     assert_predicate test_rig.subscription, :closed?
+  end
+
+  def test_an_error_in_the_block_is_reported_to_the_observer_once
+    server, = pair
+    test_rig = rig(->(_socket) { raise "secret detail" })
+    serve(test_rig, server)
+
+    failures = test_rig.observer.calls.select { |call| call.first == :failed }
+    assert_equal 1, failures.size
+    _, route, error = failures.first
+    assert_equal ROUTE, route
+    assert_equal "secret detail", error.message
+  end
+
+  def test_a_closed_block_is_not_reported_as_a_failure
+    server, = pair
+    test_rig = rig(->(_socket) { raise Boto::Stream::Closed, :client })
+    serve(test_rig, server)
+
+    assert_empty test_rig.observer.calls.select { |call| call.first == :failed }
+    assert_empty test_rig.log.string
+  end
+
+  # A subscription whose reading breaks, as a store does when the connection to it is lost.
+  class BrokenSubscription < Boto::PubSub::Subscription
+    def each(**) = raise("store went away")
+  end
+
+  def test_an_error_in_a_relay_closes_with_1011_and_is_reported_once
+    server, client = pair
+    broken = BrokenSubscription.new(channels: ["c"], queue_size: 10)
+    test_rig = rig(lambda { |socket|
+      socket.relay(broken)
+      sleep 0.01
+    }, subscriptions: [broken])
+    serve(test_rig, server)
+
+    assert_equal 1011, close_code(server_frames(client))
+    failures = test_rig.observer.calls.select { |call| call.first == :failed }
+    assert_equal ["store went away"], failures.map { |call| call.last.message }
+    assert_includes test_rig.log.string, "socket #{ROUTE} failed: RuntimeError: store went away\n"
+    assert_operator test_rig.log.string.lines.size, :>, 1
+  end
+
+  def test_a_subscription_added_to_the_live_list_in_the_block_is_closed_when_the_block_ends
+    server, = pair
+    live = []
+    late = subscription
+    test_rig = rig(->(_socket) { live << late }, subscriptions: live)
+    serve(test_rig, server)
+
+    assert_predicate late, :closed?
+  end
+
+  def test_a_subscription_added_after_the_drain_is_closed_when_the_block_ends
+    server, = pair
+    live = []
+    late = subscription
+    test_rig = rig(lambda { |_socket|
+      sleep 0.02
+      live << late
+    }, subscriptions: live)
+    Sync do |task|
+      connection = task.async { test_rig.connection.call(server) }
+      sleep 0.005
+      test_rig.registry.drain!
+      connection.wait
+    end
+
+    assert_predicate late, :closed?
   end
 
   def test_a_not_implemented_error_in_the_block_is_logged_and_closes_with_internal_error

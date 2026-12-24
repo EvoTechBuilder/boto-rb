@@ -74,7 +74,7 @@ module Boto
       end
 
       def stream_for(entry, pending, ticket, env)
-        Stream.new(entry: entry, block: pending.block, subscriptions: pending.subscriptions, ticket: ticket,
+        Stream.new(entry: entry, block: pending.block, subscriptions: pending.live_subscriptions(env), ticket: ticket,
                    registry: @registry, writer_options: writer_options(env))
       end
 
