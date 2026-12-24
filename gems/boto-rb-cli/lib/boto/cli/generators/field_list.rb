@@ -12,6 +12,8 @@ module Boto
         FILE_MODEL_MESSAGE = "file only applies to schema (a model or migration stores an attachment)"
         ATTACHMENT_SCHEMA_MESSAGE = "attachment only applies to model and migration; " \
                                     "in a schema, use file{image/png} for an upload"
+        JOB_PARAM_MESSAGE = "%<name>s cannot be a job param: job params are scalars or lists of them, " \
+                            "e.g. order_id:integer"
 
         # namespace: the project's, which the type names resolve in; folder: its ProjectFolder, which finds the schemas.
         def initialize(namespace:, folder:)
@@ -39,6 +41,13 @@ module Boto
         def model(specs)
           parse(specs).each do |field|
             raise Error, FILE_MODEL_MESSAGE if field.type.word == FieldType::FILE
+          end
+        end
+
+        # A job's params travel as JSON with the queued row: scalars and lists of them, never a reference or an upload.
+        def job(specs)
+          parse(specs).each do |field|
+            raise Error, format(JOB_PARAM_MESSAGE, name: field.name) unless FieldSpec::TYPES.key?(field.type.word)
           end
         end
 

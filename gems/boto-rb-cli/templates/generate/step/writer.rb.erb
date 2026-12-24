@@ -1,0 +1,7 @@
+# frozen_string_literal: true
+
+class <%= constant %> < Boto::Job::ItemWriter
+  def write(items)
+    raise NotImplementedError, "<%= constant %>#write"
+  end
+end
