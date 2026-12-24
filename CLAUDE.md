@@ -138,7 +138,8 @@ Escolhidos no `boto add <template>`:
   serviços, com gRPC no lugar de REST/JSON. Ainda sem arquivos
   (`boto add microservice` recusa).
 - **worker** (planejado para a v2): consumidor de filas sem HTTP (só health
-  check), com retry e dead letter. Hoje só declara a pasta.
+  check), com retry e dead letter. Hoje só declara a pasta. Job em segundo
+  plano não precisa dele: roda junto da API, com a `boto-rb-jobs`.
 - **library**: código compartilhado entre projetos, sem banco (só projetos
   HTTP têm tabelas; o repository fica no projeto que guarda os dados).
 
@@ -195,6 +196,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `boto-rb-oidc` no Gemfile, sem `:sessions` ou sem `:oidc`; o callback tem
   `code` e `error` opcionais e volta ao login interativo num
   `Boto::Oidc::InteractionRequired`; propostas 0073 e 0077)
+  (`job <projeto> <nome> [campos]` e `step`, em `src/jobs/` e `src/steps/`;
+  proposta 0082)
   (atalho `boto g`): gera o arquivo e o teste; `--skip-tests`, `--force`, e
   `generators tests: false` no Botofile (por projeto: `generators: { tests: }`)
 - `boto graph`
@@ -276,7 +279,9 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   projeto e da raiz e avisa quais chaves vieram deles (proposta 0078);
   avisa sobre `:sessions` sem `expire_after` nem `max_age`, `:rate_limit`
   em memória, `:signature` sem `tolerance:` e `:jwt` sem `issuer:` ou
-  `audience:` (proposta 0079);
+  `audience:` (proposta 0079); avisa sobre job sem `plugin.use :jobs`, job de
+  outro projeto enfileirado aqui e filas com mais vagas que o pool de
+  produção (proposta 0082);
   avisa sobre `config/master.key` que o git não ignora e credentials que a
   chave local não abre; falha com `config/storage.yml` em library ou spa,
   estrutura ou `Mirror` inválidos, tipo de serviço sem a gem declarada e
@@ -303,6 +308,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `config/database.yml`, o `:database` liga sozinho; `database` e `ids` no
   Botofile, SQLite por padrão; só projetos HTTP: migrations de uma library
   saem numa nota e o `migrate <library>` recusa)
+- `boto job list|status|retry|run|prune [projeto]` (proposta 0082; `run <job>
+  [campo=valor ...] [--again]` executa no próprio comando)
 - `boto templates list | install <gem>`
 - `boto plugin new <gem> [--plugin nome] [--template nome] [--ui nome
   [--prefix p]]` (gera uma gem que estende o Boto; o template vai em
@@ -353,7 +360,8 @@ apps/pedidos/
 │   ├── schemas/         # contratos de entrada/saída
 │   ├── operations/      # regras de negócio: subclasses de Boto::Operation, .call devolve Result
 │   ├── models/          # Boto::Model (tipados, estritos, belongs_to/has_many)
-│   └── repositories/    # Boto::Repository (gem boto-rb-data)
+│   ├── repositories/    # Boto::Repository (gem boto-rb-data)
+│   └── jobs/            # Boto::Job (gem boto-rb-jobs); em lote, também steps/, readers/, processors/, writers/
 ├── db/migrations/       # Boto::Migration.define (validadas antes de rodar)
 └── test/                # espelha o src/ sem o nome (test/models/...)
 ```
@@ -433,6 +441,7 @@ boto/
 │   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
 │   ├── boto-rb-oauth2/   # cliente OAuth 2.0: HttpClient (Async), autorização com PKCE, Profile, :oauth2_clients, FakeServer
 │   ├── boto-rb-oidc/     # plugin :oidc e helper oidc, estratégia :oidc do :auth, discovery, JWKS, id_token, FakeProvider
+│   ├── boto-rb-jobs/     # plugin :jobs, Boto::Job, fila no banco do projeto, horário fixo e lotes retomáveis
 │   └── boto-rb-gateway/  # template gateway e plugin :gateway (só roteia, em development)
 ├── benchmarks/          # Boto x Roda x Sinatra; orm/: boto-rb-data x Sequel x ActiveRecord (suíte própria, fora da CI)
 ├── docs/                # proposals/ (APIs revisadas), plans/ (planos de execução) e audits/
@@ -602,6 +611,23 @@ boto/
   - **OpenAPI e cliente:** resposta `text/event-stream` com `x-boto-events`;
     o cliente TypeScript ganha `operation.subscribe(params, handlers)` sobre o
     `src/api/boto/events.ts` (reconecta com `Last-Event-ID`).
+- **Jobs** (proposta 0082; gem `boto-rb-jobs`; guia em `site/guide/jobs.md`):
+  - **Fila** no banco do próprio projeto (tabelas `boto_job*`, exige o
+    `:database`), entrega pelo menos uma vez. `Boto::Job` com `queue`,
+    `param`, `retry_on`, `discard_on` e `perform`; `perform_later` grava na
+    transação de quem chama.
+  - **Execução:** `plugin.use :jobs, queues: { default: 5 }, processes:,
+    schedule:, panel_actions:`; o número é o limite de jobs ao mesmo tempo da
+    fila em cada processo. Em development roda no processo da API; no `boto
+    deploy`, em processos próprios ao lado dos workers web
+    (`Server::JobsProcess`): um job preso na CPU não atrasa a API.
+  - **Morte do processo:** heartbeat a cada 30 s; sem ele por 5 min, o job
+    volta à fila, e na terceira morte falha. Toda escrita confere o `owner`.
+  - **Lote:** `step` com `chunk`, `reader`, `processor` e `writer`; o chunk e o
+    checkpoint são gravados na mesma transação, e ele retoma do último salvo.
+  - **Painel:** a aba Jobs vem da chave `jobs` do lote da telemetria. Repetir e
+    Apagar são pedidos que o projeto busca na resposta do `/ingest`; o painel
+    nunca chama o projeto. `panel_actions` só vem ligado em development.
 - **Um endpoint por classe**, herdando de
   `Boto::Endpoint`. Cada classe declara rota, params tipados e schema de
   retorno; a lógica fica em `call`, com os params injetados como keyword args.
@@ -1000,7 +1026,8 @@ planos em `docs/plans/`.
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
 - **Sem versão ainda (CHANGELOG, Unreleased)**: WebSocket no endpoint
-  (proposta 0080 e a emenda da revisão, planos concluídos).
+  (proposta 0080 e a emenda da revisão, planos concluídos) e os jobs em
+  segundo plano (proposta 0082, plano concluído: `boto-rb-jobs`).
 - **Em andamento**: o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
