@@ -94,6 +94,7 @@ jobs:
       RUBY_YJIT_ENABLE: ${{ matrix.yjit && '1' || '' }}
       REDIS_URL: redis://localhost:6379/15
       BOTO_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/boto_test
+      BOTO_MONITOR_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/boto_monitor_test
       BOTO_TEST_KEYCLOAK_URL: http://127.0.0.1:8080
     steps:
       - uses: actions/checkout@v4
@@ -127,6 +128,10 @@ jobs:
           done
           docker logs keycloak
           exit 1
+
+      # The monitor's PostgreSQL suite drops its tables and migrates them, so it gets a database of its own.
+      - name: Create the monitor test database
+        run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE boto_monitor_test"
 
       - name: Run tests
         run: bundle exec rake test
