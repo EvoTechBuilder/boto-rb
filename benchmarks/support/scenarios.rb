@@ -93,7 +93,10 @@ module BenchScenarios
     FRAMEWORKS_BY_SCENARIO.fetch(scenario)
   end
 
-  def self.scenario_enabled?(scenario)
+  # BENCH_ONLY=web_action,web_layout measures only those scenarios.
+  def self.scenario_enabled?(scenario, only: ENV.fetch("BENCH_ONLY", ""))
+    return false unless only.empty? || only.split(",").include?(scenario)
+
     case scenario
     when REDIS_SCENARIO then redis_available?
     when DATA_SCENARIO then data_available?

@@ -8,6 +8,8 @@
 *.key
 .env
 /benchmarks/results/baseline.json
+/benchmarks/results/confirmation.json
+/benchmarks/results/regressed.txt
 /benchmarks/results/logs/
 
 # graphify: grafo local gerado pelo /graphify

@@ -195,7 +195,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     # A stuck server or load tool must not hold the runner for GitHub's 6-hour default.
-    timeout-minutes: 30
+    timeout-minutes: 45
     # Redis for the db_auth_redis scenario; without it the scenario is skipped.
     services:
       redis:
@@ -272,11 +272,23 @@ jobs:
 
       - name: Compare current against baseline
         if: steps.base.outputs.has_base == 'true'
-        timeout-minutes: 15
+        timeout-minutes: 25
+        # The runner drifts, and the base is always measured first: the p99 of unchanged code came out up to 26% worse.
+        # What regresses is measured again in the opposite order, and only a regression in both orders fails.
         run: |
           cd "$GITHUB_WORKSPACE/benchmarks"
+          rm -f results/regressed.txt
           BOTO_ROOT="$GITHUB_WORKSPACE" bundle install
-          BOTO_ROOT="$GITHUB_WORKSPACE" bundle exec ruby run.rb --compare
+          BOTO_ROOT="$GITHUB_WORKSPACE" bundle exec ruby run.rb --compare && exit 0
+          [ -s results/regressed.txt ] || exit 1 # it broke before comparing
+          export BENCH_ONLY="$(cat results/regressed.txt)"
+          echo "::notice::Measuring again, in the opposite order: $BENCH_ONLY"
+          BOTO_ROOT="$GITHUB_WORKSPACE" bundle exec ruby run.rb
+          cp results/latest.json results/confirmation.json
+          BOTO_ROOT="$GITHUB_WORKSPACE/base" bundle install
+          BOTO_ROOT="$GITHUB_WORKSPACE/base" bundle exec ruby run.rb --save-baseline
+          BOTO_ROOT="$GITHUB_WORKSPACE" bundle install
+          BOTO_ROOT="$GITHUB_WORKSPACE" bundle exec ruby run.rb --compare --current results/confirmation.json
 
       - name: Upload benchmark results
         if: always()

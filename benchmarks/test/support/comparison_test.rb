@@ -88,4 +88,11 @@ class BenchComparisonTest < Minitest::Test
     end
     assert_in_delta 0.1, row.change
   end
+
+  def test_regressed_scenarios_names_each_scenario_once
+    slow = document(hello: numbers(rps: 500.0, p99_ms: 20.0), db: numbers)
+
+    assert_equal "hello", BenchComparison.regressed_scenarios(rows_for(slow, document(hello: numbers, db: numbers)))
+    assert_empty BenchComparison.regressed_scenarios(rows_for(document(hello: numbers), document(hello: numbers)))
+  end
 end
