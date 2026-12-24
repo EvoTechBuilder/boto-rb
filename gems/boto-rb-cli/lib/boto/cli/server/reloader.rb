@@ -27,15 +27,17 @@ module Boto
 
         # process_env is the snapshot taken before any .env was read, so every rebuilt Boot sees the same
         # process values.
+        # before_reload runs under the mutex, just before the boot is shut down (the jobs stop there).
         # after_reload receives the reloaded solution, and only after a reload that succeeded.
         def initialize(root:, ports:, env_name:, out:, err:, load_solution:, watcher:,
                        manifest_watchers: {}, clock: MONOTONIC_CLOCK, env: ENV, process_env: nil,
-                       after_reload: ->(_solution) {})
+                       before_reload: -> {}, after_reload: ->(_solution) {})
           @root = root
           @ports = ports
           @env_name = env_name
           @env = env
           @process_env = process_env
+          @before_reload = before_reload
           @after_reload = after_reload
           @out = out
           @err = err
@@ -62,13 +64,24 @@ module Boto
         # Checks for changes under the mutex, so a request waits for a reload in progress instead of
         # using a stopped app.
         def current(port)
-          @mutex.synchronize { refresh } unless @draining
+          check
           @error_app || @apps.fetch(port)
         end
 
+        # The same check as #current, without a request: the jobs use it to see changes while no request comes.
+        def check
+          @mutex.synchronize { refresh } unless @draining
+        end
+
+        def draining? = @draining
+
+        # The apps of the current boot, by port. Read them without the mutex only from inside a reload.
+        def apps_by_port = @apps
+
+        # Set before the wait for the mutex, so a reload that ends meanwhile starts no jobs.
         def drain!
+          @draining = true
           @mutex.synchronize do
-            @draining = true
             @apps.each_value { |app| app.drain! if app.respond_to?(:drain!) }
           end
         end
@@ -123,6 +136,7 @@ module Boto
           started = @clock.call
           changes = @watcher.changes
           @reload_pending = false
+          @before_reload.call
           @boot.shutdown
           fresh = @fresh_solution
           @fresh_solution = nil
