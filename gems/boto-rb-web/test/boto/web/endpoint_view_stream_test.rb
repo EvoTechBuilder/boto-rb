@@ -91,8 +91,9 @@ class Boto::Web::EndpointViewStreamTest < Minitest::Test
   end
 
   def test_a_components_param_that_is_not_json_is_refused_before_the_stream
+    app = shop_app # before the token: booting the app is what links the view to its endpoint
     env = Rack::MockRequest.env_for("#{EVENTS}?view=#{Rack::Utils.escape(show_token(1))}&components=nope")
-    status, _headers, _body = shop_app.call(env)
+    status, _headers, _body = app.call(env)
 
     assert_equal 400, status
   end
