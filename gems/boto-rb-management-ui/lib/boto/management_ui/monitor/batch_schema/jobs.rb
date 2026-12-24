@@ -21,6 +21,7 @@ module Boto
           MAX_CODE_LENGTH = 64
           MAX_STATUS_LENGTH = 32
           MAX_STEP_NAME_LENGTH = MAX_CLASS_LENGTH
+          MAX_ACTION_RESULTS = 50
           # The largest integer a counter column holds exactly (the float of JSON and of SQLite).
           MAX_COUNTER = 2**53
           KINDS = %w[wait retry].freeze
@@ -54,10 +55,23 @@ module Boto
           end
 
           def self.sections(data)
-            { "panel_actions" => data["panel_actions"] == true,
+            { "panel_actions" => data["panel_actions"] == true, "takes_actions" => data["takes_actions"] == true,
               "counts" => items(data["counts"], MAX_COUNTS) { |item| count_entry(item) },
               "slots" => items(data["slots"], MAX_SLOTS) { |item| slot_entry(item) },
+              "action_results" => items(data["action_results"], MAX_ACTION_RESULTS) { |item| action_result(item) },
               "snapshot" => keep { JobSnapshot.call(data["snapshot"]) } }
+          end
+
+          # The project's answer to a request it took: the id of the request and how it ended.
+          def self.action_result(item)
+            data = stringify(item, "jobs action result")
+            id = counter(data["id"], "jobs action result id")
+            raise Invalid, "jobs action result id must be positive" unless id.positive?
+
+            status = data["status"]
+            raise Invalid, "jobs action result status is unknown" unless JobActions::RESULT_STATUSES.include?(status)
+
+            { "id" => id, "status" => status }
           end
 
           def self.count_entry(item)

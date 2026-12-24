@@ -9,6 +9,7 @@ module Boto
     # batches with the monitor token; in production the rest sits behind Basic auth.
     class App
       INGEST_PATH = "/ingest"
+      DEVELOPMENT_USER = "development"
       TEXT_TYPE = "text/plain; charset=utf-8"
       UNAUTHORIZED_BODY = "Unauthorized"
       THROTTLED_BODY = "Too Many Requests"
@@ -23,13 +24,16 @@ module Boto
         @spas = Spas.new(apps: context.apps.merge(context.frontends))
         @panel = Panel.new(context: context, env_name: context.env_name, base: "", retention: @retention_days,
                            monitor_api: -> { monitor_api })
+        @job_requests = JobRequest.new(store: -> { store },
+                                       guard: JobRequest::Guard.new(dev_host: context.host,
+                                                                    restrict_hosts: !@setup.production?))
       end
 
       def call(env)
         return ingest.call(env) if env["PATH_INFO"] == INGEST_PATH
         return authenticate(env) unless @auth.nil?
 
-        serve(env)
+        serve(env, DEVELOPMENT_USER)
       end
 
       # The store is opened on first use, so a run that serves no request never touches the database.
@@ -47,11 +51,13 @@ module Boto
 
       private
 
-      def serve(env) = @spas.call(env) || @panel.call(env)
+      # The panel's requests come before the spas and the panel; user is who asked, for the requests that change data.
+      def serve(env, user) = @job_requests.call(env, user:) || @spas.call(env) || @panel.call(env)
 
       # PasswordAuth refuses a client with too many wrong passwords before the scrypt check runs again.
       def authenticate(env)
-        @auth.call(env).nil? ? unauthorized : serve(env)
+        principal = @auth.call(env)
+        principal.nil? ? unauthorized : serve(env, principal[:user])
       rescue Boto::Error::TooManyRequests => e
         throttled(e.retry_after)
       end

@@ -35,15 +35,26 @@ module Boto
           # One UPDATE, so the check and the write are atomic: the row changes only while its time column is empty or
           # older than the given time.
           def update_if_older(table, key, values, column:, time:)
-            binds = []
-            assignments = values.map { |name, value| assignment(name, value, [], binds) }
-            conditions = key.map { |name, value| condition(name, value, binds) }
-            older = "#{quote(column)} IS NULL OR #{quote(column)} < #{bind(binds, time)}"
-            sql = "UPDATE #{quote(table)} SET #{assignments.join(', ')} WHERE #{conditions.join(' AND ')}"
-            @pool.execute("#{sql} AND (#{older})", binds)
+            guarded_update(table, key, values) do |binds|
+              "#{quote(column)} IS NULL OR #{quote(column)} < #{bind(binds, time)}"
+            end
+          end
+
+          # The same, for a row whose time column is at or after the given time.
+          def update_if_recent(table, key, values, column:, time:)
+            guarded_update(table, key, values) { |binds| "#{quote(column)} >= #{bind(binds, time)}" }
           end
 
           private
+
+          def guarded_update(table, key, values)
+            binds = []
+            assignments = values.map { |name, value| assignment(name, value, [], binds) }
+            conditions = key.map { |name, value| condition(name, value, binds) }
+            guard = yield(binds)
+            sql = "UPDATE #{quote(table)} SET #{assignments.join(', ')} WHERE #{conditions.join(' AND ')}"
+            @pool.execute("#{sql} AND (#{guard})", binds)
+          end
 
           def insert_sql(table, columns)
             names = columns.map { quote(it) }.join(", ")

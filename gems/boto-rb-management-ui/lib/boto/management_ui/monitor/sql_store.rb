@@ -23,6 +23,8 @@ module Boto
           @services_sql = distinct_services_sql
           @latest_runtime_sql = latest_runtime_sql
           @jobs = JobReader.new(database, @reader)
+          @job_actions = JobActionWriter.new(@reader, @statements)
+          @job_action_reads = JobActionReader.new(@reader)
         end
 
         def ingest(batch, received_at:)
@@ -102,6 +104,22 @@ module Boto
           @jobs.jobs?(service)
         end
 
+        def request_job_action(service, job_id, action, user, now:)
+          @job_actions.request(service, job_id, action, user, now)
+        end
+
+        def take_job_actions(service, now:)
+          @job_actions.take(service, now)
+        end
+
+        def open_job_actions(service, now:)
+          @job_action_reads.open_count(service, now)
+        end
+
+        def latest_job_actions(service, job_ids, now:)
+          @job_action_reads.latest(service, job_ids, now)
+        end
+
         # Deletes what is older than the given cut-offs. Series and runtime use the metrics one; traces, errors and
         # N+1 groups use the traces one, and errors and N+1 groups count by last_at.
         def purge(before_metrics:, before_traces:)
@@ -109,6 +127,7 @@ module Boto
           purge_older(RUNTIME, :minute, before_metrics)
           purge_older(:boto_monitor_streams, :minute, before_metrics)
           purge_older(:boto_monitor_job_counts, :minute, before_metrics)
+          purge_older(:boto_monitor_job_actions, :created_at, before_metrics)
           purge_older(:boto_monitor_job_slots, :last_seen_at, before_metrics)
           purge_older(:boto_monitor_jobs, :seen_at, before_metrics)
           purge_older(INSTANCES, :last_seen_at, before_metrics)
@@ -126,6 +145,7 @@ module Boto
           SeriesWriter.new(@reader, @statements).write(service, minute, batch)
           StreamsWriter.new(@reader, @statements).write(service, minute, batch["streams"]) if batch["streams"]
           JobsWriter.new(@reader, @statements).write(batch, minute, received_at) if batch["jobs"]
+          @job_actions.complete(service, batch["jobs"]["action_results"], received_at) if batch["jobs"]
           writer = ErrorWriter.new(@reader, @statements)
           BatchSchema::ERROR_SOURCES.each { |key, source| writer.write(service, batch[key], source) }
           NPlusOneWriter.new(@reader, @statements).write(service, batch["n_plus_ones"])

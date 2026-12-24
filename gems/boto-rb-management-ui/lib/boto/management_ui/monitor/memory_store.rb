@@ -29,6 +29,7 @@ module Boto
           @job_counts = JobCountsTable.new
           @job_slots = JobSlotsTable.new
           @jobs = JobsTable.new
+          @job_actions = JobActionsTable.new
         end
 
         def ingest(batch, received_at:)
@@ -112,6 +113,22 @@ module Boto
           read { @jobs.include?(service) }
         end
 
+        def request_job_action(service, job_id, action, user, now:)
+          read { @job_actions.request(service, job_id, action, user, now:) }
+        end
+
+        def take_job_actions(service, now:)
+          read { @job_actions.take(service, now:) }
+        end
+
+        def open_job_actions(service, now:)
+          read { @job_actions.open_count(service, now:) }
+        end
+
+        def latest_job_actions(service, job_ids, now:)
+          read { @job_actions.latest(service, job_ids, now:) }
+        end
+
         private
 
         def read
@@ -133,12 +150,14 @@ module Boto
           @job_counts.prune(cutoff)
           @job_slots.prune(cutoff)
           @jobs.prune(cutoff)
+          @job_actions.prune(cutoff)
         end
 
         def add_jobs(batch, minute, received_at)
           @job_counts.add(batch["service"], minute, batch["jobs"]["counts"])
           @job_slots.add(batch, received_at)
           @jobs.add(batch["service"], batch["jobs"], received_at)
+          @job_actions.complete(batch["service"], batch["jobs"]["action_results"], now: received_at)
         end
 
         def minute_of(time)

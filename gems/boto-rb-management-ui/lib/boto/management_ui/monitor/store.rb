@@ -99,6 +99,29 @@ module Boto
         def jobs?(service)
           raise NotImplementedError
         end
+
+        # Opens a retry or delete request for a job, or returns the open one already there (an open request is
+        # never doubled). A Hash with "id", "job_id", "action", "user", "status" and "created_at".
+        def request_job_action(service, job_id, action, user, now:)
+          raise NotImplementedError
+        end
+
+        # The requests the agent takes at the batch of the service: up to JobActions::MAX_TAKE live pending ones,
+        # oldest first, each moved to sent once. Rows as in #request_job_action. The results of the batch are closed
+        # by #ingest, in the same write.
+        def take_job_actions(service, now:)
+          raise NotImplementedError
+        end
+
+        # How many open requests of the service are live at now.
+        def open_job_actions(service, now:)
+          raise NotImplementedError
+        end
+
+        # The newest request of each of the job_ids, as { job_id => row }, with the status at now.
+        def latest_job_actions(service, job_ids, now:)
+          raise NotImplementedError
+        end
       end
     end
   end

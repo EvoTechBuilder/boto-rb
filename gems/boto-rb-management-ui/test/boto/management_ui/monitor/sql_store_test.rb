@@ -3,6 +3,7 @@
 require "test_helper"
 require_relative "batch_fixture"
 require_relative "store_examples"
+require_relative "job_actions_examples"
 require_relative "monitor_database"
 
 module Boto
@@ -30,6 +31,19 @@ module Boto
 
           assert_equal 200, get.call("jobs").first
           refute_empty JSON.parse(get.call("routes").last.first)["routes"]
+        end
+
+        def test_a_job_request_with_a_binary_path_is_delivered
+          jobs = BatchFixture.jobs.merge("panel_actions" => true)
+          @store.ingest(BatchSchema.validate(BatchFixture.batch("jobs" => jobs)), received_at: NOW)
+          request = JobRequest.new(store: -> { @store }, guard: JobRequest::Guard.new, clock: @clock)
+          env = { "REQUEST_METHOD" => "POST", "PATH_INFO" => "/monitor/services/pedidos/jobs/7/retry".b,
+                  "HTTP_X_BOTO_PANEL" => "1", "HTTP_ORIGIN" => "https://painel.loja", "HTTP_HOST" => "painel.loja" }
+
+          assert_equal 202, request.call(env, user: "joao" * 40).first
+          action = @store.take_job_actions("pedidos", now: NOW).first
+
+          assert_equal [7, "retry", 128], [action["job_id"], action["action"], action["user"].size]
         end
 
         # Two gateway workers on Postgres can each insert the row of a key: adding to one must not touch the other.

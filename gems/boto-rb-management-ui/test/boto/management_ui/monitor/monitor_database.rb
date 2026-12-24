@@ -4,7 +4,8 @@
 module MonitorDatabase
   TABLES = %i[boto_monitor_instances boto_monitor_series boto_monitor_errors boto_monitor_n_plus_ones
               boto_monitor_traces boto_monitor_runtime boto_monitor_streams boto_monitor_jobs boto_monitor_job_counts
-              boto_monitor_job_slots boto_monitor_schema_migrations].freeze
+              boto_monitor_job_slots boto_monitor_job_actions
+              boto_monitor_schema_migrations].freeze
 
   module_function
 

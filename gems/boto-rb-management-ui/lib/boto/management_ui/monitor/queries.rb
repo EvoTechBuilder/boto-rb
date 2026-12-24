@@ -140,8 +140,14 @@ module Boto
 
         def job_photo(service)
           cutoff = @live.cutoff
-          JobsPhoto.new(snapshot: @store.job_snapshot(service), slots: @store.job_slots(service, since: cutoff),
-                        cutoff: cutoff).call
+          snapshot = @store.job_snapshot(service)
+          JobsPhoto.new(snapshot: snapshot, slots: @store.job_slots(service, since: cutoff), cutoff: cutoff,
+                        actions: job_actions(service, snapshot)).call
+        end
+
+        def job_actions(service, snapshot)
+          ids = snapshot ? snapshot.fetch("failed", {}).fetch("items", []).map { |item| item["id"] } : []
+          @store.latest_job_actions(service, ids, now: @clock.now)
         end
 
         def stream_rows(service, period)

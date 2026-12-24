@@ -164,6 +164,26 @@ module Boto
           assert_equal 1, summary["batches"]["total"]
         end
 
+        def test_a_failed_job_shows_the_request_made_after_its_failure
+          ingest("jobs" => BatchFixture.jobs)
+          @store.request_job_action("pedidos", 3, "retry", "ana", now: NOW)
+
+          assert_equal({ "action" => "retry", "status" => "pending" }, job_summary["failed"]["items"].first["action"])
+        end
+
+        def test_a_failed_job_without_a_request_has_no_action
+          ingest("jobs" => BatchFixture.jobs)
+
+          assert_nil job_summary["failed"]["items"].first["action"]
+        end
+
+        def test_a_request_older_than_the_failure_is_not_shown
+          ingest("jobs" => BatchFixture.jobs)
+          @store.request_job_action("pedidos", 3, "retry", "ana", now: NOW - 600)
+
+          assert_nil job_summary["failed"]["items"].first["action"]
+        end
+
         def test_panel_actions_come_from_the_last_batch_with_jobs
           ingest("jobs" => BatchFixture.jobs("panel_actions" => false))
 

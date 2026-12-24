@@ -3,12 +3,14 @@
 require "test_helper"
 require_relative "batch_fixture"
 require_relative "store_examples"
+require_relative "job_actions_examples"
 
 module Boto
   module ManagementUi
     module Monitor
       class MemoryStoreTest < Minitest::Test
         include StoreExamples
+        include JobActionsExamples
 
         def setup
           @clock = FakeClock.new(NOW)

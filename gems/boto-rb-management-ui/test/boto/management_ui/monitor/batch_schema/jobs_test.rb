@@ -138,6 +138,33 @@ module Boto
           assert_equal [], validate_snapshot("queues" => ["default"])["queues"]
         end
 
+        def test_takes_actions_is_true_only_for_true
+          assert validate_jobs("takes_actions" => true)["takes_actions"]
+          refute validate_jobs("takes_actions" => "true")["takes_actions"]
+          refute validate_jobs("takes_actions" => 1)["takes_actions"]
+          refute validate_jobs({})["takes_actions"]
+        end
+
+        def test_action_results_keep_the_valid_items_and_drop_the_others
+          good = { "id" => 7, "status" => "done" }
+          results = [good, { "id" => 0, "status" => "done" }, { "id" => 8, "status" => "unknown" },
+                     { "id" => -1, "status" => "failed" }, { "id" => 9.5, "status" => "failed" }, "x",
+                     { "id" => 9_007_199_254_740_993, "status" => "done" }, { "id" => 2, "status" => "refused" }]
+
+          assert_equal [good, { "id" => 2, "status" => "refused" }],
+                       validate_jobs("action_results" => results)["action_results"]
+        end
+
+        def test_action_results_are_cut_to_fifty
+          results = Array.new(60) { |index| { "id" => index + 1, "status" => "done" } }
+
+          assert_equal 50, validate_jobs("action_results" => results)["action_results"].size
+        end
+
+        def test_action_results_default_to_none
+          assert_empty validate_jobs({})["action_results"]
+        end
+
         private
 
         def validate(batch)
