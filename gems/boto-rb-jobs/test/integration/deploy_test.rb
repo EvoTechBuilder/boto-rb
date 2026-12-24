@@ -30,12 +30,13 @@ module Boto
       end
 
       def test_a_batch_cut_by_kill_9_loses_and_repeats_no_item
+        @solution.hold
         id = @solution.enqueue("import")["id"]
-        @solution.wait_until("some chunks") { @solution.numbers.size >= 10 }
-        killed = @solution.owner_pid(id)
+        @solution.wait_until("half of the batch") { @solution.numbers.size == 50 }
+        Process.kill("KILL", @solution.owner_pid(id))
+        @solution.release
         # A dead process is noticed after 5 minutes without a heartbeat: the test ages the last one.
         @solution.pool.execute("UPDATE boto_jobs SET heartbeat_at = heartbeat_at - 600 WHERE id = #{id}")
-        Process.kill("KILL", killed)
 
         @solution.wait_until("the batch to resume and complete") { @solution.job(id).first == "completed" }
 
