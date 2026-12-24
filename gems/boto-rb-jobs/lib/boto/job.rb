@@ -25,13 +25,12 @@ module Boto
       def perform_now(**params)
         raise Jobs::Error, "#{name} runs by steps: use boto job run or the queue" if batch?
 
-        values = job_params.coerce(params, job: name)
-        outcome(new.perform(**values))
+        run(job_params.coerce(params, job: name))
       end
 
-      private
-
-      def outcome(value)
+      # Internal: performs the job with values already coerced. The queue's executor calls it too.
+      def run(values)
+        value = new.perform(**values)
         return value unless value.is_a?(Operation::Result) && value.failure?
 
         raise Failed, value.failure
