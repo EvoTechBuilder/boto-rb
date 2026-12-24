@@ -8,6 +8,9 @@ class CompilerAllocationTest < Minitest::Test
   MAX_ALLOCATIONS_PER_COMPILE = 4
   # YJIT compiles the path during the first rounds and can allocate one object of its own then.
   WARMUP_ROUNDS = 3
+  # GC.stat counts the whole process, so a round can include a stray object that is not the compiler's.
+  # The smallest round drops it, while an object more per compile shows in all of them.
+  MEASURED_ROUNDS = 5
 
   def test_compile_allocates_only_its_own_objects_on_sqlite
     assert_compile_allocations(Boto::Orm::Dialects::Sqlite::INSTANCE)
@@ -28,7 +31,7 @@ class CompilerAllocationTest < Minitest::Test
     # The first call of the helper allocates one object of its own, and the first compile fills the caches: warm both.
     WARMUP_ROUNDS.times { allocations_during { compile_many(query) } }
 
-    allocated = allocations_during { compile_many(query) }
+    allocated = Array.new(MEASURED_ROUNDS) { allocations_during { compile_many(query) } }.min
 
     assert_operator allocated, :<=, ITERATIONS * MAX_ALLOCATIONS_PER_COMPILE
   end
