@@ -8,9 +8,12 @@ module Boto
       NO_DATABASE_MESSAGE = "jobs: needs config/database.yml in the project"
       UNDECLARED_QUEUE_MESSAGE = "%<job>s uses queue %<queue>s, which is not in queues: (declared: %<declared>s)"
 
+      TEST_ENV = "test"
+
       attr_reader :registry, :schedules
 
       def attach(app)
+        @app = app
         @namespace = Object.const_get(app.title)
         @registry = Boto::Jobs::Registry.new(@namespace)
         registry.jobs.each { validate_job!(it) }
@@ -31,9 +34,19 @@ module Boto
         @queue ||= Boto::Jobs::Queue.new(Boto::Database::Connections.for(@namespace))
       end
 
+      # In the test environment nothing runs the jobs, so nothing else would create the tables that perform_later needs.
+      def start
+        create_tables if env_name == TEST_ENV
+      end
+
       # Dropped, so the next use takes the pool of the database as it is after a restart.
       def stop
         @queue = nil
+      end
+
+      # The operations of `boto job`, on the project's queue and registry.
+      def console
+        Boto::Jobs::Console.new(pool: Boto::Database::Connections.for(@namespace), queue:, registry:)
       end
 
       def runner(output: $stderr)
@@ -44,6 +57,14 @@ module Boto
       private
 
       attr_reader :options
+
+      # On a connection of its own: the :database plugin starts after this one.
+      def create_tables
+        pool = @app.plugins.grep(Boto::Plugins::Database).first.open_connection
+        Boto::Jobs::Schema.apply(pool)
+      ensure
+        pool&.disconnect
+      end
 
       def scheduler(pool, output)
         return unless schedule? && !schedules.empty?

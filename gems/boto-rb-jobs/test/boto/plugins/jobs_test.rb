@@ -113,13 +113,19 @@ class JobsPluginTest < Minitest::Test
     assert_raises(Boto::Database::MissingDatabaseError) { plugin.queue }
   end
 
-  private
+  def test_console_needs_the_database_like_the_queue
+    plugin = attach(build_plugin)
+
+    assert_raises(Boto::Database::MissingDatabaseError) { plugin.console }
+  end
 
   def test_runner_needs_the_database_like_the_queue
     plugin = attach(build_plugin)
 
     assert_raises(Boto::Database::MissingDatabaseError) { plugin.runner }
   end
+
+  private
 
   def build_plugin(env_name: "test", **)
     Boto::Plugins::Jobs.new(env_name:, project_dir: @dir, **)

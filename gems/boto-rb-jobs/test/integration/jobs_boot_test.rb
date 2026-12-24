@@ -31,10 +31,9 @@ class JobsBootTest < Minitest::Test
     refute_path_exists @db_path
   end
 
-  def test_perform_later_writes_the_job_in_the_project_database
+  def test_the_test_environment_has_the_tables_perform_later_needs
     boot.app(PROJECT, env_name: "test")
     pool = Boto::Database::Connections.for(Object.const_get(NAMESPACE))
-    Boto::Jobs::Schema.apply(pool)
 
     id = Object.const_get(JOB).perform_later(days: 2)
     _columns, rows = pool.select_with_columns("SELECT job, queue, params FROM boto_jobs WHERE id = ?", [id])

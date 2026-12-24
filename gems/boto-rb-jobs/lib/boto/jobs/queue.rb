@@ -18,6 +18,14 @@ module Boto
 
       def enqueue(...) = Enqueue.new(pool, clock).call(...)
 
+      # A job this process holds from the start, for `boto job run`: no other claim can take it.
+      def enqueue_running(job:, params:, queue:, again:)
+        RunningEnqueue.new(pool, clock).call(job:, params:, queue:, again:, owner: @tokens.call)
+      end
+
+      # Whether the failed job went back to the queue; false when it is not failed (or does not exist).
+      def retry_failed(id) = Requeue.new(pool, clock).call(id)
+
       # The picked jobs, in the order they were picked. A new owner token per call: a second claim never takes them.
       def claim(queue:, limit:, jobs:)
         return [] if limit <= 0 || jobs.empty?
