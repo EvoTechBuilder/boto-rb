@@ -3,12 +3,14 @@
 require "test_helper"
 require_relative "queries_examples"
 require_relative "monitor_database"
+require_relative "jobs_queries_examples"
 
 module Boto
   module ManagementUi
     module Monitor
       class MemoryQueriesTest < Minitest::Test
         include QueriesExamples
+        include JobsQueriesExamples
 
         def setup
           @clock = StoreExamples::FakeClock.new(NOW)
@@ -18,6 +20,7 @@ module Boto
 
       class SqlQueriesTest < Minitest::Test
         include QueriesExamples
+        include JobsQueriesExamples
 
         def setup
           @clock = StoreExamples::FakeClock.new(NOW)
@@ -47,6 +50,7 @@ module Boto
 
       class SqlQueriesPostgresTest < Minitest::Test
         include QueriesExamples
+        include JobsQueriesExamples
 
         def setup
           url = MonitorDatabase.postgres_url

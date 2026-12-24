@@ -8,6 +8,7 @@ module Boto
       TELEMETRY = :telemetry
       DATABASE = :database
       GATEWAY = :gateway
+      JOBS = :jobs
       BROWSER_BASE = "/"
 
       module_function
@@ -23,6 +24,9 @@ module Boto
       def gateway_plugin(app) = plugin(app, GATEWAY)
 
       def streams?(app) = app.endpoints.any?(&:events?)
+
+      # The jobs plugin reports to the telemetry; without telemetry there is no batch to show them.
+      def jobs?(app) = !plugin(app, JOBS).nil? && telemetry?(app)
 
       # A spa is an app whose telemetry takes the browser's beacons (telemetry browser: on); the meta is nil when off.
       def spa?(app)

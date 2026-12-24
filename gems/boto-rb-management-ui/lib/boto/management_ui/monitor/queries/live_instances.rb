@@ -20,8 +20,10 @@ module Boto
             only(@store.instances(service))
           end
 
+          # The oldest last_seen (or photo time) still live: the rule of the live instances, shared with the jobs.
+          def cutoff = @clock.now - @stale_after
+
           def only(infos)
-            cutoff = @clock.now - @stale_after
             infos.select { |info| info["last_seen"] >= cutoff }
           end
 
