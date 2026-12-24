@@ -99,6 +99,16 @@ module Boto
         assert_equal 403, response.status
       end
 
+      def test_a_job_request_in_development_is_stored_for_the_development_user
+        batch = Monitor::BatchFixture.batch("jobs" => Monitor::BatchFixture.jobs)
+        @store.ingest(Monitor::BatchSchema.validate(batch), received_at: Time.now.utc)
+        headers = { "HTTP_X_BOTO_PANEL" => "1", "HTTP_HOST" => "127.0.0.1:3900", "HTTP_ORIGIN" => "http://127.0.0.1:3900" }
+        response = mock.post("/monitor/services/pedidos/jobs/42/retry", headers)
+
+        assert_equal 202, response.status
+        assert_equal "development", @store.latest_job_actions("pedidos", [42], now: Time.now.utc)[42]["user"]
+      end
+
       def test_start_registers_the_in_process_receiver_until_stop
         app_with(browser: false)
         @app.start

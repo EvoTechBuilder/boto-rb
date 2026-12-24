@@ -27,7 +27,7 @@ module Boto
 
         def initialize(store:, token:, max_bytes: DEFAULT_MAX_BYTES, queue_limit: DEFAULT_QUEUE_LIMIT, clock: Time,
                        public: false)
-          @store = store
+          @exchange = Exchange.new(store: store)
           @public = public
           @token = token
           @max_bytes = max_bytes
@@ -63,14 +63,20 @@ module Boto
 
         def receive(env)
           batch = BatchSchema.validate(JSON.parse(body(env)))
-          @store.ingest(batch, received_at: @clock.now)
-          [202, {}, []]
+          reply(@exchange.receive(batch, received_at: @clock.now))
         rescue TooLarge
           error(413, "payload too large")
         rescue BatchSchema::Invalid => e
           error(400, e.message)
         rescue JSON::ParserError, Zlib::Error
           error(400, "body is not valid JSON or gzip")
+        end
+
+        # The panel's requests ride in the 202 of the batch; without any, the reply is empty.
+        def reply(actions)
+          return [202, {}, []] if actions.nil?
+
+          [202, { "content-type" => JSON_TYPE }, [JSON.generate(actions)]]
         end
 
         def body(env)

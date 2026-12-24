@@ -105,6 +105,7 @@ module Boto
                 BrowserErrorEntry.call(item)
               end,
               "streams" => Streams.call(data["streams"]),
+              "jobs" => Jobs.call(data["jobs"]),
               "traces" => list(data["traces"], "traces", max: MAX_TRACES).map { |item| TraceEntry.call(item) },
               "runtime" => Runtime.call(data["runtime"])
             }

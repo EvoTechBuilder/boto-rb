@@ -202,6 +202,8 @@ end
 - **Tipos do Boto** (`string`, `text`, `integer`, `bigint`, `float`, `decimal`,
   `boolean`, `date`, `time`, `json`, `uuid`, `references`), traduzidos para
   SQLite e PostgreSQL.
+- **Id de 64 bits:** `create_table :events, id: :bigint` dá um id `bigint`
+  autoincrementado. No PostgreSQL, o id `integer` para em 2.147.483.647.
 - **Validadas antes de rodar:** o `boto db migrate` confere todas as
   pendentes (tipos, opções, nomes, tabelas, colunas, tipos das FKs) e não
   executa nada se houver erro, com o arquivo e a linha.

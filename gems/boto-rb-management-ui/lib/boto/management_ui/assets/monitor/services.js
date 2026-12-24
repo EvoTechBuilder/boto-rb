@@ -132,9 +132,13 @@
   }
 
   // Only the subtabs the panel lists for the service (its tabs in services.json); without a list, all of them.
+  // Jobs is the exception: it shows when the list has it or the service card says it has jobs.
   function listedSubTabs(service, all) {
     var listed = subtabs[service.name];
-    return listed ? all.filter(function (tab) { return listed.indexOf(tab[0]) !== -1; }) : all;
+    return all.filter(function (tab) {
+      if (tab[0] === "jobs") return service.jobs || (listed && listed.indexOf("jobs") !== -1);
+      return !listed || listed.indexOf(tab[0]) !== -1;
+    });
   }
 
   // counts: the number shown next to a sub tab's name, when it has any (errors, N+1 and a spa's JS errors).
@@ -179,6 +183,7 @@
     runtime: runtimePane,
     pages: pagesPane,
     js_errors: jsErrorsPane,
-    apis: apisPane
+    apis: apisPane,
+    jobs: jobsPane
   };
 

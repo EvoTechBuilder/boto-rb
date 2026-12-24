@@ -8,9 +8,9 @@ module Boto
     class Panel
       ASSETS_DIR = File.join(__dir__, "assets")
       # Fixed lists, never built from a request: the order is the order the code runs in the browser.
-      SCRIPT_PARTS = %w[constants dom format api services panes traces runtime spa charts main].freeze
+      SCRIPT_PARTS = %w[constants dom format api services panes traces runtime jobs jobs_tables spa charts main].freeze
       STYLESHEET_PARTS = %w[base layout services tables tabs monitor_layout monitor_tables service_view errors traces spa
-                            gateway].freeze
+                            gateway jobs].freeze
       TEMPLATE_FILE = File.join(__dir__, "panel.html.erb")
       READ_METHODS = %w[GET HEAD].freeze
       ALLOW = "GET, HEAD"

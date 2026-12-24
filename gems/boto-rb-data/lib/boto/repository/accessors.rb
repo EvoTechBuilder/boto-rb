@@ -8,8 +8,8 @@ module Boto
     # and the method is then redefined to return it, so a later call allocates nothing.
     module Accessors
       NAMESPACE_SEPARATOR = "::"
-      # The core classes that take the declarations. The views and components do not, the layer forbids repositories.
-      HOSTS = [Boto::Operation, Boto::Endpoint, Boto::Middleware].freeze
+      # Replaced on each register, never changed: a list read earlier stays the same.
+      @hosts = [].freeze
       UNKNOWN_MESSAGE = "%<owner>s: repository %<name>s resolves to %<constant>s, " \
                         "which is not a Boto::Repository of the project"
       CONFLICT_MESSAGE = "%<owner>s: repository %<name>s is already a method or a param of the class"
@@ -36,14 +36,23 @@ module Boto
         value
       end
 
+      # Gems extend the classes that take the declarations here. Registering twice changes nothing.
+      def self.register(host)
+        @hosts = (@hosts | [host]).freeze
+        host.extend(self)
+      end
+
+      def self.hosts = @hosts
+
       # Called by the :database plugin at start, for the classes of its project.
       def self.resolve_all!(project)
         owners_of(project).each(&:resolve_all_repositories!)
       end
 
+      # A host can be a subclass of another host, so the same owner shows up once per host it descends from.
       def self.owners_of(project)
         prefix = "#{project.name}#{NAMESPACE_SEPARATOR}"
-        HOSTS.flat_map { descendants(it) }.select do |owner|
+        hosts.flat_map { [it, *descendants(it)] }.uniq.select do |owner|
           owner.name.to_s.start_with?(prefix) && owner.repository_declarations.any?
         end
       end

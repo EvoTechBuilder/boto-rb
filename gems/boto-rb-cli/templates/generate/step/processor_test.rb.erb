@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= test_class %> < Minitest::Test
+  def test_process_keeps_the_item
+    processor = <%= constant %>.new({})
+
+    assert_equal({ id: 1 }, processor.process({ id: 1 }))
+  end
+end

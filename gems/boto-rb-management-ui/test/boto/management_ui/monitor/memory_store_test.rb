@@ -3,12 +3,14 @@
 require "test_helper"
 require_relative "batch_fixture"
 require_relative "store_examples"
+require_relative "job_actions_examples"
 
 module Boto
   module ManagementUi
     module Monitor
       class MemoryStoreTest < Minitest::Test
         include StoreExamples
+        include JobActionsExamples
 
         def setup
           @clock = FakeClock.new(NOW)
@@ -62,6 +64,17 @@ module Boto
           @clock.now = NOW + 3600
           assert_empty store.errors("pedidos", source: "browser")
           assert_empty store.series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600)
+        end
+
+        def test_job_data_leaves_the_window_like_the_rest
+          store = MemoryStore.new(window: 60, clock: @clock)
+          store.ingest(BatchSchema.validate(BatchFixture.batch("jobs" => BatchFixture.jobs)), received_at: NOW)
+
+          @clock.now = NOW + 3600
+          assert_empty store.job_counts(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 3600)
+          assert_empty store.job_slots("pedidos", since: NOW - 3600)
+          assert_nil store.job_snapshot("pedidos")
+          refute store.jobs?("pedidos")
         end
 
         def test_concurrent_ingest_loses_nothing

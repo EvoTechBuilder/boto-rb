@@ -231,6 +231,43 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     assert_empty reloaded
   end
 
+  # Runs while the old boot still serves: the mutex is held, so the callback reads the apps without #current.
+  def test_before_reload_runs_while_the_old_boot_is_still_up
+    Recorder::EVENTS.clear
+    declare_recorder
+    seen = []
+    build_reloader(before_reload: -> { seen << [@reloader.apps_by_port.fetch(PORT), Recorder::EVENTS.dup] })
+    old_app = @reloader.apps_by_port.fetch(PORT)
+
+    write_ping(ping_source(2))
+    @watcher.touch
+    assert_equal 2, ping_version
+
+    assert_same old_app, seen.first.first
+    refute_includes seen.first.last, :stop
+    assert_includes Recorder::EVENTS, :stop
+  end
+
+  def test_check_reloads_without_a_request
+    build_reloader
+    write_ping(ping_source(2))
+    @watcher.touch
+
+    @reloader.check
+
+    assert_includes @out.string, "Reloaded"
+    assert_equal 2, ping_version
+  end
+
+  def test_drain_marks_the_reloader_as_draining
+    build_reloader
+    refute_predicate @reloader, :draining?
+
+    @reloader.drain!
+
+    assert_predicate @reloader, :draining?
+  end
+
   def test_failing_after_reload_warns_and_the_reload_stays
     build_reloader(after_reload: ->(_solution) { raise "boom" })
     write_ping(ping_source(2))
@@ -283,12 +320,13 @@ class Boto::CLI::ReloaderTest < Minitest::Test
     dir
   end
 
-  def build_reloader(manifest_watchers: {}, process_env: {}, ports: { API => PORT }, after_reload: ->(_solution) {})
+  def build_reloader(manifest_watchers: {}, process_env: {}, ports: { API => PORT }, after_reload: ->(_solution) {},
+                     before_reload: -> {})
     @reloader = Boto::CLI::Server::Reloader.new(
       root: @dir, ports: ports, env_name: ENV_NAME, out: @out, err: @err,
       load_solution: -> { Boto::Botofile.load(File.join(@dir, BOTOFILE_NAME)) },
       watcher: @watcher, manifest_watchers: manifest_watchers, clock: ZERO_CLOCK,
-      process_env: process_env, after_reload: after_reload
+      process_env: process_env, before_reload: before_reload, after_reload: after_reload
     )
   end
 

@@ -24,12 +24,13 @@ module Boto
           @load_solution = load_solution
         end
 
-        def build_reloader(plan, ports, env_name, process_env, after_reload:)
+        def build_reloader(plan, ports, env_name, process_env, after_reload:, before_reload: -> {})
           Reloader.new(
             root: @cwd, ports: ports, env_name: env_name, out: @out, err: @err,
             load_solution: @load_solution,
             watcher: FileWatcher.new(code_patterns(plan)),
-            manifest_watchers: manifest_watchers, env: @env, process_env: process_env, after_reload: after_reload
+            manifest_watchers: manifest_watchers, env: @env, process_env: process_env,
+            before_reload: before_reload, after_reload: after_reload
           )
         end
 

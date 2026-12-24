@@ -73,18 +73,23 @@ module Boto
           reloading = reload?(options, env_name)
           options = options.merge(processes: resolve_processes(options, reloading))
           write_secret_keys(projects, options, env_name)
-          companions = companion_apps(options, env_name)
+          enabled = options[:project].nil? && development_single_process?(options, env_name)
+          companions = companion_setup.apps(host: options[:host], enabled:)
           process_env = monitor_process_env(process_env, projects, options, env_name)
           process_env = process_env.merge(Server::CompanionEnv.variables(companions.ports(assignment), options[:host]))
                                    .freeze
+          reloadable = Server::ReloadableJobs.new(out: out) if reloading
           runtime = if reloading
-                      regenerate = ->(fresh) { regenerate_clients(fresh, runtime, assignment, options, env_name) }
                       reload_setup.build_reloader(plan, assignment.ports, env_name, process_env,
-                                                  after_reload: regenerate)
+                                                  before_reload: reloadable.method(:before_reload),
+                                                  after_reload: lambda do |fresh|
+                                                    reloadable.after_reload
+                                                    regenerate_clients(fresh, runtime, assignment, options, env_name)
+                                                  end).tap { reloadable.bind(it) }
                     else
                       Boto::Boot.new(plan, root: cwd, env: env, process_env: process_env, ports: assignment.ports)
                     end
-          serve(plan, runtime, assignment, options, env_name: env_name, reloading: reloading, companions: companions)
+          serve(plan, runtime, assignment, options, env_name:, reloading:, companions:, reloadable:)
         ensure
           # Releases the Zeitwerk loaders so the same solution can be booted again in this process.
           runtime&.shutdown
@@ -158,28 +163,33 @@ module Boto
 
         # Exit status 1 when a second signal cut the drain short, 0 otherwise. boot.shutdown still runs (ensure).
         # The frontends start with the server run and stop in ensure, so the Vite servers outlive neither the run.
-        def serve(plan, runtime, assignment, options, env_name:, reloading:, companions:)
+        def serve(plan, runtime, assignment, options, env_name:, reloading:, companions:, reloadable:)
           out.sync = true if out.respond_to?(:sync=) # the banner and the request logs reach a pipe as they happen
           ruby_ports = run_plan.ruby_ports(plan, assignment.ports)
           apps_by_port = Server::PortApps.build(runtime, ruby_ports, env_name: env_name, reloading: reloading)
           served = companions.call(solution: plan, assignment: assignment, ruby_ports: ruby_ports,
                                    apps_by_port: apps_by_port, env_name: env_name,
-                                   frontends: companion_frontends(plan, assignment, options, env_name, companions))
+                                   frontends: companion_setup.frontends(plan, assignment, options, env_name, companions))
           apps_by_port = apps_by_port.merge(served.apps_by_port)
           companions.start(served)
           frontends = frontend_setup(options).runner(plan, runtime, assignment, companions: served.ports,
                                                                                 names: run_plan.frontend_names(plan, assignment.ports),
                                                                                 enabled: development_single_process?(options, env_name))
           frontends.prepare
+          jobs = Server::JobPlacement.new(apps: apps_by_port.values, out: out,
+                                          single_process: development_single_process?(options, env_name))
+          jobs.prepare
           Server::RunBanner.new(out: out).call(assignment, host: options[:host], reloading: reloading,
                                                            processes: options[:processes],
                                                            frontends: run_plan.frontend_names(plan, assignment.ports),
                                                            companions: served.ports)
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name),
-                                                     io_timeout: options[:io_timeout])
+                                                     io_timeout: options[:io_timeout], background: reloadable || jobs.inline)
           service = service_loop(server, options)
-          if options[:processes] > Server::ProcessCount::SINGLE
-            return service.run_workers(count: options[:processes], apps: apps_by_port.values) { frontends.start }
+          if jobs.workers?(options[:processes])
+            return service.run_workers(count: options[:processes], apps: apps_by_port.values, jobs: jobs.own) do
+              frontends.start
+            end
           end
 
           # The listeners open inside server.run, so the frontends start just before it: ensure stops them if it fails.
@@ -230,21 +240,8 @@ module Boto
                                   worker_pool_factory: worker_pool_factory)
         end
 
-        # Companions join only the whole solution in development with one process (the frontends rule, here too); their
-        # files load only then, so a broken one never stops a production run.
-        def companion_apps(options, env_name)
-          enabled = options[:project].nil? && development_single_process?(options, env_name)
-          definitions = enabled ? Companion.all : []
-          Server::CompanionApps.new(definitions:, env: env, free_port: free_port, host: options[:host], enabled:)
-        end
-
-        # Read only when a companion runs: the spas' browser routes come from their config, not from a Boto::App.
-        def companion_frontends(plan, assignment, options, env_name, companions)
-          return {} if companions.ports(assignment).empty?
-
-          frontend_setup(options).companion_configurations(plan, assignment,
-                                                           names: run_plan.frontend_names(plan, assignment.ports),
-                                                           env_name: env_name)
+        def companion_setup
+          Server::CompanionSetup.new(env:, free_port:, run_plan:, frontend_setup: method(:frontend_setup))
         end
       end
     end

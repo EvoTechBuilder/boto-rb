@@ -113,3 +113,58 @@ module Boto
     end
   end
 end
+
+module Boto
+  module ManagementUi
+    module Monitor
+      class ApiJobsTest < Minitest::Test
+        def setup
+          clock = StoreExamples::FakeClock.new(StoreExamples::NOW)
+          store = MemoryStore.new(clock: clock)
+          store.ingest(BatchSchema.validate(BatchFixture.batch("jobs" => BatchFixture.jobs)),
+                       received_at: StoreExamples::NOW)
+          store.ingest(BatchSchema.validate(BatchFixture.batch("service" => "catalogo")),
+                       received_at: StoreExamples::NOW)
+          @request = Rack::MockRequest.new(Api.new(queries: Queries.new(store: store, clock: clock)))
+        end
+
+        def test_jobs_answer_json_for_a_service_with_jobs
+          response = @request.get("/services/pedidos/jobs.json?period=1h")
+
+          assert_equal 200, response.status
+          assert_equal "application/json", response.headers["content-type"]
+          assert_equal 13, JSON.parse(response.body)["totals"]["processed"]
+        end
+
+        def test_a_service_without_jobs_is_404
+          assert_equal 404, @request.get("/services/catalogo/jobs.json").status
+          assert_equal 404, @request.get("/services/ghost/jobs.json").status
+        end
+
+        def test_a_bad_period_is_400
+          assert_equal 400, @request.get("/services/pedidos/jobs.json?period=2h").status
+        end
+
+        def test_a_job_filter_must_be_one_short_text
+          long = "a" * (Api::MAX_JOB_LENGTH + 1)
+
+          assert_equal 400, @request.get("/services/pedidos/jobs.json?job=#{long}").status
+          assert_equal 400, @request.get("/services/pedidos/jobs.json?job=a&job=b").status
+          # Rack does not nest brackets: job[] is just an unknown key, so the filter stays off.
+          assert_equal 13, JSON.parse(@request.get("/services/pedidos/jobs.json?job[]=a").body)["totals"]["processed"]
+        end
+
+        def test_a_hostile_job_filter_answers_zeros
+          response = @request.get("/services/pedidos/jobs.json?job=%3Cscript%3E%27%3B--")
+
+          assert_equal 200, response.status
+          assert_equal 0, JSON.parse(response.body)["totals"]["processed"]
+        end
+
+        def test_the_job_filter_does_not_reach_other_resources
+          assert_equal 200, @request.get("/services/pedidos/routes.json?job=anything").status
+        end
+      end
+    end
+  end
+end

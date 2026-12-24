@@ -133,6 +133,28 @@ Aplica, desfaz ou lista as migrations dos projetos com `:database`. Precisa da g
 |---|---|---|
 | `--steps N` | `1` | Quantas migrations desfazer. Só vale com `rollback`, e `N` precisa ser positivo. |
 
+## `boto job`
+
+Sinopse: `boto job <list|status|retry|run|prune> [projeto] [args] [opções]`
+
+Mostra os jobs de um projeto com `:jobs`, repete um ou roda um agora. Precisa da gem `boto-rb-jobs`. Sem projeto, usa o da pasta atual ou o `BOTO_PROJECT`. Veja [Jobs]({{ '/guide/jobs/' | relative_url }}).
+
+| Subcomando | O que faz |
+|---|---|
+| `list` | Lista os jobs mais novos. |
+| `status <id>` | Mostra um job e, num lote, os steps dele. |
+| `retry <id>` | Devolve à fila um job que falhou. |
+| `run <nome> [param=valor ...]` | Roda um job agora, neste processo. |
+| `prune` | Apaga lotes concluídos antigos. Exige `--older-than`. |
+
+| Flag | Padrão | Descrição |
+|---|---|---|
+| `--status STATUS` | todos | `queued`, `running`, `completed`, `failed` ou `discarded` (list). |
+| `--job NOME` | todos | Só os jobs de uma classe (list). |
+| `--limit N` | `20` | Quantos jobs mostrar (list). |
+| `--again` | desligado | Roda um lote que já está concluído (run). |
+| `--older-than IDADE` | — | Idade em dias ou horas, como `90d` ou `12h` (prune). |
+
 ## `boto run`
 
 Sinopse: `boto run [projeto] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--io-timeout N] [--no-reload]`
@@ -177,6 +199,8 @@ Imprime (ou grava) o documento OpenAPI de um projeto HTTP. As rotas são lidas e
 Sinopse: `boto generate <tipo> <projeto> <nome> [args] [opções]`, com o atalho `boto g`.
 
 Gera o arquivo e o teste. Os tipos são `schema`, `model`, `endpoint`, `operation`, `repository` e `migration`. Um `model` gera também o repository e a migration, a não ser que você pule. Os campos aceitam `string{n}`, `decimal{p,s}` e `references`, entre aspas por causa do shell. `attachment` (num `model` ou numa `migration`) é um arquivo guardado, `Boto::Attachment`, e `file{image/png,image/jpeg}` (num `schema`) é um upload, `Boto::FormFile` com esses tipos; os dois vão entre aspas por causa das chaves. `local_time` (num `model`, `schema` ou `migration`) é um campo `Boto::LocalTime`, no fuso da aplicação, com uma coluna `time`. `storage` não recebe nome: `boto g storage <projeto> [s3|r2]` escreve o `config/storage.yml` do projeto, as linhas `app.storage` dos ambientes e, com `s3` ou `r2`, a gem de storage no Gemfile (depois rode `boto bundle`). O teste pode ser desligado no Botofile (`generators: { tests: false }`, por projeto, ou `generators tests: false`). Os tipos incluem também `view` e `component`, em projetos `web`. `boto g view <projeto> <feature>/<ação> [get <rota>]` gera a view em `views/`, com o template ao lado dela e o teste. Se o projeto não tem um endpoint com esse nome, gera também o endpoint em `endpoints/`, com o schema e o teste dele. Uma view é uma página, então só aceita rotas `get`; sem rota, ela sai da ação, como no endpoint. `boto g component <projeto> <nome> [--source <endpoint>]` gera um componente em `components/`, com o template em `views/_components/` e o teste; `--source` nomeia um endpoint do projeto do qual o componente monta os dados.
+
+`job` (`boto g job <projeto> <nome> [campo:tipo ...]`) escreve um job em `src/jobs/`, e `step` (`boto g step <projeto> <nome>`) escreve o step de um lote com o reader, o processor e o writer. Veja [Jobs]({{ '/guide/jobs/' | relative_url }}).
 
 `oidc-login` (`boto g oidc-login <projeto> <provedor>`) gera o login de um provedor declarado com `:oidc` no projeto: `Sessions::Start` (`GET /login/:provider`), `Sessions::Callback` (`GET /login/:provider/callback`) e `Sessions::Destroy` (`POST /logout`), no namespace do projeto, cada um com o teste. Recusa um projeto cujo Gemfile não declara `boto-rb-oidc`, que não tem o plugin `:sessions` ou não tem o plugin `:oidc`, e um nome de provedor que não são palavras minúsculas, como `corp`. Exemplo: `boto g oidc-login painel corp`.
 

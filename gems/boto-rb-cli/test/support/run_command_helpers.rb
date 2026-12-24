@@ -148,7 +148,7 @@ module RunCommandHelpers
 
   def run_command(argv, cwd: self.class.solution_dir, out: StringIO.new, err: StringIO.new, server_class: FakeServer,
                   env: {}, free_port: NO_FREE_PORT, worker_pool_factory: NO_WORKER_POOL, **factories)
-    factory = lambda do |apps_by_port, host:, monitor: nil, io_timeout: nil|
+    factory = lambda do |apps_by_port, host:, monitor: nil, io_timeout: nil, **|
       @monitor = monitor
       @io_timeout = io_timeout
       @server = server_class.new(apps_by_port, host: host)

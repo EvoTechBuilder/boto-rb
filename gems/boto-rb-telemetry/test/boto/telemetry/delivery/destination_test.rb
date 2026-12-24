@@ -24,6 +24,24 @@ class DestinationTest < Minitest::Test
     assert_kind_of Boto::Telemetry::Delivery::Sender, sender
   end
 
+  def test_development_ignores_the_monitor_url
+    sender = destination({ "BOTO_MONITOR_URL" => URL, "BOTO_MONITOR_TOKEN" => TOKEN }, env_name: "development").build
+
+    assert_kind_of Boto::Telemetry::Delivery::LocalSender, sender
+  end
+
+  def test_the_panel_address_is_read_only_in_development
+    env = { "BOTO_DEVELOPMENT_PANEL" => URL }
+
+    assert_kind_of Boto::Telemetry::Delivery::Sender, destination(env, env_name: "development").build
+    assert_nil destination(env, env_name: "production").build
+  end
+
+  def test_development_sends_every_two_seconds_and_a_url_every_ten
+    assert_equal 2, destination(env_name: "development").build.interval
+    assert_equal 10, destination({ "BOTO_MONITOR_URL" => URL, "BOTO_MONITOR_TOKEN" => TOKEN }).build.interval
+  end
+
   def test_without_url_or_development_nothing_is_collected_for_delivery
     assert_nil destination.build
   end

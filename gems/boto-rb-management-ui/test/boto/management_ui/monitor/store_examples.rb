@@ -219,10 +219,97 @@ module Boto
           assert_equal "2026-12-01T13:50:00Z", errors.first["first_at"]
         end
 
-        private
+        def test_job_counts_are_summed_across_batches_and_processes
+          ingest("jobs" => BatchFixture.jobs)
+          ingest("instance" => "pedidos-2", "process" => 4212, "jobs" => BatchFixture.jobs)
 
-        def runtime_series
-          @store.runtime_series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 60)
+          row = job_count_rows.first
+          assert_equal ["Pedidos::Jobs::SendReceipt", "default"], row.values_at("job", "queue")
+          assert_equal [20, 2, 4, 0], row.values_at("completed", "failed", "retried", "discarded")
+          assert_in_delta 2469.0, row["duration_ms"]
+        end
+
+        def test_job_counts_of_other_minutes_are_kept_apart
+          ingest("jobs" => BatchFixture.jobs)
+          ingest("to" => "2026-12-01T14:01:10Z", "jobs" => BatchFixture.jobs)
+
+          assert_equal [MINUTE_START, MINUTE_START + 60], job_count_rows.map { |row| row["minute"] }
+        end
+
+        def test_slots_of_two_processes_of_one_machine_are_summed_not_overwritten
+          ingest("jobs" => BatchFixture.jobs)
+          slot = BatchFixture.job_slot("slots" => 3, "busy" => 1)
+          ingest("process" => 4212, "jobs" => BatchFixture.jobs("slots" => [slot]))
+
+          assert_equal [{ "queue" => "default", "slots" => 8, "busy" => 3 }], job_slot_rows
+        end
+
+        def test_the_last_batch_of_a_process_replaces_its_slots
+          ingest("jobs" => BatchFixture.jobs("slots" => [BatchFixture.job_slot,
+                                                         BatchFixture.job_slot("queue" => "mail")]))
+          ingest("jobs" => BatchFixture.jobs("slots" => [BatchFixture.job_slot("busy" => 4)]))
+
+          assert_equal [{ "queue" => "default", "slots" => 5, "busy" => 4 }], job_slot_rows
+        end
+
+        def test_a_process_not_seen_recently_leaves_the_slots
+          ingest("jobs" => BatchFixture.jobs)
+          stale = BatchFixture.jobs("slots" => [BatchFixture.job_slot("slots" => 3, "busy" => 1)])
+          @store.ingest(BatchSchema.validate(BatchFixture.batch("process" => 4212, "jobs" => stale)),
+                        received_at: NOW - 600)
+
+          assert_equal [{ "queue" => "default", "slots" => 5, "busy" => 2 }], job_slot_rows
+        end
+
+        def test_a_newer_snapshot_replaces_the_stored_one_and_an_older_one_does_not
+          ingest("jobs" => BatchFixture.jobs("snapshot" => snapshot_at("2026-12-01T14:00:08Z", 12)))
+          newer = snapshot_at("2026-12-01T14:00:20Z", 9)
+          ingest("instance" => "pedidos-2", "jobs" => BatchFixture.jobs("snapshot" => newer))
+          ingest("jobs" => BatchFixture.jobs("snapshot" => snapshot_at("2026-12-01T14:00:04Z", 1)))
+
+          snapshot = @store.job_snapshot("pedidos")
+          assert_equal [Time.utc(2026, 12, 1, 14, 0, 20), 9], [snapshot["at"], snapshot["queues"].first["waiting"]]
+        end
+
+        def test_the_snapshot_comes_back_as_it_was_checked
+          ingest("jobs" => BatchFixture.jobs)
+
+          snapshot = @store.job_snapshot("pedidos")
+          assert_equal BatchFixture.job_running["params"], snapshot["running"]["items"].first["params"]
+          assert_equal BatchFixture.job_batch["steps"], snapshot["batches"]["items"].first["steps"]
+        end
+
+        def test_a_batch_without_a_snapshot_keeps_the_stored_one
+          ingest("jobs" => BatchFixture.jobs)
+          ingest("jobs" => BatchFixture.jobs("snapshot" => nil))
+
+          assert_equal Time.utc(2026, 12, 1, 14, 0, 8), @store.job_snapshot("pedidos")["at"]
+        end
+
+        def test_panel_actions_follow_the_last_batch_with_jobs
+          refute @store.panel_actions?("pedidos")
+          ingest("jobs" => BatchFixture.jobs)
+          ingest("instance" => "pedidos-2", "jobs" => BatchFixture.jobs("panel_actions" => false))
+          ingest("instance" => "pedidos-3")
+
+          refute @store.panel_actions?("pedidos")
+        end
+
+        def test_jobs_tell_whether_a_service_has_jobs
+          refute @store.jobs?("pedidos")
+          ingest("jobs" => BatchFixture.jobs)
+
+          assert @store.jobs?("pedidos")
+          refute @store.jobs?("catalogo")
+        end
+
+        def test_a_batch_without_the_jobs_key_changes_nothing
+          ingest("jobs" => BatchFixture.jobs)
+          ingest("instance" => "pedidos-2", "jobs" => nil)
+
+          assert_equal [10], job_count_rows.map { |row| row["completed"] }
+          assert @store.jobs?("pedidos")
+          refute_nil @store.job_snapshot("pedidos")
         end
 
         def test_stream_routes_are_summed_across_instances_by_minute
@@ -252,6 +339,25 @@ module Boto
 
           assert_equal 6, @store.instances("pedidos").sum { |info| info["streams_open"].to_i }
           assert_nil @store.instances("pedidos").find { |info| info["instance"] == "pedidos-3" }["streams_open"]
+        end
+
+        private
+
+        def runtime_series
+          @store.runtime_series(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 60)
+        end
+
+        def job_count_rows
+          @store.job_counts(service: "pedidos", from: MINUTE_START - 60, to: MINUTE_START + 120)
+        end
+
+        def job_slot_rows
+          @store.job_slots("pedidos", since: NOW - 60)
+        end
+
+        def snapshot_at(time, waiting)
+          queue = { "queue" => "default", "waiting" => waiting, "oldest_seconds" => 0 }
+          BatchFixture.job_snapshot("at" => time, "queues" => [queue])
         end
 
         def ingest(changes = {})

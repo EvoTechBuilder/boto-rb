@@ -11,8 +11,9 @@ module TelemetryTestSupport
       @batches = []
     end
 
-    def start(&build_batch)
+    def start(on_actions: nil, &build_batch)
       @build_batch = build_batch
+      @on_actions = on_actions
       self
     end
 

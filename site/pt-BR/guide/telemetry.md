@@ -256,6 +256,11 @@ dos serviços.
 completo está no
 [plano do monitor](https://github.com/EvoTechBuilder/boto-rb/blob/main/docs/plans/2026-11-30-boto-monitor.md).
 
+Com o plugin `:jobs`, a chave `jobs` leva as filas, os jobs rodando, esperando e com
+falha e os lotes, e o painel os mostra na aba Jobs do serviço. Com `panel_actions`
+(ligado em development, desligado no resto), a resposta do ingest pode pedir ao projeto
+que repita ou apague um job que falhou. Veja [Jobs]({{ '/guide/jobs/' | relative_url }}#a-aba-jobs).
+
 ## Log
 
 Uma linha JSON por request, no `stdout` (o exemplo está no início desta página):

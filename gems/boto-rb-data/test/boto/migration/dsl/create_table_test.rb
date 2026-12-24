@@ -56,6 +56,14 @@ class CreateTableMigrationTest < Minitest::Test
     assert_equal "varchar(36)", column_info(:items, :id)[:db_type]
   end
 
+  def test_bigint_id_is_an_auto_incremented_integer_on_sqlite
+    apply_migration(@pool) { create_table(:items, id: :bigint, timestamps: false) { |t| t.string :name } }
+    @pool.execute("INSERT INTO items (name) VALUES ('a')")
+
+    assert_equal [1], @pool.select("SELECT id FROM items").map { it.first.to_i }
+    assert column_info(:items, :id)[:primary_key]
+  end
+
   def test_timestamps_are_on_by_default_and_not_null
     apply_migration(@pool) { create_table(:items) { |t| t.string :name } }
 

@@ -1,0 +1,13 @@
+# frozen_string_literal: true
+
+class <%= constant %> < Boto::Job
+<% declarations.each do |declaration| -%>
+  <%= declaration %>
+<% end -%>
+<% unless declarations.empty? -%>
+
+<% end -%>
+  def perform<%= arguments %>
+    raise NotImplementedError, "<%= constant %>#perform"
+  end
+end

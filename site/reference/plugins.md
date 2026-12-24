@@ -264,6 +264,21 @@ plugin.use :pubsub, on_publish_error: :log
 | `on_publish_error:` | `:raise` | What to do when `publish` fails: `:raise` raises the error, `:log` only logs it. Any other value is refused. |
 | `error_output:` | `$stderr` | Where the `:log` output goes (internal use). |
 
+## `:jobs`
+
+**Gem:** `boto-rb-jobs`. Has no `call`: it runs the project's [jobs]({{ '/guide/jobs/' | relative_url }}) next to the API. Needs `config/database.yml`; without it, the boot stops.
+
+```ruby
+plugin.use :jobs, queues: { default: 5, batch: 1 }
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `queues:` | `{ default: 5 }` | The queues of the project and how many jobs of each one run at the same time in each process. |
+| `processes:` | `1` | Processes for jobs outside development. `0` runs them inside the web processes. |
+| `schedule:` | `true` | `false` turns off the fixed times (`schedule`) of the jobs. |
+| `panel_actions:` | on in development | Whether the panel may retry or delete a failed job. |
+
 ## `:storage`
 
 **Gem:** `boto-rb-storage`. **Scope:** global. Turns on by itself when the project has `config/storage.yml`: there is no `plugin.use :storage` to write, and the file holds the options. It connects the project to its named services (files, mirrors, S3 and R2), builds them at start, and serves the signed URLs of the services that have no URL of their own. Its `storage` health check, in `/health/ready`, asks each service in use. The services, `app.storage` and the helpers are in the [file uploads guide]({{ '/guide/uploads/' | relative_url }}).

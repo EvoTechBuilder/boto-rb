@@ -30,6 +30,7 @@ module Boto
       attr_reader :agent
 
       def attach(app)
+        @app = app
         @routes = app.route_labels.map { |label| [label.verb, label.route, label.operation] }
         @title = app.title
         @rate_limit = rate_limit_of(app)
@@ -51,6 +52,7 @@ module Boto
         return if @started
 
         @started = true
+        @jobs = job_monitor_of(@app)
         @agent = build_agent
         @recording = @log || !@agent.nil?
         @rum = build_receiver
@@ -103,6 +105,8 @@ module Boto
         @rate_limit = nil
         @rum = nil
         @streams = nil
+        @jobs = nil
+        @app = nil
         @started = false
         @recording = false
       end
@@ -127,12 +131,21 @@ module Boto
         delivery = @destination.build
         return nil unless delivery
 
+        @jobs&.watch(interval: delivery.interval, mask: @filter)
         # Without a project dir (a benchmark, a bare console) the errors are grouped against the working directory.
         AGENT.new(
           service: @project, routes: @routes, sampler: @sampler, delivery:, project_dir: project_dir.to_s,
           boto_version: Boto::VERSION, pool: Boto::Telemetry::Metrics::DatabasePool.new(@title), outbound: @outbound,
-          n_plus_one: @n_plus_one, browser_routes: @browser&.fetch(:routes), streams: @streams
+          n_plus_one: @n_plus_one, browser_routes: @browser&.fetch(:routes), streams: @streams, jobs: @jobs
         )
+      end
+
+      # The :jobs plugin of the app, found by duck typing (job_monitor). Looked up at start: the plugins are all
+      # attached by then, whatever the order they were declared in.
+      def job_monitor_of(app)
+        return nil unless app.respond_to?(:plugins)
+
+        app.plugins.find { it.respond_to?(:job_monitor) }&.job_monitor
       end
 
       # The app calls the observer on each stream it opens; the series ride in this worker's batches.
