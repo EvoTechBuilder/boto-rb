@@ -118,6 +118,45 @@ class Boto::CLI::JobCommandTest < Minitest::Test
     assert_equal [:prepare, [:jobs, { status: nil, job: nil, limit: 20 }]], console.calls
   end
 
+  # Runs the command and returns the env its project booted with; a run stops at the console, which raises.
+  def boot_env_of(argv, env:)
+    seen = nil
+    boot = FakeBoot.new(plugin(FakeConsole.new(jobs: [], run: RuntimeError.new("stop"))))
+    build = lambda do |_plan, **boot_options|
+      seen = boot_options.fetch(:env)
+      boot
+    end
+    Boto::CLI::Commands::Job.new(argv, out: @out, err: @err, cwd: @dir, env:, boot: build).call
+    seen
+  rescue RuntimeError
+    seen
+  end
+
+  def test_run_sends_its_batches_to_the_panel_on_this_machine
+    env = boot_env_of(%w[run pedidos Report], env: {})
+
+    assert_equal "http://127.0.0.1:3900", env["BOTO_DEVELOPMENT_PANEL"]
+  end
+
+  def test_run_uses_the_management_port_of_the_environment
+    env = boot_env_of(%w[run pedidos Report], env: { "BOTO_MANAGEMENT_PORT" => "3950" })
+
+    assert_equal "http://127.0.0.1:3950", env["BOTO_DEVELOPMENT_PANEL"]
+  end
+
+  def test_run_keeps_a_monitor_url_and_token_it_was_given
+    env = boot_env_of(%w[run pedidos Report],
+                      env: { "BOTO_MONITOR_URL" => "http://borda:3000", "BOTO_MONITOR_TOKEN" => "given" })
+
+    assert_equal ["http://borda:3000", "given"], env.values_at("BOTO_MONITOR_URL", "BOTO_MONITOR_TOKEN")
+  end
+
+  def test_the_other_subcommands_send_nothing
+    env = boot_env_of(%w[list pedidos], env: {})
+
+    assert_nil env["BOTO_DEVELOPMENT_PANEL"]
+  end
+
   def test_the_boot_is_shut_down_after_the_command
     boot = FakeBoot.new(plugin(FakeConsole.new(jobs: [])))
 

@@ -11,5 +11,7 @@ Boto::Migration.define do
     t.bigint :created_at, null: false
     t.bigint :finished_at
     t.index %i[job params_digest], unique: true
+    # The panel reads the batches by status, newest first.
+    t.index %i[status finished_at]
   end
 end

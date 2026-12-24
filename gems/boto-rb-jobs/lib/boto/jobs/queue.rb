@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "securerandom"
-
 module Boto
   module Jobs
     # The job table as a queue. Workers claim due jobs and end them; every time comes from the database clock.
@@ -10,7 +8,7 @@ module Boto
 
       include Finishing
 
-      def initialize(pool, clock: DatabaseClock.new(pool), tokens: -> { SecureRandom.uuid })
+      def initialize(pool, clock: DatabaseClock.new(pool), tokens: -> { Owner.token })
         @pool = pool
         @clock = clock
         @tokens = tokens

@@ -29,6 +29,8 @@ Boto::Migration.define do
   # Partial indexes: the sweeps only read queued jobs (the workers' pick) and running ones (the heartbeat check).
   execute "CREATE INDEX boto_jobs_queued_idx ON boto_jobs (queue, priority, run_at, id) WHERE status = 'queued'"
   execute "CREATE INDEX boto_jobs_running_idx ON boto_jobs (heartbeat_at) WHERE status = 'running'"
+  # The panel's list of the next scheduled jobs: ordered by run_at, which the queued index above cannot serve.
+  execute "CREATE INDEX boto_jobs_scheduled_idx ON boto_jobs (run_at) WHERE status = 'queued'"
 
   down do
     execute "DROP TABLE boto_jobs"

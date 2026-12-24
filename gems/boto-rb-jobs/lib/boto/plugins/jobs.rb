@@ -46,12 +46,20 @@ module Boto
 
       # The operations of `boto job`, on the project's queue and registry.
       def console
-        Boto::Jobs::Console.new(pool: Boto::Database::Connections.for(@namespace), queue:, registry:)
+        Boto::Jobs::Console.new(pool: Boto::Database::Connections.for(@namespace), queue:, registry:,
+                                monitor: job_monitor)
       end
 
       def runner(output: $stderr)
         pool = Boto::Database::Connections.for(@namespace)
-        Boto::Jobs::Runner.new(pool:, queue:, registry:, queues:, scheduler: scheduler(pool, output), output:)
+        Boto::Jobs::Runner.new(pool:, queue:, registry:, queues:, scheduler: scheduler(pool, output), output:,
+                               monitor: job_monitor)
+      end
+
+      # What the jobs say in the telemetry's `jobs` key, found by duck typing. Built on first use: the telemetry may
+      # start before the database plugin, so the pool is looked up at each picture, not here.
+      def job_monitor
+        @job_monitor ||= Boto::Jobs::Monitor.new(snapshot: snapshot_reader, panel_actions: panel_actions?)
       end
 
       private
@@ -64,6 +72,13 @@ module Boto
         Boto::Jobs::Schema.apply(pool)
       ensure
         pool&.disconnect
+      end
+
+      def snapshot_reader
+        Boto::Jobs::Monitor::Snapshot.new(
+          pool: -> { Boto::Database::Connections.for(@namespace) }, queues: queues.keys.map(&:to_s), schedules:,
+          batch_names: registry.jobs.select(&:batch?).map(&:name)
+        )
       end
 
       def scheduler(pool, output)

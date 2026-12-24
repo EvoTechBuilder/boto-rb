@@ -27,6 +27,10 @@ module Boto
                      description: "prune: completed batches older than this, like 90d or 12h")
         ].freeze
         DEFAULT_BOOT = ->(plan, root:, env:) { Boto::Boot.new(plan, root:, env:) }
+        PANEL = "BOTO_DEVELOPMENT_PANEL"
+        MANAGEMENT_PORT = "BOTO_MANAGEMENT_PORT"
+        DEFAULT_MANAGEMENT_PORT = "3900"
+        LOOPBACK_URL = "http://127.0.0.1"
 
         def initialize(argv, out:, err:, cwd:, env: ENV, invoked_from: nil, boot: DEFAULT_BOOT, interrupts: nil)
           super(argv, out: out, err: err, cwd: cwd, env: env, invoked_from: invoked_from)
@@ -43,7 +47,9 @@ module Boto
           name = args.project || default_project
           raise Error, NO_PROJECT_MESSAGE if name.nil?
 
-          with_console(name, explicit: args.project) { |console| perform(subcommand, console, args) }
+          with_console(name, explicit: args.project, env: boot_env(subcommand)) do |console|
+            perform(subcommand, console, args)
+          end
         end
 
         private
@@ -113,10 +119,19 @@ module Boto
           end
         end
 
-        def with_console(name, explicit:)
+        # `run` is a process of its own: in development its counts reach the panel of `boto run` over HTTP on this
+        # machine. Only `run` gets the address, so the other subcommands send nothing.
+        def boot_env(subcommand)
+          return env unless subcommand == "run"
+
+          port = env[MANAGEMENT_PORT].to_s
+          env.to_h.merge(PANEL => "#{LOOPBACK_URL}:#{port.empty? ? DEFAULT_MANAGEMENT_PORT : port}")
+        end
+
+        def with_console(name, explicit:, env:)
           plan = solution
           verify_project(plan, name, explicit:)
-          boot = @boot.call(plan, root: cwd, env: env)
+          boot = @boot.call(plan, root: cwd, env:)
           app = boot.app(name, env_name: env_name)
           plugin = Server::BackgroundJobs.plugin_of(app) or raise Error, format(NO_PLUGIN_MESSAGE, name)
           console = plugin.console

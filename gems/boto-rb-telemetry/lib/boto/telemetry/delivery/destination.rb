@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "stringio"
+
 module Boto
   module Telemetry
     module Delivery
@@ -9,6 +11,8 @@ module Boto
         URL_KEY = "BOTO_MONITOR_URL"
         TOKEN_KEY = "BOTO_MONITOR_TOKEN"
         INTERVAL_KEY = "BOTO_MONITOR_INTERVAL"
+        # Set only by `boto job run`, a process of its own next to the panel of `boto run`. Read only in development.
+        PANEL_KEY = "BOTO_DEVELOPMENT_PANEL"
         DEVELOPMENT = "development"
         # Development shows the requests almost live; the gateway is in the same process, so nothing is serialized.
         DEVELOPMENT_INTERVAL = 2
@@ -27,13 +31,20 @@ module Boto
         # nil when nothing is collected for this process.
         def build
           return LocalSender.new(interval: @interval, transport: @transport) if @transport
-          return LocalSender.new(interval: DEVELOPMENT_INTERVAL, transport: IN_PROCESS) if @env_name == DEVELOPMENT
-          return Sender.new(url: @url, token: @token, interval: @interval) if @url
+          return development if @env_name == DEVELOPMENT
 
-          nil
+          Sender.new(url: @url, token: @token, interval: @interval) if @url
         end
 
         private
+
+        # The panel may not be running, so a batch that does not reach it over HTTP is dropped without a warning.
+        def development
+          panel = @env[PANEL_KEY]
+          return LocalSender.new(interval: DEVELOPMENT_INTERVAL, transport: IN_PROCESS) unless panel
+
+          Sender.new(url: panel, token: @token, interval: DEVELOPMENT_INTERVAL, logger: StringIO.new)
+        end
 
         def interval_from(raw)
           return Sender::DEFAULT_INTERVAL if raw.nil? || raw.empty?

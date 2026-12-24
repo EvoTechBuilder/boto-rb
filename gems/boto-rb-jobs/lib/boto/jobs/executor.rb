@@ -23,12 +23,15 @@ module Boto
       }.freeze
 
       # on_error gets the original error of each run that failed, before the policy turns it into a status.
-      def initialize(queue:, registry:, output: $stderr, clock: MONOTONIC_CLOCK, batches: nil, on_error: nil)
+      # monitor counts each outcome for the panel; nil counts nothing.
+      def initialize(queue:, registry:, output: $stderr, clock: MONOTONIC_CLOCK, batches: nil, on_error: nil,
+                     monitor: nil)
         @queue = queue
         @registry = registry
         @clock = clock
         @batches = batches
         @on_error = on_error
+        @monitor = monitor
         @report = Report.new(output)
       end
 
@@ -40,6 +43,7 @@ module Boto
         info = error && ErrorInfo.from(error)
         outcome = Outcome.new(status: settle(record, info, decision), record:, duration:, error: info)
         @report.call(outcome, wait: decision&.wait) unless outcome.status == :completed
+        @monitor&.count(outcome)
         outcome
       end
 

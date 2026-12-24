@@ -31,7 +31,7 @@ module Boto
           http.request(request).code.to_i
         end
 
-        attr_reader :failures, :thread
+        attr_reader :failures, :interval, :thread
 
         def initialize(url:, token:, interval: DEFAULT_INTERVAL, timeout: DEFAULT_TIMEOUT, http: DEFAULT_HTTP,
                        logger: $stderr, sleeper: WAIT, clock: MONOTONIC)

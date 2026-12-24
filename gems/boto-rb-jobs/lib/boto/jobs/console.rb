@@ -19,10 +19,11 @@ module Boto
       Detail = Data.define(:id, :job, :queue, :status, :attempts, :deaths, :run_at, :started_at, :finished_at, :error,
                            :param_names, :instance, :steps)
 
-      def initialize(pool:, queue:, registry:)
+      def initialize(pool:, queue:, registry:, monitor: Monitor.new)
         @pool = pool
         @queue = queue
         @registry = registry
+        @monitor = monitor
         @history = History.new(pool)
       end
 
@@ -56,7 +57,7 @@ module Boto
         values = coerce(job, params)
         record = @queue.enqueue_running(job: job.name, params: JSON.generate(job.job_params.dump(values)),
                                         queue: job.queue.to_s, again:)
-        ManualRun.new(pool: @pool, queue: @queue, registry: @registry, interrupt:).call(record)
+        ManualRun.new(pool: @pool, queue: @queue, registry: @registry, interrupt:, monitor: @monitor).call(record)
       end
 
       # Returns how many completed batch instances were deleted.

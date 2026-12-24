@@ -25,20 +25,22 @@ module Boto
       end
 
       def initialize(pool:, queue:, registry:, interrupt: -> {}, heartbeat_every: Runner::HEARTBEAT,
-                     output: StringIO.new)
+                     output: StringIO.new, monitor: Monitor.new)
         @queue = queue
         @registry = registry
         @interrupt = interrupt
         @heartbeat_every = heartbeat_every
         @output = output
+        @monitor = monitor
         @wakeups = Thread::Queue.new
         @batches = Batches.new(Batch::BatchRunner.new(pool:, clock: DatabaseClock.new(pool), stop: -> { signal }))
-        @executor = Executor.new(queue:, registry:, output:, batches: @batches)
+        @executor = Executor.new(queue:, registry:, output:, batches: @batches, monitor:)
       end
 
       def call(record)
         @record = record
         @batch = @registry.fetch(record.job)&.batch?
+        @monitor.activate
         heartbeat = start_heartbeat
         Sync { |task| supervise(task) }
       ensure

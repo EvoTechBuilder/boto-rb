@@ -15,8 +15,9 @@ module Boto
 
       def initialize(pool:, queue:, registry:, queues:, scheduler: nil, output: $stderr, poll: POLL,
                      clock: Executor::MONOTONIC_CLOCK, heartbeat_every: HEARTBEAT,
-                     recovery: Queue::Recovery.new(pool), sweeps: Sweeps.new(clock:),
-                     executor: Executor.new(queue:, registry:, output:, batches: default_batches(pool)))
+                     recovery: Queue::Recovery.new(pool), sweeps: Sweeps.new(clock:), monitor: Monitor.new,
+                     executor: Executor.new(queue:, registry:, output:, batches: default_batches(pool),
+                                            monitor:))
         @pool = pool
         @queue = queue
         @registry = registry
@@ -28,6 +29,7 @@ module Boto
         @heartbeat_every = heartbeat_every
         @recovery = recovery
         @sweeps = sweeps
+        @monitor = monitor
         @executor = executor
         @failures = Failures.new(output)
         @in_flight = InFlight.new
@@ -56,11 +58,15 @@ module Boto
 
         @job_names = @registry.jobs.map(&:name)
         @heartbeat = start_heartbeat
+        @monitor.activate(slots: method(:slots))
+        @pictures = Async::Task.current.async { @monitor.keep_fresh }
         until stopping?
           cycle
           wait_for_wakeup unless stopping?
         end
         nil
+      ensure
+        @pictures&.stop
       end
 
       # A second call only shortens the wait of the first: an impatient second signal passes timeout: 0.
@@ -82,6 +88,9 @@ module Boto
       def idle? = @in_flight.empty?
 
       def running = @in_flight.records
+
+      # The slots of each queue now: its size and the jobs in flight. Read by the telemetry thread.
+      def slots = @queues.map { |name, size| { queue: name.to_s, slots: size, busy: @in_flight.count(name.to_s) } }
 
       private
 

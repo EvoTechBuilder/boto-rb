@@ -9,7 +9,7 @@ module Boto
         STOP_TIMEOUT = 5
         FAILED_MESSAGE = "boto telemetry: a batch was not delivered (%<error>s: %<message>s)"
 
-        attr_reader :thread
+        attr_reader :interval, :thread
 
         def initialize(interval:, transport:, err: $stderr)
           @interval = interval
