@@ -83,10 +83,9 @@ end
 
 # A busy job holds the reactor with no IO: the beat must still reach the database, from its own thread.
 module RunnerHeartbeatTests
-  BUSY_FOR = 0.3
+  BUSY_LIMIT = 3
 
-  # Counts the beats that reach the queue; the rest goes to the real one. The thread gets the GVL only on the timer's
-  # slices, so a 0.3 s busy job sees one beat or a few: the test asks for at least one.
+  # Counts the beats that reach the queue; the rest goes to the real one.
   class CountingQueue < SimpleDelegator
     attr_reader :beats
 
@@ -102,9 +101,9 @@ module RunnerHeartbeatTests
   end
 
   def test_a_job_that_holds_the_reactor_still_gets_beats
-    RunnerTestJobs.hook = ->(_name) { busy_for(BUSY_FOR) }
-    id = enqueue
     queue = CountingQueue.new(@queue)
+    RunnerTestJobs.hook = ->(_name) { busy_until(BUSY_LIMIT) { queue.beats.positive? } }
+    id = enqueue
     runner = build_runner(queue:, heartbeat_every: 0.05)
 
     scenario do
@@ -127,9 +126,10 @@ module RunnerHeartbeatTests
 
   private
 
-  def busy_for(seconds)
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + seconds
-    nil until Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+  # Computes without IO, so the reactor never turns, until the block is true or the limit passes.
+  def busy_until(limit)
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + limit
+    nil until yield || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
   end
 end
 

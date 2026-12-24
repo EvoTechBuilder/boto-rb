@@ -24,6 +24,8 @@ module Boto
           when :retried then "#{failure(outcome)}; retrying in #{wait}s (attempt #{outcome.record.attempts})"
           when :discarded then "discarded"
           when :lost then "lost: another process took it over"
+          when :released then "stopped: back to the queue"
+          when :already_running then "another job is running this batch"
           end
         end
 

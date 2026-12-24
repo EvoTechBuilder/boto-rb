@@ -2,6 +2,7 @@
 
 require "test_helper"
 require_relative "../../support/jobs_project"
+require_relative "../../support/batch_test_jobs"
 require "fileutils"
 
 module Boto
@@ -21,7 +22,26 @@ module Boto
           queue :default
           param :days, Integer
         end)
+        @namespace.const_set(:Batched, Class.new(Job) do
+          queue :default
+          param :days, Integer
+          step BatchTestJobs::LoadStep
+        end)
         @plugin = JobsProject.attach(@namespace, plugin_with(queues: { default: 5, mail: 2 }))
+      end
+
+      def test_again_is_refused_for_a_job_without_steps
+        assert_raises(ArgumentError) { report.set(again: true) }
+      end
+
+      def test_again_must_be_true_or_false
+        assert_raises(ArgumentError) { batched.set(again: "yes") }
+      end
+
+      def test_again_is_written_for_a_job_with_steps
+        id = batched.set(again: true).perform_later(days: 3)
+
+        assert_includes [1, true], row(id)["again"]
       end
 
       def teardown
@@ -155,6 +175,8 @@ module Boto
       private
 
       def report = @namespace::Report
+
+      def batched = @namespace::Batched
 
       def plugin_with(**) = Boto::Plugins::Jobs.new(env_name: "test", project_dir: @dir, **)
 

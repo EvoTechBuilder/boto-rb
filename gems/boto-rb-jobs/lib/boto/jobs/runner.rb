@@ -16,7 +16,7 @@ module Boto
       def initialize(pool:, queue:, registry:, queues:, scheduler: nil, output: $stderr, poll: POLL,
                      clock: Executor::MONOTONIC_CLOCK, heartbeat_every: HEARTBEAT,
                      recovery: Queue::Recovery.new(pool), sweeps: Sweeps.new(clock:),
-                     executor: Executor.new(queue:, registry:, output:))
+                     executor: Executor.new(queue:, registry:, output:, batches: default_batches(pool)))
         @pool = pool
         @queue = queue
         @registry = registry
@@ -84,6 +84,11 @@ module Boto
       def running = @in_flight.records
 
       private
+
+      # A batch that sees the stop ends its chunk and goes back to the queue inside the stop's deadline.
+      def default_batches(pool)
+        Batch::BatchRunner.new(pool:, clock: DatabaseClock.new(pool), stop: method(:stopping?))
+      end
 
       def start_heartbeat
         Heartbeat.new(queue: @queue, records: -> { @in_flight.records }, wakeups: @wakeups,
