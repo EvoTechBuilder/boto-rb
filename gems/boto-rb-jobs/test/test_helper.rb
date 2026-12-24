@@ -4,6 +4,8 @@
 require "bundler/setup"
 require "minitest/autorun"
 require "boto/jobs"
+require_relative "support/fixed_clock"
+require_relative "support/job_databases"
 
 module JobsTestHelper
   SQLITE_MEMORY_URL = "sqlite::memory:"
