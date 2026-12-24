@@ -539,21 +539,28 @@ boto/
   - **No endpoint:** `socket receives: { nome: Schema }, sends: { ... }` num
     `get` (recusa `returns`, `body`, `status` e `events`) e
     `connect(*subs) { |socket| }` com `socket.each` (mensagens validadas; a
-    inválida vira `boto.error`), `emit`, `relay` (em segundo plano), `close`.
+    inválida vira `boto.error`), `emit`, `relay` (em segundo plano),
+    `close(reconnect: false)` (`true` fecha com 1001).
     Texto JSON `{event, data, id}`. Um laço que emite sem esperar segura o
     reactor.
   - **Ordem:** origem (403, sempre, no core) -> token do subprotocolo
     `boto.bearer.<base64url>` vira `Authorization` -> `:auth` -> params ->
-    `rate_limit`/`authorize` -> handshake (426) -> `call` -> vaga (503/429)
+    `rate_limit`/`authorize` -> `call` -> handshake (426) -> vaga (503/429)
     -> 101 pelo `rack.protocol` do Rack 3, sem hijack. Montada no boot
     (`WebSocket::Entrance`), sem custo para os outros endpoints.
   - **Limites:** `app.sockets origins:, max_message_size:,
-    messages_per_second:`; o resto vem do `app.streams`, e as vagas, o drain e
+    messages_per_second:` (freia a leitura até a próxima janela; 1008 só com 10
+    vezes isso em frames); o resto vem do `app.streams`, e as vagas, o drain e
     o observer da telemetria são os do SSE. Cada conexão tem a fiber do
     heartbeat e uma por `relay` (~240 KiB parada).
   - **Fechamento:** 1000, 1002, 1003, 1007, 1008 e 1009 param o cliente; 1001,
-    1011 e 1013 reconectam. A `Connection` descarta a entrada por até 1 s antes
-    de fechar o TCP: bytes por ler gerariam um RST que apaga o código.
+    1011 e 1013 reconectam (timeout ou queda do cliente é 1001). A
+    `Connection` descarta a entrada por até 1 s antes de fechar o TCP: bytes
+    por ler gerariam um RST que apaga o código.
+  - **No bloco (vale também para o SSE):** toda inscrição que o endpoint abre
+    fecha com a conexão (`Stream::Pending#live_subscriptions`); o erro vai ao
+    log com backtrace e ao observer (`failed`), e o `:telemetry` o agrupa sem
+    `trace_id`.
   - **OpenAPI, cliente e testes:** resposta `101` com `x-boto-socket`; o
     cliente TypeScript ganha `operation.connect(params, handlers)` sobre o
     `src/api/boto/sockets.ts` (o Vite do spa precisa de `ws: true` e
@@ -993,7 +1000,7 @@ planos em `docs/plans/`.
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
 - **Sem versão ainda (CHANGELOG, Unreleased)**: WebSocket no endpoint
-  (proposta 0080, plano concluído).
+  (proposta 0080 e a emenda da revisão, planos concluídos).
 - **Em andamento**: o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma
