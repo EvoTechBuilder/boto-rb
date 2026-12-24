@@ -19,6 +19,9 @@ conversation update live, from two processes in production.
 - Server-sent events: `GET /queue/events` (the open queue) and `GET /tickets/:id/events` (the conversation) send a
   snapshot first, then each change, with `Last-Event-ID` to resume. The console reads them with
   `operation.subscribe` of the generated client.
+- WebSocket: `GET /tickets/:id/typing` is a `socket` that receives `typing` flags from the customer and the agents and
+  sends the flags of the others, relayed from the ticket's channel with `connect` and `relay`. The console opens it with
+  `operation.connect` of the generated client; the conversation itself stays on the server-sent events.
 - Pub/sub on Redis in production (`config/environments/production/plugins.rb`), so a message posted to one process
   reaches the stream held by another; in memory in development and test.
 - Upload: `POST /tickets/:id/attachments` takes `multipart/form-data` with `Boto::FormFile` (PNG, JPEG or PDF, up to
@@ -54,14 +57,17 @@ The console's sign-in page lists them under "Acesso de demonstração", read fro
 | Management UI | <http://127.0.0.1:3900> | No sign-in in development: the `tickets` service and the console's pages |
 
 Sign in as the agent in one window and as the customer in another: a ticket the customer opens appears in the queue
-at once, and the messages of both sides reach the open conversation.
+at once, the messages of both sides reach the open conversation, and the line under it says when the other side is
+typing.
 
 ## Smoke test
 
 `script/smoke` serves `tickets` the way `boto deploy` does in production, with two processes on Redis: it prepares
 the deploy folder, writes temporary credentials, seeds the demo data, opens a ticket, and posts 20 messages that
 alternate between the customer and the agent. It passes when every message reaches the ticket's stream, whichever
-process took each request. It needs `REDIS_URL`:
+process took each request. It also checks the typing flag across the processes: six listeners on the ticket's
+typing socket, agents and the customer, must all get the customer's flag and then its stop, with the customer's
+`user_id`. It needs `REDIS_URL`:
 
 ```bash
 docker run -d --rm --name helpdesk-redis -p 6379:6379 redis:7-alpine

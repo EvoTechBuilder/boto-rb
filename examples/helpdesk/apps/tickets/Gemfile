@@ -8,3 +8,5 @@ gem "boto-rb-swaggerui"
 gem "boto-rb-telemetry"
 gem "sqlite3", "~> 2.0"
 gem "boto-rb-redis"
+# What `socket` runs on, and what script/typing_probe.rb speaks to the server.
+gem "protocol-websocket", "~> 0.21"
