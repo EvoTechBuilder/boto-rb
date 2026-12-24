@@ -227,6 +227,10 @@ end
 
 When the parent changes `label` in the browser, the child re-renders at once and the server receives a refresh with the new prop. The child never assigns to the parent's state: it only receives the prop.
 
+- **Default:** `prop :tone, String, default: "neutral"` is the value when the tag does not pass the prop. Without `default:`, it is `nil`.
+- **Literal or expression:** `tone="warning"` passes the text, coerced by the type of the prop; `[tone]="order.tone"` passes an expression of the parent. A literal that the type refuses stops the boot, with the file and the line.
+- **Only props arrive:** the component draws its own elements, so an attribute that is not a prop (`class`, `aria-label`) reaches none of them. `boto check` warns with the file and the line.
+
 A child can also appear in a row the browser rendered, such as an `each` that gets one more item. Its tag arrives empty, with no snapshot: the runtime asks the server for it (the server checks the class against the templates and coerces the props), fills the tag with the child's HTML and mounts it.
 
 | Piece | View | Component | What it is for |
@@ -651,7 +655,7 @@ function apply(el) {
 
 - **Enter and leave:** `animate.enter="class"` and `animate.leave="class"`. The value is a list of classes, so a ready-made animation or Tailwind classes both work. The runtime waits for the transition to end before removing the element, including when the server is the one removing it.
 - **Ready-made:** `fade-in`, `fade-out`, `slide-in`, `slide-out`, `scale-in`, `scale-out` and `shake`, in the CSS that ships with the gem.
-- **Lists:** with `[track]`, inserting, removing and reordering animate on their own (FLIP).
+- **Lists:** with `[track]`, inserting, removing and reordering animate on their own (FLIP). On a component's tag, `[track]` also keeps the component's own state with its item.
 
 ```erb
 <ul data-test="cart-items">
@@ -1046,5 +1050,6 @@ The previous page class is gone. A page that used it becomes an endpoint and a v
 - a `client def` outside the subset;
 - a Tailwind class built by interpolation;
 - a state with the name of a secret;
+- an attribute on a component's tag that is not one of its props, with file and line;
 - a view or a component that uses `subscribe` in a project without `:pubsub`;
 - a file at the top of `src/assets/` that is not served (see [Images and fonts](#images-and-fonts)).

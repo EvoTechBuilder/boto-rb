@@ -227,6 +227,10 @@ end
 
 Quando o pai muda `label` no navegador, o filho renderiza de novo na hora e o servidor recebe um refresh com a prop nova. O filho nunca atribui ao estado do pai: ele só recebe a prop.
 
+- **Default:** `prop :tone, String, default: "neutral"` é o valor quando a tag não passa a prop. Sem `default:`, é `nil`.
+- **Literal ou expressão:** `tone="warning"` passa o texto, coagido pelo tipo da prop; `[tone]="order.tone"` passa uma expressão do pai. Um literal que o tipo recusa para o boot, com o arquivo e a linha.
+- **Só as props chegam:** o componente desenha os próprios elementos, então um atributo que não é prop (`class`, `aria-label`) não chega a nenhum deles. O `boto check` avisa com o arquivo e a linha.
+
 Um filho também pode aparecer numa linha que o navegador renderizou, como um `each` que ganhou mais um item. A tag chega vazia, sem snapshot: o runtime pede ao servidor (o servidor confere a classe com os templates e coage as props), preenche a tag com o HTML do filho e o monta.
 
 | Peça | View | Componente | Para que serve |
@@ -651,7 +655,7 @@ function apply(el) {
 
 - **Entrar e sair:** `animate.enter="classe"` e `animate.leave="classe"`. O valor é uma lista de classes, então uma animação pronta ou classes do Tailwind funcionam. O runtime espera a transição terminar antes de remover o elemento, inclusive quando é o servidor que o remove.
 - **Prontas:** `fade-in`, `fade-out`, `slide-in`, `slide-out`, `scale-in`, `scale-out` e `shake`, no CSS que vem com a gem.
-- **Listas:** com `[track]`, inserir, remover e reordenar animam sozinhos (FLIP).
+- **Listas:** com `[track]`, inserir, remover e reordenar animam sozinhos (FLIP). Na tag de um componente, o `[track]` também mantém o estado próprio dele junto do item.
 
 ```erb
 <ul data-test="cart-items">
@@ -1046,5 +1050,6 @@ A classe de página da versão anterior saiu. Uma página que a usava vira um en
 - um `client def` fora do subconjunto;
 - uma classe do Tailwind montada por interpolação;
 - um state com o nome de um segredo;
+- um atributo na tag de um componente que não é uma prop dele, com arquivo e linha;
 - uma view ou um componente que usa `subscribe` num projeto sem `:pubsub`;
 - um arquivo no primeiro nível de `src/assets/` que não é servido (veja [Imagens e fontes](#imagens-e-fontes)).
