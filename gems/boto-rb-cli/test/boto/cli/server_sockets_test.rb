@@ -1,92 +1,32 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "async"
-require "socket"
-require "stringio"
-require "timeout"
-require "support/websocket_client"
-
-# The endpoints of a small project: the server serves them the way `boto run` does.
-module ServerSocketsShop
-  extend Boto::ProjectApp::Namespace
-
-  class Say < Boto::Schema
-    field :text, String
-  end
-
-  # Echoes every message until the client closes; the protocol errors of the tests end this block.
-  class Echo < Boto::Endpoint
-    get "/echo"
-    socket receives: { say: Say }, sends: { say: Say }
-
-    def call
-      connect do |socket|
-        socket.each { |message| socket.emit :say, { text: message.data.text } }
-      end
-    end
-  end
-
-  class Gone < Boto::Endpoint
-    get "/gone"
-    socket receives: { say: Say }
-
-    def call = not_found
-  end
-
-  # Never reads and never ends: only the drain cut ends it.
-  class Hold < Boto::Endpoint
-    get "/hold"
-    socket receives: { say: Say }
-
-    def call = connect { |_socket| sleep 5 }
-  end
-
-  # Writes until the client stops reading and the kernel buffers are full.
-  class Flood < Boto::Endpoint
-    get "/flood"
-    socket receives: { say: Say }, sends: { say: Say }
-
-    def call
-      connect do |socket|
-        loop do
-          socket.emit :say, { text: "x" * 64_000 }
-          sleep 0 # yields to the reactor, which a loop of writes that never waits would hog
-        end
-      end
-    end
-  end
-end
+require "support/server_sockets_helpers"
+require "support/server_sockets_shop"
 
 class Boto::CLI::ServerSocketsTest < Minitest::Test
-  HOST = "127.0.0.1"
+  include ServerSocketsHelpers
+
   ECHO = "/echo"
-  BOTO_V1 = "boto.v1"
   ACCEPT = "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
   PROBLEM_TYPE = "application/problem+json"
-  IO_TIMEOUT = 1
-  HEARTBEAT = 0.3
   SHORT_MAX_DURATION = 1
-  LONG_MAX_DURATION = 30
-  MAX_MESSAGE_SIZE = 1024
-  MESSAGES_PER_SECOND = 5
+  GRACE = 1.5
+  SHORT_DRAIN = 0.3
+  PUMP_SECONDS = 2.5
+  FLOOD_SETTLE = 0.3
   OVERSIZED_BYTES = 1024 * 1024
   # After the offence the client keeps sending more than the server reads at once, so the close meets bytes still
   # in the kernel buffer; small messages would all fit in the server's read buffer and hide a reset.
   BULK_COUNT = 1_100
   BULK_TEXT = "x" * 900
   REPEATS = 20
-  RUN_LIMIT = 30
-  GENEROUS = 2
-  SHORT_DRAIN = 0.3
-  GRACE = 1.5
-  PUMP_SECONDS = 2.5
-  FLOOD_SETTLE = 0.3
-  POLL = 0.02
   CLOSE_DEADLINE = 2
-  # Errors of the write side when the server closes before the client has written everything; the close frame
-  # must still be readable, so these are tolerated and a failure can only come from the read.
-  WRITE_RESETS = [Errno::EPIPE, Errno::ECONNRESET].freeze
+  # Two windows of one second: the 6th and the 11th message of the burst each wait for the next one.
+  BURST_COUNT = 12
+  BURST_MIN_SECONDS = 1.5
+  SLOW_MESSAGES = 8
+  SLOW_PACE = 0.25
 
   def test_echoes_each_message_back
     serve(build_app) do |_drain|
@@ -155,13 +95,14 @@ class Boto::CLI::ServerSocketsTest < Minitest::Test
     end
   end
 
-  def test_a_client_that_does_not_answer_pings_is_cut_near_the_io_timeout_and_frees_its_slot
+  def test_a_client_that_does_not_answer_pings_is_cut_near_the_io_timeout_with_1001_and_frees_its_slot
     app = build_app(streams: streams(LONG_MAX_DURATION))
     serve(app) do |_drain|
       client = connect(ECHO, respond_to_pings: false)
       assert_equal 1, app.streams.count
 
       freed_after = seconds_until_free(app, IO_TIMEOUT + GRACE)
+      assert_equal 1001, client.read_close, "a silent client must be told to reconnect, not closed with 1000"
       client.close
 
       assert_operator freed_after, :<, IO_TIMEOUT + GRACE, "the slot must come back near the io timeout"
@@ -231,15 +172,43 @@ class Boto::CLI::ServerSocketsTest < Minitest::Test
     end
   end
 
-  def test_a_burst_over_messages_per_second_gets_close_1008_not_a_reset
+  def test_a_burst_of_frames_over_ten_times_the_limit_gets_close_1008_not_a_reset
     serve(build_app) do |_drain|
       REPEATS.times do
         client = connect(ECHO)
-        write_until_closed { BULK_COUNT.times { client.send_event("say", { "text" => BULK_TEXT }) } }
+        write_until_closed { BULK_COUNT.times { client.send_frame(::Protocol::WebSocket::PingFrame) } }
 
         assert_equal 1008, client.read_close
         client.close
       end
+    end
+  end
+
+  def test_a_burst_over_messages_per_second_is_echoed_in_order_and_slowed_not_closed
+    serve(build_app) do |_drain|
+      client = connect(ECHO)
+      started = monotonic_now
+      BURST_COUNT.times { |i| client.send_event("say", { "text" => i.to_s }) }
+      echoed = Array.new(BURST_COUNT) { client.read_event.dig("data", "text") }
+      elapsed = monotonic_now - started
+
+      assert_equal((0...BURST_COUNT).map(&:to_s), echoed)
+      assert_operator elapsed, :>=, BURST_MIN_SECONDS, "the messages past the limit must wait for the next window"
+      client.close
+    end
+  end
+
+  def test_a_slow_block_keeps_a_client_that_sends_under_the_limit
+    serve(build_app) do |_drain|
+      client = connect("/slow")
+      SLOW_MESSAGES.times do |i|
+        client.send_event("say", { "text" => i.to_s })
+        sleep SLOW_PACE
+      end
+      echoed = Array.new(SLOW_MESSAGES) { client.read_event.dig("data", "text") }
+
+      assert_equal((0...SLOW_MESSAGES).map(&:to_s), echoed)
+      client.close
     end
   end
 
@@ -273,81 +242,47 @@ class Boto::CLI::ServerSocketsTest < Minitest::Test
     end
   end
 
-  private
+  def test_close_with_reconnect_sends_going_away
+    serve(build_app) do |_drain|
+      client = connect("/leave")
 
-  def build_app(streams: streams(LONG_MAX_DURATION))
-    sockets = Boto::Configuration::Sockets::DEFAULTS.with(max_message_size: MAX_MESSAGE_SIZE,
-                                                          messages_per_second: MESSAGES_PER_SECOND)
-    Boto::App.new(namespace: ServerSocketsShop, env_name: "production", error_output: StringIO.new,
-                  streams:, sockets:)
-  end
-
-  def streams(max_duration)
-    Boto::Configuration::Streams::DEFAULTS.with(heartbeat: HEARTBEAT, max_duration:)
-  end
-
-  # Binds the port before the reactor runs, then yields the port and a drain starter. The drain starter returns a
-  # task whose value is the drain result. A test that never drains is drained at the end, so the server stops.
-  def serve(app)
-    @port = free_port
-    server = Boto::CLI::Server.new({ @port => app }, host: HOST, io_timeout: IO_TIMEOUT)
-    server.bind
-    drain_started = false
-    drain = lambda do |timeout|
-      drain_started = true
-      Async::Task.current.async { server.drain(delay: 0, timeout:) }
+      assert_equal 1001, client.read_close
+      client.close
     end
-    failure = nil
-    Timeout.timeout(RUN_LIMIT) do
-      server.run do
-        yield drain
-      rescue StandardError, Minitest::Assertion => e
-        # The reactor logs an exception of a task and moves on, so the test would pass with its asserts skipped.
-        failure = e
-      ensure
-        server.drain(delay: 0, timeout: GENEROUS) unless drain_started
-      end
+  end
+
+  def test_a_subscription_opened_inside_the_block_closes_with_the_connection
+    store = bind_store
+    app = build_app
+    serve(app) do |_drain|
+      client = connect("/subscribing")
+      client.send_event("say", { "text" => "hi" })
+      client.read_event
+
+      assert_equal 1, store.channel_count
+      client.close
+
+      assert wait_until(CLOSE_DEADLINE) { store.channel_count.zero? }, "the subscription must close with the socket"
+      assert wait_until(CLOSE_DEADLINE) { slots_taken(app).zero? }, "the slot must come back"
     end
-    raise failure if failure
   end
 
-  def connect(path, **)
-    WebSocketClient.connect(@port, path, protocols: [BOTO_V1], **)
-  end
-
-  # Writes that the server cuts short are expected; the reads after them decide the outcome.
-  def write_until_closed
-    yield
-  rescue *WRITE_RESETS
-    nil
-  end
-
-  # Polls the registry until the slot is free; returns the seconds it took, or the limit when it never frees.
-  def seconds_until_free(app, limit)
-    started = monotonic_now
-    sleep POLL until slots_taken(app).zero? || monotonic_now - started > limit
-    monotonic_now - started
-  end
-
-  def slots_taken(app) = app.streams.count
-
-  # Captures the Console warnings of the block (the hop header warning goes through Console).
-  def console_output
+  def test_revoking_access_closes_with_1001_frees_the_slot_and_subscriptions_and_logs_nothing
+    store = bind_store
     output = StringIO.new
-    original = Console.logger
-    Console.logger = Console::Logger.new(Console::Output::Serialized.new(output))
-    yield
-    output.string
-  ensure
-    Console.logger = original
-  end
+    app = build_app(error_output: output)
+    serve(app) do |_drain|
+      client = connect("/revoke")
+      assert wait_until(CLOSE_DEADLINE) { store.channel_count == 2 }, "both channels must be subscribed"
+      store.publish("room", Boto::PubSub.encode("say", { "text" => "hi" }, nil))
+      assert_equal({ "event" => "say", "data" => { "text" => "hi" } }, client.read_event)
 
-  def free_port
-    server = TCPServer.new(HOST, 0)
-    server.addr[1]
-  ensure
-    server&.close
+      store.publish("access", Boto::PubSub.encode("revoked", {}, nil))
+      assert_equal 1001, client.read_close
+      assert wait_until(CLOSE_DEADLINE) { store.channel_count.zero? }, "the subscriptions must close with the socket"
+      assert wait_until(CLOSE_DEADLINE) { slots_taken(app).zero? }, "the slot must come back"
+      client.close
+    end
+    assert_empty output.string
   end
-
-  def monotonic_now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 end

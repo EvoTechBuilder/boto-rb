@@ -171,6 +171,22 @@ test("the headers are read again on every connection", async () => {
   handle.stop();
 });
 
+test("a 1001 after open reconnects and runs onOpen again", async () => {
+  let opened = 0;
+  const { runtime, sockets, timers } = fakeRuntime([], 0.5);
+  const handle = start(request(), {}, { onOpen: () => (opened += 1) }, runtime);
+  await settle();
+  open(sockets[0]);
+  drop(sockets[0], 1001);
+  timers.at(-1).fn();
+  await settle();
+  open(sockets[1]);
+
+  assert.equal(sockets.length, 2);
+  assert.equal(opened, 2);
+  handle.stop();
+});
+
 test("frames reach the handler by name with their id, boto.error goes to onInvalid", async () => {
   const { runtime, sockets } = fakeRuntime();
   const seen = [];
