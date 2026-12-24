@@ -40,6 +40,10 @@ response = Rack::MockRequest.new(APP).get("/users/1", "HTTP_AUTHORIZATION" => "B
 assert_equal 200, response.status
 ```
 
+## Jobs nos testes
+
+No ambiente `test`, o `perform_later` só enfileira. Inclua o `Boto::Job::Testing` para olhar a fila (`enqueued_jobs`), rodá-la (`run_jobs`) e enfileirar a execução de um horário (`travel_schedule`). Veja [Jobs]({{ '/guide/jobs/' | relative_url }}).
+
 ## Arquivos nos testes
 
 O serviço `test` do `config/storage.yml` grava em `tmp/storage`, que o git ignora, e nenhum teste precisa de rede. `Boto::Storage.for` devolve o serviço de storage padrão do projeto carregado, ou um serviço nomeado com um segundo argumento:

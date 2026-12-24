@@ -203,6 +203,8 @@ end
 - **Boto types** (`string`, `text`, `integer`, `bigint`, `float`, `decimal`,
   `boolean`, `date`, `time`, `json`, `uuid`, `references`), translated to
   SQLite and PostgreSQL.
+- **64-bit id:** `create_table :events, id: :bigint` gives an auto-incremented
+  `bigint` id. On PostgreSQL, the `integer` id stops at 2,147,483,647.
 - **Validated before running:** `boto db migrate` checks all the pending ones (types, options, names, tables, columns, FK
   types) and runs nothing if there is an error, with the file and the line.
 - **Automatic rollback** for `create_table`, `add`, `index` and `references`;

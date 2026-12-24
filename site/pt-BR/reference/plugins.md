@@ -264,6 +264,21 @@ plugin.use :pubsub, on_publish_error: :log
 | `on_publish_error:` | `:raise` | O que fazer quando o `publish` falha: `:raise` levanta o erro, `:log` só registra. Outro valor é recusado. |
 | `error_output:` | `$stderr` | Onde sai o log do `:log` (uso interno). |
 
+## `:jobs`
+
+**Gem:** `boto-rb-jobs`. Não tem `call`: roda os [jobs]({{ '/guide/jobs/' | relative_url }}) do projeto junto com a API. Precisa do `config/database.yml`; sem ele, o boot para.
+
+```ruby
+plugin.use :jobs, queues: { default: 5, batch: 1 }
+```
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `queues:` | `{ default: 5 }` | As filas do projeto e quantos jobs de cada uma rodam ao mesmo tempo em cada processo. |
+| `processes:` | `1` | Processos de jobs fora de development. `0` roda os jobs dentro dos processos web. |
+| `schedule:` | `true` | `false` desliga os horários fixos (`schedule`) dos jobs. |
+| `panel_actions:` | ligado em development | Se o painel pode repetir ou apagar um job que falhou. |
+
 ## `:storage`
 
 **Gem:** `boto-rb-storage`. **Escopo:** global. Liga sozinho quando o projeto tem `config/storage.yml`: não há `plugin.use :storage` para escrever, e as opções ficam no arquivo. Liga o projeto aos seus serviços nomeados (arquivos, mirrors, S3 e R2), monta-os no start e serve as URLs assinadas dos serviços que não têm URL própria. O health check `storage`, em `/health/ready`, pergunta a cada serviço em uso. Os serviços, o `app.storage` e os helpers estão no [guia de upload de arquivos]({{ '/guide/uploads/' | relative_url }}).

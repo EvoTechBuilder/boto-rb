@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **`boto-rb-jobs`**: a new gem with background jobs that run next to the API, with the queue in the project's own database (SQLite or PostgreSQL). `Boto::Job` has typed params, `perform_later` (saved in the caller's transaction), `retry_on`, `discard_on`, queues with a limit of concurrent jobs and a fixed `schedule`. A long job is a batch of steps (reader, processor, writer) that resumes from the last chunk saved. Delivery is at least once.
+- `boto-rb-cli`: `boto job list|status|retry|run|prune`, `boto g job` and `boto g step`. `boto deploy` starts a process for the jobs next to the web ones.
+- `boto-rb-telemetry`, `boto-rb-management-ui`: the Jobs tab shows the queues, the running, scheduled and failed jobs and the batches. With `panel_actions: true` (on in development, off elsewhere) it retries or deletes a failed job.
 - `boto-rb-data`: `create_table :events, id: :bigint` gives a 64-bit auto-incremented id. On PostgreSQL the `integer` id stops at 2,147,483,647.
 
 ### Changed

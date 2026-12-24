@@ -18,6 +18,7 @@ Guias para construir solutions com o Boto, na ordem em que costumam ser lidos.
 - [Operations]({{ '/guide/operations/' | relative_url }})
 - [Async e concorrência]({{ '/guide/async/' | relative_url }})
 - [Tempo real (SSE)]({{ '/guide/real-time/' | relative_url }})
+- [Jobs]({{ '/guide/jobs/' | relative_url }})
 - [Banco de dados]({{ '/guide/database/' | relative_url }})
 - [Repositórios]({{ '/guide/repositories/' | relative_url }})
 - [Consultas]({{ '/guide/queries/' | relative_url }})

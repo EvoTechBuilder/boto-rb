@@ -133,6 +133,28 @@ Applies, reverts or lists the migrations of the projects with `:database`. Needs
 |---|---|---|
 | `--steps N` | `1` | How many migrations to revert. Only applies to `rollback`, and `N` must be positive. |
 
+## `boto job`
+
+Synopsis: `boto job <list|status|retry|run|prune> [project] [args] [options]`
+
+Looks at the jobs of a project with `:jobs`, retries one or runs one now. Needs the `boto-rb-jobs` gem. Without a project, uses the one of the current folder or `BOTO_PROJECT`. See [Jobs]({{ '/guide/jobs/' | relative_url }}).
+
+| Subcommand | What it does |
+|---|---|
+| `list` | Lists the newest jobs. |
+| `status <id>` | Shows one job and, for a batch, its steps. |
+| `retry <id>` | Puts a failed job back in the queue. |
+| `run <name> [param=value ...]` | Runs a job now, in this process. |
+| `prune` | Deletes old completed batches. Requires `--older-than`. |
+
+| Flag | Default | Description |
+|---|---|---|
+| `--status STATUS` | all | `queued`, `running`, `completed`, `failed` or `discarded` (list). |
+| `--job NAME` | all | Only the jobs of a class (list). |
+| `--limit N` | `20` | How many jobs to show (list). |
+| `--again` | off | Runs a batch that is already completed (run). |
+| `--older-than AGE` | — | Age in days or hours, such as `90d` or `12h` (prune). |
+
 ## `boto run`
 
 Synopsis: `boto run [project] [--port N] [--host H] [--shutdown-timeout N] [--drain-delay N] [--processes N|auto] [--io-timeout N] [--no-reload]`
@@ -177,6 +199,8 @@ Prints (or writes) the OpenAPI document of an HTTP project. The routes are read 
 Synopsis: `boto generate <type> <project> <name> [args] [options]`, with the shortcut `boto g`.
 
 Generates the file and the test. The types are `schema`, `model`, `endpoint`, `operation`, `repository` and `migration`. A `model` also generates the repository and the migration, unless you skip them. The fields accept `string{n}`, `decimal{p,s}` and `references`, quoted because of the shell. `attachment` (in a `model` or `migration`) is a stored file, `Boto::Attachment`, and `file{image/png,image/jpeg}` (in a `schema`) is an upload, `Boto::FormFile` with those types; both are quoted because of the braces. `local_time` (in a `model`, `schema` or `migration`) is a `Boto::LocalTime` field, in the application's time zone, with a `time` column. `storage` takes no name: `boto g storage <project> [s3|r2]` writes the project's `config/storage.yml`, the `app.storage` lines of its environments and, with `s3` or `r2`, the storage gem in its Gemfile (then run `boto bundle`). The test can be turned off in the Botofile (`generators: { tests: false }`, per project, or `generators tests: false`). The types also include `view` and `component`, for `web` projects. `boto g view <project> <feature>/<action> [get <route>]` generates the view in `views/`, with its template beside it and its test. If the project has no endpoint with that name, it also generates the endpoint in `endpoints/`, with its schema and its test. A view is a page, so only `get` routes are accepted; without a route, it comes from the action, as in the endpoint. `boto g component <project> <name> [--source <endpoint>]` generates a component in `components/`, with its template in `views/_components/` and its test; `--source` names an endpoint of the project that the component mounts its data from.
+
+`job` (`boto g job <project> <name> [field:type ...]`) writes a job in `src/jobs/`, and `step` (`boto g step <project> <name>`) writes the step of a batch with its reader, processor and writer. See [Jobs]({{ '/guide/jobs/' | relative_url }}).
 
 `oidc-login` (`boto g oidc-login <project> <provider>`) writes the login of a provider declared with `:oidc` in the project: `Sessions::Start` (`GET /login/:provider`), `Sessions::Callback` (`GET /login/:provider/callback`) and `Sessions::Destroy` (`POST /logout`), in the project's namespace, each with its test. It refuses a project whose Gemfile does not declare `boto-rb-oidc`, that has no `:sessions` plugin or no `:oidc` plugin, and a provider name that is not lowercase words, such as `corp`. Example: `boto g oidc-login painel corp`.
 
