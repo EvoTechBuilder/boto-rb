@@ -34,7 +34,8 @@ module Boto
             live = @live.of(name)
             current = RuntimeView.totals(RuntimeView.current(@live.runtime(name, live), current_minute))
             Points.summary(Points.total(rows), period.seconds).merge(
-              "name" => name, "kind" => kind_of(name, period), "health" => nil, "instances" => live.size,
+              "name" => name, "kind" => kind_of(name, period), "jobs" => @store.jobs?(name), "health" => nil,
+              "instances" => live.size,
               "spark" => Points.spark(rows, @clock.now).map { |count| count / SECONDS_PER_MINUTE.to_f },
               "cpu" => current["cores"], "cpu_limit" => current["cpu_limit"],
               "memory" => current["memory"], "memory_limit" => current["memory_limit"]

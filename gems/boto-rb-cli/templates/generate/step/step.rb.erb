@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+class <%= constant %> < Boto::Job::Step
+  chunk 500
+
+  reader <%= parts[:readers] %>
+  processor <%= parts[:processors] %>
+  writer <%= parts[:writers] %>
+end

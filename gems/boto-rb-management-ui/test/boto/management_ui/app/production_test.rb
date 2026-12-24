@@ -30,6 +30,10 @@ module Boto
         attr_reader :store
       end
 
+      JOB_PATH = "/monitor/services/pedidos/jobs/42/retry"
+      PANEL_HEADERS = { "HTTP_X_BOTO_PANEL" => "1", "HTTP_HOST" => "painel.loja.test",
+                        "HTTP_ORIGIN" => "http://painel.loja.test" }.freeze
+
       def setup
         @store = Monitor::MemoryStore.new(clock: Struct.new(:now).new(Time.now.utc))
       end
@@ -116,7 +120,36 @@ module Boto
         assert_equal 200, get(app, basic(USER, PASSWORD)).status
       end
 
+      def test_a_job_request_without_login_is_unauthorized_and_stores_nothing
+        seed_jobs
+        response = mock.post(JOB_PATH, PANEL_HEADERS)
+
+        assert_equal 401, response.status
+        assert_equal 0, @store.open_job_actions("pedidos", now: Time.now.utc)
+      end
+
+      def test_a_job_request_with_a_wrong_password_is_unauthorized_and_stores_nothing
+        seed_jobs
+        response = mock.post(JOB_PATH, PANEL_HEADERS.merge("HTTP_AUTHORIZATION" => basic(USER, "errada")))
+
+        assert_equal 401, response.status
+        assert_equal 0, @store.open_job_actions("pedidos", now: Time.now.utc)
+      end
+
+      def test_a_job_request_with_login_is_stored_with_the_user_of_the_login
+        seed_jobs
+        response = mock.post(JOB_PATH, PANEL_HEADERS.merge("HTTP_AUTHORIZATION" => basic(USER, PASSWORD)))
+
+        assert_equal 202, response.status
+        assert_equal USER, @store.latest_job_actions("pedidos", [42], now: Time.now.utc)[42]["user"]
+      end
+
       private
+
+      def seed_jobs
+        batch = Monitor::BatchFixture.batch("jobs" => Monitor::BatchFixture.jobs)
+        @store.ingest(Monitor::BatchSchema.validate(batch), received_at: Time.now.utc)
+      end
 
       def get(app, authorization, addr: "203.0.113.7")
         headers = { "REMOTE_ADDR" => addr }

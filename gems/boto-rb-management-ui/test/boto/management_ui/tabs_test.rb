@@ -61,6 +61,15 @@ module Boto
         refute_includes Tabs.service(run_app(telemetry: true)), "streams"
       end
 
+      def test_jobs_come_last_with_the_jobs_plugin_and_telemetry
+        assert_equal %w[routes errors traces runtime jobs], Tabs.service(run_app(telemetry: true, jobs: true))
+      end
+
+      def test_jobs_need_telemetry_too_and_no_plugin_is_no_tab
+        refute_includes Tabs.service(run_app(jobs: true)), "jobs"
+        refute_includes Tabs.service(run_app(telemetry: true)), "jobs"
+      end
+
       def test_a_spa_with_browser_telemetry_gets_its_own_subtabs
         spa = run_app(telemetry: true, browser: true)
 
@@ -75,10 +84,11 @@ module Boto
         PanelFakes.context(apps: apps, gateways: gateways)
       end
 
-      def run_app(telemetry: false, database: false, browser: false, namespace: PanelFakes::Pedidos)
+      def run_app(telemetry: false, database: false, browser: false, jobs: false, namespace: PanelFakes::Pedidos)
         plugins = []
         plugins << PanelFakes.telemetry(browser: browser) if telemetry || browser
         plugins << PanelFakes.database if database
+        plugins << PanelFakes.jobs if jobs
         PanelFakes.run_app(namespace, port: 4102, plugins: plugins)
       end
     end

@@ -90,6 +90,11 @@ module PanelFakes
     scope :global
   end
 
+  # Stands in for the jobs plugin: the panel finds it by its name and reads no more than that.
+  class Jobs < Boto::Plugin
+    scope :global
+  end
+
   # Stands in for the gateway plugin: the panel reads its mounts and nothing else.
   class GatewayPlugin < Boto::Plugin
     scope :global
@@ -218,6 +223,8 @@ module PanelFakes
   def frontend(browser: false, env: nil) = FrontendConfiguration.new(plugins: [telemetry(browser: browser)], env: env)
 
   def database = Database.new(env_name: "development")
+
+  def jobs = Jobs.new(env_name: "development")
 
   # entries: [name, prefix, app] as the gateway plugin's mounts list them.
   def gateway_plugin(entries) = GatewayPlugin.new(mounts: Mounts.new(entries: entries), env_name: "development")

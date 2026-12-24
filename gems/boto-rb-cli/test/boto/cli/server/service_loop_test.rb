@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "support/fake_jobs"
 require "stringio"
 
 class Boto::CLI::ServiceLoopTest < Minitest::Test
@@ -52,7 +53,40 @@ class Boto::CLI::ServiceLoopTest < Minitest::Test
     assert_equal 10 + 2 + Boto::CLI::Server::ServiceLoop::EXIT_MARGIN, pools.first[:timeout]
   end
 
+  def test_jobs_of_their_own_reach_the_pool_as_a_background_with_their_count
+    pools = []
+    jobs = Boto::CLI::Server::BackgroundJobs.new(apps: [jobs_app(processes: 2)], out: StringIO.new)
+    service = build([], pool: ->(**) { RecordingPool.new(pools) })
+
+    service.run_workers(count: 1, apps: [], jobs:)
+
+    assert_kind_of Boto::CLI::Server::JobsProcess, pools.first[:background]
+    assert_equal 2, pools.first[:background_count]
+  end
+
+  def test_without_jobs_the_pool_gets_no_background
+    pools = []
+    service = build([], pool: ->(**) { RecordingPool.new(pools) })
+
+    service.run_workers(count: 1, apps: [])
+
+    refute pools.first.key?(:background)
+  end
+
   private
+
+  # Records the options of each run, and runs no worker.
+  class RecordingPool
+    def initialize(pools) = @pools = pools
+
+    def run(**options)
+      @pools << options
+    end
+  end
+
+  def jobs_app(processes:)
+    FakeJobs::App.new("jobs", [], plugins: [FakeJobs::Plugin.new("jobs", [], processes:)])
+  end
 
   def build(events, pool: ->(**) {})
     Boto::CLI::Server::ServiceLoop.new(server: FakeServer.new(events), shutdown_timeout: 10, drain_delay: 2,

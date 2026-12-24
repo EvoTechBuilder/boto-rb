@@ -7,7 +7,8 @@ module Boto
         # Runs the reads of the store and returns Hashes with Symbol keys. SQLite hands the time columns back as text;
         # the Orm's datetime decoder turns them into the Time that Postgres already gives.
         class Reader
-          TIME_COLUMNS = %i[received_at started_at minute first_at last_at last_seen_at].freeze
+          TIME_COLUMNS = %i[received_at started_at minute first_at last_at last_seen_at seen_at snapshot_at
+                            created_at].freeze
           FOR_UPDATE_SQL = " FOR UPDATE"
           NO_LOCK_SQL = ""
           NO_BINDS = [].freeze

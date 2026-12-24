@@ -5,7 +5,7 @@ class InlineWorkerPool
   INTERRUPT = "INT"
   DEFAULT_HANDLER = "DEFAULT"
 
-  attr_reader :count, :timeout
+  attr_reader :count, :timeout, :background, :background_count
 
   # The pools built by the factory are added to `pools`, so the test can check what the run asked for.
   def self.factory(pools = [])
@@ -20,8 +20,11 @@ class InlineWorkerPool
     @err = err
   end
 
+  # Only the web block runs, here; the jobs callable is kept so the test can check what the run asked for.
   # The worker traps INT itself, so the handler of the test process is kept aside and put back.
-  def run
+  def run(background: nil, background_count: 0)
+    @background = background
+    @background_count = background_count
     previous = trap(INTERRUPT, DEFAULT_HANDLER)
     yield
   ensure

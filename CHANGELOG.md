@@ -6,12 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **`boto-rb-jobs`**: a new gem with background jobs that run next to the API, with the queue in the project's own database (SQLite or PostgreSQL). `Boto::Job` has typed params, `perform_later` (saved in the caller's transaction), `retry_on`, `discard_on`, queues with a limit of concurrent jobs and a fixed `schedule`. A long job is a batch of steps (reader, processor, writer) that resumes from the last chunk saved. Delivery is at least once.
+- `boto-rb-cli`: `boto job list|status|retry|run|prune`, `boto g job` and `boto g step`. `boto deploy` starts a process for the jobs next to the web ones.
+- `boto-rb-telemetry`, `boto-rb-management-ui`: the Jobs tab shows the queues, the running, scheduled and failed jobs and the batches. With `panel_actions: true` (on in development, off elsewhere) it retries or deletes a failed job.
+- `boto-rb-data`: `create_table :events, id: :bigint` gives a 64-bit auto-incremented id. On PostgreSQL the `integer` id stops at 2,147,483,647.
 - WebSocket: an endpoint declares `socket receives:, sends:` and returns `connect { |socket| }`, with `socket.each`, `emit`, `relay` and `close` (`reconnect: true` brings the generated client back). Messages are JSON checked against the schemas, the `Origin` is always checked, and sockets share the limits, the slots and the drain of the SSE streams (`app.streams`). `app.sockets origins:, max_message_size:, messages_per_second:` sets the rest (a client over `messages_per_second` is slowed down, not dropped), the OpenAPI has the `101` and `x-boto-socket`, and `Boto::WebSocket::TestSocket` runs the block in a test. New dependency of `boto-rb`: `protocol-websocket` (proposal 0080).
 - `boto client`: an operation with `socket` gets a typed `connect`, over the new `src/api/boto/sockets.ts`, which every spa now has: run `boto client` after the upgrade, or `boto check` reports the client as outdated. A spa generated before also needs `ws: true` and `rewriteWsOrigin: true` in the proxy of its `vite.config.ts` (proposal 0080).
 - `boto-rb-management-ui`: the Streams tab also shows for an app that only has WebSockets (proposal 0080).
 - An error raised in the block of an SSE stream or of a WebSocket reaches the `:telemetry`, grouped with the other errors, and its log line has the backtrace (proposal 0080).
 - `boto check` warns about an attribute on a component's tag that is not one of its props (`class`, `aria-label`...): it reaches no element.
 - `boto-rb-ui`: the official UI kit, a new gem. It has `ui-*` classes (button, badge, alert, card, table, field, input) and the `ui-dialog` component, with CSS tokens and a dark theme (proposal 0083).
+
+### Changed
+
+- `boto-rb-web`, `boto-rb-cli`: the deprecated `input` of a `Boto::Component` goes away in 4.0. The warnings of the boot and of `boto check` still said 3.0, where it was kept.
 
 ### Fixed
 
@@ -24,10 +32,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-web`: a field keeps its focus and the text being typed when an answer adds, removes or changes the tag of an element before it. The morph paired siblings by position and created again every one after the change.
 - SSE: a `subscribe` called inside the block of `stream` is closed with the stream; it stayed open after the client left (proposal 0080).
 - `boto-rb-gateway`: a repeated response header of a spa's Vite is passed on as an Array. Joined by a newline, the two `Vary` of a navigation cut the response, and the spa opened blank behind the gateway.
-
-### Changed
-
-- `boto-rb-web`, `boto-rb-cli`: the deprecated `input` of a `Boto::Component` goes away in 4.0. The warnings of the boot and of `boto check` still said 3.0, where it was kept.
+- **boto-rb-management-ui**: with SQLite in production, the detail of a service (routes, traces, streams and the other
+  tabs) came empty; the name in the path is now compared as text.
 
 ## [3.1.0] - 2026-12-20
 

@@ -6,10 +6,10 @@ module Boto
   module CLI
     module Commands
       class Generate < Command
-        SUMMARY = "Generate a schema, model, endpoint, operation, repository, migration, view, component or " \
-                  "oidc-login with its test"
+        SUMMARY = "Generate a schema, model, endpoint, operation, repository, migration, view, component, " \
+                  "oidc-login, job or step with its test"
         USAGE = "Usage: boto generate <schema|model|endpoint|operation|repository|migration|view|component|storage|" \
-                "oidc-login> <project> <name> [args] [--skip-tests] [--force]"
+                "oidc-login|job|step> <project> <name> [args] [--skip-tests] [--force]"
         POSITION = 4
         OPTIONS = [
           Option.new(key: :skip_tests, flags: %w[--skip-tests], description: "Do not generate the test file"),
@@ -42,7 +42,9 @@ module Boto
           "boto g endpoint catalogo products/publish post /products/:id/publish",
           "boto g view painel orders/show   (endpoint, schema, view and tests; the view mounts the endpoint's value)",
           "boto g component painel cart --source orders/show",
-          "boto g oidc-login painel corp   (sessions/start, callback and destroy; the provider is declared with :oidc)"
+          "boto g oidc-login painel corp   (sessions/start, callback and destroy; the provider is declared with :oidc)",
+          "boto g job pedidos send_receipt order_id:integer   (src/jobs, with its test; needs the :jobs plugin)",
+          "boto g step pedidos invoice_orders   (the step, its reader, processor and writer, and the processor's test)"
         ].freeze
 
         def self.help = [super, endpoint_help].join("\n\n")

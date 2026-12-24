@@ -3,6 +3,7 @@
 require "test_helper"
 require_relative "batch_fixture"
 require_relative "store_examples"
+require_relative "job_actions_examples"
 require_relative "monitor_database"
 
 module Boto
@@ -20,6 +21,29 @@ module Boto
 
         def teardown
           @database.disconnect
+        end
+
+        # As the server gives it: the path is binary, and SQLite would compare it as a BLOB.
+        def test_a_binary_path_finds_the_service
+          @store.ingest(BatchSchema.validate(BatchFixture.batch("jobs" => BatchFixture.jobs)), received_at: NOW)
+          api = Api.new(queries: Queries.new(store: @store, clock: @clock))
+          get = ->(name) { api.call("REQUEST_METHOD" => "GET", "PATH_INFO" => "/services/pedidos/#{name}.json".b) }
+
+          assert_equal 200, get.call("jobs").first
+          refute_empty JSON.parse(get.call("routes").last.first)["routes"]
+        end
+
+        def test_a_job_request_with_a_binary_path_is_delivered
+          jobs = BatchFixture.jobs.merge("panel_actions" => true)
+          @store.ingest(BatchSchema.validate(BatchFixture.batch("jobs" => jobs)), received_at: NOW)
+          request = JobRequest.new(store: -> { @store }, guard: JobRequest::Guard.new, clock: @clock)
+          env = { "REQUEST_METHOD" => "POST", "PATH_INFO" => "/monitor/services/pedidos/jobs/7/retry".b,
+                  "HTTP_X_BOTO_PANEL" => "1", "HTTP_ORIGIN" => "https://painel.loja", "HTTP_HOST" => "painel.loja" }
+
+          assert_equal 202, request.call(env, user: "joao" * 40).first
+          action = @store.take_job_actions("pedidos", now: NOW).first
+
+          assert_equal [7, "retry", 128], [action["job_id"], action["action"], action["user"].size]
         end
 
         # Two gateway workers on Postgres can each insert the row of a key: adding to one must not touch the other.
@@ -97,6 +121,32 @@ module Boto
 
           rows = @store.streams(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600)
           assert_equal [(MINUTE_START + 300).to_i], rows.map { |row| row["minute"].to_i }
+        end
+
+        def test_purge_drops_the_job_data_older_than_the_metrics_cut_off
+          ingest("jobs" => BatchFixture.jobs)
+          recent = BatchFixture.batch(
+            "from" => "2026-12-01T14:05:00Z", "to" => "2026-12-01T14:05:10Z",
+            "jobs" => BatchFixture.jobs("counts" => [BatchFixture.job_count("completed" => 1)],
+                                        "snapshot" => BatchFixture.job_snapshot("at" => "2026-12-01T14:05:09Z"))
+          )
+          @store.ingest(BatchSchema.validate(recent), received_at: Time.utc(2026, 12, 1, 14, 5, 10))
+
+          @store.purge(before_metrics: MINUTE_START + 180, before_traces: MINUTE_START + 180)
+
+          rows = @store.job_counts(service: "pedidos", from: MINUTE_START, to: MINUTE_START + 600)
+          assert_equal [[MINUTE_START + 300, 1]], rows.map { |row| [row["minute"], row["completed"]] }
+          assert_equal Time.utc(2026, 12, 1, 14, 5, 9), @store.job_snapshot("pedidos")["at"]
+        end
+
+        def test_purge_drops_the_jobs_of_a_service_that_stopped
+          ingest("jobs" => BatchFixture.jobs)
+
+          @store.purge(before_metrics: MINUTE_START + 180, before_traces: MINUTE_START + 180)
+
+          refute @store.jobs?("pedidos")
+          assert_nil @store.job_snapshot("pedidos")
+          assert_empty @store.job_slots("pedidos", since: MINUTE_START - 3600)
         end
 
         def test_purge_drops_only_what_is_older_than_each_cut_off

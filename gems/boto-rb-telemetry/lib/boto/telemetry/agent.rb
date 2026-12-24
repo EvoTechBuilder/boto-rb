@@ -22,9 +22,12 @@ module Boto
       # n_plus_one is the repeats of one statement that make a request an N+1 (false turns the count off).
       # browser_routes is the route limit of the browser series; nil leaves the browser side off (see Browser::Collector).
       # streams is the stream observer of the app (Metrics::Streams); nil leaves the streams key out of the batch.
+      # jobs is the job monitor of the process (Boto::Jobs::Monitor), nil when the process runs no jobs.
       def initialize(service:, routes:, sampler:, delivery:, project_dir:, boto_version:, pool:, outbound: nil,
-                     n_plus_one: Instrumentation::NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil, streams: nil)
+                     n_plus_one: Instrumentation::NPlusOnes::DEFAULT_THRESHOLD, browser_routes: nil, streams: nil,
+                     jobs: nil)
         @service = service
+        @jobs = jobs
         @sampler = sampler
         @delivery = delivery
         @outbound = outbound
@@ -37,7 +40,7 @@ module Boto
         @browser = Browser::Collector.new(routes: browser_routes, traces: @traces) if browser_routes
         @batch = Delivery::Batch.new(service:, process: Process.pid, boto_version:, started_at: Time.now,
                                      collector: @collector, traces: @traces, errors: @errors, n_plus_ones: @n_plus_ones,
-                                     runtime: Metrics::Runtime.new(pool:), browser: @browser, streams:)
+                                     runtime: Metrics::Runtime.new(pool:), browser: @browser, streams:, jobs:)
         @built = false
         @skip_last_batch = false
       end
@@ -47,14 +50,15 @@ module Boto
         Instrumentation::OperationTracing.register(@service, self)
         Instrumentation::SqlSpans.retain
         Instrumentation::HttpSpans.install if @outbound
-        @delivery.start { build_batch }
+        @delivery.start(on_actions: method(:perform_actions)) { build_batch }
       end
 
       # Sends the last batch, then lets go of the process-wide hooks. The supervisor of --processes starts the app
       # to check the boot and stops it before forking: that process never served, so it sends nothing, or the panel
       # would count it as one more worker.
       def stop
-        @skip_last_batch = !@built && !@collector.recorded?
+        # A process whose jobs counted something still sends them: its run ends with no request at all.
+        @skip_last_batch = !@built && !@collector.recorded? && !jobs_pending?
         @delivery.stop
         Instrumentation::SqlSpans.release
         Instrumentation::OperationTracing.unregister(@service, self)
@@ -86,6 +90,11 @@ module Boto
       end
 
       private
+
+      def jobs_pending? = @jobs ? @jobs.pending? : false
+
+      # The panel's actions (the "actions" list of a reply) go to the jobs; the telemetry does not read them.
+      def perform_actions(actions) = @jobs&.perform(actions)
 
       def build_batch
         return if @skip_last_batch

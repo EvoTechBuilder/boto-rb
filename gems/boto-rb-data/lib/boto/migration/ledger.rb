@@ -24,7 +24,7 @@ module Boto
 
       # Reads without creating the table: a database that was never migrated has nothing applied.
       def applied
-        return [] unless @pool.schema.tables.include?(@table_name)
+        return [] unless table?
 
         @pool.select("SELECT #{@column} FROM #{@table} ORDER BY #{@column}").map(&:first)
       end
@@ -33,7 +33,8 @@ module Boto
       # has none, so two migrators race on their writes and the loser fails there instead of applying a file twice.
       def prepare
         @pool.select(POSTGRES_LOCK_SQL) if @pool.dialect.name == :postgres
-        @pool.execute(@create_sql)
+        # PostgreSQL prints a NOTICE when IF NOT EXISTS finds the table, and it would reach the log at every boot.
+        @pool.execute(@create_sql) unless table?
       end
 
       def record(name)
@@ -43,6 +44,10 @@ module Boto
       def forget(name)
         @pool.execute(@delete_sql, [name])
       end
+
+      private
+
+      def table? = @pool.schema.tables.include?(@table_name)
     end
   end
 end

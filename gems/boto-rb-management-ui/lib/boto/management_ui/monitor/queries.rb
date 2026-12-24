@@ -57,6 +57,18 @@ module Boto
             "routes" => Streams.new(stream_rows(service, period)).call }
         end
 
+        # The job counters of the period, the queue photo and the panel's actions; nil for a service without jobs.
+        def jobs(service:, period:, job: nil)
+          return unless @store.jobs?(service)
+
+          period = Period.parse(period)
+          from, to = period.window(@clock.now)
+          rows = @store.job_counts(service:, from:, to:)
+          JobsSummary.new(rows, job:, from:, to:, step: period.step).call
+                     .merge(job_photo(service))
+                     .merge("panel_actions" => @store.panel_actions?(service))
+        end
+
         def charts(service:, period:)
           period = Period.parse(period)
           from, to = period.window(@clock.now)
@@ -124,6 +136,18 @@ module Boto
         # Routes with a stream in the period, by route only: the stream series have no verb.
         def stream_routes(service, period)
           stream_rows(service, period).map { |row| row["route"] }.uniq
+        end
+
+        def job_photo(service)
+          cutoff = @live.cutoff
+          snapshot = @store.job_snapshot(service)
+          JobsPhoto.new(snapshot: snapshot, slots: @store.job_slots(service, since: cutoff), cutoff: cutoff,
+                        actions: job_actions(service, snapshot)).call
+        end
+
+        def job_actions(service, snapshot)
+          ids = snapshot ? snapshot.fetch("failed", {}).fetch("items", []).map { |item| item["id"] } : []
+          @store.latest_job_actions(service, ids, now: @clock.now)
         end
 
         def stream_rows(service, period)

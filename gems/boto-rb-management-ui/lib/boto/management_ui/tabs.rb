@@ -13,6 +13,7 @@ module Boto
       TELEMETRY_SUBTABS = %w[routes errors traces runtime].freeze
       N_PLUS_ONE = "n_plus_one"
       STREAMS = "streams"
+      JOBS = "jobs"
       SPA_SUBTABS = %w[pages js_errors apis traces runtime].freeze
 
       module_function
@@ -33,6 +34,7 @@ module Boto
         tabs = AppTraits.telemetry?(app) ? TELEMETRY_SUBTABS.dup : []
         tabs << N_PLUS_ONE if AppTraits.telemetry?(app) && AppTraits.database?(app)
         tabs << STREAMS if AppTraits.streams?(app)
+        tabs << JOBS if AppTraits.jobs?(app)
         tabs
       end
 

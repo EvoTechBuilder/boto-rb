@@ -87,6 +87,11 @@ module Boto
             RUNTIME_COLUMNS.to_h { |column| [column, row[column.to_sym]] }.merge("pool" => pool)
           end
 
+          def job_action(row)
+            { "id" => row[:id], "job_id" => row[:job_id], "action" => row[:action], "user" => row[:requested_by],
+              "status" => row[:status], "created_at" => row[:created_at] }
+          end
+
           def pool_of(row)
             return nil if row[:pool_size].nil? && row[:pool_in_use].nil?
 

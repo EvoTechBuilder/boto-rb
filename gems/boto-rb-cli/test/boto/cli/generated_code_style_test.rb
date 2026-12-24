@@ -51,6 +51,7 @@ class Boto::CLI::GeneratedCodeStyleTest < Minitest::Test
     generate_library(dir)
     generate_api(dir)
     generate_web(dir)
+    generate_jobs(dir)
     dir
   end
 
@@ -99,6 +100,16 @@ class Boto::CLI::GeneratedCodeStyleTest < Minitest::Test
     enable_oidc(File.join(dir, "apps/painel"))
     generate(%w[oidc-login painel corp], dir)
     assert_path_exists File.join(dir, "apps/painel/src/endpoints/sessions/callback.rb"), @err.string
+  end
+
+  def generate_jobs(dir)
+    project = File.join(dir, "apps/pedidos")
+    File.write(File.join(project, "Gemfile"), %(gem "boto-rb-jobs"\n), mode: "a")
+    plugins = "# frozen_string_literal: true\n\nBoto::Plugin.configure do |plugin|\n  plugin.use :jobs\nend\n"
+    File.write(File.join(project, "config/plugins.rb"), plugins)
+    generate(%w[job pedidos send_receipt order_id:integer], dir)
+    generate(%w[job pedidos close_day day:date note:string? tags:[string]], dir)
+    generate(%w[step pedidos invoice_orders], dir)
   end
 
   # The gem and the plugin line oidc-login asks for; the user writes them before running it.

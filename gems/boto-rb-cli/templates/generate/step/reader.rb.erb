@@ -1,0 +1,7 @@
+# frozen_string_literal: true
+
+class <%= constant %> < Boto::Job::PagingReader
+  def page(after:, limit:)
+    raise NotImplementedError, "<%= constant %>#page"
+  end
+end

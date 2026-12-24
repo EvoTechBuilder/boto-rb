@@ -1,0 +1,11 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class <%= test_class %> < Minitest::Test
+  def test_perform
+    <%= constant %>.perform_now(<%= sample %>)
+
+    flunk "assert the effect of <%= constant %>#perform"
+  end
+end

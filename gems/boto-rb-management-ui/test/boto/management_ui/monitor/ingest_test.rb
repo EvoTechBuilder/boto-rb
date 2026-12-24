@@ -137,10 +137,59 @@ module Boto
           assert_empty @store.services
         end
 
+        def test_the_reply_carries_the_requests_of_a_batch_that_takes_them
+          @store.request_job_action("pedidos", 42, "retry", "ana", now: NOW)
+          response = reply(batch_json(takes_actions: true), auth)
+
+          assert_equal 202, response.status
+          assert_equal "application/json", response.headers["content-type"]
+          assert_equal [{ "id" => 1, "job_id" => 42, "action" => "retry", "user" => "ana" }],
+                       JSON.parse(response.body).fetch("actions")
+        end
+
+        def test_a_batch_that_does_not_take_the_requests_gets_an_empty_reply_and_keeps_them
+          @store.request_job_action("pedidos", 42, "retry", "ana", now: NOW)
+
+          assert_equal "", reply(batch_json(takes_actions: false), auth).body
+          assert_equal 1, @store.take_job_actions("pedidos", now: NOW).size
+        end
+
+        def test_a_batch_whose_panel_refuses_actions_gets_an_empty_reply
+          @store.request_job_action("pedidos", 42, "retry", "ana", now: NOW)
+
+          assert_equal "", reply(batch_json(takes_actions: true, panel_actions: false), auth).body
+        end
+
+        def test_two_batches_in_a_row_do_not_get_the_same_request
+          @store.request_job_action("pedidos", 42, "retry", "ana", now: NOW)
+          first = JSON.parse(reply(batch_json(takes_actions: true), auth).body).fetch("actions")
+          second = reply(batch_json(takes_actions: true), auth)
+
+          assert_equal 1, first.size
+          assert_equal "", second.body
+        end
+
+        def test_a_batch_without_jobs_gets_an_empty_reply
+          assert_equal "", post(JSON.generate(BatchFixture.batch("jobs" => nil)), auth).body
+        end
+
+        def test_the_requests_need_the_token_too
+          @store.request_job_action("pedidos", 42, "retry", "ana", now: NOW)
+
+          assert_equal 401, post(batch_json(takes_actions: true), {}).status
+          assert_equal 1, @store.open_job_actions("pedidos", now: NOW)
+        end
+
         private
 
         def post(body, headers = {})
           Rack::MockRequest.new(@app).post(PATH, input: body, **headers)
+        end
+
+        # A batch with jobs is bigger than this test's limit, so these go through an app with the default one.
+        def reply(body, headers = {})
+          app = Ingest.new(store: @store, token: TOKEN, clock: Struct.new(:now).new(NOW))
+          Rack::MockRequest.new(app).post(PATH, input: body, **headers)
         end
 
         def auth(header = "Bearer #{TOKEN}", content_encoding: nil)
@@ -151,6 +200,11 @@ module Boto
 
         def valid_json
           JSON.generate(BatchFixture.batch)
+        end
+
+        def batch_json(takes_actions:, panel_actions: true)
+          jobs = BatchFixture.jobs("takes_actions" => takes_actions, "panel_actions" => panel_actions)
+          JSON.generate(BatchFixture.batch("jobs" => jobs))
         end
 
         def error_of(response)

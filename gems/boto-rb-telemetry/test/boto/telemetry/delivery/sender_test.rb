@@ -23,7 +23,7 @@ class SenderTest < Minitest::Test
       answer = @answers.shift || 200
       raise answer if answer.is_a?(Exception)
 
-      answer
+      answer.is_a?(Array) ? answer : [answer, nil]
     end
   end
 
@@ -96,6 +96,56 @@ class SenderTest < Minitest::Test
   def test_rejects_an_interval_that_is_not_positive
     assert_raises(ArgumentError) { Sender.new(url: URL, token: "t", interval: 0) }
     assert_raises(ArgumentError) { Sender.new(url: URL, token: "t", interval: -1) }
+  end
+
+  def test_hands_the_actions_of_a_2xx_reply_to_the_handler
+    body = '{"actions":[{"id":7,"action":"retry","job_id":42,"user":"ana"}]}'
+    seen = []
+    sender(http: FakeHttp.new([200, body])).start(on_actions: ->(list) { seen << list }) { { v: 1 } }.stop
+
+    assert_equal [[{ "id" => 7, "action" => "retry", "job_id" => 42, "user" => "ana" }]], seen
+  end
+
+  def test_an_invalid_empty_or_old_reply_is_ignored_and_not_a_failure
+    ["not json", "", nil].each do |body|
+      seen = []
+      logger = StringIO.new
+      sender(http: FakeHttp.new([200, body]), logger:).start(on_actions: ->(list) { seen << list }) { { v: 1 } }.stop
+
+      assert_empty seen
+      refute_includes logger.string, "dropped"
+    end
+  end
+
+  def test_an_oversized_2xx_reply_is_ignored_and_not_a_failure
+    logger = StringIO.new
+    http = FakeHttp.new([200, nil])
+    sender(http:, logger:).start(on_actions: ->(_) { raise "never" }) { { v: 1 } }.stop
+
+    refute_includes logger.string, "dropped"
+  end
+
+  def test_a_500_is_a_failure_and_its_body_is_not_read
+    seen = []
+    logger = StringIO.new
+    sender(http: FakeHttp.new([500, '{"actions":[{"id":1}]}']), logger:)
+      .start(on_actions: ->(list) { seen << list }) { { v: 1 } }.stop
+
+    assert_empty seen
+    assert_includes logger.string, "HTTP 500"
+  end
+
+  def test_the_next_batch_still_goes_out_after_a_handler_fails
+    body = '{"actions":[{"id":1}]}'
+    http = FakeHttp.new([200, body], [200, nil])
+    logger = StringIO.new
+    current = sender(http:, logger:).start(on_actions: ->(_) { raise "boom" }) { { v: 1 } }
+    wait_until { http.calls.size >= 2 }
+    current.stop
+
+    assert_operator http.calls.size, :>=, 2
+    assert_includes logger.string, "RuntimeError"
+    refute_includes logger.string, "dropped"
   end
 
   private

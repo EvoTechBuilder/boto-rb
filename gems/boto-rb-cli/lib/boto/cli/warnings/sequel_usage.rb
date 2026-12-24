@@ -10,8 +10,7 @@ module Boto
         BINARY = "rb"
         CONSTANT = /\bSequel\b/
         COMMENT_LINE = /\A\s*#/
-        RUBY_GLOB = "**/*.rb"
-        TEST_PREFIX = "test/"
+        RUBY_GLOB = CodeFiles::RUBY_GLOB
         MESSAGE = "%<path>s:%<line>s uses Sequel directly; Boto 3.0 replaces Sequel with its own database " \
                   "layer in boto-rb-data (see proposal 0071)"
 
@@ -27,12 +26,7 @@ module Boto
 
         private
 
-        # Without src/ the whole project is code, so its tests are left out.
-        def code_files
-          return Dir.glob(File.join(Boto::ProjectLayout::SRC_FOLDER, RUBY_GLOB), base: @dir) if @layout.src?
-
-          Dir.glob(RUBY_GLOB, base: @dir).reject { it.start_with?(TEST_PREFIX) }
-        end
+        def code_files = CodeFiles.list(dir: @dir, layout: @layout)
 
         def migration_files
           Dir.glob(File.join(@layout.folder(:migrations), RUBY_GLOB), base: @dir)

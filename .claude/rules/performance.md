@@ -5,6 +5,7 @@ paths:
   - "gems/boto-rb-data/lib/**/*.rb"
   - "gems/boto-rb-storage/lib/boto/plugins/storage.rb"
   - "gems/boto-rb-telemetry/lib/**/*.rb"
+  - "gems/boto-rb-jobs/lib/**/*.rb"
   - "gems/boto-rb-oidc/lib/boto/authentication/**/*.rb"
 ---
 

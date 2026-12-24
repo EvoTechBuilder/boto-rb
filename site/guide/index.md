@@ -18,6 +18,7 @@ Guides for building solutions with Boto, in the order they are usually read.
 - [Operations]({{ '/guide/operations/' | relative_url }})
 - [Async and concurrency]({{ '/guide/async/' | relative_url }})
 - [Real time (SSE)]({{ '/guide/real-time/' | relative_url }})
+- [Jobs]({{ '/guide/jobs/' | relative_url }})
 - [Database]({{ '/guide/database/' | relative_url }})
 - [Repositories]({{ '/guide/repositories/' | relative_url }})
 - [Queries]({{ '/guide/queries/' | relative_url }})

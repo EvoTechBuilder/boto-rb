@@ -29,6 +29,16 @@ class LedgerTest < Minitest::Test
     assert_equal [:filename], @pool.schema.columns(:schema_migrations).map(&:name)
   end
 
+  # Each boot prepares again, and PostgreSQL answers a repeated CREATE TABLE IF NOT EXISTS with a NOTICE in the log.
+  def test_prepare_sends_no_create_when_the_table_exists
+    @ledger.prepare
+    statements = []
+    @pool.instrument { |sql, _seconds| statements << sql }
+    @ledger.prepare
+
+    assert_empty statements.grep(/CREATE TABLE/)
+  end
+
   def test_record_and_forget_keep_the_names_sorted
     @ledger.prepare
     @ledger.record("20260102_b.rb")

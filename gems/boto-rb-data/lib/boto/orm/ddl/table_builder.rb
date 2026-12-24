@@ -29,10 +29,10 @@ module Boto
           @columns.map(&:name)
         end
 
-        def primary_key(key)
+        def primary_key(key, type: IDENTITY_TYPE)
           return composite_primary_key(key) if key.is_a?(Array)
 
-          @columns << ColumnDef.build(key, IDENTITY_TYPE, identity: true)
+          @columns << ColumnDef.build(key, type, identity: true)
         end
 
         def column(name, sql_type, **)

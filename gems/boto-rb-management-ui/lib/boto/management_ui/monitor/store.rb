@@ -72,6 +72,56 @@ module Boto
         def runtime(service)
           raise NotImplementedError
         end
+
+        # Per-minute job counters in [from, to): "minute", "job", "queue", "completed", "failed", "retried",
+        # "discarded" and "duration_ms", summed across the batches, replicas and processes of the service.
+        def job_counts(service:, from:, to:)
+          raise NotImplementedError
+        end
+
+        # The slots of the processes of the service seen since `since`: one row per queue, with "queue", "slots" and
+        # "busy" summed across those processes.
+        def job_slots(service, since:)
+          raise NotImplementedError
+        end
+
+        # The newest queue snapshot of the service, as a Hash with "at" (a Time) and the snapshot's sections, or nil.
+        def job_snapshot(service)
+          raise NotImplementedError
+        end
+
+        # Whether the last batch of the service that had jobs allows the panel's actions. False without jobs.
+        def panel_actions?(service)
+          raise NotImplementedError
+        end
+
+        # Whether the service has sent a batch with jobs.
+        def jobs?(service)
+          raise NotImplementedError
+        end
+
+        # Opens a retry or delete request for a job, or returns the open one already there (an open request is
+        # never doubled). A Hash with "id", "job_id", "action", "user", "status" and "created_at".
+        def request_job_action(service, job_id, action, user, now:)
+          raise NotImplementedError
+        end
+
+        # The requests the agent takes at the batch of the service: up to JobActions::MAX_TAKE live pending ones,
+        # oldest first, each moved to sent once. Rows as in #request_job_action. The results of the batch are closed
+        # by #ingest, in the same write.
+        def take_job_actions(service, now:)
+          raise NotImplementedError
+        end
+
+        # How many open requests of the service are live at now.
+        def open_job_actions(service, now:)
+          raise NotImplementedError
+        end
+
+        # The newest request of each of the job_ids, as { job_id => row }, with the status at now.
+        def latest_job_actions(service, job_ids, now:)
+          raise NotImplementedError
+        end
       end
     end
   end

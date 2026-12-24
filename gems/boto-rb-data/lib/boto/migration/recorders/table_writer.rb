@@ -59,9 +59,10 @@ module Boto
         private
 
         def add_id(id_type)
-          return @generator.primary_key(:id) if id_type == :integer
+          sql_type = Database::TypeCatalog.sql_type(id_type, @adapter)
+          return @generator.column(:id, sql_type, primary_key: true) if id_type == :uuid
 
-          @generator.column(:id, Database::TypeCatalog.sql_type(:uuid, @adapter), primary_key: true)
+          @generator.primary_key(:id, type: sql_type)
         end
       end
     end

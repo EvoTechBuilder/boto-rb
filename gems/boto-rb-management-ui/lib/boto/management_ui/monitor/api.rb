@@ -14,6 +14,7 @@ module Boto
         JSON_TYPE = "application/json"
         READ_METHODS = %w[GET HEAD].freeze
         DEFAULT_PERIOD = "1h"
+        MAX_JOB_LENGTH = 200
         ROUTES = {
           %r{\A/solution\.json\z} => :solution,
           %r{\A/services\.json\z} => :services,
@@ -27,7 +28,8 @@ module Boto
           %r{\A/services/(?<service>#{SERVICE})/pages\.json\z} => :pages,
           %r{\A/services/(?<service>#{SERVICE})/browser_errors\.json\z} => :browser_errors,
           %r{\A/services/(?<service>#{SERVICE})/browser_calls\.json\z} => :browser_calls,
-          %r{\A/services/(?<service>#{SERVICE})/streams\.json\z} => :streams
+          %r{\A/services/(?<service>#{SERVICE})/streams\.json\z} => :streams,
+          %r{\A/services/(?<service>#{SERVICE})/jobs\.json\z} => :jobs
         }.freeze
 
         def initialize(queries:)
@@ -40,10 +42,11 @@ module Boto
           name, captures = match(env["PATH_INFO"].to_s)
           return error(env, 404, "not found") unless name
 
-          period = period_name(env)
-          return error(env, 400, "period must be one of #{Period::SECONDS.keys.join(', ')}") unless period
+          query = Rack::Utils.parse_query(env["QUERY_STRING"].to_s)
+          problem = query_problem(query)
+          return error(env, 400, problem) if problem
 
-          data = @queries.public_send(name, **arguments(name, captures, period))
+          data = @queries.public_send(name, **arguments(name, captures, query))
           data.nil? ? error(env, 404, "not found") : reply(env, 200, data)
         end
 
@@ -60,20 +63,27 @@ module Boto
         def match(path)
           ROUTES.each do |pattern, name|
             found = pattern.match(path)
-            return [name, found.named_captures.transform_keys(&:to_sym)] if found
+            return [name, found.named_captures.to_h { |key, value| [key.to_sym, Text.utf8(value)] }] if found
           end
           nil
         end
 
-        def period_name(env)
-          name = Rack::Utils.parse_query(env["QUERY_STRING"].to_s).fetch("period", DEFAULT_PERIOD)
-          name if Period.valid?(name)
+        # A repeated parameter parses to an Array, which job_name? refuses like any other bad value.
+        def query_problem(query)
+          return "period must be one of #{Period::SECONDS.keys.join(', ')}" unless Period.valid?(period_of(query))
+          return "job must be text of at most #{MAX_JOB_LENGTH} characters" unless job_name?(query["job"])
+
+          nil
         end
 
-        # Passes only the keywords the query method takes; `period` is ignored by the ones that do not use it.
-        def arguments(name, captures, period)
+        def period_of(query) = query.fetch("period", DEFAULT_PERIOD)
+
+        def job_name?(value) = value.nil? || (value.is_a?(String) && value.length <= MAX_JOB_LENGTH)
+
+        # Passes only the keywords the query method takes: `period` and `job` reach only the ones that declare them.
+        def arguments(name, captures, query)
           keywords = @queries.method(name).parameters.map(&:last)
-          captures.merge(period: period).slice(*keywords)
+          captures.merge(period: period_of(query), job: query["job"]).slice(*keywords)
         end
 
         def reply(env, status, body, headers = {})

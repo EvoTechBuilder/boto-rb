@@ -13,9 +13,14 @@ module Boto
         COMPONENT_KIND = "component"
         STORAGE_KIND = "storage"
         OIDC_LOGIN_KIND = "oidc-login"
+        JOB_KIND = "job"
+        STEP_KIND = "step"
         TABLE_KINDS = [REPOSITORY_KIND, MIGRATION_KIND].freeze
-        KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND, STORAGE_KIND, OIDC_LOGIN_KIND].freeze
-        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, STORAGE_KIND, OIDC_LOGIN_KIND].freeze
+        KINDS = [*Blueprint::KINDS.keys, REPOSITORY_KIND, MIGRATION_KIND, STORAGE_KIND, OIDC_LOGIN_KIND,
+                 JOB_KIND, STEP_KIND].freeze
+        NO_FIELD_KINDS = ["operation", REPOSITORY_KIND, STORAGE_KIND, OIDC_LOGIN_KIND, STEP_KIND].freeze
+        DATABASE_MESSAGE = "%<kind>s is only generated for HTTP projects with a database " \
+                           "(%<project>s uses :%<template>s)"
         # Their name is optional: `boto g storage <project>` writes the local storage, a cloud name adds its service.
         NAMELESS_KINDS = [STORAGE_KIND].freeze
         NO_STORAGE_TEMPLATES = %i[library spa].freeze
@@ -63,6 +68,8 @@ module Boto
           return component(name, args, options) if kind == COMPONENT_KIND
           return storage(name) if kind == STORAGE_KIND
           return oidc_login(name) if kind == OIDC_LOGIN_KIND
+          return job(name, args) if kind == JOB_KIND
+          return step(name) if kind == STEP_KIND
 
           Blueprint.new(kind, name: name, fields: @field_list.schema(args), namespace: namespace, layout: @layout)
         end
@@ -223,6 +230,29 @@ module Boto
           OidcLoginRequirements.new(project: @project, folder: @folder, project_gemfile: @project_gemfile)
                                .check!(provider)
           OidcLoginBlueprint.new(namespace: namespace, layout: @layout, provider: provider)
+        end
+
+        def job(name, args)
+          ensure_database_project!(JOB_KIND)
+          JobBlueprint.new(name: name, namespace: namespace, fields: @field_list.job(args), layout: @layout,
+                           requirements: job_requirements)
+        end
+
+        def step(name)
+          ensure_database_project!(STEP_KIND)
+          StepBlueprint.new(name: name, namespace: namespace, layout: @layout, requirements: job_requirements)
+        end
+
+        def job_requirements
+          JobRequirements.new(project: @project.name, gem_declared: @project_gemfile.declares?(JobRequirements::GEM),
+                              plugin_enabled: @folder.plugin_enabled?(JobRequirements::PLUGIN))
+        end
+
+        # A job's queue is a table of the project's database: only a project that stores data can have one.
+        def ensure_database_project!(kind)
+          return if Boto::Templates.database?(@project.template)
+
+          raise Error, format(DATABASE_MESSAGE, kind: kind, project: @project.name, template: @project.template)
         end
 
         def ensure_web!

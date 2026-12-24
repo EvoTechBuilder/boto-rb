@@ -254,6 +254,11 @@ of the services.
 is in the
 [monitor plan](https://github.com/EvoTechBuilder/boto-rb/blob/main/docs/plans/2026-11-30-boto-monitor.md).
 
+With the `:jobs` plugin, the `jobs` key carries the queues, the running, waiting and
+failed jobs and the batches, and the panel shows them in the Jobs tab of the service. With
+`panel_actions` (on in development, off elsewhere), the reply of the ingest can ask the
+project to retry or delete a failed job. See [Jobs]({{ '/guide/jobs/' | relative_url }}#the-jobs-tab).
+
 ## Log
 
 One JSON line per request, on `stdout` (the example is at the top of this page):

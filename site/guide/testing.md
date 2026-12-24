@@ -60,6 +60,10 @@ response = Rack::MockRequest.new(APP).get("/users/1", "HTTP_AUTHORIZATION" => "B
 assert_equal 200, response.status
 ```
 
+## Jobs in tests
+
+In the `test` environment, `perform_later` only enqueues. Include `Boto::Job::Testing` to look at the queue (`enqueued_jobs`), run it (`run_jobs`) and enqueue the run of a schedule (`travel_schedule`). See [Jobs]({{ '/guide/jobs/' | relative_url }}).
+
 ## Files in tests
 
 The `test` service of `config/storage.yml` writes to `tmp/storage`, which git ignores, and no test needs the network. `Boto::Storage.for` gives the default storage service of the booted project, or a named one with a second argument:

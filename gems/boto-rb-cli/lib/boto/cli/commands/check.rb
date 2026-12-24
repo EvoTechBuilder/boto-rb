@@ -30,9 +30,10 @@ module Boto
         private
 
         # The order of the groups is the order of the output, and each one boots the projects it needs in that order.
-        # Returns the failures of the web and storage groups (the registry that does not build, the storage rules).
+        # Returns the failures of the job, web and storage groups (the registry that does not build, the storage rules).
         def print_findings(scope)
           plugins = PluginWarnings.new(scope)
+          jobs = JobWarnings.new(scope)
           endpoints = EndpointWarnings.new(scope)
           projects = ProjectWarnings.new(scope)
           config = ConfigWarnings.new(scope)
@@ -56,12 +57,14 @@ module Boto
           print_all(config.credentials_key)
           print_all(config.env_fallback)
           print_all(plugins.oidc)
+          print_all(jobs.pool)
+          print_all(jobs.without_plugin)
           print_all(web.login_forms)
           pages = web.pages
           print_all(pages.warnings)
           audit = storage_audit(scope)
           print_all(audit.warnings)
-          pages.failures + audit.failures
+          jobs.cross_project + pages.failures + audit.failures
         end
 
         def print_all(lines)

@@ -33,6 +33,22 @@ module AccessorsShop
   class Guard < Boto::Middleware
     repository :card_repository
   end
+
+  # A plain class, with no params DSL: a host registered by another gem.
+  class Report; end
+end
+
+# A registered host and its subclass, both with declarations that stay pending.
+module AccessorsFamily
+  class CardRepository < Boto::Repository; end
+
+  class Base < Boto::Operation
+    repository :card_repository
+  end
+
+  class Child < Base
+    repository :card_store, CardRepository
+  end
 end
 
 module AccessorsOther
@@ -199,11 +215,49 @@ class AccessorsTest < Minitest::Test
     assert_operator allocated, :<=, MEASUREMENT_CEILING
   end
 
-  def test_only_operation_endpoint_and_middleware_are_hosts
-    assert_equal [Boto::Operation, Boto::Endpoint, Boto::Middleware], Boto::Repository::Accessors::HOSTS
+  def test_the_core_hosts_are_registered_and_the_list_is_frozen
+    assert_equal [Boto::Operation, Boto::Endpoint, Boto::Middleware], Boto::Repository::Accessors.hosts.first(3)
+    assert_predicate Boto::Repository::Accessors.hosts, :frozen?
+  end
+
+  def test_a_registered_class_gets_the_macro_and_resolves_on_boot
+    with_registered_hosts do
+      Boto::Repository::Accessors.register(AccessorsShop::Report)
+      AccessorsShop::Report.repository :card_repository
+      Boto::Repository::Accessors.resolve_all!(AccessorsShop)
+
+      assert_empty AccessorsShop::Report.repository_declarations
+      assert_same AccessorsShop::CardRepository, AccessorsShop::Report.new.send(:card_repository)
+    end
+  end
+
+  def test_registering_twice_does_not_duplicate
+    with_registered_hosts do
+      Boto::Repository::Accessors.register(AccessorsShop::Report)
+      Boto::Repository::Accessors.register(AccessorsShop::Report)
+
+      assert_equal 1, Boto::Repository::Accessors.hosts.count(AccessorsShop::Report)
+    end
+  end
+
+  def test_a_host_below_another_host_does_not_repeat_its_owners
+    with_registered_hosts do
+      Boto::Repository::Accessors.register(AccessorsFamily::Base)
+      owners = Boto::Repository::Accessors.owners_of(AccessorsFamily)
+
+      assert_equal [AccessorsFamily::Base, AccessorsFamily::Child], owners.sort_by(&:name)
+    end
   end
 
   private
+
+  # Restores the host list, so a registration never leaks into the other tests.
+  def with_registered_hosts
+    saved = Boto::Repository::Accessors.hosts
+    yield
+  ensure
+    Boto::Repository::Accessors.instance_variable_set(:@hosts, saved)
+  end
 
   def allocated_by
     before = GC.stat(:total_allocated_objects)

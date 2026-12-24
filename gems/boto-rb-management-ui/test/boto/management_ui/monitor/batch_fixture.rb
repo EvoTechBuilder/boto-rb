@@ -97,6 +97,54 @@ module Boto
             "duration" => { "count" => 1, "sum" => 0.52, "buckets" => buckets } }.merge(changes)
         end
 
+        def self.jobs(changes = {})
+          { "panel_actions" => true, "counts" => [job_count], "slots" => [job_slot],
+            "snapshot" => job_snapshot }.merge(changes)
+        end
+
+        def self.job_count(changes = {})
+          { "job" => "Pedidos::Jobs::SendReceipt", "queue" => "default", "completed" => 10, "failed" => 1,
+            "retried" => 2, "discarded" => 0, "duration_ms" => 1234.5 }.merge(changes)
+        end
+
+        def self.job_slot(changes = {})
+          { "queue" => "default", "slots" => 5, "busy" => 2 }.merge(changes)
+        end
+
+        def self.job_snapshot(changes = {})
+          { "at" => "2026-12-01T14:00:08Z",
+            "queues" => [{ "queue" => "default", "waiting" => 12, "oldest_seconds" => 40 }],
+            "running" => { "total" => 1, "items" => [job_running] },
+            "scheduled" => { "total" => 1, "items" => [job_scheduled] },
+            "schedules" => [{ "job" => "Pedidos::Jobs::Cleanup", "expression" => "02:00", "next_at" => nil }],
+            "failed" => { "total" => 1, "items" => [job_failed] },
+            "batches" => { "total" => 1, "items" => [job_batch] } }.merge(changes)
+        end
+
+        def self.job_running(changes = {})
+          { "id" => 1, "job" => "Pedidos::Jobs::SendReceipt", "queue" => "default", "params" => { "order" => 42 },
+            "process" => "host:123", "started_at" => "2026-12-01T14:00:00Z", "attempt" => 1 }.merge(changes)
+        end
+
+        def self.job_scheduled(changes = {})
+          { "id" => 2, "job" => "Pedidos::Jobs::SendReceipt", "queue" => "default", "params" => {},
+            "run_at" => "2026-12-01T14:05:00Z", "attempt" => 2, "kind" => "retry" }.merge(changes)
+        end
+
+        def self.job_failed(changes = {})
+          { "id" => 3, "job" => "Pedidos::Jobs::SendReceipt", "queue" => "default", "params" => {}, "attempts" => 3,
+            "finished_at" => "2026-12-01T13:59:00Z", "error_class" => "Boto::Orm::ConnectionError", "error_code" => nil,
+            "error_location" => "jobs/send_receipt.rb:12", "batch" => false }.merge(changes)
+        end
+
+        def self.job_batch(changes = {})
+          { "id" => 9, "job" => "Pedidos::Jobs::Import", "params" => {}, "status" => "running", "run" => 1,
+            "started_at" => "2026-12-01T13:58:00Z", "finished_at" => nil,
+            "steps" => [{ "name" => "read", "status" => "done", "read" => 10, "filtered" => 1, "skipped" => 0,
+                          "written" => 9, "retries" => 0, "started_at" => "2026-12-01T13:58:00Z",
+                          "finished_at" => nil, "error_class" => nil }] }.merge(changes)
+        end
+
         def self.buckets
           [10, 40, 50, 15, 3, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
         end

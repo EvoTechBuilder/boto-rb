@@ -94,6 +94,7 @@ jobs:
       RUBY_YJIT_ENABLE: ${{ matrix.yjit && '1' || '' }}
       REDIS_URL: redis://localhost:6379/15
       BOTO_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/boto_test
+      BOTO_MONITOR_TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/boto_monitor_test
       BOTO_TEST_KEYCLOAK_URL: http://127.0.0.1:8080
     steps:
       - uses: actions/checkout@v4
@@ -139,6 +140,10 @@ jobs:
           done
           docker logs keycloak
           exit 1
+
+      # The monitor's PostgreSQL suite drops its tables and migrates them, so it gets a database of its own.
+      - name: Create the monitor test database
+        run: PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE boto_monitor_test"
 
       - name: Run tests
         run: bundle exec rake test
@@ -309,7 +314,7 @@ jobs:
       - name: Build gems
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for gem in boto-rb boto-rb-telemetry boto-rb-security boto-rb-web boto-rb-ui boto-rb-redis boto-rb-swaggerui boto-rb-scalar boto-rb-data boto-rb-storage boto-rb-storage-s3 boto-rb-oauth2 boto-rb-oidc boto-rb-gateway boto-rb-management-ui boto-rb-cli; do
+          for gem in boto-rb boto-rb-telemetry boto-rb-security boto-rb-web boto-rb-ui boto-rb-redis boto-rb-swaggerui boto-rb-scalar boto-rb-data boto-rb-jobs boto-rb-storage boto-rb-storage-s3 boto-rb-oauth2 boto-rb-oidc boto-rb-gateway boto-rb-management-ui boto-rb-cli; do
             (cd "gems/$gem" && gem build "$gem.gemspec")
             test -f "gems/$gem/$gem-$version.gem" || { echo "::error::$gem is not at version $version"; exit 1; }
           done
@@ -324,7 +329,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           new_gems=""
-          for gem in boto-rb boto-rb-telemetry boto-rb-security boto-rb-web boto-rb-ui boto-rb-redis boto-rb-swaggerui boto-rb-scalar boto-rb-data boto-rb-storage boto-rb-storage-s3 boto-rb-oauth2 boto-rb-oidc boto-rb-gateway boto-rb-management-ui boto-rb-cli; do
+          for gem in boto-rb boto-rb-telemetry boto-rb-security boto-rb-web boto-rb-ui boto-rb-redis boto-rb-swaggerui boto-rb-scalar boto-rb-data boto-rb-jobs boto-rb-storage boto-rb-storage-s3 boto-rb-oauth2 boto-rb-oidc boto-rb-gateway boto-rb-management-ui boto-rb-cli; do
             if curl -sf "https://rubygems.org/api/v2/rubygems/$gem/versions/$version.json" > /dev/null; then
               echo "$gem $version is already on RubyGems; skipping"
             elif curl -sf "https://rubygems.org/api/v1/gems/$gem.json" > /dev/null; then

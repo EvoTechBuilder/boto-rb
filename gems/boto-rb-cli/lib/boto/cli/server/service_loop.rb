@@ -35,15 +35,23 @@ module Boto
 
         # The listeners are bound before the fork, so every worker inherits them. Connections never cross the fork:
         # the parent stops the apps (and runs the block) before forking, and each worker starts its own.
-        def run_workers(count:, apps: [])
+        # jobs: the BackgroundJobs that get processes of their own (nil for none); the pool runs each as a jobs process.
+        def run_workers(count:, apps: [], jobs: nil)
           @server.bind
           apps.each(&:stop)
           yield if block_given?
           pool = @worker_pool_factory.call(count: count, timeout: worker_timeout, err: @err)
-          pool.run { serve_worker(apps) }
+          pool.run(**jobs_processes(apps, jobs)) { serve_worker(apps) }
         end
 
         private
+
+        def jobs_processes(apps, jobs)
+          return {} unless jobs
+
+          { background: JobsProcess.new(server: @server, jobs:, apps:, shutdown_timeout: @shutdown_timeout, out: @out),
+            background_count: jobs.processes }
+        end
 
         # The worker takes only TERM: a terminal Ctrl-C reaches the whole group, and the supervisor passes TERM on.
         # Handling INT too would count one stop as two and cut the drain short.
