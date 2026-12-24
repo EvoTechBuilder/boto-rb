@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `boto-rb-web`: a field keeps its focus and the text being typed when an answer adds, removes or changes the tag of an element before it. The morph paired siblings by position and created again every one after the change.
 - SSE: a `subscribe` called inside the block of `stream` is closed with the stream; it stayed open after the client left (proposal 0080).
 - `boto-rb-gateway`: a repeated response header of a spa's Vite is passed on as an Array. Joined by a newline, the two `Vary` of a navigation cut the response, and the spa opened blank behind the gateway.
 
