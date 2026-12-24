@@ -7,8 +7,9 @@ module Boto
     class Server
       # The collaborators a run builds when its caller passes none: the production ones, used by `boto run` and `boto deploy`.
       module Defaults
-        SERVER = lambda do |apps_by_port, host:, monitor: nil, io_timeout: Boto::CLI::Server::DEFAULT_IO_TIMEOUT|
-          Boto::CLI::Server.new(apps_by_port, host:, monitor:, io_timeout:)
+        SERVER = lambda do |apps_by_port, host:, monitor: nil, io_timeout: Boto::CLI::Server::DEFAULT_IO_TIMEOUT,
+                            background: nil|
+          Boto::CLI::Server.new(apps_by_port, host:, monitor:, io_timeout:, background:)
         end
         WORKER_POOL = lambda do |count:, timeout:, err:|
           Boto::CLI::Server::WorkerPool.new(count:, timeout:, err:)

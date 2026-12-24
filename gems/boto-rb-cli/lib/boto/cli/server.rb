@@ -37,14 +37,16 @@ module Boto
       private_class_method :parse_io_timeout
 
       # io_timeout: seconds a client may stay silent on a connection (headers, body, keep-alive) before it is cut.
+      # background: the BackgroundJobs of this process, run inside the reactor and stopped with the drain.
       def initialize(apps_by_port, host: DEFAULT_HOST, clock: MONOTONIC_CLOCK, monitor: nil,
-                     io_timeout: DEFAULT_IO_TIMEOUT)
+                     io_timeout: DEFAULT_IO_TIMEOUT, background: nil)
         @apps_by_port = apps_by_port
         @host = host
         @io_timeout = io_timeout
         check_heartbeats!
         @clock = clock
         @monitor = monitor
+        @background = background
         @tracker = RequestTracker.new
         @listeners = []
         @bound = {}
@@ -62,15 +64,18 @@ module Boto
       def run(&)
         Async do |task|
           apps_by_port.each { |port, app| task.async { listen(app, port) } }
+          task.async { @background.run } if @background
           task.async(&) if block_given?
           task.async { @monitor.run } if @monitor
         end
       end
 
       # Stops accepting connections, then waits up to `timeout` for the requests and the SSE streams in flight.
+      # The background jobs stop at the same time, with the same timeout, and the drain waits for them too.
       # Returns true when they all finished in time; otherwise cuts the ones still running. Call it inside the reactor.
       def drain(delay:, timeout:, interrupted: NEVER)
         apps_by_port.each_value { |app| app.drain! if app.respond_to?(:drain!) }
+        stopping = stop_background(timeout:, interrupted:)
         pause(delay, interrupted)
         close_listeners
         drained = wait_for_work(timeout, interrupted)
@@ -78,10 +83,21 @@ module Boto
         stop_servers
         # The monitor's run is a reactor task, so the reactor only ends once it stops.
         @monitor&.stop
+        stopping&.wait
         drained
       end
 
+      # For a forked process that serves nothing (a jobs process): closes the listeners it inherited, so the port
+      # closes with the parent's. Unlike #drain, this server stays open in the parent.
+      def close_inherited_listeners = @listeners.each(&:close)
+
       private
+
+      def stop_background(timeout:, interrupted:)
+        return unless @background
+
+        Async { @background.stop(timeout:, interrupted:) }
+      end
 
       # An SSE stream writes only its heartbeat while idle, so a heartbeat as long as the IO timeout would cut it.
       def check_heartbeats!

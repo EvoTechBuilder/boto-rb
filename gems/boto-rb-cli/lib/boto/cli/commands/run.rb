@@ -171,15 +171,19 @@ module Boto
                                                                                 names: run_plan.frontend_names(plan, assignment.ports),
                                                                                 enabled: development_single_process?(options, env_name))
           frontends.prepare
+          jobs = job_placement(apps_by_port, options, env_name)
+          jobs.prepare
           Server::RunBanner.new(out: out).call(assignment, host: options[:host], reloading: reloading,
                                                            processes: options[:processes],
                                                            frontends: run_plan.frontend_names(plan, assignment.ports),
                                                            companions: served.ports)
           server = server_factory.call(apps_by_port, host: options[:host], monitor: reactor_monitor(env_name),
-                                                     io_timeout: options[:io_timeout])
+                                                     io_timeout: options[:io_timeout], background: jobs.inline)
           service = service_loop(server, options)
-          if options[:processes] > Server::ProcessCount::SINGLE
-            return service.run_workers(count: options[:processes], apps: apps_by_port.values) { frontends.start }
+          if jobs.workers?(options[:processes])
+            return service.run_workers(count: options[:processes], apps: apps_by_port.values, jobs: jobs.own) do
+              frontends.start
+            end
           end
 
           # The listeners open inside server.run, so the frontends start just before it: ensure stops them if it fails.
@@ -203,6 +207,11 @@ module Boto
         def frontend_setup(options)
           Server::FrontendSetup.new(root: cwd, host: options[:host], env: env, path: env.fetch("PATH", ""), err: err,
                                     client_sync_factory: client_sync_factory, vite_factory: vite_factory)
+        end
+
+        def job_placement(apps_by_port, options, env_name)
+          Server::JobPlacement.new(apps: apps_by_port.values, out: out,
+                                   single_process: development_single_process?(options, env_name))
         end
 
         # Vite and the web keys run only in development with one process: the reloading solution exists only there.
