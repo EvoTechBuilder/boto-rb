@@ -23,6 +23,8 @@ module Boto
     class << self
       # Runs the job now, in this process. A failed Result from perform raises Failed.
       def perform_now(**params)
+        raise Jobs::Error, "#{name} runs by steps: use boto job run or the queue" if batch?
+
         values = job_params.coerce(params, job: name)
         outcome(new.perform(**values))
       end

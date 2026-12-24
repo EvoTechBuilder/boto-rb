@@ -45,13 +45,7 @@ module Boto
 
       def with_rule(rule) = self.class.new([*@rules, rule])
 
-      def matches?(rule, error) = rule.targets.any? { |target| target_matches?(target, error) }
-
-      def target_matches?(target, error)
-        return error.is_a?(target) unless target.is_a?(Symbol)
-
-        error.is_a?(Failed) && error.code == target
-      end
+      def matches?(rule, error) = ErrorTargets.match_any?(rule.targets, error)
 
       def backoff(wait, attempt) = [wait * (2**(attempt - 1)), MAX_WAIT].min
 
@@ -67,16 +61,7 @@ module Boto
         raise ArgumentError, "wait must be a number >= 0"
       end
 
-      def validate_targets(targets)
-        raise ArgumentError, "at least one exception class or failure code is required" if targets.empty?
-        raise ArgumentError, "targets must be exception classes or Symbols" unless targets.all? { valid_target?(it) }
-
-        targets.freeze
-      end
-
-      def valid_target?(target)
-        target.is_a?(Symbol) || (target.is_a?(Class) && target <= Exception)
-      end
+      def validate_targets(targets) = ErrorTargets.validate(targets)
     end
   end
 end
