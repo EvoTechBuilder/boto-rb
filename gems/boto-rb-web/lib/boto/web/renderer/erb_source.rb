@@ -107,9 +107,14 @@ module Boto
           inputs = directives(tag).select { it.kind == :property }.map { "#{it.name.to_sym.inspect} => (#{it.source})" }
           extra = content ? ", #{content}" : ""
           "<%= child(#{tag.name.inspect}, { #{[*inputs, *model_input(tag)].join(', ')} }, " \
-            "#{attrs_code([*event_parts(tag), *locals_part(tag), *model_attrs(tag)])}, " \
+            "#{attrs_code([*event_parts(tag), *locals_part(tag), *track_part(tag), *model_attrs(tag)])}, " \
             "#{slot_code(tag)}#{extra}) %>"
         end
+
+        # The key of a component in an each, so its own state follows its item and not its position.
+        def track_part(tag) = directives(tag).select { it.kind == :track }.map { track_attr(it) }
+
+        def track_attr(dir) = "Boto::Web::Html.attr(\"data-key\", (#{dir.source}))"
 
         # The bound model goes in with the props, under the child's model name: the child builds it as its state.
         def model_input(tag)
@@ -200,7 +205,7 @@ module Boto
             case dir.kind
             when :property then [property_part(dir)]
             when :attribute then ["Boto::Web::Html.attr(#{dir.name.inspect}, (#{dir.source}))"]
-            when :track then ["Boto::Web::Html.attr(\"data-key\", (#{dir.source}))"]
+            when :track then [track_attr(dir)]
             when :model then model_parts(dir, statics)
             else []
             end

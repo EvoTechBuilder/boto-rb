@@ -227,6 +227,10 @@ end
 
 When the parent changes `label` in the browser, the child re-renders at once and the server receives a refresh with the new prop. The child never assigns to the parent's state: it only receives the prop.
 
+- **Default:** `prop :tone, String, default: "neutral"` is the value when the tag does not pass the prop. Without `default:`, it is `nil`.
+- **Literal or expression:** `tone="warning"` passes the text, coerced by the type of the prop; `[tone]="order.tone"` passes an expression of the parent. A literal that the type refuses stops the boot, with the file and the line.
+- **Only props arrive:** the component draws its own elements, so an attribute that is not a prop (`class`, `aria-label`) reaches none of them. `boto check` warns with the file and the line.
+
 A child can also appear in a row the browser rendered, such as an `each` that gets one more item. Its tag arrives empty, with no snapshot: the runtime asks the server for it (the server checks the class against the templates and coerces the props), fills the tag with the child's HTML and mounts it.
 
 | Piece | View | Component | What it is for |
@@ -651,7 +655,7 @@ function apply(el) {
 
 - **Enter and leave:** `animate.enter="class"` and `animate.leave="class"`. The value is a list of classes, so a ready-made animation or Tailwind classes both work. The runtime waits for the transition to end before removing the element, including when the server is the one removing it.
 - **Ready-made:** `fade-in`, `fade-out`, `slide-in`, `slide-out`, `scale-in`, `scale-out` and `shake`, in the CSS that ships with the gem.
-- **Lists:** with `[track]`, inserting, removing and reordering animate on their own (FLIP).
+- **Lists:** with `[track]`, inserting, removing and reordering animate on their own (FLIP). On a component's tag, `[track]` also keeps the component's own state with its item.
 
 ```erb
 <ul data-test="cart-items">
@@ -821,6 +825,72 @@ gem "boto-ui-acme"
 - **Hooks:** a kit's hook is named with the kit in front, `hook="acme/autosize"`, and the module is served at `/boto-web/hooks/acme/autosize.js`. The file is `src/assets/hooks/autosize.js` in the gem. The project's own hooks keep their plain names.
 - **CSS:** the kit's `application.css` goes into the project's CSS. Without Tailwind it comes first, so the project's rules override it; with Tailwind it comes after `@import "tailwindcss"`, and the kit's folder is scanned as a `@source`. A kit that uses Tailwind classes in a project without `tailwindcss-ruby` stops the boot, with the way to add it.
 - **Collision:** two components with the same tag, from two kits or from a kit and the project, stop the boot with both classes and both gems named. `boto check` shows the kits of each web project in one line (`ui kits: acme (boto-ui-acme, prefix ui)`) and fails on a collision.
+
+### The official kit
+
+The `boto-rb-ui` gem is the official kit: the kit `:core`, with the prefix `ui`. Declare it in the project's `Gemfile` and run `boto bundle`. Its CSS joins the project's CSS and the `ui-dialog` works in the templates, with no configuration. The gem depends on `boto-rb-web`, which a web project already declares:
+
+```ruby
+gem "boto-rb-ui"
+```
+{: data-file="apps/painel/Gemfile" }
+
+Most of the kit is classes, not components, because each component is a root with state and its own snapshot, which is the right price for a dialog and the wrong one for a button. The classes go on the native elements, work in the view, the component, the layout and the form helpers, take `(click)`, `[disabled]` and `aria-*` like any tag, and cost nothing per request:
+
+| Class | Element | `data-variant` |
+| --- | --- | --- |
+| `ui-button` | `<button>` or `<a>` | `outline`, `ghost`, `destructive`; `data-size="sm"` |
+| `ui-badge` | `<span>` | `outline`, `destructive` |
+| `ui-alert` | `<div>` | `destructive` |
+| `ui-card` | any block | |
+| `ui-table` | `<table>` | |
+| `ui-field` | a block with a label, a field and an error | |
+| `ui-input` | `<input>`, `<textarea>`, `<select>` | |
+
+Without a `data-variant`, the default look applies. The `ui-input` takes the error border from the `aria-invalid` that `f.input` already writes, and the `f.error` gets its color inside the `ui-field`:
+
+```erb
+<%= form :dish, submit: :save do |f| %>
+  <%= f.errors class: "ui-alert", "data-variant": "destructive" %>
+  <div class="ui-field">
+    <%= f.label :price, "Preço" %>
+    <%= f.input :price, class: "ui-input" %>
+    <%= f.error :price %>
+  </div>
+  <%= f.submit "Salvar", class: "ui-button" %>
+<% end %>
+```
+{: data-file="apps/painel/src/views/dishes/new.html.erb" }
+
+`ui-dialog` is the only component, because it is the only one with behavior:
+
+```erb
+<button type="button" class="ui-button" (click)="confirming = true">Excluir</button>
+
+<ui-dialog [(model)]="confirming" title="Excluir o prato?">
+  <p>Isso não pode ser desfeito.</p>
+  <button type="button" class="ui-button" data-variant="destructive" (click)="destroy">Excluir</button>
+</ui-dialog>
+```
+{: data-file="apps/painel/src/views/orders/index.html.erb" }
+
+- **`[(model)]`** binds the dialog to a state of the view: `true` opens it, `false` closes it, and Esc writes `false`.
+- **`title`** is the visible title and the accessible name.
+- It is the native `<dialog>` opened with `showModal()`, so the browser keeps the focus inside it, gives the focus back when it closes, and handles Esc and the inert background.
+
+The colors and the radius are tokens, so a project changes the look in its own CSS:
+
+```css
+:root {
+  --ui-primary: #0f766e;
+  --ui-radius: 0.25rem;
+}
+```
+{: data-file="apps/painel/src/assets/application.css" }
+
+- **Tokens:** `--ui-background`, `--ui-foreground`, `--ui-muted-foreground` (secondary text), `--ui-border`, `--ui-primary`, `--ui-primary-foreground`, `--ui-destructive`, `--ui-destructive-foreground` and `--ui-radius`.
+- **Dark theme:** with `<html data-theme="dark">`. A token changed in `:root` applies to both themes; to give the dark theme another value, change the token in `[data-theme="dark"]` too.
+- **The project always wins:** the kit's rules sit in `@layer components`. The project's CSS outside a layer overrides them, and with Tailwind the utilities override them too.
 
 ### Fields grouped with a kit
 
@@ -1046,5 +1116,6 @@ The previous page class is gone. A page that used it becomes an endpoint and a v
 - a `client def` outside the subset;
 - a Tailwind class built by interpolation;
 - a state with the name of a secret;
+- an attribute on a component's tag that is not one of its props, with file and line;
 - a view or a component that uses `subscribe` in a project without `:pubsub`;
 - a file at the top of `src/assets/` that is not served (see [Images and fonts](#images-and-fonts)).

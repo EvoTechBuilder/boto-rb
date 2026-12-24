@@ -14,6 +14,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto client`: an operation with `socket` gets a typed `connect`, over the new `src/api/boto/sockets.ts`, which every spa now has: run `boto client` after the upgrade, or `boto check` reports the client as outdated. A spa generated before also needs `ws: true` and `rewriteWsOrigin: true` in the proxy of its `vite.config.ts` (proposal 0080).
 - `boto-rb-management-ui`: the Streams tab also shows for an app that only has WebSockets (proposal 0080).
 - An error raised in the block of an SSE stream or of a WebSocket reaches the `:telemetry`, grouped with the other errors, and its log line has the backtrace (proposal 0080).
+- `boto check` warns about an attribute on a component's tag that is not one of its props (`class`, `aria-label`...): it reaches no element.
+- `boto-rb-ui`: the official UI kit, a new gem. It has `ui-*` classes (button, badge, alert, card, table, field, input) and the `ui-dialog` component, with CSS tokens and a dark theme (proposal 0083).
 
 ### Changed
 
@@ -21,6 +23,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `boto-rb-web`: `prop` takes `default:`, as proposal 0069 said. It raised `ArgumentError`, so the kit written by `boto plugin new --ui` did not load.
+- `boto-rb-web`: a plain attribute that names a prop reaches the component (`<ui-button variant="ghost">`), coerced by the prop's type; it was dropped in silence and only `[variant]="'ghost'"` worked. A value the type refuses now stops the boot with the file and the line.
+- `boto-rb-web`: `[track]` on a component's tag keeps the component with its item. When the list changed, the component's own state stayed in the position and went to another item.
+- `boto-rb-web`: a component can be inside another of the same tag (a card in a card); the boot stopped with "has no closing tag".
+- `boto-rb-web`: a `<dialog>` opened with `showModal` stays open when the view redraws.
+- `boto-rb-web`: `Boto::Component.render` finds the template of a kit's component, and renders the tags of the kits the project declares.
 - `boto-rb-web`: a field keeps its focus and the text being typed when an answer adds, removes or changes the tag of an element before it. The morph paired siblings by position and created again every one after the change.
 - SSE: a `subscribe` called inside the block of `stream` is closed with the stream; it stayed open after the client left (proposal 0080).
 - `boto-rb-gateway`: a repeated response header of a spa's Vite is passed on as an Array. Joined by a newline, the two `Vary` of a navigation cut the response, and the spa opened blank behind the gateway.

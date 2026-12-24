@@ -14,9 +14,10 @@ module Boto
         definition.selector = name
       end
 
-      def prop(name, type, required: false, **constraints)
-        definition.add_input(Definition::Input.new(name:, type: Boto::Types.build(type, **constraints),
-                                                   declared_type: type, required:))
+      # default: is the value of a prop the tag does not pass.
+      def prop(name, type, required: false, default: nil, **constraints)
+        definition.add_input(Definition::Input.build(name:, type: Boto::Types.build(type, **constraints),
+                                                     declared_type: type, required:, default:))
         define_method(name) { @inputs[name] }
       end
 
@@ -95,9 +96,10 @@ module Boto
 
       def coerce_inputs(given)
         definition.inputs.values.to_h do |input|
-          raise ArgumentError, "missing prop: #{input.name}" if input.required && !given.key?(input.name)
+          next [input.name, input.coerce(given[input.name])] if given.key?(input.name)
+          raise ArgumentError, "missing prop: #{input.name}" if input.required
 
-          [input.name, input.coerce(given[input.name])]
+          [input.name, input.default]
         end
       end
     end

@@ -1,0 +1,28 @@
+<main data-test="kit-tags-page">
+  <div data-test="literal"><tk-tag tone="warning" solid="true">Atenção</tk-tag></div>
+  <div data-test="default"><tk-tag>Neutro</tk-tag></div>
+
+  <button data-test="show-extra" (click)="extra = true">Mostrar</button>
+  <% if extra %>
+    <div data-test="extra"><tk-tag tone="warning">Extra</tk-tag></div>
+    <div data-test="extra-default"><tk-tag>Extra neutro</tk-tag></div>
+  <% end %>
+
+  <tk-card [title]="'Fora'">
+    <tk-card [title]="'Dentro'"><p data-test="inner">Dentro: <%= count %></p></tk-card>
+    <p data-test="after-inner">Depois: <%= count %></p>
+  </tk-card>
+
+  <button data-test="drop-first" (click)="drop_first">Tirar o primeiro</button>
+  <div data-test="tracked">
+    <% names.each do |name| %>
+      <boto-card [track]="name" [title]="name"></boto-card>
+    <% end %>
+  </div>
+
+  <button data-test="open-native" hook="open_dialog">Abrir</button>
+  <dialog id="native" data-test="native">
+    <p data-test="native-count">Total: <%= count %></p>
+    <button data-test="bump" (click)="bump">Mais um</button>
+  </dialog>
+</main>

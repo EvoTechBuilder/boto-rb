@@ -26,7 +26,8 @@ gem "rubocop", "~> 1.93", require: false
 gem "rubocop-minitest", "~> 0.41", require: false
 gem "rubocop-performance", "~> 1.27", require: false
 
-# The e2e fixture's shop project (gems/boto-rb-web/test/e2e/fixture) uses this test-only UI kit; the group is the one boto bundle gives a project.
+# The e2e fixture's shop project (gems/boto-rb-web/test/e2e/fixture) uses the official UI kit and this test-only one; the group is the one boto bundle gives a project.
 group :boto_project_shop do
+  gem "boto-rb-ui", path: "gems/boto-rb-ui"
   gem "boto-ui-testkit", path: "gems/boto-rb-web/test/support/kits/boto-ui-testkit"
 end

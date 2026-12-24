@@ -70,7 +70,7 @@ Escolhidos no `boto add <template>`:
   `src/assets/application.css` (entra no CSS do projeto; com Tailwind, com
   `@source` da pasta do kit); só valem no projeto cujo grupo
   `boto_project_<nome>` do Bundler declara a gem (`ProjectLayout#bundle_group`),
-  e seletor repetido para o boot; templates `.html.erb` compilados (Prism) para JS no subconjunto
+  e seletor repetido para o boot; o kit oficial é a `boto-rb-ui` (kit `:core`, prefixo `ui`): classes CSS `ui-*` em `@layer components`, tokens `--ui-*` e só um componente, `ui-dialog`; templates `.html.erb` compilados (Prism) para JS no subconjunto
   que o navegador roda (`/` e `%` só entre inteiros, por `R.div`/`R.mod`;
   `csrf_token` lê a `<meta name="csrf-token">`), o resto vira bloco
   renderizado no servidor; `Boto::Helper` com `client def`. Snapshot assinado (HMAC-SHA256, subchave
@@ -439,6 +439,7 @@ boto/
 │   ├── boto-rb-telemetry/ # plugin :telemetry (agente do monitor e log JSON)
 │   ├── boto-rb-management-ui/ # painel e monitor (companion do boto run; serviço próprio em produção)
 │   ├── boto-rb-web/      # views com estado do template web (runtime JS em assets/boto-web/, e2e em test/e2e/)
+│   ├── boto-rb-ui/       # kit de UI oficial: classes ui-* e o ui-dialog (sobre a boto-rb-web)
 │   ├── boto-rb-oauth2/   # cliente OAuth 2.0: HttpClient (Async), autorização com PKCE, Profile, :oauth2_clients, FakeServer
 │   ├── boto-rb-oidc/     # plugin :oidc e helper oidc, estratégia :oidc do :auth, discovery, JWKS, id_token, FakeProvider
 │   ├── boto-rb-jobs/     # plugin :jobs, Boto::Job, fila no banco do projeto, horário fixo e lotes retomáveis
@@ -1026,8 +1027,9 @@ planos em `docs/plans/`.
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
 - **Sem versão ainda (CHANGELOG, Unreleased)**: WebSocket no endpoint
-  (proposta 0080 e a emenda da revisão, planos concluídos) e os jobs em
-  segundo plano (proposta 0082, plano concluído: `boto-rb-jobs`).
+  (proposta 0080 e a emenda da revisão, planos concluídos), os jobs em
+  segundo plano (proposta 0082, plano concluído: `boto-rb-jobs`) e o kit de
+  UI oficial (proposta 0083, plano concluído: `boto-rb-ui`).
 - **Em andamento**: o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma

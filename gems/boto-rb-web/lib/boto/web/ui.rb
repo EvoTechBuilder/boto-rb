@@ -66,6 +66,9 @@ module Boto
           registry.values
         end
 
+        # The loaded kit a component class belongs to, or nil for a project's own.
+        def kit_of(klass) = registry.values.find { it.owns?(klass) }
+
         # The kits whose gem the Bundler group declares (the project's boto_project_<name> group).
         def for_project(group, kits:, dependencies: -> { Bundler.definition.dependencies })
           return [] unless defined?(Bundler)

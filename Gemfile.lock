@@ -107,6 +107,12 @@ PATH
       boto-rb (= 3.1.0)
 
 PATH
+  remote: gems/boto-rb-ui
+  specs:
+    boto-rb-ui (3.1.0)
+      boto-rb-web (= 3.1.0)
+
+PATH
   remote: gems/boto-rb-web/test/support/kits/boto-ui-testkit
   specs:
     boto-ui-testkit (0.0.0)
@@ -345,6 +351,7 @@ DEPENDENCIES
   boto-rb-storage-s3!
   boto-rb-swaggerui!
   boto-rb-telemetry (>= 0, = 3.1.0)!
+  boto-rb-ui!
   boto-rb-web!
   boto-ui-testkit!
   minitest (~> 6.0)
@@ -388,6 +395,7 @@ CHECKSUMS
   boto-rb-storage-s3 (3.1.0)
   boto-rb-swaggerui (3.1.0)
   boto-rb-telemetry (3.1.0)
+  boto-rb-ui (3.1.0)
   boto-rb-web (3.1.0)
   boto-ui-testkit (0.0.0)
   bundler (4.0.20) sha256=7978a8ac648767f5e635bc522445b79e80a52b907a39a36c2d8085ed6bc762ae

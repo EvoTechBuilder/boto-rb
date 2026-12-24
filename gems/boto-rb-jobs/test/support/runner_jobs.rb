@@ -26,7 +26,8 @@ module RunnerTestJobs
   end
 
   class Retrying < Boto::Job
-    retry_on TestError, attempts: 3, wait: 1
+    # Long enough for a test to see the wait: the clock of the database counts whole seconds.
+    retry_on TestError, attempts: 3, wait: 60
 
     def perform(**) = RunnerTestJobs.run_hook(:retrying)
   end

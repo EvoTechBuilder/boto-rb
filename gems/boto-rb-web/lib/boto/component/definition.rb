@@ -27,7 +27,13 @@ module Boto
 
       # An input is optional by default: a missing optional input is nil. Like a state, it keeps the
       # schema instances a parent passes from its own state.
-      Input = Data.define(:name, :type, :declared_type, :required) do
+      # The default is coerced once, when the class loads, and frozen: every instance shares it.
+      Input = Data.define(:name, :type, :declared_type, :required, :default) do
+        def self.build(default: nil, **)
+          input = new(default: nil, **)
+          default.nil? ? input : input.with(default: input.coerce(default).freeze)
+        end
+
         def coerce(value)
           return nil if value.nil? && !required
           return value if Definition.schema_typed?(declared_type, value)

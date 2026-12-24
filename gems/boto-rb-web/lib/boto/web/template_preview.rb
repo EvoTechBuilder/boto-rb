@@ -12,14 +12,24 @@ module Boto
       BOTOFILE = "Botofile"
 
       def self.render(instance)
-        namespace = project_namespace(instance.class)
-        helpers = Runtime.project_helpers(namespace)
-        locator = TemplateLocator.new(project_layout(instance.class))
-        snapshot = Snapshot.new(key: SecureRandom.bytes(KEY_BYTES), ttl: Settings::DEFAULT_SNAPSHOT_TTL)
-        Renderer.new(snapshot:, registry: Registry.from_namespace(namespace, locator:),
-                     scope: ->(klass) { ScopedCss.attribute(klass, locator) },
-                     helpers: helpers.modules, client_helper_names: helpers.client_helper_names).render(instance)
+        kit = UI.kit_of(instance.class)
+        # A kit's component has no project around it: only the kit's own components are in reach.
+        namespace = kit ? Module.new : project_namespace(instance.class)
+        layout = project_layout(instance.class) unless kit
+        kits = kit ? [kit] : project_kits(layout)
+        renderer(namespace, TemplateLocator.new(layout, kits:), kits).render(instance)
       end
+
+      def self.renderer(namespace, locator, kits)
+        helpers = Runtime.project_helpers(namespace)
+        snapshot = Snapshot.new(key: SecureRandom.bytes(KEY_BYTES), ttl: Settings::DEFAULT_SNAPSHOT_TTL)
+        Renderer.new(snapshot:, registry: Registry.from_namespace(namespace, locator:, kits:),
+                     scope: ->(klass) { ScopedCss.attribute(klass, locator) },
+                     helpers: helpers.modules, client_helper_names: helpers.client_helper_names)
+      end
+
+      # The kits the project's Gemfile declares, as in the boot.
+      def self.project_kits(layout) = layout ? UI.for_project(layout.bundle_group, kits: UI.load) : []
 
       # The layout of the project whose folder holds the class's file, found through the Botofile above it; nil
       # outside a solution (the gem's own fixtures), where templates sit next to the .rb.
@@ -52,7 +62,7 @@ module Boto
         root = klass.name.split(NAMESPACE_SEPARATOR).first
         root == klass.name ? Object : Object.const_get(root)
       end
-      private_class_method :project_namespace, :project_layout, :botofile_above
+      private_class_method :renderer, :project_kits, :project_namespace, :project_layout, :botofile_above
     end
   end
 end

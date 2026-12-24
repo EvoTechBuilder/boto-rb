@@ -227,6 +227,10 @@ end
 
 Quando o pai muda `label` no navegador, o filho renderiza de novo na hora e o servidor recebe um refresh com a prop nova. O filho nunca atribui ao estado do pai: ele só recebe a prop.
 
+- **Default:** `prop :tone, String, default: "neutral"` é o valor quando a tag não passa a prop. Sem `default:`, é `nil`.
+- **Literal ou expressão:** `tone="warning"` passa o texto, coagido pelo tipo da prop; `[tone]="order.tone"` passa uma expressão do pai. Um literal que o tipo recusa para o boot, com o arquivo e a linha.
+- **Só as props chegam:** o componente desenha os próprios elementos, então um atributo que não é prop (`class`, `aria-label`) não chega a nenhum deles. O `boto check` avisa com o arquivo e a linha.
+
 Um filho também pode aparecer numa linha que o navegador renderizou, como um `each` que ganhou mais um item. A tag chega vazia, sem snapshot: o runtime pede ao servidor (o servidor confere a classe com os templates e coage as props), preenche a tag com o HTML do filho e o monta.
 
 | Peça | View | Componente | Para que serve |
@@ -651,7 +655,7 @@ function apply(el) {
 
 - **Entrar e sair:** `animate.enter="classe"` e `animate.leave="classe"`. O valor é uma lista de classes, então uma animação pronta ou classes do Tailwind funcionam. O runtime espera a transição terminar antes de remover o elemento, inclusive quando é o servidor que o remove.
 - **Prontas:** `fade-in`, `fade-out`, `slide-in`, `slide-out`, `scale-in`, `scale-out` e `shake`, no CSS que vem com a gem.
-- **Listas:** com `[track]`, inserir, remover e reordenar animam sozinhos (FLIP).
+- **Listas:** com `[track]`, inserir, remover e reordenar animam sozinhos (FLIP). Na tag de um componente, o `[track]` também mantém o estado próprio dele junto do item.
 
 ```erb
 <ul data-test="cart-items">
@@ -821,6 +825,72 @@ gem "boto-ui-acme"
 - **Hooks:** o hook de um kit leva o nome do kit na frente, `hook="acme/autosize"`, e o módulo é servido em `/boto-web/hooks/acme/autosize.js`. Na gem, o arquivo é `src/assets/hooks/autosize.js`. Os hooks do projeto mantêm o nome simples.
 - **CSS:** o `application.css` do kit entra no CSS do projeto. Sem Tailwind, vem primeiro, então as regras do projeto o sobrescrevem; com Tailwind, vem depois do `@import "tailwindcss"`, e a pasta do kit entra como `@source`. Um kit que usa classes do Tailwind num projeto sem a `tailwindcss-ruby` para o boot, com o jeito de ligá-la.
 - **Colisão:** dois componentes com a mesma tag, de dois kits ou de um kit e do projeto, param o boot, com as duas classes e as duas gems nomeadas. O `boto check` mostra os kits de cada projeto web numa linha (`ui kits: acme (boto-ui-acme, prefix ui)`) e falha numa colisão.
+
+### O kit oficial
+
+A gem `boto-rb-ui` é o kit oficial: o kit `:core`, com o prefixo `ui`. Declare-a no `Gemfile` do projeto e rode `boto bundle`. O CSS dela entra no CSS do projeto, e o `ui-dialog` passa a funcionar nos templates, sem configuração. A gem depende da `boto-rb-web`, que um projeto web já declara:
+
+```ruby
+gem "boto-rb-ui"
+```
+{: data-file="apps/painel/Gemfile" }
+
+A maior parte do kit são classes, e não componentes, porque cada componente é uma raiz com estado e snapshot próprio, que é o preço certo para um diálogo e o errado para um botão. As classes vão no elemento nativo, valem na view, no componente, no layout e nos helpers de formulário, aceitam `(click)`, `[disabled]` e `aria-*` como qualquer tag, e não custam nada por request:
+
+| Classe | Elemento | `data-variant` |
+| --- | --- | --- |
+| `ui-button` | `<button>` ou `<a>` | `outline`, `ghost`, `destructive`; `data-size="sm"` |
+| `ui-badge` | `<span>` | `outline`, `destructive` |
+| `ui-alert` | `<div>` | `destructive` |
+| `ui-card` | qualquer bloco | |
+| `ui-table` | `<table>` | |
+| `ui-field` | um bloco com label, campo e erro | |
+| `ui-input` | `<input>`, `<textarea>`, `<select>` | |
+
+Sem `data-variant`, vale o visual padrão. O `ui-input` ganha a borda de erro pelo `aria-invalid` que o `f.input` já escreve, e o `f.error` ganha a cor dentro do `ui-field`:
+
+```erb
+<%= form :dish, submit: :save do |f| %>
+  <%= f.errors class: "ui-alert", "data-variant": "destructive" %>
+  <div class="ui-field">
+    <%= f.label :price, "Preço" %>
+    <%= f.input :price, class: "ui-input" %>
+    <%= f.error :price %>
+  </div>
+  <%= f.submit "Salvar", class: "ui-button" %>
+<% end %>
+```
+{: data-file="apps/painel/src/views/dishes/new.html.erb" }
+
+O `ui-dialog` é o único componente, porque é o único com comportamento:
+
+```erb
+<button type="button" class="ui-button" (click)="confirming = true">Excluir</button>
+
+<ui-dialog [(model)]="confirming" title="Excluir o prato?">
+  <p>Isso não pode ser desfeito.</p>
+  <button type="button" class="ui-button" data-variant="destructive" (click)="destroy">Excluir</button>
+</ui-dialog>
+```
+{: data-file="apps/painel/src/views/orders/index.html.erb" }
+
+- **`[(model)]`** liga o diálogo a um state da view: `true` abre, `false` fecha, e o Esc grava `false`.
+- **`title`** é o título visível e o nome acessível.
+- É o `<dialog>` nativo aberto com `showModal()`, então o navegador mantém o foco dentro dele, devolve o foco ao fechar e cuida do Esc e do fundo inerte.
+
+As cores e o raio são tokens, então o projeto muda o visual no próprio CSS:
+
+```css
+:root {
+  --ui-primary: #0f766e;
+  --ui-radius: 0.25rem;
+}
+```
+{: data-file="apps/painel/src/assets/application.css" }
+
+- **Tokens:** `--ui-background`, `--ui-foreground`, `--ui-muted-foreground` (texto secundário), `--ui-border`, `--ui-primary`, `--ui-primary-foreground`, `--ui-destructive`, `--ui-destructive-foreground` e `--ui-radius`.
+- **Tema escuro:** com `<html data-theme="dark">`. Um token trocado no `:root` vale nos dois temas; para o escuro ter outro valor, troque o token em `[data-theme="dark"]` também.
+- **O projeto vence sempre:** as regras do kit ficam em `@layer components`. O CSS do projeto fora de camada as sobrescreve, e com Tailwind as utilities também.
 
 ### Campos agrupados com um kit
 
@@ -1046,5 +1116,6 @@ A classe de página da versão anterior saiu. Uma página que a usava vira um en
 - um `client def` fora do subconjunto;
 - uma classe do Tailwind montada por interpolação;
 - um state com o nome de um segredo;
+- um atributo na tag de um componente que não é uma prop dele, com arquivo e linha;
 - uma view ou um componente que usa `subscribe` num projeto sem `:pubsub`;
 - um arquivo no primeiro nível de `src/assets/` que não é servido (veja [Imagens e fontes](#imagens-e-fontes)).

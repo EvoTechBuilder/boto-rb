@@ -1,0 +1,33 @@
+<main data-test="ui-page">
+  <p data-test="state"><%= confirming ? "aberto" : "fechado" %></p>
+  <button type="button" class="ui-button" data-test="open" (click)="confirming = true">Excluir</button>
+  <button type="button" class="ui-button ui-wide" data-test="wide">Largo</button>
+  <button type="button" class="ui-button" data-test="hidden" hidden>Escondido</button>
+
+  <ui-dialog [(model)]="confirming" title="Excluir o prato?">
+    <p data-test="count">Total: <%= count %></p>
+    <button type="button" class="ui-button" data-variant="outline" data-test="bump" (click)="bump">Mais um</button>
+    <button type="button" class="ui-button" data-variant="destructive" data-test="destroy" (click)="destroy">Excluir</button>
+  </ui-dialog>
+
+  <%= form :dish, submit: :save do |f| %>
+    <div class="ui-field">
+      <%= f.label :name, "Nome" %>
+      <%= f.input :name, class: "ui-input" %>
+      <%= f.error :name %>
+    </div>
+    <div class="ui-field">
+      <%= f.label :quantity, "Quantidade" %>
+      <%= f.input :quantity, class: "ui-input" %>
+    </div>
+    <div class="ui-field">
+      <%= f.label :price, "Preço" %>
+      <%= f.input :price, class: "ui-input" %>
+    </div>
+    <div class="ui-field">
+      <%= f.label :category, "Categoria" %>
+      <%= f.select :category, CATEGORIES, prompt: "Escolha", class: "ui-input" %>
+    </div>
+    <%= f.submit "Salvar", class: "ui-button" %>
+  <% end %>
+</main>
