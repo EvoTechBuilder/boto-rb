@@ -63,12 +63,15 @@ module Boto
         nil
       end
 
+      # A second call only shortens the wait of the first: an impatient second signal passes timeout: 0.
       def stop(timeout:)
+        deadline = @clock.call + timeout
+        @deadline = [@deadline, deadline].compact.min
+        @wakeups.push(WAKE)
         return if stopping?
 
         @stopping = true
-        @wakeups.push(WAKE)
-        wait_until(@clock.call + timeout) { !@cycling && @in_flight.empty? }
+        wait_until(-> { @deadline }) { !@cycling && @in_flight.empty? }
         interrupt_remaining
         @heartbeat&.stop(join: JOIN_LIMIT)
         nil
@@ -154,7 +157,8 @@ module Boto
       def interrupt_remaining
         entries = @in_flight.entries
         entries.each { cancel(it.task) }
-        wait_until(@clock.call + INTERRUPT_WAIT) { entries.all? { it.task.finished? } }
+        limit = @clock.call + INTERRUPT_WAIT
+        wait_until(-> { limit }) { entries.all? { it.task.finished? } }
         entries.each { release(it.record) if it.task.finished? }
       end
 
@@ -167,7 +171,7 @@ module Boto
         loop do
           return true if yield
 
-          remaining = deadline - @clock.call
+          remaining = deadline.call - @clock.call
           return false if remaining <= 0
 
           handle(@wakeups.pop(timeout: [remaining, @poll].min))

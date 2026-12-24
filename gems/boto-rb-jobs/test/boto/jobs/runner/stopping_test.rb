@@ -81,6 +81,23 @@ module RunnerStoppingTests
     assert_predicate runner, :stopping?
   end
 
+  def test_a_second_stop_cuts_the_wait_of_the_first
+    RunnerTestJobs.hook = ->(_name) { wait_for { @released } }
+    id = enqueue
+    runner = build_runner
+
+    scenario(deadline: 3) do |task|
+      running(runner) do
+        wait_for { !runner.idle? }
+        first = task.async { runner.stop(timeout: 60) }
+        runner.stop(timeout: 0)
+        first.wait
+      end
+    end
+
+    assert_equal "queued", row(id)["status"]
+  end
+
   def test_a_lost_job_is_interrupted_and_nothing_is_written
     RunnerTestJobs.hook = lambda do |_name|
       @pool.execute("UPDATE boto_jobs SET owner = 'thief' WHERE owner IS NOT NULL", [])
