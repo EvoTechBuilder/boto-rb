@@ -14,6 +14,8 @@ aprovados.
 - Escreva sempre a proposta com a skill `propose-api` e espere a aprovação,
   mesmo que o desenho já tenha sido discutido na conversa. Só pule a
   proposta se o usuário pedir isso para aquela feature.
+- Com a proposta aprovada, crie a branch da feature com a skill
+  `pull-request`, antes do plano e do primeiro commit.
 - O plano só é escrito depois da proposta aprovada, e aponta para ela.
 
 ## 2. Planejar
@@ -71,4 +73,5 @@ Mostre o plano e espere a aprovação do usuário.
 - Marque o plano como concluído.
 - Use a skill `sync-claude-context` para atualizar o `CLAUDE.md` e conferir
   as skills, rules e agentes de `.claude/`.
+- Abra o PR com a skill `pull-request`.
 - Resuma em português o que foi entregue e o que ficou pendente.

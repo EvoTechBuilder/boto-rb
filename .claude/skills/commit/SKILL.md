@@ -36,4 +36,5 @@ description: Use para criar qualquer commit no repositório do Boto. Segue Conve
    descriptografadas. O `credentials.yml.enc` pode entrar.
 5. Um commit por mudança lógica. Na skill `implement-feature`, isso significa
    um commit por task.
-6. Não faça push sem o usuário pedir.
+6. Não faça push sem o usuário pedir. As skills `pull-request` e `release` já
+   incluem o push delas.
