@@ -1,5 +1,6 @@
 # Kit de UI oficial
 
+Status: concluído (2026-12-24).
 Proposta: [0083](../proposals/0083-official-ui-kit.md).
 
 **Objetivo:** entregar a gem `boto-rb-ui`, com classes CSS para as peças que só

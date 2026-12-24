@@ -826,6 +826,72 @@ gem "boto-ui-acme"
 - **CSS:** the kit's `application.css` goes into the project's CSS. Without Tailwind it comes first, so the project's rules override it; with Tailwind it comes after `@import "tailwindcss"`, and the kit's folder is scanned as a `@source`. A kit that uses Tailwind classes in a project without `tailwindcss-ruby` stops the boot, with the way to add it.
 - **Collision:** two components with the same tag, from two kits or from a kit and the project, stop the boot with both classes and both gems named. `boto check` shows the kits of each web project in one line (`ui kits: acme (boto-ui-acme, prefix ui)`) and fails on a collision.
 
+### The official kit
+
+The `boto-rb-ui` gem is the official kit: the kit `:core`, with the prefix `ui`. Declare it in the project's `Gemfile` and run `boto bundle`. Its CSS joins the project's CSS and the `ui-dialog` works in the templates, with no configuration. The gem depends on `boto-rb-web`, which a web project already declares:
+
+```ruby
+gem "boto-rb-ui"
+```
+{: data-file="apps/painel/Gemfile" }
+
+Most of the kit is classes, not components, because each component is a root with state and its own snapshot, which is the right price for a dialog and the wrong one for a button. The classes go on the native elements, work in the view, the component, the layout and the form helpers, take `(click)`, `[disabled]` and `aria-*` like any tag, and cost nothing per request:
+
+| Class | Element | `data-variant` |
+| --- | --- | --- |
+| `ui-button` | `<button>` or `<a>` | `outline`, `ghost`, `destructive`; `data-size="sm"` |
+| `ui-badge` | `<span>` | `outline`, `destructive` |
+| `ui-alert` | `<div>` | `destructive` |
+| `ui-card` | any block | |
+| `ui-table` | `<table>` | |
+| `ui-field` | a block with a label, a field and an error | |
+| `ui-input` | `<input>`, `<textarea>`, `<select>` | |
+
+Without a `data-variant`, the default look applies. The `ui-input` takes the error border from the `aria-invalid` that `f.input` already writes, and the `f.error` gets its color inside the `ui-field`:
+
+```erb
+<%= form :dish, submit: :save do |f| %>
+  <%= f.errors class: "ui-alert", "data-variant": "destructive" %>
+  <div class="ui-field">
+    <%= f.label :price, "Preço" %>
+    <%= f.input :price, class: "ui-input" %>
+    <%= f.error :price %>
+  </div>
+  <%= f.submit "Salvar", class: "ui-button" %>
+<% end %>
+```
+{: data-file="apps/painel/src/views/dishes/new.html.erb" }
+
+`ui-dialog` is the only component, because it is the only one with behavior:
+
+```erb
+<button type="button" class="ui-button" (click)="confirming = true">Excluir</button>
+
+<ui-dialog [(model)]="confirming" title="Excluir o prato?">
+  <p>Isso não pode ser desfeito.</p>
+  <button type="button" class="ui-button" data-variant="destructive" (click)="destroy">Excluir</button>
+</ui-dialog>
+```
+{: data-file="apps/painel/src/views/orders/index.html.erb" }
+
+- **`[(model)]`** binds the dialog to a state of the view: `true` opens it, `false` closes it, and Esc writes `false`.
+- **`title`** is the visible title and the accessible name.
+- It is the native `<dialog>` opened with `showModal()`, so the browser keeps the focus inside it, gives the focus back when it closes, and handles Esc and the inert background.
+
+The colors and the radius are tokens, so a project changes the look in its own CSS:
+
+```css
+:root {
+  --ui-primary: #0f766e;
+  --ui-radius: 0.25rem;
+}
+```
+{: data-file="apps/painel/src/assets/application.css" }
+
+- **Tokens:** `--ui-background`, `--ui-foreground`, `--ui-muted-foreground` (secondary text), `--ui-border`, `--ui-primary`, `--ui-primary-foreground`, `--ui-destructive`, `--ui-destructive-foreground` and `--ui-radius`.
+- **Dark theme:** with `<html data-theme="dark">`. A token changed in `:root` applies to both themes; to give the dark theme another value, change the token in `[data-theme="dark"]` too.
+- **The project always wins:** the kit's rules sit in `@layer components`. The project's CSS outside a layer overrides them, and with Tailwind the utilities override them too.
+
 ### Fields grouped with a kit
 
 A kit can group form fields the way the `Field` of shadcn/ui does: its components only have `content`, and the `f.*` helpers go inside them. The label and the error stay with the helpers, because the `aria-describedby` of `f.input` points to the `id` that `f.error` creates:

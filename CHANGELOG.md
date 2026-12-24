@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-management-ui`: the Streams tab also shows for an app that only has WebSockets (proposal 0080).
 - An error raised in the block of an SSE stream or of a WebSocket reaches the `:telemetry`, grouped with the other errors, and its log line has the backtrace (proposal 0080).
 - `boto check` warns about an attribute on a component's tag that is not one of its props (`class`, `aria-label`...): it reaches no element.
+- `boto-rb-ui`: the official UI kit, a new gem. It has `ui-*` classes (button, badge, alert, card, table, field, input) and the `ui-dialog` component, with CSS tokens and a dark theme (proposal 0083).
 
 ### Fixed
 

@@ -826,6 +826,72 @@ gem "boto-ui-acme"
 - **CSS:** o `application.css` do kit entra no CSS do projeto. Sem Tailwind, vem primeiro, então as regras do projeto o sobrescrevem; com Tailwind, vem depois do `@import "tailwindcss"`, e a pasta do kit entra como `@source`. Um kit que usa classes do Tailwind num projeto sem a `tailwindcss-ruby` para o boot, com o jeito de ligá-la.
 - **Colisão:** dois componentes com a mesma tag, de dois kits ou de um kit e do projeto, param o boot, com as duas classes e as duas gems nomeadas. O `boto check` mostra os kits de cada projeto web numa linha (`ui kits: acme (boto-ui-acme, prefix ui)`) e falha numa colisão.
 
+### O kit oficial
+
+A gem `boto-rb-ui` é o kit oficial: o kit `:core`, com o prefixo `ui`. Declare-a no `Gemfile` do projeto e rode `boto bundle`. O CSS dela entra no CSS do projeto, e o `ui-dialog` passa a funcionar nos templates, sem configuração. A gem depende da `boto-rb-web`, que um projeto web já declara:
+
+```ruby
+gem "boto-rb-ui"
+```
+{: data-file="apps/painel/Gemfile" }
+
+A maior parte do kit são classes, e não componentes, porque cada componente é uma raiz com estado e snapshot próprio, que é o preço certo para um diálogo e o errado para um botão. As classes vão no elemento nativo, valem na view, no componente, no layout e nos helpers de formulário, aceitam `(click)`, `[disabled]` e `aria-*` como qualquer tag, e não custam nada por request:
+
+| Classe | Elemento | `data-variant` |
+| --- | --- | --- |
+| `ui-button` | `<button>` ou `<a>` | `outline`, `ghost`, `destructive`; `data-size="sm"` |
+| `ui-badge` | `<span>` | `outline`, `destructive` |
+| `ui-alert` | `<div>` | `destructive` |
+| `ui-card` | qualquer bloco | |
+| `ui-table` | `<table>` | |
+| `ui-field` | um bloco com label, campo e erro | |
+| `ui-input` | `<input>`, `<textarea>`, `<select>` | |
+
+Sem `data-variant`, vale o visual padrão. O `ui-input` ganha a borda de erro pelo `aria-invalid` que o `f.input` já escreve, e o `f.error` ganha a cor dentro do `ui-field`:
+
+```erb
+<%= form :dish, submit: :save do |f| %>
+  <%= f.errors class: "ui-alert", "data-variant": "destructive" %>
+  <div class="ui-field">
+    <%= f.label :price, "Preço" %>
+    <%= f.input :price, class: "ui-input" %>
+    <%= f.error :price %>
+  </div>
+  <%= f.submit "Salvar", class: "ui-button" %>
+<% end %>
+```
+{: data-file="apps/painel/src/views/dishes/new.html.erb" }
+
+O `ui-dialog` é o único componente, porque é o único com comportamento:
+
+```erb
+<button type="button" class="ui-button" (click)="confirming = true">Excluir</button>
+
+<ui-dialog [(model)]="confirming" title="Excluir o prato?">
+  <p>Isso não pode ser desfeito.</p>
+  <button type="button" class="ui-button" data-variant="destructive" (click)="destroy">Excluir</button>
+</ui-dialog>
+```
+{: data-file="apps/painel/src/views/orders/index.html.erb" }
+
+- **`[(model)]`** liga o diálogo a um state da view: `true` abre, `false` fecha, e o Esc grava `false`.
+- **`title`** é o título visível e o nome acessível.
+- É o `<dialog>` nativo aberto com `showModal()`, então o navegador mantém o foco dentro dele, devolve o foco ao fechar e cuida do Esc e do fundo inerte.
+
+As cores e o raio são tokens, então o projeto muda o visual no próprio CSS:
+
+```css
+:root {
+  --ui-primary: #0f766e;
+  --ui-radius: 0.25rem;
+}
+```
+{: data-file="apps/painel/src/assets/application.css" }
+
+- **Tokens:** `--ui-background`, `--ui-foreground`, `--ui-muted-foreground` (texto secundário), `--ui-border`, `--ui-primary`, `--ui-primary-foreground`, `--ui-destructive`, `--ui-destructive-foreground` e `--ui-radius`.
+- **Tema escuro:** com `<html data-theme="dark">`. Um token trocado no `:root` vale nos dois temas; para o escuro ter outro valor, troque o token em `[data-theme="dark"]` também.
+- **O projeto vence sempre:** as regras do kit ficam em `@layer components`. O CSS do projeto fora de camada as sobrescreve, e com Tailwind as utilities também.
+
 ### Campos agrupados com um kit
 
 Um kit pode agrupar campos de formulário como o `Field` do shadcn/ui: os componentes dele só têm `content`, e os helpers `f.*` ficam dentro deles. O rótulo e o erro ficam com os helpers, porque o `aria-describedby` do `f.input` aponta para o `id` que o `f.error` cria:

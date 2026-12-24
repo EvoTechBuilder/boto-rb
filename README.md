@@ -69,6 +69,8 @@ tutorial builds a full solution step by step.
 | [`boto-rb-telemetry`](gems/boto-rb-telemetry) | The `:telemetry` plugin: metrics, errors, traces and a JSON log line per request. |
 | [`boto-rb-gateway`](gems/boto-rb-gateway) | The `gateway` template and the `:gateway` plugin: one port for the solution's services in development. |
 | [`boto-rb-management-ui`](gems/boto-rb-management-ui) | The panel of the services and the monitor: beside `boto run` in development, its own service in production. |
+| [`boto-rb-web`](gems/boto-rb-web) | Views with state, rendered on the server and updated in the browser: the `web` template. |
+| [`boto-rb-ui`](gems/boto-rb-ui) | The official UI kit: `ui-*` classes, the `ui-dialog` component, and CSS tokens with a dark theme. |
 
 The Ruby module is always `Boto` and the executable is `boto`. The gems are
 named `boto-rb-*` because `boto` was already taken on RubyGems.
