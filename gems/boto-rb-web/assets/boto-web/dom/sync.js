@@ -2,9 +2,12 @@
 // data-snapshot is the runtime's (the server's token), never the render's.
 const OWN_ATTRIBUTES = ["data-snapshot"];
 
+// showModal and close write the open of a dialog, which no template has: the page keeps the browser's.
+const isOwn = (el, name) => OWN_ATTRIBUTES.includes(name) || (name === "open" && el.localName === "dialog");
+
 export function syncAttributes(target, source) {
   for (const { name } of [...target.attributes]) {
-    if (!OWN_ATTRIBUTES.includes(name) && !source.hasAttribute(name)) target.removeAttribute(name);
+    if (!isOwn(target, name) && !source.hasAttribute(name)) target.removeAttribute(name);
   }
   for (const { name, value } of [...source.attributes]) {
     if (target.getAttribute(name) !== value) target.setAttribute(name, value);

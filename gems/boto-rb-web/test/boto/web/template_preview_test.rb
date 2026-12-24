@@ -3,11 +3,13 @@
 require "test_helper"
 require "support/preview/page"
 require "support/view_builder"
+require "support/kit_helper"
 require "tmpdir"
 
 # Boto::Component.render: the template's HTML for tests, with no app, server or secret key.
 class Boto::Web::TemplatePreviewTest < Minitest::Test
   include ViewBuilder
+  include KitHelper
 
   def test_renders_the_template_with_the_instance_state
     page = build_view(PreviewProject::Views::Page)
@@ -21,6 +23,14 @@ class Boto::Web::TemplatePreviewTest < Minitest::Test
 
     assert_includes html, '<preview-tag data-component="PreviewProject::Components::Tag"'
     assert_includes html, "<span>new</span>"
+  end
+
+  def test_renders_a_kit_component_with_the_kit_template
+    mount_testkit
+
+    html = Boto::Component.render(Boto::UI::Testkit::Components::Tag.build(tone: "warning"))
+
+    assert_includes html, %(data-tone="warning")
   end
 
   def test_an_anonymous_class_is_refused

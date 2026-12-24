@@ -10,7 +10,9 @@ module Boto
           # seq is the pre-order position (0 is the root); marked is true when a server expression is inside.
           Frame = Struct.new(:seq, :kind, :deps, :marked, :node)
 
-          attr_reader :handlers, :server_reads
+          IGNORED_KINDS = %i[class class_map style attribute].freeze
+
+          attr_reader :handlers, :server_reads, :ignored_attributes
 
           # Every state, input and computed the template reads, handlers included.
           def deps = @root.deps
@@ -22,6 +24,7 @@ module Boto
             @scope = TypeScope.new(component, helpers:)
             @handlers = {}
             @server_reads = []
+            @ignored_attributes = []
             @handlers_check = Handlers.new(component, path:)
             @frames = []
             @closed = []
@@ -105,8 +108,20 @@ module Boto
 
           def annotated(tag, locals)
             child = @registry.component_for(tag.name)
+            tag = child_tag(tag, child) if child
             attributes = tag.attributes.map { attribute(it, tag, locals) }
             tag.with(attributes:, child:, slot: child && claim_slot(tag.name))
+          end
+
+          # Only the events, the props, the model and the key reach a component; the rest is kept for `boto check`.
+          def child_tag(tag, child)
+            bound = LiteralProps.bind(tag, child, path: @path)
+            ignored = bound.attributes.select { it.is_a?(Directives::Static) || IGNORED_KINDS.include?(it.kind) }
+            ignored.each do |attr|
+              @ignored_attributes << Analysis::IgnoredAttribute.new(line: tag.line, tag: tag.name,
+                                                                    name: attr.name || attr.kind.to_s)
+            end
+            bound
           end
 
           # The index of a component tag among the tags of its selector, in document order.

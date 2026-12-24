@@ -61,6 +61,16 @@ class ContentTest < Minitest::Test
     assert_includes error.message, "<boto-card> has no closing tag"
   end
 
+  def test_a_component_inside_another_of_the_same_tag_keeps_its_own_content
+    html = "<boto-card>a<boto-card>b<boto-card></boto-card></boto-card>c</boto-card>d"
+    nesting = Boto::Web::Compiler::Nesting.new(registry: REGISTRY, path: "x.html.erb")
+    outer, after = nesting.call([Template::Text.new(html:, line: 1)])
+
+    assert_equal ["a", Boto::Web::Compiler::Nesting::Nested, "c"],
+                 outer.children.map { it.is_a?(Template::Text) ? it.html : it.class }
+    assert_equal "d", after.html
+  end
+
   def test_the_template_parses_content_as_its_own_node
     nodes = Template.parse("a<%= content %>b", path: "x.html.erb")
 

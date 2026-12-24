@@ -288,7 +288,16 @@ class Boto::CLI::PluginCommandTest < Minitest::Test
 
     test_file = read("boto-ui-acme", "test/components/button_test.rb")
     assert_includes test_file, %(Boto::Component.render(Boto::UI::Acme::Components::Button.build(variant: "outline")))
-    assert_includes read("boto-ui-acme", "test/test_helper.rb"), %(File.expand_path("../lib/boto/ui/acme/src", __dir__))
+    assert_includes read("boto-ui-acme", "test/test_helper.rb"), %("../lib/boto/ui/acme/ui.rb")
+  end
+
+  def test_generated_kit_passes_its_own_tests
+    gem_dir = generate("boto-ui-acme", "--ui", "acme", "--prefix", "ui")
+
+    out, err, status = ruby_with_root_bundle("-I#{gem_dir}/lib", "-I#{gem_dir}/test", "-e", LOAD_TESTS, gem_dir)
+
+    assert_predicate status, :success?, out + err
+    assert_match(/1 runs, \d+ assertions, 0 failures, 0 errors/, out)
   end
 
   def test_ui_gemspec_depends_on_boto_rb_web

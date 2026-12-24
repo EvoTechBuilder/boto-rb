@@ -69,9 +69,10 @@ module Boto
           return [] unless @namespace && registry
 
           modules = helper_modules
+          templates = { project: name, dir: @dir, registry:, helper_names: modules.flat_map(&:client_helper_names) }
           [
-            ServerReads.new(project: name, dir: @dir, registry:, helper_names: modules.flat_map(&:client_helper_names))
-                       .warnings,
+            ServerReads.new(**templates).warnings,
+            IgnoredAttribute.new(**templates).warnings,
             ClientHelpers.new(project: name, modules:).warnings
           ].flatten
         end

@@ -12,14 +12,14 @@ test("two pages share the live list over SSE; enter, leave and reorder animate",
   await recordMutations(reader, ORDER);
   const start = await reader.getByTestId("order").count();
 
-  await writer.getByTestId("add-order").click();
-  await writer.getByTestId("add-order").click();
-  await expect(reader.getByTestId("order")).toHaveCount(start + 2);
+  // Two orders are left after the removal, so the reversal has something to move whatever ran before.
+  for (let i = 0; i < 3; i += 1) await writer.getByTestId("add-order").click();
+  await expect(reader.getByTestId("order")).toHaveCount(start + 3);
   const entered = await recorded(reader);
   expect(entered.some((state) => state.classes.includes("fade-in"))).toBe(true);
 
   await writer.getByTestId("remove-first").click();
-  await expect(reader.getByTestId("order")).toHaveCount(start + 1);
+  await expect(reader.getByTestId("order")).toHaveCount(start + 2);
   const left = await recorded(reader);
   expect(left.some((state) => state.leaving && state.classes.includes("fade-out"))).toBe(true);
 

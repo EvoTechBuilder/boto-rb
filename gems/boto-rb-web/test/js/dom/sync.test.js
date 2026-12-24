@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { selectedIndexFor, syncProps } from "../../../assets/boto-web/dom/sync.js";
+import { selectedIndexFor, syncAttributes, syncProps } from "../../../assets/boto-web/dom/sync.js";
 
 const options = (...values) => values.map((value) => ({ value }));
 
@@ -59,4 +59,27 @@ test("syncProps falls back to the render's selected option when the select has n
   const target = select(["a", "b"], 0);
   syncProps(target, renderedSelect(null, "b"));
   assert.equal(target.selectedIndex, 1);
+});
+
+const element = (localName, attributes) => ({
+  localName,
+  attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })),
+  hasAttribute: (name) => name in attributes,
+  getAttribute: (name) => attributes[name] ?? null,
+  removeAttribute: (name) => delete attributes[name],
+  setAttribute: (name, value) => {
+    attributes[name] = value;
+  },
+});
+
+test("syncAttributes keeps the open the browser wrote on a dialog, and removes any other extra attribute", () => {
+  const attributes = { open: "", title: "old" };
+  syncAttributes(element("dialog", attributes), element("dialog", {}));
+  assert.deepEqual(attributes, { open: "" });
+});
+
+test("syncAttributes removes the open of an element that is not a dialog", () => {
+  const attributes = { open: "" };
+  syncAttributes(element("details", attributes), element("details", {}));
+  assert.deepEqual(attributes, {});
 });

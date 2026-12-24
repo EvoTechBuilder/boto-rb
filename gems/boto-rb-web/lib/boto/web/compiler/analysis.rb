@@ -16,10 +16,12 @@ module Boto
         ChildContent = Data.define(:id, :tag, :children)
         # A read the browser cannot run: line is in the template, source is the Ruby expression.
         ServerRead = Data.define(:line, :source)
+        IgnoredAttribute = Data.define(:line, :tag, :name)
         # blocks is keyed by the node's seq: 0 is the root. deps are all the states, inputs and computeds read.
         # scope is the attribute every tag gets when the component has a .css (nil otherwise), given by the caller.
         # server_reads are the reads outside the browser subset, in document order.
-        Result = Data.define(:tree, :handlers, :blocks, :deps, :scope, :server_reads)
+        # ignored_attributes are the ones on a component's tag that reach nothing, in document order.
+        Result = Data.define(:tree, :handlers, :blocks, :deps, :scope, :server_reads, :ignored_attributes)
 
         # registry finds the child components by their selector; path is the component's template;
         # helpers are the names of the project's client helpers, which an expression may call in the browser.
@@ -37,7 +39,7 @@ module Boto
           walker = Walker.new(@component, registry: @registry, path: @path, helpers: @helpers)
           nodes = walker.call(tree)
           Result.new(tree: nodes, handlers: walker.handlers, blocks: walker.blocks, deps: walker.deps, scope: @scope,
-                     server_reads: walker.server_reads)
+                     server_reads: walker.server_reads, ignored_attributes: walker.ignored_attributes)
         end
 
         private

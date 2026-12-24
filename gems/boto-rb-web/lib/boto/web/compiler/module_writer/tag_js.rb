@@ -33,12 +33,13 @@ module Boto
           # A child is the element the server renders in its place; content is the parent's, already template-literal text.
           def child(tag, content)
             path = [tag.slot.to_s, *@loops.map { "${#{it}}" }].join(".")
-            attrs = [*event_parts(tag), *locals_part(tag), *model_attrs(tag), *inputs_part(tag)].join
+            attrs = [*event_parts(tag), *locals_part(tag), *track_part(tag), *model_attrs(tag), *inputs_part(tag)].join
 
             %(<#{tag.name} data-component="#{tag.child.name}" data-path="#{tag.name}:#{path}"#{attrs}>#{content}</#{tag.name}>)
           end
 
-          # The data-inputs the server writes on a child: every declared input in order, null when the parent does not pass it.
+          # The data-inputs the server writes on a child: every declared input in order, its default (or null) when
+          # the parent does not pass it.
           def inputs_part(tag)
             bound = tag.attributes.grep(Directives::Directive).select { it.kind == :property }.to_h { [it.name.to_s, it] }
             entries = Snapshot::Inputs.items(tag.child).map { input_entry(it, bound[it.name.to_s]) }
@@ -54,6 +55,10 @@ module Boto
             [input_entry(tag.child.definition.states.fetch(tag.child.definition.model_name), binding)]
           end
 
+          def track_part(tag) = directives(tag).select { it.kind == :track }.map { track_attr(it) }
+
+          def track_attr(dir) = "${attr(\"data-key\", (#{js_of(dir)}))}"
+
           def model_attrs(tag)
             binding = model_binding(tag)
             return [] unless binding
@@ -65,11 +70,14 @@ module Boto
 
           def input_entry(item, binding)
             name = JSON.generate(item.name.to_s)
-            return "#{name}: null" if binding.nil?
+            return "#{name}: #{default_json(item)}" if binding.nil?
 
             shape = JSON.generate(TypeShape.describe(TypeMap.of(item.declared_type)))
             "#{name}: dehydrate(#{shape}, (#{js_of(binding)}))"
           end
+
+          # As the server dumps it, so both renders write the same data-inputs.
+          def default_json(item) = item.default.nil? ? "null" : JSON.generate(item.type.dump(item.default))
 
           def scope_parts = @result.scope ? [Js.text(" #{@result.scope}")] : []
 
@@ -126,7 +134,7 @@ module Boto
               case dir.kind
               when :property then ["${#{property_helper(dir.name)}(#{JSON.generate(dir.name)}, (#{js_of(dir)}))}"]
               when :attribute then ["${attr(#{JSON.generate(dir.name)}, (#{js_of(dir)}))}"]
-              when :track then ["${attr(\"data-key\", (#{js_of(dir)}))}"]
+              when :track then [track_attr(dir)]
               when :model then model_parts(dir, statics)
               else []
               end
