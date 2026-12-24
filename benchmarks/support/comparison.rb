@@ -49,4 +49,7 @@ module BenchComparison
   end
 
   def self.regressions(rows) = rows.select(&:regressed)
+
+  # What the CI measures again, in the BENCH_ONLY format.
+  def self.regressed_scenarios(rows) = regressions(rows).map(&:scenario).uniq.join(",")
 end

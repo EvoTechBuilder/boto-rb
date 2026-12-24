@@ -26,6 +26,10 @@ A comparação completa da camada de dados (boto-rb-data, Sequel e ActiveRecord,
 
 `web_layout` é o `web_page` com um layout próprio (`apps/boto/web_layout/`) que renderiza o componente `bench-counter` (um `state` e um `input`) em toda página, e mede o custo do componente no layout (proposta 0067). Só para o Boto; sem `gems/boto-rb-web` (bases antigas) ou sem `gems/boto-rb-web/lib/boto/web/layouts/component_tags.rb` (base sem a 0067) é pulado com um aviso. Entra na contagem de alocações.
 
+## Comparação na CI
+
+A CI mede a base, mede a mudança e compara. O runner muda de velocidade no meio, então o que regride é medido de novo na ordem inversa (a mudança primeiro), e só falha a regressão que aparece nas duas ordens. Para medir só alguns cenários: `BENCH_ONLY=web_action,web_layout bundle exec ruby run.rb`.
+
 ## Cenário `sse` (server-sent events)
 
 Não cabe no modelo request/resposta do `run.rb`, então tem script próprio:

@@ -17,4 +17,8 @@ class BenchOptionsTest < Minitest::Test
     assert options.save_baseline
     assert options.compare
   end
+
+  def test_current_takes_a_results_file
+    assert_equal "results/x.json", BenchOptions.parse(["--compare", "--current", "results/x.json"]).current
+  end
 end

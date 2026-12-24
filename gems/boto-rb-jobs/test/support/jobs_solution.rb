@@ -100,7 +100,7 @@ class JobsSolution
 
         def write(items)
           item_repository.insert_many(items)
-          sleep 0.1
+          sleep 0.01 while items.first[:number] > 50 && File.exist?("hold")
         end
       end
     RUBY
@@ -152,6 +152,10 @@ class JobsSolution
     @pool.disconnect
     FileUtils.remove_entry(@root)
   end
+
+  # While held, the import stops after its item 50, inside the transaction of the next chunk.
+  def hold = FileUtils.touch(File.join(@root, "hold"))
+  def release = FileUtils.rm(File.join(@root, "hold"))
 
   def enqueue(name, seconds: 0.0)
     response = Net::HTTP.post(URI("http://#{HOST}:#{@port}/jobs/#{name}?seconds=#{seconds}"), "")
