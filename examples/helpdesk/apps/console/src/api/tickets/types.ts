@@ -76,3 +76,12 @@ export interface TicketStateSchema {
   ticket: TicketSchema;
   messages: MessageSchema[];
 }
+
+export interface TypingInputSchema {
+  active: boolean;
+}
+
+export interface TypingSchema {
+  user_id: number;
+  active: boolean;
+}

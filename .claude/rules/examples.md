@@ -35,3 +35,7 @@ gems do repositório (`examples/script/install_gems`).
   (`examples/script/record_checksums`). Os locks mantêm a plataforma `ruby`.
 - **Antes do commit:** `bin/boto test` (com e sem YJIT), `bin/boto check` e,
   num spa, `bin/boto client --check` e `npm run build`.
+- **Cliente gerado:** `src/api/<ref>/` e `src/api/boto/` (`telemetry.ts`,
+  `events.ts` e `sockets.ts`) nunca são editados à mão. A CI confere o
+  cliente com as gems do repositório: uma mudança no gerador pede
+  `bin/boto client` nos exemplos com spa (`taskboard` e `helpdesk`).

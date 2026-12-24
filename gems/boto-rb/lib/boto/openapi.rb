@@ -50,6 +50,7 @@ module Boto
     PAYLOAD_TOO_LARGE = 413
     UNSUPPORTED_MEDIA_TYPE = 415
     UNPROCESSABLE = 422
+    UPGRADE_REQUIRED = 426
     SERVICE_UNAVAILABLE = 503
     UNKNOWN_STATUS_TITLE = "Unknown Status"
     CAMEL_WORD_BOUNDARY = /([a-z\d])([A-Z])/
@@ -124,7 +125,7 @@ module Boto
 
     def self.schemas(endpoints)
       roots = endpoints.flat_map do |endpoint|
-        [endpoint.body_schema, endpoint.return_schema, *endpoint.event_schemas.values]
+        [endpoint.body_schema, endpoint.return_schema, *endpoint.event_schemas.values, *socket_schemas(endpoint)]
       end.compact
       named = SchemaCatalog.collect(roots).transform_values(&:json_schema)
       if named.key?(PROBLEM_SCHEMA_NAME)
@@ -133,6 +134,10 @@ module Boto
       end
 
       named.merge(PROBLEM_SCHEMA_NAME => PROBLEM_SCHEMA).sort_by(&:first).to_h
+    end
+
+    def self.socket_schemas(endpoint)
+      endpoint.socket? ? Socket.schemas(endpoint.socket_contract) : []
     end
 
     def self.spec_version(endpoints)

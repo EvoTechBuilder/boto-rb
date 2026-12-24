@@ -24,7 +24,7 @@ module Boto
           @lock = Thread::Mutex.new
         end
 
-        def record(error, verb:, route:, trace_id:)
+        def record(error, verb:, route:, trace_id: nil)
           backtrace = error.backtrace || []
           location = location_of(backtrace)
           key = "#{error.class.name}@#{location}"
@@ -50,7 +50,7 @@ module Boto
 
           group[:count] += 1
           group[:last_at] = now
-          group[:trace_id] = trace_id
+          group[:trace_id] = trace_id if trace_id
         end
 
         def open_group(key, error, location, backtrace, verb:, route:, now:)

@@ -8,6 +8,7 @@ module Boto
         def status(code)
           raise ArgumentError, "invalid status #{code.inspect}" unless valid_status?(code)
           raise ArgumentError, EVENTS_CONFLICT_MESSAGE if events?
+          raise ArgumentError, SOCKET_CONFLICT_MESSAGE if socket?
 
           @status = code
         end
@@ -19,6 +20,7 @@ module Boto
         def returns(schema)
           raise ArgumentError, "returns already declared" if @return_schema
           raise ArgumentError, EVENTS_CONFLICT_MESSAGE if events?
+          raise ArgumentError, SOCKET_CONFLICT_MESSAGE if socket?
 
           @return_schema = single_return_schema(schema)
           @returns_list = schema.is_a?(Array)
@@ -29,6 +31,7 @@ module Boto
         # Declares that a call may answer with a redirect (redirect_to); it is what the boot-time checks read.
         def redirects
           raise ArgumentError, REDIRECTS_CONFLICT_MESSAGE if events?
+          raise ArgumentError, SOCKET_CONFLICT_MESSAGE if socket?
 
           @redirects = true
         end

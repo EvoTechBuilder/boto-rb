@@ -13,7 +13,13 @@ class StreamsTest < Minitest::Test
     @streams = Boto::Telemetry::Metrics::Streams.new
   end
 
+  class StreamError < StandardError; end
+
   def row(drained, route = ROUTE) = drained[:routes].find { it[:route] == route }
+
+  def stream_error
+    StreamError.new("socket closed").tap { it.set_backtrace(["/srv/app/src/feed.rb:4:in 'each'"]) }
+  end
 
   def test_opened_counts_the_route_and_the_resumes_apart
     @streams.opened(ROUTE, resumed: false)
@@ -91,6 +97,23 @@ class StreamsTest < Minitest::Test
 
   def test_drain_on_a_fresh_observer_is_empty
     assert_equal({ open: 0, routes: [] }, @streams.drain)
+  end
+
+  def test_failed_groups_the_error_with_the_others_under_get_and_no_trace
+    errors = Boto::Telemetry::Metrics::Errors.new(project_dir: "/srv/app", clock: -> { Time.utc(2026, 12, 23) })
+    @streams.errors = errors
+    2.times { @streams.failed(ROUTE, stream_error) }
+
+    entry = errors.drain.first
+
+    assert_equal 2, entry[:count]
+    assert_equal "StreamsTest::StreamError", entry[:class]
+    assert_equal "src/feed.rb:4", entry[:location]
+    assert_equal [ROUTE, "GET", nil], entry.values_at(:route, :verb, :trace_id)
+  end
+
+  def test_failed_without_an_agent_does_nothing
+    assert_nil @streams.failed(ROUTE, stream_error)
   end
 
   def test_recording_after_the_first_event_of_a_route_allocates_nothing

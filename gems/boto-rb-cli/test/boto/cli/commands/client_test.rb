@@ -32,6 +32,7 @@ class Boto::CLI::ClientCommandTest < Minitest::Test
       refute Dir.exist?(File.join(dir, "apps/vazio/src/api/pedidos"))
       assert File.file?(File.join(dir, "apps/vazio/src/api/boto/telemetry.ts"))
       assert File.file?(File.join(dir, "apps/vazio/src/api/boto/events.ts"))
+      assert File.file?(File.join(dir, "apps/vazio/src/api/boto/sockets.ts"))
     end
   end
 

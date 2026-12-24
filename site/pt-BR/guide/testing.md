@@ -31,6 +31,26 @@ end
 ```
 {: data-file="apps/pedidos/test/endpoints/users/show_test.rb" }
 
+## Endpoint WebSocket
+
+`Boto::WebSocket::TestSocket` roda o bloco do `connect` sem servidor. `receives:` são as mensagens do cliente, em ordem; depois da última, o cliente sai:
+
+```ruby
+class Chat::Rooms::LiveTest < Minitest::Test
+  def test_refuses_an_invalid_message
+    socket = Boto::WebSocket::TestSocket.new(Chat::Rooms::Live, receives: [[:message, { text: "x" * 30 }]])
+
+    socket.run(Chat::Rooms::Live.new.call(id: 7))
+
+    assert_empty socket.sent
+    assert_equal "message", socket.errors.first["event"]
+  end
+end
+```
+{: data-file="apps/chat/test/endpoints/rooms/live_test.rb" }
+
+`sent` tem os eventos que o socket mandou (`[[:message, { "text" => "hi" }]]`), `errors` as mensagens recusadas `reason` por que a conexão acabou e `close_code` o código que o cliente recebeu (`1001` depois de `socket.close(reconnect: true)`). Um erro levantado no bloco chega ao teste. O `relay` entrega só o que a inscrição já tem.
+
 ## Pilha completa
 
 Para testar a pilha completa (roteamento, params e plugins), o `test_helper.rb` gerado expõe o app do projeto como `APP`, para usar com `Rack::MockRequest`:

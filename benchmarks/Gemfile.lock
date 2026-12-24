@@ -41,6 +41,7 @@ PATH
     boto-rb (3.1.0)
       bigdecimal (>= 3.1)
       marcel (~> 2.1)
+      protocol-websocket (~> 0.21)
       rack (~> 3.1)
       tzinfo (~> 2.0)
       zeitwerk (~> 2.7)
@@ -149,6 +150,8 @@ GEM
       protocol-http (~> 0.58)
       rack (>= 1.0)
     protocol-url (0.19.0)
+    protocol-websocket (0.21.3)
+      protocol-http (~> 0.2)
     rack (3.2.9)
     rack-protection (4.2.2)
       base64 (>= 0.1.0)
@@ -279,6 +282,7 @@ CHECKSUMS
   protocol-http2 (0.29.2) sha256=c59ddde2471d48b9515903e858a1e3ac6a8620fc471c6245191a893f30cca8e6
   protocol-rack (0.23.1) sha256=c0bcb6a4733f59d9c871974c2bd533926c1d74812c3370eeec4ab02ca87ac83a
   protocol-url (0.19.0) sha256=3f6b9f6aa742a259a0b3610fbbd9685dcd9506adf6734f428ff96259faabfb21
+  protocol-websocket (0.21.3) sha256=d9b6e2f6ac84857628f38945d17635f4dbe037a9de8c68dfc7ca7a6259025a89
   rack (3.2.9) sha256=8235c1d08f0c461bedcff4413bbeba888173e5b09e1332ae951c98f0ee460dcc
   rack-protection (4.2.2) sha256=0e75764dae462c4041544452ce568bb1f1ced556b791cd32ac479d0781065a99
   rack-session (2.1.2) sha256=595434f8c0c3473ae7d7ac56ecda6cc6dfd9d37c0b2b5255330aa1576967ffe8

@@ -10,6 +10,7 @@ module Boto
           raise ArgumentError, EVENTS_EMPTY_MESSAGE if schemas.empty?
           raise ArgumentError, EVENTS_CONFLICT_MESSAGE if return_schema || body_schema || @status
           raise ArgumentError, REDIRECTS_CONFLICT_MESSAGE if redirects?
+          raise ArgumentError, SOCKET_CONFLICT_MESSAGE if socket?
 
           declared = schemas.to_h { |name, schema| declare_event(name, schema) }
           raise ArgumentError, EVENT_DUPLICATE_MESSAGE if declared.size != schemas.size

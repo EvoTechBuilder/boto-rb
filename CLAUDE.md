@@ -233,7 +233,8 @@ podem publicar os seus (`boto templates install boto-template-graphql`).
   `.js`
 - `boto client [projeto] [--check]`: escreve o cliente TypeScript de cada spa
   (sem projeto, o `BOTO_PROJECT` ou todos), o agente `src/api/boto/telemetry.ts`,
-  o leitor de SSE `src/api/boto/events.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
+  o leitor de SSE `src/api/boto/events.ts`, o de WebSocket
+  `src/api/boto/sockets.ts` e o `public/.boto/operations.json`; `--check` sai com 1 e lista os
   arquivos desatualizados. O Botofile recusa os projetos `boto` e
   `management-ui` (`RESERVED_PROJECTS`)
 - `boto test [projeto] [--affected] [--base REF]`
@@ -518,7 +519,7 @@ boto/
   `path`), com `nosniff`, CSP `sandbox` e `inline` só para tipos seguros;
   sem eles, o plugin fica fora da pilha. Nos testes,
   `Boto::Storage.for(:projeto)`.
-- **Server-sent events** (propostas 0043 e 0044; WebSocket fica para depois):
+- **Server-sent events** (propostas 0043 e 0044):
   - **No endpoint:** `events status: StatusSchema, item: ItemSchema` (recusa
     `returns`, `body` e `status`); `subscribe(*canais)` antes de ler o
     snapshot e `stream(subs) { |events| }` com `events.emit(:nome, dado, id:)`,
@@ -533,6 +534,38 @@ boto/
     (proposta 0061) isola com rollback e marca a fiber com
     `Boto::Concurrency::TEST_TRANSACTION`, que o `publish` aceita e o
     `concurrently` recusa.
+- **WebSocket** (proposta 0080; dependência `protocol-websocket`, só o `Framer`
+  e os frames; `Boto::WebSocket`):
+  - **No endpoint:** `socket receives: { nome: Schema }, sends: { ... }` num
+    `get` (recusa `returns`, `body`, `status` e `events`) e
+    `connect(*subs) { |socket| }` com `socket.each` (mensagens validadas; a
+    inválida vira `boto.error`), `emit`, `relay` (em segundo plano),
+    `close(reconnect: false)` (`true` fecha com 1001).
+    Texto JSON `{event, data, id}`. Um laço que emite sem esperar segura o
+    reactor.
+  - **Ordem:** origem (403, sempre, no core) -> token do subprotocolo
+    `boto.bearer.<base64url>` vira `Authorization` -> `:auth` -> params ->
+    `rate_limit`/`authorize` -> `call` -> handshake (426) -> vaga (503/429)
+    -> 101 pelo `rack.protocol` do Rack 3, sem hijack. Montada no boot
+    (`WebSocket::Entrance`), sem custo para os outros endpoints.
+  - **Limites:** `app.sockets origins:, max_message_size:,
+    messages_per_second:` (freia a leitura até a próxima janela; 1008 só com 10
+    vezes isso em frames); o resto vem do `app.streams`, e as vagas, o drain e
+    o observer da telemetria são os do SSE. Cada conexão tem a fiber do
+    heartbeat e uma por `relay` (~240 KiB parada).
+  - **Fechamento:** 1000, 1002, 1003, 1007, 1008 e 1009 param o cliente; 1001,
+    1011 e 1013 reconectam (timeout ou queda do cliente é 1001). A
+    `Connection` descarta a entrada por até 1 s antes de fechar o TCP: bytes
+    por ler gerariam um RST que apaga o código.
+  - **No bloco (vale também para o SSE):** toda inscrição que o endpoint abre
+    fecha com a conexão (`Stream::Pending#live_subscriptions`); o erro vai ao
+    log com backtrace e ao observer (`failed`), e o `:telemetry` o agrupa sem
+    `trace_id`.
+  - **OpenAPI, cliente e testes:** resposta `101` com `x-boto-socket`; o
+    cliente TypeScript ganha `operation.connect(params, handlers)` sobre o
+    `src/api/boto/sockets.ts` (o Vite do spa precisa de `ws: true` e
+    `rewriteWsOrigin: true`); `Boto::WebSocket::TestSocket` roda o bloco sem
+    servidor.
 - **Banco** (proposta 0071): a `boto-rb-data` traz a camada
   `Boto::Orm` dentro dela (sem Sequel; só SQLite e PostgreSQL, MySQL recusado no boot,
   no Botofile e no `boto new`). No Repository, `query` devolve um builder
@@ -809,10 +842,10 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
   `plugin.use` de um ambiente mescla opções e mantém a posição; plugin só do
   ambiente entra no fim; `authenticate` no endpoint fica na posição do
   `:auth`. O template recomenda `:health` antes de `:hosts`.
-  - **Plugins globais** (health, hosts, cors, os de sessão/CSRF e os de
+  - **Plugins globais** (health, hosts, cors, secure_headers, sessions, telemetry e os de
     documentação: openapi, swagger_ui, scalar, e os `plugin.rack`) rodam antes do roteamento,
     então também valem para 404, 405 e preflight.
-  - **Plugins de endpoint** (auth, rate_limit) rodam depois do roteamento e
+  - **Plugins de endpoint** (auth, csrf, rate_limit) rodam depois do roteamento e
     podem ser pulados com `skip`.
   - **CORS antes do auth:** o preflight não leva credenciais; como o `cors` é
     global e o `auth` é de endpoint, isso vale em qualquer ordem de linhas.
@@ -966,6 +999,8 @@ planos em `docs/plans/`.
   concluído: rate limit por período, validade e revogação da sessão,
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
+- **Sem versão ainda (CHANGELOG, Unreleased)**: WebSocket no endpoint
+  (proposta 0080 e a emenda da revisão, planos concluídos).
 - **Em andamento**: o beta num serviço real da Evo.
 - **Depois**: template `microservice` com gRPC, depois de estudar
   o gRPC no Ruby, com integração simples para construir microservices; e uma

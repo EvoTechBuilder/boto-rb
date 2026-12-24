@@ -17,6 +17,7 @@ paths:
 - Mudança na API pública (classes, métodos, DSL do Botofile ou do endpoint,
   comandos do CLI) entra no `CHANGELOG.md`, na seção `Unreleased`, e respeita
   semver.
-- Erros vão para o cliente sempre em JSON, pelo mecanismo central do core.
-  Nunca monte a resposta de erro à mão dentro do endpoint.
+- Erros vão para o cliente pelo mecanismo central do core: JSON, ou a página
+  de erro da `boto-rb-web` para quem prefere HTML numa view. Nunca monte a
+  resposta de erro à mão dentro do endpoint.
 - Rode `bundle exec rubocop <arquivos>` nos arquivos tocados. Não acrescente nada ao `.rubocop_todo.yml`: corrija a ofensa ou, se o cop estiver errado para o caso, use `# rubocop:disable` com o motivo.

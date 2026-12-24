@@ -113,6 +113,18 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      # boto-rb-cli compiles and runs the generated TypeScript client in its tests, and skips them without tsc. The
+      # version is the one of the spa template; the last line fails here if the tests would not find it.
+      - name: Install TypeScript
+        run: |
+          version=$(sed -n 's/.*"typescript": "\(.*\)".*/\1/p' gems/boto-rb-cli/templates/spa/package.json.erb)
+          npm install --global "typescript@$version"
+          npx --no-install tsc --version
+
       # boto-rb-oidc's integration suite logs in against a real Keycloak with the realm of its test/integration/realm.json.
       # A service would need `command:` to import the realm, which GitHub does not accept, so it runs here.
       - name: Start Keycloak

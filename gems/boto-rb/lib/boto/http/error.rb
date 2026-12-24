@@ -121,5 +121,15 @@ module Boto
         retry_after ? { "retry-after" => retry_after.to_s } : NO_HEADERS
       end
     end
+
+    class UpgradeRequired < Error
+      STATUS = 426
+      # No upgrade or connection header: Falcon drops the hop headers of an app and logs a warning on each response.
+      HEADERS = { "sec-websocket-version" => "13" }.freeze
+
+      def headers
+        HEADERS
+      end
+    end
   end
 end

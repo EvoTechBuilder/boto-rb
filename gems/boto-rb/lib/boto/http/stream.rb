@@ -42,6 +42,7 @@ module Boto
       nil
     rescue StandardError => e
       log_error(e)
+      @observer.failed(@route, e)
       @writer&.shutdown!(FAILED_REASON)
     ensure
       @running = false
@@ -76,9 +77,9 @@ module Boto
       @subscriptions.each { |subscription| subscription.close(reason) unless subscription.closed? }
     end
 
-    # The message stays out of the client's stream: only the log gets the class and text.
+    # The message stays out of the client's stream: only the log gets the class, text and backtrace.
     def log_error(error)
-      @error_output.puts("stream #{@route} failed: #{error.class}: #{error.message}")
+      @error_output.puts(["stream #{@route} failed: #{error.class}: #{error.message}", *error.backtrace])
     end
 
     def close_io

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "async"
 require "support/stream_app_fixtures"
 
 class Boto::AppStreamEndpointTest < Minitest::Test
@@ -138,5 +139,63 @@ class Boto::AppStreamEndpointTest < Minitest::Test
     assert_equal [], body
     assert_equal 0, app.streams.count
     assert_equal 0, @store.channel_count
+  end
+
+  def test_subscription_opened_in_the_block_is_open_while_the_block_runs
+    body = build_app.call(env_for("/lazy"))[2]
+    io = StreamAppSupport::CountingIO.new(@store)
+
+    body.call(io)
+
+    assert_includes io.counts, 1
+  end
+
+  def test_subscription_opened_in_the_block_is_closed_when_the_block_ends
+    body = build_app.call(env_for("/lazy"))[2]
+
+    body.call(StreamAppSupport::FakeIO.new)
+
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_subscription_opened_in_the_block_is_closed_when_the_block_fails
+    body = build_app.call(env_for("/lazy/crash"))[2]
+
+    body.call(StreamAppSupport::FakeIO.new)
+
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_drain_closes_a_subscription_opened_in_the_block
+    app = build_app
+    body = app.call(env_for("/lazy/hold"))[2]
+
+    Sync do |task|
+      stream_task = task.async { body.call(StreamAppSupport::FakeIO.new) }
+      sleep 0.01
+      app.drain!
+      stream_task.wait
+    end
+
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_adopted_subscription_is_open_while_the_block_runs_and_closed_after
+    body = build_app.call(env_for("/emitting"))[2]
+    io = StreamAppSupport::CountingIO.new(@store)
+
+    body.call(io)
+
+    assert_includes io.counts, 1
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_subscription_left_unadopted_is_closed_before_the_block_runs
+    body = build_app.call(env_for("/orphan"))[2]
+    io = StreamAppSupport::CountingIO.new(@store)
+
+    body.call(io)
+
+    refute_includes io.counts, 1
   end
 end

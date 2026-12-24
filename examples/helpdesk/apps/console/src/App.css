@@ -207,6 +207,13 @@ main {
   white-space: pre-wrap;
 }
 
+.typing {
+  min-height: 1.5em;
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
 .reply {
   display: flex;
   gap: 8px;

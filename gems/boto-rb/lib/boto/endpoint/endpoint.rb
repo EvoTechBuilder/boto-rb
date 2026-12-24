@@ -31,6 +31,13 @@ module Boto
     EVENT_RESERVED_PREFIX = "boto"
     NO_EVENTS = {}.freeze
     STREAM_BLOCK_MESSAGE = "stream needs a block: stream(*subscriptions) { |events| ... }"
+    SOCKET_DUPLICATE_MESSAGE = "socket already declared"
+    SOCKET_CONFLICT_MESSAGE = "socket cannot be combined with events, returns, body, status or redirects"
+    SOCKET_RECEIVES_MESSAGE = "socket receives must be a non-empty Hash of event names to schemas"
+    SOCKET_SENDS_MESSAGE = "socket sends must be a Hash of event names to schemas"
+    SOCKET_DUPLICATE_EVENT_MESSAGE = "socket declares the same event name twice in one direction"
+    SOCKET_GET_MESSAGE = "socket needs a get route"
+    CONNECT_BLOCK_MESSAGE = "connect needs a block: connect(*subscriptions) { |socket| ... }"
     PLUGIN_NAME = /\A[a-z][a-z0-9_]*\z/
     PRINCIPAL_KEY = "boto.principal"
     NO_SKIPS = [].freeze
@@ -66,6 +73,7 @@ module Boto
     extend Dsl::RateLimit
     extend Dsl::Middlewares
     extend Dsl::Events
+    extend Dsl::Socket
     extend Dsl::Cookies
 
     include Cookies
@@ -80,8 +88,19 @@ module Boto
       body_schema&.compile!
       return_schema&.compile!
       event_schemas.each_value(&:compile!)
+      compile_socket
       self
     end
+
+    def self.compile_socket
+      return unless socket?
+
+      raise ArgumentError, SOCKET_GET_MESSAGE if route && route.first != "GET"
+
+      socket_contract.receives.each_value(&:compile!)
+      socket_contract.sends.each_value(&:compile!)
+    end
+    private_class_method :compile_socket
 
     attr_reader :env
 
@@ -137,6 +156,13 @@ module Boto
       raise ArgumentError, STREAM_BLOCK_MESSAGE unless block
 
       Boto::Stream::Pending.new(subscriptions: subscriptions.freeze, block: block)
+    end
+
+    # Same contract as stream: the App opens the socket only after the handshake is accepted.
+    def connect(*subscriptions, &block)
+      raise ArgumentError, CONNECT_BLOCK_MESSAGE unless block
+
+      Boto::WebSocket::Pending.new(subscriptions: subscriptions.freeze, block: block)
     end
   end
 end

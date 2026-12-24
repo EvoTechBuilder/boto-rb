@@ -21,7 +21,7 @@ Boto.configure do |app|
 end
 ```
 
-O `config/environments/<env>/app.rb` carrega depois e pode trocar as opções do ambiente. Um método que só aceita uma declaração (`api_version`, `file_type`, `file_types`) recusa uma segunda com o mesmo nome. `uploads` e `streams` substituem ou mesclam o que já foi declarado.
+O `config/environments/<env>/app.rb` carrega depois e pode trocar as opções do ambiente. Um método que só aceita uma declaração (`api_version`, `file_type`, `file_types`) recusa uma segunda com o mesmo nome. `uploads`, `streams` e `sockets` substituem ou mesclam o que já foi declarado.
 
 ## `app.api_version`
 
@@ -111,7 +111,7 @@ app.file_types :gallery, app.env.fetch("GALLERY_TYPES", "image/png,image/jpeg").
 app.streams(**options)
 ```
 
-Ajusta o server-sent events do projeto. Sem opções, devolve as configurações atuais. Com opções, muda só as que você nomeia; as outras mantêm o valor que já tinham. Uma chamada recusada não muda nada.
+Ajusta o server-sent events do projeto e os limites que os WebSockets dividem com ele. Sem opções, devolve as configurações atuais. Com opções, muda só as que você nomeia; as outras mantêm o valor que já tinham. Uma chamada recusada não muda nada.
 
 | Opção | Padrão | Descrição |
 |---|---|---|
@@ -123,6 +123,24 @@ Ajusta o server-sent events do projeto. Sem opções, devolve as configurações
 
 ```ruby
 app.streams heartbeat: 15, max_duration: 3600, max_connections: 1_000, max_per_client: 20, queue_size: 100
+```
+
+## `app.sockets`
+
+```ruby
+app.sockets(**options)
+```
+
+Ajusta os WebSockets do projeto. Sem opções, devolve as configurações atuais. Com opções, muda só as que você nomeia. O heartbeat, as durações e os limites de conexões vêm do `app.streams`, e os dois tipos dividem as vagas.
+
+| Opção | Padrão | Descrição |
+|---|---|---|
+| `origins:` | `[]` | Origens que podem conectar além da própria API, como `esquema://host[:porta]`. `"*"` é recusado. |
+| `max_message_size:` | `65536` | Maior mensagem de um cliente, em bytes. Inteiro positivo. Acima disso, fecha com `1009`. |
+| `messages_per_second:` | `50` | Mensagens que um cliente pode mandar por segundo. Inteiro positivo. A mensagem que passa do limite espera o segundo seguinte; mais de 10 vezes isso em frames fecha com `1008`. |
+
+```ruby
+app.sockets origins: %w[https://painel.loja.com], max_message_size: 64 * 1024, messages_per_second: 50
 ```
 
 ## `app.trusted_proxies`

@@ -17,11 +17,13 @@ module Boto
         INPUT_LOCATIONS = [PATH_LOCATION, QUERY_LOCATION].freeze
         INDENT = "    "
         EVENTS_EXTENSION = "x-boto-events"
+        SOCKET_EXTENSION = "x-boto-socket"
         REDIRECT_EXTENSION = "x-boto-redirect"
         # A redirect answer comes back as data, not as the success body (see redirectTarget in the runtime).
         REDIRECT_TYPE = "{ redirect: string | null }"
         HANDLERS = "handlers"
         OPTIONS = "options?: SubscribeOptions"
+        SOCKET_OPTIONS = "options?: SocketOptions"
 
         def initialize(types, verb, path, operation)
           @types = types
@@ -40,8 +42,9 @@ module Boto
           @operation.fetch("operationId")
         end
 
-        # A stream answers no JSON, so an operation with x-boto-events gets subscribe instead of a request method.
+        # A stream or a socket answers no JSON, so it gets subscribe or connect, not a request method.
         def source
+          return socket_source if socket?
           return subscription_source if events?
 
           "#{INDENT}#{name}: (#{parameter_list}) =>\n#{INDENT}  request<#{return_type}>(#{call_arguments}),"
@@ -121,22 +124,46 @@ module Boto
           @operation.key?(EVENTS_EXTENSION)
         end
 
+        def socket? = @operation.key?(SOCKET_EXTENSION)
+
         def redirect? = @operation.key?(REDIRECT_EXTENSION)
 
         # nome: { subscribe(params, handlers, options?) }: the params are the path and query ones, never the body.
         def subscription_source
-          params = parameter_inputs.empty? ? [] : [object_argument(parameter_inputs)]
-          arguments = [*params, "#{HANDLERS}: #{handler_type}", OPTIONS]
+          arguments = [*connection_params, "#{HANDLERS}: #{handlers_type(@operation[EVENTS_EXTENSION])}", OPTIONS]
           "#{INDENT}#{name}: {\n#{INDENT}  subscribe: (#{arguments.join(', ')}): Subscription =>\n" \
             "#{INDENT}    openEventStream(#{stream_request}, #{HANDLERS} as EventHandlers, options),\n#{INDENT}},"
         end
 
-        # One optional handler per event name, typed by the schema of that event.
-        def handler_type
-          fields = @operation[EVENTS_EXTENSION].map do |event, schema|
+        # nome: { connect(params, handlers, options?) }: handlers take what the server sends.
+        def socket_source
+          socket = @operation[SOCKET_EXTENSION]
+          arguments = [*connection_params, "#{HANDLERS}: #{handlers_type(socket['sends'])}", SOCKET_OPTIONS]
+          "#{INDENT}#{name}: {\n#{INDENT}  connect: (#{arguments.join(', ')}): #{socket_type(socket)} =>\n" \
+            "#{INDENT}    openSocket(#{stream_request}, #{HANDLERS} as SocketHandlers, options) " \
+            "as #{socket_type(socket)},\n" \
+            "#{INDENT}},"
+        end
+
+        # The path and query params as one argument object, empty when the operation has none.
+        def connection_params
+          parameter_inputs.empty? ? [] : [object_argument(parameter_inputs)]
+        end
+
+        # One optional handler per event name, typed by the schema of that event; {} when there are none.
+        def handlers_type(events)
+          fields = events.map do |event, schema|
             "#{@types.property_name(event)}?: (data: #{@types.expression(schema)}) => void"
           end
-          "{ #{fields.join('; ')} }"
+          fields.empty? ? "{}" : "{ #{fields.join('; ')} }"
+        end
+
+        # TypedSocket maps each event the client may send to the schema of its data (sockets.ts).
+        def socket_type(socket)
+          events = socket["receives"].map do |event, schema|
+            "#{@types.property_name(event)}: #{@types.expression(schema)}"
+          end
+          "TypedSocket<{ #{events.join('; ')} }>"
         end
 
         def stream_request

@@ -10,14 +10,19 @@ module Boto
         REJECTIONS = %i[max_connections max_per_client draining pubsub].freeze
         CLOSINGS = %i[end client max_duration shutdown overflow error pubsub].freeze
         COUNTERS = %i[opened resumed events_sent serialization_failures write_failures overflows].freeze
+        # Streams are opened by GET, so their errors group under it in the errors of the batch.
+        STREAM_VERB = "GET"
 
         Series = Struct.new(:counts, :rejected, :closed, :duration)
 
         attr_reader :open_streams
+        # The errors of the agent: set when the agent starts, so a stream that fails before it has nothing to send to.
+        attr_writer :errors
 
         def initialize
           @series = {}
           @open_streams = 0
+          @errors = nil
         end
 
         def opened(route, resumed:)
@@ -45,6 +50,11 @@ module Boto
         def write_failed(route) = count_event(route, :write_failures)
 
         def overflow(route) = count_event(route, :overflows)
+
+        # The error is grouped with the others of the batch; it has no trace, since the stream is not a request.
+        def failed(route, error)
+          @errors&.record(error, verb: STREAM_VERB, route:)
+        end
 
         # Returns what the routes recorded since the last drain and zeroes it; the open gauge is kept.
         def drain

@@ -9,7 +9,7 @@ Status: **implementada**
   cada tabela.
 - As operations (`Boto::Operation`) já recebem dependências pelo
   `initialize`, mas falta o par natural delas: um repositório com o básico
-  pronto, no estilo do Spring Data JPA.
+  pronto.
 - Não há migrations, então criar e alterar tabelas fica fora do fluxo do
   `boto`.
 
@@ -311,7 +311,7 @@ Fase 1. É a peça que faltava para APIs reais, e também é a base do template
   `boto-rb-data`.
 - **Repository no core:** o core ganharia a dependência do Sequel e dos
   drivers, que nem toda API usa.
-- **Derived queries completas como as do Spring
+- **Derived queries completas
   (`find_by_name_and_price_greater_than`):** um parser de nomes de método é
   mágica demais. O `where(name:, price: 10..)` cobre o mesmo, com Hash
   explícito.

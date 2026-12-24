@@ -9,13 +9,14 @@ module Boto
     module Frontend
       # The only piece that writes or compares the src/api/ of a frontend (proposta 0040). Each reference of the
       # frontend gets a folder with the client generated from that reference's OpenAPI document. Every spa also
-      # gets the telemetry agent (proposta 0041), the event reader and the operations the server accepts from the
-      # browser.
+      # gets the telemetry agent (proposta 0041), the event and socket readers and the operations the server accepts
+      # from the browser.
       class ClientSync
         API_DIR = "src/api"
         TELEMETRY_FOLDER = "boto" # the Botofile refuses a project with this name, so it never collides with a ref
         TELEMETRY_FILE = "#{API_DIR}/#{TELEMETRY_FOLDER}/telemetry.ts"
         EVENTS_FILE = "#{API_DIR}/#{TELEMETRY_FOLDER}/events.ts"
+        SOCKETS_FILE = "#{API_DIR}/#{TELEMETRY_FOLDER}/sockets.ts"
         OPERATIONS_FILE = "public/.boto/operations.json"
 
         # document_for receives the reference name and returns its OpenAPI document (the real boot by default).
@@ -34,7 +35,11 @@ module Boto
         def expected(name)
           documents = find_project(name).refs.to_h { |ref| [ref, @document_for.call(ref)] }
           clients = documents.flat_map { |ref, document| client_files(ref, document) }
-          shared = [[TELEMETRY_FILE, TypeScriptTelemetry.new.source], [EVENTS_FILE, TypeScriptEvents.new.source]]
+          shared = [
+            [TELEMETRY_FILE, TypeScriptTelemetry.new.source],
+            [EVENTS_FILE, TypeScriptEvents.new.source],
+            [SOCKETS_FILE, TypeScriptSockets.new.source]
+          ]
           (clients + shared + [[OPERATIONS_FILE, operations(documents)]]).to_h
         end
 

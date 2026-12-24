@@ -23,6 +23,9 @@ function proxyFor(prefix: string, target: string): ProxyOptions {
   return {
     target,
     changeOrigin: true,
+    // WebSockets too: the API compares Origin with Host, so the proxy rewrites both.
+    ws: true,
+    rewriteWsOrigin: true,
     rewrite: (path: string) => path.slice(prefix.length),
     configure: (proxy) =>
       proxy.on("proxyRes", (res) => {

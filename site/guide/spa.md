@@ -82,6 +82,7 @@ Besides `src/api/<ref>/`, `boto client` writes three files shared by all spas:
 
 - `src/api/boto/telemetry.ts`: the browser telemetry agent (section below);
 - `src/api/boto/events.ts`: the real-time event reader;
+- `src/api/boto/sockets.ts`: the WebSocket client;
 - `public/.boto/operations.json`: the list of known operations, in the `<ref>.<operationId>` format. The spa's server uses the list to accept only the operations that exist, and discards the rest.
 
 ## Real-time events (SSE)
@@ -105,6 +106,35 @@ subscription.stop(); // closes the connection
 The reader lives in `src/api/boto/events.ts`. It reconnects with backoff when the connection drops, resumes from the last `id` received (with `Last-Event-ID`) and stops at the `boto.end` event, which the server sends at the end of the stream. When the server refuses the connection with a status that does not recover, the `done` promise is rejected with an `EventStreamError`, which carries `status` and `problem`.
 
 The console of the [helpdesk example](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/helpdesk) reads the agents' queue and the open conversation this way.
+
+## WebSocket
+
+An operation declared with `socket` (see the [real-time guide]({{ '/guide/real-time/' | relative_url }})) gets a `connect`, with the path and query parameters, the handlers of what the server sends and options:
+
+```ts
+const live = <ref>.<operation>.connect(
+  params,
+  { <event>: (data) => console.log(data) },
+  { signal: controller.signal, onInvalid: ({ event, errors }) => console.warn(event, errors) },
+);
+
+live.send("<event>", data); // typed by event; false when the connection is not open
+live.stop();
+```
+
+- The options are `signal`, `onOpen`, `onReconnect` and `onInvalid` (the server refused a message you sent, and the connection goes on).
+- `connect` returns `send`, `stop()` and `done`, a promise that resolves when the server ends the conversation.
+- The only header a WebSocket can carry is `Authorization: Bearer`. With any other header in the client, `done` is rejected with an error that names it.
+
+The reader lives in `src/api/boto/sockets.ts` and reconnects with backoff. The browser hides the status of a refused connection, so the client asks the same URL with a common `GET`: a 401, 403, 404 or 422 rejects `done` with a `SocketError`, which carries `status` and `problem`. That `GET` runs `call`, so a `not_found` raised there stops the client too.
+
+A spa generated earlier needs these two lines in the proxy of its `vite.config.ts`:
+
+```ts
+ws: true,
+rewriteWsOrigin: true,
+```
+{: data-file="apps/painel/vite.config.ts" }
 
 ## Browser telemetry
 

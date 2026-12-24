@@ -40,7 +40,7 @@ class StreamTest < Minitest::Test
 
     def initialize = @calls = []
 
-    %i[opened rejected closed event_sent serialization_failed write_failed overflow].each do |hook|
+    %i[opened rejected closed event_sent serialization_failed write_failed overflow failed].each do |hook|
       define_method(hook) { |*args| @calls << [hook, *args] }
     end
 
@@ -91,12 +91,26 @@ class StreamTest < Minitest::Test
 
     refute_includes io.text, "database password leaked"
     refute_includes io.text, "RuntimeError"
-    assert_equal 1, log.string.lines.size
-    assert_includes log.string, ROUTE
-    assert_includes log.string, "RuntimeError"
+    assert_equal "stream #{ROUTE} failed: RuntimeError: database password leaked", log.string.lines.first.chomp
+    assert_operator log.string.lines.size, :>, 1, "the backtrace follows the first line"
+    failures = observer.calls.select { |call| call.first == :failed }
+    assert_equal 1, failures.size
+    assert_equal ROUTE, failures.first[1]
+    assert_kind_of RuntimeError, failures.first[2]
     assert_equal [[:closed, ROUTE, :error, 0.0]], observer.closed_calls
     assert_predicate io, :closed?
     assert_equal 0, registry.count
+  end
+
+  def test_closed_raised_by_the_block_is_not_a_failure
+    observer = RecordingObserver.new
+    log = StringIO.new
+    stream = build_stream(->(_events) { raise Boto::Stream::Closed, :client }, observer:, error_output: log)
+
+    stream.call(FakeIO.new)
+
+    assert_empty observer.calls.select { |call| call.first == :failed }
+    assert_empty log.string
   end
 
   def test_close_before_call_releases_ticket_and_closes_subscriptions

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Serves tickets in production with two processes on Redis, opens a ticket, and checks that every message posted by the
-# customer and the agent reaches the ticket's stream, whichever process took each request.
+# customer and the agent reaches the ticket's stream, whichever process took each request, and that a typing flag
+# reaches every listener of the ticket's typing socket, whichever process holds it.
 set -euo pipefail
 
 # The pub/sub of production is Redis: without it the processes cannot see each other's publications.
@@ -82,8 +83,10 @@ sign_in() {
   request 200 -X POST -H "Content-Type: application/json" \
     -d "{\"email\":\"$login\",\"password\":\"$password\"}" "$url/auth/login" | json_value 'data["token"]'
 }
-customer=(-H "Authorization: Bearer $(sign_in customer)" -H "Content-Type: application/json")
-agent=(-H "Authorization: Bearer $(sign_in agent)" -H "Content-Type: application/json")
+customer_token=$(sign_in customer)
+agent_token=$(sign_in agent)
+customer=(-H "Authorization: Bearer $customer_token" -H "Content-Type: application/json")
+agent=(-H "Authorization: Bearer $agent_token" -H "Content-Type: application/json")
 
 ticket=$(request 200 -X POST "${customer[@]}" \
   -d '{"subject":"Smoke","priority":"normal","text":"Opening the smoke ticket"}' "$url/tickets" \
@@ -126,4 +129,12 @@ if [ "$expected" != "$received" ]; then
   exit 1
 fi
 
-echo "smoke: helpdesk passed, $messages messages posted and all $(echo "$received" | wc -l | tr -d ' ') reached the stream of ticket $ticket"
+# The probe runs from the deployment bundle, which has the WebSocket gem; its own output says what it checked.
+PORT=$port TICKET_ID=$ticket CUSTOMER_TOKEN=$customer_token AGENT_TOKEN=$agent_token \
+  bundle exec ruby "$root/script/typing_probe.rb" || {
+    echo "--- deploy log" >&2
+    tail -n 40 "$out/deploy.log" >&2
+    exit 1
+  }
+
+echo "smoke: helpdesk passed, $messages messages posted and all $(echo "$received" | wc -l | tr -d ' ') reached the stream of ticket $ticket, and the typing flag reached every listener"
