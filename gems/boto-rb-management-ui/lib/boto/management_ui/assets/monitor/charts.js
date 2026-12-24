@@ -197,7 +197,7 @@
 
   function fillTip(tip, config, i) {
     fill(tip, [
-      el("b", null, clock(config.times[i])), " ", el("span", { className: "muted" }, pointLabel(config.step)),
+      el("b", null, clock(config.times[i])), " ", el("span", { className: "muted" }, pointLabel(config)),
       config.series.map(function (item) {
         return el("div", { className: "row" }, [
           el("i", { style: "background:" + item.color }), item.name + ": ", el("b", null, valueText(config, item.values[i]))
@@ -206,7 +206,9 @@
     ]);
   }
 
-  function pointLabel(step) {
-    return step === MINUTE_STEP ? "média do minuto" : "média de " + fmt(step / MINUTE_STEP, 0) + " min";
+  // counted: the points are totals, not averages.
+  function pointLabel(config) {
+    var kind = config.counted ? "total" : "média";
+    return kind + (config.step === MINUTE_STEP ? " do minuto" : " de " + fmt(config.step / MINUTE_STEP, 0) + " min");
   }
 

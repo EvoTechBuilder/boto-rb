@@ -11,7 +11,7 @@
   var CHART = { width: 300, height: 150, left: 40, right: 6, top: 8, bottom: 18 };
   var SPARK = { width: 90, height: 22 };
   var COLORS = { total: "#cc342d", errors: "#b42318", p50: "#71717a", p95: "#1e40af", p99: "#cc342d", usage: "#1e40af", limit: "#cc342d" };
-  var SUB_TABS = [["routes", "Rotas"], ["errors", "Erros"], ["n_plus_one", "N+1"], ["traces", "Traces"], ["runtime", "Runtime"]];
+  var SUB_TABS = [["routes", "Rotas"], ["errors", "Erros"], ["n_plus_one", "N+1"], ["traces", "Traces"], ["runtime", "Runtime"], ["jobs", "Jobs"]];
   var SPA_SUB_TABS = [["pages", "Páginas"], ["js_errors", "Erros de JS"], ["apis", "APIs"], ["traces", "Traces"], ["runtime", "Runtime"]];
   var SPA_DEFAULT_SUB = "pages";
   var SPAN_CLASSES = {

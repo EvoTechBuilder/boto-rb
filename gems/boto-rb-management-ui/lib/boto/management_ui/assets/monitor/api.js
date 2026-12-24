@@ -1,6 +1,7 @@
-  // Network: one fetch per JSON, with the period of the buttons. Errors reject, and the caller shows them.
-  function load(path) {
-    var url = base + path + "?period=" + encodeURIComponent(state.period);
+  // Network: one fetch per JSON, with the period of the buttons and an optional query (the jobs filter).
+  // Errors reject, and the caller shows them.
+  function load(path, query) {
+    var url = base + path + "?period=" + encodeURIComponent(state.period) + (query ? "&" + query : "");
     return fetch(url, { headers: { accept: "application/json" } }).then(function (response) {
       if (!response.ok) throw new Error(response.status + " " + path);
       return response.json();
