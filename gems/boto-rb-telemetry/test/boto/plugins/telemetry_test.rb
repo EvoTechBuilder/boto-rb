@@ -98,6 +98,22 @@ class TelemetryPluginTest < Minitest::Test
     assert_equal [["/users/:id", true]], batches.last[:streams][:routes].map { [it[:route], it[:resumed] == 1] }
   end
 
+  def test_a_stream_that_fails_reaches_the_errors_of_the_batch
+    app = StreamingRoutesApp.new([USERS_SHOW], "Pedidos")
+    telemetry = plugin(log: false, transport: ->(batch) { batches << batch })
+    telemetry.attach(app)
+    telemetry.start
+    error = RuntimeError.new("socket reset")
+    error.set_backtrace(["#{PROJECT_DIR}/src/feed.rb:9:in 'each'"])
+
+    app.stream_observer.failed("/users/:id", error)
+    telemetry.agent.flush
+
+    group = batches.last[:errors].first
+    assert_equal ["RuntimeError", "GET", "/users/:id", nil], group.values_at(:class, :verb, :route, :trace_id)
+    assert_equal "src/feed.rb:9", group[:location]
+  end
+
   def collecting(**)
     plugin(log: false, transport: ->(batch) { batches << batch }, **).tap do |built|
       built.attach(RoutesApp.new([USERS_SHOW], "Pedidos"))
