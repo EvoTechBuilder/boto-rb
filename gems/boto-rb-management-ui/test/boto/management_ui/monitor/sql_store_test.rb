@@ -22,6 +22,16 @@ module Boto
           @database.disconnect
         end
 
+        # As the server gives it: the path is binary, and SQLite would compare it as a BLOB.
+        def test_a_binary_path_finds_the_service
+          @store.ingest(BatchSchema.validate(BatchFixture.batch("jobs" => BatchFixture.jobs)), received_at: NOW)
+          api = Api.new(queries: Queries.new(store: @store, clock: @clock))
+          get = ->(name) { api.call("REQUEST_METHOD" => "GET", "PATH_INFO" => "/services/pedidos/#{name}.json".b) }
+
+          assert_equal 200, get.call("jobs").first
+          refute_empty JSON.parse(get.call("routes").last.first)["routes"]
+        end
+
         # Two gateway workers on Postgres can each insert the row of a key: adding to one must not touch the other.
         def test_a_duplicated_series_row_is_not_counted_twice
           ingest

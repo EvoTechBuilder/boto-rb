@@ -63,7 +63,7 @@ module Boto
         def match(path)
           ROUTES.each do |pattern, name|
             found = pattern.match(path)
-            return [name, found.named_captures.transform_keys(&:to_sym)] if found
+            return [name, found.named_captures.to_h { |key, value| [key.to_sym, Text.utf8(value)] }] if found
           end
           nil
         end
