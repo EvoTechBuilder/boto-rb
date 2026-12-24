@@ -288,3 +288,59 @@ Minor (**3.2.0**): só acrescenta. No CHANGELOG:
 4. Token do navegador pelo subprotocolo.
 5. Vagas e heartbeat compartilhados com o `app.streams`.
 6. Transporte WebSocket das views fora desta versão.
+
+## Emenda (2026-12-23): revisão antes da 3.2.0
+
+Status: aprovada em 2026-12-23. Onde esta emenda contradiz o texto acima, vale
+ela.
+
+### Defeitos encontrados, provados num servidor real
+
+| Defeito | Prova | Correção |
+| --- | --- | --- |
+| Quem fica sem responder além do `--io-timeout` (notebook suspenso, rede fora) recebe **1000**; o cliente gerado entende "fim normal" e nunca reconecta | cliente Node congelado por 4 s, com timeout de 1 s: `close 1000` ao voltar | fecha com **1001**, e o cliente volta |
+| `subscribe` chamado dentro do bloco do `connect` nunca é fechado | 5 conexões encerradas, 0 vagas ocupadas, 5 inscrições vivas | a conexão fecha todas as inscrições que o endpoint abriu, antes ou dentro do bloco. O `stream` do SSE ganha o mesmo teste e, se vazar, a mesma correção |
+
+### Mudanças
+
+1. **`messages_per_second` freia, não derruba.** O limite conta na leitura:
+   com 20 mensagens por segundo e um bloco que demorou 3 s, as acumuladas
+   passaram de 50 numa janela e a conexão caiu com 1008. Agora o servidor
+   espera a próxima janela (até 1 s) antes de entregar a mensagem que passou
+   do limite, e o TCP segura o cliente. O 1008 fica para o excesso de frames
+   (10 vezes o limite), que só um cliente abusivo atinge.
+2. **O upgrade é conferido depois do `call`.** A ordem passa a ser origem ->
+   token -> `:auth` -> params -> `rate_limit`/`authorize` -> `call` ->
+   handshake (426 ou 400) -> vaga (503/429) -> 101. O `GET` com que o cliente
+   descobre o motivo de uma recusa passa a receber o 404 do `call`, e `done`
+   rejeita em vez de tentar para sempre. Custo: um `GET` comum na rota executa
+   o `call` antes do 426; as inscrições dele são fechadas na recusa.
+3. **`socket.close(reconnect: true)`** fecha com 1001, e o cliente gerado
+   volta passando de novo pelo `:auth` e pelo `authorize`. Par do
+   `events.close(reconnect: true)`. Sem o argumento, segue 1000.
+4. **Erro no bloco vai para o monitor, no WebSocket e no SSE.** O observer
+   ganha `failed(route, error)`; o `:telemetry` o agrupa com os outros erros
+   por classe e linha, sem `trace_id`. O log passa a ter o backtrace, como o
+   de um 500. O cliente segue sem ver o texto.
+
+### Só documentação
+
+- **Retomada:** o que é publicado enquanto o cliente reconecta não chega. O
+  guia mostra como recarregar o estado por um `GET` no `onOpen`, que dispara
+  também a cada reconexão. Quem precisa de retomada automática usa o SSE.
+- **Revogação:** o guia mostra como derrubar quem perdeu o acesso (um evento
+  no canal do usuário e `socket.close(reconnect: true)`, que refaz o
+  `authorize`) e o papel do `max_duration`.
+
+### Exemplo
+
+O `helpdesk` mostra quem está digitando num ticket, pelo socket; as
+atualizações seguem no SSE. O smoke prova a entrega entre dois processos, pelo
+Redis. Até a 3.2.0 sair, quem clona a `main` não consegue rodar o exemplo com
+as gems publicadas.
+
+### Performance e compatibilidade
+
+Nada muda no caminho de um endpoint comum. O freio só aloca quando o limite é
+passado. Tudo entra na 3.2.0, junto com o `socket`, ainda não publicado; para
+quem já usa SSE, a novidade é o backtrace no log e o erro no monitor.
