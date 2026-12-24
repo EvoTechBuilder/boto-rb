@@ -1,0 +1,5 @@
+<dialog class="ui-dialog" [attr.aria-label]="title">
+  <h2 class="ui-dialog-title"><%= title %></h2>
+  <%= content %>
+</dialog>
+<span hook="core/dialog" [attr.data-open]="open" (dismiss)="open = false" hidden></span>
