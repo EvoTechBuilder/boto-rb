@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `boto-rb-data`: `create_table :events, id: :bigint` gives a 64-bit auto-incremented id. On PostgreSQL the `integer` id stops at 2,147,483,647.
+
 ### Changed
 
 - `boto-rb-web`, `boto-rb-cli`: the deprecated `input` of a `Boto::Component` goes away in 4.0. The warnings of the boot and of `boto check` still said 3.0, where it was kept.

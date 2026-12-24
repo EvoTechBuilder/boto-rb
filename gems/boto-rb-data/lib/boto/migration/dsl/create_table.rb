@@ -5,7 +5,7 @@ module Boto
     module Dsl
       # create_table: the id, the block's columns and the timestamps. Rollback is drop_table.
       class CreateTable
-        ID_TYPES = { integer: :integer, uuid: :uuid, uuid_v7: :uuid, uuid_v4: :uuid }.freeze
+        ID_TYPES = { integer: :integer, bigint: :bigint, uuid: :uuid, uuid_v7: :uuid, uuid_v4: :uuid }.freeze
 
         # id_type is nil for a table without id (id: false).
         attr_reader :table, :id_type
