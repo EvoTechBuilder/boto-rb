@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diffKeys } from "../../../assets/boto-web/dom/keyed.js";
+import { alignNames, diffKeys } from "../../../assets/boto-web/dom/keyed.js";
 
 // The final order as keys, from the plan (the new list read back through the entries).
 const orderOf = (newKeys, plan) => plan.order.map((entry) => newKeys[entry.newIndex]);
@@ -60,4 +60,23 @@ test("empty lists on either side", () => {
   assert.deepEqual(diffKeys([], []), { order: [], removed: [], added: [] });
   assert.deepEqual(diffKeys([], ["a"]).added, [0]);
   assert.deepEqual(diffKeys(["a"], []).removed, [0]);
+});
+
+test("a sibling of another name in the middle keeps the pairs around it", () => {
+  assert.deepEqual(alignNames(["P", "INPUT", "BUTTON"], ["UL", "INPUT", "BUTTON"]), [[1, 1], [2, 2]]);
+});
+
+test("a sibling that enters or leaves shifts the pairs after it", () => {
+  assert.deepEqual(alignNames(["INPUT", "BUTTON", "P"], ["P", "INPUT", "BUTTON", "P"]), [[0, 1], [1, 2], [2, 3]]);
+  assert.deepEqual(alignNames(["P", "INPUT", "BUTTON"], ["INPUT", "BUTTON"]), [[1, 0], [2, 1]]);
+});
+
+test("two changes in one render keep what is between them", () => {
+  assert.deepEqual(alignNames(["P", "INPUT", "B"], ["UL", "INPUT", "P"]), [[1, 1]]);
+});
+
+test("siblings of the same name pair by position, and an empty side pairs nothing", () => {
+  assert.deepEqual(alignNames(["LI", "LI"], ["LI", "LI", "LI"]), [[0, 0], [1, 1]]);
+  assert.deepEqual(alignNames([], ["LI"]), []);
+  assert.deepEqual(alignNames(["LI"], []), []);
 });
