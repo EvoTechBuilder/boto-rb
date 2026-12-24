@@ -313,9 +313,10 @@ module Boto
       end
 
       def test_small_read_stays_within_the_allocation_budget
-        bytes = Array.new(3) { client(PROTOCOL::TextFrame, "hi") }.join
+        bytes = Array.new(11) { client(PROTOCOL::TextFrame, "hi") }.join
         frames = build(FakeIO.new(bytes), messages_per_second: 100)
-        frames.read
+        # The first reads also allocate Ruby's method caches: one is not enough on 3.4.
+        10.times { frames.read }
         before = GC.stat(:total_allocated_objects)
         frames.read
         allocated = GC.stat(:total_allocated_objects) - before
