@@ -72,6 +72,33 @@ module Boto
         def runtime(service)
           raise NotImplementedError
         end
+
+        # Per-minute job counters in [from, to): "minute", "job", "queue", "completed", "failed", "retried",
+        # "discarded" and "duration_ms", summed across the batches, replicas and processes of the service.
+        def job_counts(service:, from:, to:)
+          raise NotImplementedError
+        end
+
+        # The slots of the processes of the service seen since `since`: one row per queue, with "queue", "slots" and
+        # "busy" summed across those processes.
+        def job_slots(service, since:)
+          raise NotImplementedError
+        end
+
+        # The newest queue snapshot of the service, as a Hash with "at" (a Time) and the snapshot's sections, or nil.
+        def job_snapshot(service)
+          raise NotImplementedError
+        end
+
+        # Whether the last batch of the service that had jobs allows the panel's actions. False without jobs.
+        def panel_actions?(service)
+          raise NotImplementedError
+        end
+
+        # Whether the service has sent a batch with jobs.
+        def jobs?(service)
+          raise NotImplementedError
+        end
       end
     end
   end

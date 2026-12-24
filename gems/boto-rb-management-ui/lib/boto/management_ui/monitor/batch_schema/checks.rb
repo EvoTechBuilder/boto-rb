@@ -22,8 +22,9 @@ module Boto
             value
           end
 
+          # JSON reads 1e999 as Infinity, which passes a plain >= 0 test.
           def number(value, name)
-            raise Invalid, "#{name} must be a number >= 0" unless value.is_a?(Numeric) && value >= 0
+            raise Invalid, "#{name} must be a number >= 0" unless value.is_a?(Numeric) && value.finite? && value >= 0
 
             value
           end
@@ -80,6 +81,16 @@ module Boto
 
           def optional_type(value, name, type)
             raise Invalid, "#{name} must be a #{type} or null" unless value.nil? || value.is_a?(type)
+
+            value
+          end
+
+          def optional_timestamp(value, name)
+            value.nil? ? nil : timestamp(value, name)
+          end
+
+          def boolean(value, name)
+            raise Invalid, "#{name} must be true or false" unless [true, false].include?(value)
 
             value
           end

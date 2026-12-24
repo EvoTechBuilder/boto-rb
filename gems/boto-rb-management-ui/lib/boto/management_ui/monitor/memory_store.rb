@@ -26,6 +26,9 @@ module Boto
           @errors = ErrorTable.new(max_errors:)
           @n_plus_ones = NPlusOneTable.new
           @instances = InstanceTable.new
+          @job_counts = JobCountsTable.new
+          @job_slots = JobSlotsTable.new
+          @jobs = JobsTable.new
         end
 
         def ingest(batch, received_at:)
@@ -36,6 +39,7 @@ module Boto
             @series.add(service, minute, batch)
             @runtime.add(service, minute, batch)
             @streams.add(service, minute, batch["streams"]) if batch["streams"]
+            add_jobs(batch, minute, received_at) if batch["jobs"]
             @traces.add(service, batch["traces"])
             BatchSchema::ERROR_SOURCES.each { |key, source| @errors.add(service, batch[key], source) }
             @n_plus_ones.add(service, batch["n_plus_ones"])
@@ -88,6 +92,26 @@ module Boto
           read { @instances.runtime(service) }
         end
 
+        def job_counts(service:, from:, to:)
+          read { @job_counts.rows(service:, from:, to:) }
+        end
+
+        def job_slots(service, since:)
+          read { @job_slots.rows(service, since) }
+        end
+
+        def job_snapshot(service)
+          read { @jobs.snapshot(service) }
+        end
+
+        def panel_actions?(service)
+          read { @jobs.panel_actions(service) }
+        end
+
+        def jobs?(service)
+          read { @jobs.include?(service) }
+        end
+
         private
 
         def read
@@ -106,6 +130,15 @@ module Boto
           @errors.prune(cutoff)
           @n_plus_ones.prune(cutoff)
           @instances.prune(cutoff)
+          @job_counts.prune(cutoff)
+          @job_slots.prune(cutoff)
+          @jobs.prune(cutoff)
+        end
+
+        def add_jobs(batch, minute, received_at)
+          @job_counts.add(batch["service"], minute, batch["jobs"]["counts"])
+          @job_slots.add(batch, received_at)
+          @jobs.add(batch["service"], batch["jobs"], received_at)
         end
 
         def minute_of(time)

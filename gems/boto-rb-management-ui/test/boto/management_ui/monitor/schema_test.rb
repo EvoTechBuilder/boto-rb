@@ -14,6 +14,8 @@ module Boto
         # The migrations that existed before the browser data (up to the n+1 groups).
         MIGRATIONS_BEFORE_BROWSER_DATA = 6
         OLD_ERROR_TIME = Time.utc(2026, 12, 1, 14)
+        # The jobs migrations come after the streams ones.
+        JOBS_MIGRATION = "20261224000001_create_boto_monitor_jobs.rb"
 
         def setup
           @database = Boto::Orm.connect("sqlite::memory:")
@@ -41,6 +43,21 @@ module Boto
 
           refute_includes @database.schema.tables, :schema_migrations
           assert_equal migration_files, applied_files
+        end
+
+        def test_a_database_from_before_the_jobs_gets_only_the_job_tables
+          Dir.mktmpdir do |dir|
+            migration_files.take_while { |file| file < JOBS_MIGRATION }.each do |file|
+              FileUtils.cp(File.join(Schema::MIGRATIONS_DIR, file), dir)
+            end
+            Schema.apply(@database, migrations_dir: dir)
+            insert_old_error
+            Schema.apply(@database)
+          end
+
+          assert_equal migration_files, applied_files
+          assert_equal 1, @database.query(:boto_monitor_errors).count
+          assert_includes @database.schema.tables, :boto_monitor_job_slots
         end
 
         def test_an_old_database_gets_the_browser_columns_and_keeps_its_rows
