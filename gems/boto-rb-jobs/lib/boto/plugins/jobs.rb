@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+module Boto
+  module Plugins
+    # The :jobs plugin: the project's queue in its database, its schedules, and the boot checks of its job classes.
+    # No #call: jobs are not requests, so the plugin stays out of the request stack.
+    class Jobs < Boto::Plugin
+      NO_DATABASE_MESSAGE = "jobs: needs config/database.yml in the project"
+      UNDECLARED_QUEUE_MESSAGE = "%<job>s uses queue %<queue>s, which is not in queues: (declared: %<declared>s)"
+
+      attr_reader :registry, :schedules
+
+      def attach(app)
+        @namespace = Object.const_get(app.title)
+        @registry = Boto::Jobs::Registry.new(@namespace)
+        registry.jobs.each { validate_job!(it) }
+        @schedules = build_schedules
+        include_storage_helpers
+      end
+
+      def queues = options.queues
+
+      def processes = options.processes
+
+      def schedule? = options.schedule?
+
+      def panel_actions? = options.panel_actions?
+
+      # Built on first use, not at start: the :database plugin starts after this one.
+      def queue
+        @queue ||= Boto::Jobs::Queue.new(Boto::Database::Connections.for(@namespace))
+      end
+
+      # Dropped, so the next use takes the pool of the database as it is after a restart.
+      def stop
+        @queue = nil
+      end
+
+      private
+
+      attr_reader :options
+
+      def configure(queues: Boto::Jobs::Options::DEFAULT_QUEUES,
+                    processes: Boto::Jobs::Options::DEFAULT_PROCESSES, schedule: true, panel_actions: nil)
+        raise ArgumentError, NO_DATABASE_MESSAGE unless database_config?
+
+        @options = Boto::Jobs::Options.new(queues:, processes:, schedule:, panel_actions:, development: development?)
+      end
+
+      def database_config?
+        project_dir && File.file?(File.join(project_dir, Boto::Database::ConfigFile::RELATIVE_PATH))
+      end
+
+      def validate_job!(job)
+        job.validate!
+        return if queues.key?(job.queue)
+
+        raise Boto::Job::InvalidJob, format(UNDECLARED_QUEUE_MESSAGE, job: job.name, queue: job.queue.inspect,
+                                                                      declared: queues.keys.map(&:inspect).join(", "))
+      end
+
+      def build_schedules
+        registry.jobs.filter_map { |job| [job, build_schedule(job)] if job.schedule_declaration }.to_h.freeze
+      end
+
+      def build_schedule(job)
+        declaration = job.schedule_declaration
+        Boto::Jobs::Schedule.build(zone: Boto::TimeZone.application, at: declaration.at, cron: declaration.cron)
+      rescue Boto::Jobs::InvalidSchedule => e
+        raise Boto::Jobs::InvalidSchedule, "#{job.name}: #{e.message}"
+      end
+
+      # Including the same module again does nothing, so a boot that repeats this is harmless.
+      def include_storage_helpers
+        return unless defined?(Boto::Storage::Helpers)
+
+        [Boto::Job, Boto::Job::Tasklet, Boto::Job::ItemReader, Boto::Job::ItemProcessor, Boto::Job::ItemWriter]
+          .each { it.include(Boto::Storage::Helpers) }
+      end
+    end
+  end
+end

@@ -47,6 +47,8 @@ module Boto
 
       def identifying(values) = values.slice(*@identifying)
 
+      def required? = definitions.any?(&:required)
+
       private
 
       def unserializable?(type)

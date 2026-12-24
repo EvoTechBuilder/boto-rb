@@ -36,6 +36,7 @@ module Boto
         raise InvalidJob, "#{self} needs a perform or at least one step" if !batch? && !own_perform?
 
         validate_steps!
+        validate_schedule!
       end
 
       def job_params = @job_params ||= Params.new

@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 module Boto
-  # A background job: typed params, a queue and error rules. Enqueueing comes in a later step.
+  # A background job: typed params, a queue, error rules and an optional schedule. Its class methods enqueue it
+  # (Enqueuing) and the queue runs it.
   class Job
     include ProjectApp
-    # Storage is optional: its helpers only reach jobs when the gem is loaded before this file.
+    # Storage is optional: its helpers reach jobs here when the gem loads first, else the :jobs plugin adds them.
     include Boto::Storage::Helpers if defined?(Boto::Storage::Helpers)
 
     extend Dsl
+    extend ScheduleDsl
+    extend Enqueuing
 
     DEFAULT_QUEUE = :default
 
