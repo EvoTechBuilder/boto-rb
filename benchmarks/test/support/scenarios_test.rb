@@ -421,4 +421,10 @@ class BenchScenariosTest < Minitest::Test
     with_redis { with_data { without_concurrently { with_postgres { BenchScenarios.warn_skipped(io: out) } } } }
     assert_equal "io_concurrently skipped: gems/boto-rb/lib/boto/concurrency.rb not found\n", out.string
   end
+
+  def test_only_limits_the_scenarios
+    assert BenchScenarios.scenario_enabled?("hello", only: "")
+    assert BenchScenarios.scenario_enabled?("hello", only: "db,hello")
+    refute BenchScenarios.scenario_enabled?("hello", only: "db")
+  end
 end

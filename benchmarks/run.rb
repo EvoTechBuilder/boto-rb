@@ -15,6 +15,7 @@ module BenchMain
   RESULTS_DIR = File.join(__dir__, "results")
   LATEST_PATH = File.join(RESULTS_DIR, "latest.json")
   BASELINE_PATH = File.join(RESULTS_DIR, "baseline.json")
+  REGRESSED_PATH = File.join(__dir__, "results", "regressed.txt")
   NO_BASELINE_MESSAGE = "Sem #{BASELINE_PATH}: nada para comparar. Rode com --save-baseline antes."
 
   def self.main(argv)
@@ -22,7 +23,7 @@ module BenchMain
     $stderr.sync = true
     options = BenchOptions.parse(argv)
     BenchScenarios.warn_skipped
-    results = run_benchmarks(options)
+    results = options.current ? BenchResults.read(options.current) : run_benchmarks(options)
     puts BenchReport.table(results.slice(*BenchScenarios::FRAMEWORKS))
     status = options.compare ? compare(results) : 0
     save_baseline(results) if options.save_baseline
@@ -46,6 +47,7 @@ module BenchMain
 
     rows = BenchComparison.compare(results, BenchResults.read(BASELINE_PATH))
     puts BenchReport.comparison(rows)
+    File.write(REGRESSED_PATH, BenchComparison.regressed_scenarios(rows))
     regressions = BenchComparison.regressions(rows)
     warn "REGRESSÃO em #{regressions.size} métrica(s)" if regressions.any?
     regressions.any? ? 1 : 0
