@@ -3,6 +3,8 @@
 require "test_helper"
 require "async"
 require "json"
+require "protocol/http/body/stream"
+require "protocol/http/body/writable"
 require "protocol/websocket"
 require "socket"
 require "stringio"
@@ -33,6 +35,12 @@ class WebSocketConnectionTest < Minitest::Test
   end
 
   def pair = ::Socket.pair(:UNIX, :STREAM)
+
+  # What Falcon hands to the connection, with a client that sends nothing. A raw socket would not do where the
+  # connection closes it under a waiting fiber: only Ruby 4.0 wakes that fiber.
+  def silent_stream(output = ::Protocol::HTTP::Body::Writable.new)
+    ::Protocol::HTTP::Body::Stream.new(::Protocol::HTTP::Body::Writable.new, output)
+  end
 
   def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
@@ -229,7 +237,7 @@ class WebSocketConnectionTest < Minitest::Test
   end
 
   def test_a_silent_client_ends_at_max_duration
-    server, _client = pair
+    server = silent_stream
     test_rig = rig(->(socket) { socket.each { nil } }, deadline: monotonic + 0.1)
     started = monotonic
     serve(test_rig, server)
@@ -250,7 +258,8 @@ class WebSocketConnectionTest < Minitest::Test
   end
 
   def test_a_drain_after_the_attach_closes_a_connection_waiting_for_the_client
-    server, client = pair
+    output = ::Protocol::HTTP::Body::Writable.new
+    server = silent_stream(output)
     test_rig = rig(->(socket) { socket.each { nil } })
     Sync do |task|
       serving = task.async { test_rig.connection.call(server) }
@@ -260,11 +269,11 @@ class WebSocketConnectionTest < Minitest::Test
     end
 
     assert_equal [:shutdown], closed_reasons(test_rig)
-    assert_equal 1001, close_code(server_frames(client))
+    assert_equal 1001, close_code(server_frames(StringIO.new(output.join)))
   end
 
   def test_a_drain_returns_at_once_even_when_a_client_never_reads
-    server, _client = pair
+    server = silent_stream(::Protocol::HTTP::Body::Writable.new(queue: Thread::SizedQueue.new(1)))
     test_rig = rig(->(socket) { loop { socket.emit(:status, { status: BIG_STATUS }) } })
     grace = Boto::WebSocket::Connection::CLOSE_GRACE
     Sync do |task|
