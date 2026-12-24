@@ -1004,6 +1004,9 @@ planos em `docs/plans/`.
 - **Nomes de pastas e arquivos sempre em inglês**, assim como classes,
   métodos e variáveis (o Zeitwerk liga o nome do arquivo ao da constante).
 - **Commits sempre em Conventional Commits**, pela skill `commit`.
+- **Branch e PR pela skill `pull-request`**: toda feature começa numa branch
+  `<type>/<description>` a partir da `main` e termina num PR com o modelo de
+  `.github/pull_request_template.md`.
 - **Versões pela skill `release`**: troca a versão nas gems, no CHANGELOG,
   aqui e no site, e faz o commit, a tag `v*` e o push (a tag publica as gems e
   o site).
