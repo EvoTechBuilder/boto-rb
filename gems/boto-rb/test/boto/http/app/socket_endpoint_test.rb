@@ -34,10 +34,51 @@ class Boto::AppSocketEndpointTest < Minitest::Test
     assert_equal "13", response[1]["sec-websocket-version"]
   end
 
-  def test_missing_token_is_unauthorized_not_upgrade
-    status, = build_app.call(Rack::MockRequest.env_for("/chat", HANDSHAKE))
+  def test_plain_get_runs_the_call_and_answers_its_not_found
+    status, headers = build_app.call(Rack::MockRequest.env_for("/feed/404", TOKEN))
+
+    assert_equal 404, status
+    assert_equal PROBLEM_TYPE, headers["content-type"]
+  end
+
+  def test_plain_get_closes_the_subscriptions_the_call_opened
+    app = build_app
+    response = app.call(Rack::MockRequest.env_for("/feed/200", TOKEN))
+
+    assert_equal 426, response[0]
+    refute_respond_to response[2], :call
+    assert_equal 0, @store.channel_count
+    assert_equal 0, app.streams.count
+  end
+
+  def test_invalid_key_is_400_and_closes_the_subscriptions
+    app = build_app
+    status, = app.call(socket_env("/feed/200", "HTTP_SEC_WEBSOCKET_KEY" => "not-base64!"))
+
+    assert_equal 400, status
+    assert_equal 0, @store.channel_count
+    assert_equal 0, app.streams.count
+  end
+
+  def test_missing_token_is_unauthorized_and_the_call_does_not_run
+    status, = build_app.call(Rack::MockRequest.env_for("/feed/200", HANDSHAKE))
 
     assert_equal 401, status
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_foreign_origin_is_forbidden_and_the_call_does_not_run
+    status, = build_app.call(Rack::MockRequest.env_for("/feed/200", TOKEN.merge("HTTP_ORIGIN" => "https://evil.example")))
+
+    assert_equal 403, status
+    assert_equal 0, @store.channel_count
+  end
+
+  def test_authorize_refuses_and_the_call_does_not_run
+    status, = build_app.call(socket_env("/guarded/feed"))
+
+    assert_equal 403, status
+    assert_equal 0, @store.channel_count
   end
 
   def test_authorize_refuses_before_the_handshake_is_checked
@@ -56,6 +97,13 @@ class Boto::AppSocketEndpointTest < Minitest::Test
     status, = build_app.call(socket_env("/rooms/abc"))
 
     assert_equal 422, status
+  end
+
+  def test_invalid_param_is_422_and_the_call_does_not_run
+    status, = build_app.call(socket_env("/feed/abc"))
+
+    assert_equal 422, status
+    assert_equal 0, @store.channel_count
   end
 
   def test_head_needs_upgrade

@@ -27,7 +27,7 @@ module Boto
           body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
           returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
           form_files: form_files_for(endpoint), route: route.last.freeze,
-          guard: guard_for(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil,
+          guard: authorization_guard(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil,
           view: view, form_body: endpoint.form_body?, socket: endpoint.socket? ? endpoint.socket_contract : nil
         )
         return base.with(handler: socket_handler(endpoint, plugins, base)) if endpoint.socket?
@@ -48,11 +48,6 @@ module Boto
 
       def needs_query?(endpoint)
         !(endpoint.params.names - endpoint.path_param_names).empty?
-      end
-
-      def guard_for(endpoint, plugins)
-        guard = authorization_guard(endpoint, plugins)
-        endpoint.socket? ? @entrance.wrap_guard(guard) : guard
       end
 
       # Built at boot; endpoints with neither rate_limit nor authorize get nil and pay one nil test per request.

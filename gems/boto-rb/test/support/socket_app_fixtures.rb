@@ -73,6 +73,17 @@ module SocketAppShop
     end
   end
 
+  class GuardedFeed < Boto::Endpoint
+    get "/guarded/feed"
+    socket receives: { ping: SocketAppSchemas::Ping }
+    authorize { |principal| principal == "admin" }
+
+    def call
+      subscribe "orders"
+      connect { |socket| socket.emit :status, { state: "feed" } }
+    end
+  end
+
   class Unadopted < Boto::Endpoint
     get "/unadopted"
     socket receives: { ping: SocketAppSchemas::Ping }
