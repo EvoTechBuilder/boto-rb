@@ -291,7 +291,7 @@ Minor (**3.2.0**): só acrescenta. No CHANGELOG:
 
 ## Emenda (2026-12-23): revisão antes da 3.2.0
 
-Status: aprovada em 2026-12-23. Onde esta emenda contradiz o texto acima, vale
+Status: implementada em 2026-12-23. Onde esta emenda contradiz o texto acima, vale
 ela.
 
 ### Defeitos encontrados, provados num servidor real
@@ -299,7 +299,7 @@ ela.
 | Defeito | Prova | Correção |
 | --- | --- | --- |
 | Quem fica sem responder além do `--io-timeout` (notebook suspenso, rede fora) recebe **1000**; o cliente gerado entende "fim normal" e nunca reconecta | cliente Node congelado por 4 s, com timeout de 1 s: `close 1000` ao voltar | fecha com **1001**, e o cliente volta |
-| `subscribe` chamado dentro do bloco do `connect` nunca é fechado | 5 conexões encerradas, 0 vagas ocupadas, 5 inscrições vivas | a conexão fecha todas as inscrições que o endpoint abriu, antes ou dentro do bloco. O `stream` do SSE ganha o mesmo teste e, se vazar, a mesma correção |
+| `subscribe` chamado dentro do bloco do `connect` nunca é fechado | 5 conexões encerradas, 0 vagas ocupadas, 5 inscrições vivas | a conexão fecha todas as inscrições que o endpoint abriu, antes ou dentro do bloco. O `stream` do SSE tinha o mesmo vazamento e recebeu a mesma correção |
 
 ### Mudanças
 
@@ -337,7 +337,8 @@ ela.
 O `helpdesk` mostra quem está digitando num ticket, pelo socket; as
 atualizações seguem no SSE. O smoke prova a entrega entre dois processos, pelo
 Redis. Até a 3.2.0 sair, quem clona a `main` não consegue rodar o exemplo com
-as gems publicadas.
+as gems publicadas. Até lá, o `Gemfile` do projeto `tickets` declara a
+`protocol-websocket`, que o `boto-rb` 3.1.0 publicado ainda não puxa.
 
 ### Performance e compatibilidade
 

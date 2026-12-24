@@ -137,7 +137,7 @@ Ajusta os WebSockets do projeto. Sem opções, devolve as configurações atuais
 |---|---|---|
 | `origins:` | `[]` | Origens que podem conectar além da própria API, como `esquema://host[:porta]`. `"*"` é recusado. |
 | `max_message_size:` | `65536` | Maior mensagem de um cliente, em bytes. Inteiro positivo. Acima disso, fecha com `1009`. |
-| `messages_per_second:` | `50` | Mensagens que um cliente pode mandar por segundo. Inteiro positivo. Acima disso, fecha com `1008`. |
+| `messages_per_second:` | `50` | Mensagens que um cliente pode mandar por segundo. Inteiro positivo. A mensagem que passa do limite espera o segundo seguinte; mais de 10 vezes isso em frames fecha com `1008`. |
 
 ```ruby
 app.sockets origins: %w[https://painel.loja.com], max_message_size: 64 * 1024, messages_per_second: 50

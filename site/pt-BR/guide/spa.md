@@ -126,7 +126,7 @@ live.stop();
 - O `connect` devolve `send`, `stop()` e `done`, uma promise que resolve quando o servidor encerra a conversa.
 - O único header que um WebSocket leva é o `Authorization: Bearer`. Com qualquer outro header no cliente, `done` é rejeitada com um erro que diz o nome dele.
 
-A leitura fica em `src/api/boto/sockets.ts` e reconecta com backoff. O navegador esconde o status de uma conexão recusada, então o cliente consulta a mesma URL com um `GET` comum: um 401, 403 ou 422 rejeita `done` com um `SocketError`, que traz `status` e `problem`. Um 404 levantado dentro do `call` não aparece ali (esse `GET` recebe antes um 426), então o cliente continua tentando.
+A leitura fica em `src/api/boto/sockets.ts` e reconecta com backoff. O navegador esconde o status de uma conexão recusada, então o cliente consulta a mesma URL com um `GET` comum: um 401, 403, 404 ou 422 rejeita `done` com um `SocketError`, que traz `status` e `problem`. Esse `GET` roda o `call`, então um `not_found` levantado ali também para o cliente.
 
 Um spa gerado antes precisa destas duas linhas no proxy do `vite.config.ts`:
 

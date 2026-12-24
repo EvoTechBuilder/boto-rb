@@ -9,7 +9,7 @@ module BenchWebsocket
 
   # Far above what the scenario opens: the benchmark measures the process, not the default limits.
   STREAMS = Boto::Configuration::Streams::DEFAULTS.with(max_connections: 20_000, max_per_client: 20_000)
-  # The echo rounds send as fast as the reactor answers: the default 50 messages per second would refuse them.
+  # The echo rounds send as fast as the reactor answers: the default 50 messages per second would slow them down.
   SOCKETS = Boto::Configuration::Sockets::DEFAULTS.with(messages_per_second: 1_000_000)
 
   class Stamp < Boto::Schema

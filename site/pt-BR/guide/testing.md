@@ -49,7 +49,7 @@ end
 ```
 {: data-file="apps/chat/test/endpoints/rooms/live_test.rb" }
 
-`sent` tem os eventos que o socket mandou (`[[:message, { "text" => "hi" }]]`), `errors` as mensagens recusadas e `reason` por que a conexão acabou. Um erro levantado no bloco chega ao teste. O `relay` entrega só o que a inscrição já tem.
+`sent` tem os eventos que o socket mandou (`[[:message, { "text" => "hi" }]]`), `errors` as mensagens recusadas `reason` por que a conexão acabou e `close_code` o código que o cliente recebeu (`1001` depois de `socket.close(reconnect: true)`). Um erro levantado no bloco chega ao teste. O `relay` entrega só o que a inscrição já tem.
 
 ## Pilha completa
 

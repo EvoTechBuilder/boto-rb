@@ -1,6 +1,6 @@
 # Plano: revisão do WebSocket antes da 3.2.0
 
-Status: aprovado em 2026-12-23. Proposta: emenda de 2026-12-23 da
+Status: concluído em 2026-12-23. Proposta: emenda de 2026-12-23 da
 [0080](../proposals/0080-websocket.md).
 
 ## Objetivo
