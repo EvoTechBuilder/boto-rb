@@ -29,11 +29,11 @@ module Boto
                     wait: wait_for(wait), run_at: run_at_for(wait_until))
       end
 
-      # Internal: perform_later and Pending both end here. The params are coerced before anything is written.
-      def enqueue_now(params, queue:, priority:, wait:, run_at:)
+      # Internal: perform_later, Pending and the scheduler end here. The params are coerced before anything is written.
+      def enqueue_now(params, queue:, priority:, wait:, run_at:, scheduled_for: nil)
         values = job_params.coerce(params, job: name)
         queue_plugin.queue.enqueue(job: name, params: JSON.generate(job_params.dump(values)), queue: queue.to_s,
-                                   priority:, wait:, run_at:)
+                                   priority:, wait:, run_at:, scheduled_for:)
       end
 
       private
