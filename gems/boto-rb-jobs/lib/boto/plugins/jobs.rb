@@ -36,9 +36,20 @@ module Boto
         @queue = nil
       end
 
+      def runner(output: $stderr)
+        pool = Boto::Database::Connections.for(@namespace)
+        Boto::Jobs::Runner.new(pool:, queue:, registry:, queues:, scheduler: scheduler(pool, output), output:)
+      end
+
       private
 
       attr_reader :options
+
+      def scheduler(pool, output)
+        return unless schedule? && !schedules.empty?
+
+        Boto::Jobs::Scheduler.new(pool:, schedules:, output:)
+      end
 
       def configure(queues: Boto::Jobs::Options::DEFAULT_QUEUES,
                     processes: Boto::Jobs::Options::DEFAULT_PROCESSES, schedule: true, panel_actions: nil)

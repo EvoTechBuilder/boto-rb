@@ -17,6 +17,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb"] + Dir["db/**/*.rb"] + ["LICENSE"]
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "async", "~> 2.46"
   spec.add_dependency "boto-rb", "= #{Boto::Jobs::VERSION}"
   spec.add_dependency "boto-rb-data", "= #{Boto::Jobs::VERSION}"
   spec.add_dependency "csv", "~> 3.3"

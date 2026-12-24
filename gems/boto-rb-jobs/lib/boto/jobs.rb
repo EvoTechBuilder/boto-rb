@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "async"
 require "boto"
 require "boto/database"
 require "zeitwerk"

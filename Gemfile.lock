@@ -23,6 +23,7 @@ PATH
   remote: gems/boto-rb-jobs
   specs:
     boto-rb-jobs (3.1.0)
+      async (~> 2.46)
       boto-rb (= 3.1.0)
       boto-rb-data (= 3.1.0)
       csv (~> 3.3)
