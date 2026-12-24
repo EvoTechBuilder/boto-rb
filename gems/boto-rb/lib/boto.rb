@@ -4,7 +4,7 @@ require "zeitwerk"
 
 module Boto
   # Names Zeitwerk cannot camelize from the file name alone (lib/boto/plugins/openapi.rb -> OpenAPI).
-  INFLECTIONS = { "openapi" => "OpenAPI", "pubsub" => "PubSub" }.freeze
+  INFLECTIONS = { "openapi" => "OpenAPI", "pubsub" => "PubSub", "websocket" => "WebSocket" }.freeze
 end
 
 loader = Zeitwerk::Loader.for_gem

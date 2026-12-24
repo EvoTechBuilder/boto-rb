@@ -9,7 +9,14 @@ const hmrPort = process.env.BOTO_HMR_PORT;
 const proxy = Object.fromEntries(
   Object.entries(proxyTargets).map(([prefix, target]) => [
     prefix,
-    { target, changeOrigin: true, rewrite: (path: string) => path.slice(prefix.length) },
+    {
+      target,
+      changeOrigin: true,
+      // WebSockets too: the API compares Origin with Host, so the proxy rewrites both.
+      ws: true,
+      rewriteWsOrigin: true,
+      rewrite: (path: string) => path.slice(prefix.length),
+    },
   ]),
 );
 

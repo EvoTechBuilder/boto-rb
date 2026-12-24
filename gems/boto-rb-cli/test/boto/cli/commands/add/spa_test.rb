@@ -47,6 +47,16 @@ class Boto::CLI::AddSpaTest < Minitest::Test
     end
   end
 
+  def test_spa_vite_config_proxies_websockets_with_the_origin_of_the_api
+    with_solution do |dir|
+      add_command(%w[spa painel], cwd: dir).call
+
+      config = read(dir, "apps/painel/vite.config.ts")
+      assert_includes config, "ws: true,"
+      assert_includes config, "rewriteWsOrigin: true,"
+    end
+  end
+
   def test_spa_vite_config_prefixes_the_cookie_path_of_each_proxied_api
     with_solution do |dir|
       add_command(%w[spa painel], cwd: dir).call

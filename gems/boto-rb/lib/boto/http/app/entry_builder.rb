@@ -5,7 +5,9 @@ module Boto
     # Boot only: builds the Entry of an endpoint, with its guard, its form files and the plugin and middleware stacks
     # that wrap its run. The stacks call back into the app through `runner` and `on_error`.
     class EntryBuilder
-      def initialize(endpoint_plugins:, env_name:, env:, file_types:, plugin_wrapper:, on_error:, runner:)
+      # sockets: the WebSocket settings of the project; its origins are checked before the plugins of a socket endpoint.
+      def initialize(endpoint_plugins:, env_name:, env:, file_types:, plugin_wrapper:, on_error:, runner:,
+                     sockets: Configuration::Sockets::DEFAULTS)
         @endpoint_plugins = endpoint_plugins
         @env_name = env_name
         @env = env
@@ -13,6 +15,7 @@ module Boto
         @plugin_wrapper = plugin_wrapper
         @on_error = on_error
         @runner = runner
+        @entrance = WebSocket::Entrance.new(sockets.origins)
       end
 
       # view: the responder of an HTML answer (Builder#attach_view), nil unless the app attached one.
@@ -24,9 +27,10 @@ module Boto
           body_schema: endpoint.body_schema, return_schema: endpoint.return_schema,
           returns_list: endpoint.returns_list?, handler: nil, deprecation: deprecation,
           form_files: form_files_for(endpoint), route: route.last.freeze,
-          guard: guard_for(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil,
-          view: view, form_body: endpoint.form_body?
+          guard: authorization_guard(endpoint, plugins), events: endpoint.events? ? endpoint.event_schemas : nil,
+          view: view, form_body: endpoint.form_body?, socket: endpoint.socket? ? endpoint.socket_contract : nil
         )
+        return base.with(handler: socket_handler(endpoint, plugins, base)) if endpoint.socket?
         return base if plugins.empty? && endpoint.middlewares.empty?
 
         base.with(handler: endpoint_stack(endpoint, plugins, base))
@@ -47,7 +51,7 @@ module Boto
       end
 
       # Built at boot; endpoints with neither rate_limit nor authorize get nil and pay one nil test per request.
-      def guard_for(endpoint, plugins)
+      def authorization_guard(endpoint, plugins)
         return nil unless endpoint.authorization || endpoint.rate_limit_rule
         if endpoint.authorization && plugins.none? { |plugin| auth?(plugin) }
           raise ArgumentError, AUTHORIZE_AUTH_MESSAGE
@@ -96,6 +100,11 @@ module Boto
       def endpoint_stack(endpoint, plugins, entry)
         inner = Boto::Middleware.chain(endpoint.middlewares, endpoint_handler(entry), on_error: @on_error)
         Boto::Plugin::Stack.build(plugins, inner, on_error: @on_error, wrapper: @plugin_wrapper)
+      end
+
+      # The origin and the token come before the plugins, so they run even for a request no plugin would let through.
+      def socket_handler(endpoint, plugins, entry)
+        @entrance.wrap_handler(endpoint_stack(endpoint, plugins, entry))
       end
 
       def endpoint_handler(entry)

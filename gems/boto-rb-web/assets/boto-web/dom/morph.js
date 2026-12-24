@@ -1,7 +1,7 @@
 // Applies the render to root's interior. A node that matches is reused and only updated, never replaced.
 // Components, server blocks and hooks keep their interior: the render brings only their attributes.
 
-import { diffKeys } from "./keyed.js";
+import { alignNames, diffKeys } from "./keyed.js";
 import { enter, leave } from "./animate.js";
 import { measure, play } from "./flip.js";
 import { syncAttributes, syncProps } from "./sync.js";
@@ -43,8 +43,9 @@ function reconcile(parent, source) {
   const dropped = oldNodes.filter((node) => !kept.has(node));
 
   for (const node of dropped) if (isElement(node) && node.hasAttribute("data-leave")) leave(node);
-  placeInOrder(parent, result);
+  // Removed before the placing: a kept node is then already in its place, and a field that moves loses its focus.
   for (const node of dropped) if (!isLeaving(node)) node.remove();
+  placeInOrder(parent, result);
   for (const node of newNodes) if (!partner.has(node)) enterTree(node);
 }
 
@@ -57,10 +58,10 @@ function pairs(oldNodes, newNodes) {
   }
 
   const oldPlain = oldNodes.filter((node) => !isKeyed(node));
-  newNodes.filter((node) => !isKeyed(node)).forEach((node, i) => {
-    const old = oldPlain[i];
-    if (old && old.nodeName === node.nodeName) partner.set(node, old);
-  });
+  const newPlain = newNodes.filter((node) => !isKeyed(node));
+  for (const [oldIndex, newIndex] of alignNames(oldPlain.map(nameOf), newPlain.map(nameOf))) {
+    partner.set(newPlain[newIndex], oldPlain[oldIndex]);
+  }
   return partner;
 }
 
@@ -125,6 +126,8 @@ function frozenAbove(root, el) {
   return false;
 }
 
+// A [(model)] field only matches the field of the same state.
+const nameOf = (node) => (isElement(node) ? `${node.nodeName}:${node.dataset.model ?? ""}` : node.nodeName);
 const isElement = (node) => node.nodeType === 1;
 const isLeaving = (node) => isElement(node) && node.hasAttribute("data-leaving");
 const isKeyed = (node) =>

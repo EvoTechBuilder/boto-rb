@@ -8,13 +8,14 @@ description: Use ao mexer no caminho quente do core do Boto (roteador, dispatch 
 Os cenários ficam em `benchmarks/` (lista e descrição no
 `benchmarks/README.md`). `hello` e `db` têm um app equivalente em Boto, Roda e
 Sinatra; os outros (`db_schema`, `db_auth`, `db_auth_redis`, `db_repository`,
-`io`, `io_concurrently`, `hello_telemetry`, `sse`, e `web_page` e `web_action`
-(página de 50 itens e uma ação de uma view da `boto-rb-web`), e `db_repository_postgres`
+`io`, `io_concurrently`, `hello_telemetry`, `hello_telemetry_plugins`, `web_page`, `web_action` e `web_layout`
+(página de 50 itens, uma ação e um componente no layout, da `boto-rb-web`), e `db_repository_postgres`
 (o `db_repository` num PostgreSQL, só com `BOTO_TEST_POSTGRES_URL`; no macOS,
 com `?gssencmode=disable`)) medem só o Boto; o Boto lê pela camada `Boto::Orm` da
 `boto-rb-data` e Roda e Sinatra pelo Sequel. O `repository_allocations.rb` mede `find`, `where` e `create`
 direto no Repository, sem servidor; o `sse`
-é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega). Mudança no caminho quente da
+é um script próprio (`benchmarks/sse.rb`: memória por stream, latência de entrega), e o `websocket`
+também (`benchmarks/websocket.rb`: memória por socket, ecos por segundo, entrega). Mudança no caminho quente da
 `boto-rb-data` (Repository, Model, `Boto::Orm`) se mede também na suíte
 `benchmarks/orm/` (veja o `README.md` dela): no container, sempre `docker compose run --build`
 (a imagem copia o código no build); no host, o Sequel só tem o `sequel_pg` com `BUNDLE_WITH=sequel_pg`, então
@@ -34,12 +35,11 @@ antes/depois do boto vale no host, e a comparação com o Sequel, no container. 
 
 ## Passos
 
-1. Antes de mudar o código, rode os cenários afetados e guarde os números
-   (baseline).
+1. Antes de mudar o código, guarde os números, em `benchmarks/`:
+   `RUBY_YJIT_ENABLE=1 bundle exec ruby run.rb --save-baseline`.
 2. Faça a mudança.
-3. Rode os mesmos cenários de novo.
+3. Rode de novo com `--compare` no lugar de `--save-baseline`.
 4. Mostre uma tabela com cenário, métrica, antes, depois e variação em %.
-5. Use o limite de regressão definido em `benchmarks/`. Se ele ainda não
-   existir, trate como regressão qualquer piora acima de 5% em req/s ou p99,
-   ou qualquer alocação a mais por request. Nesse caso, reporte e pergunte
-   antes de seguir.
+5. Os limites de regressão estão em `benchmarks/support/comparison.rb`: req/s
+   10% menor, p99 5% e 1 ms maior, ou meio objeto a mais por request. Passou
+   de um deles, reporte e pergunte antes de seguir.

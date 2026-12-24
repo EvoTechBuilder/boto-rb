@@ -4,6 +4,8 @@ import { authorLabel, withMessage, withTicket } from "./conversationState";
 import { PRIORITY_LABEL, STATUS_LABEL } from "./labels";
 import type { Claims } from "./jwt";
 import { FAILURE_MESSAGE, isUnauthorized, type Api } from "./session";
+import { useTyping } from "./useTyping";
+import { typingLabel } from "./typingState";
 
 interface Props {
   api: Api;
@@ -20,6 +22,7 @@ export function Conversation({ api, me, ticketId, onBack, onSessionExpired }: Pr
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const typing = useTyping(api, ticketId, me);
 
   useEffect(() => {
     const subscription = api.ticketsEvents.subscribe(
@@ -44,6 +47,7 @@ export function Conversation({ api, me, ticketId, onBack, onSessionExpired }: Pr
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    typing.onSubmit();
     setBusy(true);
     setError(null);
     try {
@@ -59,6 +63,7 @@ export function Conversation({ api, me, ticketId, onBack, onSessionExpired }: Pr
   }
 
   const ticket = conversation?.ticket;
+  const typingNotice = ticket ? typingLabel(typing.typers, ticket.customer_id) : null;
 
   return (
     <section className="conversation">
@@ -89,13 +94,19 @@ export function Conversation({ api, me, ticketId, onBack, onSessionExpired }: Pr
               </li>
             ))}
           </ol>
+          <p className="typing" role="status" aria-live="polite">
+            {typingNotice}
+          </p>
           <form onSubmit={send} className="reply">
             <input
               aria-label="Mensagem"
               required
               maxLength={4000}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                typing.onInput(e.target.value);
+              }}
               placeholder="Escreva uma mensagem"
             />
             <button type="submit" disabled={busy}>

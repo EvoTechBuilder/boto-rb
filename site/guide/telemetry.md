@@ -128,7 +128,7 @@ with no monitoring cost. `boto check` warns when a project uses
 | Per route, verb and status: count, sum and duration histogram | counters pre-allocated at boot, one series per route |
 | Requests in progress | a counter |
 | Per operation and result (`success`, `failure` or `error`): count, sum and histogram | one series per class and result |
-| Errors that became `500` | grouped by class and by the first line of the backtrace inside the project, with count, first and last time, message, route, backtrace and the `trace_id` of one occurrence |
+| Errors that became `500`, and the ones raised in the block of a stream or a WebSocket (without `trace_id`) | grouped by class and by the first line of the backtrace inside the project, with count, first and last time, message, route, backtrace and the `trace_id` of one occurrence |
 | Traces | spans of request, operation and SQL query (see Traces below) |
 | Runtime | process CPU, memory, container limits, GC count and database pool usage (see Runtime below) |
 

@@ -120,6 +120,16 @@ class Boto::PubSub::HelpersTest < Minitest::Test
     assert_equal [subscription], env["boto.subscriptions"]
   end
 
+  def test_subscribe_drops_the_closed_subscriptions_from_the_request_env
+    env = {}
+    feed = HelpersShop::Feed.new(env)
+    feed.listen("orders").close
+
+    current = feed.listen("users")
+
+    assert_equal [current], env["boto.subscriptions"]
+  end
+
   def test_subscribe_in_middleware_returns_the_subscription_without_recording
     guard = HelpersShop::Guard.new(->(_env) { [200, {}, []] })
 

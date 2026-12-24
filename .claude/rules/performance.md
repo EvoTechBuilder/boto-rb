@@ -4,6 +4,7 @@ paths:
   - "gems/boto-rb-web/lib/**/*.rb"
   - "gems/boto-rb-data/lib/**/*.rb"
   - "gems/boto-rb-storage/lib/boto/plugins/storage.rb"
+  - "gems/boto-rb-telemetry/lib/**/*.rb"
   - "gems/boto-rb-oidc/lib/boto/authentication/**/*.rb"
 ---
 
@@ -34,3 +35,5 @@ performance piorar.
 - O código roda num reactor de fibers: nada de `Thread.new`, laço pesado de
   CPU ou chamada bloqueante no caminho do request. Para IO em paralelo, use
   `Boto::Concurrency` (`concurrently`).
+- Streams SSE e WebSocket pagam por conexão e por mensagem, não por request:
+  meça com `benchmarks/sse.rb` e `benchmarks/websocket.rb`.

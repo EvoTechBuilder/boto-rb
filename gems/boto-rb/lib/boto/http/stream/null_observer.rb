@@ -13,6 +13,7 @@ module Boto
       def serialization_failed(*); end
       def write_failed(*); end
       def overflow(*); end
+      def failed(*); end
     end
   end
 end

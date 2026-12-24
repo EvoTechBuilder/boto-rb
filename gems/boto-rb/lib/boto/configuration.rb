@@ -94,6 +94,7 @@ module Boto
       @api_versions = {}
       @uploads = Uploads.new
       @streams = Streams.new
+      @sockets = Sockets.new
       @web_options = {}.freeze
       @storage = nil
       @client_ip_rule = ClientIp.new(trusted_proxies: ClientIp::PRIVATE_NETWORKS)
@@ -166,6 +167,15 @@ module Boto
 
       ensure_not_built!
       @streams.declare(**options)
+      self
+    end
+
+    # app.sockets(**options) declares the WebSocket settings; with no options it returns them (a Sockets::Settings).
+    def sockets(**options)
+      return @sockets.settings if options.empty?
+
+      ensure_not_built!
+      @sockets.declare(**options)
       self
     end
 

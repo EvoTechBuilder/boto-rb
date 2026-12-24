@@ -51,6 +51,29 @@ test("apply button is disabled while the coupon action is pending", async ({ pag
   await page.unroute("**/_boto/web");
 });
 
+test("a field being typed keeps its text and its focus when the answer changes the elements before it", async ({ page }) => {
+  await page.goto("/cart");
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_boto/web", async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  await page.getByTestId("add-1").click();
+  await page.getByTestId("coupon").focus();
+  await page.keyboard.type("BLA");
+  release();
+  await expect(page.getByTestId("cart-item")).toHaveCount(1);
+  await expect(page.getByTestId("coupon")).toBeFocused();
+  await page.keyboard.type("CK10");
+
+  await expect(page.getByTestId("coupon")).toHaveValue("BLACK10");
+  await page.unroute("**/_boto/web");
+});
+
 test("a click before the component's module loads runs once it mounts", async ({ page }) => {
   let release;
   const held = new Promise((resolve) => {

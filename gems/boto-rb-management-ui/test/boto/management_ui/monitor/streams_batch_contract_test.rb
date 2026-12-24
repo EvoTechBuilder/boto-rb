@@ -31,7 +31,22 @@ class StreamsBatchContractTest < Minitest::Test
     assert_equal 1, route["duration"]["count"]
   end
 
+  def test_a_stream_error_without_trace_passes_the_schema_and_reaches_the_errors_query
+    streams = Boto::Telemetry::Metrics::Streams.new
+    clock = Struct.new(:now).new(Time.now.utc)
+    store = Boto::ManagementUi::Monitor::MemoryStore.new(clock: clock)
+    store.ingest(validated_batch(streams) { streams.failed("/ticks", stream_failure) }, received_at: clock.now)
+
+    error = Boto::ManagementUi::Monitor::Queries.new(store: store, clock: clock)
+                                                .errors(service: SERVICE, period: PERIOD)["errors"].first
+    assert_equal ["RuntimeError", "GET", "/ticks", nil], error.values_at("class", "verb", "route", "trace_id")
+  end
+
   private
+
+  def stream_failure
+    RuntimeError.new("socket reset").tap { it.set_backtrace(["/srv/app/src/feed.rb:9:in 'each'"]) }
+  end
 
   # Two streams opened and one closed in the batch: one is still open when the agent drains.
   def observed_streams
@@ -44,10 +59,12 @@ class StreamsBatchContractTest < Minitest::Test
     streams
   end
 
+  # The block runs once the agent is up, as a stream failing in a live app does.
   def validated_batch(streams)
     batches = []
     agent = build_agent(->(batch) { batches << batch }, streams)
     agent.start
+    yield if block_given?
     agent.flush
     agent.stop
     Boto::ManagementUi::Monitor::BatchSchema.validate(JSON.parse(JSON.generate(batches.find { it.key?(:streams) })))

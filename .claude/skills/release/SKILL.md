@@ -19,10 +19,11 @@ Chamar esta skill é o pedido de push: ela termina com a `main` e a tag no
   `origin` (`git fetch origin && git status -sb`, sem `behind`).
 - Versão atual: `ruby -e 'puts File.read("gems/boto-rb/lib/boto/version.rb")[/"(.+)"/, 1]'`.
 - Versão nova: a que o usuário disse; se não disse, deduza pela seção
-  `## [Unreleased]` do `CHANGELOG.md`, conforme o semver antes da 1.0:
-  - `Removed` ou breaking change: minor (`0.33.1` -> `0.34.0`);
-  - `Added` ou `Changed`: minor;
-  - só `Fixed`: patch (`0.33.1` -> `0.33.2`).
+  `## [Unreleased]` do `CHANGELOG.md`, conforme o semver:
+  - `Removed` ou breaking change: major (`3.1.0` -> `4.0.0`), com o guia
+    `site/guide/upgrading-to-<major>.md` nas duas línguas;
+  - `Added` ou `Changed`: minor (`3.1.0` -> `3.2.0`);
+  - só `Fixed`: patch (`3.1.0` -> `3.1.1`).
 
   Mostre a versão escolhida e o motivo, e espere o usuário confirmar.
 - `## [Unreleased]` vazio: pare e avise; não há o que lançar.
@@ -30,7 +31,7 @@ Chamar esta skill é o pedido de push: ela termina com a `main` e a tag no
 
 ## 2. Trocar a versão
 
-Com `OLD` e `NEW` sem o `v` (ex.: `OLD=0.33.1 NEW=0.34.0`):
+Com `OLD` e `NEW` sem o `v` (ex.: `OLD=3.1.0 NEW=3.2.0`):
 
 - **Gems:** o `VERSION` de cada `gems/*/lib/**/version.rb`:
   ```sh

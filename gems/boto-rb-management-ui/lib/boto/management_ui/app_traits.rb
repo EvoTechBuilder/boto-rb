@@ -23,7 +23,8 @@ module Boto
 
       def gateway_plugin(app) = plugin(app, GATEWAY)
 
-      def streams?(app) = app.endpoints.any?(&:events?)
+      # SSE and WebSocket endpoints both report to the stream observer, so both get the Streams section.
+      def streams?(app) = app.endpoints.any? { |endpoint| endpoint.events? || endpoint.socket? }
 
       # The jobs plugin reports to the telemetry; without telemetry there is no batch to show them.
       def jobs?(app) = !plugin(app, JOBS).nil? && telemetry?(app)

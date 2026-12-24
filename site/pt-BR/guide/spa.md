@@ -82,6 +82,7 @@ Além de `src/api/<ref>/`, o `boto client` escreve três arquivos compartilhados
 
 - `src/api/boto/telemetry.ts`: o agente de telemetria do navegador (seção abaixo);
 - `src/api/boto/events.ts`: o leitor de eventos em tempo real;
+- `src/api/boto/sockets.ts`: o cliente WebSocket;
 - `public/.boto/operations.json`: a lista das operações conhecidas, no formato `<ref>.<operationId>`. O servidor do spa usa a lista para aceitar só as operações que existem, e descarta o resto.
 
 ## Eventos em tempo real (SSE)
@@ -105,6 +106,35 @@ subscription.stop(); // encerra a conexão
 A leitura fica em `src/api/boto/events.ts`. Ele reconecta com backoff quando a conexão cai, retoma do último `id` recebido (com `Last-Event-ID`) e para no evento `boto.end`, que o servidor manda ao fim do stream. Quando o servidor recusa a conexão com um status que não se recupera, a promise `done` é rejeitada com um `EventStreamError`, que traz `status` e `problem`.
 
 O console do [exemplo helpdesk](https://github.com/EvoTechBuilder/boto-rb/tree/main/examples/helpdesk) lê assim a fila dos atendentes e a conversa aberta.
+
+## WebSocket
+
+Uma operação declarada com `socket` (veja o [guia de tempo real]({{ '/guide/real-time/' | relative_url }})) ganha um `connect`, com os parâmetros de caminho e de query, os handlers do que o servidor manda e opções:
+
+```ts
+const live = <ref>.<operacao>.connect(
+  parametros,
+  { <evento>: (data) => console.log(data) },
+  { signal: controller.signal, onInvalid: ({ event, errors }) => console.warn(event, errors) },
+);
+
+live.send("<evento>", data); // tipado por evento; false se a conexão não está aberta
+live.stop();
+```
+
+- As opções são `signal`, `onOpen`, `onReconnect` e `onInvalid` (o servidor recusou uma mensagem sua, e a conexão continua).
+- O `connect` devolve `send`, `stop()` e `done`, uma promise que resolve quando o servidor encerra a conversa.
+- O único header que um WebSocket leva é o `Authorization: Bearer`. Com qualquer outro header no cliente, `done` é rejeitada com um erro que diz o nome dele.
+
+A leitura fica em `src/api/boto/sockets.ts` e reconecta com backoff. O navegador esconde o status de uma conexão recusada, então o cliente consulta a mesma URL com um `GET` comum: um 401, 403, 404 ou 422 rejeita `done` com um `SocketError`, que traz `status` e `problem`. Esse `GET` roda o `call`, então um `not_found` levantado ali também para o cliente.
+
+Um spa gerado antes precisa destas duas linhas no proxy do `vite.config.ts`:
+
+```ts
+ws: true,
+rewriteWsOrigin: true,
+```
+{: data-file="apps/painel/vite.config.ts" }
 
 ## Telemetria do navegador
 

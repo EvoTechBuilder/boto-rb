@@ -122,6 +122,19 @@ module PanelFakes
     end
   end
 
+  class PingSchema < Boto::Schema
+    field :text, String
+  end
+
+  # A WebSocket endpoint, which also reports to the stream observer: the panel shows the Streams subtab for it too.
+  module Sockets
+    class Chat < Boto::Endpoint
+      get "/chat"
+      socket receives: { ping: PingSchema }
+      def call = connect { |_socket| nil }
+    end
+  end
+
   module_function
 
   def gateway_env

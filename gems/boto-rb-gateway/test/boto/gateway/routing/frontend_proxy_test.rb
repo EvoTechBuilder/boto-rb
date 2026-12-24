@@ -113,7 +113,7 @@ module Boto
 
           refute response[1].key?("connection")
           refute response[1].key?("keep-alive")
-          assert_equal "a=1\nb=2", response[1]["set-cookie"]
+          assert_equal %w[a=1 b=2], response[1]["set-cookie"]
         end
       end
 

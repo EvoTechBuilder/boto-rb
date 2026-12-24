@@ -34,6 +34,7 @@ module Boto
         @n_plus_one = n_plus_one
         @collector = Metrics::Collector.new(routes:)
         @errors = Metrics::Errors.new(project_dir:, clock: Delivery::Batch::WALL_CLOCK)
+        streams.errors = @errors if streams
         @n_plus_ones = Instrumentation::NPlusOnes.new(clock: Delivery::Batch::WALL_CLOCK)
         @traces = Tracing::TraceBuffer.new
         @browser = Browser::Collector.new(routes: browser_routes, traces: @traces) if browser_routes

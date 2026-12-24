@@ -9,10 +9,11 @@ module Boto
       CONTENT_TYPE_HEADER = "content-type"
       CONTENT_LENGTH_HEADER = "content-length"
 
-      def initialize(upload_max_size:, file_types:, stream_response:, env_name:)
+      def initialize(upload_max_size:, file_types:, stream_response:, socket_response:, env_name:)
         @upload_max_size = upload_max_size
         @file_types = file_types
         @stream_response = stream_response
+        @socket_response = socket_response
         @cookie_policy = Boto::Endpoint::Cookies::Policy.new(env_name: env_name).freeze
       end
 
@@ -85,6 +86,7 @@ module Boto
 
       def success_response(entry, result, env)
         return @stream_response.call(entry, result, env) if entry.events
+        return @socket_response.call(entry, result, env) if entry.socket
         return ResponseBuilder.redirect_response(result, env) if result.is_a?(Boto::Endpoint::Redirect)
         return view_response(entry, result, env) if html_view?(entry, env)
 

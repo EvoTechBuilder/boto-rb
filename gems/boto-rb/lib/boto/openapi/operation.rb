@@ -31,6 +31,7 @@ module Boto
         operation["security"] = security if @secured
         operation["responses"] = responses
         operation[EventStream::EXTENSION] = EventStream.refs(@endpoint.event_schemas) if @endpoint.events?
+        operation[Socket::EXTENSION] = Socket.extension(@endpoint.socket_contract) if @endpoint.socket?
         operation[Cookies::EXTENSION] = true if @endpoint.cookies?
         operation[REDIRECT_EXTENSION] = true if @endpoint.redirects?
         operation
@@ -108,6 +109,8 @@ module Boto
       end
 
       def status
+        return Socket::STATUS if @endpoint.socket?
+
         @endpoint.events? ? EventStream::STATUS : @endpoint.default_status
       end
 
@@ -120,6 +123,7 @@ module Boto
 
       def base_success_response
         return EventStream.response(@endpoint.event_schemas) if @endpoint.events?
+        return Socket.response if @endpoint.socket?
 
         response = { "description" => title_for(status) }
         return response if status == NO_CONTENT
@@ -153,7 +157,9 @@ module Boto
       end
 
       def stream_error_codes
-        @endpoint.events? ? EventStream::ERROR_CODES : []
+        return EventStream::ERROR_CODES if @endpoint.events?
+
+        @endpoint.socket? ? Socket::ERROR_CODES : []
       end
 
       def body_error_codes

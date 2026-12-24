@@ -97,6 +97,21 @@ class ErrorsTest < Minitest::Test
     assert_equal "2026-12-01T14:00:00Z", entry[:last_at]
   end
 
+  def test_error_without_trace_keeps_the_trace_of_the_group
+    errors = new_errors
+    errors.record(raised_at("x.rb:1"), verb: "GET", route: "/x", trace_id: "t1")
+    errors.record(raised_at("x.rb:1"), verb: "GET", route: "/x")
+
+    assert_equal "t1", errors.drain.first[:trace_id]
+  end
+
+  def test_trace_is_optional_and_a_new_group_starts_without_one
+    errors = new_errors
+    errors.record(raised_at("x.rb:1"), verb: "GET", route: "/x")
+
+    assert_nil errors.drain.first[:trace_id]
+  end
+
   def test_drain_returns_the_batch_and_starts_empty
     errors = new_errors
     errors.record(raised_at("x.rb:1"), verb: "GET", route: "/x", trace_id: nil)

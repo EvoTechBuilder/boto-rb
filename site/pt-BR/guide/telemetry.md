@@ -128,7 +128,7 @@ sem custo de monitoramento. O `boto check` avisa quando um projeto usa
 | Por rota, verbo e status: contagem, soma e histograma de duração | contadores pré-alocados no boot, uma série por rota |
 | Requests em andamento | um contador |
 | Por operation e resultado (`success`, `failure` ou `error`): contagem, soma e histograma | uma série por classe e resultado |
-| Erros que viraram `500` | agrupados por classe e pela primeira linha do backtrace dentro do projeto, com contagem, primeira e última vez, mensagem, rota, backtrace e o `trace_id` de uma ocorrência |
+| Erros que viraram `500`, e os levantados no bloco de um stream ou de um WebSocket (sem `trace_id`) | agrupados por classe e pela primeira linha do backtrace dentro do projeto, com contagem, primeira e última vez, mensagem, rota, backtrace e o `trace_id` de uma ocorrência |
 | Traces | spans de request, operation e consulta SQL (veja Traces abaixo) |
 | Runtime | CPU do processo, memória, limites do container, contagem de GC e uso do pool do banco (veja Runtime abaixo) |
 
