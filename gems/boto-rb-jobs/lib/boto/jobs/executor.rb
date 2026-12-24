@@ -22,17 +22,20 @@ module Boto
         completed: nil, already_completed: nil, already_running: ALREADY_RUNNING, stopped: RELEASE
       }.freeze
 
-      def initialize(queue:, registry:, output: $stderr, clock: MONOTONIC_CLOCK, batches: nil)
+      # on_error gets the original error of each run that failed, before the policy turns it into a status.
+      def initialize(queue:, registry:, output: $stderr, clock: MONOTONIC_CLOCK, batches: nil, on_error: nil)
         @queue = queue
         @registry = registry
         @clock = clock
         @batches = batches
+        @on_error = on_error
         @report = Report.new(output)
       end
 
       def call(record)
         started = @clock.call
         error, decision = attempt(record)
+        @on_error&.call(error) if error
         duration = @clock.call - started
         info = error && ErrorInfo.from(error)
         outcome = Outcome.new(status: settle(record, info, decision), record:, duration:, error: info)

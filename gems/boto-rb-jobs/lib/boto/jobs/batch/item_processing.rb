@@ -30,11 +30,15 @@ module Boto
 
         def workers = [@concurrency, @items.size].min
 
-        # One worker needs no fiber, so it also runs inside a test transaction, where Concurrency.run refuses.
+        # One worker needs no fiber, and a test transaction refuses Concurrency.run: there the items run one by one.
         def run_workers
-          return pull if workers <= 1
+          return pull if workers <= 1 || in_test_transaction?
 
           Boto::Concurrency.run(Array.new(workers) { -> { pull } })
+        end
+
+        def in_test_transaction?
+          Fiber[Boto::Concurrency::TRANSACTION_KEY] == Boto::Concurrency::TEST_TRANSACTION
         end
 
         def pull
