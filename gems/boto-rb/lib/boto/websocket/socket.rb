@@ -65,7 +65,8 @@ module Boto
         nil
       end
 
-      def close = shutdown!(NORMAL, :end)
+      # reconnect: true closes with 1001, so the generated client asks for the connection again (same as SSE).
+      def close(reconnect: false) = shutdown!(reconnect ? GOING_AWAY : NORMAL, :end)
 
       # Called by the connection's heartbeat: a silent client still ends at max_duration, a live one gets a ping.
       def heartbeat
@@ -105,7 +106,7 @@ module Boto
 
       def read_text
         text = @frames.read
-        shutdown!(NORMAL, :client) unless text
+        shutdown!(GOING_AWAY, :client) unless text
         text
       rescue Boto::WebSocket::Violation => e
         shutdown!(e.code, :error)
@@ -113,7 +114,7 @@ module Boto
       rescue StandardError => e
         raise unless client_failure?(e)
 
-        shutdown!(NORMAL, :client)
+        shutdown!(GOING_AWAY, :client)
         nil
       end
 
@@ -141,9 +142,10 @@ module Boto
         false
       end
 
+      # 1001, not 1000: a client that only slept must reconnect, and the generated client stops on 1000.
       def client_gone!
         @observer.write_failed(@route)
-        shutdown!(NORMAL, :client)
+        shutdown!(GOING_AWAY, :client)
       end
 
       def check_open!

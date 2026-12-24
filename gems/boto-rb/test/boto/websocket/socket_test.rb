@@ -174,7 +174,15 @@ class WebSocketSocketTest < Minitest::Test
     collect(test_rig.socket)
 
     assert_equal :client, test_rig.socket.reason
-    assert_equal [1000], test_rig.frames.closes
+    assert_equal [1001], test_rig.frames.closes
+  end
+
+  def test_a_read_timeout_closes_as_client_with_going_away
+    test_rig = rig(reads: [IO::TimeoutError.new("timed out")])
+    collect(test_rig.socket)
+
+    assert_equal :client, test_rig.socket.reason
+    assert_equal [1001], test_rig.frames.closes
   end
 
   def test_violation_closes_with_its_code
@@ -190,7 +198,7 @@ class WebSocketSocketTest < Minitest::Test
     collect(test_rig.socket)
 
     assert_equal :client, test_rig.socket.reason
-    assert_equal [1000], test_rig.frames.closes
+    assert_equal [1001], test_rig.frames.closes
   end
 
   def test_other_read_errors_propagate
@@ -272,7 +280,7 @@ class WebSocketSocketTest < Minitest::Test
     error = assert_raises(Boto::Stream::Closed) { test_rig.socket.emit(:status, { status: "ok" }) }
     assert_equal :client, error.reason
     assert_includes test_rig.observer.calls, [:write_failed, ROUTE]
-    assert_equal [1000], test_rig.frames.closes
+    assert_equal [1001], test_rig.frames.closes
   end
 
   def test_a_serialization_failure_is_reported_and_raised
@@ -292,6 +300,14 @@ class WebSocketSocketTest < Minitest::Test
     assert_predicate test_rig.socket, :closed?
   end
 
+  def test_close_with_reconnect_sends_1001_with_reason_end
+    test_rig = rig
+    test_rig.socket.close(reconnect: true)
+
+    assert_equal :end, test_rig.socket.reason
+    assert_equal [1001], test_rig.frames.closes
+  end
+
   def test_only_the_first_close_counts
     test_rig = rig
     test_rig.socket.shutdown!(1011, :error)
@@ -299,6 +315,14 @@ class WebSocketSocketTest < Minitest::Test
 
     assert_equal :error, test_rig.socket.reason
     assert_equal [1011], test_rig.frames.closes
+  end
+
+  def test_a_second_close_is_a_no_op
+    test_rig = rig
+    test_rig.socket.close(reconnect: true)
+    test_rig.socket.close
+
+    assert_equal [1001], test_rig.frames.closes
   end
 
   # Runs the relay in a reactor; the subscription is closed with `reason` after the fiber drained the queue.

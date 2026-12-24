@@ -86,6 +86,21 @@ class WebSocketTestSocketTest < Minitest::Test
     assert_equal :end, test_socket.reason
   end
 
+  def test_a_block_that_ends_closes_with_normal_code
+    endpoint = endpoint_for(->(socket) { socket.emit(:status, { status: "ok" }) }).new
+    test_socket = Boto::WebSocket::TestSocket.new(endpoint.class).run(endpoint.call)
+
+    assert_equal 1000, test_socket.close_code
+  end
+
+  def test_close_with_reconnect_gives_going_away
+    endpoint = endpoint_for(->(socket) { socket.close(reconnect: true) }).new
+    test_socket = Boto::WebSocket::TestSocket.new(endpoint.class).run(endpoint.call)
+
+    assert_equal 1001, test_socket.close_code
+    assert_equal :end, test_socket.reason
+  end
+
   def test_a_class_without_a_socket_is_refused
     plain = Class.new(Boto::Endpoint)
 

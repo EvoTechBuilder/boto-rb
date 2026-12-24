@@ -21,7 +21,7 @@ module Boto
 
       # Stands in for Frames: serves the client's texts, then nothing (a client that left), and keeps what was written.
       class FakeFrames
-        attr_reader :written
+        attr_reader :written, :close_code
 
         def initialize(receives)
           @texts = receives.map { |name, data| JSON.generate({ "event" => name.to_s, "data" => data }) }
@@ -38,7 +38,11 @@ module Boto
 
         def ping = true # rubocop:disable Naming/PredicateMethod
 
-        def close(_code) = nil
+        # The first close is the one the client got; Socket keeps later ones from reaching here.
+        def close(code)
+          @close_code ||= code
+          nil
+        end
       end
 
       def initialize(endpoint_class, receives: [])
@@ -51,6 +55,8 @@ module Boto
       end
 
       attr_reader :reason
+
+      def close_code = @frames.close_code
 
       def run(pending)
         raise ArgumentError, "#{@endpoint_class} must return connect { |socket| ... }" unless pending.is_a?(Pending)

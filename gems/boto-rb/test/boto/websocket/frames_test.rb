@@ -13,6 +13,7 @@ module Boto
       PER_SECOND = 2
       SERVER_TEXT_OK = [0x81, 0x02, "o".ord, "i".ord].freeze
       CLOSE_1000 = [0x88, 0x02, 0x03, 0xE8].freeze
+      NO_WAIT = ->(seconds) { raise "unexpected wait of #{seconds}s" }.freeze
 
       # Duplex IO: serves the client bytes and keeps what the server wrote.
       class FakeIO
@@ -226,10 +227,55 @@ module Boto
         assert_equal "abcd", build(FakeIO.new(bytes), max_message_size: 4).read
       end
 
-      def test_rate_limit_counts_messages_per_window
-        bytes = Array.new(PER_SECOND + 1) { |i| client(PROTOCOL::TextFrame, i.to_s) }.join
+      def test_within_the_limit_the_wait_is_never_called
+        bytes = Array.new(PER_SECOND) { |i| client(PROTOCOL::TextFrame, i.to_s) }.join
+        frames = build(FakeIO.new(bytes))
 
-        assert_violation 1008, bytes
+        assert_equal %w[0 1], [frames.read, frames.read]
+      end
+
+      def test_passing_the_limit_waits_for_the_next_window_and_delivers_every_message
+        time = [0.0]
+        waits = []
+        bytes = Array.new(PER_SECOND + 1) { |i| client(PROTOCOL::TextFrame, i.to_s) }.join
+        frames = build(FakeIO.new(bytes), clock: -> { time[0] }, wait: sleeping(waits, time))
+
+        assert_equal %w[0 1 2], Array.new(PER_SECOND + 1) { frames.read }
+        assert_nil frames.read
+        assert_equal [1.0], waits
+      end
+
+      def test_the_wait_covers_only_the_time_left_in_the_window
+        time = [0.0]
+        waits = []
+        bytes = Array.new(PER_SECOND + 1) { client(PROTOCOL::TextFrame, "x") }.join
+        frames = build(FakeIO.new(bytes), clock: -> { time[0] }, wait: sleeping(waits, time))
+        PER_SECOND.times { frames.read }
+        time[0] = 0.7
+
+        assert_equal "x", frames.read
+        assert_equal 1, waits.size
+        assert_in_delta 0.3, waits.first
+      end
+
+      def test_each_full_window_waits_once
+        time = [0.0]
+        waits = []
+        bytes = Array.new((2 * PER_SECOND) + 1) { client(PROTOCOL::TextFrame, "x") }.join
+        frames = build(FakeIO.new(bytes), clock: -> { time[0] }, wait: sleeping(waits, time))
+
+        Array.new((2 * PER_SECOND) + 1) { frames.read }
+
+        assert_equal [1.0, 1.0], waits
+      end
+
+      def test_a_close_during_the_wait_drops_the_message_and_ends_the_read
+        bytes = Array.new(PER_SECOND + 1) { client(PROTOCOL::TextFrame, "x") }.join
+        frames = build(FakeIO.new(bytes), clock: -> { 0.0 }, wait: ->(_seconds) { frames.close(1001) })
+        PER_SECOND.times { frames.read }
+
+        assert_nil frames.read
+        assert_predicate frames, :closed?
       end
 
       def test_rate_limit_starts_a_new_window_after_one_second
@@ -281,8 +327,8 @@ module Boto
 
       def frame_limit = PER_SECOND * Frames::FRAMES_PER_MESSAGE
 
-      def build(io, max_message_size: 1024, messages_per_second: PER_SECOND, clock: -> { 0.0 })
-        Frames.new(io: io, max_message_size: max_message_size, messages_per_second: messages_per_second, clock: clock)
+      def build(io, max_message_size: 1024, messages_per_second: PER_SECOND, clock: -> { 0.0 }, wait: NO_WAIT)
+        Frames.new(io:, max_message_size:, messages_per_second:, clock:, wait:)
       end
 
       def assert_violation(code, bytes, max_message_size: 1024)
@@ -290,6 +336,14 @@ module Boto
         error = assert_raises(Violation) { loop { break unless frames.read } }
 
         assert_equal code, error.code
+      end
+
+      # A wait that records its length and moves the fake clock on, as a real sleep would.
+      def sleeping(waits, time)
+        lambda do |seconds|
+          waits << seconds
+          time[0] += seconds
+        end
       end
 
       def fragments(parts)

@@ -12,14 +12,16 @@ module Boto
       WINDOW = 1
       NORMAL_CLOSE = 1000
       GEM_OVERSIZE_PREFIX = "Invalid payload length"
+      DEFAULT_CLOCK = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }.freeze
+      DEFAULT_WAIT = ->(seconds) { sleep(seconds) }.freeze
 
-      def initialize(io:, max_message_size:, messages_per_second:,
-                     clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+      def initialize(io:, max_message_size:, messages_per_second:, clock: DEFAULT_CLOCK, wait: DEFAULT_WAIT)
         @framer = ::Protocol::WebSocket::Framer.new(io)
         @max_message_size = max_message_size
         @messages_per_second = messages_per_second
         @frame_limit = messages_per_second * FRAMES_PER_MESSAGE
         @clock = clock
+        @wait = wait
         @mutex = Mutex.new
         @closed = false
         @fragments = nil
@@ -156,8 +158,7 @@ module Boto
         text = bytes.force_encoding(Encoding::UTF_8)
         raise Violation.new(1007, "invalid UTF-8") unless text.valid_encoding?
 
-        count_message
-        text
+        text if admit_message?
       end
 
       def check_size(bytes)
@@ -170,10 +171,25 @@ module Boto
         raise Violation.new(1008, "too many frames") if @frames > @frame_limit
       end
 
-      def count_message
-        @messages += 1
-        raise Violation.new(1008, "too many messages") if @messages > @messages_per_second
+      # A message past the window's limit waits for the next window instead of closing the connection.
+      # Returns false when the Frames was closed during the wait, so the message is not delivered.
+      def admit_message?
+        return true if (@messages += 1) <= @messages_per_second
+
+        window_reopened?
       end
+
+      def window_reopened?
+        @wait.call(window_remaining)
+        return false if @closed
+
+        @window_at = @clock.call
+        @frames = 0
+        @messages = 1
+        true
+      end
+
+      def window_remaining = [@window_at + WINDOW - @clock.call, 0].max
 
       def roll_window
         now = @clock.call
