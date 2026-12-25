@@ -1,0 +1,15 @@
+/* The page around a live piece of the UI kit (_includes/ui/demo.html): only the space between the pieces. */
+body {
+  display: flow-root;
+  margin: 0;
+  padding: 16px;
+  color: var(--ui-foreground);
+  background: var(--ui-background);
+  font-family: system-ui, sans-serif;
+}
+
+.ui-button,
+.ui-badge { margin: 0 4px 8px 0; }
+
+.ui-alert + .ui-alert,
+.ui-field + .ui-field { margin-top: 12px; }

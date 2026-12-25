@@ -30,6 +30,7 @@
     // O tema troca a folha por just-the-docs-<nome>.css; o claro é o "default".
     function apply(theme) {
       jtd.setTheme(theme === LIGHT ? "default" : theme);
+      document.documentElement.dataset.theme = theme;
     }
 
     apply(current());

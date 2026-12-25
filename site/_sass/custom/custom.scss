@@ -347,3 +347,12 @@ samp {
     max-width: none;
   }
 }
+
+// Peça do kit de UI ao vivo (_includes/ui/demo.html).
+.ui-demo {
+  display: block;
+  width: 100%;
+  margin-bottom: 1rem;
+  border: 1px solid $border-color;
+  border-radius: 8px;
+}

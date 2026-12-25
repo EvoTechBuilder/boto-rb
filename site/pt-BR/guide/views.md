@@ -679,7 +679,7 @@ export function mounted(el) { /* attach the library to el */ }
 export function updated(el) { /* el was redrawn by the morph */ }
 ```
 
-O nome do hook aceita só letras minúsculas, dígitos, `_` e `-`; o hook de um kit de UI leva o nome do kit na frente (`acme/autosize`, veja [Kits de UI](#kits-de-ui)).
+O nome do hook aceita só letras minúsculas, dígitos, `_` e `-`; o hook de um kit de UI leva o nome do kit na frente (`acme/autosize`, veja [Kits de UI]({{ '/gems/web/ui-kits/' | relative_url }})).
 
 ## Estilos
 
@@ -809,146 +809,10 @@ Um `<form method="post">` funciona sem o runtime: post, redirect e get. O endpoi
 
 ## Kits de UI
 
-Um kit de UI é uma gem com componentes, templates, hooks e CSS, escritos como num projeto web. Um projeto usa o kit declarando a gem no próprio `Gemfile` e rodando `boto bundle`; os componentes do kit passam a funcionar nos templates do projeto pelas tags. O kit só vale no projeto que declara a gem, mesmo no `boto run`, em que a solution inteira roda num processo, e a imagem do `boto deploy` leva só as gems do projeto:
+Um kit de UI é uma gem com componentes, templates, hooks e CSS que um projeto web usa declarando-a no `Gemfile`.
 
-```ruby
-gem "boto-ui-acme"
-```
-{: data-file="apps/painel/Gemfile" }
-
-```erb
-<ui-button variant="outline" (click)="cancel">Cancelar</ui-button>
-```
-{: data-file="apps/painel/src/views/orders/index.html.erb" }
-
-- **A tag:** o `selector` do kit com o prefixo do kit na frente, quando ele declara um (`Boto::Web::UI.define :acme, prefix: "ui"`): o seletor `button` vira `<ui-button>`. Sem prefixo, o seletor é a própria tag.
-- **Hooks:** o hook de um kit leva o nome do kit na frente, `hook="acme/autosize"`, e o módulo é servido em `/boto-web/hooks/acme/autosize.js`. Na gem, o arquivo é `src/assets/hooks/autosize.js`. Os hooks do projeto mantêm o nome simples.
-- **CSS:** o `application.css` do kit entra no CSS do projeto. Sem Tailwind, vem primeiro, então as regras do projeto o sobrescrevem; com Tailwind, vem depois do `@import "tailwindcss"`, e a pasta do kit entra como `@source`. Um kit que usa classes do Tailwind num projeto sem a `tailwindcss-ruby` para o boot, com o jeito de ligá-la.
-- **Colisão:** dois componentes com a mesma tag, de dois kits ou de um kit e do projeto, param o boot, com as duas classes e as duas gems nomeadas. O `boto check` mostra os kits de cada projeto web numa linha (`ui kits: acme (boto-ui-acme, prefix ui)`) e falha numa colisão.
-
-### O kit oficial
-
-A gem `boto-rb-ui` é o kit oficial: o kit `:core`, com o prefixo `ui`. Declare-a no `Gemfile` do projeto e rode `boto bundle`. O CSS dela entra no CSS do projeto, e o `ui-dialog` passa a funcionar nos templates, sem configuração. A gem depende da `boto-rb-web`, que um projeto web já declara:
-
-```ruby
-gem "boto-rb-ui"
-```
-{: data-file="apps/painel/Gemfile" }
-
-A maior parte do kit são classes, e não componentes, porque cada componente é uma raiz com estado e snapshot próprio, que é o preço certo para um diálogo e o errado para um botão. As classes vão no elemento nativo, valem na view, no componente, no layout e nos helpers de formulário, aceitam `(click)`, `[disabled]` e `aria-*` como qualquer tag, e não custam nada por request:
-
-| Classe | Elemento | `data-variant` |
-| --- | --- | --- |
-| `ui-button` | `<button>` ou `<a>` | `outline`, `ghost`, `destructive`; `data-size="sm"` |
-| `ui-badge` | `<span>` | `outline`, `destructive` |
-| `ui-alert` | `<div>` | `destructive` |
-| `ui-card` | qualquer bloco | |
-| `ui-table` | `<table>` | |
-| `ui-field` | um bloco com label, campo e erro | |
-| `ui-input` | `<input>`, `<textarea>`, `<select>` | |
-
-Sem `data-variant`, vale o visual padrão. O `ui-input` ganha a borda de erro pelo `aria-invalid` que o `f.input` já escreve, e o `f.error` ganha a cor dentro do `ui-field`:
-
-```erb
-<%= form :dish, submit: :save do |f| %>
-  <%= f.errors class: "ui-alert", "data-variant": "destructive" %>
-  <div class="ui-field">
-    <%= f.label :price, "Preço" %>
-    <%= f.input :price, class: "ui-input" %>
-    <%= f.error :price %>
-  </div>
-  <%= f.submit "Salvar", class: "ui-button" %>
-<% end %>
-```
-{: data-file="apps/painel/src/views/dishes/new.html.erb" }
-
-O `ui-dialog` é o único componente, porque é o único com comportamento:
-
-```erb
-<button type="button" class="ui-button" (click)="confirming = true">Excluir</button>
-
-<ui-dialog [(model)]="confirming" title="Excluir o prato?">
-  <p>Isso não pode ser desfeito.</p>
-  <button type="button" class="ui-button" data-variant="destructive" (click)="destroy">Excluir</button>
-</ui-dialog>
-```
-{: data-file="apps/painel/src/views/orders/index.html.erb" }
-
-- **`[(model)]`** liga o diálogo a um state da view: `true` abre, `false` fecha, e o Esc grava `false`.
-- **`title`** é o título visível e o nome acessível.
-- É o `<dialog>` nativo aberto com `showModal()`, então o navegador mantém o foco dentro dele, devolve o foco ao fechar e cuida do Esc e do fundo inerte.
-
-As cores e o raio são tokens, então o projeto muda o visual no próprio CSS:
-
-```css
-:root {
-  --ui-primary: #0f766e;
-  --ui-radius: 0.25rem;
-}
-```
-{: data-file="apps/painel/src/assets/application.css" }
-
-- **Tokens:** `--ui-background`, `--ui-foreground`, `--ui-muted-foreground` (texto secundário), `--ui-border`, `--ui-primary`, `--ui-primary-foreground`, `--ui-destructive`, `--ui-destructive-foreground` e `--ui-radius`.
-- **Tema escuro:** com `<html data-theme="dark">`. Um token trocado no `:root` vale nos dois temas; para o escuro ter outro valor, troque o token em `[data-theme="dark"]` também.
-- **O projeto vence sempre:** as regras do kit ficam em `@layer components`. O CSS do projeto fora de camada as sobrescreve, e com Tailwind as utilities também.
-
-### Campos agrupados com um kit
-
-Um kit pode agrupar campos de formulário como o `Field` do shadcn/ui: os componentes dele só têm `content`, e os helpers `f.*` ficam dentro deles. O rótulo e o erro ficam com os helpers, porque o `aria-describedby` do `f.input` aponta para o `id` que o `f.error` cria:
-
-```erb
-<%= form :dish, submit: :save do |f| %>
-  <ui-field-set legend="Prato">
-    <ui-field description="Em reais">
-      <%= f.label :price, "Preço" %>
-      <%= f.input :price, as: "ui-input" %>
-      <%= f.error :price, class: "text-sm text-destructive" %>
-    </ui-field>
-  </ui-field-set>
-<% end %>
-```
-{: data-file="apps/painel/src/views/dishes/new.html.erb" }
-
-```erb
-<div class="field grid gap-2"><%= content %>
-  <p [hidden]="description.nil?" class="text-sm text-muted-foreground"><%= description %></p>
-</div>
-```
-{: data-file="boto-ui-acme/lib/boto/ui/acme/src/views/_components/field.html.erb" }
-
-```css
-/* o estado de inválido vem do aria-invalid que o f.input escreve */
-.field:has([aria-invalid="true"]) { color: var(--destructive); }
-```
-{: data-file="boto-ui-acme/lib/boto/ui/acme/src/views/_components/field.css" }
-
-- **Os `f.*` dentro do conteúdo de um componente funcionam:** o form é reescrito antes da compilação, e o conteúdo é da view.
-- **O inválido vem do `aria-invalid`** que o `f.input` já escreve, então o `ui-field` não recebe o erro como `prop`.
-- **A legenda é uma `prop` de texto,** porque esta versão não tem slots com nome.
-
-### Criar um kit
-
-```sh
-boto plugin new boto-ui-acme --ui acme --prefix ui
-```
-
-O gerador cria o kit dentro da gem: o `ui.rb` (o marcador que o `Boto::Web::UI` procura), um componente `button` com o template e o CSS, a pasta `hooks/`, o `application.css` e um teste que renderiza o componente sem app. Os componentes carregam sob `Boto::UI::Acme::Components`, então o nome do kit fica fora do namespace de todo projeto.
-
-```
-boto-ui-acme/
-├── lib/boto/ui/acme/ui.rb                       # Boto::Web::UI.define :acme, prefix: "ui"
-└── lib/boto/ui/acme/src/
-    ├── components/button.rb                     # Boto::UI::Acme::Components::Button
-    ├── views/_components/button.html.erb        # o template do componente
-    ├── views/_components/button.css             # o estilo com escopo do componente
-    └── assets/
-        ├── application.css                      # CSS global do kit
-        └── hooks/                               # os módulos JavaScript do kit
-test/components/button_test.rb                   # Boto::Component.render, sem app
-```
-{: data-file="boto-ui-acme/" }
-
-- `--prefix` precisa de `--ui`, e `boto` é um prefixo reservado. O gemspec gerado depende de `boto-rb-web`.
+- [Kit de UI oficial]({{ '/gems/web/ui/' | relative_url }}): a gem `boto-rb-ui`, com botões, campos, tabelas, um diálogo e mais, cada um com um exemplo.
+- [Criando kits de UI]({{ '/gems/web/ui-kits/' | relative_url }}): como um kit funciona e como escrever o seu.
 
 ## Atualizações ao vivo
 

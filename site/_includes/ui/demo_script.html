@@ -1,0 +1,25 @@
+<script>
+  // The demos follow the theme of the site and take the height of their content.
+  (function () {
+    var root = document.documentElement;
+    var frames = document.querySelectorAll("iframe.ui-demo");
+
+    function fit(frame) {
+      var page = frame.contentDocument;
+      if (!page || !page.body) return;
+      page.documentElement.dataset.theme = root.dataset.theme === "boto-dark" ? "dark" : "light";
+      var least = parseInt(frame.dataset.least || 0, 10);
+      frame.style.height = Math.max(least, page.body.offsetHeight) + "px";
+    }
+
+    frames.forEach(function (frame) {
+      // A dialog needs the room it was given: closed, its page is only as tall as the button.
+      if (frame.contentDocument && frame.srcdoc.includes("<dialog")) frame.dataset.least = parseInt(frame.style.height, 10);
+      frame.addEventListener("load", function () { fit(frame); });
+      fit(frame);
+    });
+    function fitAll() { frames.forEach(fit); }
+    window.addEventListener("resize", fitAll);
+    new MutationObserver(fitAll).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  })();
+</script>

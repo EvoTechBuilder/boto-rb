@@ -76,6 +76,15 @@ class CoverageCheckTest < Minitest::Test
     assert_equal %w[pubsub rate_limit], check.plugins.sort
   end
 
+  def test_reports_a_gem_out_of_the_overview
+    covered_references
+    write("gems/boto-rb/boto-rb.gemspec", "")
+    write("gems/boto-rb-ui/boto-rb-ui.gemspec", "")
+    write("site/gems/index.md", "| Gem |\n| `boto-rb` | The core. |\nSee `boto-rb-ui`.\n")
+
+    assert_equal ["boto-rb-ui is not in the table of site/gems/index.md"], check.missing
+  end
+
   def test_nested_plugin_files_are_ignored
     assert_equal 2, check.plugins.size
   end

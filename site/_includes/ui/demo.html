@@ -1,0 +1,15 @@
+{%- comment -%}
+  A live piece of the UI kit: _includes/ui/<name>.html with the kit's own CSS. It runs in an iframe because the
+  theme's rules for button, table and label would win over the kit's, which sit in a layer.
+  name: the piece. title: the accessible name of the frame. height: the first height, before the script measures it.
+  code: true to show the HTML of the piece below it.
+{%- endcomment -%}
+{%- capture file -%}ui/{{ include.name }}.html{%- endcapture -%}
+{%- capture html -%}{% include {{ file }} %}{%- endcapture -%}
+{%- capture document -%}
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="{{ '/assets/css/boto-ui.css' | relative_url }}"><link rel="stylesheet" href="{{ '/assets/css/ui-demo.css' | relative_url }}"></head><body>{{ html | newline_to_br | strip_newlines | replace: '<br />', ' ' }}</body></html>
+{%- endcapture -%}
+<iframe class="ui-demo" title="{{ include.title }}" style="height: {{ include.height | default: 100 }}px" srcdoc="{{ document | escape }}"></iframe>
+{%- if include.code %}
+{% highlight html %}{{ html }}{% endhighlight %}
+{%- endif %}
