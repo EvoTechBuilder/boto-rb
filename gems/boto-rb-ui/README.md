@@ -18,4 +18,4 @@ Then run `bin/boto bundle`. The kit needs `boto-rb-web` in the project.
 ## Documentation
 
 Classes, tokens and the dialog:
-[The official kit](https://evotechbuilder.github.io/boto-rb/guide/views/#the-official-kit).
+[Official UI kit](https://evotechbuilder.github.io/boto-rb/gems/web/ui/).

@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
-# Checks that every CLI command and every plugin of the gems appears in the reference pages.
+# Checks that every CLI command and every plugin of the gems appears in the reference pages, and every gem in the
+# overview of the gems.
 # Reads source files only; it never loads the Boto gems.
 class CoverageCheck
   COMMANDS_GLOB = "gems/boto-rb-cli/lib/boto/cli/commands/*.rb"
   PLUGINS_GLOB = "gems/*/lib/boto/plugins/*.rb"
   CLI_REFERENCE = "site/reference/cli.md"
   PLUGINS_REFERENCE = "site/reference/plugins.md"
+  GEMSPECS_GLOB = "gems/*/*.gemspec"
+  GEMS_PAGE = "site/gems/index.md"
   COMMAND_CLASS = /^\s*class (\w+) < Command\b/
   PLUGIN_CLASS = /^\s*class (\w+) < Boto::Plugin\b/
   PLUGIN_NAME = /^\s*def self\.plugin_name = :(\w+)/
@@ -19,7 +22,8 @@ class CoverageCheck
   # Human-readable lines, one per gap; empty when the reference covers everything.
   def missing
     missing_in(CLI_REFERENCE, commands.map { |name| "boto #{name}" }) +
-      missing_in(PLUGINS_REFERENCE, plugins.map { |name| ":#{name}" })
+      missing_in(PLUGINS_REFERENCE, plugins.map { |name| ":#{name}" }) +
+      missing_gems
   end
 
   def commands
@@ -30,7 +34,18 @@ class CoverageCheck
     source_files(PLUGINS_GLOB).map { |path| plugin_name(File.read(path)) }
   end
 
+  def gems
+    source_files(GEMSPECS_GLOB).map { |path| File.basename(path, ".gemspec") }
+  end
+
   private
+
+  def missing_gems
+    path = File.join(@root, GEMS_PAGE)
+    rows = File.file?(path) ? File.readlines(path) : []
+    gems.reject { |name| rows.any? { |line| line.start_with?("| `#{name}` |") } }
+        .map { |name| "#{name} is not in the table of #{GEMS_PAGE}" }
+  end
 
   def source_files(glob)
     Dir.glob(File.join(@root, glob)).sort
@@ -64,11 +79,11 @@ if $PROGRAM_NAME == __FILE__
   root = File.expand_path("../..", __dir__)
   problems = CoverageCheck.new(root: root).missing
   if problems.empty?
-    puts "Reference covers every command and plugin."
+    puts "The site covers every command, plugin and gem."
     exit 0
   end
 
-  puts "Reference is missing #{problems.size} item(s):"
+  puts "The site is missing #{problems.size} item(s):"
   problems.each { |problem| puts "  - #{problem}" }
   exit 1
 end

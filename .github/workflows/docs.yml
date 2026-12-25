@@ -8,11 +8,14 @@ on:
     tags: ["v*"]
     paths:
       - "site/**"
+      # The UI kit page draws its pieces with the kit's own CSS.
+      - "gems/boto-rb-ui/lib/boto/ui/core/src/assets/application.css"
       - ".github/workflows/docs.yml"
   pull_request:
     # A pull request only runs the build, so broken links fail before merge.
     paths:
       - "site/**"
+      - "gems/boto-rb-ui/lib/boto/ui/core/src/assets/application.css"
       - ".github/workflows/docs.yml"
   # Run on main or on a tag, it republishes; on another branch it only builds.
   workflow_dispatch:

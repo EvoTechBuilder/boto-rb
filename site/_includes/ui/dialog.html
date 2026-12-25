@@ -1,0 +1,8 @@
+<button type="button" class="ui-button" onclick="document.querySelector('dialog').showModal()">Excluir</button>
+<dialog class="ui-dialog" aria-label="Excluir o prato?">
+  <h2 class="ui-dialog-title">Excluir o prato?</h2>
+  <div>
+    <p>Isso não pode ser desfeito.</p>
+    <button type="button" class="ui-button" data-variant="destructive" onclick="this.closest('dialog').close()">Excluir</button>
+  </div>
+</dialog>

@@ -40,6 +40,14 @@ O inglês é o idioma padrão, na raiz de `site/`; o português fica em
   `reference/cli.md` e todo plugin um `` `:<nome>` `` em
   `reference/plugins.md`, nas duas línguas (`script/check_coverage.rb`
   falha sem eles).
+- **Gems:** `gems/index.md` tem uma linha por gem do repositório (o
+  `check_coverage.rb` confere) e aponta para a página que a documenta; não
+  repete o guia. Uma gem só ganha seção própria quando tem assunto para
+  várias páginas (hoje, a Web, com a UI dentro).
+- **Peças do kit de UI:** cada exemplo ao vivo é um arquivo de
+  `_includes/ui/`, usado nas duas línguas por `{% include ui/demo.html %}`. O
+  `_includes/ui/kit.css` é um link simbólico para o CSS da `boto-rb-ui`:
+  nunca copie o CSS para o site.
 - **Prova** (de `site/`, com `timeout 300`):
   ```sh
   rm -rf _site && bundle exec jekyll build --strict_front_matter

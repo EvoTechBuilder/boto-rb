@@ -236,7 +236,7 @@ Example: `boto g endpoint catalogo products/show`.
 
 Synopsis: `boto plugin new <gem> [--plugin NAME] [--template NAME] [--http] [--folder FOLDER] [--name NAME] [--ui NAME] [--prefix PREFIX]`
 
-Generates a gem that extends Boto: a plugin, a template, a UI kit, or more than one. The template goes to `lib/boto/templates/<name>/template.rb`. A name reserved by Boto generates a warning, and the gem may clash with the official one. The UI kit goes to `lib/boto/ui/<name>/ui.rb`, with an example component, its CSS, a hooks folder and a test (see [UI kits]({{ '/guide/views/' | relative_url }}#ui-kits)). It also writes a `.rubocop.yml` that inherits Boto's style, and puts RuboCop and its plugins in the gem's Gemfile.
+Generates a gem that extends Boto: a plugin, a template, a UI kit, or more than one. The template goes to `lib/boto/templates/<name>/template.rb`. A name reserved by Boto generates a warning, and the gem may clash with the official one. The UI kit goes to `lib/boto/ui/<name>/ui.rb`, with an example component, its CSS, a hooks folder and a test (see [UI kits]({{ '/gems/web/ui-kits/' | relative_url }})). It also writes a `.rubocop.yml` that inherits Boto's style, and puts RuboCop and its plugins in the gem's Gemfile.
 
 | Flag | Default | Description |
 |---|---|---|
