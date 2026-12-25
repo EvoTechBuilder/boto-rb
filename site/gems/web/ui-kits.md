@@ -4,7 +4,7 @@ parent: Web
 grand_parent: Gems
 lang: en
 permalink: /gems/web/ui-kits/
-nav_order: 2
+nav_order: 10
 ---
 
 # Creating UI kits

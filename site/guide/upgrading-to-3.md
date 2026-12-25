@@ -133,3 +133,14 @@ end
 Operations, endpoints and middlewares can declare `repository :name` or
 `repositories :a, :b` and call the repository by its short name (see
 [Repositories]({{ '/guide/repositories/' | relative_url }})). The full name keeps working.
+
+## Migrating from `Boto::PageEndpoint`
+
+`Boto::PageEndpoint`, the page class of the web template before 2.0, is gone. A page that used it becomes an endpoint and a view:
+
+1. **Keep the route in the endpoint.** Rewrite the file in `endpoints/` as a `Boto::Endpoint`, with its `get`, its `param` and a `returns` schema, and move the data loading of `mount` into its `call`.
+2. **Create the view in `views/`,** with the same path: `endpoints/orders/index.rb` mirrors `views/orders/index.rb`. Move the states, the `layout`, the `title` and the actions to it, and write `mount(value)` with the return of the endpoint. The template stays where it is, in `views/`.
+3. **Replace the operations and repositories in the actions** with `call_endpoint`. Each write gets an endpoint with its verb and its schema, which carries the `:auth`, the `authorize` and the `rate_limit` of the project.
+4. **Move the request reads to the endpoint:** the cookies that the page read through `request` become `cookie :name` and `get_cookie` in the endpoint; `principal` and the `authorize` are the endpoint's. The view keeps the cookies it writes in its actions (`set_cookie`).
+5. **Keep the `subscribe`.** The view and the component keep the channel. The event runs the endpoint again, not the `mount` with the business code.
+6. **Run `boto check`.** The `view_layer` check must pass, and each warning points to a file. Then run the tests: the endpoint is tested with `call`, and the view with `build`.

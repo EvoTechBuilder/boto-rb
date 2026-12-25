@@ -4,7 +4,7 @@ parent: Web
 grand_parent: Gems
 lang: pt-BR
 permalink: /gems/web/ui/
-nav_order: 1
+nav_order: 9
 ---
 
 # Kit de UI oficial

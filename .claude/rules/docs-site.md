@@ -43,7 +43,8 @@ O inglês é o idioma padrão, na raiz de `site/`; o português fica em
 - **Gems:** `gems/index.md` tem uma linha por gem do repositório (o
   `check_coverage.rb` confere) e aponta para a página que a documenta; não
   repete o guia. Uma gem só ganha seção própria quando tem assunto para
-  várias páginas (hoje, a Web, com a UI dentro).
+  várias páginas (hoje, a Web, com a UI dentro). A documentação de views
+  e componentes fica em `gems/web/`; o `guide/views.md` só aponta para lá.
 - **Peças do kit de UI:** cada exemplo ao vivo é um arquivo de
   `_includes/ui/`, usado nas duas línguas por `{% include ui/demo.html %}`. O
   `_includes/ui/kit.css` é um link simbólico para o CSS da `boto-rb-ui`:
