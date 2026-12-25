@@ -15,18 +15,23 @@ minúsculas, palavras separadas por hífen, sem scope. Exemplos:
 `feat/websocket`, `fix/session-expiry`, `docs/oidc-guide`.
 
 1. Rode `git status` e `git branch --show-current`.
-2. Se a branch atual já é a desta mudança, continue nela.
+2. Se a branch atual já é a desta mudança e o PR dela não foi mesclado nem
+   fechado, continue nela. Uma branch com PR mesclado acabou: o que vem
+   depois, mesmo sobre o mesmo assunto, nasce numa branch nova.
 3. Se há alterações que não são desta mudança, pergunte ao usuário o que fazer
    com elas. Arquivos não rastreados podem ficar onde estão, fora dos commits.
-4. Crie a partir da `main` atualizada:
+4. Crie sempre a partir da `main` atualizada, nunca de outra branch:
 
    ```bash
    git fetch origin
-   git switch --no-track -c feat/<description> origin/main
+   git switch --no-track -c <type>/<description> origin/main
    ```
 
-   Se a mudança depende de uma branch ainda não mesclada, pergunte ao usuário
-   se ela parte dessa branch.
+   Se a mudança depende de uma branch ainda não mesclada, espere o merge dela.
+   Se não dá para esperar, pare e avise o usuário.
+5. Se a `main` andar enquanto o trabalho está aberto, traga-a com
+   `git merge origin/main` e rode de novo os testes afetados. Nada de rebase
+   de branch já enviada: ele pede push forçado.
 
 Os commits seguem a skill `commit`.
 
