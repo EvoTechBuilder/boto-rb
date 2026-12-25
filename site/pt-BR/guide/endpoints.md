@@ -96,7 +96,7 @@ end
 - **Para outro site depois de um formulário:** um `POST`, `PUT`, `PATCH` ou `DELETE` que prefere HTML e redireciona para outro site (só com um objeto que responde `boto_redirect_location`, como o `Boto::OAuth2::ExternalUrl` que o `oidc.sign_out` devolve no [OIDC]({{ '/guide/oidc/' | relative_url }})) recebe uma página de saída no lugar: `200`, `cache-control: no-store`, um `meta refresh` e um link para a URL, com os `Set-Cookie` do endpoint. O CSP `form-action 'self'` também confere o redirect que responde a um formulário e o bloquearia; a página é uma navegação comum, sem script. Um `GET`, uma requisição JSON e um redirect dentro do site mantêm o status.
 - **Sem `redirects`:** o `redirect_to` levanta `ArgumentError` em development e test, com a linha a acrescentar; em produção, responde o redirect.
 - **OpenAPI:** a operação ganha a resposta `303` com o header `Location` e `x-boto-redirect: true`. O [cliente TypeScript]({{ '/guide/spa/' | relative_url }}) do spa devolve `{ redirect }` nela.
-- **No mesmo processo:** o `call_endpoint` de uma [view]({{ '/guide/views/' | relative_url }}) recebe um `Boto::Endpoint::Redirect` (`location`, `status`), sem seguir.
+- **No mesmo processo:** o `call_endpoint` de uma [view]({{ '/gems/web/pages/' | relative_url }}) recebe um `Boto::Endpoint::Redirect` (`location`, `status`), sem seguir.
 
 ## Formulários HTML
 

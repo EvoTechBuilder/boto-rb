@@ -11,7 +11,7 @@ nav_order: 9
 In this chapter you add the `storefront` project, the store's storefront, with the `web` template: pages rendered on the server, with state, actions and components. You do not write JavaScript. The browser sends each click to the server, the server changes the state and only what changed goes back to the page. The page you build lists the products from `sales`, and each one has a button that places the order without reloading the page.
 
 {: .note }
-The `web` template also accepts `--css tailwind`, which this tutorial does not use. The styling is plain CSS in `src/assets/`. See [Views]({{ '/guide/views/' | relative_url }}) for the full reference.
+The `web` template also accepts `--css tailwind`, which this tutorial does not use. The styling is plain CSS in `src/assets/`. See [Web]({{ '/gems/web/' | relative_url }}) for the full reference.
 
 ## Step 1: add the web project
 
@@ -756,7 +756,7 @@ lsof -nP -iTCP:3001 -sTCP:LISTEN
 
 With nothing listening on the port, `lsof` prints nothing and exits with 1.
 
-**What happened.** Each page is an endpoint that reads its data, and a view that mounts the endpoint's return. A component calls endpoints in its actions with `call_endpoint`. The browser gets a snapshot, signed by the server, and sends the click back with the CSRF token. The server checks both, runs the action, and returns the states that changed. Because `storefront` references `sales`, the endpoints use its repository and operation directly, in the same process. See [Views]({{ '/guide/views/' | relative_url }}).
+**What happened.** Each page is an endpoint that reads its data, and a view that mounts the endpoint's return. A component calls endpoints in its actions with `call_endpoint`. The browser gets a snapshot, signed by the server, and sends the click back with the CSRF token. The server checks both, runs the action, and returns the states that changed. Because `storefront` references `sales`, the endpoints use its repository and operation directly, in the same process. See [Web]({{ '/gems/web/' | relative_url }}).
 {: .note }
 
 **Next chapter:** [Gateway and monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}).

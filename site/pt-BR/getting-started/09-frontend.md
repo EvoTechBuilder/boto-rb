@@ -11,7 +11,7 @@ nav_order: 9
 Neste capítulo você adiciona o projeto `storefront`, a vitrine da loja, com o template `web`: páginas renderizadas no servidor, com estado, ações e componentes. Você não escreve JavaScript. O navegador envia cada clique para o servidor, o servidor muda o estado e só o que mudou volta para a página. A página que você monta lista os produtos do `sales`, e cada um tem um botão que fecha o pedido sem recarregar a página.
 
 {: .note }
-O template `web` também aceita `--css tailwind`, que este tutorial não usa. O estilo é CSS puro em `src/assets/`. Veja [Views]({{ '/guide/views/' | relative_url }}) para a referência completa.
+O template `web` também aceita `--css tailwind`, que este tutorial não usa. O estilo é CSS puro em `src/assets/`. Veja [Web]({{ '/gems/web/' | relative_url }}) para a referência completa.
 
 ## Passo 1: adicione o projeto web
 
@@ -756,7 +756,7 @@ lsof -nP -iTCP:3001 -sTCP:LISTEN
 
 Sem nada escutando na porta, o `lsof` não imprime nada e sai com 1.
 
-**O que aconteceu.** Cada página é um endpoint que lê os dados, e uma view que monta o retorno do endpoint. Um componente chama endpoints nas ações com `call_endpoint`. O navegador recebe um snapshot, assinado pelo servidor, e devolve o clique com o token de CSRF. O servidor confere os dois, roda a ação e devolve os states que mudaram. Como o `storefront` referencia o `sales`, os endpoints usam o repository e a operation dele diretamente, no mesmo processo. Veja [Views]({{ '/guide/views/' | relative_url }}).
+**O que aconteceu.** Cada página é um endpoint que lê os dados, e uma view que monta o retorno do endpoint. Um componente chama endpoints nas ações com `call_endpoint`. O navegador recebe um snapshot, assinado pelo servidor, e devolve o clique com o token de CSRF. O servidor confere os dois, roda a ação e devolve os states que mudaram. Como o `storefront` referencia o `sales`, os endpoints usam o repository e a operation dele diretamente, no mesmo processo. Veja [Web]({{ '/gems/web/' | relative_url }}).
 {: .note }
 
 **Próximo capítulo:** [Gateway e monitor]({{ '/getting-started/gateway-and-monitor/' | relative_url }}).
