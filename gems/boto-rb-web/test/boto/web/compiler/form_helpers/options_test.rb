@@ -11,6 +11,9 @@ class FormHelpersOptionsTest < Minitest::Test
   BY_HASH = { "main" => "Prato principal", "<b>" => "A & B" }.freeze
   BY_PAIRS = [["main", "Prato principal"]].freeze
   BY_VALUES = %w[a b].freeze
+  GROUPED = { "<b>" => { "apple" => "Maçã" }, "A & B" => { "grape" => "Uva" } }.freeze
+  MIXED = { "Frutas" => { "apple" => "Maçã" }, "outro" => "Outro" }.freeze
+  NESTED = { "Frutas" => { "fig" => { "deep" => "Figo" } } }.freeze
   NOT_A_LIST = 3
 
   class SupplierSchema < Boto::Schema
@@ -46,6 +49,27 @@ class FormHelpersOptionsTest < Minitest::Test
 
   def test_plain_values_are_their_own_labels
     assert_includes select_html("category, BY_VALUES"), %(<option value="a">a</option><option value="b">b</option>)
+  end
+
+  def test_a_hash_inside_a_hash_is_an_optgroup_with_its_label_escaped
+    assert_includes select_html("category, GROUPED"),
+                    %(<optgroup label="&lt;b&gt;"><option value="apple">Maçã</option></optgroup>) +
+                    %(<optgroup label="A &amp; B"><option value="grape">Uva</option></optgroup>)
+  end
+
+  def test_an_optgroup_and_a_plain_option_can_mix
+    assert_includes select_html("category, MIXED"),
+                    %(<optgroup label="Frutas"><option value="apple">Maçã</option></optgroup>) +
+                    %(<option value="outro">Outro</option>)
+  end
+
+  def test_a_prompt_comes_before_the_optgroups
+    assert_includes select_html(%(category, MIXED, prompt: "Escolha")),
+                    %(<option value="">Escolha</option><optgroup label="Frutas">)
+  end
+
+  def test_an_optgroup_takes_one_level_of_options
+    assert_refused("category, NESTED", "an optgroup takes one level of options")
   end
 
   def test_a_prompt_is_the_first_option_with_no_value

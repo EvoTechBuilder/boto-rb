@@ -34,7 +34,7 @@ A Boto gem takes no version in the project's `Gemfile`: all of them follow the v
 | Gem | What it does | Documentation |
 | --- | --- | --- |
 | `boto-rb-web` | Views with state, rendered on the server and updated in the browser. | [Web]({{ '/gems/web/' | relative_url }}) |
-| `boto-rb-ui` | The official UI kit: buttons, fields, tables, a dialog and more. | [Official UI kit]({{ '/gems/web/ui/' | relative_url }}) |
+| `boto-rb-ui` | The official UI kit: buttons, fields, tables, a dialog, a select and more. | [Official UI kit]({{ '/gems/web/ui/' | relative_url }}) |
 
 ## Data and jobs
 

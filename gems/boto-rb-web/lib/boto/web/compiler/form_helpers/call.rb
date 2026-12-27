@@ -20,12 +20,16 @@ module Boto
             new(statements.first, view)
           end
 
-          def initialize(node, view)
+          def initialize(node, view, without: nil)
             @node = node
             @view = view
+            @without = without
             @name = node.name
             @receiver = receiver_name(node.receiver)
           end
+
+          # The same call with one keyword argument left out, such as the as: of a component.
+          def without(key) = self.class.new(@node, @view, without: key)
 
           def positional
             @positional ||= arguments.reject { keywords?(it) }.map { Value.read(it, @view) }
@@ -43,6 +47,7 @@ module Boto
             return {} unless keywords
 
             Value.read(keywords, @view).tap do |hash|
+              hash.delete(@without)
               hash.each_key { |key| raise Invalid, "#{key} is not an option name" unless ATTRIBUTE_NAME.match?(key) }
             end
           end

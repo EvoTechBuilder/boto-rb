@@ -34,7 +34,7 @@ Uma gem do Boto vai sem versão no `Gemfile` do projeto: todas seguem a versão 
 | Gem | O que faz | Documentação |
 | --- | --- | --- |
 | `boto-rb-web` | Views com estado, renderizadas no servidor e atualizadas no navegador. | [Web]({{ '/gems/web/' | relative_url }}) |
-| `boto-rb-ui` | O kit de UI oficial: botões, campos, tabelas, um diálogo e mais. | [Kit de UI oficial]({{ '/gems/web/ui/' | relative_url }}) |
+| `boto-rb-ui` | O kit de UI oficial: botões, campos, tabelas, um diálogo, um select e mais. | [Kit de UI oficial]({{ '/gems/web/ui/' | relative_url }}) |
 
 ## Dados e jobs
 

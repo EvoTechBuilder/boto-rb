@@ -13,8 +13,11 @@
     }
 
     frames.forEach(function (frame) {
-      // A dialog needs the room it was given: closed, its page is only as tall as the button.
-      if (frame.contentDocument && frame.srcdoc.includes("<dialog")) frame.dataset.least = parseInt(frame.style.height, 10);
+      // A dialog and a select need the room they were given: closed, a dialog's page is only as tall as its button,
+      // and the list of a select opens inside the frame.
+      if (frame.contentDocument && (frame.srcdoc.includes("<dialog") || frame.srcdoc.includes("ui-select"))) {
+        frame.dataset.least = parseInt(frame.style.height, 10);
+      }
       frame.addEventListener("load", function () { fit(frame); });
       fit(frame);
     });

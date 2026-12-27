@@ -181,9 +181,10 @@ jobs:
       - name: Check runtime size budget
         run: node scripts/size.js
 
-      # Only the headless shell (the e2e runs headless), with the system libraries it needs on the runner.
-      - name: Install Chromium headless shell
-        run: npx playwright install --with-deps --only-shell chromium
+      # Chromium's headless shell (the e2e runs headless), and Firefox and WebKit for the ui-select, with the system
+      # libraries they need on the runner.
+      - name: Install the browsers
+        run: npx playwright install --with-deps --only-shell chromium firefox webkit
 
       - name: Run end-to-end tests
         run: npx playwright test

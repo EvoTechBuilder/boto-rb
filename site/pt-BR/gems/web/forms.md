@@ -61,13 +61,19 @@ O template escreve o form com helpers. Eles são reescritos no boot em HTML comu
 | `form :dish, submit: :save` | `<form method="post">` que roda a ação, com o campo `authenticity_token` |
 | `f.input :c`, `f.textarea :c` | o campo com `name`, `id="dish_c"`, `[(model)]`, `aria-invalid` e `aria-describedby` |
 | `f.checkbox :c, "Rótulo"` | a caixa de seleção dentro do rótulo, nunca `required` |
-| `f.select :c, CONSTANTE, prompt:` | as opções de um Hash, de pares ou de valores; com um state, `value:` e `label:` dão os campos do item |
+| `f.select :c, CONSTANTE, prompt:` | as opções de um Hash, de pares ou de valores; um Hash de Hashes faz grupos (`<optgroup>`); com um state, `value:` e `label:` dão os campos do item |
 | `f.label :c, "Texto"`, `f.error :c`, `f.errors` | o rótulo, a mensagem do campo (escondida enquanto não há) e a lista dos erros do form |
 | `f.submit "Texto"` | o botão de envio |
 
+Um Hash de Hashes faz um `<optgroup>` por chave, com o Hash de dentro como opções:
+
+```ruby
+CATEGORIES = { "Fruits" => { "apple" => "Apple" } }
+```
+
 - **Do schema:** `required` num campo obrigatório; `type` pelo tipo do campo (`number` para `Integer` e `BigDecimal`, `checkbox`, `date`, `datetime-local`, `text`); `min`/`max`, `minlength`/`maxlength`, `pattern` e `step` pela escala (`0.01` com `scale: 2`). Um atributo passado vence; `required: false` o tira.
 - **Argumentos:** só literais, constantes e nomes de states, lidos no boot. O resto, um campo que o form não tem, `f.*` fora do form e um form dentro de outro param o boot com o arquivo e a linha.
-- **Um componente no lugar de um campo:** `f.input :name, as: "boto-text-field"` (também `f.textarea`, `f.select` e `f.checkbox`) escreve a tag do componente, ligada ao state do campo com `[(model)]` (o componente precisa de um `model`). Ele passa, como props, só o que o componente declara entre `name`, `id`, `type`, `required`, `min`, `max`, `minlength`, `maxlength`, `step`, `pattern`, `options` e `error` (ligado ao `<campo>_error`). `f.submit "Salvar", as: "boto-button"` põe o texto como conteúdo do componente. Um seletor que não é componente, um componente sem `model` ou um componente de envio sem `<%= content %>` param o boot.
+- **Um componente no lugar de um campo:** `f.input :name, as: "boto-text-field"` (também `f.textarea`, `f.select` e `f.checkbox`) escreve a tag do componente, ligada ao state do campo com `[(model)]` (o componente precisa de um `model`). Ele passa, como props, só o que o componente declara entre `name`, `id`, `type`, `required`, `min`, `max`, `minlength`, `maxlength`, `step`, `pattern`, `options` e `error` (ligado ao `<campo>_error`). `f.submit "Salvar", as: "boto-button"` põe o texto como conteúdo do componente. Um componente sem `model` mas com `<%= content %>` recebe o elemento nativo do helper como conteúdo, e todas as opções da chamada vão para esse elemento: é assim que o `ui-select` envolve o `f.select`. Um seletor que não é componente, um componente sem `model` e sem `<%= content %>` ou um componente de envio sem `<%= content %>` param o boot.
 - **Sem JavaScript:** o form dos helpers precisa do runtime. Para um envio que funciona sem ele, escreva o `<form>` à mão (abaixo).
 
 ## Formulários sem JavaScript

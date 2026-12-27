@@ -61,13 +61,19 @@ The template writes the form with helpers. They are rewritten at boot into plain
 | `form :dish, submit: :save` | `<form method="post">` that runs the action, with the `authenticity_token` field |
 | `f.input :c`, `f.textarea :c` | the field with `name`, `id="dish_c"`, `[(model)]`, `aria-invalid` and `aria-describedby` |
 | `f.checkbox :c, "Label"` | the checkbox inside its label, never `required` |
-| `f.select :c, CONSTANT, prompt:` | the options of a Hash, of pairs or of values; with a state, `value:` and `label:` name the item's fields |
+| `f.select :c, CONSTANT, prompt:` | the options of a Hash, of pairs or of values; a Hash of Hashes makes groups (`<optgroup>`); with a state, `value:` and `label:` name the item's fields |
 | `f.label :c, "Text"`, `f.error :c`, `f.errors` | the label, the field's message (hidden while there is none) and the list of the form's errors |
 | `f.submit "Text"` | the submit button |
 
+A Hash of Hashes makes one `<optgroup>` per key, with the inner Hash as its options:
+
+```ruby
+CATEGORIES = { "Fruits" => { "apple" => "Apple" } }
+```
+
 - **From the schema:** `required` for a required field; `type` from the field's type (`number` for `Integer` and `BigDecimal`, `checkbox`, `date`, `datetime-local`, `text`); `min`/`max`, `minlength`/`maxlength`, `pattern`, and `step` from the scale (`0.01` with `scale: 2`). An attribute you pass wins; `required: false` drops it.
 - **Arguments:** literals, constants and names of states only, read at boot. Anything else, a field the form does not have, `f.*` out of the form and a form inside another stop the boot with the file and the line.
-- **A component in place of a field:** `f.input :name, as: "boto-text-field"` (also `f.textarea`, `f.select` and `f.checkbox`) writes the component's tag, bound to the field's state with `[(model)]` (the component needs a `model`). It passes, as props, only what the component declares among `name`, `id`, `type`, `required`, `min`, `max`, `minlength`, `maxlength`, `step`, `pattern`, `options` and `error` (bound to `<field>_error`). `f.submit "Save", as: "boto-button"` puts the text as the component's content. A selector that is not a component, a component with no `model`, or a submit component with no `<%= content %>` stops the boot.
+- **A component in place of a field:** `f.input :name, as: "boto-text-field"` (also `f.textarea`, `f.select` and `f.checkbox`) writes the component's tag, bound to the field's state with `[(model)]` (the component needs a `model`). It passes, as props, only what the component declares among `name`, `id`, `type`, `required`, `min`, `max`, `minlength`, `maxlength`, `step`, `pattern`, `options` and `error` (bound to `<field>_error`). `f.submit "Save", as: "boto-button"` puts the text as the component's content. A component with no `model` but with `<%= content %>` gets the helper's native element as its content, and every option of the call goes to that element: that is how `ui-select` wraps `f.select`. A selector that is not a component, a component with neither `model` nor `<%= content %>`, or a submit component with no `<%= content %>` stops the boot.
 - **Without JavaScript:** the helpers' form needs the runtime. For a post that works without it, write the `<form>` by hand (below).
 
 ## Forms without JavaScript

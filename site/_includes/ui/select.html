@@ -1,0 +1,18 @@
+<div class="ui-field">
+  <label for="fruit">Categoria</label>
+  <div class="ui-select"><select id="fruit">
+    <option value="">Escolha</option>
+    <optgroup label="Frutas">
+      <option value="apple">Maçã</option>
+      <option value="grape" disabled>Uva</option>
+    </optgroup>
+    <hr>
+    <optgroup label="Legumes">
+      <option value="carrot">Cenoura</option>
+    </optgroup>
+  </select><span></span></div>
+</div>
+<script type="module">
+  import { mounted } from "{{ '/assets/js/ui-select.js' | relative_url }}";
+  mounted(document.querySelector(".ui-select span"));
+</script>

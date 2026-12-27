@@ -19,6 +19,11 @@ module Boto
             @props = @component.definition.input_names.map(&:to_s)
           end
 
+          # A component with no model that renders <%= content %> takes the native element as its content instead.
+          def wraps?
+            @component.definition.model_name.nil? && accepts_content?
+          end
+
           # The attributes of a field's tag: the model, the error state and the props the component declares.
           def field(form, field, native, options: nil)
             check_model!
@@ -46,7 +51,7 @@ module Boto
           def check_model!
             return if @component.definition.model_name
 
-            raise Invalid, "as: #{@selector} has no model, so it cannot take a field; declare model in the component"
+            raise Invalid, "as: #{@selector} has no model and no <%= content %>, so it cannot take a field"
           end
 
           def accepts_content?

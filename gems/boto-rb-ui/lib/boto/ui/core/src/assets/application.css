@@ -30,12 +30,15 @@
   .ui-table,
   .ui-field,
   .ui-input,
-  .ui-dialog {
+  .ui-dialog,
+  .ui-select select,
+  .ui-select-button,
+  .ui-select-list {
     box-sizing: border-box;
     font: inherit;
   }
 
-  :is(.ui-button, .ui-badge, .ui-alert, .ui-card, .ui-table, .ui-field, .ui-input, .ui-dialog)[hidden] {
+  :is(.ui-button, .ui-badge, .ui-alert, .ui-card, .ui-table, .ui-field, .ui-input, .ui-dialog, .ui-select)[hidden] {
     display: none;
   }
 
@@ -99,7 +102,8 @@
   }
 
   .ui-button:focus-visible,
-  .ui-input:focus-visible {
+  .ui-input:focus-visible,
+  .ui-select-button:focus-visible {
     outline: 2px solid var(--ui-primary);
     outline-offset: 2px;
   }
@@ -210,6 +214,114 @@
 
   .ui-input[aria-invalid="true"] {
     border-color: var(--ui-destructive);
+  }
+
+  .ui-select {
+    position: relative;
+  }
+
+  .ui-select select {
+    width: 100%;
+    min-height: 2.25rem;
+  }
+
+  /* Under the button that select.js draws, and still there for the form and for the browser's validation. */
+  .ui-select:has(.ui-select-button) select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ui-select-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: start;
+    color: var(--ui-foreground);
+    background: var(--ui-background);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    cursor: pointer;
+  }
+
+  .ui-select-button::after {
+    content: "";
+    flex: none;
+    width: 0.375rem;
+    height: 0.375rem;
+    border: solid var(--ui-muted-foreground);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-25%) rotate(45deg);
+  }
+
+  .ui-select-button[data-empty] {
+    color: var(--ui-muted-foreground);
+  }
+
+  .ui-select-button[aria-invalid="true"] {
+    border-color: var(--ui-destructive);
+  }
+
+  .ui-select-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ui-select-list {
+    position: fixed;
+    inset: auto;
+    max-height: 18rem;
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    font-size: 0.875rem;
+    color: var(--ui-foreground);
+    background: var(--ui-background);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  }
+
+  .ui-select-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: calc(var(--ui-radius) - 2px);
+    cursor: default;
+  }
+
+  .ui-select-item[data-active] {
+    background: color-mix(in srgb, var(--ui-foreground) 8%, var(--ui-background));
+  }
+
+  .ui-select-item[aria-selected="true"]::after {
+    content: "\2713";
+    content: "\2713" / "";
+  }
+
+  .ui-select-item[aria-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .ui-select-label {
+    padding: 0.375rem 0.5rem;
+    font-size: 0.75rem;
+    color: var(--ui-muted-foreground);
+  }
+
+  .ui-select-line {
+    height: 1px;
+    margin: 0.25rem;
+    background: var(--ui-border);
   }
 
   .ui-dialog {
