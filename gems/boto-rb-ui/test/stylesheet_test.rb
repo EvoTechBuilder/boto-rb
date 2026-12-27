@@ -10,7 +10,10 @@ class StylesheetTest < Minitest::Test
   LAYER_OPEN = "@layer components {"
   GZIP_LIMIT = 3 * 1024
   AA_RATIO = 4.5
-  CLASSES = %w[ui-button ui-badge ui-alert ui-card ui-table ui-field ui-input ui-dialog ui-dialog-title].freeze
+  CLASSES = %w[
+    ui-button ui-badge ui-alert ui-card ui-table ui-field ui-input ui-dialog ui-dialog-title
+    ui-select ui-select-button ui-select-list ui-select-item ui-select-label ui-select-line
+  ].freeze
   PAIRS = [
     %w[--ui-foreground --ui-background],
     %w[--ui-muted-foreground --ui-background],
