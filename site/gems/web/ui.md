@@ -24,7 +24,7 @@ gem "boto-rb-ui"
 boto bundle
 ```
 
-Almost every piece is a class on the native element. It works in the view, the component, the layout and the form helpers, takes `(click)`, `[disabled]` and `aria-*` like any tag, and costs nothing per request. The `ui-dialog` is the only component, because it is the only piece with behavior: a component is a root with state and a snapshot of its own.
+Almost every piece is a class on the native element. It works in the view, the component, the layout and the form helpers, takes `(click)`, `[disabled]` and `aria-*` like any tag, and costs nothing per request. The `ui-dialog` and the `ui-select` are the only components, because they are the only pieces with behavior: a component is a root with state and a snapshot of its own.
 
 ## Button
 
@@ -92,6 +92,58 @@ In a view, the form helpers take the classes:
 
 - **The error border** comes from `aria-invalid="true"`, which `f.input` writes when the endpoint refuses the field.
 - **The error text** is the one from `f.error`, which gets its color inside the `ui-field`.
+
+## Select
+
+`<ui-select>` draws a button and a list with the kit's look, the same in every browser, over a native `<select>`.
+
+{% include ui/demo.html name="select" title="Select" height=360 %}
+
+In a form, `as: "ui-select"` wraps the field of `f.select`. The label and the error stay with the helpers:
+
+```erb
+<div class="ui-field">
+  <%= f.label :category, "Categoria" %>
+  <%= f.select :category, CATEGORIES, prompt: "Escolha", as: "ui-select" %>
+  <%= f.error :category %>
+</div>
+```
+{: data-file="apps/painel/src/views/dishes/new.html.erb" }
+
+A Hash of Hashes in `CATEGORIES` makes the groups, as in [Forms]({{ '/gems/web/forms/' | relative_url }}). Written by hand, the `<ui-select>` wraps a plain `<select>`, with `<optgroup>` and `<hr>`:
+
+```erb
+<label for="category">Categoria</label>
+<ui-select>
+  <select id="category" [(model)]="category">
+    <option value="">Escolha</option>
+    <optgroup label="Frutas">
+      <option value="apple">Maçã</option>
+      <option value="grape" disabled>Uva</option>
+    </optgroup>
+    <hr>
+    <optgroup label="Legumes">
+      <option value="carrot">Cenoura</option>
+    </optgroup>
+  </select>
+</ui-select>
+```
+{: data-file="apps/painel/src/views/dishes/new.html.erb" }
+
+| HTML | In the list |
+| --- | --- |
+| `<option>` | an item, with its text as the label |
+| `<optgroup label="...">` | a group, with the label as its title |
+| `<hr>` | a separator line |
+| `<option value="">` first, or `prompt:` | the placeholder: the button shows it while nothing is chosen |
+| `disabled` on the `<select>`, an `<optgroup>` or an `<option>` | the whole control, the group or the item cannot be chosen |
+
+- **No props and no `model`:** everything is written on the `<select>`, with the HTML names: `[(model)]`, `required`, `name` and `disabled`. The list only draws it.
+- **Keyboard:** an arrow, Enter, Space or a letter opens the list. The arrows, Home, End, PageUp and PageDown move between the items and skip the disabled ones; a letter goes to the item that starts with it. Enter, Space or Tab choose, and Esc closes the list without choosing.
+- **Before the JavaScript loads,** the native `<select>` shows, and it works.
+- **`<select multiple>` stays native.**
+- **Each `ui-select` is a component** with a snapshot of its own. In a table with one select per row, use `<select class="ui-input">`, which costs nothing per request.
+- **On a phone,** the list is the kit's, not the system's.
 
 ## Dialog
 

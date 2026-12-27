@@ -16,6 +16,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - An error raised in the block of an SSE stream or of a WebSocket reaches the `:telemetry`, grouped with the other errors, and its log line has the backtrace (proposal 0080).
 - `boto check` warns about an attribute on a component's tag that is not one of its props (`class`, `aria-label`...): it reaches no element.
 - `boto-rb-ui`: the official UI kit, a new gem. It has `ui-*` classes (button, badge, alert, card, table, field, input) and the `ui-dialog` component, with CSS tokens and a dark theme (proposal 0083).
+- `boto-rb-ui`: the `ui-select` component, a select whose list has the kit's look in every browser, over a native `<select>` (proposal 0084).
+- `boto-rb-web`: `f.select` with a Hash of Hashes writes an `<optgroup>` for each key (proposal 0084).
+- `boto-rb-web`: `as:` accepts a component with no `model` that has `<%= content %>`: the helper writes its native element inside it (proposal 0084).
 
 ### Changed
 

@@ -59,6 +59,7 @@ A kit can group form fields the way the `Field` of shadcn/ui does: its component
 - **The `f.*` helpers inside a component's content work:** the form is rewritten before the compile, and the content belongs to the view.
 - **The invalid state comes from `aria-invalid`,** which `f.input` already writes, so the `ui-field` does not take the error as a prop.
 - **The legend is a text `prop`,** because this version has no named slots.
+- **A component can draw a field in two ways:** with a `model`, bound by `f.input :c, as:`, or wrapping the field with `content`, as above. See [Forms]({{ '/gems/web/forms/' | relative_url }}).
 
 ## Creating a kit
 

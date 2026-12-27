@@ -59,6 +59,7 @@ Um kit pode agrupar campos de formulário como o `Field` do shadcn/ui: os compon
 - **Os `f.*` dentro do conteúdo de um componente funcionam:** o form é reescrito antes da compilação, e o conteúdo é da view.
 - **O inválido vem do `aria-invalid`** que o `f.input` já escreve, então o `ui-field` não recebe o erro como `prop`.
 - **A legenda é uma `prop` de texto,** porque esta versão não tem slots com nome.
+- **Um componente pode desenhar um campo de duas formas:** com um `model`, ligado pelo `f.input :c, as:`, ou envolvendo o campo com `content`, como acima. Veja [Formulários]({{ '/gems/web/forms/' | relative_url }}).
 
 ## Criar um kit
 
