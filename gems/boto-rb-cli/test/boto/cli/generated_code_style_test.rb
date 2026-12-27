@@ -47,12 +47,22 @@ class Boto::CLI::GeneratedCodeStyleTest < Minitest::Test
   def build_solution
     dir = File.join(@root, SOLUTION)
     run_command(Boto::CLI::Commands::New, [SOLUTION], cwd: @root)
+    cap_ruby_version(dir)
     add_projects(dir)
     generate_library(dir)
     generate_api(dir)
     generate_web(dir)
     generate_jobs(dir)
     dir
+  end
+
+  # RuboCop refuses a .ruby-version newer than the ones it knows, which is what ruby-head writes after a release.
+  def cap_ruby_version(dir)
+    require "rubocop"
+    newest = RuboCop::TargetRuby.supported_versions.max.to_s
+    return if Gem.ruby_version.segments.first(2).join(".").to_f <= newest.to_f
+
+    File.write(File.join(dir, ".ruby-version"), "#{newest}\n")
   end
 
   def add_projects(dir)
