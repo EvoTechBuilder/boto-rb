@@ -17,7 +17,12 @@ export default defineConfig({
   fullyParallel: false,
   outputDir: "test-results",
   use: { baseURL, headless: true, testIdAttribute: "data-test" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The ui-select promises the same list in every browser; the other specs run in one.
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] }, testMatch: "select.spec.js" },
+    { name: "webkit", use: { ...devices["Desktop Safari"] }, testMatch: "select.spec.js" },
+  ],
   webServer: {
     command: `bundle exec ruby -I${repo}gems/boto-rb-cli/lib ${repo}gems/boto-rb-cli/exe/boto run shop`,
     cwd: fixture,

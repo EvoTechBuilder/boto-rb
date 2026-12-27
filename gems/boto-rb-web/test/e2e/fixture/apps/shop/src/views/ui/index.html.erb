@@ -8,6 +8,12 @@
     <p data-test="count">Total: <%= count %></p>
     <button type="button" class="ui-button" data-variant="outline" data-test="bump" (click)="bump">Mais um</button>
     <button type="button" class="ui-button" data-variant="destructive" data-test="destroy" (click)="destroy">Excluir</button>
+    <ui-select>
+      <select aria-label="Motivo" [(model)]="fruit">
+        <option value="">Sem motivo</option>
+        <option value="apple">Vencido</option>
+      </select>
+    </ui-select>
   </ui-dialog>
 
   <%= form :dish, submit: :save do |f| %>
@@ -26,8 +32,31 @@
     </div>
     <div class="ui-field">
       <%= f.label :category, "Categoria" %>
-      <%= f.select :category, CATEGORIES, prompt: "Escolha", class: "ui-input" %>
+      <%= f.select :category, CATEGORIES, prompt: "Escolha", as: "ui-select" %>
+      <%= f.error :category %>
     </div>
     <%= f.submit "Salvar", class: "ui-button" %>
   <% end %>
+
+  <ui-select>
+    <select aria-label="Fruta" [(model)]="fruit">
+      <option value="">Nenhuma</option>
+      <optgroup label="Doces">
+        <option value="apple">Maçã</option>
+        <option value="grape" disabled>Uva</option>
+      </optgroup>
+      <hr>
+      <option value="papaya">Mamão</option>
+      <option value="lemon">Limão</option>
+    </select>
+  </ui-select>
+  <p data-test="fruit"><%= fruit %></p>
+
+  <ui-select>
+    <select aria-label="Mesa" [(model)]="table">
+      <% tables.each do |item| %><option [attr.value]="item.id"><%= item.name %></option><% end %>
+    </select>
+  </ui-select>
+  <p data-test="table"><%= table %></p>
+  <button type="button" data-test="add-table" (click)="add_table">Nova mesa</button>
 </main>
