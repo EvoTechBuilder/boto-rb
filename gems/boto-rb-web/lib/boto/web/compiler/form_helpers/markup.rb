@@ -20,6 +20,19 @@ module Boto
           def helper(call)
             return component(call) if COMPONENT_HELPERS.include?(call.name) && call.options.key?("as")
 
+            native(call)
+          end
+
+          # The browser sends the form through its action; without JavaScript there is no POST to the endpoint yet.
+          def form_open(action, options)
+            base = { "method" => "post", "(submit.prevent)" => action.to_s }
+            token = attributes("type" => "hidden", "name" => "authenticity_token", "[attr.value]" => "csrf_token")
+            "<form#{attributes(base.merge(options))}><input#{token}>"
+          end
+
+          private
+
+          def native(call)
             case call.name
             when :label then label(call)
             when :input then input(call)
@@ -32,15 +45,6 @@ module Boto
             else raise Invalid, "f.#{call.name} is not a form helper"
             end
           end
-
-          # The browser sends the form through its action; without JavaScript there is no POST to the endpoint yet.
-          def form_open(action, options)
-            base = { "method" => "post", "(submit.prevent)" => action.to_s }
-            token = attributes("type" => "hidden", "name" => "authenticity_token", "[attr.value]" => "csrf_token")
-            "<form#{attributes(base.merge(options))}><input#{token}>"
-          end
-
-          private
 
           def label(call)
             field = field_of(call)
@@ -95,13 +99,20 @@ module Boto
 
           # The field's control is the component's tag, with the props of its native element that it declares.
           def field_component(call)
-            raise Invalid, "f.checkbox with as: takes no text" if call.name == :checkbox && call.positional.size > 1
-
             field = field_of(call)
             tag = Component.new(call.options["as"], registry: @registry)
+            return wrapped_field(call, tag) if tag.wraps?
+
+            raise Invalid, "f.checkbox with as: takes no text" if call.name == :checkbox && call.positional.size > 1
+
             native = Attributes.new(field, @form).public_send(call.name).merge(call.options.except("as"))
             props = tag.field(@form, field, native, options: select_options(call))
             "<#{tag.selector}#{attributes(props)}></#{tag.selector}>"
+          end
+
+          # The component takes the native element as its content, with none of its attributes on its own tag.
+          def wrapped_field(call, tag)
+            "<#{tag.selector}>#{native(call.without('as'))}</#{tag.selector}>"
           end
 
           def submit_component(call)

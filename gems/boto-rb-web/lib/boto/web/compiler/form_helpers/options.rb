@@ -7,7 +7,8 @@ module Boto
     module Compiler
       class FormHelpers
         # The <option>s of a select: a constant read at boot (a Hash, pairs or plain values), or a state of the view
-        # that the browser loops over. The prompt, when given, is the first option and has no value.
+        # that the browser loops over. The prompt, when given, is the first option and has no value. A Hash as the
+        # label of an entry makes an <optgroup> of its own pairs, one level deep.
         class Options
           # The select's own options; the rest of the call's options are attributes of the <select>.
           KEYS = %w[prompt value label].freeze
@@ -33,7 +34,7 @@ module Boto
             %(<option value="">#{CGI.escapeHTML(text)}</option>)
           end
 
-          def constant_items = pairs(constant_value).map { |value, label| option(value, label) }.join
+          def constant_items = pairs(constant_value).map { |value, label| item(value, label) }.join
 
           def pairs(value)
             case value
@@ -70,6 +71,17 @@ module Boto
             raise Invalid, "#{key}: takes the name of a field" unless name.is_a?(Symbol) && FIELD_NAME.match?(name.to_s)
 
             name
+          end
+
+          def item(value, label)
+            label.is_a?(Hash) ? group(value, label) : option(value, label)
+          end
+
+          def group(label, entries)
+            raise Invalid, "an optgroup takes one level of options" if entries.any? { |_, text| text.is_a?(Hash) }
+
+            inner = entries.map { |value, text| option(value, text) }.join
+            %(<optgroup label="#{CGI.escapeHTML(label.to_s)}">#{inner}</optgroup>)
           end
 
           def option(value, label)
