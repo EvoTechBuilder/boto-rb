@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Reads the dependencies of the Boto gems again into the lockfiles of examples/ and site/_tutorial/. A release changes
+# the version in them by text, so a dependency that a gem gained is missing and a frozen bundle refuses the lockfile.
+# No other gem moves to a new version. Run it after record_checksums. Usage: examples/script/relock
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+tutorial="$repo/site/_tutorial"
+work=$(mktemp -d)
+trap 'rm -rf "${work:?}"' EXIT
+unset BUNDLE_GEMFILE BUNDLE_FROZEN
+
+relock() {
+  local gems
+  gems=$(grep -oE '^    boto-rb(-[a-z0-9-]+)? \(' "$1/Gemfile.lock" | tr -d ' (' | sort -u)
+  # shellcheck disable=SC2086 # one argument per gem
+  (cd "$1" && bundle lock --update $gems --conservative >/dev/null)
+  echo "relocked ${2:-$1}"
+}
+
+# A chapter keeps only the files it changes: its Gemfile and Gemfile.projects may be the ones of an earlier chapter.
+relock_chapter() {
+  local dir="$work/$1"
+  mkdir "$dir"
+  cp "$tutorial/$1/Gemfile.lock" "$tutorial/$2/Gemfile" "$tutorial/$3/Gemfile.projects" "$dir"
+  relock "$dir" "$tutorial/$1"
+  cp "$dir/Gemfile.lock" "$tutorial/$1/Gemfile.lock"
+}
+
+for lockfile in "$repo"/examples/*/Gemfile.lock; do
+  relock "$(dirname "$lockfile")"
+done
+
+gemfile=
+projects=
+for lockfile in "$tutorial"/*/Gemfile.lock; do
+  chapter=$(basename "$(dirname "$lockfile")")
+  [ -f "$tutorial/$chapter/Gemfile" ] && gemfile=$chapter
+  [ -f "$tutorial/$chapter/Gemfile.projects" ] && projects=$chapter
+  relock_chapter "$chapter" "$gemfile" "$projects"
+done

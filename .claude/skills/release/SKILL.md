@@ -86,8 +86,9 @@ Com `OLD` e `NEW` sem o `v` (ex.: `OLD=3.1.0 NEW=3.2.0`):
 ## 5. Exemplos e checksums
 
 Espere o job de publicação do `ci.yml` da tag terminar (`gh run watch` no
-run da tag, ou até `https://rubygems.org/api/v2/rubygems/boto-rb/versions/NEW.json`
-responder 200 para cada gem). Só então os exemplos e os arquivos de
+run da tag) e confira que `https://rubygems.org/api/v1/versions/<gem>/latest.json`
+mostra NEW para cada gem de `gems/` (a API v2 pode guardar em cache um 404 de
+antes da publicação). Só então os exemplos e os arquivos de
 `site/_tutorial/` (Gemfile, Gemfile.lock, Gemfile.projects, `output.txt`,
 AGENTS.md) mudam de versão, e os locks recebem os checksums das gems
 publicadas (com os da versão antiga, o `bundle install` de quem clona
@@ -96,11 +97,21 @@ recusa as gems):
 ```sh
 grep -rlF --exclude-dir=node_modules --exclude-dir=vendor "$OLD" examples site/_tutorial | xargs sed -i '' "/[Bb]oto/s/${OLD//./\\.}/$NEW/g"
 examples/script/record_checksums NEW
+examples/script/relock
 ```
 
+O `relock` relê as dependências das gems do Boto: a troca da versão por texto
+não põe no lock uma dependência nova de uma gem (a `protocol-websocket`, na
+3.2.0), e o bundle congelado da CI recusa o lock sem ela. Ele não muda a versão
+de nenhuma outra gem.
+
 Confira o `git diff --stat examples/ site/_tutorial/` como no passo 2. O
-script lê os checksums da API do RubyGems e para se uma gem ainda não está
-lá. Antes do commit, rode como a CI (`BUNDLE_FROZEN=true`,
+`record_checksums` lê os checksums da API do RubyGems e para se uma gem ainda não está
+lá. Um lock só pode mudar nas gems do Boto e nas que elas passaram a exigir, e
+mantém as plataformas que tinha.
+
+Antes do commit, `BUNDLE_FROZEN=true bundle install` passa em cada exemplo. Depois
+rode como a CI (`BUNDLE_FROZEN=true`,
 `BUNDLE_DISABLE_CHECKSUM_VALIDATION=true`, gems de
 `examples/script/install_gems`) o `script/smoke` do `store`, que compara
 com o `_tutorial/`. Commit pela skill `commit` (`chore: move the examples
