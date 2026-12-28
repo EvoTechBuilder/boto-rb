@@ -962,7 +962,7 @@ só declaram exceções (`skip`) ou exigências específicas (`authenticate`).
 
 ## Roadmap
 
-Versão atual: 3.1.0. As propostas aprovadas ficam em `docs/proposals/` e os
+Versão atual: 3.2.0. As propostas aprovadas ficam em `docs/proposals/` e os
 planos em `docs/plans/`.
 
 - **Fase 0 (concluída)**: monorepo com as gems `boto-rb` (core) e
@@ -1028,7 +1028,7 @@ planos em `docs/plans/`.
   concluído: rate limit por período, validade e revogação da sessão,
   timeout de IO, `app.trusted_proxies`, cota do cgroup, `/health/ready` com
   `cache:`, avisos do `boto check`).
-- **Sem versão ainda (CHANGELOG, Unreleased)**: WebSocket no endpoint
+- **3.2.0**: WebSocket no endpoint
   (proposta 0080 e a emenda da revisão, planos concluídos), os jobs em
   segundo plano (proposta 0082, plano concluído: `boto-rb-jobs`) e o kit de
   UI oficial (proposta 0083, plano concluído: `boto-rb-ui`) com o `ui-select`

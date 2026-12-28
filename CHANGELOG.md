@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-28
+
 ### Added
 
 - **`boto-rb-jobs`**: a new gem with background jobs that run next to the API, with the queue in the project's own database (SQLite or PostgreSQL). `Boto::Job` has typed params, `perform_later` (saved in the caller's transaction), `retry_on`, `discard_on`, queues with a limit of concurrent jobs and a fixed `schedule`. A long job is a batch of steps (reader, processor, writer) that resumes from the last chunk saved. Delivery is at least once.
