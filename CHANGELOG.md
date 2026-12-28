@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `boto-rb-web`: `[track]` on a component's tag keeps the component with its item. When the list changed, the component's own state stayed in the position and went to another item.
 - `boto-rb-web`: a component can be inside another of the same tag (a card in a card); the boot stopped with "has no closing tag".
 - `boto-rb-web`: a `<dialog>` opened with `showModal` stays open when the view redraws.
+- `boto-rb-web`: accented text inside the Ruby code of a template (`<%= "Olá, " + name %>`) renders. ERB returned binary source for it, and the page answered 500 when a value also had an accent.
 - `boto-rb-web`: `Boto::Component.render` finds the template of a kit's component, and renders the tags of the kits the project declares.
 - `boto-rb-web`: a field keeps its focus and the text being typed when an answer adds, removes or changes the tag of an element before it. The morph paired siblings by position and created again every one after the change.
 - SSE: a `subscribe` called inside the block of `stream` is closed with the stream; it stayed open after the client left (proposal 0080).
