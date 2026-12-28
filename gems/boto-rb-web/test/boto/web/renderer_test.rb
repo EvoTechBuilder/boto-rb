@@ -11,6 +11,7 @@ require "support/templates/renderer_price"
 require "support/templates/renderer_total"
 require "support/templates/renderer_helper"
 require "support/templates/renderer_csrf"
+require "support/templates/renderer_accents"
 
 class RendererTest < Minitest::Test
   SECRET = "0123456789abcdef0123456789abcdef-renderer"
@@ -40,6 +41,12 @@ class RendererTest < Minitest::Test
     assert_includes html, %(<p data-enter="fade-in" data-on="click:h2" data-locals='{"i":0}' data-key="1">)
     assert_includes html, %(<aside data-enter="slide-in" data-leave="slide-out">)
     assert_includes html, %(<p class="error active failed">oops</p>)
+  end
+
+  def test_accented_text_in_the_code_of_the_template_renders_in_utf8
+    html = @renderer.render(RendererAccents.build)
+
+    assert_equal [Encoding::UTF_8, "<p>Olá, João</p>"], [html.encoding, html.strip]
   end
 
   def test_a_boolean_attribute_is_present_only_when_true

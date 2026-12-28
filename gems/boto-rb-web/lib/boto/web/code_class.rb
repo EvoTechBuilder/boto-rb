@@ -8,9 +8,13 @@ module Boto
       def self.build(base, helpers:, codes:, file:)
         Class.new(base).tap do |klass|
           helpers.each { klass.include(it) }
-          codes.each { |name, code| klass.class_eval("def #{name}\n#{code}\nend\n", file, 0) }
+          codes.each { |name, code| klass.class_eval(method_source(name, code), file, 0) }
         end
       end
+
+      # ERB returns binary source when the Ruby code of a template has accented text; every template is UTF-8.
+      def self.method_source(name, code) = "def #{name}\n#{code}\nend\n".force_encoding(Encoding::UTF_8)
+      private_class_method :method_source
     end
   end
 end
